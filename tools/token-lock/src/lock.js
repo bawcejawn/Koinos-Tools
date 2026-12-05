@@ -87,9 +87,10 @@ const fromB64 = (text) => utils.decodeBase64url(String(text ?? '').replace(/\+/g
  * in a block near the saved height, not reverted, with exactly two operations: this code uploaded to
  * this address with all three switches on, then initialize. (initialize refuses when the address holds
  * data written by earlier code, so a copy with fake records can never have such a transaction.)
- * Returns { ok, reason }.
+ * Returns { ok, reason }. Other sealed templates (the multisig wallet) pass their own initialize entry point
+ * and published builds in `options`.
  */
-export async function checkSetupProof(provider, locker, info) {
+export async function checkSetupProof(provider, locker, info, { initializeEntry = ENTRY.initialize, codes = TEMPLATE_CODE } = {}) {
   if (!info.setupTransaction || !info.setupHeight) return { ok: false, reason: 'It does not say how it was set up.' };
   const txId = `0x${toHex(fromB64(info.setupTransaction))}`;
   const head = await provider.getHeadInfo();
@@ -105,10 +106,10 @@ export async function checkSetupProof(provider, locker, info) {
     const up = ops[0]?.upload_contract;
     const init = ops[1]?.call_contract;
     if (ops.length !== 2 || !up || !init) return { ok: false, reason: 'Its set-up transaction is not an upload followed by initialize.' };
-    if (up.contract_id !== locker || init.contract_id !== locker || Number(init.entry_point) !== ENTRY.initialize) return { ok: false, reason: 'Its set-up transaction is for another address.' };
+    if (up.contract_id !== locker || init.contract_id !== locker || Number(init.entry_point) !== initializeEntry) return { ok: false, reason: 'Its set-up transaction is for another address.' };
     if (!(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract)) return { ok: false, reason: 'It was set up with a safety switch off.' };
     const sha = await sha256Hex(fromB64(up.bytecode));
-    if (!TEMPLATE_CODE[sha]) return { ok: false, reason: 'It was set up with code that is not a Koinos Tools build.' };
+    if (!codes[sha]) return { ok: false, reason: 'It was set up with code that is not a Koinos Tools build.' };
     return { ok: true };
   }
   return { ok: false, reason: 'Its set-up transaction was not found where it says.' };
@@ -367,7 +368,7 @@ export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_benefici
 
 // ---------- checking what the wallet signs ----------
 
-function checkHeader(h, payer, expect, refuse) {
+export function checkHeader(h, payer, expect, refuse) {
   if (h.payer !== payer) refuse('another account pays for it');
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
   if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
@@ -381,7 +382,7 @@ function checkHeader(h, payer, expect, refuse) {
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const refuser = (why) => {
+export const refuser = (why) => {
   throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
 };
 
@@ -419,7 +420,7 @@ export function verifyActionTransaction(tx, { wallet, locker, operations, deposi
 
 // ---------- sending ----------
 
-async function checkNetwork(provider, network) {
+export async function checkNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
@@ -433,7 +434,7 @@ export async function sha256Hex(bytes) {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function checkedSigner(signer, check) {
+export function checkedSigner(signer, check) {
   return {
     getAddress: () => signer.getAddress(),
     async signTransaction(tx) {
@@ -444,7 +445,7 @@ function checkedSigner(signer, check) {
   };
 }
 
-async function signAndSend(transaction, verify, onStep, waitMs) {
+export async function signAndSend(transaction, verify, onStep, waitMs) {
   onStep('estimate');
   // Generous room: a staking pool's reward counter does more work in the block than in the test run
   // when time has passed since its last update. Unused Mana is not charged.
