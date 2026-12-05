@@ -1,0 +1,107 @@
+{
+ "$comment": "Contract ABI registry (koinos-abi-registry/1, see standards/abi-registry). abis = reviewed ABI files with a pinned source; contracts = mainnet contracts and the ABI that fits each one. Tokens on site/token-list/mainnet.json use the kcs4 ABI. probe = read-only methods the weekly mainnet check calls to confirm the ABI fits the code.",
+ "standard": "koinos-abi-registry/1",
+ "network": "mainnet",
+ "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+ "updated": "2026-12-05",
+ "abis": [
+  {
+   "id": "koin",
+   "name": "KOIN system token",
+   "kind": "contract",
+   "file": "abis/koin.json",
+   "source": {
+    "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/koin/abi/koin.abi",
+    "license": "MIT (Koinos Group, with a Koinos-only clause; see the repo's LICENSE.md)",
+    "author": "Koinos Group"
+   }
+  },
+  {
+   "id": "vhp",
+   "name": "VHP system token",
+   "kind": "contract",
+   "file": "abis/vhp.json",
+   "source": {
+    "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/vhp/abi/vhp.abi",
+    "license": "MIT (Koinos Group, with a Koinos-only clause; see the repo's LICENSE.md)",
+    "author": "Koinos Group"
+   }
+  },
+  {
+   "id": "governance",
+   "name": "Governance system contract",
+   "kind": "contract",
+   "file": "abis/governance.json",
+   "source": {
+    "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/governance/abi/governance.abi",
+    "license": "MIT (Koinos Group, with a Koinos-only clause; see the repo's LICENSE.md)",
+    "author": "Koinos Group"
+   }
+  },
+  {
+   "id": "pob",
+   "name": "Proof of Burn system contract",
+   "kind": "contract",
+   "file": "abis/pob.json",
+   "source": {
+    "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/pob/abi/pob.abi",
+    "license": "MIT (Koinos Group, with a Koinos-only clause; see the repo's LICENSE.md)",
+    "author": "Koinos Group"
+   }
+  },
+  {
+   "id": "kcs4",
+   "name": "Standard token (KCS-4)",
+   "kind": "standard",
+   "file": "abis/kcs4.json",
+   "source": {
+    "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/koin/abi/koin.abi",
+    "license": "MIT (Koinos Group, with a Koinos-only clause; see the repo's LICENSE.md)",
+    "author": "Koinos Group"
+   },
+   "note": "The KCS-4 token functions, as KOIN implements them. Fits every token on the token list; a token that lacks a function (for example mint) simply refuses that call."
+  },
+  {
+   "id": "price-feed",
+   "name": "Open price feed (TWAP)",
+   "kind": "standard",
+   "file": "abis/price-feed.json",
+   "source": {
+    "url": "https://github.com/bawcejawn/Koinos-Tools/blob/bb1618e001b63dcaaa321b1bf3e87d2d55df4986/standards/twap-price/abi.json",
+    "license": "MIT",
+    "author": "Koinos Tools"
+   },
+   "note": "The price feed standard's read function (standards/twap-price). Any pool or oracle contract that follows the standard fits it."
+  }
+ ],
+ "contracts": [
+  {
+   "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+   "name": "KOIN token",
+   "abi": "koin",
+   "probe": ["name", "symbol", "decimals", "total_supply"],
+   "checked": "2026-12-05"
+  },
+  {
+   "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+   "name": "VHP token",
+   "abi": "vhp",
+   "probe": ["name", "symbol", "decimals", "total_supply"],
+   "checked": "2026-12-05"
+  },
+  {
+   "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
+   "name": "Governance",
+   "abi": "governance",
+   "probe": ["get_proposals"],
+   "checked": "2026-12-05"
+  },
+  {
+   "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
+   "name": "Proof of Burn (block production)",
+   "abi": "pob",
+   "probe": ["get_metadata", "get_consensus_parameters"],
+   "checked": "2026-12-05"
+  }
+ ]
+}
