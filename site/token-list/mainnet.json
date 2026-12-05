@@ -1,0 +1,871 @@
+{
+  "name": "Koinos Tools verified token list",
+  "standard": "koinos-token-list/1",
+  "version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "updated": "2026-12-05",
+  "network": "mainnet",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "about": "https://bawcejawn.github.io/Koinos-Tools/token-list/",
+  "tokens": [
+    {
+      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+      "symbol": "KOIN",
+      "name": "Koin",
+      "decimals": 8,
+      "website": "https://koinos.io",
+      "note": "The KOIN token itself (system contract).",
+      "apps": [
+        {
+          "name": "Kondor wallet",
+          "url": "https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "otherChains": [
+        {
+          "chain": "ethereum",
+          "symbol": "vKOIN",
+          "address": "0xa50ad3a559A10f384a5bB2e27516f63E0B937b1A",
+          "note": "KOIN on Ethereum, bridged 1:1 by Vortex."
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "koilib 10.0.0 (Multicall example)",
+          "url": "https://github.com/joticajulian/koilib/blob/master/src/Multicall.ts"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "symbol": "VHP",
+      "name": "Virtual Hash Power",
+      "decimals": 8,
+      "website": "https://koinos.io",
+      "note": "Made by burning KOIN; used to produce blocks.",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "koilib 10.0.0 (Multicall example)",
+          "url": "https://github.com/joticajulian/koilib/blob/master/src/Multicall.ts"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+      "symbol": "KOINDX",
+      "name": "Koindx Token",
+      "decimals": 8,
+      "website": "https://koindx.com",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG",
+      "symbol": "vETH",
+      "name": "Vortex ETH",
+      "decimals": 8,
+      "website": "https://vortexbridge.io",
+      "note": "Bridges 1:1 to ETH on Ethereum.",
+      "apps": [
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "otherChains": [
+        {
+          "chain": "ethereum",
+          "symbol": "ETH",
+          "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+          "note": "Ether; the address is WETH, the wrapped form."
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+      "symbol": "vUSDT",
+      "name": "Vortex Tether USD",
+      "decimals": 8,
+      "website": "https://vortexbridge.io",
+      "note": "Bridges 1:1 to USDT on Ethereum.",
+      "apps": [
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "otherChains": [
+        {
+          "chain": "ethereum",
+          "symbol": "USDT",
+          "address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+          "note": "Tether USD on Ethereum."
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+      "symbol": "vUSDC",
+      "name": "Vortex USD Coin",
+      "decimals": 8,
+      "website": "https://vortexbridge.io",
+      "note": "Bridges 1:1 to USDC on Ethereum.",
+      "apps": [
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "otherChains": [
+        {
+          "chain": "ethereum",
+          "symbol": "USDC",
+          "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+          "note": "USD Coin on Ethereum."
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "Vortex bridge",
+          "url": "https://vortexbridge.io"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1NHReq2apWsQ6UPBjNqcV3ABsj88Ncimiy",
+      "symbol": "pVHP",
+      "name": "Pooled VHP",
+      "decimals": 8,
+      "allowances": false,
+      "website": "https://burnkoin.com",
+      "apps": [
+        {
+          "name": "Burn KOIN",
+          "url": "https://burnkoin.com"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1LeWGhDVD8g5rGCL4aDegEf9fKyTL1KhsS",
+      "symbol": "KAN",
+      "name": "Kanvas",
+      "decimals": 8,
+      "website": "https://kanvas-app.com",
+      "apps": [
+        {
+          "name": "Kanvas",
+          "url": "https://kanvas-app.com"
+        },
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+      "symbol": "BTK",
+      "name": "Bitkoin",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD",
+      "symbol": "KCT",
+      "name": "Koin Crew Token",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1A7ix1dr77wUVD3XtCwbthbysT5LeB1CeG",
+      "symbol": "DRUGS",
+      "name": "DARE",
+      "decimals": 8,
+      "website": "https://buydrugs.fun",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "17t977jJZ7DYKPQsjqtStbpvmde1DditXW",
+      "symbol": "UP",
+      "name": "Liquidity",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        },
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        },
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1Q9o3uTa6L9XMFeUM5yfZyYuyGxn1ai2gx",
+      "symbol": "PUNKSK",
+      "name": "PunksKoin",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "143CLkKmfqa6trCbjxDMKojjeLq2q4RGD8",
+      "symbol": "OGAS",
+      "name": "Koin Ogas",
+      "decimals": 8,
+      "website": "https://twitter.com/KoinOgas",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC",
+      "symbol": "EGG",
+      "name": "Egg",
+      "decimals": 8,
+      "website": "https://1egg.art",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1KU6cUY3TwYQzTRHakUcviiYmxNepRKkhQ",
+      "symbol": "DGK",
+      "name": "Dogekoin",
+      "decimals": 8,
+      "website": "https://dogekoin.app",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1KroK111wVj8QU3ydFHqPpNyVtfgV8n755",
+      "symbol": "KROK",
+      "name": "KroKoin",
+      "decimals": 8,
+      "website": "https://krokoin.com",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1GNkfsZp9ySg314QFVZAAew1VDbjGNZrZP",
+      "symbol": "KG",
+      "name": "Koinos Garden",
+      "decimals": 8,
+      "website": "https://koinosgarden.com",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1EoGf6wPB632JudW1P12aSByLJdeNajWoU",
+      "symbol": "MEOW",
+      "name": "Maine Koon",
+      "decimals": 8,
+      "website": "https://mainekoon.info",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1LntV8aVpngLCYLTZuHuuevvUZcBhVPegf",
+      "symbol": "GAS",
+      "name": "FEEs",
+      "decimals": 8,
+      "website": "https://koinosgasfees.com",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1H1tWd95HvL2wT25qpXrVMosGdGUNPRFiA",
+      "symbol": "RWA",
+      "name": "Real World Assets",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "18JRrBdnNqQ99faV6sn6Un1MbvU5sZWgzf",
+      "symbol": "RUN",
+      "name": "STEALTH",
+      "decimals": 8,
+      "website": "https://stealthirun.github.io/Whitepaper",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "16aD3Ax1kC8WKAsNevAfwyEAzoYL9T7AYs",
+      "symbol": "BALD",
+      "name": "Bald Levine",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1KqhJUNdv3pTwVomjkCPh95Bx1w7WaUHU7",
+      "symbol": "KINU",
+      "name": "Koinos Inu",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1CXt6cUVQ26gRWdXLFPDhL1TvUNR5vp2JB",
+      "symbol": "TITCOIN",
+      "name": "Titcoin",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q",
+      "symbol": "QUACK",
+      "name": "Rich Duck",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "169UynEtFWxuvk2EX6mPphZutYDxy1NAjV",
+      "symbol": "52KPH",
+      "name": "52kph Fan Token",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+      "symbol": "FAITH",
+      "name": "Faith",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1A4Nv58odXgVK91bFHgCFWPgiu7kfsxdVY",
+      "symbol": "PACKS",
+      "name": "Lords Forsaken Packs",
+      "decimals": 0,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1HpqHhCQPqeJf15MwAGF6RmhJ9aet8Hd5k",
+      "symbol": "Kat",
+      "name": "Trump Kat",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1MKWW9dJXVUcJU9PHF1zDnzRTFQJ6q4NKy",
+      "symbol": "snake",
+      "name": "snake oil",
+      "decimals": 8,
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1C4pGZS9oBBLs4vCTehGNBa7StXqYFRc16",
+      "symbol": "FR",
+      "name": "Frenchie",
+      "decimals": 8,
+      "website": "https://frenchiekoin.com",
+      "apps": [
+        {
+          "name": "KoinDX",
+          "url": "https://koindx.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "KoinDX token list",
+          "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "address": "1Ee4FLRyLWEhmhGZzwiRe82yXtJmq5J7yJ",
+      "symbol": "RLE",
+      "name": "RL-ENERGY",
+      "decimals": 8,
+      "note": "A Koinos community token (made with the KoinCity token template).",
+      "apps": [
+        {
+          "name": "A Few Pools",
+          "url": "https://afewpools.com"
+        }
+      ],
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    }
+  ],
+  "lookalikes": [
+    {
+      "chain": "koinos",
+      "address": "15twURbNdh6S7GVXhqVs6MoZAhCfDSdoyd",
+      "symbol": "ETH",
+      "looksLike": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG",
+      "reason": "A token called ETH on Koinos. It is not vETH, and the Vortex bridge does not use it (likely from an older bridge).",
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "chain": "koinos",
+      "address": "19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH",
+      "symbol": "USDT",
+      "looksLike": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+      "reason": "A token called USDT on Koinos. It is not vUSDT, and the Vortex bridge does not use it.",
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "chain": "koinos",
+      "address": "14MjxccMUZrtBPXnNkuAC5MLtPev2Zsk3N",
+      "symbol": "USDT",
+      "looksLike": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+      "reason": "Another token called USDT on Koinos. It is not vUSDT, and the Vortex bridge does not use it.",
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "chain": "ethereum",
+      "address": "0xed11c9BCF69fdD2EEFd9Fe751BfcA32f171D53Ae",
+      "symbol": "KOIN",
+      "looksLike": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+      "reason": "The original ERC-20 KOIN from before Koinos mainnet. It is not vKOIN, and the Vortex bridge does not use it.",
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "chain": "solana",
+      "address": "8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G",
+      "symbol": "vKOIN",
+      "looksLike": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+      "reason": "A copy of vKOIN made by another bridge (Wormhole) on Solana. The Vortex bridge does not use it.",
+      "sources": [
+        {
+          "name": "A Few Pools official token list",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Verified token list and look-alikes · Koinos Tools</title>
+  <meta name="description" content="The real addresses of Koinos tokens, and known copies to avoid. An open list any wallet or app can use.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Verified token list and look-alikes</h1>
+    <p>The real addresses of Koinos tokens, and known copies to avoid.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>An open list of Koinos tokens whose contract address has been confirmed from a public source, plus a list of
+      known look-alikes: tokens that use the same name as a real one but are not it. It is one file that any
+      wallet, exchange or app can read for free.</p>
+
+    <h2>Why it matters</h2>
+    <p>On Koinos, anyone can make a token and call it “KOIN” or “USDT”. A copy can even use letters from another
+      alphabet that look the same, like a Cyrillic “О” in “KОIN”. The only thing that can't be copied is the
+      token's <strong>address</strong>. This list tells you which address is the real one.</p>
+    <p class="notice">“Verified” means <em>this is the real token of that name</em>. It does not mean the token is a
+      good buy or safe to hold. Always check the address before you trade.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Type a token's symbol (like <code>KOIN</code>) or paste its address in the box below, then click
+        <strong>Check</strong>.</li>
+      <li>Or try an example:
+        <span class="demos" id="demos">
+          <button type="button" class="secondary" data-demo="KOIN">KOIN</button>
+          <button type="button" class="secondary" data-demo="K&#x41E;IN">A fake KOIN (hidden letters)</button>
+          <button type="button" class="secondary" data-demo="19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH">A known USDT copy</button>
+          <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">The real vUSDT</button>
+        </span>
+      </li>
+      <li>Read the answer. Green means the real token; red means a copy.</li>
+    </ol>
+
+    <h2>Check a token</h2>
+    <div class="form">
+      <label for="query">Symbol, name or address</label>
+      <div class="row">
+        <input id="query" type="text" placeholder="KOIN or 1..." autocomplete="off" spellcheck="false" maxlength="64">
+        <button id="check" type="button">Check</button>
+      </div>
+    </div>
+    <div id="answer" class="result" role="status" aria-live="polite"></div>
+
+    <h2>Verified tokens <span id="count" class="hint"></span></h2>
+    <p class="hint">Click <strong>Copy</strong> to copy an address. The app links go to places where the token is used.</p>
+    <table>
+      <thead><tr><th>Token</th><th>Address</th><th>Where to use it</th></tr></thead>
+      <tbody id="tokens"><tr><td colspan="3">Loading…</td></tr></tbody>
+    </table>
+
+    <h2>Known look-alikes (not the real token)</h2>
+    <table>
+      <thead><tr><th>Looks like</th><th>Address</th><th>Why it is not the real one</th></tr></thead>
+      <tbody id="lookalikes"></tbody>
+    </table>
+
+    <h2>For wallet and app makers</h2>
+    <p>The list is a JSON file. Read it from this address (free, no key, open to any website):</p>
+    <div class="code"><button type="button" class="copy" data-copy="list-url">Copy</button><pre id="list-url">https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json</pre></div>
+    <p>Match tokens by <strong>address</strong>, never by symbol. Use the symbol only to warn: if a token that is not on
+      the list has a symbol that reads like a listed one, show a warning. Code that does this for you, in one file with
+      no dependencies:</p>
+    <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { checkToken } from './token-list.js'; // tools/token-list/src/token-list.js
+const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const { status, real } = checkToken(list, { address, symbol });
+// status: 'verified' | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
+    <p>The format is written up as an open standard: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/token-list">standards/token-list</a>.
+      It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
+
+    <h2>Add or fix a token</h2>
+    <p>Open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with the token's address
+      and a public page from its own project that shows that address. Each change is checked against the chain before
+      it is added.</p>
+    <p class="hint" id="updated"></p>
+  </main>
+</body>
+</html>

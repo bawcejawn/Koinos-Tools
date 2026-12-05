@@ -37,9 +37,9 @@
       "name": "Contract source verification",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Link a contract's code fingerprint to its public source and build settings, and show verified or not.",
-      "page": null
+      "status": "live",
+      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch by our CI.",
+      "page": "source-verification"
     },
     {
       "id": "token-list",
@@ -47,9 +47,9 @@
       "name": "Verified token list and look-alikes",
       "kind": "standard",
       "category": "wallet",
-      "status": "planned",
-      "summary": "An open list of verified tokens and known look-alikes, as a file and a standard any wallet or dapp can read.",
-      "page": null
+      "status": "live",
+      "summary": "The real addresses of Koinos tokens and known copies to avoid, as one open file any wallet or app can read, with a page to check any token.",
+      "page": "token-list"
     },
     {
       "id": "twap-price",

@@ -37,6 +37,14 @@ Windows.
 - When Carl needs to do something, give numbered, click-by-click steps in plain words, written for
   Windows.
 
+## Tool pages (Carl's rule)
+
+Every tool page (`site/<id>/index.html`) opens with three short, plain sections, in this order, as
+`<h2>` headings: **What it is, Why it matters, How to use it**. Write them for a beginner: a few
+sentences each, numbered steps under "How to use it". Details for developers go further down, in a
+`<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
+checks every page listed in `site/tools.json`.
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
@@ -74,6 +82,10 @@ npm run chain         # start the local test chain (tools/local-chain/)
 npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
+npm run test:source-verification # source verification end to end, plus its page (needs Docker and git)
+npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
+npm run test:token-list # token list chain reader end to end, plus its page in a browser (needs Docker)
+npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (read only)
 npm run test:swap-quote # swap quotes end to end: real swaps on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```

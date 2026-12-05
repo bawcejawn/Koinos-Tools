@@ -37,12 +37,34 @@ export const DESCRIPTORS = {
   fileName: 'koinos_descriptors.pb',
 };
 
+// The get_contract_metadata system contract (MIT, by Julián González, Koinos Box): mainnet runs this
+// exact code (sha256 7e4192b4..., governance proposal of December 2023) for system call 112, which
+// tells anyone a contract's code fingerprint. The kit runs it too, so tools see the same answers.
+// Pinned to one commit and checked against its SHA-256.
+export const METADATA_CONTRACT = {
+  url: 'https://raw.githubusercontent.com/joticajulian/koinos-contracts-as/5dbf5ec819d82b9583d14e5dbd97832d42de34f5/contracts/testgetcontractmetadata/getcontractmetadata.wasm',
+  sha256: '7e4192b4a84103dbc4de674a730a49b9028b56f54a99424311de7457ab74467f',
+  fileName: 'getcontractmetadata.wasm',
+};
+// Its entry point for get_contract_metadata (0x784faa08, the same number mainnet uses).
+export const METADATA_ENTRY_POINT = 0x784faa08;
+
 export function sha256Hex(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
 // Makes sure dir holds a verified copy of the descriptors file, downloading it once.
-export async function ensureDescriptors(dir, { fetchImpl = fetch, spec = DESCRIPTORS } = {}) {
+export function ensureDescriptors(dir, { fetchImpl = fetch, spec = DESCRIPTORS } = {}) {
+  return ensurePinnedFile(dir, { fetchImpl, spec });
+}
+
+// Same for the get_contract_metadata contract.
+export function ensureMetadataContract(dir, { fetchImpl = fetch, spec = METADATA_CONTRACT } = {}) {
+  return ensurePinnedFile(dir, { fetchImpl, spec });
+}
+
+// Downloads spec.url into dir once and refuses it unless its SHA-256 is spec.sha256.
+export async function ensurePinnedFile(dir, { fetchImpl = fetch, spec }) {
   const target = join(dir, spec.fileName);
   if (existsSync(target) && sha256Hex(readFileSync(target)) === spec.sha256) return target;
   let response;

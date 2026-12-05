@@ -1,0 +1,14 @@
+{
+  "standard": "koinos-source-verification/1",
+  "records": [
+    {
+      "codeSha256": "c665d3ec2d9a30de4237e302a4fd7a60ca73b9ef20055c394a63b3fa466d2cbe",
+      "name": "A Few Pools roadmap votes contract",
+      "app": {
+        "url": "https://afewpools.com/roadmap.html",
+        "site": "https://afewpools.com/"
+      },
+      "deployments": []
+    }
+  ]
+}
