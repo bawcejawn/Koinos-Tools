@@ -141,3 +141,4 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .answer p { margin: .25rem 0; }
 .links a { margin-right: .6rem; white-space: nowrap; }
 td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
+.warn { color: #b26a00; font-weight: 600; }

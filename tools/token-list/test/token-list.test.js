@@ -230,7 +230,7 @@ test('recheck() compares the whole list with the chain, and fails on a mismatch'
   assert.match(bad.problems.join('\n'), /decimals on chain are 6/);
 
   const missing = { [KOIN]: chain[KOIN], [FAKE_USDT]: chain[FAKE_USDT] };
-  const gone = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(missing) }, log: quiet });
+  const gone = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(missing), retry: { firstWaitMs: 1 } }, log: quiet });
   assert.match(gone.problems.join('\n'), /could not read it/);
 
   // A node on another chain is skipped; with no right node, it stops.
@@ -238,4 +238,70 @@ test('recheck() compares the whole list with the chain, and fails on a mismatch'
   const broken = sample();
   broken.tokens[0].decimals = 'x';
   assert.equal((await recheck({ list: broken, nodes: [], log: quiet })).ok, false);
+});
+
+// ---------- tiers (Carl, 2026-12-05: list every token found, not only one exchange's) ----------
+
+const CODE = 'ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc';
+const FOUND = '1Ee4FLRyLWEhmhGZzwiRe82yXtJmq5J7yJ';
+const FOUND2 = '1HpqHhCQPqeJf15MwAGF6RmhJ9aet8Hd5k';
+const tiered = () => {
+  const list = sample();
+  list.codeTemplates = [{ codeSha256: CODE, name: 'Template', note: 'Checked.', sources: SRC, checked: '2026-12-05' }];
+  list.tokens.push(
+    { address: FOUND, symbol: 'RLE', name: 'RL-ENERGY', decimals: 8, tier: 'known-code', codeSha256: CODE, sources: SRC, checked: '2026-12-05' },
+    { address: FOUND2, symbol: 'Kat 😺', name: 'Kat', decimals: 8, tier: 'unreviewed', sources: SRC, checked: '2026-12-05' },
+  );
+  return list;
+};
+
+test('tiers: a valid tiered list, and the rules that keep tiers honest', () => {
+  assert.deepEqual(validateList(tiered()), []);
+  const cases = [
+    [(l) => { l.tokens[2].tier = 'trusted'; }, /tier must be one of/],
+    [(l) => { l.tokens[2].codeSha256 = 'b'.repeat(64); }, /codeSha256 of one of the codeTemplates/],
+    [(l) => { delete l.tokens[2].codeSha256; }, /codeSha256 of one of the codeTemplates/],
+    [(l) => { l.tokens[2].codeSha256 = 'XYZ'; }, /64 lowercase hex/],
+    [(l) => { l.codeTemplates[0].codeSha256 = 'abc'; }, /codeTemplates\[0\]: codeSha256/],
+    [(l) => { l.codeTemplates.push({ ...l.codeTemplates[0] }); }, /listed twice/],
+    [(l) => { l.codeTemplates[0].sources = []; }, /sources/],
+    [(l) => { l.codeTemplates = {}; }, /codeTemplates must be an array/],
+    [(l) => { l.tokens[3].symbol = 'K0IN'; }, /reads the same as verified/], // a copy of a verified name is never a token
+    [(l) => { l.tokens[3].symbol = 'bad\u0000'; }, /control characters/],
+    [(l) => { l.tokens[3].symbol = 'x'.repeat(33); }, /1 to 32/],
+    [(l) => { l.lookalikes[0].looksLike = FOUND; }, /verified token/], // only verified tokens can be copied
+  ];
+  for (const [change, expected] of cases) {
+    const list = tiered();
+    change(list);
+    const errors = validateList(list);
+    assert.ok(errors.some((e) => expected.test(e)), `${expected}: got ${JSON.stringify(errors)}`);
+  }
+  // Two unverified tokens may share a symbol (nobody is claiming to be the real one).
+  const twins = tiered();
+  twins.tokens.push({ ...twins.tokens[3], address: OTHER });
+  assert.deepEqual(validateList(twins), []);
+});
+
+test('tiers: only verified tokens are "verified"; others are "listed", and copies are still caught', () => {
+  const list = tiered();
+  const known = checkToken(list, { address: FOUND });
+  assert.equal(known.status, 'listed');
+  assert.equal(known.token.tier, 'known-code');
+  assert.equal(checkToken(list, { address: FOUND2, symbol: 'Kat 😺' }).status, 'listed');
+  // A listed token whose chain symbol now reads like a verified one is reported as a look-alike.
+  const renamed = checkToken(list, { address: FOUND2, symbol: 'KOIN' });
+  assert.equal(renamed.status, 'lookalike');
+  assert.equal(renamed.real.address, KOIN);
+  // A new token named like an unverified one is not a "look-alike": nothing is claimed about it.
+  assert.equal(checkToken(list, { address: OTHER, symbol: 'RLE' }).status, 'unknown');
+
+  const rle = search(list, 'rle');
+  assert.deepEqual(rle.verified, []);
+  assert.deepEqual(rle.listed.map((t) => t.symbol), ['RLE']);
+  assert.equal(rle.verdict, 'unsure');
+  assert.equal(search(list, FOUND).verdict, 'unsure');
+  assert.deepEqual(search(list, FOUND).listed.map((t) => t.address), [FOUND]);
+  assert.equal(search(list, 'koin').verdict, 'good');
+  assert.deepEqual(search(list, 'koin').listed, []);
 });

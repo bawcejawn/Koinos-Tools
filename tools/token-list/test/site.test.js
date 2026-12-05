@@ -70,3 +70,16 @@ test('the hub lists this tool as live, pointing at this page', () => {
   assert.equal(entry.status, 'live');
   assert.equal(entry.page, 'token-list');
 });
+
+test('the page explains every tier, including what was NOT checked, and has a table for each', () => {
+  assert.match(page, /<h2>What the tiers mean<\/h2>/);
+  for (const tier of ['Verified', 'Known code', 'Unreviewed']) assert.match(page, new RegExp(`<strong[^>]*>${tier}</strong>`));
+  assert.match(page, /What we did <em>not<\/em> check/);
+  assert.match(page, /Nobody pays to be listed/);
+  for (const id of ['tokens', 'tokens-known', 'tokens-unreviewed', 'lookalikes']) assert.match(page, new RegExp(`<tbody id="${id}">`));
+  assert.match(app, /byTier\('known-code'\)/);
+  assert.match(app, /byTier\('unreviewed'\)/);
+  // A token that is not verified is never shown with the green "Real" mark.
+  assert.match(app, /function listedLine/);
+  assert.doesNotMatch(app.slice(app.indexOf('function listedLine'), app.indexOf('function verifiedLine')), /Real|class: 'ok'/);
+});

@@ -48,7 +48,7 @@
       "kind": "standard",
       "category": "wallet",
       "status": "live",
-      "summary": "The real addresses of Koinos tokens and known copies to avoid, as one open file any wallet or app can read, with a page to check any token.",
+      "summary": "Every Koinos token we can find, in three plain tiers (verified, known code, unreviewed), plus known copies to avoid. One open file any wallet or app can read, with a page to check any token.",
       "page": "token-list"
     },
     {

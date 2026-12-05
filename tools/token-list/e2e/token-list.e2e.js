@@ -123,10 +123,20 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.goto(`${base}/token-list/`);
     // The real shipped list loads and shows every token, with a Copy button each.
     const { tokens, lookalikes } = (await (await fetch(`${base}/token-list/mainnet.json`)).json());
+    const tier = (name) => tokens.filter((t) => (t.tier ?? 'verified') === name).length;
     await page.waitForSelector('#tokens tr:nth-child(2)');
-    assert.equal(await page.locator('#tokens tr').count(), tokens.length);
+    assert.equal(await page.locator('#tokens tr').count(), tier('verified'));
+    assert.equal(await page.locator('#tokens-known tr').count(), tier('known-code'));
+    assert.equal(await page.locator('#tokens-unreviewed tr').count(), tier('unreviewed'));
     assert.equal(await page.locator('#lookalikes tr').count(), lookalikes.length);
-    assert.equal(await page.locator('#tokens [data-copy-text]').count(), tokens.length);
+    assert.equal(await page.locator('#tokens [data-copy-text]').count(), tier('verified'));
+    // An unverified token is answered in amber, never as "Real".
+    const unreviewed = tokens.find((t) => t.tier === 'unreviewed');
+    await page.fill('#query', unreviewed.address);
+    await page.click('#check');
+    await page.waitForSelector('#answer .answer.unsure');
+    assert.doesNotMatch(await page.textContent('#answer'), /Real/);
+    assert.match(await page.textContent('#answer'), /not reviewed/);
 
     // Demo buttons.
     await page.click('[data-demo="KOIN"]');

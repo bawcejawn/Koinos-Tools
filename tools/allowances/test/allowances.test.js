@@ -73,7 +73,8 @@ async function approveEvent(token, owner, spender, value = '5') {
 test('addresses: only valid Koinos addresses pass', () => {
   const a = newAddress();
   assert.equal(isAddress(a), true);
-  for (const bad of ['', 'abc', `${a.slice(0, -1)}x`, a.replace(/.$/, (c) => (c === '1' ? '2' : '1')), '<img src=x>', null, 42, `${a} `]) {
+  // (The changed last letter must differ from the real one: a random address can end in x.)
+  for (const bad of ['', 'abc', `${a.slice(0, -1)}${a.endsWith('x') ? 'y' : 'x'}`, a.replace(/.$/, (c) => (c === '1' ? '2' : '1')), '<img src=x>', null, 42, `${a} `]) {
     assert.equal(isAddress(bad), false, String(bad));
   }
 });
