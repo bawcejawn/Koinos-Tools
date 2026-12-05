@@ -330,6 +330,16 @@
       "status": "live",
       "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
       "page": "raffle"
+    },
+    {
+      "id": "cross-chain-swap",
+      "number": 43,
+      "name": "Cross-chain swaps",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "Trade Koinos tokens for coins on other chains (Ethereum, BNB Chain and more). Both sides lock their coins with the same secret: either both get paid, or both get their coins back after a deadline. Test networks first.",
+      "page": null
     }
   ]
 }
