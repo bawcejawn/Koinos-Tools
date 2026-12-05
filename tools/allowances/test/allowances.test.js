@@ -1,0 +1,306 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { Contract, Serializer, Signer, utils } from 'koilib';
+import { NodeError } from '../../koilib-fixes/src/index.js';
+import {
+  MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet,
+  findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
+} from '../src/allowances.js';
+
+// Everything here runs against a fake node in memory. Keys are random, made at run time.
+const newAddress = () => new Signer({ privateKey: randomBytes(32) }).getAddress();
+const serializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.tokenAbi.types);
+const M = utils.tokenAbi.methods;
+const ENTRY = Object.fromEntries(Object.entries(M).map(([name, m]) => [m.entry_point, name]));
+const TEST_CHAIN_ID = utils.encodeBase64url(new Uint8Array([0x12, 0x20, ...new Array(32).fill(9)]));
+
+// A fake node with KCS-4 tokens. tokens: { [address]: { symbol, allowances: { [owner]: { [spender]: value } }, noAllowances } }
+function fakeNode({ tokens = {}, history = {}, chainId = TEST_CHAIN_ID, historyError, readError } = {}) {
+  const calls = [];
+  const node = {
+    calls,
+    sent: [],
+    async getChainId() { return chainId; },
+    async readContract({ contract_id: id, entry_point: entry, args }) {
+      calls.push(['read', id, ENTRY[entry]]);
+      if (readError) throw readError;
+      const token = tokens[id];
+      if (!token) throw new Error('contract does not exist');
+      const name = ENTRY[entry];
+      const encode = async (value, type) => ({ result: utils.encodeBase64url(await serializer.serialize(value, type)) });
+      if (name === 'name') return encode({ value: token.name ?? 'Test' }, 'token.str');
+      if (name === 'symbol') return encode({ value: token.symbol ?? 'TST' }, 'token.str');
+      if (name === 'decimals') return encode({ value: token.decimals ?? 8 }, 'token.uint32');
+      if (name === 'getAllowances') {
+        if (token.noAllowances) throw new Error('unknown entry point');
+        const a = await serializer.deserialize(args, 'token.get_allowances_args');
+        const all = Object.entries(token.allowances?.[a.owner] ?? {}).sort(([x], [y]) => (x < y ? -1 : 1));
+        const from = a.start ? all.findIndex(([s]) => s === a.start) + 1 : 0;
+        const page = token.repeat ? all.slice(0, a.limit) : all.slice(from, from + a.limit);
+        return encode({ owner: a.owner, allowances: page.map(([spender, value]) => ({ spender, value: String(value) })) }, 'token.get_allowances_return');
+      }
+      if (name === 'allowance') {
+        const a = await serializer.deserialize(args, 'token.allowance_args');
+        return encode({ value: String(token.allowances?.[a.owner]?.[a.spender] ?? 0) }, 'token.uint64');
+      }
+      throw new Error(`fake node: ${name} not handled`);
+    },
+    async call(method, params) {
+      if (method === 'chain.read_contract') return node.readContract(params);
+      if (method === 'account_history.get_account_history') {
+        calls.push(['history', params]);
+        if (historyError) throw historyError;
+        // Newest first, like the real service with ascending: false.
+        const all = (history[params.address] ?? []).map((events, i) => ({ seq_num: String(i), trx: { receipt: { events } } }));
+        const top = params.seq_num === undefined ? all.length - 1 : Number(params.seq_num);
+        const values = [];
+        for (let i = top; i >= 0 && values.length < params.limit; i--) values.push(all[i]);
+        return { values };
+      }
+      if (method === 'mempool.get_reserved_account_rc') return {};
+      throw new Error(`fake node: ${method} not handled`);
+    },
+  };
+  return node;
+}
+
+async function approveEvent(token, owner, spender, value = '5') {
+  const data = utils.encodeBase64url(await serializer.serialize({ owner, spender, value }, 'token.approve_args'));
+  return { source: token, name: 'token.approve_event', data, impacted: [spender, owner] };
+}
+
+test('addresses: only valid Koinos addresses pass', () => {
+  const a = newAddress();
+  assert.equal(isAddress(a), true);
+  for (const bad of ['', 'abc', `${a.slice(0, -1)}x`, a.replace(/.$/, (c) => (c === '1' ? '2' : '1')), '<img src=x>', null, 42, `${a} `]) {
+    assert.equal(isAddress(bad), false, String(bad));
+  }
+});
+
+test('amounts: formatted with the token decimals, and the maximum shown as Unlimited', () => {
+  assert.equal(formatAmount(150000000n, 8), '1.5');
+  assert.equal(formatAmount('1', 8), '0.00000001');
+  assert.equal(formatAmount(7n, 0), '7');
+  assert.equal(formatAmount(UNLIMITED, 8), 'Unlimited');
+  assert.equal(formatAmount(UNLIMITED - 1n, 8), '184467440737.09551614');
+  // Unknown decimals: shown as the raw whole number, never guessed.
+  assert.equal(formatAmount(5n, null), '5');
+});
+
+test('listAllowances reads every page, leaves out zero allowances, and stops on repeats', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const spenders = Array.from({ length: 7 }, newAddress);
+  const allowances = Object.fromEntries(spenders.map((s, i) => [s, i])); // the first is 0
+  const node = fakeNode({ tokens: { [token]: { allowances: { [owner]: allowances } } } });
+  const result = await listAllowances(node, token, owner, { pageSize: 3 });
+  assert.equal(result.supported, true);
+  assert.equal(result.complete, true);
+  assert.equal(result.allowances.length, 6);
+  assert.ok(result.allowances.every((a) => a.value > 0n));
+  assert.equal(node.calls.filter((c) => c[2] === 'getAllowances').length, 3);
+
+  // A contract that keeps returning the same first page does not loop forever.
+  const looping = fakeNode({ tokens: { [token]: { repeat: true, allowances: { [owner]: allowances } } } });
+  const again = await listAllowances(looping, token, owner, { pageSize: 3, maxPages: 50 });
+  const firstPage = Object.entries(allowances).sort(([x], [y]) => (x < y ? -1 : 1)).slice(0, 3);
+  assert.equal(again.allowances.length, firstPage.filter(([, v]) => v > 0).length);
+  assert.equal(looping.calls.length, 2);
+
+  // Too many pages: says it is incomplete.
+  const capped = await listAllowances(fakeNode({ tokens: { [token]: { allowances: { [owner]: allowances } } } }), token, owner, { pageSize: 2, maxPages: 2 });
+  assert.equal(capped.complete, false);
+});
+
+test('listAllowances: a token without get_allowances is "not supported", a dead node is an error', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const plain = await listAllowances(fakeNode({ tokens: { [token]: { noAllowances: true } } }), token, owner);
+  assert.equal(plain.supported, false);
+  const down = fakeNode({ readError: new NodeError('node did not answer in time', { kind: 'timeout' }) });
+  await assert.rejects(listAllowances(down, token, owner), NodeError);
+  await assert.rejects(listAllowances(down, token, 'not-an-address'), /owner is not a valid Koinos address/);
+});
+
+test('an error that is not an answer from the node is reported, never read as "no allowances"', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  for (const error of [new TypeError('fetch failed'), new NodeError('no answer', { kind: 'network' })]) {
+    const node = fakeNode({ readError: error });
+    await assert.rejects(listAllowances(node, token, owner), (e) => e === error);
+    const result = await checkWallet(node, owner, { extraTokens: [token] });
+    assert.equal(result.failed.length, 1);
+    assert.equal(result.unsupported.length, 0);
+  }
+  // A node that answers "unknown method" for account history has none.
+  const plainNode = fakeNode({ historyError: new Error('{"error":"unknown method","code":-32601}') });
+  assert.equal((await findApprovedTokens(plainNode, owner)).available, false);
+  // But a node that cannot be reached is an error, not "no history".
+  await assert.rejects(findApprovedTokens(fakeNode({ historyError: new TypeError('fetch failed') }), owner), /fetch failed/);
+});
+
+test('readTokenInfo: odd or hostile token data is cut down, not trusted', async () => {
+  const token = newAddress();
+  const info = await readTokenInfo(fakeNode({ tokens: { [token]: { name: `<script>${'x'.repeat(500)}`, symbol: 'A'.repeat(40), decimals: 99 } } }), token);
+  assert.equal(info.name.length, 64);
+  assert.equal(info.symbol.length, 16);
+  assert.equal(info.decimals, null);
+});
+
+test('findApprovedTokens: finds tokens the owner approved, newest first, page by page', async () => {
+  const owner = newAddress();
+  const [t1, t2, t3] = [newAddress(), newAddress(), newAddress()];
+  const other = newAddress();
+  const history = {
+    [owner]: [
+      [await approveEvent(t1, owner, newAddress())],
+      [{ source: t2, name: 'token.transfer_event', data: '', impacted: [owner] }],
+      // Someone else approved OUR owner as a spender: not an allowance the owner gave.
+      [await approveEvent(t3, other, owner)],
+      [await approveEvent(t2, owner, newAddress())],
+      [{ source: 'junk<b>', name: 'token.approve_event', data: '', impacted: [owner] }],
+    ],
+  };
+  const node = fakeNode({ history });
+  const found = await findApprovedTokens(node, owner, { pageSize: 2 });
+  assert.deepEqual(found.tokens.sort(), [t1, t2].sort());
+  assert.equal(found.complete, true);
+  assert.equal(found.available, true);
+  assert.equal(found.scanned, 5);
+  assert.deepEqual(node.calls.map((c) => c[1].seq_num), [undefined, '2', '0']);
+
+  const capped = await findApprovedTokens(fakeNode({ history }), owner, { pageSize: 2, maxEntries: 3 });
+  assert.equal(capped.complete, false);
+  assert.equal(capped.scanned, 3);
+});
+
+test('findApprovedTokens: a node without account history says so', async () => {
+  const node = fakeNode({ historyError: new Error('unknown method: account_history.get_account_history') });
+  const found = await findApprovedTokens(node, newAddress());
+  assert.deepEqual(found, { tokens: [], scanned: 0, complete: false, available: false });
+});
+
+test('checkWallet: combines known, typed and discovered tokens, riskiest first', async () => {
+  const owner = newAddress();
+  const [koin, typed, found, plain, broken] = [newAddress(), newAddress(), newAddress(), newAddress(), newAddress()];
+  const [s1, s2, s3] = [newAddress(), newAddress(), newAddress()];
+  const tokens = {
+    [koin]: { symbol: 'KOIN', allowances: { [owner]: { [s1]: 100 } } },
+    [typed]: { symbol: 'TYP', allowances: { [owner]: { [s2]: 0 } } },
+    [found]: { symbol: 'FND', allowances: { [owner]: { [s3]: UNLIMITED } } },
+    [plain]: { symbol: 'OLD', noAllowances: true },
+  };
+  const history = { [owner]: [[await approveEvent(found, owner, s3)]] };
+  const steps = [];
+  const node = fakeNode({ tokens, history });
+  const result = await checkWallet(node, owner, {
+    knownTokens: [koin], extraTokens: [typed, plain, broken, koin, 'nonsense'], onProgress: (p) => steps.push(p.step),
+  });
+  assert.deepEqual(result.rows.map((r) => [r.token.symbol, r.spender, r.unlimited]), [['FND', s3, true], ['KOIN', s1, false]]);
+  assert.deepEqual(result.checked.map((t) => t.symbol).sort(), ['FND', 'KOIN', 'TYP']);
+  assert.deepEqual(result.unsupported.map((t) => t.symbol), ['OLD', null]); // null: no contract there at all
+  assert.equal(result.failed.length, 0); // a missing contract reads as "not supported"
+  assert.equal(steps[0], 'history');
+  assert.equal(steps.filter((s) => s === 'token').length, 5);
+});
+
+test('checkWallet: a dead node shows as failed tokens, and history trouble does not stop the check', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const down = fakeNode({ readError: new NodeError('the node did not answer in time', { kind: 'timeout' }), historyError: new NodeError('x', { kind: 'network' }) });
+  const result = await checkWallet(down, owner, { extraTokens: [token] });
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.failed.length, 1);
+  assert.equal(result.failed[0].address, token);
+  assert.equal(result.history.available, false);
+});
+
+test('assertNetwork: mainnet must be mainnet, a test chain must not be', async () => {
+  await assertNetwork(fakeNode({ chainId: MAINNET_CHAIN_ID }), 'mainnet');
+  await assertNetwork(fakeNode(), 'test');
+  await assert.rejects(assertNetwork(fakeNode(), 'mainnet'), /not Koinos mainnet/);
+  await assert.rejects(assertNetwork(fakeNode({ chainId: MAINNET_CHAIN_ID }), 'test'), /MAINNET/);
+  await assert.rejects(assertNetwork(fakeNode(), 'other'), /network must be/);
+});
+
+test('buildRevokeOperations: approve(owner, spender, 0) for each item, checked', async () => {
+  const owner = newAddress();
+  const items = [{ token: newAddress(), spender: newAddress() }, { token: newAddress(), spender: newAddress() }];
+  const ops = await buildRevokeOperations(owner, items);
+  assert.equal(ops.length, 2);
+  for (const [i, op] of ops.entries()) {
+    assert.equal(op.call_contract.contract_id, items[i].token);
+    assert.equal(op.call_contract.entry_point, M.approve.entry_point);
+    const args = await serializer.deserialize(op.call_contract.args, 'token.approve_args');
+    assert.deepEqual({ owner: args.owner, spender: args.spender, value: String(args.value ?? '0') }, { owner, spender: items[i].spender, value: '0' });
+  }
+  await assert.rejects(buildRevokeOperations(owner, []), /at least one/);
+  await assert.rejects(buildRevokeOperations(owner, [items[0], items[0]]), /listed twice/);
+  await assert.rejects(buildRevokeOperations(owner, [{ token: 'x', spender: items[0].spender }]), /token is not a valid/);
+  await assert.rejects(buildRevokeOperations('x', items), /owner is not a valid/);
+  const many = Array.from({ length: MAX_REVOKES_PER_TX + 1 }, () => ({ token: newAddress(), spender: newAddress() }));
+  await assert.rejects(buildRevokeOperations(owner, many), /at most 10/);
+});
+
+test('verifyTransaction refuses anything but the cancels that were built', async () => {
+  const owner = newAddress();
+  const items = [{ token: newAddress(), spender: newAddress() }];
+  const good = { header: { payer: owner }, operations: await buildRevokeOperations(owner, items) };
+  await verifyTransaction(good, owner, items);
+
+  const variants = {
+    'another payer': { ...good, header: { payer: newAddress() } },
+    'another payee': { ...good, header: { payer: owner, payee: newAddress() } },
+    'extra op': { ...good, operations: [...good.operations, ...good.operations] },
+    'other token': { ...good, operations: [{ call_contract: { ...good.operations[0].call_contract, contract_id: newAddress() } }] },
+    transfer: { ...good, operations: [{ call_contract: { ...good.operations[0].call_contract, entry_point: M.transfer.entry_point } }] },
+    'upload': { ...good, operations: [{ upload_contract: {} }] },
+  };
+  for (const [what, tx] of Object.entries(variants)) {
+    await assert.rejects(verifyTransaction(tx, owner, items), /Nothing was sent/, what);
+  }
+  const nonZero = await new Contract({ id: items[0].token, abi: utils.tokenAbi }).functions.approve({ owner, spender: items[0].spender, value: '1' }, { onlyOperation: true });
+  await assert.rejects(verifyTransaction({ header: { payer: owner }, operations: [nonZero.operation] }, owner, items), /not set the allowance to 0/);
+  const otherSpender = await new Contract({ id: items[0].token, abi: utils.tokenAbi }).functions.approve({ owner, spender: newAddress(), value: '0' }, { onlyOperation: true });
+  await assert.rejects(verifyTransaction({ header: { payer: owner }, operations: [otherSpender.operation] }, owner, items), /not set the allowance to 0/);
+});
+
+test('revokeAllowances refuses before signing when the wallet or network is wrong', async () => {
+  const owner = newAddress();
+  const items = [{ token: newAddress(), spender: newAddress() }];
+  let signed = 0;
+  const signer = (address) => ({ getAddress: () => address, signTransaction: async (tx) => { signed += 1; return tx; } });
+  await assert.rejects(revokeAllowances({ provider: fakeNode(), signer: signer(newAddress()), owner, items, network: 'test' }), /not the wallet/);
+  await assert.rejects(revokeAllowances({ provider: fakeNode({ chainId: MAINNET_CHAIN_ID }), signer: signer(owner), owner, items, network: 'test' }), /MAINNET/);
+  await assert.rejects(revokeAllowances({ provider: fakeNode(), signer: signer(owner), owner, items, network: 'mainnet' }), /not Koinos mainnet/);
+  await assert.rejects(revokeAllowances({ provider: fakeNode(), signer: undefined, owner, items, network: 'test' }), /signer are required/);
+  assert.equal(signed, 0);
+});
+
+test('revokeAllowances refuses a wallet that signs something else', async () => {
+  const owner = newAddress();
+  const items = [{ token: newAddress(), spender: newAddress() }];
+  const node = fakeNode();
+  Object.assign(node, {
+    async getAccountRc() { return '100000000000'; },
+    async getNextNonce() { return 'KAE='; },
+    async sendTransaction(tx, broadcast) {
+      node.sent.push(broadcast);
+      return { receipt: { rc_used: '1400000', reverted: false }, transaction: tx };
+    },
+  });
+  // A "wallet" that swaps in a transfer when asked to sign for real.
+  let calls = 0;
+  const evil = {
+    getAddress: () => owner,
+    async signTransaction(tx) {
+      calls += 1;
+      if (calls === 2) tx.operations = [{ call_contract: { ...tx.operations[0].call_contract, entry_point: M.transfer.entry_point } }];
+      tx.signatures = ['AAAA'];
+      return tx;
+    },
+  };
+  await assert.rejects(revokeAllowances({ provider: node, signer: evil, owner, items, network: 'test' }), /not the cancel that was built/);
+  assert.deepEqual(node.sent, [false]); // only the dry run reached the node, never a broadcast
+});

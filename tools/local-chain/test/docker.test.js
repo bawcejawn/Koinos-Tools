@@ -65,6 +65,7 @@ test('compose file: pinned official images, local-only ports, no peer-to-peer', 
   const text = readFileSync(COMPOSE_FILE, 'utf8');
   const images = [...text.matchAll(/image:\s*(\S+)/g)].map((m) => m[1]);
   assert.deepEqual(images.sort(), [
+    'koinos/koinos-account-history:v1.1.0',
     'koinos/koinos-block-store:v1.1.0',
     'koinos/koinos-chain:v1.5.2',
     'koinos/koinos-jsonrpc:v1.2.0',

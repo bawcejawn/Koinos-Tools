@@ -11,3 +11,4 @@ secrets/
 Thumbs.db
 coverage/
 local-chain-data/
+site/lib/

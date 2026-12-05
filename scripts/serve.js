@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSite } from './build-site.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -49,6 +50,7 @@ export function createSiteServer(root) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = fileURLToPath(new URL('../site/', import.meta.url));
+  buildSite(); // copies koilib, kondor-js and tool code into site/lib/
   const port = Number(process.env.PORT) || 8080;
   createSiteServer(root).listen(port, '127.0.0.1', () => {
     console.log(`Site running at http://localhost:${port}  (press Ctrl+C to stop)`);

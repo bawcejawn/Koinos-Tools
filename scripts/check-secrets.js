@@ -89,6 +89,8 @@ export function scanText(text) {
 }
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'coverage', 'local-chain-data']);
+// Generated copies of installed packages and tool code (scripts/build-site.js), git-ignored.
+const SKIP_PATHS = new Set([join('site', 'lib')]);
 const BINARY_EXT = /\.(png|jpe?g|gif|ico|webp|woff2?|ttf|zip|gz|wasm|pdf)$/i;
 
 function listFiles(root) {
@@ -100,7 +102,8 @@ function listFiles(root) {
     const walk = (dir) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
+          const path = join(dir, entry.name);
+          if (!SKIP_DIRS.has(entry.name) && !SKIP_PATHS.has(relative(root, path))) walk(path);
         } else if (entry.isFile()) {
           files.push(relative(root, join(dir, entry.name)));
         }

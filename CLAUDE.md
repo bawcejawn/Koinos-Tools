@@ -73,6 +73,8 @@ npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
+npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
+npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

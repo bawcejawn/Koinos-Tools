@@ -1,0 +1,274 @@
+// The allowance checker page. Reads allowances from a Koinos node, and cancels them by asking
+// the person's own Kondor wallet to sign. This file never sees a private key.
+// Everything from the chain or the person is shown with textContent, never as HTML.
+
+import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import {
+  MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, explainError, formatAmount, isAddress,
+  parseAddressList, parseNodeUrl, revokeAllowances, MAINNET_CHAIN_ID,
+} from '../lib/tools/allowances/src/allowances.js';
+import { utils } from 'koilib';
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'),
+  connect: $('connect'), tokens: $('tokens'), check: $('check'), status: $('status'), results: $('results'),
+  summary: $('summary'), rows: $('rows'), revokeSelected: $('revoke-selected'), notes: $('notes'),
+};
+
+const state = {
+  connected: null, // the address Kondor gave us, if any
+  view: null, // { provider, network, owner, rows } from the last check
+  busy: false,
+};
+
+function say(text, kind = '') {
+  el.status.replaceChildren();
+  const span = document.createElement('span');
+  if (kind) span.className = kind;
+  span.textContent = text;
+  el.status.append(span);
+}
+
+function plain(error) {
+  const message = String(error?.message ?? error);
+  if (/reject|denied|cancel|closed/i.test(message)) return 'You said no in Kondor. Nothing was sent.';
+  return explainError(error)?.message ?? message;
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  for (const b of [el.check, el.connect]) b.disabled = busy;
+  for (const b of el.rows.querySelectorAll('button')) b.disabled = busy || !canRevoke();
+  updateSelected();
+}
+
+// Which node and network the person picked. For "another node", the chain id decides.
+async function pickNode() {
+  const choice = el.network.value;
+  if (choice === 'custom') {
+    const url = parseNodeUrl(el.customUrl.value);
+    const provider = new TimeoutProvider([url]);
+    const chainId = await provider.getChainId();
+    const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+    return { provider, network, knownTokens: network === 'mainnet' ? NETWORKS.mainnet.knownTokens : [], label: url };
+  }
+  const preset = NETWORKS[choice];
+  if (!preset) throw new Error('pick a network');
+  const provider = new TimeoutProvider([...preset.rpc]);
+  await assertNetwork(provider, preset.network);
+  return { provider, network: preset.network, knownTokens: [...preset.knownTokens], label: preset.label };
+}
+
+el.network.addEventListener('change', () => {
+  el.customRow.hidden = el.network.value !== 'custom';
+});
+
+el.connect.addEventListener('click', async () => {
+  if (!window.kondor) {
+    say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    return;
+  }
+  setBusy(true);
+  say('Waiting for Kondor… pick an account in the Kondor window.');
+  try {
+    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Unlock Kondor and try again.');
+    const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find(isAddress) : undefined;
+    if (!address) throw new Error('Kondor did not share an account.');
+    state.connected = address;
+    el.owner.value = address;
+    say(`Connected: ${address}`, 'ok');
+    if (state.view) render(state.view);
+  } catch (error) {
+    say(plain(error), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+
+el.check.addEventListener('click', () => check());
+
+async function check() {
+  const owner = el.owner.value.trim();
+  if (!isAddress(owner)) {
+    say('Type or paste a valid Koinos wallet address, or click Connect Kondor.', 'bad');
+    return;
+  }
+  let extra;
+  try {
+    extra = parseAddressList(el.tokens.value);
+  } catch (error) {
+    say(plain(error), 'bad');
+    return;
+  }
+  setBusy(true);
+  el.results.hidden = true;
+  say('Connecting to the node…');
+  try {
+    const node = await pickNode();
+    const result = await checkWallet(node.provider, owner, {
+      knownTokens: node.knownTokens,
+      extraTokens: extra.addresses,
+      onProgress: (p) => say(p.step === 'history' ? 'Reading the wallet history…' : `Checking token ${p.index + 1} of ${p.total}…`),
+    });
+    state.view = { ...node, owner, ...result, ignored: extra.invalid };
+    render(state.view);
+    say(result.rows.length ? `Found ${result.rows.length} allowance(s).` : 'No allowances found.', result.rows.length ? '' : 'ok');
+  } catch (error) {
+    say(plain(error), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function canRevoke() {
+  return Boolean(state.view && state.connected && state.connected === state.view.owner && window.kondor);
+}
+
+function tokenLabel(token) {
+  const wrap = document.createElement('div');
+  const strong = document.createElement('strong');
+  strong.textContent = token.symbol ?? 'Unknown token';
+  wrap.append(strong);
+  if (token.name) wrap.append(` ${token.name}`);
+  wrap.append(document.createElement('br'), code(token.address));
+  return wrap;
+}
+
+function code(text) {
+  const c = document.createElement('code');
+  c.textContent = text;
+  return c;
+}
+
+function render(view) {
+  el.results.hidden = false;
+  el.rows.replaceChildren();
+  const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';
+  el.summary.textContent = `Wallet ${view.owner} on ${network}. ${view.checked.length} token(s) checked.` +
+    (canRevoke() ? '' : ' To cancel, connect this wallet with Kondor.');
+  for (const [i, row] of view.rows.entries()) {
+    const tr = document.createElement('tr');
+    tr.dataset.index = String(i);
+    const pick = document.createElement('input');
+    pick.type = 'checkbox';
+    pick.className = 'pick';
+    pick.setAttribute('aria-label', `Pick ${row.token.symbol ?? row.token.address} for ${row.spender}`);
+    pick.disabled = !canRevoke();
+    pick.addEventListener('change', updateSelected);
+    const amount = document.createElement('span');
+    amount.textContent = formatAmount(row.value, row.token.decimals ?? 0) + (row.token.decimals === null && !row.unlimited ? ' (raw units)' : '');
+    if (row.unlimited) amount.className = 'bad';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Cancel';
+    button.disabled = !canRevoke();
+    button.addEventListener('click', () => revoke([i]));
+    const cells = [pick, tokenLabel(row.token), code(row.spender), amount, button];
+    for (const c of cells) {
+      const td = document.createElement('td');
+      td.append(c);
+      tr.append(td);
+    }
+    if (row.done) {
+      button.replaceWith(Object.assign(document.createElement('span'), { className: 'ok', textContent: 'Cancelled' }));
+      pick.disabled = true;
+    }
+    el.rows.append(tr);
+  }
+  el.notes.replaceChildren();
+  const note = (text) => el.notes.append(Object.assign(document.createElement('li'), { textContent: text }));
+  if (view.unsupported.length) {
+    note(`Cannot list allowances (older token, or no token at that address): ${view.unsupported.map((t) => t.symbol ?? t.address).join(', ')}.`);
+  }
+  for (const f of view.failed) note(`Could not check ${f.address}: ${f.message}`);
+  if (!view.history.available) note('This node has no account history, so only KOIN, VHP and the tokens you typed were checked.');
+  else if (!view.history.complete) note(`Only the newest ${view.history.scanned} history entries were read. Type older tokens under "Also check these tokens".`);
+  if (view.incomplete.length) note(`Some tokens have more allowances than this page reads (1,000): ${view.incomplete.join(', ')}.`);
+  if (view.skipped) note(`${view.skipped} more token(s) were not checked (limit 100).`);
+  if (view.ignored?.length) note(`Not token addresses, so skipped: ${view.ignored.join(', ')}.`);
+  updateSelected();
+}
+
+function selected() {
+  return [...el.rows.querySelectorAll('input.pick:checked')].map((box) => Number(box.closest('tr').dataset.index));
+}
+
+function updateSelected() {
+  const n = selected().length;
+  el.revokeSelected.disabled = state.busy || !canRevoke() || n === 0 || n > MAX_REVOKES_PER_TX;
+  el.revokeSelected.textContent = n > MAX_REVOKES_PER_TX ? `Pick at most ${MAX_REVOKES_PER_TX}` : `Cancel the ones ticked (${n})`;
+}
+
+el.revokeSelected.addEventListener('click', () => revoke(selected()));
+
+// Kondor's signer, wrapped so koilib's transaction is handed over as plain data (the extension
+// cannot receive class instances) with the token ABI, so Kondor shows "approve" in words.
+function kondorSigner(address, tokens) {
+  const inner = window.kondor.getSigner(address);
+  const abis = Object.fromEntries(tokens.map((t) => [t, JSON.parse(JSON.stringify(utils.tokenAbi))]));
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      const plainTx = JSON.parse(JSON.stringify(transaction));
+      let signed;
+      try {
+        signed = await inner.signTransaction(plainTx, abis);
+      } catch (error) {
+        if (!/clone|serializ/i.test(String(error?.message ?? error))) throw error;
+        signed = await inner.signTransaction(JSON.parse(JSON.stringify(transaction)));
+      }
+      return JSON.parse(JSON.stringify(signed));
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+async function revoke(indexes) {
+  const view = state.view;
+  if (!canRevoke() || state.busy || indexes.length === 0) return;
+  const rows = indexes.map((i) => view.rows[i]).filter((r) => r && !r.done);
+  if (rows.length === 0 || rows.length > MAX_REVOKES_PER_TX) return;
+  setBusy(true);
+  try {
+    const items = rows.map((r) => ({ token: r.token.address, spender: r.spender }));
+    const signer = kondorSigner(view.owner, [...new Set(items.map((i) => i.token))]);
+    const steps = {
+      estimate: 'Kondor opens for a free test run (never sent). Accept it to measure the Mana…',
+      sign: 'Kondor opens again: this is the real cancel. Check it says approve with value 0…',
+      send: 'Sending…',
+      wait: 'Sent. Waiting for the next block…',
+      confirm: 'Reading the allowance back from the chain…',
+    };
+    const result = await revokeAllowances({
+      provider: view.provider, signer, owner: view.owner, items, network: view.network, onStep: (s) => say(steps[s] ?? s),
+    });
+    const left = result.confirmed.filter((c) => c.value !== 0n);
+    for (const r of rows) {
+      if (!left.some((c) => c.token === r.token.address && c.spender === r.spender)) r.done = true;
+    }
+    render(view);
+    if (left.length) say(`Sent (transaction ${result.transactionId}), but ${left.length} allowance(s) still show. Check again in a minute.`, 'bad');
+    else say(`Cancelled ${rows.length} allowance(s) in block ${result.blockNumber}. Transaction ${result.transactionId}.`, 'ok');
+  } catch (error) {
+    say(plain(error), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// A wallet address in the link (?owner=1...) is filled in, but nothing runs until a click.
+const fromLink = new URLSearchParams(location.search).get('owner');
+if (fromLink && isAddress(fromLink)) el.owner.value = fromLink;
+const networkFromLink = new URLSearchParams(location.search).get('network');
+if (networkFromLink === 'local') el.network.value = 'local';

@@ -1,0 +1,59 @@
+// Copies the code the website's pages run into site/lib/ (git-ignored), so the pages load it from
+// the same site instead of from a third-party server:
+//  - koilib and kondor-js browser bundles, from node_modules (exact versions pinned in package.json
+//    and package-lock.json, with their licenses);
+//  - this repo's own browser-ready tool code (tools/<id>/src), keeping the same folder layout so
+//    relative imports between tools work unchanged.
+// Run by "npm run serve" and by the Pages workflow before publishing. Run alone: npm run build:site
+
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+
+// Browser bundles: [package, exact version, files to copy (from the package folder)].
+// long (Apache-2.0) must load before koilib: without it, koilib's browser bundle reads and writes
+// 64-bit numbers as floating point, so an "unlimited" allowance (2^64 - 1) is read as the wrong
+// number and written as 0. With window.Long present, it uses exact 64-bit math.
+export const BUNDLES = [
+  ['long', '5.3.2', ['umd/index.js', 'LICENSE']],
+  ['koilib', '10.0.0', ['dist/koinos.min.js', 'dist/koinos.min.js.LICENSE.txt', 'LICENSE']],
+  ['kondor-js', '1.3.0', ['dist/kondor.min.js', 'dist/kondor.min.js.LICENSE.txt', 'LICENSE']],
+];
+
+// Tool code the pages import (every .js file in these folders, nothing else).
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src'];
+
+export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
+  rmSync(out, { recursive: true, force: true });
+  const copied = [];
+  for (const [name, version, files] of BUNDLES) {
+    const dir = join(root, 'node_modules', name);
+    const pkgFile = join(dir, 'package.json');
+    if (!existsSync(pkgFile)) throw new Error(`${name} is not installed: run "npm ci" first`);
+    const actual = JSON.parse(readFileSync(pkgFile, 'utf8')).version;
+    if (actual !== version) throw new Error(`${name} is ${actual}, but the site is pinned to ${version}: run "npm ci"`);
+    for (const file of files) {
+      const target = join(out, name, file.split('/').pop());
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(join(dir, file), target);
+      copied.push(`${name}/${file.split('/').pop()}`);
+    }
+  }
+  for (const source of TOOL_SOURCES) {
+    for (const file of readdirSync(join(root, source))) {
+      if (!file.endsWith('.js')) continue;
+      const target = join(out, source, file);
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(join(root, source, file), target);
+      copied.push(`${source}/${file}`);
+    }
+  }
+  return copied;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const copied = buildSite();
+  console.log(`site/lib: ${copied.length} files copied.`);
+}
