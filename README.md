@@ -43,7 +43,7 @@ already has, and link to it or build on it rather than copy it.
 | 16 | 24 | Public node list with health checks: public API nodes, checked every 30 minutes and ranked, in one file apps read to fail over. [Page](https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/), [code](tools/rpc-nodes/), [ranked file](https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json) | Network | tool | live |
 | 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token, read from the chain. [Page](https://bawcejawn.github.io/Koinos-Tools/token-holders/), [code](tools/token-holders/) | Network | tool | live |
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you (issue + email) when something happens on chain. [Page](https://bawcejawn.github.io/Koinos-Tools/event-recipes/), [code](tools/event-recipes/) | Developer | tool | live |
-| 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name | Wallet | tool | planned |
+| 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name (Koinos Nicknames contract). [Page](https://bawcejawn.github.io/Koinos-Tools/names/), [code](tools/names/) | Wallet | tool | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree. The website shows the tools in four groups (Wallet,

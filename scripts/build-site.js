@@ -21,6 +21,8 @@ export const BUNDLES = [
   ['long', '5.3.2', ['umd/index.js', 'LICENSE']],
   ['koilib', '10.0.0', ['dist/koinos.min.js', 'dist/koinos.min.js.LICENSE.txt', 'LICENSE']],
   ['kondor-js', '1.3.0', ['dist/kondor.min.js', 'dist/kondor.min.js.LICENSE.txt', 'LICENSE']],
+  // The Koinos Nicknames contract's ABI (MIT), handed to Kondor so it shows a name's mint in words.
+  ['@koinosbox/contracts', '3.0.0', ['assembly/nicknames/nicknames-abi.json', 'LICENSE']],
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
@@ -36,6 +38,7 @@ export const TOOL_SOURCES = [
   'tools/upgrade-transparency/src',
   'tools/health-board/src',
   'tools/mana-calculator/src',
+  'tools/names/src',
   'tools/token-holders/src',
   'tools/abi-registry/src',
   'tools/governance/src',

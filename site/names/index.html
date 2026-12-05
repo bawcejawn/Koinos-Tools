@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Name lookup and @names · Koinos Tools</title>
+  <meta name="description" content="Look up a Koinos @name or address, get a warning when a name looks like another one, and create your own free @name, signed in your own wallet.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Name lookup and @names</h1>
+    <p>Who is @someone? And get your own @name, free.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Koinos has free @names, like <code>@alice</code>, that point to a wallet address. This page looks a name up
+      (or shows the names of an address), warns you when a name could be a copy of another one, and lets you create
+      your own @name. It uses the Koinos Nicknames contract, the same one Kollection and Knode Games use.</p>
+
+    <h2>Why it matters</h2>
+    <p>A name is easier to read than an address, so people trust it. But names are free and first come, first served:
+      anyone can create <code>@koinos-support</code>. This page always shows the real address next to a name, checks two
+      nodes agree, and points out names that only look official.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li><strong>Look up:</strong> type an @name or paste an address in the first box and press <strong>Look up</strong>.
+        Read any warning in the box, and use the address shown, never the name alone.</li>
+      <li><strong>Get your own @name:</strong> install the
+        <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet,
+        then press <strong>Connect Kondor</strong> below and pick your account.</li>
+      <li>Type the name you want and press <strong>Check name</strong>. The contract answers if it is free.</li>
+      <li>Press <strong>Create</strong>. Kondor opens <strong>twice</strong>: first a free test run (nothing is sent),
+        then the real one. Check it says <code>mint</code> with your address, and accept both. It costs only a little Mana.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase. Looking up only reads public data. Creating
+      a name is signed in your own Kondor wallet, and you see it there before anything is sent.</p>
+
+    <h3>Look up a name or address</h3>
+    <form id="lookup" class="form">
+      <label for="q">@name or Koinos address</label>
+      <div class="row">
+        <input id="q" type="text" placeholder="@alice or 1..." autocomplete="off" spellcheck="false" maxlength="64">
+        <button type="submit">Look up</button>
+      </div>
+    </form>
+    <p id="look-status" class="result" role="status" aria-live="polite"></p>
+    <div id="look-result"></div>
+
+    <h3>Get your own @name</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+      </div>
+      <div id="contract-row" hidden>
+        <label for="contract">Nicknames contract on that chain</label>
+        <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="new-name">The name you want</label>
+      <div class="row">
+        <input id="new-name" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="check-name" class="secondary">Check name</button>
+        <button type="button" id="create" disabled>Create</button>
+      </div>
+      <p class="hint">3 to 32 characters: small letters a-z, numbers, dots and dashes. Each word starts with a letter.
+        A name too close to an existing one (1 or 2 letters different) is refused by the contract.</p>
+    </div>
+    <p id="create-status" class="result" role="status" aria-live="polite"></p>
+    <div id="create-warnings"></div>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The Koinos Nicknames contract (Koinos Box, MIT, by Julián González) on mainnet:
+        <code id="contract-mainnet">1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz</code>.
+        Reads used here: <code>get_address</code>, <code>get_main_token</code>, <code>get_tokens_by_address</code>,
+        <code>verify_valid_name</code>. Creating is one <code>mint</code> with <code>to</code> = your wallet and
+        <code>token_id</code> = the name's letters. The page checks what Kondor signed before sending it.</p>
+      <p>Use the lookup in your own code (no dependencies, browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { lookupEverywhere, namesOf, nameWarnings } from './tools/names/src/names.js';
+
+const { result, agree } = await lookupEverywhere(['https://api.koinos.io', 'https://api.koinosblocks.com'], '@alice');
+if (agree &amp;&amp; result.address) console.log(result.address, nameWarnings(result.name));
+console.log(await namesOf('https://api.koinos.io', '1YourAddress...')); // { main, names }</pre></div>
+      <p>Check that the mainnet contract still answers the way this page expects (read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="recheck">Copy</button><pre id="recheck">npm run names:recheck</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/names">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

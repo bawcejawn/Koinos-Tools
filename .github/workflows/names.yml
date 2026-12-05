@@ -1,0 +1,32 @@
+name: Nicknames contract mainnet check
+
+# Reads the Koinos Nicknames contract on mainnet and checks it is the code the names tool's tests
+# use. READ ONLY: no key, nothing is signed or sent. Kept apart from CI so a slow public node never
+# blocks unrelated pull requests.
+
+on:
+  pull_request:
+    paths:
+      - 'tools/names/**'
+      - 'site/names/**'
+  schedule:
+    - cron: '27 6 * * 1' # Mondays, 06:27 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    name: Nicknames contract matches mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run names:recheck
