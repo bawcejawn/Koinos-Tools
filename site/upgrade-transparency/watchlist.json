@@ -68,21 +68,6 @@
       }
     },
     {
-      "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
-      "name": "Koinos Nicknames",
-      "group": "app",
-      "known": {
-        "codeSha256": "7b0217ee9cf41f3aef0c0c3c2dc82953733099667287a923355a0a599c1f056b",
-        "system": false,
-        "flags": {
-          "call": false,
-          "transaction": false,
-          "upload": false
-        },
-        "checked": "2026-12-05"
-      }
-    },
-    {
       "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
       "name": "A Few Pools pool contract",
       "group": "app",
@@ -219,6 +204,21 @@
         "flags": {
           "call": false,
           "transaction": true,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
+      "name": "Koinos Nicknames",
+      "group": "app",
+      "known": {
+        "codeSha256": "7b0217ee9cf41f3aef0c0c3c2dc82953733099667287a923355a0a599c1f056b",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
           "upload": false
         },
         "checked": "2026-12-05"
