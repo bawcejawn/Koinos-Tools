@@ -11,6 +11,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Faster back-to-back transactions](research/fast-back-to-back-transactions.md): what Koinos already
   shipped (up to 10 waiting transactions per account), what we measured on the local chain, and
   how apps should send without waiting for blocks (item 18).
+- [Sources for the token airdrop](research/airdrop-sources.md): what the Koinos community already
+  has for airdrops (item 28), what the airdrop reuses from this site, and what we measured.
 
 ## Upstream proposals
 

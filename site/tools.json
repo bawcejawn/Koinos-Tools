@@ -190,6 +190,16 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "airdrop",
+      "number": 28,
+      "name": "Token airdrop",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "live",
+      "summary": "Send a token to a list of addresses, or to every holder of a token, in batches signed in your own Kondor wallet. Only tokens that pass our contract checks can be sent.",
+      "page": "airdrop"
     }
   ]
 }
