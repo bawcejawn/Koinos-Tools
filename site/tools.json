@@ -247,9 +247,9 @@
       "name": "Preview before signing, for apps",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before they sign it. Uses the transaction explainer.",
-      "page": null
+      "status": "live",
+      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before their wallet signs it, with Continue and Cancel. Uses the transaction explainer.",
+      "page": "sign-preview"
     },
     {
       "id": "chain-memory",

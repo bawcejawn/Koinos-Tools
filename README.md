@@ -49,7 +49,7 @@ already has, and link to it or build on it rather than copy it.
 | 22 | 30 | Address book and address safety check: your own labels kept in your browser, and a check of any address or @name before you send (look-alikes, copies, contracts). | Wallet | tool | planned |
 | 23 | 31 | Airdrop tool: send a token to many wallets from a list or a token's holders; the token must pass our contract checks, and you sign in your own wallet. | Network | tool | planned |
 | 24 | 32 | Token launch templates: start a real token from a checked template, with an optional buy and sell tax, tried on the local test chain first (not a launchpad). | Developer | tool | planned |
-| 25 | 33 | Preview before signing, for apps: one line an app adds so users see what a transaction does, in plain words, before they sign. | Developer | tool | planned |
+| 25 | 33 | Preview before signing, for apps: one line an app adds so users see what a transaction does, in plain words, before their wallet signs it, with Continue and Cancel. [Page](https://bawcejawn.github.io/Koinos-Tools/sign-preview/), [code](tools/sign-preview/) | Developer | tool | live |
 | 26 | 34 | Chain memory: every contract ever uploaded, its code family, tokens and upgrade history, as open files; starts when the whole-chain scan is in. | Developer | tool | planned |
 | 27 | 35 | Burn and block reward calculator: what burning KOIN and producing blocks (yourself or in a pool) earns, from live chain numbers. | Network | tool | building |
 | 28 | 36 | Contract diff: compare two versions of a contract (or two contracts): code, upgrade rights, size and functions added or removed. | Developer | tool | building |
