@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { escapeHtml, renderCard, renderCards, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, escapeHtml, renderCard, renderCards, renderGroups, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -9,7 +9,7 @@ const registry = JSON.parse(read('site/tools.json'));
 
 const good = () => ({
   tools: [
-    { id: 'a-tool', number: 1, name: 'A', kind: 'tool', status: 'planned', summary: 'Does a.', page: null },
+    { id: 'a-tool', number: 1, name: 'A', kind: 'tool', category: 'wallet', status: 'planned', summary: 'Does a.', page: null },
   ],
 });
 
@@ -34,6 +34,39 @@ test('README roadmap lists every tool in the registry, in order', () => {
   }
 });
 
+test('README roadmap shows each tool\'s group', () => {
+  const rows = read('README.md').split('\n').filter((line) => line.startsWith('| '));
+  for (const tool of registry.tools) {
+    const row = rows.find((line) => line.includes(tool.name));
+    const group = CATEGORIES.find((c) => c.id === tool.category);
+    assert.ok(row?.includes(`| ${group.short} |`), `README row for "${tool.name}" should say ${group.short}`);
+  }
+});
+
+test('hub groups tools by category, in build order, and skips empty groups', () => {
+  const html = renderGroups(registry);
+  assert.equal(html.match(/<article/g).length, registry.tools.length);
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+  assert.equal(html.match(/<section class="group"/g).length, used.length);
+  let last = -1;
+  for (const c of used) {
+    const at = html.indexOf(`id="group-${c.id}"`);
+    assert.ok(at > last, `group ${c.id} out of order`);
+    last = at;
+  }
+  const one = renderGroups({ tools: [{ ...good().tools[0], status: 'live', page: 'a-tool' }] });
+  assert.equal(one.match(/<section/g).length, 1);
+  assert.match(one, /1 live of 1/);
+  assert.ok(new Set(CATEGORIES.map((c) => c.id)).size === CATEGORIES.length);
+});
+
+test('with 20 or more tools, no group holds most of them', () => {
+  if (registry.tools.length < 20) return;
+  for (const c of CATEGORIES) {
+    assert.ok(registry.tools.filter((t) => t.category === c.id).length <= registry.tools.length / 2, c.id);
+  }
+});
+
 test('validator rejects bad entries', () => {
   const cases = [
     [(r) => { r.tools[0].id = 'Bad Id'; }, /id/],
@@ -41,6 +74,8 @@ test('validator rejects bad entries', () => {
     [(r) => { r.tools.push({ ...r.tools[0], id: 'b' }); }, /number 1 is used twice/],
     [(r) => { r.tools[0].status = 'done'; }, /status/],
     [(r) => { r.tools[0].kind = 'app'; }, /kind/],
+    [(r) => { r.tools[0].category = 'misc'; }, /category/],
+    [(r) => { delete r.tools[0].category; }, /category/],
     [(r) => { r.tools[0].summary = ' '; }, /summary/],
     [(r) => { r.tools[0].status = 'live'; }, /needs a page/],
     [(r) => { r.tools[0].page = '../evil'; }, /page/],
@@ -74,4 +109,5 @@ test('hub page loads the hub script and the tool list container', () => {
   assert.match(html, /<script type="module" src="\.\/assets\/hub\.js"><\/script>/);
   assert.match(html, /id="tools"/);
   assert.match(read('site/assets/hub.js'), /fetch\('\.\/tools\.json'/);
+  assert.match(read('site/assets/hub.js'), /renderGroups\(registry\)/);
 });
