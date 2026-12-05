@@ -76,18 +76,51 @@ export function escapeHtml(value) {
 
 const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live' };
 
-// Returns the HTML for one card. All text is escaped.
+// ---- Hub page (site/index.html) ----
+// Each tool is shown once, in its group. A search box and jump links sit on top, so the page
+// stays easy to use with 100+ tools. Status is a small badge on the card, not its own section.
+
+const KIND_BADGES = { standard: 'Standard', research: 'Research' };
+const SOON_LABELS = { planned: 'Coming soon', building: 'Being built' };
+
+// The words a search looks in: name, summary, group and kind. Lowercase.
+export function searchText(tool) {
+  const group = CATEGORIES.find((c) => c.id === tool.category);
+  return [tool.name, tool.summary, group?.name, group?.short, tool.kind].filter(Boolean).join(' ').toLowerCase();
+}
+
+// True when every word typed appears somewhere in the tool's search text. Empty search = all.
+export function matchesQuery(tool, query) {
+  const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const text = searchText(tool);
+  return words.every((word) => text.includes(word));
+}
+
+// Order inside a group: ready tools first, then A to Z by name.
+export function hubOrder(tools) {
+  return [...tools].sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live')
+    || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
+function usedGroups(registry) {
+  return CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+}
+
+// Returns the HTML for one tool card. All text is escaped.
 export function renderCard(tool) {
   const title = escapeHtml(tool.name);
-  const heading = tool.page
-    ? `<a href="./${escapeHtml(tool.page)}/">${title}</a>`
-    : title;
+  const live = tool.status === 'live' && tool.page;
+  const href = tool.page ? `./${escapeHtml(tool.page)}/` : '';
+  const badges = [
+    KIND_BADGES[tool.kind] ? `<span class="pill">${KIND_BADGES[tool.kind]}</span>` : '',
+    SOON_LABELS[tool.status] ? `<span class="pill pill-${escapeHtml(tool.status)}">${SOON_LABELS[tool.status]}</span>` : '',
+  ].filter(Boolean).join(' ');
   return [
-    `<article class="card status-${escapeHtml(tool.status)}">`,
-    `<p class="meta"><span class="kind">${escapeHtml(tool.kind)}</span>`,
-    ` <span class="status">${escapeHtml(STATUS_LABELS[tool.status] ?? tool.status)}</span></p>`,
-    `<h3>${heading}</h3>`,
+    `<article class="card tool-card status-${escapeHtml(tool.status)}" data-id="${escapeHtml(tool.id)}">`,
+    badges ? `<p class="meta">${badges}</p>` : '',
+    `<h3>${live ? `<a href="${href}">${title}</a>` : title}</h3>`,
     `<p>${escapeHtml(tool.summary)}</p>`,
+    live ? `<p class="open"><a class="button" href="${href}" aria-label="Open ${title}">Open</a></p>` : '',
     '</article>',
   ].join('');
 }
@@ -96,44 +129,58 @@ export function renderCards(registry) {
   return registry.tools.map(renderCard).join('\n');
 }
 
-// The hub page: one section per category that has tools, in CATEGORIES order.
-// Inside a group, tools keep their build order. All text is escaped.
+function groupCount(tools) {
+  const soon = tools.filter((t) => t.status !== 'live').length;
+  const word = tools.length === 1 ? 'tool' : 'tools';
+  return soon > 0 ? `${tools.length} ${word}, ${soon} coming soon` : `${tools.length} ${word}`;
+}
+
+// One section per group that has tools, in CATEGORIES order. Every tool appears exactly once.
 export function renderGroups(registry) {
-  return CATEGORIES.map((category) => {
-    const tools = registry.tools.filter((t) => t.category === category.id);
-    if (tools.length === 0) return '';
-    const live = tools.filter((t) => t.status === 'live').length;
+  return usedGroups(registry).map((category) => {
+    const tools = hubOrder(registry.tools.filter((t) => t.category === category.id));
     return [
-      `<section class="group" id="group-${escapeHtml(category.id)}">`,
-      `<h2>${escapeHtml(category.name)} <span class="count">${live} live of ${tools.length}</span></h2>`,
+      `<section class="group" id="group-${escapeHtml(category.id)}" data-group="${escapeHtml(category.id)}">`,
+      `<h2>${escapeHtml(category.name)} <span class="count">${groupCount(tools)}</span></h2>`,
       `<div class="cards">${tools.map(renderCard).join('\n')}</div>`,
       '</section>',
     ].join('');
-  }).filter(Boolean).join('\n');
+  }).join('\n');
 }
 
-// "Ready to use now": every live tool, as a big card with an Open button, shown first on the hub
-// so finished tools are easy to find. Build order. All text is escaped.
-export function renderFeatured(registry) {
-  const live = registry.tools.filter((t) => t.status === 'live' && t.page);
-  if (live.length === 0) return '';
-  const cards = live.map((tool) => {
-    const group = CATEGORIES.find((c) => c.id === tool.category);
-    return [
-      `<article class="card featured-card" data-id="${escapeHtml(tool.id)}">`,
-      `<p class="meta"><span class="kind">${escapeHtml(group ? group.name : tool.kind)}</span></p>`,
-      `<h3><a href="./${escapeHtml(tool.page)}/">${escapeHtml(tool.name)}</a></h3>`,
-      `<p>${escapeHtml(tool.summary)}</p>`,
-      `<p class="open"><a class="button" href="./${escapeHtml(tool.page)}/">Open ${escapeHtml(tool.name)} →</a></p>`,
-      '</article>',
-    ].join('');
+// Search box, one jump link per group, and a live count of what is shown.
+export function renderToolbar(registry) {
+  const links = usedGroups(registry).map((c) => {
+    const n = registry.tools.filter((t) => t.category === c.id).length;
+    return `<a class="chip" href="#group-${escapeHtml(c.id)}" data-jump="${escapeHtml(c.id)}">${escapeHtml(c.short)} <span class="n">${n}</span></a>`;
   });
   return [
-    '<section class="featured" id="ready">',
-    `<h2>Ready to use now <span class="count">${live.length} tools</span></h2>`,
-    `<div class="cards">${cards.join('\n')}</div>`,
-    '</section>',
+    '<div class="hub-bar">',
+    '<label class="sr-only" for="hub-search">Search the tools</label>',
+    `<input type="search" id="hub-search" placeholder="Search ${registry.tools.length} tools, e.g. wallet, price, mana" autocomplete="off">`,
+    `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
+    '</div>',
+    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(registry.tools.length, registry.tools.length)}</p>`,
   ].join('');
+}
+
+export function hubCountText(shown, total) {
+  if (shown === total) return `Showing all ${total} tools.`;
+  if (shown === 0) return 'No tools match. Try another word, or clear the search.';
+  return `Showing ${shown} of ${total} tools.`;
+}
+
+// The whole tool list on the hub.
+export function renderHub(registry) {
+  return renderToolbar(registry) + renderGroups(registry);
+}
+
+// What a search shows: the tool ids that match, and per group how many match.
+export function filterHub(registry, query) {
+  const ids = new Set(registry.tools.filter((t) => matchesQuery(t, query)).map((t) => t.id));
+  const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
+    registry.tools.filter((t) => t.category === c.id && ids.has(t.id)).length]));
+  return { ids, groups, text: hubCountText(ids.size, registry.tools.length) };
 }
 
 // ---- Roadmap page (site/roadmap/) ----

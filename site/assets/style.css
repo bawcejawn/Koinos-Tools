@@ -124,13 +124,22 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .step-body p { margin: 0; }
 .step.status-planned .step-body { opacity: .92; }
 
-/* Hub: "Ready to use now" at the top */
-.featured { margin: 1.5rem 0 2rem; }
-.featured h2 { font-size: 1.4rem; margin: 0 0 .75rem; }
-.featured h2 .count { font-size: .85rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
-.featured-card { border: 2px solid var(--accent); display: flex; flex-direction: column; }
-.featured-card h3 { font-size: 1.25rem; }
-.featured-card p.open { margin-top: auto; padding-top: .9rem; }
+/* Hub: search and jump bar, then one section per group. Each tool appears once. */
+.hub-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .6rem 0; border-bottom: 1px solid var(--border); display: grid; gap: .5rem; }
+.hub-bar input[type="search"] { font-size: 1.05rem; padding: .55rem .8rem; }
+.jump { display: flex; flex-wrap: wrap; gap: .4rem; }
+.jump a.chip { display: inline-block; text-decoration: none; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .8rem; font-size: .92rem; }
+.jump a.chip:hover, .jump a.chip:focus-visible { border-color: var(--accent); color: var(--accent); }
+.jump a.chip .n { color: var(--muted); margin-left: .15rem; }
+.jump a.chip[hidden], .group[hidden], .tool-card[hidden] { display: none; }
+.hub-count { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
+.group { scroll-margin-top: 9.5rem; }
+@media (max-width: 700px) { .jump { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; } .jump a.chip { flex: none; } }
+.tool-card { display: flex; flex-direction: column; }
+.tool-card .meta { margin: 0 0 .2rem; }
+.tool-card p.open { margin-top: auto; padding-top: .8rem; }
+.tool-card p.open a.button { padding: .35rem 1rem; }
+.tool-card.status-planned, .tool-card.status-building { border-style: dashed; }
 
 /* Token list page */
 .demos { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
