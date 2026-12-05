@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-CU7lk02mPbV0X0exIfthI2YiAMb1XGxWgWiNLWOGq9w='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <title>Check this transaction · Koinos Tools</title>
+  <link rel="stylesheet" href="frame.css">
+  <!-- long first: koilib then reads 64-bit amounts exactly (like "unlimited", 2^64 - 1). -->
+  <script src="../../lib/long/index.js"></script>
+  <script src="../../lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../../assets/koilib-global.js"}}</script>
+  <script type="module" src="frame.js"></script>
+</head>
+<body>
+  <div class="top">
+    <h1>Check before you sign</h1>
+    <p class="asked">Asked by <strong id="app">this app</strong></p>
+  </div>
+  <div class="middle" id="middle">
+    <p id="status" class="status" role="status" aria-live="polite">Reading the transaction…</p>
+    <div id="verdict" class="verdict" hidden></div>
+    <h2 id="ops-title" hidden>What it will do</h2>
+    <ol id="operations" class="ops"></ol>
+    <details id="more" hidden>
+      <summary>More details</summary>
+      <ul id="notes" class="notes"></ul>
+      <table><tbody id="header-rows"></tbody></table>
+    </details>
+  </div>
+  <div class="bottom">
+    <p class="small">This only reads the transaction. Your wallet still asks you to approve it.
+      Explained by Koinos Tools (bawcejawn.github.io/Koinos-Tools).</p>
+    <div class="buttons">
+      <button id="go" type="button" class="secondary" disabled>Continue to my wallet</button>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+  </div>
+  <noscript><p class="status">This preview needs JavaScript.</p></noscript>
+</body>
+</html>
