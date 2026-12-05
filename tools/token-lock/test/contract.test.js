@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILES, entryPoint } from '../contract/generate.js';
-import { METHODS } from '../contract/messages.js';
+import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
+import * as messages from '../contract/messages.js';
 import { ENTRY, TOKEN_LOCK_ABI } from '../src/abi.js';
 import { LIMITS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/lock.js';
 
@@ -12,16 +12,16 @@ const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
 const src = read('assembly/TokenLock.ts');
 
-test('generated files are up to date (run: node tools/token-lock/contract/generate.js)', () => {
-  for (const [file, make] of Object.entries(FILES)) assert.equal(read(file), make(), file);
+test('generated files are up to date (run: node scripts/contract-codegen.js tools/token-lock/contract)', () => {
+  for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
 });
 
 test('entry points: one per method, plus authorize where the chain calls it', () => {
-  assert.equal(Object.keys(ENTRY).length, METHODS.length);
-  for (const [name] of METHODS) assert.equal(TOKEN_LOCK_ABI.methods[name].entry_point, entryPoint(name), name);
+  assert.equal(Object.keys(ENTRY).length, messages.METHODS.length);
+  for (const [name] of messages.METHODS) assert.equal(TOKEN_LOCK_ABI.methods[name].entry_point, entryPoint(name), name);
   assert.equal(entryPoint('authorize'), 0x4a2dbd90);
   assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
-  assert.equal(new Set(Object.values(ENTRY)).size, METHODS.length, 'no two methods share an entry point');
+  assert.equal(new Set(Object.values(ENTRY)).size, messages.METHODS.length, 'no two methods share an entry point');
 });
 
 test('the ABI marks reads read-only and uses only types it defines', () => {

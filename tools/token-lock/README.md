@@ -19,7 +19,7 @@ forever. Page: <https://bawcejawn.github.io/Koinos-Tools/token-lock/>
 
 ## Files
 
-- `contract/messages.js`: the one source of messages and methods. `node tools/token-lock/contract/generate.js`
+- `contract/messages.js`: the one source of messages and methods. `node scripts/contract-codegen.js tools/token-lock/contract`
   writes `assembly/index.ts`, `assembly/proto.ts`, `token-lock.proto`, `token-lock-abi.json` and `src/abi.js`
   (a test checks they are up to date).
 - `contract/wasm.sha256`: fingerprint of the build. `npm run build:token-lock-contract` must reproduce it.

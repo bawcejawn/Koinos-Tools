@@ -271,6 +271,25 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:twap-price
 
+  escrow:
+    # The escrow contract: built with the pinned compiler (the build must match
+    # tools/escrow/contract/wasm.sha256), deployed and used on a real local chain in Docker (make, take,
+    # cancel, deadline refunds, every refusal, the deploy key locked out), then its web page in a real browser.
+    # Linux only.
+    name: Escrow end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:escrow
+
   token-launch:
     # The launch token template: built with the pinned compiler (the build must match
     # tools/token-launch/contract/wasm.sha256), launched on a real local chain in Docker, bought and sold
@@ -378,6 +397,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:wallet-scanner
+
+  airdrop:
+    # The airdrop tool on a real local chain in Docker: the audit gate, then real batches of token
+    # transfers signed by a throwaway test key, back to back, then its web page in a real browser
+    # with a stand-in Kondor. Linux only. Never touches mainnet.
+    name: Airdrop end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:airdrop
 
   wallet-history:
     # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,

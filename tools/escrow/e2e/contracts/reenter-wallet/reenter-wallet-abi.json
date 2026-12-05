@@ -1,0 +1,61 @@
+{
+  "methods": {
+    "arm": {
+      "argument": "rw.arm_args",
+      "return": "rw.empty_object",
+      "description": "Call target once, from inside the next authority check",
+      "entry_point": 3724017502,
+      "read_only": false,
+      "entry-point": "0xddf7ff5e",
+      "read-only": false
+    },
+    "get_last_code": {
+      "argument": "rw.empty_object",
+      "return": "rw.uint32",
+      "description": "Result code of that call (0 = it worked)",
+      "entry_point": 2402331135,
+      "read_only": true,
+      "entry-point": "0x8f30a9ff",
+      "read-only": true
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "rw": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "uint32": {
+            "fields": {
+              "value": {
+                "type": "uint32",
+                "id": 1
+              }
+            }
+          },
+          "arm_args": {
+            "fields": {
+              "target": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "entry": {
+                "type": "uint32",
+                "id": 2
+              },
+              "args": {
+                "type": "bytes",
+                "id": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

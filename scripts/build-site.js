@@ -45,20 +45,24 @@ export const TOOL_SOURCES = [
   'tools/governance/src',
   'tools/rpc-nodes/src',
   'tools/event-recipes/src',
+  'tools/airdrop/src',
+  'tools/fast-tx-research/src',
   'tools/wallet-history/src',
   'tools/burn-rewards/src',
   'tools/portfolio/src',
   'tools/address-book/src',
+  'tools/escrow/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
   'tools/token-lock/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract and build:token-lock-contract; the Pages workflow builds them first). The page checks its
-// SHA-256 against the fingerprint pinned in its code before using it.
+// was built (npm run build:token-contract, build:escrow-contract, build:token-lock-contract; the Pages
+// workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
+  ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
 ];
 

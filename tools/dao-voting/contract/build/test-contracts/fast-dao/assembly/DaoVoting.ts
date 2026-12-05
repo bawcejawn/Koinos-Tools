@@ -1,0 +1,394 @@
+// Koinos Tools DAO voting (template "koinos-tools-dao-voting/1"). MIT licensed.
+//
+// One contract per DAO, with fixed rules set once when it is put on the chain:
+//  - Holders of the DAO's token who hold at least `proposal_threshold` can start a yes/no vote (a proposal),
+//    with a title, an optional link, a start (now, or up to 7 days later) and an end (min_days to max_days).
+//  - To vote, a holder LOCKS tokens in the proposal: the vote counts exactly the tokens locked. Locked tokens
+//    can't be moved to another wallet and voted again, so nobody can vote twice with the same tokens.
+//  - A voter can change yes / no / abstain and add more tokens while voting is open. Withdrawing before the
+//    end takes the tokens AND the vote back. After the end, withdrawing returns the tokens and the vote stays
+//    counted in the final result.
+//  - Result after the end: "turnout too low" unless yes + no + abstain reach `quorum`; otherwise "passed" when
+//    yes is more than `pass_bps` / 10000 of yes + no (5000 = a simple majority), else "rejected".
+//  - No owner, no fee, and the rules and code can never change: authorize() refuses every upload and every
+//    transaction signed with the contract key, and only this contract's own code moves the tokens it holds.
+//  - Tokens that charge a fee on transfers are refused, so every vote is fully backed.
+//
+// Voting choices, tallies and events follow the A Few Pools roadmap votes contract by Carl (bawcejawn); the
+// one-time initialize signed by the contract key, the reentrancy lock and authorize() follow the A Few Pools
+// votes and pool contracts. Carl released those parts under MIT for Koinos Tools (2026-12-05).
+
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { dao } from "./proto";
+
+export const TEMPLATE = "koinos-tools-dao-voting/1";
+
+const YES: u32 = 1;
+const NO: u32 = 2;
+const ABSTAIN: u32 = 3;
+
+const NOT_STARTED: u32 = 0;
+const VOTING: u32 = 1;
+const PASSED: u32 = 2;
+const REJECTED: u32 = 3;
+const LOW_TURNOUT: u32 = 4;
+
+const HOUR_MS: u64 = 1000; // TEST ONLY fast clock
+const DAY_MS: u64 = 24 * HOUR_MS;
+const MAX_START_DELAY_HOURS: u32 = 168;
+const MAX_LIST: u32 = 50;
+
+const BALANCE_OF: u32 = 0x5c721497;
+const TRANSFER: u32 = 0x27f576ca;
+
+const SETTINGS_SPACE_ID = 0;
+const PROPOSALS_SPACE_ID = 1; // id (8 bytes, big endian) -> proposal
+const BALLOTS_SPACE_ID = 2;   // id + voter -> ballot
+const LOCK_SPACE_ID = 3;
+
+function isAddress(a: Uint8Array): bool {
+  return a.length == 25 && a[0] == 0;
+}
+
+function idKey(id: u64): Uint8Array {
+  const k = new Uint8Array(8);
+  for (let i = 0; i < 8; i++) k[i] = u8((id >> (u64(56) - u64(i) * 8)) & 0xff);
+  return k;
+}
+
+function ballotKey(id: u64, voter: Uint8Array): Uint8Array {
+  const k = new Uint8Array(33);
+  k.set(idKey(id), 0);
+  k.set(voter, 8);
+  return k;
+}
+
+function plainText(t: string, min: i32, max: i32): bool {
+  if (t.length < min || t.length > max) return false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
+  }
+  return true;
+}
+
+export class DaoVoting {
+  contractId: Uint8Array = System.getContractId();
+
+  settings: Storage.Obj<dao.settings> = new Storage.Obj(
+    this.contractId, SETTINGS_SPACE_ID, dao.settings.decode, dao.settings.encode, () => new dao.settings()
+  );
+  proposals: Storage.Map<Uint8Array, dao.proposal> = new Storage.Map(
+    this.contractId, PROPOSALS_SPACE_ID, dao.proposal.decode, dao.proposal.encode, () => new dao.proposal()
+  );
+  ballots: Storage.Map<Uint8Array, dao.ballot> = new Storage.Map(
+    this.contractId, BALLOTS_SPACE_ID, dao.ballot.decode, dao.ballot.encode, () => new dao.ballot()
+  );
+  lock: Storage.Obj<dao.uint64> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, dao.uint64.decode, dao.uint64.encode, () => new dao.uint64()
+  );
+
+  // ---------- helpers ----------
+
+  _now(): u64 {
+    return System.getHeadInfo().head_block_time;
+  }
+
+  _enter(): void {
+    System.require(this.lock.get()!.value == 0, "busy: try again");
+    const one = new dao.uint64();
+    one.value = 1;
+    this.lock.put(one);
+  }
+
+  _exit(): void {
+    this.lock.put(new dao.uint64());
+  }
+
+  _ready(): dao.settings {
+    const s = this.settings.get()!;
+    System.require(s.token.length > 0, "this DAO is not set up yet");
+    return s;
+  }
+
+  _requireAuthority(account: Uint8Array, who: string): void {
+    System.require(System.checkAuthority(authority.authorization_type.contract_call, account), "not signed by the " + who);
+  }
+
+  _balanceOf(token: Uint8Array, owner: Uint8Array): u64 {
+    const a = new dao.balance_of_args();
+    a.owner = owner;
+    const res = System.call(token, BALANCE_OF, Protobuf.encode(a, dao.balance_of_args.encode));
+    System.require(res.code == 0 && res.res.object != null, "could not read a token balance");
+    return Protobuf.decode<dao.uint64>(res.res.object!, dao.uint64.decode).value;
+  }
+
+  _send(token: Uint8Array, from: Uint8Array, to: Uint8Array, amount: u64): void {
+    const t = new dao.transfer_args();
+    t.from = from;
+    t.to = to;
+    t.value = amount;
+    const res = System.call(token, TRANSFER, Protobuf.encode(t, dao.transfer_args.encode));
+    if (res.code != 0) {
+      const msg = res.res.error && res.res.error!.message ? res.res.error!.message : "refused";
+      System.revert("token transfer failed: " + msg);
+    }
+  }
+
+  // Tokens in: exactly `amount` must arrive.
+  _pull(token: Uint8Array, from: Uint8Array, amount: u64): void {
+    const before = this._balanceOf(token, this.contractId);
+    this._send(token, from, this.contractId, amount);
+    const after = this._balanceOf(token, this.contractId);
+    System.require(after >= before && after - before == amount, "the token did not deliver the full amount (a fee or tax on transfers?): it can't be used here");
+  }
+
+  // Tokens out: exactly `amount` must leave.
+  _push(token: Uint8Array, to: Uint8Array, amount: u64): void {
+    const before = this._balanceOf(token, this.contractId);
+    this._send(token, this.contractId, to, amount);
+    const after = this._balanceOf(token, this.contractId);
+    System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
+  }
+
+  _get(id: u64): dao.proposal {
+    const p = this.proposals.get(idKey(id))!;
+    System.require(p.id != 0 && p.id == id, "no proposal with that number");
+    return p;
+  }
+
+  // the result as of now (stored proposals keep result 0; it is always worked out on reading)
+  _withResult(p: dao.proposal, s: dao.settings, now: u64): dao.proposal {
+    if (now < p.start) p.result = NOT_STARTED;
+    else if (now < p.end) p.result = VOTING;
+    else {
+      // yes + no + abstain can't overflow: _tally refuses any vote that would make it
+      const total = p.yes + p.no + p.abstain;
+      if (total < s.quorum || total == 0) p.result = LOW_TURNOUT;
+      else {
+        // passed when yes / (yes + no) > pass_bps / 10000, that is yes * 10000 > (yes + no) * pass_bps
+        p.result = this._moreThan(p.yes, 10000, p.yes + p.no, u64(s.pass_bps)) ? PASSED : REJECTED;
+      }
+    }
+    return p;
+  }
+
+  // a * b > c * d for u64 values, without overflow (b and d are at most 10000)
+  _moreThan(a: u64, b: u64, c: u64, d: u64): bool {
+    // split a and c into high and low 32-bit halves
+    const aHi = (a >> 32) * b, aLo = (a & 0xffffffff) * b;
+    const cHi = (c >> 32) * d, cLo = (c & 0xffffffff) * d;
+    // value = hi * 2^32 + lo; normalise the carries of lo into hi
+    const aH = aHi + (aLo >> 32), aL = aLo & 0xffffffff;
+    const cH = cHi + (cLo >> 32), cL = cLo & 0xffffffff;
+    if (aH != cH) return aH > cH;
+    return aL > cL;
+  }
+
+  _event(p: dao.proposal): void {
+    System.event("dao.proposal_event", Protobuf.encode(p, dao.proposal.encode), [p.proposer]);
+  }
+
+  // ---------- reads ----------
+
+  get_settings(): dao.settings {
+    return this.settings.get()!;
+  }
+
+  get_proposal(args: dao.id_args): dao.proposal {
+    return this._withResult(this._get(args.id), this._ready(), this._now());
+  }
+
+  get_proposals(args: dao.list_args): dao.proposals {
+    const s = this.settings.get()!;
+    const out = new dao.proposals();
+    const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    const count = s.proposal_count;
+    if (count == 0) return out;
+    const now = this._now();
+    let id: u64 = args.start;
+    if (id == 0) id = args.descending ? count : 1;
+    if (args.descending && id > count) id = count;
+    while (id >= 1 && id <= count && u32(out.proposals.length) < limit) {
+      out.proposals.push(this._withResult(this.proposals.get(idKey(id))!, s, now));
+      if (args.descending) id -= 1; else id += 1;
+    }
+    return out;
+  }
+
+  get_ballot(args: dao.voter_args): dao.ballot {
+    System.require(isAddress(args.voter), "voter must be a Koinos address");
+    return this.ballots.get(ballotKey(args.proposal, args.voter))!;
+  }
+
+  // ---------- set up ----------
+
+  initialize(args: dao.initialize_args): dao.empty_object {
+    this._enter();
+    const s = this.settings.get()!;
+    System.require(s.token.length == 0, "already set up");
+    System.require(this._signedByContractKey(), "set up needs the DAO address's own signature (the deploy transaction)");
+    System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
+    System.require(isAddress(args.token) && !Arrays.equal(args.token, this.contractId), "token must be a token contract address");
+    System.require(args.quorum > 0, "quorum must be more than 0");
+    System.require(args.min_days >= 1 && args.min_days <= args.max_days && args.max_days <= 90, "voting days: at least 1, at most 90");
+    System.require(args.pass_bps >= 5000 && args.pass_bps <= 10000, "pass_bps: 5000 (more than half) to 10000 (everyone)");
+    // the token must answer balance_of, so a typo is caught now
+    this._balanceOf(args.token, this.contractId);
+    const n = new dao.settings();
+    n.name = args.name;
+    n.token = args.token;
+    n.proposal_threshold = args.proposal_threshold;
+    n.quorum = args.quorum;
+    n.min_days = args.min_days;
+    n.max_days = args.max_days;
+    n.pass_bps = args.pass_bps;
+    n.template = TEMPLATE;
+    this.settings.put(n);
+    this._exit();
+    return new dao.empty_object();
+  }
+
+  // ---------- proposals and votes ----------
+
+  propose(args: dao.propose_args): dao.proposal {
+    this._enter();
+    const s = this._ready();
+    System.require(isAddress(args.proposer), "proposer must be a Koinos address");
+    System.require(plainText(args.title, 1, 100), "title: 1 to 100 plain characters");
+    System.require(plainText(args.link, 0, 200), "link: at most 200 plain characters");
+    if (args.link.length > 0) System.require(args.link.startsWith("https://"), "link must start with https://");
+    System.require(args.start_delay_hours <= MAX_START_DELAY_HOURS, "voting can start at most 7 days later");
+    System.require(args.days >= s.min_days && args.days <= s.max_days, "voting days are outside this DAO's rules");
+    this._requireAuthority(args.proposer, "proposer");
+    if (s.proposal_threshold > 0) {
+      System.require(this._balanceOf(s.token, args.proposer) >= s.proposal_threshold, "you need to hold at least the proposal threshold of the DAO's token");
+    }
+    const now = this._now();
+    const p = new dao.proposal();
+    p.id = s.proposal_count + 1;
+    p.proposer = args.proposer;
+    p.title = args.title;
+    p.link = args.link;
+    p.start = now + u64(args.start_delay_hours) * HOUR_MS;
+    p.end = p.start + u64(args.days) * DAY_MS;
+    p.created_at = now;
+    s.proposal_count = p.id;
+    this.settings.put(s);
+    this.proposals.put(idKey(p.id), p);
+    this._exit();
+    this._event(p);
+    return this._withResult(p, s, now);
+  }
+
+  vote(args: dao.vote_args): dao.ballot {
+    this._enter();
+    const s = this._ready();
+    const p = this._get(args.proposal);
+    const now = this._now();
+    System.require(now >= p.start, "voting has not started yet");
+    System.require(now < p.end, "voting has ended");
+    System.require(isAddress(args.voter) && !Arrays.equal(args.voter, this.contractId), "voter must be a Koinos address");
+    System.require(args.choice >= YES && args.choice <= ABSTAIN, "choice must be 1 (yes), 2 (no) or 3 (abstain)");
+    this._requireAuthority(args.voter, "voter");
+
+    const key = ballotKey(p.id, args.voter);
+    const b = this.ballots.get(key)!;
+    System.require(b.locked + args.add >= b.locked, "too many tokens");
+    System.require(b.locked + args.add > 0, "lock some tokens to vote");
+    // take the old vote out of the totals, then put the new one in
+    this._untally(p, b.choice, b.weight);
+    if (b.weight == 0) p.voters += 1;
+    b.choice = args.choice;
+    b.locked += args.add;
+    b.weight = b.locked;
+    this._tally(p, b.choice, b.weight);
+    this.proposals.put(idKey(p.id), p);
+    this.ballots.put(key, b);
+    if (args.add > 0) this._pull(s.token, args.voter, args.add);
+    this._exit();
+    this._voteEvent(p.id, args.voter, b);
+    return b;
+  }
+
+  withdraw(args: dao.voter_args): dao.ballot {
+    this._enter();
+    const s = this._ready();
+    const p = this._get(args.proposal);
+    System.require(isAddress(args.voter), "voter must be a Koinos address");
+    const key = ballotKey(p.id, args.voter);
+    const b = this.ballots.get(key)!;
+    System.require(b.locked > 0, "nothing locked on this proposal");
+    const now = this._now();
+    const amount = b.locked;
+    if (now < p.end) {
+      // before the end only the voter can do this, and the vote goes too
+      this._requireAuthority(args.voter, "voter");
+      this._untally(p, b.choice, b.weight);
+      if (b.weight > 0) p.voters -= 1;
+      b.choice = 0;
+      b.weight = 0;
+      this.proposals.put(idKey(p.id), p);
+    }
+    // after the end anyone may send a voter's tokens back to that voter; the vote stays counted
+    b.locked = 0;
+    this.ballots.put(key, b);
+    this._push(s.token, args.voter, amount);
+    this._exit();
+    this._voteEvent(p.id, args.voter, b);
+    return b;
+  }
+
+  _tally(p: dao.proposal, choice: u32, w: u64): void {
+    // keep yes + no + abstain + w within u64, so reading the result can never overflow
+    const sum = p.yes + p.no;
+    System.require(sum >= p.yes && sum + p.abstain >= sum && sum + p.abstain + w >= sum + p.abstain, "total too large");
+    if (choice == YES) { System.require(p.yes + w >= p.yes, "total too large"); p.yes += w; }
+    else if (choice == NO) { System.require(p.no + w >= p.no, "total too large"); p.no += w; }
+    else if (choice == ABSTAIN) { System.require(p.abstain + w >= p.abstain, "total too large"); p.abstain += w; }
+  }
+
+  _untally(p: dao.proposal, choice: u32, w: u64): void {
+    if (choice == YES) { System.require(p.yes >= w, "totals out of step"); p.yes -= w; }
+    else if (choice == NO) { System.require(p.no >= w, "totals out of step"); p.no -= w; }
+    else if (choice == ABSTAIN) { System.require(p.abstain >= w, "totals out of step"); p.abstain -= w; }
+  }
+
+  _voteEvent(id: u64, voter: Uint8Array, b: dao.ballot): void {
+    const e = new dao.vote_event();
+    e.proposal = id;
+    e.voter = voter;
+    e.choice = b.choice;
+    e.locked = b.locked;
+    System.event("dao.vote_event", Protobuf.encode(e, dao.vote_event.encode), [voter]);
+  }
+
+  // ---------- authority ----------
+
+  // Uploaded with all three authorizes_* switches on: only this contract's own code may act for its address;
+  // no new code, ever; no transactions as the DAO.
+  authorize(args: authority.authorize_arguments): authority.authorize_result {
+    if (args.type == authority.authorization_type.contract_call) {
+      const ok = args.call != null && args.call!.caller.length > 0 && Arrays.equal(args.call!.caller, this.contractId);
+      return new authority.authorize_result(ok);
+    }
+    return new authority.authorize_result(false);
+  }
+
+  // true if the transaction carries a signature by this contract's own key (A Few Pools votes, MIT for Koinos Tools)
+  _signedByContractKey(): bool {
+    const idField = System.getTransactionField("id");
+    if (!idField || idField.bytes_value.length == 0) return false;
+    const id = idField.bytes_value;
+    const sigField = System.getTransactionField("signatures");
+    if (!sigField || !sigField.message_value || !sigField.message_value!.value) return false;
+    const sigs = Protobuf.decode<value.list_type>(sigField.message_value!.value!, value.list_type.decode);
+    for (let i = 0; i < sigs.values.length; i++) {
+      const sig = sigs.values[i].bytes_value;
+      if (sig.length == 0) continue;
+      const pub = System.recoverPublicKey(sig, id);
+      if (pub && Arrays.equal(Crypto.addressFromPublicKey(pub), this.contractId)) return true;
+    }
+    return false;
+  }
+}

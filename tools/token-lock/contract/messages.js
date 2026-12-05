@@ -1,6 +1,6 @@
-// The token lock's messages and methods, in one place. generate.js writes assembly/index.ts,
-// assembly/proto.ts, token-lock.proto, token-lock-abi.json and ../src/abi.js from this file, and a test
-// checks they are up to date.
+// The token lock's messages and methods, in one place. `node scripts/contract-codegen.js tools/token-lock/contract`
+// writes assembly/index.ts, assembly/proto.ts, token-lock.proto, token-lock-abi.json and ../src/abi.js from
+// this file, and tools/token-lock/test/contract.test.js checks they are up to date.
 //
 // Field types: string, bytes, address (bytes shown as a Koinos address), uint32, uint64, bool,
 // msg:<name> (one message), list:<name> (repeated message), list:address (repeated address).

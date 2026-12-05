@@ -208,6 +208,11 @@ td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 @media (max-width: 700px) {
   main table { display: block; max-width: 100%; overflow-x: auto; }
 }
+/* Airdrop page: the token checks and the "send to" choice. */
+.checks { list-style: none; padding-left: 0; }
+.checks li { margin: .35rem 0; }
+fieldset.choice { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .8rem; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+fieldset.choice label, .form label input[type="checkbox"] { font-weight: 400; }
 
 /* Address book (site/address-book/) */
 .form label.check-row { display: flex; gap: .45rem; align-items: center; font-weight: normal; }

@@ -1,0 +1,540 @@
+// Koinos Tools escrow: read deals, put them in plain words, and build, check and send the maker's and
+// taker's actions, signed in the person's own wallet (Kondor). This file never sees a private key.
+// Works in the browser and in Node.js.
+//
+// One escrow contract holds many deals. A deal: the maker puts tokens in and says what they want back,
+// who may take it (one wallet, or anyone) and until when. The taker pays, and in that same step both
+// sides get their tokens. The maker can cancel until it is taken; after the deadline anyone can send the
+// maker's tokens back. No owner, no fee, and the code can never change.
+//
+// Safety steps for everything sent (the same pattern as the launch and allowance pages):
+//   - the network is the one picked (mainnet refused on a test pick and the other way round);
+//   - the escrow address runs a build this repo published, and nobody can replace its code;
+//   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
+
+import { Contract, Transaction, utils } from 'koilib';
+import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
+import { ENTRY, ESCROW_ABI } from './abi.js';
+
+export const TEMPLATE = 'koinos-tools-escrow/1';
+// SHA-256 of every escrow build this repo published -> template name. The newest must equal
+// contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
+export const TEMPLATE_CODE = Object.freeze({
+  'ba14c0eb66fdad16e4bc971fb0e366c1ff505fa34126db608bc40197d67ef24a': TEMPLATE,
+});
+export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+export const NETWORKS = Object.freeze({
+  mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
+  local: Object.freeze({ label: 'Local test chain (this computer)', rpc: 'http://127.0.0.1:8280', network: 'test' }),
+});
+// The shared escrow on each network, once someone has deployed it. Mainnet: Carl deploys it himself
+// (no mainnet actions from this repo); until then the page says so and asks for an address.
+export const DEPLOYMENTS = Object.freeze({ mainnet: null });
+
+export const STATE = Object.freeze({ 1: 'open', 2: 'done', 3: 'cancelled' });
+export const MAX_DAYS = 366;
+export const MAX_NOTE = 100;
+const DAY_MS = 24 * 3600 * 1000;
+const U64_MAX = 2n ** 64n - 1n;
+const REFUSE = 'The transaction is not the one that was built';
+
+// The KCS-4 approve call, built into this repo (never an ABI read from the chain).
+export const APPROVE_ENTRY = 0x74e21680;
+export const TOKEN_APPROVE_ABI = Object.freeze({
+  methods: {
+    approve: { argument: 'kcs4.approve_args', return: 'kcs4.empty_object', entry_point: APPROVE_ENTRY, read_only: false },
+  },
+  koilib_types: {
+    nested: {
+      kcs4: {
+        nested: {
+          approve_args: {
+            fields: {
+              owner: { type: 'bytes', id: 1, options: { '(btype)': 'ADDRESS' } },
+              spender: { type: 'bytes', id: 2, options: { '(btype)': 'ADDRESS' } },
+              value: { type: 'uint64', id: 3, options: { jstype: 'JS_STRING' } },
+            },
+          },
+          empty_object: { fields: {} },
+        },
+      },
+    },
+  },
+});
+
+// ---------- amounts ----------
+
+// "1,000.5" with 8 decimals -> base units as a BigInt.
+export function parseAmount(text, decimals) {
+  const s = String(text ?? '').trim().replace(/[,_\s]/g, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('type a plain number, like 1000 or 2.5');
+  const [whole, frac = ''] = s.split('.');
+  if (frac.length > decimals) throw new Error(`at most ${decimals} decimals`);
+  const value = BigInt(whole) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, '0') || '0');
+  if (value > U64_MAX) throw new Error('that is more than a Koinos token can hold');
+  if (value === 0n) throw new Error('must be more than 0');
+  return value;
+}
+
+export function formatAmount(value, decimals) {
+  const v = BigInt(value);
+  const d = Number(decimals);
+  if (d === 0) return v.toLocaleString('en-US');
+  const base = 10n ** BigInt(d);
+  const frac = (v % base).toString().padStart(d, '0').replace(/0+$/, '');
+  return `${(v / base).toLocaleString('en-US')}${frac ? `.${frac}` : ''}`;
+}
+
+// ---------- reading ----------
+
+const escrowContract = (address, provider, signer) => new Contract({ id: address, abi: ESCROW_ABI, provider, signer });
+
+/**
+ * Checks an address is a Koinos Tools escrow nobody can change, and reads its info.
+ * Returns { ok, reason?, codeSha256, template, info }.
+ */
+export async function readEscrow({ nodeUrl, provider, address }) {
+  if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
+  const state = await readContractState(nodeUrl, address);
+  if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
+  const template = TEMPLATE_CODE[state.codeSha256];
+  if (!template) return { ok: false, codeSha256: state.codeSha256, reason: 'This contract is not an escrow build published by Koinos Tools.' };
+  if (!state.flags?.upload || !state.flags?.call || !state.flags?.transaction) {
+    return { ok: false, codeSha256: state.codeSha256, template, reason: 'This escrow was not deployed the safe way: its key could still act for it. Don\'t use it.' };
+  }
+  const { result } = await escrowContract(address, provider).functions.get_info({});
+  return { ok: true, codeSha256: state.codeSha256, template, info: normalizeInfo(result) };
+}
+
+function normalizeInfo(r = {}) {
+  return { template: r.template ?? '', dealCount: BigInt(r.deal_count ?? 0), maxDays: Number(r.max_days ?? 0) };
+}
+
+export function normalizeDeal(d = {}) {
+  return {
+    id: BigInt(d.id ?? 0),
+    maker: d.maker ?? '',
+    taker: d.taker ?? '',
+    giveToken: d.give_token ?? '',
+    giveAmount: BigInt(d.give_amount ?? 0),
+    getToken: d.get_token ?? '',
+    getAmount: BigInt(d.get_amount ?? 0),
+    deadline: Number(d.deadline ?? 0),
+    note: d.note ?? '',
+    state: STATE[d.state ?? 0] ?? 'unknown',
+    createdAt: Number(d.created_at ?? 0),
+    closedAt: Number(d.closed_at ?? 0),
+    takenBy: d.taken_by ?? '',
+  };
+}
+
+export async function readDeal({ provider, address, id }) {
+  const { result } = await escrowContract(address, provider).functions.get_deal({ id: String(id) });
+  return normalizeDeal(result);
+}
+
+/** Newest deals first (or oldest first), up to 50. */
+export async function listDeals({ provider, address, start = 0n, limit = 50, descending = true }) {
+  const { result } = await escrowContract(address, provider).functions.get_deals({ start: String(start), limit, descending });
+  return (result?.deals ?? []).map(normalizeDeal);
+}
+
+/** Deals an account made, or was named in, or took; newest first by default, up to 50. */
+export async function listAccountDeals({ provider, address, account, start = 0n, limit = 50, descending = true }) {
+  const { result } = await escrowContract(address, provider).functions.get_account_deals({ account, start: String(start), limit, descending });
+  return (result?.deals ?? []).map(normalizeDeal);
+}
+
+/**
+ * A token's name, symbol, decimals, and whether it has KCS-4 approve (then the page adds an approve
+ * step before the escrow pulls the tokens). Unknown tokens throw.
+ */
+export async function readTokenMeta(nodeUrl, provider, token) {
+  if (!ADDRESS.test(String(token))) throw new Error('That is not a token address.');
+  const info = await readTokenInfo(nodeUrl, token);
+  let approve = false;
+  try {
+    const args = utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(token), 0x12, 25, ...utils.decodeBase58(token)]));
+    await provider.readContract({ contract_id: token, entry_point: 0x32f09fa1, args });
+    approve = true;
+  } catch {
+    approve = false;
+  }
+  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals: Number(info.decimals ?? 0), approve };
+}
+
+// ---------- plain words ----------
+
+const plain = (s) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?');
+const tokenLabel = (meta, address) => (meta ? `${plain(meta.symbol) || '?'}` : address);
+const amountText = (value, meta, address) => (meta ? `${formatAmount(value, meta.decimals)} ${tokenLabel(meta, address)}` : `${value} base units of ${address}`);
+
+export function timeLeft(ms) {
+  if (ms <= 0) return 'no time';
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`;
+  const days = Math.floor(hours / 24);
+  return `${days} days`;
+}
+
+/**
+ * A deal in plain words. metas: { [token address]: meta }. now: chain time in ms.
+ * viewer: the connected wallet, if any. Returns { status, lines, canTake, canCancel, why }.
+ */
+export function describeDeal(deal, metas = {}, now = Date.now(), viewer = '') {
+  const give = amountText(deal.giveAmount, metas[deal.giveToken], deal.giveToken);
+  const get = amountText(deal.getAmount, metas[deal.getToken], deal.getToken);
+  const lines = [`Deal ${deal.id}: ${deal.maker} gives ${give} and wants ${get} for it.`];
+  lines.push(deal.taker ? `Only ${deal.taker} can take it.` : 'Anyone can take it.');
+  if (deal.note) lines.push(`Note from the maker: "${plain(deal.note)}"`);
+  const expired = now >= deal.deadline;
+  let status;
+  if (deal.state === 'done') status = `Done: ${deal.takenBy} took it, and both sides got their tokens.`;
+  else if (deal.state === 'cancelled') status = `Cancelled: the maker's ${give} went back to the maker.`;
+  else if (expired) status = 'Expired: it can no longer be taken. Anyone can send the maker\'s tokens back.';
+  else status = `Open for ${timeLeft(deal.deadline - now)} more (until ${new Date(deal.deadline).toISOString().replace('T', ' ').slice(0, 16)} UTC).`;
+  const open = deal.state === 'open';
+  const isMaker = viewer && viewer === deal.maker;
+  const allowed = !deal.taker || deal.taker === viewer;
+  const canTake = open && !expired && !isMaker && (!viewer || allowed);
+  const canCancel = open && (expired || !viewer || isMaker);
+  let why = '';
+  if (open && !expired && viewer && !isMaker && !allowed) why = 'This deal is for another wallet.';
+  return { status, lines, canTake, canCancel, why };
+}
+
+// ---------- the forms ----------
+
+/**
+ * The maker's form -> { args, problems }. form: { maker, taker, giveToken, giveAmount, getToken,
+ * getAmount, days, note }; metas: token info for both tokens; now: chain time in ms.
+ */
+export function readCreateForm(form, metas = {}, now = Date.now()) {
+  const problems = [];
+  const maker = String(form.maker ?? '').trim();
+  const taker = String(form.taker ?? '').trim();
+  const giveToken = String(form.giveToken ?? '').trim();
+  const getToken = String(form.getToken ?? '').trim();
+  const note = String(form.note ?? '').trim();
+  if (!ADDRESS.test(maker)) problems.push('Your wallet: connect Kondor and pick the wallet that gives the tokens.');
+  if (taker && !ADDRESS.test(taker)) problems.push('Who can take it: paste one wallet address, or leave it empty for anyone.');
+  if (taker && taker === maker) problems.push('Who can take it: that is your own wallet. Paste the other person\'s wallet.');
+  if (!ADDRESS.test(giveToken)) problems.push('You give: pick a token.');
+  if (!ADDRESS.test(getToken)) problems.push('You get: pick a token.');
+  if (giveToken && giveToken === getToken) problems.push('The two tokens must be different.');
+  let giveAmount = 0n;
+  let getAmount = 0n;
+  const gm = metas[giveToken];
+  const tm = metas[getToken];
+  if (ADDRESS.test(giveToken) && !gm) problems.push('You give: that token could not be read on this network.');
+  if (ADDRESS.test(getToken) && !tm) problems.push('You get: that token could not be read on this network.');
+  if (gm) {
+    try { giveAmount = parseAmount(form.giveAmount, gm.decimals); } catch (e) { problems.push(`You give: ${e.message}.`); }
+  }
+  if (tm) {
+    try { getAmount = parseAmount(form.getAmount, tm.decimals); } catch (e) { problems.push(`You get: ${e.message}.`); }
+  }
+  const days = Number(String(form.days ?? '').trim());
+  if (!(Number.isInteger(days) && days >= 1 && days <= 365)) problems.push('Open for: a whole number of days, 1 to 365.');
+  if (note.length > MAX_NOTE || /[^\x20-\x7e]/.test(note)) problems.push('Note: at most 100 plain characters (no emoji or accents).');
+  const deadline = BigInt(now) + BigInt(Number.isInteger(days) ? days : 0) * BigInt(DAY_MS);
+  const args = {
+    maker,
+    taker,
+    give_token: giveToken,
+    give_amount: giveAmount.toString(),
+    get_token: getToken,
+    get_amount: getAmount.toString(),
+    deadline: deadline.toString(),
+    note,
+  };
+  return { args, problems };
+}
+
+export function createSummary(args, metas = {}) {
+  const give = amountText(args.give_amount, metas[args.give_token], args.give_token);
+  const get = amountText(args.get_amount, metas[args.get_token], args.get_token);
+  return [
+    `You put ${give} into the escrow now.`,
+    `${args.taker ? `Only ${args.taker}` : 'Anyone'} can take the deal by paying ${get}. You get that at the same moment they get your tokens.`,
+    `Open until ${new Date(Number(args.deadline)).toISOString().replace('T', ' ').slice(0, 16)} UTC. Until it is taken you can cancel and get your tokens back at any time; after that time anyone can send them back to you.`,
+  ];
+}
+
+// ---------- building ----------
+
+async function approveOperation(token, owner, spender, value) {
+  const { operation } = await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner, spender, value: String(value) }, { onlyOperation: true });
+  return operation;
+}
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** [approve?, create]. Pure: nothing is signed or sent. */
+export async function buildCreateOperations(escrow, args, giveMeta) {
+  const ops = [];
+  if (giveMeta?.approve) ops.push(await approveOperation(args.give_token, args.maker, escrow, args.give_amount));
+  ops.push((await escrowContract(escrow).functions.create(args, { onlyOperation: true })).operation);
+  return clone(ops);
+}
+
+/** [approve?, take]. */
+export async function buildTakeOperations(escrow, deal, taker, getMeta) {
+  const ops = [];
+  if (getMeta?.approve) ops.push(await approveOperation(deal.getToken, taker, escrow, deal.getAmount));
+  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker }, { onlyOperation: true })).operation);
+  return clone(ops);
+}
+
+/** [cancel]. */
+export async function buildCancelOperations(escrow, deal) {
+  return clone([(await escrowContract(escrow).functions.cancel({ id: String(deal.id) }, { onlyOperation: true })).operation]);
+}
+
+/** The deploy: one upload, with every "authorizes" switch on, so the contract decides and refuses its key. */
+export function buildDeployOperations(escrow, bytecode) {
+  return [{
+    upload_contract: {
+      contract_id: escrow,
+      bytecode: utils.encodeBase64url(bytecode),
+      abi: JSON.stringify(ESCROW_ABI),
+      authorizes_call_contract: true,
+      authorizes_transaction_application: true,
+      authorizes_upload_contract: true,
+    },
+  }];
+}
+
+// ---------- checking what the wallet signed ----------
+
+function checkHeader(h, payer, expect, refuse) {
+  if (h.payer !== payer) refuse('another account pays for it');
+  if (h.payee && h.payee !== payer) refuse('another account is its payee');
+  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
+  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (expect.header) {
+    for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
+      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
+    }
+  }
+}
+
+/** Throws unless tx is exactly `operations`, paid by `payer`, on the expected chain. */
+export function verifyTransaction(tx, { payer, operations }, expect = {}) {
+  const refuse = (why) => {
+    throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
+  };
+  checkHeader(tx?.header ?? {}, payer, expect, refuse);
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== operations.length) refuse('it has a different number of operations');
+  if (JSON.stringify(ops) !== JSON.stringify(operations)) refuse('the operations were changed');
+}
+
+async function checkNetwork(provider, network) {
+  if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
+  const chainId = await provider.getChainId();
+  if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
+  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  return chainId;
+}
+
+export async function sha256Hex(bytes) {
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function checkedSigner(signer, check) {
+  return {
+    getAddress: () => signer.getAddress(),
+    async signTransaction(tx) {
+      const signed = await signer.signTransaction(tx);
+      check(signed ?? tx);
+      return signed;
+    },
+  };
+}
+
+// Builds, dry-runs, signs, checks, sends and waits. Returns { transactionId, blockNumber, rcUsed }.
+async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep }) {
+  const target = { payer, operations };
+  const verify = (tx, extra) => verifyTransaction(tx, target, { chainId, network, ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer } });
+  for (const op of operations) await transaction.pushOperation(op);
+  verify(transaction.transaction, {});
+  onStep('estimate');
+  const estimate = await estimateMana(transaction);
+  verify(transaction.transaction, {});
+  const header = { ...transaction.transaction.header };
+  const id = transaction.transaction.id;
+  onStep('sign');
+  const signed = await transaction.sign();
+  if (signed && signed !== transaction.transaction) transaction.transaction = signed;
+  if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
+  verify(transaction.transaction, { header });
+  if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  onStep('send');
+  const receipt = await transaction.send({ broadcast: true });
+  if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
+  onStep('wait');
+  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
+}
+
+async function chainNow(provider) {
+  const head = await provider.getHeadInfo();
+  return Number(head?.head_block_time ?? Date.now());
+}
+
+export const ACTIONS = Object.freeze({ create: 'Make a deal', take: 'Take a deal', cancel: 'Cancel a deal' });
+
+export const UNVERIFIED_RISK = 'A token that is not on the verified token list runs its own code inside your transaction, '
+  + 'and a fake one can take everything in your wallet, not only the deal amount.';
+
+/**
+ * Which of a deal's tokens are not on the verified list (mainnet only; on a test chain nothing is real).
+ * verified: a Set (or array) of verified token addresses.
+ */
+export function unverifiedTokens(tokens, network, verified) {
+  if (network !== 'mainnet') return [];
+  const ok = verified instanceof Set ? verified : new Set(verified ?? []);
+  return [...new Set(tokens)].filter((t) => !ok.has(t));
+}
+
+const sameDeal = (a, b) => ['maker', 'taker', 'giveToken', 'giveAmount', 'getToken', 'getAmount'].every((k) => String(a[k]) === String(b[k]));
+
+/**
+ * The checks made before the wallet opens, as one pure function (tested on its own).
+ * action: 'create' | 'take' | 'cancel'; me: the signer; network: 'mainnet' | 'test'.
+ * For create: args (rebuilt now) and expect (the reviewed args, or null). For take and cancel: deal (read
+ * now) and expect (the deal as it was shown, or null). Throws a plain sentence ending "Nothing was sent."
+ */
+export function checkBeforeSigning({ action, me, network, verified = [], allowUnverified = false, args = null, deal = null, expect = null }) {
+  const isMaker = action === 'create' || deal?.maker === me;
+  if (action === 'create') {
+    if (expect) {
+      for (const k of ['maker', 'taker', 'give_token', 'give_amount', 'get_token', 'get_amount', 'note']) {
+        if (String(expect[k] ?? '') !== String(args[k])) throw new Error(`What would be sent differs from what you reviewed (${k}). Press Review again. Nothing was sent.`);
+      }
+      const drift = BigInt(expect.deadline ?? 0) - BigInt(args.deadline);
+      if (drift > 600_000n || drift < -600_000n) throw new Error('The deadline moved since you reviewed it. Press Review again. Nothing was sent.');
+    }
+  } else if (expect && !sameDeal(deal, expect)) {
+    throw new Error('This deal is not the one you were shown. Read it again. Nothing was sent.');
+  }
+  const tokens = action === 'create' ? [args.give_token, args.get_token] : [deal.giveToken, deal.getToken];
+  const risky = unverifiedTokens(tokens, network, verified);
+  if (!risky.length) return;
+  if (!isMaker && action === 'cancel') throw new Error(`This deal uses a token that is not on the verified token list (${risky.join(', ')}). Only its maker should cancel it. Nothing was sent.`);
+  if (!allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+}
+
+/**
+ * Checks and sends one escrow action. signer: the person's wallet (it signs and pays).
+ * action: 'create' { form } | 'take' { id } | 'cancel' { id }.
+ * expect: for create, the arguments the person reviewed; for take and cancel, the deal as it was shown.
+ *   The action is refused if what would be sent differs (tokens, amounts, sides).
+ * verified: verified token addresses (required on mainnet). allowUnverified: the person confirmed the risk
+ *   of an unverified token (UNVERIFIED_RISK); a third party can never cancel a deal with one.
+ * Returns { transactionId, blockNumber, rcUsed, deal }.
+ */
+export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
+  if (!ACTIONS[action]) throw new Error('Unknown action.');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const e = await readEscrow({ nodeUrl, provider, address: escrow });
+  if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
+  const me = signer.getAddress();
+  const now = await chainNow(provider);
+  let operations;
+  let created = null;
+  if (action === 'create') {
+    const tokens = [String(form.giveToken ?? '').trim(), String(form.getToken ?? '').trim()];
+    const metas = {};
+    for (const t of tokens) {
+      if (ADDRESS.test(t) && !metas[t]) metas[t] = await readTokenMeta(nodeUrl, provider, t).catch(() => undefined);
+    }
+    const { args, problems } = readCreateForm({ ...form, maker: me }, metas, now);
+    if (problems.length) throw new Error(problems.join(' '));
+    checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect });
+    created = args;
+    operations = await buildCreateOperations(escrow, args, metas[args.give_token]);
+  } else {
+    const deal = await readDeal({ provider, address: escrow, id });
+    if (deal.id === 0n || deal.state === 'unknown') throw new Error('No deal with that number. Nothing was sent.');
+    checkBeforeSigning({ action, me, network, verified, allowUnverified, deal, expect });
+    const words = describeDeal(deal, {}, now, me);
+    if (action === 'take') {
+      if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
+      const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);
+      operations = await buildTakeOperations(escrow, deal, me, meta);
+    } else {
+      if (!words.canCancel) throw new Error(`Only the maker can cancel before the deadline. ${words.status} Nothing was sent.`);
+      operations = await buildCancelOperations(escrow, deal);
+    }
+  }
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  onStep('confirm');
+  let deal = null;
+  if (created) {
+    // the maker's newest deal with exactly these terms (someone else may have named this wallet meanwhile)
+    const mine = await listAccountDeals({ provider, address: escrow, account: me, limit: 10 });
+    deal = mine.find((d) => d.maker === me && d.taker === created.taker && d.giveToken === created.give_token
+      && String(d.giveAmount) === created.give_amount && d.getToken === created.get_token && String(d.getAmount) === created.get_amount
+      && d.note === created.note) ?? null;
+  } else {
+    deal = await readDeal({ provider, address: escrow, id });
+  }
+  return { ...sent, deal };
+}
+
+/**
+ * Deploys the shared escrow from a NEW, empty account (that account's address becomes the escrow's).
+ * The code must be a build this repo published. Returns { escrow, transactionId, blockNumber, rcUsed }.
+ */
+export async function deployEscrow({ provider, nodeUrl, signer, bytecode, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const sha = await sha256Hex(bytecode);
+  if (!TEMPLATE_CODE[sha]) throw new Error(`The escrow code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  const escrow = signer.getAddress();
+  const state = await readContractState(nodeUrl, escrow);
+  if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the escrow. Nothing was sent.');
+  const operations = clone(buildDeployOperations(escrow, bytecode));
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: escrow, operations, waitMs, onStep });
+  onStep('confirm');
+  const e = await readEscrow({ nodeUrl, provider, address: escrow });
+  if (!e.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the escrow does not read back as expected yet: ${e.reason}`);
+  return { escrow, ...sent };
+}
+
+// Plain words for an error. step is the last onStep() value.
+export function describeError(error, step) {
+  const message = String(error?.message ?? error);
+  if (error?.name === 'SubmitUnknownError') return message;
+  if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
+  if (error?.name === 'ManaError' || /out_of_mana|not enough mana/i.test(message)) {
+    return 'The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.';
+  }
+  if (/from has not authorized transfer|insufficient (balance|allowance)/i.test(message)) {
+    return `The token refused to move your tokens: check you hold enough of it. (${message})`;
+  }
+  if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
+    return 'It was sent, but the node did not confirm it in time. Look the deal up in a minute before trying again.';
+  }
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
+    return 'You said no in Kondor. Nothing was sent.';
+  }
+  return explainError(error)?.message ?? message;
+}
+
+export { ENTRY, ESCROW_ABI };
