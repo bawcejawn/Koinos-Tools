@@ -36,6 +36,10 @@ npm run chain:fund -- <address> --koin 50 --token 5
 npm run chain:stop                     # clean up if a chain window was closed without Ctrl+C
 ```
 
+Test coins only work on this kit's chain. tKOIN and TKN are contracts that this kit deploys,
+with keys it makes fresh at each start, so other test chains (or mainnet) can't receive them.
+Changing `--port` only moves where this kit listens; it doesn't connect to another chain.
+
 Start options: `--port 8280` (JSON-RPC), `--faucet-port 8281`, `--block-time 3` (seconds
 between empty blocks when idle).
 

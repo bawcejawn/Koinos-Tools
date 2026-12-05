@@ -98,3 +98,14 @@ test('guide: every command box has its own Copy button, and the page starts with
   assert.match(page, /fake/);
   assert.match(page, /mainnet/);
 });
+
+test('guide: says plainly that test coins only work on this kit\'s chain', () => {
+  const page = read('site/local-chain/index.html');
+  const note = page.match(/<p class="notice" id="coins-kit-only">([\s\S]*?)<\/p>/);
+  assert.ok(note, 'the kit-only note is on the page');
+  assert.match(note[1], /only on this kit's chain/);
+  assert.match(note[1], /other test chains/);
+  assert.match(note[1], /mainnet/);
+  assert.ok(page.indexOf('id="coins-kit-only"') > page.indexOf('<h2>Get test coins</h2>'), 'note sits in the test coins section');
+  assert.match(read('tools/local-chain/README.md'), /Test coins only work on this kit's chain/);
+});
