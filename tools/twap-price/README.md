@@ -9,10 +9,11 @@ time-weighted average price (TWAP) from Koinos DEX pools.
 | Folder | What it is |
 |---|---|
 | [`src/twap.js`](src/twap.js) | Exact math with BigInt: one accumulator step (`accumulate`), the average between two readings (`twapQ64`), spot price (`spotQ64`), decimals (`q64ToDecimal`) |
-| [`src/read.js`](src/read.js) | Reads a feed with koilib (`readObservation`), or reads twice and averages (`measureTwap`) |
+| [`src/read.js`](src/read.js) | Reads a feed with koilib (`readObservation`; `readAfpObservation` for A Few Pools pools), reads twice and averages (`measureTwap`), and turns the answer the way you asked (`priceOf`) |
+| [`src/sources.js`](src/sources.js) | Real mainnet pools that keep a time-weighted price today (the website's pool list) |
 | [`src/aggregate.js`](src/aggregate.js) | One price from many pools: weighted median, floors, outliers, a "thin" flag |
 | [`src/simulate.js`](src/simulate.js) | A pretend pool for the website demo and the tests |
-| [`src/abi.js`](src/abi.js) | koilib ABIs: the standard, and the reference contract |
+| [`src/abi.js`](src/abi.js) | koilib ABIs: the standard, the reference contract, and the two A Few Pools pool reads (`AFP_POOL_ABI`) |
 | [`contract/`](contract/) | Reference feed contract in AssemblyScript (MIT) |
 | `test/` | Fast tests (`npm test`) |
 | `e2e/` | The reference contract on a real local chain (`npm run test:twap-price`, needs Docker) |

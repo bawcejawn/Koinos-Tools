@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Open price feed (TWAP) · Koinos Tools</title>
-  <meta name="description" content="A fair Koinos token price that one big trade can't fake: an open standard for time-weighted prices from DEX pools, with a demo you can play with.">
+  <title>Fair price (TWAP) · Koinos Tools</title>
+  <meta name="description" content="See a Koinos token's fair price: the pool price right now next to its average over the last minutes, which one big trade can't fake.">
   <link rel="stylesheet" href="../assets/style.css">
-  <!-- long first: koilib then does exact 64-bit math. koilib is only used by "Check a real price feed". -->
+  <!-- long first: koilib then does exact 64-bit math. koilib is only used by "Measure". -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
@@ -17,40 +17,80 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Open price feed (TWAP)</h1>
-    <p>A fair token price that one big trade can't fake.</p>
+    <h1>Fair price (TWAP)</h1>
+    <p>A token's price that one big trade can't fake.</p>
   </header>
   <main class="guide">
     <h2>What it is</h2>
-    <p>Apps and contracts on Koinos often need a token's price: to value a loan, to warn about a bad swap, to show a
-      chart. Today most read the price a pool shows <em>right now</em>. This is an open standard for a better number:
-      the <strong>time-weighted average price</strong> (TWAP), the pool's price averaged over the last minutes or hours.</p>
-    <p>Any pool on any Koinos DEX can offer it by keeping two running totals. Anyone can read them for free.</p>
+    <p>A pool's price <em>right now</em> can be pushed by one big trade, for a few seconds. The
+      <strong>average price over the last minutes</strong> (a TWAP, time-weighted average price) can't be pushed
+      cheaply. This page shows both, side by side, for real Koinos pools.</p>
 
     <h2>Why it matters</h2>
-    <table>
-      <tr><th>Price right now</th><th>Time-weighted average</th></tr>
-      <tr>
-        <td>One big trade moves it. Someone can push it, use it, and undo the trade a few seconds later.</td>
-        <td>A push that lasts seconds barely moves a 30-minute average. Holding it longer costs real money.</td>
-      </tr>
-      <tr>
-        <td>A nearly empty pool shows any price. On 2026-12-03 a pool lost about 99% of its money and a $4 trade
-          moved KOIN's price there by 17%.</td>
-        <td>The standard also says how to combine many pools and ignore thin ones, so one pool can't move the answer.</td>
-      </tr>
-      <tr>
-        <td>Every app reads it its own way.</td>
-        <td>One method, one number format, test numbers anyone can check against.</td>
-      </tr>
-    </table>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <ul>
+      <li>Apps that use the price right now can be tricked: someone pushes it, takes advantage, and undoes it.</li>
+      <li>Apps that use the average are much harder to trick.</li>
+      <li>This is an open standard, free for every Koinos app and DEX to use.</li>
+    </ul>
 
     <h2>How to use it</h2>
-    <p>Play with the demo, check a real feed, or (for developers) add it to your own app or pool.</p>
+    <ol>
+      <li>Pick a pool. <strong>KOIN priced in vUSDT</strong> is a good start.</li>
+      <li>Pick how long to average over.</li>
+      <li>Press <strong>Measure</strong> and keep this page open until the wait is over.</li>
+    </ol>
+    <div class="form">
+      <label for="source">Pool</label>
+      <select id="source"></select>
+      <details id="advanced">
+        <summary>Another price feed (advanced)</summary>
+        <p class="notice">Any contract can answer like a price feed, even a fake one whose owner sets the price. Only
+          use a contract you know: a real pool, from a team you trust.</p>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+        <label for="kind">Kind of contract</label>
+        <select id="kind">
+          <option value="standard">Follows the Open Price Feed standard</option>
+          <option value="a-few-pools">A Few Pools pool contract</option>
+        </select>
+        <label for="feed">Contract address</label>
+        <input id="feed" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="token-a">Token to price</label>
+        <input id="token-a" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="token-b">Priced in</label>
+        <input id="token-b" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </details>
+      <label for="window">Average over</label>
+      <select id="window">
+        <option value="60">1 minute (quick look)</option>
+        <option value="300">5 minutes</option>
+        <option value="1800">30 minutes (best before acting on a price)</option>
+      </select>
+      <button type="button" id="measure">Measure</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <table id="live" hidden>
+      <tr><th></th><th id="live-head">Price</th></tr>
+      <tr><td>Right now</td><td id="live-spot"></td></tr>
+      <tr><td>Average</td><td id="live-twap"></td></tr>
+      <tr><td>Difference</td><td id="live-gap"></td></tr>
+      <tr><td>Averaged over</td><td id="live-window"></td></tr>
+      <tr><td>Money in the pool</td><td id="live-reserves"></td></tr>
+    </table>
+    <p class="hint">Read only: nothing is signed or sent, and no wallet is needed. KoinDX pools aren't in the list
+      because they don't keep an average price yet.</p>
 
-    <h3>Try it: demo mode</h3>
-    <p>A pretend pool runs in your browser (no chain, no money). Press the buttons and watch the two prices.</p>
+    <h3>Try the demo: fool the price</h3>
+    <p>A pretend pool in your browser (no chain, no money). Press "Big sell" and watch: the price right now crashes,
+      the average hardly moves.</p>
     <div class="form" id="demo">
       <div class="row">
         <button type="button" id="demo-calm" class="secondary">Normal trading, 10 minutes</button>
@@ -65,75 +105,40 @@
     </div>
     <table id="demo-table">
       <tr><th></th><th>Price of DEMO in USD</th></tr>
-      <tr><td>Right now (spot)</td><td id="demo-spot">–</td></tr>
-      <tr><td>30-minute average (TWAP)</td><td id="demo-twap">–</td></tr>
-      <tr><td>Gap</td><td id="demo-gap">–</td></tr>
+      <tr><td>Right now</td><td id="demo-spot">–</td></tr>
+      <tr><td>30-minute average</td><td id="demo-twap">–</td></tr>
+      <tr><td>Difference</td><td id="demo-gap">–</td></tr>
       <tr><td>Pretend clock</td><td id="demo-clock">–</td></tr>
     </table>
-    <svg id="demo-chart" viewBox="0 0 600 200" role="img" aria-label="Chart: spot price and 30-minute average over time"></svg>
-    <p class="hint">Blue line: spot price. Green line: 30-minute average. <span id="demo-note"></span></p>
+    <svg id="demo-chart" viewBox="0 0 600 200" role="img" aria-label="Chart: price right now and 30-minute average over time"></svg>
+    <p class="hint">Blue line: price right now. Green line: 30-minute average. <span id="demo-note"></span></p>
 
-    <h3>Check a real price feed</h3>
-    <p>Reads any contract that follows the standard, twice, a little time apart, and shows the average in between.
-      The standard is new, so few pools offer it yet. If you build one, this page can check it.</p>
-    <p class="notice">Any contract can answer like a price feed, even a fake one whose owner sets the price. Only trust
-      a feed that is a real pool, from a team you know, whose code you or someone you trust has checked.</p>
-    <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
-      <label for="feed">Price feed contract</label>
-      <input id="feed" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="token-a">Token A</label>
-      <input id="token-a" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="token-b">Token B</label>
-      <input id="token-b" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="window">Average over</label>
-      <select id="window">
-        <option value="60">1 minute (quick test)</option>
-        <option value="300">5 minutes</option>
-        <option value="1800">30 minutes (recommended before acting on a price)</option>
-      </select>
-      <button type="button" id="measure">Measure</button>
-    </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
-    <table id="live" hidden>
-      <tr><th></th><th id="live-head">Price</th></tr>
-      <tr><td>Right now (spot)</td><td id="live-spot"></td></tr>
-      <tr><td>Average over the window</td><td id="live-twap"></td></tr>
-      <tr><td>Gap</td><td id="live-gap"></td></tr>
-      <tr><td>Window</td><td id="live-window"></td></tr>
-      <tr><td>Pool holds</td><td id="live-reserves"></td></tr>
-    </table>
+    <details>
+      <summary>For developers and pool builders</summary>
+      <ol>
+        <li>Read the standard: <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/standards/twap-price/README.md">Open Price Feed v1</a>
+          (one read method, <code>get_price_observation</code>, plus <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/standards/twap-price/vectors.json">test numbers</a>).</li>
+        <li>Add the free reader to your project (Node.js 22 or newer; replace <code>main</code> with a commit id to pin it):
+          <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#main</pre></div>
+        </li>
+        <li>Read a fair price, for example KOIN in vUSDT from A Few Pools:
+          <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
+import { findFeed, measureTwap, priceOf, q64ToDecimal } from 'koinos-tools/tools/twap-price/src/index.js';
 
-    <h3>For developers</h3>
-    <ol>
-      <li>Read the standard: <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/standards/twap-price/README.md">Open Price Feed v1</a>
-        (one read method, <code>get_price_observation</code>, plus <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/standards/twap-price/vectors.json">test numbers</a>).</li>
-      <li>Add the free reader to your project (Node.js 22 or newer; replace <code>main</code> with a commit id to pin it):
-        <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#main</pre></div>
-      </li>
-      <li>Read a fair price from any feed:
-        <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
-import { measureTwap, q64ToDecimal } from 'koinos-tools/tools/twap-price/src/index.js';
-
-const provider = new Provider(['https://your-node.example']);
-const r = await measureTwap(provider, FEED_CONTRACT, TOKEN_A, TOKEN_B, { windowS: 1800 });
-console.log('30-minute average:', q64ToDecimal(r.a, 8, 8)); // token A priced in token B</pre></div>
-      </li>
-      <li>Run a pool or DEX? Keep the two running totals as the standard says (about 20 lines, see the
-        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/twap-price/contract/assembly/PriceFeed.ts">reference contract</a>),
-        and check your code against the test numbers.</li>
-    </ol>
-    <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/twap-price">Code and tests</a> ·
-      MIT licensed, free for everyone.</p>
+const provider = new Provider(['https://api.koinos.io']);
+const feed = findFeed('afp-koin-vusdt');
+const r = await measureTwap(provider, feed.contract, feed.base.address, feed.quote.address, { windowS: 1800, kind: feed.kind });
+console.log('30-minute average:', q64ToDecimal(priceOf(r, feed.base.address).average, 8, 8), feed.quote.symbol);</pre></div>
+        </li>
+        <li>Run a pool or DEX? Keep the two running totals as the standard says (about 20 lines, see the
+          <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/twap-price/contract/assembly/PriceFeed.ts">reference contract</a>),
+          and check your code against the test numbers.</li>
+      </ol>
+      <p class="notice">Any contract can answer like a price feed, even a fake one whose owner sets the price. Only
+        trust a feed that is a real pool, from a team you know, whose code you or someone you trust has checked.</p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/twap-price">Code and tests</a> ·
+        MIT licensed, free for everyone.</p>
+    </details>
   </main>
 </body>
 </html>

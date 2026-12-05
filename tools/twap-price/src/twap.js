@@ -147,3 +147,18 @@ export function deviationBps(spot, average) {
   }
   return Number(((spot - average) * 10000n) / average);
 }
+
+// A Q64.64 price as text with about `significant` meaningful digits, for showing small and large prices alike
+// (0.0000312456 as well as 2650.12). Rounded to the nearest; never in scientific notation.
+export function q64ToSignificant(q64, decimalsA = 8, decimalsB = 8, significant = 6) {
+  if (!Number.isInteger(significant) || significant < 1 || significant > 18) throw new PriceFeedError('bad-number', 'significant must be 1 to 18');
+  const full = q64ToDecimal(q64, decimalsA, decimalsB, 36);
+  const [whole, frac] = full.split('.');
+  if (whole !== '0') {
+    const keep = Math.max(0, significant - whole.length);
+    return keep === 0 ? q64ToDecimal(q64, decimalsA, decimalsB, 0) : q64ToDecimal(q64, decimalsA, decimalsB, keep);
+  }
+  const zeros = frac.match(/^0*/)[0].length;
+  if (zeros === frac.length) return '0';
+  return q64ToDecimal(q64, decimalsA, decimalsB, Math.min(36, zeros + significant));
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   Q64, MOD128, MAX_U64, PriceFeedError, accumulate, deviationBps, join128, normalize, q64ToDecimal, q64ToNumber,
-  spotQ64, split128, twapQ64, u64,
+  q64ToSignificant, spotQ64, split128, twapQ64, u64,
 } from '../src/twap.js';
 
 const vectors = JSON.parse(readFileSync(new URL('../../../standards/twap-price/vectors.json', import.meta.url), 'utf8'));
@@ -119,4 +119,14 @@ test('deviation in basis points', () => {
   assert.equal(deviationBps(110n, 100n), 1000);
   assert.equal(deviationBps(45n, 100n), -5500);
   assert.throws(() => deviationBps(1n, 0n), code('bad-number'));
+});
+
+test('significant digits: small and large prices both readable', () => {
+  assert.equal(q64ToSignificant(spotQ64(100_000_000n, 3_124n)), '0.0000312400');
+  assert.equal(q64ToSignificant(spotQ64(1n, 2650n)), '2650.00');
+  assert.equal(q64ToSignificant(4n * Q64), '4.00000');
+  assert.equal(q64ToSignificant(spotQ64(1n, 123456789n)), '123456789');
+  assert.equal(q64ToSignificant(0n), '0');
+  assert.equal(q64ToSignificant(spotQ64(3n, 1n), 8, 8, 3), '0.333');
+  assert.throws(() => q64ToSignificant(1n, 8, 8, 0), code('bad-number'));
 });
