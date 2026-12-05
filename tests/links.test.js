@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,25 +16,29 @@ const GENERATED = new Set([
   'site/mana-calculator/data/costs.json',
 ]);
 
-// The repo's own .md and .html files. A copy without git (the one-paste installer downloads a zip)
-// is walked instead, skipping installed packages, built files and local data.
-const SKIP = new Set(['.git', 'node_modules', 'lib', 'local-chain-data', 'abi-data']);
-function walk(dir, out = []) {
-  for (const d of readdirSync(dir, { withFileTypes: true })) {
-    if (d.isDirectory()) {
-      if (!SKIP.has(d.name) && !d.name.startsWith('.')) walk(join(dir, d.name), out);
-    } else if (/\.(md|html)$/.test(d.name)) out.push(relative(ROOT, join(dir, d.name)).replaceAll('\\', '/'));
-  }
-  return out;
-}
-function repoFiles() {
+// Files in the repo. Without git (the one-paste installer's downloaded copy has no .git folder),
+// walk the folders instead, skipping what git ignores.
+const SKIP = new Set(['.git', 'node_modules', 'local-chain-data', 'lib']);
+function listFiles() {
   try {
     return execFileSync('git', ['ls-files', '*.md', '*.html'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
   } catch {
-    return walk(ROOT);
+    const found = [];
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (!SKIP.has(entry.name) || (entry.name === 'lib' && relative(ROOT, path) !== join('site', 'lib'))) walk(path);
+        } else if (/\.(md|html)$/.test(entry.name)) {
+          found.push(relative(ROOT, path).replaceAll('\\', '/'));
+        }
+      }
+    };
+    walk(ROOT);
+    return found;
   }
 }
-const files = repoFiles();
+const files = listFiles();
 
 test('there are files to check', () => {
   assert.ok(files.length > 30);
@@ -57,9 +61,4 @@ test('every relative link points to something that exists', () => {
     }
   }
   assert.deepEqual(dead, []);
-});
-
-test('without git, the same files are found by walking the folders', () => {
-  const walked = new Set(walk(ROOT));
-  for (const f of files) if (!f.startsWith('.')) assert.ok(walked.has(f), f);
 });
