@@ -1,0 +1,145 @@
+// Portfolio page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from the
+// chain (symbols, names) is shown with textContent, never as HTML.
+
+import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+
+const NODES = {
+  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
+  local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
+};
+const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owners: $('owners'), tokens: $('tokens'),
+  show: $('show'), status: $('status'), results: $('results'), total: $('total'), rows: $('rows'), notes: $('notes'), share: $('share'),
+};
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(text, kind = '') {
+  ui.status.replaceChildren(el('span', { class: kind, text }));
+}
+
+function nodeUrl(choice) {
+  if (choice !== 'custom') return NODES[choice].url;
+  let url;
+  try {
+    url = new URL(ui.customUrl.value.trim());
+  } catch {
+    throw new Error('The node address must be a full web address, like https://api.example.com');
+  }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
+  return url.href;
+}
+
+ui.network.addEventListener('change', () => {
+  ui.customRow.hidden = ui.network.value !== 'custom';
+});
+ui.show.addEventListener('click', () => show());
+
+let busy = false;
+async function show() {
+  if (busy) return;
+  let input;
+  let url;
+  const choice = ui.network.value;
+  try {
+    input = await checkInput(ui.owners.value, ui.tokens.value);
+    url = nodeUrl(choice);
+  } catch (error) {
+    say(error.message, 'bad');
+    return;
+  }
+  busy = true;
+  ui.show.disabled = true;
+  ui.results.hidden = true;
+  try {
+    say('Reading the lists…');
+    const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
+    say('Connecting to the node…');
+    const chainId = await readChainId(url);
+    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    const p = await readPortfolio({
+      url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes,
+      onProgress: (s) => say({
+        history: 'Finding the tokens in each wallet\'s history…',
+        balances: `Reading ${s.total ?? ''} token balances…`,
+        prices: 'Reading prices from the KoinDX pools…',
+      }[s.step] ?? 'Working…'),
+    });
+    render(p, choice);
+    say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
+  } catch (error) {
+    say(`Could not read the portfolio: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
+  }
+}
+
+const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
+
+function render(p, choice) {
+  const onMainnet = p.chainId === MAINNET_CHAIN_ID;
+  const wallets = p.owners.length === 1 ? 'This wallet holds' : `These ${p.owners.length} wallets hold`;
+  const lines = [];
+  if (onMainnet) {
+    lines.push(el('p', {}, el('strong', { text: `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
+    if (p.totals.sellKoin < p.totals.koin) {
+      lines.push(el('p', { text: `Selling it all now, one token at a time on KoinDX, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
+    }
+    if (p.koinUsd) lines.push(el('p', { class: 'hint', text: `1 KOIN ≈ ${formatUsdPrice(p.koinUsd.price)}, from the KoinDX dollar pools${p.koinUsd.thin ? ' (little money in them: rough)' : ''}.` }));
+  } else {
+    lines.push(el('p', {}, el('strong', { text: `${wallets} ${p.rows.filter((r) => !r.error).length} token${p.rows.length === 1 ? '' : 's'}. No prices on this network.` })));
+  }
+  if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
+  ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;
+  ui.total.replaceChildren(...lines);
+
+  ui.rows.replaceChildren();
+  for (const r of p.rows) {
+    const tokenCell = el('td', {}, el('strong', { text: r.symbol ?? '?' }), el('br'));
+    if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
+    else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
+    const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
+    if (p.owners.length > 1 && !r.error) {
+      const d = el('details', {}, el('summary', { text: 'by wallet' }));
+      for (const [owner, b] of Object.entries(r.balances)) if (b > 0n) d.append(el('div', { class: 'hint', text: `${short(owner)}: ${r.decimals === null ? b : formatAmount(b, r.decimals)}` }));
+      amount.append(d);
+    }
+    const tr = el('tr', {}, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
+    ui.rows.append(tr);
+    for (const n of r.notes) {
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${r.symbol ?? '?'}: ${n.text}` }))));
+    }
+  }
+  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+
+  ui.notes.replaceChildren(...p.notes.map((n) => el('li', { text: n })));
+  ui.notes.append(el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}. Up to ${LIMITS.tokens} tokens and ${LIMITS.owners} wallets.` }));
+
+  const link = new URL(location.href);
+  link.search = '';
+  link.searchParams.set('address', p.owners.join(','));
+  if (choice === 'local') link.searchParams.set('network', 'local');
+  ui.share.href = link.href;
+  ui.results.hidden = false;
+}
+
+// Wallets in the link (?address=1...,1...) are filled in; nothing is read until Show portfolio is clicked.
+const params = new URLSearchParams(location.search);
+const fromLink = (params.get('address') ?? '').split(',').filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)).slice(0, LIMITS.owners);
+if (fromLink.length) ui.owners.value = fromLink.join('\n');
+if (params.get('network') === 'local') ui.network.value = 'local';
