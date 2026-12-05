@@ -1,0 +1,1353 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "pool.initialize_arguments",
+   "return": "pool.empty_object",
+   "entry_point": 1192148610,
+   "read_only": false,
+   "description": "Set the owner once. Must be signed by the contract's own key (at deployment)."
+  },
+  "get_owner": {
+   "argument": "",
+   "return": "pool.address",
+   "entry_point": 3970686139,
+   "read_only": true,
+   "description": "Get the owner"
+  },
+  "propose_owner": {
+   "argument": "pool.propose_owner_arguments",
+   "return": "pool.empty_object",
+   "entry_point": 198312784,
+   "read_only": false,
+   "description": "Owner only, step 1 of 2 of an owner handover (v3): name the next owner (a wallet, never a contract: a contract owner would hand the owner rights to that contract's own code). Nothing changes until that address accepts (accept_owner). Proposing the empty address cancels a proposal; a new proposal replaces the old one. Never this contract's own address (its key must never act as the owner)."
+  },
+  "accept_owner": {
+   "argument": "",
+   "return": "pool.empty_object",
+   "entry_point": 3668871220,
+   "read_only": false,
+   "description": "Step 2 of 2: the proposed address takes over as owner. Must be signed by that address and called directly. The old owner loses every owner right at once: the fee collector and fee destination it set are switched off, and any announced upgrade is cancelled (the new owner sets them again if it wants them)."
+  },
+  "get_pending_owner": {
+   "argument": "",
+   "return": "pool.address",
+   "entry_point": 2500050865,
+   "read_only": true,
+   "description": "The proposed next owner (empty when none)"
+  },
+  "create_pool": {
+   "argument": "pool.create_pool_arguments",
+   "return": "pool.empty_object",
+   "entry_point": 3555924671,
+   "read_only": false,
+   "description": "Create a pool. Owner only. Fee 1 to 300 bps (3%); the owner's cut starts at 10% of the fee."
+  },
+  "set_fee_settings": {
+   "argument": "pool.fee_settings",
+   "return": "pool.empty_object",
+   "entry_point": 3246024218,
+   "read_only": false,
+   "description": "Owner only: who besides the owner may collect fees (collector), and where collected fees go (fee_to). Both must be real addresses (25 bytes), or both empty to switch the collector off. Every change is an event."
+  },
+  "get_fee_settings": {
+   "argument": "",
+   "return": "pool.fee_settings",
+   "entry_point": 3765934229,
+   "read_only": true
+  },
+  "claim_owner_fees": {
+   "argument": "pool.claim_arguments",
+   "return": "pool.empty_object",
+   "entry_point": 2539712146,
+   "read_only": false,
+   "description": "Owner fees: the owner, or the fee collector (fees then go to fee_to)."
+  },
+  "set_pool_fees": {
+   "argument": "pool.set_pool_fees_arguments",
+   "return": "pool.empty_object",
+   "entry_point": 2932766299,
+   "read_only": false,
+   "description": "Owner only: change one pool's trading fee (1 to 300 bps = up to 3%) and the owner's cut of that fee (0 to 2000 bps of the fee = up to 20%). Works the same whether the upgrade delay is on or off."
+  },
+  "set_paused": {
+   "argument": "pool.bool_value",
+   "return": "pool.empty_object",
+   "entry_point": 905688855,
+   "read_only": false,
+   "description": "Owner only: pause (true) or resume (false) swaps and deposits. Withdrawals always work."
+  },
+  "get_paused": {
+   "argument": "",
+   "return": "pool.bool_value",
+   "entry_point": 1451047296,
+   "read_only": true
+  },
+  "enable_upgrade_delay": {
+   "argument": "",
+   "return": "pool.empty_object",
+   "entry_point": 3255180053,
+   "read_only": false,
+   "description": "Owner only, ONE WAY: switch the 48-hour announced-upgrade delay on. It can never be switched off again. Any announcement made before this is cleared, so the first upload after it always needs a fresh one."
+  },
+  "get_upgrade_delay": {
+   "argument": "",
+   "return": "pool.bool_value",
+   "entry_point": 1049561146,
+   "read_only": true,
+   "description": "Is the 48-hour upgrade delay on?"
+  },
+  "announce_upgrade": {
+   "argument": "",
+   "return": "pool.empty_object",
+   "entry_point": 2070732242,
+   "read_only": false,
+   "description": "Owner only: announce a code upgrade (public, on-chain). Delay off: the contract key can upload new code within the next 24 hours. Delay on: only between 48 hours and 9 days after this. Run cancel_upgrade after the upload."
+  },
+  "cancel_upgrade": {
+   "argument": "",
+   "return": "pool.empty_object",
+   "entry_point": 187647932,
+   "read_only": false,
+   "description": "Owner only: cancel an announced upgrade."
+  },
+  "get_upgrade": {
+   "argument": "",
+   "return": "pool.upgrade_event",
+   "entry_point": 3966356193,
+   "read_only": true
+  },
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "authority.authorize_result",
+   "entry_point": 1244511632,
+   "read_only": false,
+   "description": "Who may act for this contract's own address (uploaded with authorizes_call_contract and authorizes_upload_contract on). - contract_call: only this contract's own code (it pays out swaps, withdrawals and fee claims). A transfer signed with the contract key, or started by any other contract, is refused. - upload_contract: the contract key's signature AND an owner announcement: within 24 hours of it while the upgrade delay is off; 48 hours to 9 days after it once the owner has switched the delay on"
+  },
+  "add_liquidity": {
+   "argument": "pool.add_liquidity_arguments",
+   "return": "pool.add_liquidity_result",
+   "entry_point": 117856717,
+   "read_only": false,
+   "description": "Add liquidity. Amounts are used in the pool's current ratio; any excess of one token is not taken."
+  },
+  "remove_liquidity": {
+   "argument": "pool.remove_liquidity_arguments",
+   "return": "pool.remove_liquidity_result",
+   "entry_point": 650612145,
+   "read_only": false,
+   "description": "Remove liquidity: burn shares and receive both tokens (fees included)."
+  },
+  "exit_liquidity": {
+   "argument": "pool.exit_liquidity_arguments",
+   "return": "pool.remove_liquidity_result",
+   "entry_point": 4135314260,
+   "read_only": false,
+   "description": "AB-031, emergency single-sided exit: like remove_liquidity, but the amount of `hold_token` (one of the pair) is not sent now. It is kept for `from` as a claimable balance (claim_balance, get_claimable), and only the other token is paid. For when one token can't be moved (for example its admin froze it): the other token never waits. The held token is not called at all. (A refused token transfer can't be caught safely on Koinos, so the provider chooses which side to hold back.)"
+  },
+  "claim_balance": {
+   "argument": "pool.claim_balance_arguments",
+   "return": "pool.uint64",
+   "entry_point": 1360663757,
+   "read_only": false,
+   "description": "AB-031: collect an amount that exit_liquidity held back. Signed by `account`; paid to `to` (any address, for example when `account` itself is blocked by the token). Works even while paused. If the token still refuses, nothing changes and the balance stays claimable."
+  },
+  "get_claimable": {
+   "argument": "pool.claimable_arguments",
+   "return": "pool.uint64",
+   "entry_point": 499865443,
+   "read_only": true,
+   "description": "AB-031: the amount of `token` waiting for `account` (see claim_balance)."
+  },
+  "get_oracle": {
+   "argument": "pool.pair_arguments",
+   "return": "pool.oracle_object",
+   "entry_point": 918958029,
+   "read_only": true,
+   "description": "Price oracle totals for a pool, as of the current block (includes the time since the last trade). Average price of token_a in token_b between two readings = ((a2 - a1) mod 2^128) / (t2 - t1) / 2^64, where a = price_a_hi * 2^64 + price_a_lo. time_s = 0 means no trade or deposit has happened since v2."
+  },
+  "get_quote": {
+   "argument": "pool.quote_arguments",
+   "return": "pool.uint64",
+   "entry_point": 1066984845,
+   "read_only": true,
+   "description": "Quote: how much you would get for amount_in"
+  },
+  "swap": {
+   "argument": "pool.swap_arguments",
+   "return": "pool.uint64",
+   "entry_point": 3662136052,
+   "read_only": false,
+   "description": "Swap an exact amount in for at least min_out."
+  },
+  "swap_exact_out": {
+   "argument": "pool.swap_exact_out_arguments",
+   "return": "pool.uint64",
+   "entry_point": 1465001620,
+   "read_only": false,
+   "description": "Swap for EXACTLY amount_out, paying at most max_in. Returns the amount paid in."
+  },
+  "get_quote_in": {
+   "argument": "pool.quote_in_arguments",
+   "return": "pool.uint64",
+   "entry_point": 3701558810,
+   "read_only": true,
+   "description": "Quote: how much you would pay in to get exactly amount_out"
+  },
+  "get_pool": {
+   "argument": "pool.pair_arguments",
+   "return": "pool.pool_object",
+   "entry_point": 1544779537,
+   "read_only": true,
+   "description": "Get a pool"
+  },
+  "get_shares": {
+   "argument": "pool.shares_arguments",
+   "return": "pool.uint64",
+   "entry_point": 2768093550,
+   "read_only": true,
+   "description": "Get an account's shares in a pool"
+  }
+ },
+ "events": {
+  "pool.owner_event": {
+   "type": "pool.owner_event"
+  },
+  "pool.fee_settings_event": {
+   "type": "pool.fee_settings"
+  },
+  "pool.upgrade_event": {
+   "type": "pool.upgrade_event"
+  },
+  "pool.pool_created_event": {
+   "type": "pool.pool_created_event"
+  },
+  "pool.pool_fees_event": {
+   "type": "pool.pool_fees_event"
+  },
+  "pool.paused_event": {
+   "type": "pool.paused_event"
+  },
+  "pool.upgrade_delay_event": {
+   "type": "pool.upgrade_delay_event"
+  },
+  "pool.liquidity_event": {
+   "type": "pool.liquidity_event"
+  },
+  "pool.claimable_event": {
+   "type": "pool.claimable_event"
+  },
+  "pool.swap_event": {
+   "type": "pool.swap_event"
+  }
+ },
+ "types": "CuclCgpwb29sLnByb3RvEgRwb29sGhRrb2lub3Mvb3B0aW9ucy5wcm90byIOCgxlbXB0eV9vYmplY3QiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUi2QIKC3Bvb2xfb2JqZWN0EhYKBmV4aXN0cxgBIAEoCFIGZXhpc3RzEh0KB3Rva2VuX2EYAiABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAMgASgMQgSAtRgGUgZ0b2tlbkISHwoJcmVzZXJ2ZV9hGAQgASgEQgIwAVIIcmVzZXJ2ZUESHwoJcmVzZXJ2ZV9iGAUgASgEQgIwAVIIcmVzZXJ2ZUISFwoHZmVlX2JwcxgGIAEoDVIGZmVlQnBzEiYKD293bmVyX3NoYXJlX2JwcxgHIAEoDVINb3duZXJTaGFyZUJwcxIlCgx0b3RhbF9zaGFyZXMYCCABKARCAjABUgt0b3RhbFNoYXJlcxIkCgxvd25lcl9mZWVzX2EYCSABKARCAjABUgpvd25lckZlZXNBEiQKDG93bmVyX2ZlZXNfYhgKIAEoBEICMAFSCm93bmVyRmVlc0IiMgoUaW5pdGlhbGl6ZV9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIk4KDnBhaXJfYXJndW1lbnRzEh0KB3Rva2VuX2EYASABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAIgASgMQgSAtRgGUgZ0b2tlbkIibgoVY3JlYXRlX3Bvb2xfYXJndW1lbnRzEh0KB3Rva2VuX2EYASABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAIgASgMQgSAtRgGUgZ0b2tlbkISFwoHZmVlX2JwcxgDIAEoDVIGZmVlQnBzIvUBChdhZGRfbGlxdWlkaXR5X2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEh0KB3Rva2VuX2EYAiABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAMgASgMQgSAtRgGUgZ0b2tlbkISHQoIYW1vdW50X2EYBCABKARCAjABUgdhbW91bnRBEh0KCGFtb3VudF9iGAUgASgEQgIwAVIHYW1vdW50QhIhCgptaW5fc2hhcmVzGAYgASgEQgIwAVIJbWluU2hhcmVzEiEKCXNoYXJlc190bxgHIAEoDEIEgLUYBlIIc2hhcmVzVG8icAoUYWRkX2xpcXVpZGl0eV9yZXN1bHQSGgoGc2hhcmVzGAEgASgEQgIwAVIGc2hhcmVzEh0KCGFtb3VudF9hGAIgASgEQgIwAVIHYW1vdW50QRIdCghhbW91bnRfYhgDIAEoBEICMAFSB2Ftb3VudEIiwgEKGnJlbW92ZV9saXF1aWRpdHlfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SHQoHdG9rZW5fYRgCIAEoDEIEgLUYBlIGdG9rZW5BEh0KB3Rva2VuX2IYAyABKAxCBIC1GAZSBnRva2VuQhIaCgZzaGFyZXMYBCABKARCAjABUgZzaGFyZXMSFwoFbWluX2EYBSABKARCAjABUgRtaW5BEhcKBW1pbl9iGAYgASgEQgIwAVIEbWluQiJXChdyZW1vdmVfbGlxdWlkaXR5X3Jlc3VsdBIdCghhbW91bnRfYRgBIAEoBEICMAFSB2Ftb3VudEESHQoIYW1vdW50X2IYAiABKARCAjABUgdhbW91bnRCIs4BCg5zd2FwX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEh8KCHRva2VuX2luGAIgASgMQgSAtRgGUgd0b2tlbkluEiEKCXRva2VuX291dBgDIAEoDEIEgLUYBlIIdG9rZW5PdXQSHwoJYW1vdW50X2luGAQgASgEQgIwAVIIYW1vdW50SW4SGwoHbWluX291dBgFIAEoBEICMAFSBm1pbk91dBIgCghyZWNlaXZlchgGIAEoDEIEgLUYBlIIcmVjZWl2ZXIidgoPcXVvdGVfYXJndW1lbnRzEh8KCHRva2VuX2luGAEgASgMQgSAtRgGUgd0b2tlbkluEiEKCXRva2VuX291dBgCIAEoDEIEgLUYBlIIdG9rZW5PdXQSHwoJYW1vdW50X2luGAMgASgEQgIwAVIIYW1vdW50SW4icAoQc2hhcmVzX2FyZ3VtZW50cxIdCgd0b2tlbl9hGAEgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgCIAEoDEIEgLUYBlIGdG9rZW5CEh4KB2FjY291bnQYAyABKAxCBIC1GAZSB2FjY291bnQiTwoMZmVlX3NldHRpbmdzEhsKBmZlZV90bxgBIAEoDEIEgLUYBlIFZmVlVG8SIgoJY29sbGVjdG9yGAIgASgMQgSAtRgGUgljb2xsZWN0b3IiZQoPY2xhaW1fYXJndW1lbnRzEh0KB3Rva2VuX2EYASABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAIgASgMQgSAtRgGUgZ0b2tlbkISFAoCdG8YAyABKAxCBIC1GAZSAnRvImQKGHRva2VuX3RyYW5zZmVyX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIuUBCgpzd2FwX2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SHwoIdG9rZW5faW4YAiABKAxCBIC1GAZSB3Rva2VuSW4SIQoJdG9rZW5fb3V0GAMgASgMQgSAtRgGUgh0b2tlbk91dBIfCglhbW91bnRfaW4YBCABKARCAjABUghhbW91bnRJbhIhCgphbW91bnRfb3V0GAUgASgEQgIwAVIJYW1vdW50T3V0EhQKA2ZlZRgGIAEoBEICMAFSA2ZlZRIfCglvd25lcl9mZWUYByABKARCAjABUghvd25lckZlZSKMAQoKc3luY19ldmVudBIdCgd0b2tlbl9hGAEgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgCIAEoDEIEgLUYBlIGdG9rZW5CEh8KCXJlc2VydmVfYRgDIAEoBEICMAFSCHJlc2VydmVBEh8KCXJlc2VydmVfYhgEIAEoBEICMAFSCHJlc2VydmVCIt8BCg9saXF1aWRpdHlfZXZlbnQSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBIdCgd0b2tlbl9hGAIgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgDIAEoDEIEgLUYBlIGdG9rZW5CEh0KCGFtb3VudF9hGAQgASgEQgIwAVIHYW1vdW50QRIdCghhbW91bnRfYhgFIAEoBEICMAFSB2Ftb3VudEISGgoGc2hhcmVzGAYgASgEQgIwAVIGc2hhcmVzEhQKBWFkZGVkGAcgASgIUgVhZGRlZCKTAQoScG9vbF9jcmVhdGVkX2V2ZW50Eh0KB3Rva2VuX2EYASABKAxCBIC1GAZSBnRva2VuQRIdCgd0b2tlbl9iGAIgASgMQgSAtRgGUgZ0b2tlbkISFwoHZmVlX2JwcxgDIAEoDVIGZmVlQnBzEiYKD293bmVyX3NoYXJlX2JwcxgEIAEoDVINb3duZXJTaGFyZUJwcyIiCgpib29sX3ZhbHVlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSI2Cg11cGdyYWRlX3N0YXRlEiUKDGFubm91bmNlZF9hdBgBIAEoBEICMAFSC2Fubm91bmNlZEF0IqQBCg11cGdyYWRlX2V2ZW50EiUKDGFubm91bmNlZF9hdBgBIAEoBEICMAFSC2Fubm91bmNlZEF0EiUKDGFsbG93ZWRfZnJvbRgCIAEoBEICMAFSC2FsbG93ZWRGcm9tEicKDWFsbG93ZWRfdW50aWwYAyABKARCAjABUgxhbGxvd2VkVW50aWwSHAoJY2FuY2VsbGVkGAQgASgIUgljYW5jZWxsZWQiJgoMcGF1c2VkX2V2ZW50EhYKBnBhdXNlZBgBIAEoCFIGcGF1c2VkIpgBChdzZXRfcG9vbF9mZWVzX2FyZ3VtZW50cxIdCgd0b2tlbl9hGAEgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgCIAEoDEIEgLUYBlIGdG9rZW5CEhcKB2ZlZV9icHMYAyABKA1SBmZlZUJwcxImCg9vd25lcl9zaGFyZV9icHMYBCABKA1SDW93bmVyU2hhcmVCcHMi7QEKD3Bvb2xfZmVlc19ldmVudBIdCgd0b2tlbl9hGAEgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgCIAEoDEIEgLUYBlIGdG9rZW5CEh4KC29sZF9mZWVfYnBzGAMgASgNUglvbGRGZWVCcHMSHgoLbmV3X2ZlZV9icHMYBCABKA1SCW5ld0ZlZUJwcxItChNvbGRfb3duZXJfc2hhcmVfYnBzGAUgASgNUhBvbGRPd25lclNoYXJlQnBzEi0KE25ld19vd25lcl9zaGFyZV9icHMYBiABKA1SEG5ld093bmVyU2hhcmVCcHMiLwoTdXBncmFkZV9kZWxheV9ldmVudBIYCgdlbmFibGVkGAEgASgIUgdlbmFibGVkItgBChhzd2FwX2V4YWN0X291dF9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIfCgh0b2tlbl9pbhgCIAEoDEIEgLUYBlIHdG9rZW5JbhIhCgl0b2tlbl9vdXQYAyABKAxCBIC1GAZSCHRva2VuT3V0EiEKCmFtb3VudF9vdXQYBCABKARCAjABUglhbW91bnRPdXQSGQoGbWF4X2luGAUgASgEQgIwAVIFbWF4SW4SIAoIcmVjZWl2ZXIYBiABKAxCBIC1GAZSCHJlY2VpdmVyInsKEnF1b3RlX2luX2FyZ3VtZW50cxIfCgh0b2tlbl9pbhgBIAEoDEIEgLUYBlIHdG9rZW5JbhIhCgl0b2tlbl9vdXQYAiABKAxCBIC1GAZSCHRva2VuT3V0EiEKCmFtb3VudF9vdXQYAyABKARCAjABUglhbW91bnRPdXQisgEKDW9yYWNsZV9vYmplY3QSIAoKcHJpY2VfYV9oaRgBIAEoBEICMAFSCHByaWNlQUhpEiAKCnByaWNlX2FfbG8YAiABKARCAjABUghwcmljZUFMbxIgCgpwcmljZV9iX2hpGAMgASgEQgIwAVIIcHJpY2VCSGkSIAoKcHJpY2VfYl9sbxgEIAEoBEICMAFSCHByaWNlQkxvEhkKBnRpbWVfcxgFIAEoBEICMAFSBXRpbWVTIuUBChhleGl0X2xpcXVpZGl0eV9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIdCgd0b2tlbl9hGAIgASgMQgSAtRgGUgZ0b2tlbkESHQoHdG9rZW5fYhgDIAEoDEIEgLUYBlIGdG9rZW5CEhoKBnNoYXJlcxgEIAEoBEICMAFSBnNoYXJlcxIXCgVtaW5fYRgFIAEoBEICMAFSBG1pbkESFwoFbWluX2IYBiABKARCAjABUgRtaW5CEiMKCmhvbGRfdG9rZW4YByABKAxCBIC1GAZSCWhvbGRUb2tlbiJRChNjbGFpbWFibGVfYXJndW1lbnRzEhoKBXRva2VuGAEgASgMQgSAtRgGUgV0b2tlbhIeCgdhY2NvdW50GAIgASgMQgSAtRgGUgdhY2NvdW50ImsKF2NsYWltX2JhbGFuY2VfYXJndW1lbnRzEhoKBXRva2VuGAEgASgMQgSAtRgGUgV0b2tlbhIeCgdhY2NvdW50GAIgASgMQgSAtRgGUgdhY2NvdW50EhQKAnRvGAMgASgMQgSAtRgGUgJ0byKbAQoPY2xhaW1hYmxlX2V2ZW50Eh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQSGgoFdG9rZW4YAiABKAxCBIC1GAZSBXRva2VuEhoKBmFtb3VudBgDIAEoBEICMAFSBmFtb3VudBIaCghjcmVkaXRlZBgEIAEoCFIIY3JlZGl0ZWQSFAoCdG8YBSABKAxCBIC1GAZSAnRvIjUKF3Byb3Bvc2Vfb3duZXJfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciJJCgtvd25lcl9ldmVudBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHcGVuZGluZxgCIAEoDEIEgLUYBlIHcGVuZGluZ2IGcHJvdG8zCo8EChxrb2lub3MvY2hhaW4vYXV0aG9yaXR5LnByb3RvEgxrb2lub3MuY2hhaW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIn8KCWNhbGxfZGF0YRIlCgtjb250cmFjdF9pZBgBIAEoDEIEgLUYBlIKY29udHJhY3RJZBIfCgtlbnRyeV9wb2ludBgCIAEoDVIKZW50cnlQb2ludBIWCgZjYWxsZXIYAyABKAxSBmNhbGxlchISCgRkYXRhGAQgASgMUgRkYXRhIoYBChNhdXRob3JpemVfYXJndW1lbnRzEjQKBHR5cGUYASABKA4yIC5rb2lub3MuY2hhaW4uYXV0aG9yaXphdGlvbl90eXBlUgR0eXBlEjAKBGNhbGwYAiABKAsyFy5rb2lub3MuY2hhaW4uY2FsbF9kYXRhSABSBGNhbGyIAQFCBwoFX2NhbGwiKAoQYXV0aG9yaXplX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUqWQoSYXV0aG9yaXphdGlvbl90eXBlEhEKDWNvbnRyYWN0X2NhbGwQABIbChd0cmFuc2FjdGlvbl9hcHBsaWNhdGlvbhABEhMKD2NvbnRyYWN0X3VwbG9hZBACQjRaMmdpdGh1Yi5jb20va29pbm9zL2tvaW5vcy1wcm90by1nb2xhbmcva29pbm9zL2NoYWluYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "pool": {
+    "nested": {
+     "empty_object": {
+      "fields": {}
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "pool_object": {
+      "fields": {
+       "exists": {
+        "type": "bool",
+        "id": 1
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "reserve_a": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "reserve_b": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "fee_bps": {
+        "type": "uint32",
+        "id": 6
+       },
+       "owner_share_bps": {
+        "type": "uint32",
+        "id": 7
+       },
+       "total_shares": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner_fees_a": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner_fees_b": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "initialize_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "pair_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "create_pool_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fee_bps": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "add_liquidity_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_a": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_shares": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "shares_to": {
+        "type": "bytes",
+        "id": 7,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "add_liquidity_result": {
+      "fields": {
+       "shares": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_a": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "remove_liquidity_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "shares": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_a": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_b": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "remove_liquidity_result": {
+      "fields": {
+       "amount_a": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "swap_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_in": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_out": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_in": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_out": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "quote_arguments": {
+      "fields": {
+       "token_in": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_out": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_in": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "shares_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "fee_settings": {
+      "fields": {
+       "fee_to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "collector": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "claim_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "token_transfer_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "swap_event": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_in": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_out": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_in": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_out": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner_fee": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "sync_event": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "reserve_a": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "reserve_b": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "liquidity_event": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_a": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "shares": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "added": {
+        "type": "bool",
+        "id": 7
+       }
+      }
+     },
+     "pool_created_event": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fee_bps": {
+        "type": "uint32",
+        "id": 3
+       },
+       "owner_share_bps": {
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "bool_value": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "upgrade_state": {
+      "fields": {
+       "announced_at": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "upgrade_event": {
+      "fields": {
+       "announced_at": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "allowed_from": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "allowed_until": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "paused_event": {
+      "fields": {
+       "paused": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "set_pool_fees_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fee_bps": {
+        "type": "uint32",
+        "id": 3
+       },
+       "owner_share_bps": {
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "pool_fees_event": {
+      "fields": {
+       "token_a": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "old_fee_bps": {
+        "type": "uint32",
+        "id": 3
+       },
+       "new_fee_bps": {
+        "type": "uint32",
+        "id": 4
+       },
+       "old_owner_share_bps": {
+        "type": "uint32",
+        "id": 5
+       },
+       "new_owner_share_bps": {
+        "type": "uint32",
+        "id": 6
+       }
+      }
+     },
+     "upgrade_delay_event": {
+      "fields": {
+       "enabled": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "swap_exact_out_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_in": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_out": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_out": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max_in": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "quote_in_arguments": {
+      "fields": {
+       "token_in": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_out": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount_out": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "oracle_object": {
+      "fields": {
+       "price_a_hi": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "price_a_lo": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "price_b_hi": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "price_b_lo": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "time_s": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "exit_liquidity_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "shares": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_a": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "min_b": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hold_token": {
+        "type": "bytes",
+        "id": 7,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "claimable_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "claim_balance_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "claimable_event": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "credited": {
+        "type": "bool",
+        "id": 4
+       },
+       "to": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "propose_owner_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "owner_event": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "pending": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     },
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_data": {
+        "fields": {
+         "contract_id": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entry_point": {
+          "type": "uint32",
+          "id": 2
+         },
+         "caller": {
+          "type": "bytes",
+          "id": 3
+         },
+         "data": {
+          "type": "bytes",
+          "id": 4
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_data",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

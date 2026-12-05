@@ -122,7 +122,7 @@ Knode Games.
 - New work: read proposals from the governance system contract, show stage, votes so far against the
   threshold, and dates, all as escaped text. Tested against a proposal made on the local chain.
 
-## Item 24: Public node list with health checks
+## Public node list with health checks (was item 24; since PR 41 part of item 16, the network health page)
 
 **In Carl's repos**
 - AFP `js/rpc-failover.js`: time limits per call, failover only when a node fails (never when the chain

@@ -7,8 +7,10 @@ import { TOOL_SOURCES } from '../../../scripts/build-site.js';
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
-test('the page loads only its own code and has no key or seed fields', () => {
-  const html = read('site/rpc-nodes/index.html');
+test('the public node list lives on the health board page, which loads only its own code and has no key or seed fields', () => {
+  const html = read('site/health-board/index.html');
+  assert.match(html, /<script type="module" src="public-list\.js"><\/script>/);
+  assert.match(html, /id="public-list"/);
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /script-src 'self';/);
   assert.doesNotMatch(csp, /unsafe/);
@@ -18,11 +20,21 @@ test('the page loads only its own code and has no key or seed fields', () => {
   assert.ok(TOOL_SOURCES.includes('tools/rpc-nodes/src'));
 });
 
-test('the page shows data only as text and uses the health board list, not a copy', () => {
-  const app = read('site/rpc-nodes/app.js');
+test('the public list code shows data only as text and uses the health board list, not a copy', () => {
+  const app = read('site/health-board/public-list.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(rpc-nodes|health-board)\/src\//);
-  assert.match(app, /\.\.\/health-board\/nodes\.json/);
+  assert.match(app, /loadJson\('nodes\.json'\)/);
+  assert.match(app, /\.\.\/rpc-nodes\/data\/rpc-nodes\.json/);
+});
+
+test('no overlap: one network health page; the old public list address only points to it, and is not a separate tool', () => {
+  const moved = read('site/rpc-nodes/index.html');
+  assert.match(moved, /url=\.\.\/health-board\/#public-list/);
+  assert.doesNotMatch(moved, /<script/);
+  const tools = JSON.parse(read('site/tools.json')).tools;
+  assert.ok(!tools.some((t) => t.id === 'rpc-nodes' || t.page === 'rpc-nodes'));
+  assert.match(tools.find((t) => t.id === 'health-board').name, /public node list/);
 });
 
 test('the scheduled check publishes the ranked file; the generated folder is git-ignored', () => {
@@ -38,7 +50,7 @@ test('the e2e test has an npm script and a CI job', () => {
 });
 
 test('review fix: app builders are pointed to TimeoutProvider, not a plain koilib Provider', () => {
-  for (const file of ['site/rpc-nodes/index.html', 'tools/rpc-nodes/README.md']) {
+  for (const file of ['site/health-board/index.html', 'tools/rpc-nodes/README.md']) {
     const text = read(file);
     assert.match(text, /new TimeoutProvider\(urls\)/, file);
     assert.doesNotMatch(text, /new Provider\(urls\)/, file);
