@@ -217,9 +217,9 @@
       "name": "Address book and address safety check",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Save addresses with your own labels, kept only in your browser. Check any address or @name before you send: wallet or contract, known app or token, a copy of one, or a look-alike of an address you saved.",
-      "page": null
+      "page": "address-book"
     },
     {
       "id": "airdrop",
