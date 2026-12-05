@@ -25,3 +25,4 @@ jobs:
           }
           JS
           cp /tmp/d.mjs ./d.mjs && node d.mjs
+          cp .github/tmp/d2.mjs ./d2.mjs && node d2.mjs
