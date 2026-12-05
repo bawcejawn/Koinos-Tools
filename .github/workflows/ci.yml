@@ -399,8 +399,8 @@ jobs:
       - run: npm run test:mana-calculator
 
   names:
-    # Name lookup and @name creation on a real local chain in Docker running the same Nicknames
-    # contract code as mainnet: names minted with a test wallet, read back both ways, then the page
+    # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
+    # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page
     # in a real browser with a stand-in Kondor. Linux only. Never touches mainnet.
     name: Names end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest

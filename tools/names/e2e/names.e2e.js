@@ -1,6 +1,6 @@
 // Name lookup and @name creation on a real local chain in Docker, then the page in a real browser.
 // The local chain runs the Koinos Nicknames contract built from the pinned @koinosbox/contracts
-// 3.0.0 nicknames.wasm (the code mainnet runs: see npm run names:recheck). Test keys are made at
+// 3.0.0 nicknames.wasm (the newest published build; npm run names:recheck guards mainnet's interface). Test keys are made at
 // run time and stay in memory. Never touches mainnet. Run it with:  npm run test:names  (needs Docker).
 
 import { test } from 'node:test';

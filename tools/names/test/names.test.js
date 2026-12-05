@@ -8,7 +8,7 @@ import {
   ENTRY, NICKNAMES_MAINNET, checkAvailable, cleanName, decodeMessage, editDistance, encodeMessage, fromBase64Url,
   lookupEverywhere, lookupName, mintArgs, nameProblem, nameWarnings, namesOf, readMintArgs, tokenIdHex, toBase64Url,
 } from '../src/names.js';
-import { NICKNAMES_WASM_SHA256, recheck } from '../src/recheck.js';
+import { MAINNET_CODE_SHA256, NICKNAMES_WASM_SHA256, recheck } from '../src/recheck.js';
 import { addressBytes } from '../../mana-calculator/src/chain.js';
 
 const require = createRequire(import.meta.url);
@@ -191,4 +191,30 @@ test('recheck reports a contract that changed', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('recheck: passes on the known mainnet build, fails when the contract is upgraded', async () => {
+  const originalFetch = globalThis.fetch;
+  const text = (t) => toBase64Url(encodeMessage([[1, 'bytes', new TextEncoder().encode(t)]]));
+  globalThis.fetch = async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const ok = (result) => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
+    if (method === 'chain.get_chain_id') return ok({ chain_id: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==' });
+    const ep = params.entry_point;
+    if (ep === 0x82a3537f) return ok({ result: text('Nicknames') });
+    if (ep === 0xb76a7ca1) return ok({ result: text('NICK') });
+    if (ep === ENTRY.verify_valid_name) return ok({ result: text('available') });
+    if (ep === ENTRY.get_address) return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { message: 'nickname does not exist' } }));
+    return ok({});
+  };
+  try {
+    const log = () => {};
+    assert.deepEqual(await recheck({ nodes: ['https://x'], log, readCode: async () => MAINNET_CODE_SHA256 }), { ok: true, problems: [], node: 'https://x' });
+    const upgraded = await recheck({ nodes: ['https://x'], log, readCode: async () => 'f'.repeat(64) });
+    assert.equal(upgraded.ok, false);
+    assert.match(upgraded.problems[0], /contract was upgraded/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.notEqual(MAINNET_CODE_SHA256, NICKNAMES_WASM_SHA256);
 });
