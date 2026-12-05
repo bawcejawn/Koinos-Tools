@@ -95,7 +95,8 @@ test('decodes every kind of operation exactly as koilib wrote it', async () => {
 
 test('decoding refuses records that make no sense', async () => {
   // No operations.
-  await assert.rejects(async () => decodeProposalList(await encodeList([record(1, { operations: [] })])), /no operations/);
+  assert.throws(() => decodeProposal(Uint8Array.from([0x12, 34, ...fromHex(id(1))])), /no operations/);
+  assert.match(decodeProposalList(await encodeList([record(1, { operations: [] })]))[0].problem, /no operations/);
   // An unknown status number (field 8 = 9).
   const good = await serializer.serialize(record(1), 'koinos.contracts.governance.proposal_record');
   assert.throws(() => decodeProposal(Uint8Array.from([...good, 0x40, 9])), /unknown proposal status/);
@@ -288,4 +289,44 @@ test('readGovernance checks the chain; readFromAny fails over', async () => {
   assert.match(any.errors[0].message, /HTTP 502/);
   assert.equal(any.votes, null);
   await assert.rejects(readFromAny(['https://first.example'], { fetchImpl }), /no node answered: https:\/\/first\.example: HTTP 502/);
+});
+
+test('review fixes: a huge contract id is refused at once, not turned into text', () => {
+  const huge = new Uint8Array(512 * 1024).fill(7);
+  const w = new Writer().bytes(1, huge).finish(); // set_system_contract { contract_id = huge }
+  const op = new Writer().bytes(4, w).finish();
+  const started = Date.now();
+  assert.throws(() => decodeOperation(op), /bad contract id/);
+  assert.ok(Date.now() - started < 1000);
+  assert.throws(() => decodeOperation(new Writer().bytes(4, new Writer().bytes(1, new Uint8Array(3).fill(1)).finish()).finish()), /bad contract id/);
+});
+
+test('review fixes: one unreadable proposal does not hide the others', async () => {
+  const good = await serializer.serialize(record(1), 'koinos.contracts.governance.proposal_record');
+  // Two actions in one operation: the contract stores this without checking.
+  const a = new Writer().bytes(1, utils.decodeBase58(KOIN)).finish();
+  const twoActions = new Writer().bytes(4, a).bytes(4, a).finish();
+  const bad = new Writer().bytes(1, twoActions).bytes(2, fromHex(id(2))).uint64(3, 500).uint64(8, 1).finish();
+  const list = decodeProposalList(new Writer().bytes(1, good).bytes(1, bad).finish());
+  assert.equal(list.length, 2);
+  assert.equal(list[0].id, id(1));
+  assert.equal(list[0].broken, undefined);
+  assert.equal(list[1].broken, true);
+  assert.equal(list[1].id, id(2));
+  assert.equal(list[1].status, 'active');
+  assert.equal(list[1].voteStartHeight, 500);
+  assert.match(list[1].problem, /more than one action/);
+  assert.match(summarize(list[1]), /could not be read/);
+  assert.doesNotThrow(() => explain(list[1], { head: { height: 600, headTime: 0 } }));
+  // A whole answer that is not a list still throws.
+  assert.throws(() => decodeProposalList(new Uint8Array([0x0a, 0x50])));
+});
+
+test('review fixes: repeated or missing block heights are refused', async () => {
+  const dup = async (url, init) => {
+    const { params } = JSON.parse(init.body);
+    const items = Array.from({ length: params.num_blocks }, (_, i) => ({ block_height: String(params.ancestor_start_height + (i === 2 ? 1 : i)), block: { header: { signer: KOIN, timestamp: '1' } } }));
+    return new Response(JSON.stringify({ result: { block_items: items } }));
+  };
+  await assert.rejects(readRecentVotes('https://n.example', { headId: 'x', headHeight: 10, count: 5, fetchImpl: dup }), /did not return the blocks/);
 });

@@ -43,8 +43,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/governance"
-          gh api "repos/${GITHUB_REPOSITORY}/issues?labels=governance-proposal&state=open&per_page=100" \
-            --jq '[.[] | select(.pull_request == null) | {number, title, body}]' > "$RUNNER_TEMP/governance/open-issues.json"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?labels=governance-proposal&state=open&per_page=100" \
+            --jq '.[] | select(.pull_request == null) | {number, title, body}' | jq -s . > "$RUNNER_TEMP/governance/open-issues.json"
       - name: Read the Governance contract (read only)
         run: >-
           npm run governance --
@@ -90,15 +90,19 @@ jobs:
             jq -r '.comment // ""' <<< "$item" > "$RUNNER_TEMP/comment.md"
             if [ "$action" != "open" ] && ! [[ "$number" =~ ^[0-9]+$ ]]; then echo "Skipping a bad issue number."; continue; fi
             echo "$action ${number:-new}"
+            # One failed call (say, GitHub refuses a body) is reported, and the other issues still go ahead.
+            (
             case "$action" in
               open)
                 gh api "repos/$repo/issues" -f "title=$(jq -r '.title' <<< "$item")" -F "body=@$RUNNER_TEMP/body.md" -f 'labels[]=governance-proposal' > /dev/null ;;
               update)
-                gh api -X PATCH "repos/$repo/issues/$number" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+                gh api -X PATCH "repos/$repo/issues/$number" -F "body=@$RUNNER_TEMP/body.md" > /dev/null &&
                 gh api "repos/$repo/issues/$number/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null ;;
               close)
-                gh api "repos/$repo/issues/$number/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+                gh api "repos/$repo/issues/$number/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null &&
                 gh api -X PATCH "repos/$repo/issues/$number" -f state=closed -f state_reason=completed > /dev/null ;;
               *) echo "Unknown action, skipped." ;;
             esac
+            ) || { echo "::warning::$action ${number:-new} failed"; failed=1; }
           done
+          [ -z "${failed:-}" ]

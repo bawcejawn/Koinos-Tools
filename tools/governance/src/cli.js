@@ -21,13 +21,22 @@ const WATCHLIST_FILE = `${ROOT}site/upgrade-transparency/watchlist.json`;
 export const LABEL = 'governance-proposal';
 export const MAX_NEW_ISSUES = 5;
 
-const MARKER = /<!-- governance-proposal (0x1220[0-9a-f]{64}) status=([a-z]+) -->/;
+const MARKER = /<!-- governance-proposal (0x1220[0-9a-f]{64}) status=([a-z]+)(?: end=(\d{1,15}))? -->/;
+export const MAX_OPERATION_LINES = 50;
+export const MAX_HEAD_AGE_MS = 3600_000;
+
+// The block after which a proposal in this status must have left the contract (expired or applied).
+// Until then, a node that does not list it is not trusted to mean it ended.
+export function endHeight(p, e) {
+  if (p.status === 'approved') return e.timeline.apply.height;
+  return e.timeline.voteEnd.height;
+}
 const day = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 // The proposal id and status an issue was made for (from the hidden line in its body), or null.
 export function issueMarker(issue) {
   const m = typeof issue?.body === 'string' ? issue.body.match(MARKER) : null;
-  return m && STAGE_TEXT[m[2]] ? { id: m[1], status: m[2] } : null;
+  return m && STAGE_TEXT[m[2]] ? { id: m[1], status: m[2], end: m[3] ? Number(m[3]) : 0 } : null;
 }
 
 // The issue text for one proposal. Made only from checked chain values (hex ids, addresses,
@@ -35,16 +44,17 @@ export function issueMarker(issue) {
 export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl }) {
   const e = explain(p, { head, names });
   const lines = [
-    `<!-- governance-proposal ${p.id} status=${p.status} -->`,
+    `<!-- governance-proposal ${p.id} status=${p.status} end=${endHeight(p, e)} -->`,
     `**Stage:** ${e.stage}`,
     '',
     `**What it would do:** ${e.summary}`,
     '',
   ];
-  p.operations.forEach((op, i) => {
+  p.operations.slice(0, MAX_OPERATION_LINES).forEach((op, i) => {
     const d = describeOperation(op, { names, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
     lines.push(`${i + 1}. ${d.title}${d.details.length ? `: ${d.details.join(' ')}` : ''}`);
   });
+  if (p.operations.length > MAX_OPERATION_LINES) lines.push(`... and ${p.operations.length - MAX_OPERATION_LINES} more operations (see the page).`);
   lines.push(
     '',
     `**Votes:** ${e.votes.tally.toLocaleString('en-US')} yes blocks of ${e.votes.threshold.toLocaleString('en-US')} needed (${e.votes.thresholdPct}% of the voting blocks).`,
@@ -82,6 +92,8 @@ export function planIssues({ proposals, head, openIssues = [], names = {}, codeH
   const live = new Set(proposals.map((p) => p.id));
   let opened = 0;
   for (const p of proposals) {
+    // One that cannot be read gets no issue text; its issue (if any) is left as it is.
+    if (p.broken || !p.id) continue;
     const t = tracked.get(p.id);
     const body = issueBody(p, { head, names, codeHashes, pageUrl });
     if (!t) {
@@ -93,7 +105,9 @@ export function planIssues({ proposals, head, openIssues = [], names = {}, codeH
     }
   }
   for (const [id, t] of tracked) {
-    if (!live.has(id)) actions.push({ action: 'close', id, number: t.number, comment: closingWords(t.status) });
+    // Closed only once the chain is past the block where it must have ended, so a node with a
+    // missing or partial list cannot close issues early.
+    if (!live.has(id) && head.height >= t.end) actions.push({ action: 'close', id, number: t.number, comment: closingWords(t.status) });
   }
   return { label: LABEL, actions };
 }
@@ -151,7 +165,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-export async function main(argv = process.argv.slice(2), { fetchImpl, log = console.log } = {}) {
+export async function main(argv = process.argv.slice(2), { fetchImpl, log = console.log, now = Date.now } = {}) {
   const opts = parseArgs(argv);
   const list = JSON.parse(readFileSync(NODES_FILE, 'utf8'));
   const problems = validateNodeList(list);
@@ -168,6 +182,8 @@ export async function main(argv = process.argv.slice(2), { fetchImpl, log = cons
     writeFileSync(opts.json, `${JSON.stringify({ head: r.head, proposals: out }, null, 2)}\n`);
   }
   if (opts.plan) {
+    // A node that is far behind could miss new proposals or list old ones: no issue changes then.
+    if (now() - r.head.headTime > MAX_HEAD_AGE_MS) throw new Error(`the node's newest block is more than an hour old (${day(r.head.headTime)}): no issue changes`);
     const openIssues = opts.issues ? JSON.parse(readFileSync(opts.issues, 'utf8')) : [];
     if (!Array.isArray(openIssues)) throw new Error('--issues must be a JSON list');
     const plan = planIssues({ proposals: r.proposals, head: r.head, openIssues, names, codeHashes, pageUrl: opts.pageUrl });

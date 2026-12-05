@@ -10,7 +10,7 @@
 // governance itself), waits one more week and is then applied. The contract deletes a proposal
 // once it has expired or been applied, so only live proposals can be read from it.
 
-import { ProtoError, Writer, bytesField, fromBase58, fromBase64, fromHex, readMessage, toBase58, toBase64url, toHex, varintField } from './proto.js';
+import { ProtoError, Reader, Writer, bytesField, fromBase58, fromBase64, fromHex, readMessage, toBase58, toBase64url, toHex, varintField } from './proto.js';
 import { MAINNET_CHAIN_ID, RpcError, normalizeNodeUrl } from '../../health-board/src/health.js';
 
 export { MAINNET_CHAIN_ID, RpcError, normalizeNodeUrl };
@@ -69,6 +69,7 @@ export const LIMITS = Object.freeze({
   blocksPerCall: 200,
   maxBlocks: 1000,
   retries: 2, // on HTTP 429 (a busy public node)
+  maxAnswerChars: 16_000_000, // a governance answer larger than this is refused (about 12 MB)
 });
 
 // System call numbers and names (koinos-proto, koinos/chain/system_call_ids.proto, MIT).
@@ -152,10 +153,17 @@ function safeNumber(big, what) {
 
 // ---- Decoding the contract's answers ------------------------------------------------------------
 
+// A contract id from chain data. Real ones are 25 bytes; anything much longer is refused before it
+// is turned into text (base58 of a huge value would take minutes).
+function addressOf(bytes) {
+  if (bytes.length < 20 || bytes.length > 64) throw new ProtoError('an operation names a bad contract id');
+  return toBase58(bytes);
+}
+
 function decodeCallBundle(bytes) {
   const out = { contractId: null, entryPoint: 0 };
   readMessage(bytes, {
-    1: bytesField((b) => { out.contractId = toBase58(b); }),
+    1: bytesField((b) => { out.contractId = addressOf(b); }),
     2: varintField((v) => { out.entryPoint = Number(v & 0xffffffffn); }),
   });
   return out;
@@ -173,7 +181,7 @@ export function decodeOperation(bytes) {
     1: bytesField((b) => {
       const o = { type: 'upload_contract', contractId: null, bytecode: new Uint8Array(0), abiLength: 0, authorizes: { call: false, transaction: false, upload: false } };
       readMessage(b, {
-        1: bytesField((x) => { o.contractId = toBase58(x); }),
+        1: bytesField((x) => { o.contractId = addressOf(x); }),
         2: bytesField((x) => { o.bytecode = Uint8Array.from(x); }),
         3: bytesField((x) => { o.abiLength = x.length; }),
         4: varintField((v) => { o.authorizes.call = v !== 0n; }),
@@ -185,7 +193,7 @@ export function decodeOperation(bytes) {
     2: bytesField((b) => {
       const o = { type: 'call_contract', contractId: null, entryPoint: 0, args: '' };
       readMessage(b, {
-        1: bytesField((x) => { o.contractId = toBase58(x); }),
+        1: bytesField((x) => { o.contractId = addressOf(x); }),
         2: varintField((v) => { o.entryPoint = Number(v & 0xffffffffn); }),
         3: bytesField((x) => { o.args = toHex(x); }),
       });
@@ -208,7 +216,7 @@ export function decodeOperation(bytes) {
     4: bytesField((b) => {
       const o = { type: 'set_system_contract', contractId: null, systemContract: false };
       readMessage(b, {
-        1: bytesField((x) => { o.contractId = toBase58(x); }),
+        1: bytesField((x) => { o.contractId = addressOf(x); }),
         2: varintField((v) => { o.systemContract = v !== 0n; }),
       });
       once(o);
@@ -256,10 +264,35 @@ export function decodeProposal(bytes) {
 }
 
 // A list of proposals (get_proposals_result / get_proposals_by_status_result: repeated field 1).
+// One proposal that cannot be read (say, an operation with two actions, which the contract stores
+// without checking) does not hide the others: it comes back as { broken: true, problem } with its id
+// and status when those can be read. Only a list that is itself broken throws.
 export function decodeProposalList(bytes) {
   const list = [];
-  readMessage(bytes, { 1: bytesField((b) => { list.push(decodeProposal(b)); }) });
+  readMessage(bytes, { 1: bytesField((b) => { list.push(decodeProposalOrBroken(b)); }) });
   return list;
+}
+
+export function decodeProposalOrBroken(bytes) {
+  try {
+    return decodeProposal(bytes);
+  } catch (e) {
+    const p = { broken: true, problem: String(e.message).slice(0, 200), id: null, status: 'pending', operations: [], voteStartHeight: 0, voteTally: 0, voteThreshold: 0, updatesGovernance: false, shallAuthorize: false, fee: '0' };
+    try {
+      const r = new Reader(bytes);
+      while (!r.done) {
+        const { field, wire } = r.tag();
+        if (field === 2 && wire === 2) p.id = toHex(r.bytesField());
+        else if (field === 3 && wire === 0) p.voteStartHeight = safeNumber(r.varint(), 'height');
+        else if (field === 8 && wire === 0) p.status = STATUS[Number(r.varint())] ?? 'pending';
+        else r.skip(wire);
+      }
+    } catch {
+      // keep what was read so far
+    }
+    if (!isProposalId(p.id)) p.id = null;
+    return p;
+  }
 }
 
 // Arguments for get_proposals: start after this proposal id (empty = from the first), at most limit.
@@ -275,6 +308,7 @@ export function encodeGetProposals({ start = null, limit = LIMITS.pageSize } = {
 async function readContract(url, contract, entryPoint, args, opts) {
   const result = await rpcCall(url, 'chain.read_contract', { contract_id: contract, entry_point: entryPoint, args: toBase64url(args) }, opts);
   const text = result?.result ?? '';
+  if (typeof text !== 'string' || text.length > LIMITS.maxAnswerChars) throw new RpcError('the contract answer is too large', 'bad-answer');
   try {
     return fromBase64(text);
   } catch {
@@ -298,6 +332,7 @@ export async function readProposals(url, { contract = GOVERNANCE_ADDRESS, limits
     all.push(...list);
     if (list.length < limits.pageSize) return all;
     start = list.at(-1).id;
+    if (!start) throw new RpcError('a proposal without a readable id stops the list', 'bad-answer');
   }
   throw new RpcError('too many proposals to read', 'bad-answer');
 }
@@ -358,7 +393,7 @@ export async function readRecentVotes(url, { headId, headHeight, count = 1000, l
     }
   }
   blocks.sort((a, b) => a.height - b.height);
-  if (blocks.length !== want || blocks[0].height !== first) throw new RpcError('the node did not return the blocks asked for', 'bad-answer');
+  if (blocks.length !== want || blocks.some((b, i) => b.height !== first + i)) throw new RpcError('the node did not return the blocks asked for', 'bad-answer');
   return blocks;
 }
 
@@ -508,6 +543,7 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {} 
 
 // A one-line plain summary of a proposal.
 export function summarize(p, { names = {} } = {}) {
+  if (p.broken) return `This proposal could not be read (${p.problem}). Check it on a block explorer before trusting it.`;
   const parts = p.operations.map((op) => describeOperation(op, { names }).title);
   const text = parts.length > 3 ? `${parts.slice(0, 3).join('; ')}; and ${parts.length - 3} more` : parts.join('; ');
   return `${text}.${p.updatesGovernance ? ' It changes governance itself, so it needs 75% of the votes.' : ''}`;

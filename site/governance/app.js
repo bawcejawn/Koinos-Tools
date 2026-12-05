@@ -51,9 +51,14 @@ async function loadJson(path) {
 function proposalCard(p, e, { names, known, codeHashes, votes }) {
   const card = el('article', { class: 'card proposal' });
   card.append(
-    el('h4', {}, el('span', { class: p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: e.stage }), ` · Proposal ${shortId(p.id)} `, copyButton(p.id)),
+    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id) : null),
     el('p', { class: 'lead', text: e.summary }),
   );
+
+  if (p.broken) {
+    card.append(el('p', { class: 'hint' }, 'Id: ', el('span', { class: 'addr', text: p.id ?? 'unreadable' })));
+    return card;
+  }
 
   // Votes.
   if (p.status !== 'pending') {

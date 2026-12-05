@@ -26,7 +26,7 @@ const proposal = (n, extra = {}) => ({
 const marker = (n, status) => `<!-- governance-proposal ${id(n)} status=${status} -->`;
 
 test('issueMarker reads only well-formed hidden lines', () => {
-  assert.deepEqual(issueMarker({ body: `x\n${marker(1, 'active')}\ny` }), { id: id(1), status: 'active' });
+  assert.deepEqual(issueMarker({ body: `x\n${marker(1, 'active')}\ny` }), { id: id(1), status: 'active', end: 0 });
   assert.equal(issueMarker({ body: '<!-- governance-proposal 0x12 status=active -->' }), null);
   assert.equal(issueMarker({ body: marker(1, 'hacked') }), null);
   assert.equal(issueMarker({ body: null }), null);
@@ -54,7 +54,7 @@ test('planIssues opens, updates and closes', () => {
   assert.match(by[id(4)].comment, /applied/);
   assert.equal(by[id(5)].action, 'open');
   assert.equal(by[id(5)].title, 'Koinos governance proposal 0x122005050505…0505');
-  assert.ok(by[id(5)].body.startsWith(marker(5, 'pending')));
+  assert.ok(by[id(5)].body.startsWith(`<!-- governance-proposal ${id(5)} status=pending end=`));
   assert.equal(plan.actions.length, 4);
 });
 
@@ -68,7 +68,7 @@ test('planIssues: at most a few new issues per run, and a safe page link only', 
 test('issueBody: plain words from checked values, with the hidden marker first', async () => {
   const p = proposal(7);
   const body = issueBody(p, { head, names: { [KOIN]: 'KOIN token' }, codeHashes: await codeHashesOf([p]), pageUrl: PAGE });
-  assert.ok(body.startsWith(marker(7, 'active')));
+  assert.ok(body.startsWith(`<!-- governance-proposal ${id(7)} status=active end=1303200 -->`));
   assert.match(body, /\*\*Stage:\*\* Voting now/);
   assert.match(body, /Replace the code of KOIN token \(19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK\)/);
   assert.match(body, /039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81/); // sha256 of 01 02 03
@@ -112,7 +112,8 @@ test('main: reads the shipped node list, prints, writes the plan; read only', as
   try {
     writeFileSync(join(dir, 'open.json'), JSON.stringify([{ number: 3, title: 'x', body: marker(9, 'active') }]));
     const lines = [];
-    await main(['--issues', join(dir, 'open.json'), '--plan', join(dir, 'plan.json'), '--page-url', PAGE, '--json', join(dir, 'out', 'p.json')], { fetchImpl, log: (l) => lines.push(l) });
+    await assert.rejects(main(['--plan', join(dir, 'plan.json'), '--page-url', PAGE], { fetchImpl, log: () => {}, now: () => head.headTime + 2 * 3600_000 }), /more than an hour old/);
+    await main(['--issues', join(dir, 'open.json'), '--plan', join(dir, 'plan.json'), '--page-url', PAGE, '--json', join(dir, 'out', 'p.json')], { fetchImpl, log: (l) => lines.push(l), now: () => head.headTime + 60_000 });
     const out = lines.join('\n');
     assert.match(out, /api\.koinos\.io did not answer/);
     assert.match(out, /read from https:\/\/api\.koinosblocks\.com/);
@@ -131,4 +132,25 @@ test('main: reads the shipped node list, prints, writes the plan; read only', as
   await assert.rejects(main(['--plan', 'x.json'], { fetchImpl }), /--plan needs --page-url/);
   await assert.rejects(main(['--bogus'], { fetchImpl }), /unknown option/);
   await assert.rejects(main(['--node'], { fetchImpl }), /needs a value/);
+});
+
+test('review fixes: an issue is closed only once the chain is past the proposal\'s end', () => {
+  const body = (status, end) => `<!-- governance-proposal ${id(1)} status=${status} end=${end} -->`;
+  const plan = (height, status = 'active', end = 1_303_200) => planIssues({ proposals: [], head: { ...head, height }, openIssues: [{ number: 4, title: 't', body: body(status, end) }], pageUrl: PAGE });
+  assert.deepEqual(plan(1_200_000).actions, [], 'a node that just does not list it yet changes nothing');
+  assert.equal(plan(1_303_200).actions[0].action, 'close');
+  assert.deepEqual(issueMarker({ body: body('approved', 77) }), { id: id(1), status: 'approved', end: 77 });
+  // The marker written into new issues has the end block.
+  assert.match(issueBody(proposal(1), { head, pageUrl: PAGE }), /status=active end=1303200 -->/);
+  assert.match(issueBody(proposal(1, { status: 'approved' }), { head, pageUrl: PAGE }), /status=approved end=1504800 -->/);
+  // Unreadable proposals get no issue and keep theirs.
+  const broken = { ...proposal(1), broken: true, problem: 'x', operations: [] };
+  assert.deepEqual(planIssues({ proposals: [broken], head, openIssues: [{ number: 4, title: 't', body: body('active', 0) }], pageUrl: PAGE }).actions, []);
+});
+
+test('review fixes: a very long proposal gives a short issue', () => {
+  const ops = Array.from({ length: 300 }, () => ({ type: 'set_system_contract', contractId: KOIN, systemContract: true }));
+  const body = issueBody(proposal(1, { operations: ops }), { head, pageUrl: PAGE });
+  assert.match(body, /\.\.\. and 250 more operations/);
+  assert.ok(body.length < 20_000);
 });
