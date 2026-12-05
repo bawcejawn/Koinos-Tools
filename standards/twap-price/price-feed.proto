@@ -1,0 +1,30 @@
+// Open Price Feed, version 1 (draft). See README.md in this folder.
+// Read method: get_price_observation, entry point 0xe7f0c49f (first 4 bytes of sha256("get_price_observation")).
+syntax = "proto3";
+
+package feed;
+
+import "koinos/options.proto";
+
+// The pair asked about. Either order is accepted.
+message pair_arguments {
+  bytes token_a = 1 [(koinos.btype) = ADDRESS];
+  bytes token_b = 2 [(koinos.btype) = ADDRESS];
+}
+
+// Running totals of the pair, carried forward to the current block.
+// Each total is a 128-bit number sent in two halves: total = hi * 2^64 + lo.
+//   price_a: sum of (price of token_a in token_b, Q64.64, base units) * (seconds it held), modulo 2^128
+//   price_b: the same for token_b in token_a
+// Average between two readings: ((total2 - total1) mod 2^128) / (time_s2 - time_s1), a Q64.64 number.
+message price_observation {
+  uint64 price_a_hi = 1 [jstype = JS_STRING];
+  uint64 price_a_lo = 2 [jstype = JS_STRING];
+  uint64 price_b_hi = 3 [jstype = JS_STRING];
+  uint64 price_b_lo = 4 [jstype = JS_STRING];
+  uint64 time_s = 5 [jstype = JS_STRING];      // block time in seconds the totals are up to; 0 = not started
+  bytes token_a = 6 [(koinos.btype) = ADDRESS]; // the order the totals use (the feed's own order)
+  bytes token_b = 7 [(koinos.btype) = ADDRESS];
+  uint64 reserve_a = 8 [jstype = JS_STRING];   // reserves now, in base units (for liquidity checks)
+  uint64 reserve_b = 9 [jstype = JS_STRING];
+}
