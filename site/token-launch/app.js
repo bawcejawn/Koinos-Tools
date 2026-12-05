@@ -1,0 +1,404 @@
+// Launch a token page. Builds the launch (upload + set up) here, has the person's own Kondor wallet sign
+// it, checks what was signed, and sends it. Reads use plain JSON-RPC. This file never sees a private key.
+// Everything from the chain, a file or the person is shown with textContent, never as HTML.
+
+import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
+import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null };
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(id, text, kind = '') {
+  const box = $(id);
+  box.className = `result${kind ? ` ${kind}` : ''}`;
+  box.textContent = text;
+}
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(timer));
+}
+
+function fromWallet(error) {
+  const e = error instanceof Error ? error : new Error(String(error));
+  e.fromWallet = true;
+  return e;
+}
+
+// ---------- network ----------
+
+function pickNetwork() {
+  const choice = $('network').value;
+  if (choice === 'mainnet') return { ...NETWORKS.mainnet };
+  if (choice === 'local') return { ...NETWORKS.local };
+  let url;
+  try {
+    url = new URL($('custom-url').value.trim());
+  } catch {
+    throw new Error('Type the node address, like http://127.0.0.1:8280.');
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
+  // Another node is only for test chains: the launch refuses it if it turns out to be mainnet.
+  return { label: url.origin, rpc: `${url.origin}${url.pathname}`.replace(/\/+$/, ''), network: 'test' };
+}
+
+// ---------- the form ----------
+
+function formValues() {
+  const owner = $('owner').value;
+  return {
+    name: $('name').value,
+    symbol: $('symbol').value,
+    decimals: $('decimals').value,
+    supply: $('supply').value,
+    owner,
+    buyTax: $('buy-tax').value,
+    sellTax: $('sell-tax').value,
+    taxTo: $('tax-to').value.trim() || owner,
+    burnTax: $('burn-tax').checked,
+    lockCode: $('lock-code').checked,
+    token: $('token-account').value,
+  };
+}
+
+function updateTaxExample() {
+  const box = $('tax-example');
+  try {
+    const p = taxPreview(1000n, { buy_tax_bps: percentToBps($('buy-tax').value), sell_tax_bps: percentToBps($('sell-tax').value) });
+    box.textContent = `Example with 1,000 tokens: a buyer receives ${p.buyReceives} (tax ${p.buyTax}). A seller sells 1,000 and pays ${p.sellCosts} in all (tax ${p.sellTax}).`;
+  } catch (e) {
+    box.textContent = e.message;
+  }
+  $('tax-to').disabled = $('burn-tax').checked;
+}
+
+function unreview() {
+  state.reviewed = null;
+  $('summary').replaceChildren();
+  updateButtons();
+}
+
+function updateButtons() {
+  $('launch').disabled = state.busy || !state.reviewed || !state.bytecode;
+  for (const id of ['connect', 'review', 'network', 'read-token', 'do-action']) $(id).disabled = state.busy;
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  updateButtons();
+}
+
+// ---------- Kondor ----------
+
+function kondorSigner(address, token) {
+  const inner = window.kondor.getSigner(address);
+  const abis = token ? { [token]: JSON.parse(JSON.stringify(LAUNCH_TOKEN_ABI)) } : {};
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      try {
+        const signed = await inner.signTransaction(JSON.parse(JSON.stringify(transaction)), abis);
+        return JSON.parse(JSON.stringify(signed));
+      } catch (error) {
+        throw fromWallet(error);
+      }
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+function fillAccounts() {
+  for (const id of ['token-account', 'owner']) {
+    const select = $(id);
+    const before = select.value;
+    select.replaceChildren(el('option', { value: '', text: id === 'owner' ? 'Pick your main wallet' : 'Pick the NEW account' }));
+    for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
+    if (state.accounts.some((a) => a.address === before)) select.value = before;
+  }
+}
+
+$('connect').addEventListener('click', async () => {
+  if (!window.kondor) {
+    say('launch-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    return;
+  }
+  setBusy(true);
+  say('launch-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
+  try {
+    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    state.accounts = (Array.isArray(accounts) ? accounts : [])
+      .filter((a) => ADDRESS.test(String(a?.address)))
+      .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));
+    if (!state.accounts.length) throw new Error('Kondor did not share an account.');
+    fillAccounts();
+    $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
+    say('launch-status', state.accounts.length < 2
+      ? 'Only one account was shared. Share both your main wallet and a NEW account for the token (Connect again).'
+      : 'Connected. Pick the token account and the owner, then press Review.', state.accounts.length < 2 ? 'bad' : 'ok');
+  } catch (e) {
+    say('launch-status', describeError(e, 'connect'), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+
+async function showManaNeed() {
+  const box = $('mana-need');
+  const token = $('token-account').value;
+  box.textContent = '';
+  if (!token) return;
+  try {
+    const net = pickNetwork();
+    const need = await estimateLaunchMana(net.rpc);
+    const have = BigInt(await new TimeoutProvider([net.rpc]).getAccountRc(token));
+    const enough = have >= need.mana;
+    box.textContent = `The launch needs about ${need.koin} Mana right now. The token account has ${formatAmount(have, 8)} Mana.${enough ? '' : ' Send it more KOIN in Kondor first (1 KOIN gives up to 1 Mana), then pick it again.'}`;
+  } catch {
+    box.textContent = 'Could not read the Mana needed from the node. The free test run will check it before anything is sent.';
+  }
+}
+
+// ---------- review and launch ----------
+
+$('review').addEventListener('click', () => {
+  unreview();
+  const values = formValues();
+  const { args, problems } = readLaunchForm(values);
+  if (!values.token) problems.unshift('Token account: connect Kondor and pick the NEW account for the token.');
+  else if (values.token === values.owner) problems.unshift('The token account and the owner must be two different accounts.');
+  if (!state.bytecode) problems.unshift('The token code did not load. Reload the page.');
+  if (problems.length) {
+    say('launch-status', problems.join(' '), 'bad');
+    return;
+  }
+  state.reviewed = { values, args };
+  const box = $('summary');
+  box.className = 'answer good';
+  box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to launch:' })),
+    el('ul', {}, ...launchSummary(args).map((line) => el('li', { text: line }))),
+    el('p', { text: `Token address: ${values.token}. Code fingerprint Kondor should show: ${TEMPLATE_SHA256}.` }));
+  say('launch-status', 'Read the summary, then press Launch.', 'ok');
+  updateButtons();
+});
+
+$('launch').addEventListener('click', async () => {
+  if (!state.reviewed || state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  const { values } = state.reviewed;
+  try {
+    const net = pickNetwork();
+    const steps = {
+      check: 'Checking the network and the token account…',
+      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+      sign: 'Kondor opens again: this is the real one. Check it says Upload contract with the fingerprint above, and accept…',
+      send: 'Sending…',
+      wait: 'Sent. Waiting for the next block…',
+      confirm: 'Reading the new token back from the chain…',
+    };
+    const result = await launchToken({
+      provider: new TimeoutProvider([net.rpc]),
+      nodeUrl: net.rpc,
+      signer: kondorSigner(values.token, values.token),
+      bytecode: state.bytecode,
+      form: values,
+      network: net.network,
+      onStep: (s) => { step = s; say('launch-status', steps[s] ?? s); },
+    });
+    unreview();
+    say('launch-status', `Done: ${result.info.settings.name} (${result.info.settings.symbol}) is live at ${result.token} (block ${result.blockNumber}). Next: add it to a pool from your main wallet, then mark that pool below.`, 'ok');
+    $('manage-token').value = result.token;
+    await readToken();
+  } catch (e) {
+    say('launch-status', describeError(e, step), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+
+// ---------- manage ----------
+
+function addressList(title, list) {
+  if (!list.length) return el('p', { text: `${title}: none.` });
+  return el('div', {}, el('p', { text: `${title}:` }), el('ul', {}, ...list.map((a) => el('li', {}, el('code', { class: 'addr', text: a })))));
+}
+
+async function readToken() {
+  const box = $('token-report');
+  box.replaceChildren();
+  box.className = '';
+  $('actions').hidden = true;
+  state.token = null;
+  const address = $('manage-token').value.trim();
+  if (!ADDRESS.test(address)) {
+    say('action-status', 'Paste a token address first.', 'bad');
+    return;
+  }
+  say('action-status', 'Reading the chain…');
+  try {
+    const net = pickNetwork();
+    const info = await readLaunchToken(net.rpc, address);
+    const d = describeLaunchToken(info);
+    say('action-status', '');
+    box.className = `answer ${{ ok: 'good', info: 'good', warning: 'unsure', danger: 'danger' }[d.level]}`;
+    box.append(el('p', {}, el('strong', { text: d.title })), el('ul', {}, ...d.lines.map((l) => el('li', { text: l }))));
+    if (info.isLaunchToken && !info.notSetUp) {
+      box.append(addressList('Pools that pay the tax', info.pools), addressList('Tax-free addresses', info.exempt));
+      state.token = { address, info };
+      $('actions').hidden = !info.settings.owner;
+      $('action-buy').value = String(info.settings.buy_tax_bps / 100);
+      $('action-sell').value = String(info.settings.sell_tax_bps / 100);
+      updateAction();
+    }
+  } catch (e) {
+    say('action-status', `Could not read the token: ${e.message}`, 'bad');
+  }
+}
+
+const HELP = {
+  set_pool: 'Paste the pool contract\'s address (for A Few Pools, the pool contract that holds your pair). Buys from it and sells to it then pay the tax.',
+  set_taxes: 'Type the new taxes. They can only go down.',
+  set_tax_exempt: 'Tax-free addresses never pay the tax, for example your own wallets that add liquidity.',
+  set_tax_to: 'Paste the wallet that should receive the tax, or leave it empty to burn the tax.',
+  lock_code: 'Nobody, not even you, can ever change the token\'s code again.',
+  transfer_ownership: 'Paste the new owner, or leave it empty to give up ownership forever (nobody can change anything after that).',
+};
+
+// An owner action is reviewed first: the plain words show, then the same button sends.
+function unreviewAction() {
+  state.actionReviewed = null;
+  $('action-review').replaceChildren();
+  $('action-review').className = '';
+  $('do-action').textContent = 'Review';
+}
+
+function updateAction() {
+  unreviewAction();
+  const action = $('action').value;
+  $('row-taxes').hidden = action !== 'set_taxes';
+  $('row-address').hidden = !['set_pool', 'set_tax_exempt', 'set_tax_to', 'transfer_ownership'].includes(action);
+  $('row-enabled').hidden = !['set_pool', 'set_tax_exempt'].includes(action);
+  $('row-confirm').hidden = !ONE_WAY.includes(action);
+  $('action-confirm').checked = false;
+  $('action-address-label').textContent = { set_pool: 'Pool address', set_tax_exempt: 'Address', set_tax_to: 'Tax wallet (empty = burn)', transfer_ownership: 'New owner (empty = nobody)' }[action] ?? 'Address';
+  $('action-help').textContent = HELP[action] ?? '';
+}
+
+$('action').addEventListener('change', updateAction);
+for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token', 'network', 'custom-url']) $(id).addEventListener('input', unreviewAction);
+
+$('do-action').addEventListener('click', async () => {
+  if (!state.token || state.busy) return;
+  const action = $('action').value;
+  const params = {
+    buyTax: $('action-buy').value,
+    sellTax: $('action-sell').value,
+    address: $('action-address').value.trim(),
+    enabled: $('action-enabled').value !== 'off',
+  };
+  let step = 'start';
+  setBusy(true);
+  try {
+    const { address, info } = state.token;
+    // Checked here first, so a mistake never opens Kondor.
+    const { words } = await buildOwnerAction(address, action, params, info.settings);
+    if (ONE_WAY.includes(action) && !$('action-confirm').checked) throw new Error('Tick "I understand this can never be undone" first.');
+    const key = JSON.stringify({ address, action, params });
+    if (state.actionReviewed !== key) {
+      state.actionReviewed = key;
+      const box = $('action-review');
+      box.className = `answer ${ONE_WAY.includes(action) ? 'unsure' : 'good'}`;
+      box.replaceChildren(el('p', {}, el('strong', { text: `${ACTIONS[action]}: ` }), words));
+      $('do-action').textContent = 'Send';
+      say('action-status', 'Read what will happen, then press Send. Kondor opens twice.', 'ok');
+      return;
+    }
+    const owner = info.settings.owner;
+    if (!window.kondor || !state.accounts.some((a) => a.address === owner)) {
+      throw new Error(`Only the owner can do this. Press Connect Kondor above and share the owner account (${owner}).`);
+    }
+    const net = pickNetwork();
+    const steps = {
+      check: `${words} Checking…`,
+      estimate: 'Kondor opens for a free test run (nothing is sent). Accept it…',
+      sign: `Kondor opens again: the real one. Check it says ${action}, and accept…`,
+      send: 'Sending…',
+      wait: 'Sent. Waiting for the next block…',
+      confirm: 'Reading the token again…',
+    };
+    await sendOwnerAction({
+      provider: new TimeoutProvider([net.rpc]),
+      nodeUrl: net.rpc,
+      signer: kondorSigner(owner, address),
+      token: address,
+      action,
+      params,
+      network: net.network,
+      onStep: (s) => { step = s; say('action-status', steps[s] ?? s); },
+    });
+    await readToken();
+    say('action-status', `Done: ${words}`, 'ok');
+    unreviewAction();
+  } catch (e) {
+    say('action-status', describeError(e, step), 'bad');
+    unreviewAction();
+  } finally {
+    setBusy(false);
+  }
+});
+
+$('read-token').addEventListener('click', readToken);
+
+// ---------- start ----------
+
+for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax', 'tax-to', 'burn-tax', 'lock-code', 'owner', 'network', 'custom-url']) {
+  $(id).addEventListener('input', () => { updateTaxExample(); unreview(); });
+}
+$('token-account').addEventListener('input', () => { unreview(); showManaNeed(); });
+$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showManaNeed(); });
+$('fingerprint').textContent = TEMPLATE_SHA256;
+
+async function loadCode() {
+  try {
+    const res = await fetch('../lib/token-launch/launch-token.wasm');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (await sha256Hex(bytes) !== TEMPLATE_SHA256) throw new Error('its fingerprint does not match');
+    state.bytecode = bytes;
+  } catch (e) {
+    state.bytecode = null;
+    say('launch-status', `The token code could not be loaded (${e.message}), so launching is off. Reload the page.`, 'bad');
+  }
+  updateButtons();
+}
+
+// ?network=local, or ?rpc=http://127.0.0.1:port for another test node; ?token=1... opens a token.
+const params = new URLSearchParams(location.search);
+if (params.get('network') === 'local') $('network').value = 'local';
+if (params.get('rpc')) {
+  $('network').value = 'custom';
+  $('custom-url').value = params.get('rpc').slice(0, 200);
+}
+$('custom-row').hidden = $('network').value !== 'custom';
+updateTaxExample();
+updateAction();
+updateButtons();
+loadCode();
+if (ADDRESS.test(params.get('token') ?? '')) {
+  $('manage-token').value = params.get('token');
+  readToken();
+}

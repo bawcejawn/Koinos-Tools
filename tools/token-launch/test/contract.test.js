@@ -1,0 +1,72 @@
+// The launch token's contract files: generated from one source, entry points right, build pinned.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FILES, entryPoint } from '../contract/generate.js';
+import { METHODS } from '../contract/messages.js';
+import { ENTRY, LAUNCH_TOKEN_ABI } from '../src/abi.js';
+import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, MAX_TAX_BPS } from '../src/settings.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+
+test('generated files are up to date (run: node tools/token-launch/contract/generate.js)', () => {
+  for (const [file, make] of Object.entries(FILES)) assert.equal(read(file), make(), file);
+});
+
+test('KCS-4 entry points are the standard ones', () => {
+  const kcs4 = { name: 0x82a3537f, symbol: 0xb76a7ca1, decimals: 0xee80fd2f, get_info: 0xbd7f6850, total_supply: 0xb0da3934, balance_of: 0x5c721497, transfer: 0x27f576ca, mint: 0xdc6f17bb, burn: 0x859facc5, approve: 0x74e21680, allowance: 0x32f09fa1, get_allowances: 0x8fa16456 };
+  for (const [name, id] of Object.entries(kcs4)) {
+    assert.equal(ENTRY[name], id, name);
+    assert.equal(LAUNCH_TOKEN_ABI.methods[name].entry_point, id, name);
+  }
+  assert.equal(entryPoint('authorize'), 0x4a2dbd90, 'the chain calls authorize at this id');
+  assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
+  assert.equal(Object.keys(ENTRY).length, METHODS.length);
+});
+
+test('the ABI marks reads read-only and uses only types it defines', () => {
+  const types = LAUNCH_TOKEN_ABI.koilib_types.nested.token.nested;
+  for (const [name, m] of Object.entries(LAUNCH_TOKEN_ABI.methods)) {
+    assert.ok(types[m.argument.split('.')[1]], `${name} argument`);
+    assert.ok(types[m.return.split('.')[1]], `${name} return`);
+    assert.equal(m.read_only, ['name', 'symbol', 'decimals', 'get_info', 'total_supply', 'balance_of', 'allowance', 'get_allowances', 'get_token_settings', 'get_pools', 'get_tax_exempt'].includes(name), name);
+  }
+  // Every address field is shown as an address; every uint64 as text (exact).
+  assert.deepEqual(types.transfer_args.fields.from.options, { '(btype)': 'ADDRESS' });
+  assert.deepEqual(types.transfer_args.fields.value.options, { jstype: 'JS_STRING' });
+});
+
+test('the build is pinned: wasm.sha256 is the newest published template, and the contract says the same rules', () => {
+  const sha = read('wasm.sha256').trim();
+  assert.match(sha, /^[0-9a-f]{64}$/);
+  assert.equal(TEMPLATE_SHA256, sha);
+  assert.equal(TEMPLATE_CODE[sha], TEMPLATE);
+  const src = read('assembly/LaunchToken.ts');
+  assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}"`));
+  assert.match(src, new RegExp(`export const MAX_TAX_BPS: u32 = ${MAX_TAX_BPS};`));
+  assert.match(src, /taxes can only go down, never up/);
+  assert.match(src, /mint\(args: token\.mint_args\): token\.empty_object \{\n\s+System\.fail\(/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.deepEqual(pkg.devDependencies, { '@koinos/sdk-as': '1.5.1', assemblyscript: '0.27.29' });
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.packages[''].name, pkg.name);
+  assert.equal(read('.npmrc').trim(), 'ignore-scripts=true');
+});
+
+test('the token list knows the template code, so the airdrop audit and token checks accept it', () => {
+  const list = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  const entry = list.codeTemplates.find((c) => c.codeSha256 === TEMPLATE_SHA256);
+  assert.ok(entry, 'add the new build to codeTemplates in site/token-list/mainnet.json');
+  assert.match(entry.note, /at most 10%/);
+});
+
+test('the contract source has no hidden powers', () => {
+  const src = read('assembly/LaunchToken.ts');
+  for (const word of ['pause', 'blacklist', 'blocklist', 'freeze', 'max_wallet']) assert.doesNotMatch(src.toLowerCase().replace(/\/\/.*$/gm, ''), new RegExp(word), word);
+  // Owner checks go through requireOwner, which needs the owner's authority.
+  for (const m of ['set_taxes', 'set_tax_to', 'lock_code', 'transfer_ownership']) {
+    assert.match(src, new RegExp(`${m}\\([^)]*\\): token\\.empty_object \\{\\n\\s+const s = this\\.requireOwner\\(\\);`), m);
+  }
+  assert.match(src, /setFlag\([^)]*\): token\.empty_object \{\n\s+const s = this\.requireOwner\(\);/);
+});

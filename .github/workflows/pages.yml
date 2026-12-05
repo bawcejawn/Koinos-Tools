@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      # The launch token template the token-launch page uploads, built with the pinned compiler. The page
+      # checks its SHA-256 against the fingerprint pinned in its code (and CI checks wasm.sha256).
+      - run: npm run build:token-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       - id: pages

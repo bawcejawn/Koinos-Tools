@@ -59,6 +59,8 @@
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js",
+    "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
+    "test:token-launch": "npm run build:token-contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
     "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
   },
   "dependencies": {
