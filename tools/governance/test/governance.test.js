@@ -330,3 +330,13 @@ test('review fixes: repeated or missing block heights are refused', async () => 
   };
   await assert.rejects(readRecentVotes('https://n.example', { headId: 'x', headHeight: 10, count: 5, fetchImpl: dup }), /did not return the blocks/);
 });
+
+test('a node that sends headers and then stalls is a timeout, not a hang', async () => {
+  const stall = async (url, init) => new Response(new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('{'));
+      init.signal.addEventListener('abort', () => c.error(new Error('aborted')));
+    },
+  }));
+  await assert.rejects(rpcCall('https://n.example', 'chain.get_chain_id', {}, { fetchImpl: stall, timeoutMs: 50 }), /no answer within/);
+});

@@ -105,37 +105,42 @@ export async function rpcCall(url, method, params, { timeoutMs = LIMITS.timeoutM
   for (let attempt = 0; ; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let res;
+    let retry = false;
+    // The time limit covers the whole answer, body included: a node that sends headers and then
+    // stalls counts as a timeout too.
     try {
-      res = await fetchImpl(url, {
+      const res = await fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
         signal: controller.signal,
       });
+      if (res.status === 429 && attempt < retries) {
+        retry = true;
+      } else {
+        if (!res.ok) throw new RpcError(`HTTP ${res.status}`, 'http', { status: res.status });
+        let body;
+        try {
+          body = await res.json();
+        } catch (e) {
+          if (controller.signal.aborted) throw e;
+          throw new RpcError('the answer is not JSON', 'bad-answer');
+        }
+        if (body && typeof body === 'object' && body.error) {
+          const msg = typeof body.error.message === 'string' ? body.error.message.slice(0, 200) : 'error';
+          throw new RpcError(`the node answered: ${msg}`, 'chain', { code: body.error.code });
+        }
+        if (!body || typeof body !== 'object' || !('result' in body)) throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
+        return body.result;
+      }
     } catch (e) {
       if (controller.signal.aborted) throw new RpcError(`no answer within ${Math.round(timeoutMs / 1000)} s`, 'timeout');
+      if (e instanceof RpcError) throw e;
       throw new RpcError('could not connect', 'network', { cause: e });
     } finally {
       clearTimeout(timer);
     }
-    if (res.status === 429 && attempt < retries) {
-      await sleep(retryMs * (attempt + 1));
-      continue;
-    }
-    if (!res.ok) throw new RpcError(`HTTP ${res.status}`, 'http', { status: res.status });
-    let body;
-    try {
-      body = await res.json();
-    } catch {
-      throw new RpcError('the answer is not JSON', 'bad-answer');
-    }
-    if (body && typeof body === 'object' && body.error) {
-      const msg = typeof body.error.message === 'string' ? body.error.message.slice(0, 200) : 'error';
-      throw new RpcError(`the node answered: ${msg}`, 'chain', { code: body.error.code });
-    }
-    if (!body || typeof body !== 'object' || !('result' in body)) throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
-    return body.result;
+    if (retry) await sleep(retryMs * (attempt + 1));
   }
 }
 
