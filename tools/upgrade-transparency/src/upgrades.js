@@ -193,26 +193,36 @@ export const READ_METHODS = [
   'block_store.get_blocks_by_id',
 ];
 
-export async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = 15_000 } = {}) {
+// One read call. A node that says "too many requests" (HTTP 429) is asked again after a pause
+// (its Retry-After, at most 10 seconds, or 1, 2, then 4 seconds), up to `retries` times.
+export async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = 15_000, retries = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   if (!READ_METHODS.includes(method)) throw new Error(`not a read call: ${method}`);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
-    const body = await res.json();
-    if (body?.error) throw new Error(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
-    return body?.result ?? {};
-  } catch (e) {
-    if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
-    throw e;
-  } finally {
-    clearTimeout(timer);
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: controller.signal,
+      });
+      if (res.status === 429 && attempt < retries) {
+        const after = Number(res.headers?.get?.('retry-after'));
+        await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 10) * 1000 : 1000 * 2 ** attempt);
+        continue;
+      }
+      if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
+      const body = await res.json();
+      if (body?.error) throw new Error(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
+      return body?.result ?? {};
+    } catch (e) {
+      if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 

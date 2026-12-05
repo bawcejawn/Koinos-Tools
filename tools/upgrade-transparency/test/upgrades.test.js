@@ -58,6 +58,26 @@ test('rpc only makes read calls, and reports node errors and timeouts in words',
   await assert.rejects(readChainId('https://x.example', { fetchFn: slow, timeoutMs: 20 }), /within 0.02 seconds/);
 });
 
+test('rpc waits and asks again when the node says too many requests, then gives up', async () => {
+  const waits = [];
+  const sleep = async (ms) => { waits.push(ms); };
+  let calls = 0;
+  const busy = (times, retryAfter = null) => async () => {
+    calls += 1;
+    if (calls <= times) return { ok: false, status: 429, headers: { get: (h) => (h === 'retry-after' ? retryAfter : null) } };
+    return { ok: true, status: 200, json: async () => ({ result: { chain_id: 'c' } }) };
+  };
+  assert.equal(await readChainId('https://x.example', { fetchFn: busy(2), sleep }), 'c');
+  assert.deepEqual(waits, [1000, 2000]);
+  calls = 0;
+  waits.length = 0;
+  assert.equal(await readChainId('https://x.example', { fetchFn: busy(1, '30'), sleep }), 'c');
+  assert.deepEqual(waits, [10_000], 'Retry-After is capped at 10 seconds');
+  calls = 0;
+  await assert.rejects(readChainId('https://x.example', { fetchFn: busy(9), sleep, retries: 2 }), /HTTP 429/);
+  assert.equal(calls, 3);
+});
+
 test('readContractState asks system call 112 with the address bytes and decodes the answer', async () => {
   const node = fakeNode({ contracts: { [TOKEN]: { codeSha256: SHA_A, flags: { upload: true } }, [KOIN]: { codeSha256: SHA_B, system: true, flags: ALL_ON, options: { multihash: false } } } });
   const opts = { fetchFn: node.fetchFn };

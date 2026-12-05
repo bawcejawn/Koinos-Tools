@@ -189,7 +189,7 @@ async function showWatched(list) {
   const rows = list.contracts.map(watchedRow);
   body.replaceChildren(...rows);
   $('count').textContent = `(${list.contracts.length})`;
-  await mapLimit(list.contracts, 4, (c, i) => fillWatchedRow(rows[i], c));
+  await mapLimit(list.contracts, 3, (c, i) => fillWatchedRow(rows[i], c));
 }
 
 // ---- Check a contract ----

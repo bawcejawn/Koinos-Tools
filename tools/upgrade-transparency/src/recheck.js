@@ -59,7 +59,7 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
   const updates = []; // { address, known } to record after a person has looked at the change
   const states = new Map();
 
-  await mapLimit(list.contracts, 4, async (c) => {
+  await mapLimit(list.contracts, 2, async (c) => {
     const label = `${c.name} ${c.address}`;
     if (c.systemName) {
       try {
