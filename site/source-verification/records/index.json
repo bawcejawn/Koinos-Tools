@@ -2,6 +2,16 @@
   "standard": "koinos-source-verification/1",
   "records": [
     {
+      "codeSha256": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
+      "name": "Koinos Fund",
+      "deployments": [
+        {
+          "network": "mainnet",
+          "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9"
+        }
+      ]
+    },
+    {
       "codeSha256": "c665d3ec2d9a30de4237e302a4fd7a60ca73b9ef20055c394a63b3fa466d2cbe",
       "name": "A Few Pools roadmap votes contract",
       "app": {
@@ -9,6 +19,16 @@
         "site": "https://afewpools.com/"
       },
       "deployments": []
+    },
+    {
+      "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
+      "name": "KOIN system token",
+      "deployments": [
+        {
+          "network": "mainnet",
+          "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
+        }
+      ]
     }
   ]
 }

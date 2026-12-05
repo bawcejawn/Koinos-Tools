@@ -13,7 +13,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateNodeList } from '../../health-board/src/health.js';
-import { GOVERNANCE_ADDRESS, STAGE_TEXT, describeOperation, explain, fingerprint, formatKoin, isProposalId, namesFromWatchlist, readFromAny, shortId, twinsOf, voteConfig } from './governance.js';
+import { GOVERNANCE_ADDRESS, STAGE_TEXT, describeOperation, explain, fingerprint, formatKoin, isProposalId, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from './governance.js';
+import { validateCodeChecks, verifiedFromIndex } from './code-checks.js';
 import { noteFor, validateNotes } from './notes.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -21,6 +22,16 @@ const NODES_FILE = `${ROOT}site/health-board/nodes.json`;
 const WATCHLIST_FILE = `${ROOT}site/upgrade-transparency/watchlist.json`;
 const REGISTRY_DIR = `${ROOT}site/abi-registry/`;
 const NOTES_FILE = `${ROOT}site/governance/notes.json`;
+const CODE_CHECKS_FILE = `${ROOT}site/governance/code-checks.json`;
+const RECORDS_INDEX = `${ROOT}site/source-verification/records/index.json`;
+
+// What is known about new code and public source: verification records and our failed rebuilds.
+export function loadSources(checksFile = CODE_CHECKS_FILE, indexFile = RECORDS_INDEX) {
+  const checks = JSON.parse(readFileSync(checksFile, 'utf8'));
+  const problems = validateCodeChecks(checks);
+  if (problems.length) throw new Error(`site/governance/code-checks.json: ${problems.join('; ')}`);
+  return { checks, verified: verifiedFromIndex(JSON.parse(readFileSync(indexFile, 'utf8'))) };
+}
 
 // { address: [function names] } for the contracts in the ABI registry: what each runs today.
 export function currentMethodsFromRegistry(dir = REGISTRY_DIR) {
@@ -70,7 +81,7 @@ export function issueMarker(issue) {
 
 // The issue text for one proposal. Made only from checked chain values (hex ids, addresses,
 // numbers) and this repo's own words, so nothing in it comes from a person's free text.
-export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl, launched = {}, known = {}, currentMethods = {}, twins = {}, notes = {} }) {
+export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl, launched = {}, known = {}, currentMethods = {}, twins = {}, notes = {}, sources = null }) {
   const e = explain(p, { head, names });
   const lines = [
     `<!-- governance-proposal ${p.id} status=${p.status} end=${endHeight(p, e)} -->`,
@@ -81,9 +92,11 @@ export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl, launc
   ];
   const note = noteFor(notes, p.id);
   if (note) lines.push(`**In plain words:** ${note.text}`, '');
+  const src = sourceSentence(sourceSummary(p, { launched, sources }));
+  if (src) lines.push(`**Public source:** ${src}`, '');
   if (twins[p.id]?.length) lines.push(`**Same changes as:** ${twins[p.id].map((id) => `\`${shortId(id)}\``).join(', ')}. If either one passes, the change happens.`, '');
   p.operations.slice(0, MAX_OPERATION_LINES).forEach((op, i) => {
-    const d = describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
+    const d = describeOperation(op, { names, known, launched, currentMethods, sources, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
     lines.push(`${i + 1}. ${d.title}${d.details.length ? `: ${d.details.join(' ')}` : ''}`);
   });
   if (p.operations.length > MAX_OPERATION_LINES) lines.push(`... and ${p.operations.length - MAX_OPERATION_LINES} more operations (see the page).`);
@@ -163,7 +176,7 @@ export async function codeHashesOf(proposals) {
 }
 
 // Plain text report for the terminal.
-export function report({ head, proposals, votes, url, names = {}, codeHashes = {}, launched = {}, known = {}, currentMethods = {}, notes = {} }) {
+export function report({ head, proposals, votes, url, names = {}, codeHashes = {}, launched = {}, known = {}, currentMethods = {}, notes = {}, sources = null }) {
   const twins = twinsOf(proposals);
   const lines = [`Koinos governance, read from ${url} at block ${head.height.toLocaleString('en-US')} (${day(head.headTime)}).`];
   if (!proposals.length) {
@@ -176,9 +189,11 @@ export function report({ head, proposals, votes, url, names = {}, codeHashes = {
     lines.push('', `${shortId(p.id)}  ${e.stage}`, `  ${e.summary}`);
     const note = noteFor(notes, p.id);
     if (note) lines.push(`  In plain words: ${note.text}`);
+    const src = sourceSentence(sourceSummary(p, { launched, sources }));
+    if (src) lines.push(`  Public source: ${src}`);
     if (twins[p.id]?.length) lines.push(`  Same changes as ${twins[p.id].map(shortId).join(', ')}: if either passes, the change happens.`);
     p.operations.forEach((op, i) => {
-      const d = describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
+      const d = describeOperation(op, { names, known, launched, currentMethods, sources, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
       lines.push(`  ${i + 1}. ${d.title}`, ...d.details.map((x) => `     ${x}`));
     });
     lines.push(`  Votes: ${e.votes.tally} of ${e.votes.threshold} yes blocks needed. ${e.outlook}`);
@@ -217,11 +232,11 @@ export async function main(argv = process.argv.slice(2), { fetchImpl, log = cons
   if (problems.length) throw new Error(`the node list has problems: ${problems.join('; ')}`);
   const urls = opts.nodes.length ? opts.nodes : list.nodes.map((n) => n.url);
   const names = namesFromWatchlist(JSON.parse(readFileSync(WATCHLIST_FILE, 'utf8')));
-  const context = { known: loadKnown(), currentMethods: currentMethodsFromRegistry(), notes: loadNotes() };
+  const context = { known: loadKnown(), currentMethods: currentMethodsFromRegistry(), notes: loadNotes(), sources: loadSources() };
   const r = await readFromAny(urls, { contract: GOVERNANCE_ADDRESS, chainId: list.chainId, fetchImpl });
   const codeHashes = await codeHashesOf(r.proposals);
   for (const e of r.errors) log(`(${e.url} did not answer: ${e.message})`);
-  log(report({ ...r, names, codeHashes, ...context }));
+  log(report({ ...r, names, codeHashes, ...context, launched: r.launched }));
   if (opts.json) {
     mkdirSync(dirname(opts.json), { recursive: true });
     const out = r.proposals.map((p) => ({ ...explain(p, { head: r.head, names, votes: r.votes }), operations: p.operations.map((op) => ({ ...op, bytecode: undefined })) }));
