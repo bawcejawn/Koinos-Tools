@@ -21,6 +21,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
 - [Token lock](research/token-lock.md): what exists for locks, vesting and staking rewards, and how
   the token lock keeps them safe with no owner (item 37).
+- [2-of-3 multisig wallet](research/multisig.md): what exists for shared wallets on Koinos, and why
+  owners approve on chain, one signature each (item 38).
 - [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
   community already has for the burn reward calculator (item 35) and the contract diff (item 36).
 - [Contract templates](research/contract-templates.md): what exists for escrow, DAO voting, a fair sale

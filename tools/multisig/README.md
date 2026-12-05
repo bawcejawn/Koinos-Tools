@@ -1,0 +1,36 @@
+# 2-of-3 multisig wallet
+
+A shared wallet with 3 owners: nothing leaves it unless 2 of them agree. One open contract per wallet,
+whose code is locked forever. Page: <https://bawcejawn.github.io/Koinos-Tools/multisig/>
+
+## The rules (all in `contract/assembly/Multisig.ts`)
+
+| What | Rule |
+| --- | --- |
+| Owners | Exactly 3 different wallets, never the multisig itself. Any 2 must agree. |
+| Propose | An owner proposes 1 to 5 contract calls (for example a token transfer from the multisig). It counts as their approval. |
+| Approve | Another owner approves; the second approval runs the calls at once, in that transaction, paid with that owner's Mana. If a call fails, nothing happens and the proposal keeps waiting. |
+| Revoke, cancel | An owner can take back their approval while it waits; the proposer can cancel it. |
+| Time | A proposal can be approved for 1 minute to 30 days (chosen when proposing); after that it can never run. |
+| Swap an owner | Only through an approved proposal that calls the wallet's own `replace_owner`. Approvals from a removed owner stop counting. The wallet may call itself for nothing else. |
+| Sealed | After `initialize`, `authorize` allows only the wallet's own calls (while a proposal runs). The key of its address can never upload code or move funds. |
+| No call-backs | While a proposal runs, every other method refuses, so a called contract can not call back in. A proposal is marked done before its calls run. |
+| Trust | A copy is trusted only with proof of a clean start: `initialize` refuses an address holding data from earlier code and saves its own transaction; pages check that transaction on chain. |
+
+## Files
+
+- `contract/messages.js`: the one source of messages and methods. `node scripts/contract-codegen.js tools/multisig/contract`
+  writes `assembly/index.ts`, `assembly/proto.ts`, `multisig.proto`, `multisig-abi.json` and `src/abi.js`
+  (a test checks they are up to date).
+- `contract/wasm.sha256`: fingerprint of the build. `npm run build:multisig-contract` must reproduce it.
+- `contract/test-contracts/`: TEST ONLY attacker contracts for the end-to-end test (never published).
+- `src/multisig.js`: set up, read, explain proposals, and build and send every action (browser and Node.js;
+  signs only in the wallet).
+- `test/`: fast tests (`npm test`). `e2e/`: the real thing on a local chain (`npm run test:multisig`, needs Docker).
+
+## Changing the contract
+
+1. Edit `contract/messages.js` and/or `contract/assembly/Multisig.ts`; run the generator.
+2. `npm run build:multisig-contract`, then put the new SHA-256 in `contract/wasm.sha256` and add it to
+   `TEMPLATE_CODE` in `src/multisig.js` (keep the old ones once anything is set up on mainnet).
+3. `npm test` and `npm run test:multisig`; an independent review before merge.
