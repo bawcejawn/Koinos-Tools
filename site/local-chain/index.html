@@ -29,7 +29,19 @@
       <li>A faucet: one command sends test tokens to any address.</li>
     </ul>
 
-    <h2>Start it on Windows: one paste</h2>
+    <h2>Start it on Windows: one click</h2>
+    <p><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></p>
+    <ol>
+      <li>Click the button above. Open the downloaded file <code>install-koinos-test-chain.cmd</code>
+        (in your browser's download list, or your <strong>Downloads</strong> folder).</li>
+      <li>Windows shows “Windows protected your PC” because the file is new to it: click <strong>More info</strong>,
+        then <strong>Run anyway</strong>.</li>
+      <li>A window opens and does everything below by itself (install what is missing, download, start).</li>
+    </ol>
+    <p>The file just runs the same setup as the paste below; you can
+      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read it here</a>.</p>
+
+    <h2>Or: one paste into PowerShell</h2>
     <div class="notice" id="docker">
       <p><strong>Already have Docker Desktop?</strong> Just make sure it is open and says <strong>Engine running</strong>,
         then paste the line below. The chain gets its own Docker project (<code>koinos-tools-local</code>) next to
@@ -108,6 +120,14 @@
         <strong>Engine running</strong>.</li>
       <li><strong>“Windows containers”</strong>: right-click the whale icon near the clock and choose
         <strong>Switch to Linux containers…</strong></li>
+      <li><strong>PowerShell closes at once with “The type initializer for 'System.Net.ServicePointManager' threw an
+        exception”</strong>: Windows' .NET settings file is damaged (this setup never changes it). Open
+        <strong>Command Prompt</strong> as administrator (Start, type <code>cmd</code>, right-click, <strong>Run as
+        administrator</strong>) and paste:
+        <pre>cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
+copy machine.config machine.config.broken-backup
+copy /y machine.config.default machine.config</pre>
+        If PowerShell still does not open, run <code>sfc /scannow</code> in the same window and restart.</li>
       <li><strong>“Port 8280 is already in use”</strong>: a chain is probably still running. Close its window, or run
         <code>npm run chain:stop</code>.</li>
       <li><strong>“insufficient pending account resources”</strong> when sending two transactions quickly: Koinos

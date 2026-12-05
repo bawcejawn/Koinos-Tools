@@ -67,3 +67,4 @@ button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px s
 .ok { color: #1f8a4c; font-weight: 600; }
 .bad { color: #c0392b; font-weight: 600; }
 .back { display: inline-block; margin-bottom: .5rem; }
+a.button { display: inline-block; padding: .55rem 1.1rem; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
