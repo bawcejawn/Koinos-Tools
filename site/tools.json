@@ -217,9 +217,9 @@
       "name": "Airdrop tool",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Send a token to many wallets at once: upload a list or pick a token's holders. The token must pass our contract checks first, and every transfer is signed in your own wallet.",
-      "page": null
+      "page": "airdrop"
     },
     {
       "id": "token-launch",

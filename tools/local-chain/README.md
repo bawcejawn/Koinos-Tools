@@ -59,7 +59,7 @@ them (public information only) in `tools/local-chain/local-chain-data/chain-info
 |---|---|---|
 | Koinos node: `chain` v1.5.2, `mempool` v1.5.0, `block_store` v1.1.0, `account_history` v1.1.0, `contract_meta_store` v1.1.0, `jsonrpc` v1.2.0, RabbitMQ 3.13 | Docker project `koinos-tools-local` | Official images, same versions as mainnet nodes ([koinos/koinos](https://github.com/koinos/koinos) `env.example`). No p2p service: it talks to nobody. |
 | JSON-RPC | `http://127.0.0.1:8280` | Bound to 127.0.0.1 only. CORS is open, so local pages can read it. |
-| Block producer | the Node.js process | A block as soon as a transaction arrives, and an empty one every 3 seconds. Blocks are signed by the genesis key. |
+| Block producer | the Node.js process | A block as soon as a transaction arrives, and an empty one every 3 seconds. Like a real producer, a block takes the waiting transactions oldest first, only as many as fit in the chain's limits per block; the rest go in the next block. Blocks are signed by the genesis key. |
 | Faucet | `http://127.0.0.1:8281` | `GET /info`, `POST /fund {"address", "koin"?, "token"?}`. Only pages served from this computer may call it. At most 1,000,000 of each token per request. |
 | tKOIN | random address each start | The KOIN contract build from [local-koinos](https://github.com/roaminro/local-koinos), 8 decimals, set as a system contract. Mana comes from tKOIN balances, as on mainnet. |
 | TKN | random address each start | The [Koinos Box](https://www.npmjs.com/package/@koinosbox/contracts) KCS-4 token (MIT, `@koinosbox/contracts` 3.0.0, used unchanged and SHA-256 pinned), 8 decimals. It has `approve`, `allowance` and `get_allowances`, so allowances can be tested. |

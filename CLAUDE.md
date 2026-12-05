@@ -131,6 +131,7 @@ npm run mana-costs    # measure what common actions cost in Mana from recent mai
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
+npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
