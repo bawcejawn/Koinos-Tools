@@ -13,6 +13,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   how apps should send without waiting for blocks (item 18).
 - [Sources for the token airdrop](research/airdrop-sources.md): what the Koinos community already
   has for airdrops (item 31), what the airdrop reuses from this site, and what we measured.
+- [Everyday wallet tools](research/everyday-wallet-tools.md): what exists for wallet history, a
+  portfolio and an address book on Koinos, and what we learned from real mainnet history (items 28 to 30).
 
 ## Upstream proposals
 

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Wallet history in plain words · Koinos Tools</title>
+  <meta name="description" content="What happened to a Koinos wallet, newest first, in plain words: sent, received, swapped, allowed, failed. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Wallet history in plain words</h1>
+    <p>What happened to a wallet, newest first, in sentences anyone can read.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that reads a Koinos wallet's activity from the chain and tells it as a story: "You sent 5 KOIN to
+      …", "You received 20 VHP", "You swapped 10 KOIN for 300 KAN on KoinDX", "You allowed an app to spend your
+      KOIN", "This one failed". It is not another block explorer: each line links to an explorer and to the
+      <a href="../tx-explainer/">transaction explainer</a> when you want every detail.</p>
+
+    <h2>Why it matters</h2>
+    <p>Explorers show raw transactions, which are hard to read. To spot a payment you did not make, a token you
+      never asked for, or an allowance you forgot, you need to see what happened from your wallet's side, in
+      words. You can also save it as a spreadsheet for your records or taxes.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
+      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+      <li>Click <strong>Show history</strong>. The newest 25 entries appear.</li>
+      <li>Click <strong>Show older</strong> to read further back. Use <strong>Show only</strong> to see just money
+        in, money out, swaps, allowances or failed transactions.</li>
+      <li>Click <strong>Save as spreadsheet</strong> to download what is shown as a CSV file (opens in Excel).</li>
+    </ol>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
+      Anyone can read any address: the chain is public.</p>
+
+    <h2>Read a wallet's history</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="owner">Wallet address</label>
+      <div class="row">
+        <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="show" type="button">Show history</button>
+      </div>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <div class="form">
+        <label for="filter">Show only</label>
+        <select id="filter">
+          <option value="all">Everything</option>
+          <option value="in">Money in</option>
+          <option value="out">Money out</option>
+          <option value="swap">Swaps and trades</option>
+          <option value="approval">Allowances given or cancelled</option>
+          <option value="failed">Failed transactions</option>
+          <option value="block">Blocks made (block producers)</option>
+        </select>
+      </div>
+      <ul id="items" class="findings"></ul>
+      <p class="row">
+        <button id="older" type="button" class="secondary">Show older</button>
+        <button id="save" type="button" class="secondary">Save as spreadsheet</button>
+      </p>
+      <p id="coverage" class="hint"></p>
+      <p><a id="share" href="#">Link to this history</a> <span class="hint">(fills in the address; it reads when you click Show history)</span></p>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>How it reads</h3>
+      <ul>
+        <li>It reads the wallet's own history from the node (<code>account_history</code>), 25 entries at a time,
+          then asks when each transaction got into a block (two more reads per page).</li>
+        <li>Token moves come from the token events in each transaction's receipt (transfer, mint, burn, approve),
+          read with the token standard's fixed layout. Token names come from the
+          <a href="../token-list/">verified token list</a>; copies of real tokens are marked in red.</li>
+        <li>Names of apps come from this site's lists (KoinDX, Trade Koinos, system contracts).</li>
+        <li>A trade that starts and ends with the same token is shown as a loop with what it gained or lost.
+          When someone else paid the Mana (free Mana services), it says so.</li>
+        <li>In the spreadsheet, a cell that starts with = + - or @ gets an apostrophe in front, so a token name
+          can never turn into a spreadsheet formula.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Koinos block explorers (such as KoinosScan) list every transaction of an address, with full details.
+          This page does not repeat them: it links to them.</li>
+        <li>Kondor and other wallets show recent activity for your own wallet. This page works for any address,
+          tells swaps and allowances apart, and saves a spreadsheet.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>The library is one file with no dependencies that runs in Node and in the browser:</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { loadHistory, makeContext, toCsv } from './history.js'; // tools/wallet-history/src/history.js
+import { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
+const { files, notes } = await loadSiteFiles();
+const ctx = makeContext({ files, notes, chain: { url: 'https://api.koinos.io' } });
+const page = await loadHistory('https://api.koinos.io', '1...', ctx);
+for (const item of page.items) console.log(item.words.title);
+// page.next: pass it as { before } to read older entries</pre></div>
+      <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-history">the tool's README</a>.
+        It is tested on real mainnet history and end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

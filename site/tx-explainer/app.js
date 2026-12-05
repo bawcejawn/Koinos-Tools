@@ -164,3 +164,13 @@ function render(r) {
     ui.examples.textContent = '(examples could not be loaded)';
   }
 })();
+
+// A transaction id in the link (?id=0x1220…, from the wallet history page) is filled in and read
+// right away: looking up a sent transaction only reads public data. ?network=local picks the kit.
+const params = new URLSearchParams(location.search);
+const linkedId = params.get('id');
+if (linkedId && /^0x1220[0-9a-f]{64}$/.test(linkedId)) {
+  if (params.get('network') === 'local') ui.network.value = 'local';
+  ui.input.value = linkedId;
+  run();
+}
