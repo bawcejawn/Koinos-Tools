@@ -1,0 +1,75 @@
+# Everyday wallet tools: address book, history and portfolio
+
+Carl approved three everyday tools on 2026-12-05, after the first build list was finished. He asked
+for no new block explorer (Koinos already has about three), so these tools link to the explorers for
+full details and tell the story from the wallet's side instead. All three are read only: no wallet,
+no key, nothing signed or sent.
+
+What we checked before building: the Koinos explorers (KoinosScan and others), the wallets (Kondor,
+Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
+[a-few-pools-reuse.md](a-few-pools-reuse.md) and [new-tools-sources.md](new-tools-sources.md).
+
+## Item 33: Wallet history in plain words
+
+**Community**
+- The explorers list every transaction of an address, with the raw operations and events. They do not
+  say "you swapped 10 KOIN for 300 KAN" or "someone else paid the Mana", and they are made for one
+  transaction at a time.
+- Wallets show recent activity for your own wallet only.
+- Nothing found that reads any address's history in sentences or saves it as a spreadsheet.
+
+**In Carl's repos**
+- A Few Pools `js/chart-history.js` reads account history page by page and checks what it read before
+  trusting it. The same paging idea is used here (newest first, then older from the lowest sequence
+  number).
+
+**What we learned from real mainnet history (read only, 2026-12-05)**
+- An entry is either a transaction (`trx`: the transaction and its receipt) or a block the address
+  made (`block`: header and receipt). Block producers get one entry per block: VHP burned, KOIN minted.
+- Token event names differ: most tokens use `token.transfer_event`, some `token.transfer` (no
+  `_event`), some their own prefix. Only the last part can be trusted, and only the token standard's
+  fields are read (from, to, value). A value that is not a number (an NFT id) is not a token move.
+- Many swaps are paid by a free Mana service: the header's `payer` is the service and `payee` is the
+  wallet. The page says who paid.
+- A transaction can be listed in two blocks (a fork that lost). Ask for all of them and use the one
+  the node has.
+- `transaction_store` (for dates) is on public nodes but not on the local test chain kit: the history
+  still shows there, without dates.
+
+**Plan (built)**
+- Plain sentences from the token events and the calls, with names from this site's lists and the
+  person's own labels. Links to the transaction explainer and to an explorer. A filter, paging and a
+  CSV download (cells that could run as spreadsheet formulas are made harmless).
+
+## Item 34: Portfolio
+
+**Community**
+- No Koinos portfolio page found. Explorers show token balances of one address. Wallets show balances
+  of their own accounts, with prices for a few tokens.
+- Generic portfolio trackers (other chains) do not read Koinos tokens.
+
+**In Carl's repos**
+- A Few Pools `js/koinprice.js`: price from several pools, weighted by how much money each holds,
+  ignoring thin pools, because one small trade moved a thin pool's KOIN price by 17%. Its method is
+  already in this repo (the fair price tool, `tools/twap-price/src/aggregate.js`).
+
+**Plan**
+- Balances of every token a wallet holds (tokens seen in its history, KOIN, VHP and any typed in), for
+  one or several wallets added up. Values in KOIN from KoinDX pools, and in US dollars from the KOIN
+  pools against the bridged dollar tokens, all read from the chain. Show what selling would really
+  pay, not just the pool price, and never count look-alike tokens in the total.
+
+## Item 32: Address book and "is this address safe?"
+
+**Community**
+- Kondor and other wallets keep saved addresses inside the wallet. There is no shared way to check an
+  address before sending to it.
+- On other chains, "address poisoning" (a look-alike address with the same first and last letters, sent
+  to you so it shows up in your history) is a common way to steal. Nothing on Koinos warns about it.
+
+**Plan**
+- A list of saved addresses with your own labels, kept only in this browser, with a file to save and
+  load it. Any address (or @name) can be checked: is it a plain wallet or a contract, a known app or
+  token, a copy of one, verified code, who may change its code, has it ever been used, and does it look
+  like one of your saved addresses without being it. Uses the wallet scanner, the token list and the
+  name lookup. The history and portfolio pages show your labels.

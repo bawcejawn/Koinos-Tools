@@ -190,6 +190,16 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "wallet-history",
+      "number": 33,
+      "name": "Wallet history in plain words",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "live",
+      "summary": "What happened to any wallet, newest first, in plain sentences: sent, received, swapped, allowed, failed. Links to the explorers for details, and saves a spreadsheet.",
+      "page": "wallet-history"
     }
   ]
 }

@@ -44,6 +44,7 @@ already has, and link to it or build on it rather than copy it.
 | 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token, read from the chain. [Page](https://bawcejawn.github.io/Koinos-Tools/token-holders/), [code](tools/token-holders/) | Network | tool | live |
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you (issue + email) when something happens on chain. [Page](https://bawcejawn.github.io/Koinos-Tools/event-recipes/), [code](tools/event-recipes/) | Developer | tool | live |
 | 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name (Koinos Nicknames contract). [Page](https://bawcejawn.github.io/Koinos-Tools/names/), [code](tools/names/) | Wallet | tool | live |
+| 20 | 33 | Wallet history in plain words: what happened to any wallet, newest first, in sentences (sent, received, swapped, allowed, failed), with links to explorers and a spreadsheet download. [Page](https://bawcejawn.github.io/Koinos-Tools/wallet-history/), [code](tools/wallet-history/) | Wallet | tool | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree. The website shows the tools in four groups (Wallet,
