@@ -86,6 +86,7 @@ npm run test:source-verification # source verification end to end, plus its page
 npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
 npm run test:token-list # token list chain reader end to end, plus its page in a browser (needs Docker)
 npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (read only)
+npm run test:swap-quote # swap quotes end to end: real swaps on a local chain, plus its page (needs Docker)
 npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (needs Docker)
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)

@@ -23,7 +23,7 @@ export const BUNDLES = [
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
-export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/upgrade-transparency/src'];
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/upgrade-transparency/src'];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });

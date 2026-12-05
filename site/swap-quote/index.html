@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Swap and quote standard · Koinos Tools</title>
+  <meta name="description" content="One shared way to quote and route swaps on Koinos across KoinDX, order books and other pools. Try it with made-up numbers or real mainnet prices.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Swap and quote standard</h1>
+    <p>Find the best price for a swap on Koinos, across every pool and order book at once.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Koinos has more than one place to swap tokens: KoinDX pools, the Trade Koinos order book, and new pools as
+      they launch. This is one shared way to ask all of them “how much would I get?” and to write the answer down,
+      so any wallet or app can find the best price and show you exactly what will happen before you swap.</p>
+
+    <h2>Why it matters</h2>
+    <ul>
+      <li><strong>Better prices.</strong> A big swap in one pool moves its price. Splitting it across pools, or going
+        through a second token, often gets you more. This works that out for you.</li>
+      <li><strong>No surprises.</strong> Every quote says the least you will get. If the price moves more than you
+        allowed before your swap lands, the swap is refused and nothing moves.</li>
+      <li><strong>Read straight from the chain.</strong> Prices come from the pools themselves, not from a website
+        that could be down or wrong. The math is checked against KoinDX's own math on chain.</li>
+    </ul>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Pick <strong>Demo</strong> to play with made-up pools, or <strong>Live</strong> to see real prices on
+        Koinos mainnet right now.</li>
+      <li>Pick the token you give, the token you want, and how much.</li>
+      <li>Press <strong>Get quote</strong>. You see the best way, step by step, and the quote in the shared format.</li>
+    </ol>
+    <p class="notice">This page only reads. It never asks for a key or a wallet, and it never swaps anything.
+      Live mode reads public data from a Koinos node (api.koinos.io).</p>
+
+    <h2>Try it</h2>
+    <div class="tablist" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" id="mode-demo" aria-selected="true" aria-controls="try">Demo (made-up numbers)</button>
+      <button type="button" role="tab" id="mode-live" aria-selected="false" aria-controls="try">Live (Koinos mainnet)</button>
+    </div>
+    <div class="form" id="try" role="tabpanel">
+      <p id="mode-note" class="hint"></p>
+      <label for="from">You give</label>
+      <select id="from"></select>
+      <label for="amount">Amount</label>
+      <input id="amount" type="text" inputmode="decimal" value="1000" autocomplete="off" spellcheck="false" maxlength="30">
+      <label for="to">You get</label>
+      <select id="to"></select>
+      <details>
+        <summary>More choices</summary>
+        <label for="slippage">Most the price may move before your swap lands</label>
+        <select id="slippage">
+          <option value="50">0.5%</option>
+          <option value="100" selected>1%</option>
+          <option value="200">2%</option>
+        </select>
+        <label><input id="books" type="checkbox"> Include order books (their quotes are estimates)</label>
+      </details>
+      <button id="go" type="button">Get quote</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="answer" hidden>
+      <h2>Best way</h2>
+      <p id="headline"></p>
+      <ul id="facts"></ul>
+      <div id="routes"></div>
+      <h3>Other ways, each on its own</h3>
+      <table>
+        <thead><tr><th>Way</th><th>You would get</th></tr></thead>
+        <tbody id="others"></tbody>
+      </table>
+      <details>
+        <summary>Show the quote in the shared format (what a wallet reads)</summary>
+        <p class="hint">Amounts are whole units, with no decimal point: 1 KOIN is 100000000.</p>
+        <div class="code"><button type="button" class="copy" data-copy="json">Copy</button><pre id="json"></pre></div>
+      </details>
+    </section>
+
+    <section id="market" hidden>
+      <h2>The pools and order books it looked at</h2>
+      <p id="market-note" class="hint"></p>
+      <table>
+        <thead><tr><th>Where</th><th>Pair</th><th>What it holds</th></tr></thead>
+        <tbody id="venues"></tbody>
+      </table>
+    </section>
+
+    <h2>For developers</h2>
+    <p>The standard is in <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/swap-quote">standards/swap-quote</a>.
+      The reference library (no dependencies, works in Node and the browser) is in
+      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/swap-quote">tools/swap-quote</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { MAINNET, rpc, loadVenues, bestRoute, buildQuote } from './tools/swap-quote/src/index.js';
+
+const call = rpc(MAINNET.nodes);
+const tokens = MAINNET.tokens.map((t) =&gt; t.address);
+const { venues, tokens: info } = await loadVenues(call, MAINNET, tokens);
+const KOIN = tokens[0], VUSDT = tokens[2];
+const best = bestRoute(venues, KOIN, VUSDT, 100n * 10n ** 8n); // 100 KOIN, in whole units
+console.log(buildQuote(best, { tokenIn: info[KOIN], tokenOut: info[VUSDT], network: 'mainnet', slippageBps: 50 }));</pre></div>
+  </main>
+  <footer>
+    <p>Free and open (MIT). <a href="https://github.com/bawcejawn/Koinos-Tools">Source on GitHub</a>.</p>
+  </footer>
+</body>
+</html>
