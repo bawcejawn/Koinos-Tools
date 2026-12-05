@@ -11,8 +11,9 @@
 //    priced. This keeps the token working with pools that trust the amount they asked for (A Few Pools,
 //    KoinDX-style routers). A seller must keep the tax amount in the wallet.
 //  - The tax goes to a tax wallet, or is burned (supply falls) when no tax wallet is set.
-//  - The owner can: lower taxes, list pools, list tax-free addresses, change the tax wallet, lock the code
-//    forever, hand over or give up ownership. The owner can NOT: mint, raise taxes, freeze or block anyone,
+//  - The owner can: lower taxes, list pools (contracts only), list tax-free addresses, change the tax wallet,
+//    lock the code forever, hand over or give up ownership (only once the code is locked; the old owner stops
+//    being tax-free). The owner can NOT: mint, raise taxes, freeze or block anyone,
 //    or move anyone's tokens.
 //  - Code lock: the token is uploaded with "authorizes upload" on, so the chain asks authorize() before any
 //    new code. Unlocked: the token address's own key may upload new code. Locked: nobody, ever.
@@ -344,6 +345,7 @@ export class LaunchToken {
     System.require(isAddress(args.owner), "owner must be an address");
     System.require(args.buy_tax_bps <= MAX_TAX_BPS && args.sell_tax_bps <= MAX_TAX_BPS, "a tax can be at most 10%");
     System.require(args.tax_to.length == 0 || isAddress(args.tax_to), "tax wallet must be an address, or empty to burn the tax");
+    System.require(!Arrays.equal(args.tax_to, this.contractId), "the tax wallet must be another wallet, not the token address");
     System.require(!Arrays.equal(args.owner, this.contractId), "the owner must be another wallet, not the token address");
 
     s.name = args.name;
@@ -415,6 +417,11 @@ export class LaunchToken {
     let count = isPools ? s.pool_count : s.exempt_count;
     if (args.enabled) {
       System.require(count < MAX_LIST, "the list is full (50 addresses): remove one first");
+      // A pool is a contract. This keeps the owner from taxing ordinary wallets by calling them pools.
+      if (isPools) {
+        const meta = System.getContractMetadata(args.address);
+        System.require(meta != null && meta!.hash.length > 0, "only a contract (a pool) can be marked as a pool, not a wallet");
+      }
       map.put(args.address, yes());
       count += 1;
     } else {
@@ -435,6 +442,7 @@ export class LaunchToken {
   set_tax_to(args: token.address_args): token.empty_object {
     const s = this.requireOwner();
     System.require(args.address.length == 0 || isAddress(args.address), "tax wallet must be an address, or empty to burn the tax");
+    System.require(!Arrays.equal(args.address, this.contractId), "the tax wallet must be another wallet, not the token address");
     s.tax_to = args.address;
     this.settings.put(s);
     this.settingsEvent(s);
@@ -454,6 +462,14 @@ export class LaunchToken {
     const s = this.requireOwner();
     System.require(args.address.length == 0 || isAddress(args.address), "new owner must be an address, or empty to give up ownership");
     System.require(!Arrays.equal(args.address, this.contractId), "the owner must be another wallet, not the token address");
+    // Without an owner nobody could lock the code any more, so the token would stay changeable forever.
+    System.require(args.address.length > 0 || s.code_locked, "lock the code before giving up ownership");
+    // The old owner stops being tax-free: that was for launching, not for keeping.
+    if (this.exempt.get(s.owner)!.value) {
+      this.exempt.remove(s.owner);
+      s.exempt_count -= 1;
+      this.flagEvent("launch_token.exempt_event", s.owner, false);
+    }
     s.owner = args.address;
     this.settings.put(s);
     this.settingsEvent(s);

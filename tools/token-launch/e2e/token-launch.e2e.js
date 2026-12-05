@@ -177,6 +177,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(send(owner, [[tokenFns(owner).set_taxes, { buy_tax_bps: 301, sell_tax_bps: 500 }]]), /only go down/);
     await assert.rejects(buildOwnerAction(TOKEN, 'set_taxes', { buyTax: '4', sellTax: '5' }, launched.info.settings), /only go down/);
     await assert.rejects(sendOwnerAction({ provider, nodeUrl: url, signer: stranger, token: TOKEN, action: 'set_pool', params: { address: TKN }, network: 'test' }), /Only the owner/);
+    // A wallet can't be marked as a pool (that would let the owner tax ordinary people's transfers).
+    await assert.rejects(send(owner, [[tokenFns(owner).set_pool, { address: stranger.getAddress(), enabled: true }]]), /only a contract/);
+    await assert.rejects(send(owner, [[tokenFns(owner).set_tax_to, { address: TOKEN }]]), /not the token address/);
   });
 
   // A real A Few Pools pool contract: the launch token against TKN.
@@ -224,6 +227,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(reserveOfToken(await poolState()), await balance(POOL), 'the pool\'s books match its balance');
   });
 
+  // Pinned on purpose: a pool approved for X spends X of the allowance; the tax comes from the wallet on top
+  // (pools approve the exact amount they sell). The page and the token's description say so.
   await t.test('a sell: the pool gets exactly the amount sold, the seller pays 5% on top', async () => {
     const had = await balance(BUYER);
     const taxBefore = await balance(taxWallet);
@@ -238,6 +243,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await balance(BUYER), had - amount - tax);
     assert.equal(await balance(taxWallet) - taxBefore, tax);
     assert.equal(reserveOfToken(await poolState()), await balance(POOL), 'the pool\'s books match its balance');
+    assert.equal((await tokenFns().allowance({ owner: BUYER, spender: POOL })).result?.value ?? '0', '0', 'the approval covered the amount sold, all spent');
   });
 
   await t.test('selling everything fails in plain words: the tax must be kept', async () => {
@@ -287,6 +293,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const info2 = await readLaunchToken(url, T2);
     assert.equal(info2.settings.code_locked, false);
     assert.equal(describeLaunchToken(info2).level, 'warning');
+    // Ownership can't be given up while the code is unlocked: nobody could lock it afterwards.
+    await assert.rejects(send(owner, [[new Contract({ id: T2, abi: LAUNCH_TOKEN_ABI, provider, signer: owner }).functions.transfer_ownership, { address: '' }]]), /lock the code before/);
+    await assert.rejects(buildOwnerAction(T2, 'transfer_ownership', { address: '' }, info2.settings), /Lock the code first/);
     const again = new Contract({ id: T2, abi: LAUNCH_TOKEN_ABI, provider, signer: key2, bytecode });
     const { operation } = await again.deploy({ onlyOperation: true, authorizesUploadContract: true });
     await chain.send([operation], [key2, chain.genesis]); // allowed: signed by the token key, code not locked
@@ -298,6 +307,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   await t.test('giving up ownership freezes the settings forever', async () => {
     const r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'transfer_ownership', params: { address: '' }, network: 'test' });
     assert.equal(r.info.settings.owner, '');
+    assert.deepEqual(r.info.exempt, [], 'the old owner is no longer tax-free');
+    assert.equal(r.info.settings.exempt_count, 0);
     await assert.rejects(send(owner, [[tokenFns(owner).set_taxes, { buy_tax_bps: 0, sell_tax_bps: 0 }]]), /no owner any more/);
     assert.match(describeLaunchToken(r.info).lines.join(' '), /Nobody owns it/);
   });
@@ -371,6 +382,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.selectOption('#action', 'set_taxes');
     await page.fill('#action-buy', '1');
     await page.fill('#action-sell', '1');
+    await page.click('#do-action');
+    assert.match(await page.textContent('#action-review'), /Set the buy tax to 1% and the sell tax to 1%/);
+    assert.equal(await page.textContent('#do-action'), 'Send');
     await page.click('#do-action');
     await page.waitForFunction(() => /Done/.test(document.querySelector('#action-status')?.textContent ?? ''), null, { timeout: 120_000 });
     assert.equal((await readLaunchToken(url, PAGE_TOKEN)).settings.sell_tax_bps, 100);

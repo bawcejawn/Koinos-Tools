@@ -7,7 +7,7 @@ import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null };
+const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -278,7 +278,16 @@ const HELP = {
   transfer_ownership: 'Paste the new owner, or leave it empty to give up ownership forever (nobody can change anything after that).',
 };
 
+// An owner action is reviewed first: the plain words show, then the same button sends.
+function unreviewAction() {
+  state.actionReviewed = null;
+  $('action-review').replaceChildren();
+  $('action-review').className = '';
+  $('do-action').textContent = 'Review';
+}
+
 function updateAction() {
+  unreviewAction();
   const action = $('action').value;
   $('row-taxes').hidden = action !== 'set_taxes';
   $('row-address').hidden = !['set_pool', 'set_tax_exempt', 'set_tax_to', 'transfer_ownership'].includes(action);
@@ -287,10 +296,10 @@ function updateAction() {
   $('action-confirm').checked = false;
   $('action-address-label').textContent = { set_pool: 'Pool address', set_tax_exempt: 'Address', set_tax_to: 'Tax wallet (empty = burn)', transfer_ownership: 'New owner (empty = nobody)' }[action] ?? 'Address';
   $('action-help').textContent = HELP[action] ?? '';
-  $('do-action').textContent = ACTIONS[action] ?? 'Send';
 }
 
 $('action').addEventListener('change', updateAction);
+for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token']) $(id).addEventListener('input', unreviewAction);
 
 $('do-action').addEventListener('click', async () => {
   if (!state.token || state.busy) return;
@@ -308,6 +317,16 @@ $('do-action').addEventListener('click', async () => {
     // Checked here first, so a mistake never opens Kondor.
     const { words } = await buildOwnerAction(address, action, params, info.settings);
     if (ONE_WAY.includes(action) && !$('action-confirm').checked) throw new Error('Tick "I understand this can never be undone" first.');
+    const key = JSON.stringify({ address, action, params });
+    if (state.actionReviewed !== key) {
+      state.actionReviewed = key;
+      const box = $('action-review');
+      box.className = `answer ${ONE_WAY.includes(action) ? 'unsure' : 'good'}`;
+      box.replaceChildren(el('p', {}, el('strong', { text: `${ACTIONS[action]}: ` }), words));
+      $('do-action').textContent = 'Send';
+      say('action-status', 'Read what will happen, then press Send. Kondor opens twice.', 'ok');
+      return;
+    }
     const owner = info.settings.owner;
     if (!window.kondor || !state.accounts.some((a) => a.address === owner)) {
       throw new Error(`Only the owner can do this. Press Connect Kondor above and share the owner account (${owner}).`);
@@ -333,6 +352,7 @@ $('do-action').addEventListener('click', async () => {
     });
     await readToken();
     say('action-status', `Done: ${words}`, 'ok');
+    unreviewAction();
   } catch (e) {
     say('action-status', describeError(e, step), 'bad');
   } finally {

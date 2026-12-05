@@ -45,7 +45,8 @@
       <li>Press <strong>Review</strong> and read the summary. Press <strong>Launch</strong>. Kondor opens twice: a free
         test run, then the real one. Check it says <em>Upload contract</em> with the fingerprint shown here.</li>
       <li>After the launch, add your token to a pool (A Few Pools or KoinDX) from your main wallet. Then, under
-        <strong>Manage a token</strong>, mark that pool so buys and sells pay your tax.</li>
+        <strong>Manage a token</strong>, pick <em>Mark a pool</em>, paste the pool's address, press
+        <strong>Review</strong>, then <strong>Send</strong>, so buys and sells pay your tax.</li>
     </ol>
     <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
       wallet, and you see it there before anything is sent. Try it first on the
@@ -74,8 +75,9 @@
       <input id="tax-to" type="text" placeholder="1... (empty = your owner wallet)" autocomplete="off" spellcheck="false" maxlength="40">
       <label><input id="burn-tax" type="checkbox"> Burn the tax instead (it is destroyed, so the supply shrinks)</label>
       <p class="hint" id="tax-example"></p>
-      <p class="hint">Only buys from and sells to the pools you mark are taxed. Sending between wallets is always free.
-        You can lower a tax later, but never raise it, so start with the most you want.</p>
+      <p class="hint">Only sends to and from the pools you mark pay the tax: buys, sells, and adding or taking out
+        liquidity (your own wallet is tax-free). Sending between wallets is always free. A seller pays the sell tax on
+        top of what is sold. You can lower a tax later, but never raise it, so start with the most you want.</p>
     </div>
 
     <h3>3. Safety</h3>
@@ -96,6 +98,8 @@
       <div id="custom-row" hidden>
         <label for="custom-url">Node address</label>
         <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses this if the node turns out to be mainnet. Use only a node you
+          trust, such as your own.</p>
       </div>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
@@ -152,9 +156,10 @@
         </select>
       </div>
       <p class="hint" id="action-help"></p>
+      <div id="action-review"></div>
       <label id="row-confirm" hidden><input id="action-confirm" type="checkbox"> I understand this can never be undone</label>
       <div class="row">
-        <button type="button" id="do-action">Send</button>
+        <button type="button" id="do-action">Review</button>
       </div>
     </div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
@@ -168,7 +173,9 @@
       <p>Rules in the code: fixed supply (<code>mint</code> always fails); <code>buy_tax_bps</code> and
         <code>sell_tax_bps</code> at most 1000 and only ever lowered; a buy is a transfer from a listed pool (the buyer
         receives less), a sell is a transfer to a listed pool (the seller pays the tax on top, so the pool receives
-        exactly what it priced); pool to pool is not taxed; the owner is tax-free at launch. The token is uploaded with
+        exactly what it priced; an allowance is spent for the amount only, the tax is taken on top); pool to pool is not
+        taxed; only contracts can be marked as pools; the owner is tax-free at launch and stops being so when handing over
+        ownership; ownership can only be given up once the code is locked. The token is uploaded with
         <code>authorizes_upload_contract</code> on, and its <code>authorize</code> refuses any new code once
         <code>code_locked</code> is set. <code>get_token_settings</code>, <code>get_pools</code> and
         <code>get_tax_exempt</code> show everything.</p>

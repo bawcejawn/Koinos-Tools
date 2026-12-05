@@ -86,6 +86,9 @@ test('readLaunchToken + describeLaunchToken: an honest locked token with taxes',
   assert.match(text, /Buy tax 3%.*Sell tax 5%/);
   assert.match(text, /goes to the wallet 19GY/);
   assert.match(text, /only go down/);
+  assert.match(text, /adding or taking out liquidity/);
+  assert.match(text, /on top of X/);
+  assert.match(text, /contracts only, not wallets/);
   assert.match(text, /Fixed supply: 1,000,000 LTEST/);
   assert.match(text, /locked forever/);
 });
@@ -96,10 +99,16 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.match(unlocked.lines.join(' '), /NOT locked/);
   const copy = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'ab'.repeat(32) }) }));
   assert.equal(copy.level, 'danger');
+  assert.equal(copy.title, 'Unknown code that claims to be a launch token');
+  assert.equal(copy.lines.length, 1, 'unknown code borrows none of the template\'s promises');
   assert.match(copy.lines[0], /not a build published by Koinos Tools/);
+  assert.doesNotMatch(copy.lines.join(' '), /locked forever|Fixed supply|can't make new tokens/);
   const none = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ buy: 0n, sell: 0n, owner: '' }) }) }));
   assert.equal(none.level, 'ok');
-  assert.match(none.lines.join(' '), /No buy or sell tax.*Nobody owns it/);
+  assert.match(none.lines.join(' '), /No buy or sell tax.*Nobody owns it any more and its code is locked/);
+  const noOwnerUnlocked = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '', locked: false }) }) }));
+  assert.doesNotMatch(noOwnerUnlocked.lines.join(' '), /can never change/);
+  assert.equal(noOwnerUnlocked.level, 'warning');
   const burn = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ taxTo: '' }) }) }));
   assert.match(burn.lines.join(' '), /burned/);
 });
@@ -117,6 +126,6 @@ test('rpc sends read calls only', async () => {
 
 test('estimateLaunchMana = measured usage x current prices, plus 20%', async () => {
   const e = await estimateLaunchMana('http://node', { fetchFn: fakeNode() });
-  assert.equal(e.mana, ((66_779n * 10n + 75_820n * 5n + 1_195_744n) * 12n) / 10n);
+  assert.equal(e.mana, ((67_702n * 10n + 76_743n * 5n + 1_198_512n) * 12n) / 10n);
   assert.match(e.koin, /^0\.0\d+$/);
 });

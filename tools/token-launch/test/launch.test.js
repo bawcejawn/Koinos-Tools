@@ -27,6 +27,7 @@ test('readLaunchForm: every bad field is named in plain words', () => {
     [{ supply: '184467440737.09551616' }, /more than a Koinos token can hold/],
     [{ owner: 'nope' }, /Owner/], [{ buyTax: '10.01' }, /at most 10%/], [{ sellTax: '-1' }, /number like/],
     [{ sellTax: '2.555' }, /at most 2 decimals/], [{ taxTo: '' }, /Tax wallet/], [{ token: OWNER }, /another wallet/],
+    [{ token: OTHER, taxTo: OTHER }, /tax wallet must be another wallet/],
   ];
   for (const [change, why] of cases) {
     const { problems } = readLaunchForm({ ...GOOD, ...change });
@@ -101,7 +102,9 @@ test('buildOwnerAction checks the rules before the wallet opens', async () => {
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, enabled: false }, settings)).words, /Unmark/);
   assert.match((await buildOwnerAction(TOKEN, 'set_tax_to', { address: '' }, settings)).words, /Burn/);
   await assert.rejects(buildOwnerAction(TOKEN, 'lock_code', {}, { ...settings, code_locked: true }), /already locked/);
-  assert.match((await buildOwnerAction(TOKEN, 'transfer_ownership', { address: '' }, settings)).words, /Give up ownership forever/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'transfer_ownership', { address: '' }, settings), /Lock the code first/);
+  assert.match((await buildOwnerAction(TOKEN, 'transfer_ownership', { address: '' }, { ...settings, code_locked: true })).words, /Give up ownership forever/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_tax_to', { address: TOKEN }, settings), /not the token address/);
   await assert.rejects(buildOwnerAction(TOKEN, 'mint', {}, settings), /Unknown action/);
   assert.deepEqual([...ONE_WAY], ['lock_code', 'transfer_ownership']);
 });

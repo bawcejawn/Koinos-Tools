@@ -67,6 +67,7 @@ export function readLaunchForm(form) {
   const taxTo = form.burnTax ? '' : String(form.taxTo ?? '').trim();
   if ((buy > 0 || sell > 0) && !form.burnTax && !ADDRESS.test(taxTo)) problems.push('Tax wallet: paste the wallet that receives the tax, or tick "burn the tax".');
   if (form.token && owner === form.token) problems.push('The owner must be another wallet, not the new token address.');
+  if (form.token && taxTo && taxTo === form.token) problems.push('The tax wallet must be another wallet, not the new token address.');
   const args = {
     name,
     symbol,
@@ -240,8 +241,9 @@ export async function launchToken({ provider, nodeUrl, signer, bytecode, form, n
   onStep('confirm');
   const info = await readLaunchToken(nodeUrl, token);
   const s = info.settings ?? {};
-  if (!info.isLaunchToken || s.name !== args.name || s.symbol !== args.symbol || s.owner !== args.owner
-    || s.buy_tax_bps !== args.buy_tax_bps || s.sell_tax_bps !== args.sell_tax_bps || String(s.initial_supply) !== args.supply) {
+  if (!info.isLaunchToken || !info.knownTemplate || !info.uploadNeedsContract || s.name !== args.name || s.symbol !== args.symbol
+    || s.decimals !== args.decimals || s.owner !== args.owner || s.buy_tax_bps !== args.buy_tax_bps || s.sell_tax_bps !== args.sell_tax_bps
+    || s.tax_to !== args.tax_to || s.code_locked !== args.lock_code || String(s.initial_supply) !== args.supply) {
     throw new Error(`Sent (transaction ${sent.transactionId}), but the token does not read back as expected yet. Open it below in a minute.`);
   }
   return { token, ...sent, info };
@@ -290,12 +292,13 @@ export async function buildOwnerAction(token, action, params, settings) {
       const enabled = params.enabled !== false;
       args = { address, enabled };
       words = action === 'set_pool'
-        ? `${enabled ? 'Mark' : 'Unmark'} ${address} as a pool: buys from it and sells to it ${enabled ? 'pay' : 'stop paying'} the tax.`
+        ? `${enabled ? 'Mark' : 'Unmark'} ${address} as a pool: sends to and from it (buys, sells, liquidity) ${enabled ? 'pay' : 'stop paying'} the tax. Only a contract can be a pool.`
         : `${enabled ? 'Add' : 'Remove'} ${address} ${enabled ? 'to' : 'from'} the tax-free list.`;
       break;
     }
     case 'set_tax_to': {
       if (address && !ADDRESS.test(address)) throw new Error('Paste a wallet address, or leave it empty to burn the tax.');
+      if (address === token) throw new Error('The tax wallet must be another wallet, not the token address.');
       args = { address };
       words = address ? `Send the tax to ${address} from now on.` : 'Burn the tax from now on (it is destroyed and the supply shrinks).';
       break;
@@ -308,8 +311,11 @@ export async function buildOwnerAction(token, action, params, settings) {
     case 'transfer_ownership': {
       if (address && !ADDRESS.test(address)) throw new Error('Paste the new owner\'s address, or leave it empty to give up ownership.');
       if (address === token) throw new Error('The owner must be another wallet, not the token address.');
+      if (!address && settings && !settings.code_locked) throw new Error('Lock the code first: without an owner, nobody could ever lock it.');
       args = { address };
-      words = address ? `Make ${address} the owner. You will no longer be able to change anything.` : 'Give up ownership forever. Nobody will ever be able to change the taxes or lists again.';
+      words = address
+        ? `Make ${address} the owner. You will no longer be able to change anything, and your wallet stops being tax-free.`
+        : 'Give up ownership forever. Nobody will ever be able to change the taxes or lists again, and your wallet stops being tax-free.';
       break;
     }
     default:

@@ -24,7 +24,7 @@
       "checked": "2026-12-05"
     },
     {
-      "codeSha256": "21218ca9516c7e7d9c809280ea0cfa64d0658ec3df8a1d3e7978d8691535319d",
+      "codeSha256": "b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23",
       "name": "Koinos Tools launch token template",
       "note": "Tokens made on the Koinos Tools launch page (open, MIT, rebuilt by our CI). Fixed supply. Optional buy and sell tax of at most 10% that can only go down; get_token_settings shows the taxes, the owner and the code lock. No freeze or blacklist.",
       "sources": [

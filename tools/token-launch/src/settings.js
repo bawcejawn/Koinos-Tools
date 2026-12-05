@@ -13,7 +13,7 @@ export const MAX_LIST = 50;
 // The SHA-256 of every launch template build this repo has published, and its template name. A test
 // checks the newest one equals contract/wasm.sha256, so the page can't offer code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  '21218ca9516c7e7d9c809280ea0cfa64d0658ec3df8a1d3e7978d8691535319d': TEMPLATE,
+  'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -101,7 +101,7 @@ export async function rpc(url, method, params, { fetchFn = globalThis.fetch, tim
 
 // What a launch uses, measured on the local test chain by the end-to-end test (which fails if a new
 // build drifts more than 10% from these). Disk and network depend on the code size, not on the chain.
-export const LAUNCH_USAGE = Object.freeze({ disk: 66_779n, network: 75_820n, compute: 1_195_744n });
+export const LAUNCH_USAGE = Object.freeze({ disk: 67_702n, network: 76_743n, compute: 1_198_512n });
 
 /**
  * The Mana a launch needs on the node at `url` right now: the measured usage times the chain's current
@@ -201,8 +201,12 @@ export function describeLaunchToken(info) {
     if (order.indexOf(to) > order.indexOf(level)) level = to;
   };
   if (!info.knownTemplate) {
-    raise('danger');
-    lines.push(`It says it is a launch template token, but its code (${String(info.codeSha256).slice(0, 12)}…) is not a build published by Koinos Tools. Treat it as unknown code.`);
+    // Its settings come from code nobody has checked: none of the template's promises can be repeated.
+    return {
+      level: 'danger',
+      title: 'Unknown code that claims to be a launch token',
+      lines: [`It says it is a Koinos Tools launch token, but its code (${String(info.codeSha256).slice(0, 12)}…) is not a build published by Koinos Tools. Treat it as unknown code: its taxes and rules can be anything.`],
+    };
   }
   if (info.notSetUp) {
     raise('warning');
@@ -215,13 +219,16 @@ export function describeLaunchToken(info) {
     raise('info');
     lines.push(`Buy tax ${bpsToPercent(s.buy_tax_bps)}: a buyer gets that much less from the pool. Sell tax ${bpsToPercent(s.sell_tax_bps)}: a seller pays that much extra on top of what is sold.`);
     lines.push(s.tax_to ? `The tax goes to the wallet ${s.tax_to}.` : 'The tax is burned (destroyed), so the supply shrinks.');
-    lines.push(`The taxes can only go down, never up (the code allows at most ${bpsToPercent(s.max_tax_bps || MAX_TAX_BPS)}). Only buys and sells with the ${s.pool_count} listed pool${s.pool_count === 1 ? '' : 's'} are taxed; sending between wallets is free.`);
+    lines.push(`The taxes can only go down, never up (the code allows at most ${bpsToPercent(s.max_tax_bps || MAX_TAX_BPS)}). Only sends to and from the ${s.pool_count} marked pool${s.pool_count === 1 ? '' : 's'} pay it: buys, sells, and adding or taking out liquidity. Sending between wallets is free.`);
+    lines.push(`${s.exempt_count} tax-free address${s.exempt_count === 1 ? '' : 'es'} never pay${s.exempt_count === 1 ? 's' : ''} it (see the list). When you approve a pool to sell X, the sell tax is taken from your wallet on top of X.`);
   }
   lines.push(`Fixed supply: ${formatAmount(s.initial_supply, s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
   if (s.owner) {
-    lines.push(`Owner ${s.owner} can lower the taxes, list pools and tax-free addresses (${s.exempt_count} now), and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
+    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (contracts only, not wallets), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
+  } else if (s.code_locked && info.uploadNeedsContract) {
+    lines.push('Nobody owns it any more and its code is locked: its taxes and lists can never change.');
   } else {
-    lines.push('Nobody owns it any more: its taxes and lists can never change.');
+    lines.push('Nobody owns it any more, so its settings can\'t be changed through the token, but see the code warning below.');
   }
   if (s.code_locked && info.uploadNeedsContract) {
     lines.push('The code is locked forever: nobody, not even its creator, can replace it.');
