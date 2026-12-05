@@ -1,14 +1,14 @@
 name: Contract upgrades mainnet check
 
-# Reads every contract on site/upgrades/watchlist.json from Koinos mainnet and checks that its code
+# Reads every contract on site/upgrade-transparency/watchlist.json from Koinos mainnet and checks that its code
 # fingerprint and permission flags are still the ones recorded, and where each upgrade notice in
-# site/upgrades/notices.json stands. READ ONLY: no key, nothing is signed or sent. A failed scheduled
+# site/upgrade-transparency/notices.json stands. READ ONLY: no key, nothing is signed or sent. A failed scheduled
 # run means a watched contract changed (or no node answered): GitHub emails the repo owner.
 
 on:
   pull_request:
     paths:
-      - 'site/upgrades/**'
+      - 'site/upgrade-transparency/**'
       - 'tools/upgrade-transparency/**'
       - '.github/workflows/upgrades.yml'
   schedule:

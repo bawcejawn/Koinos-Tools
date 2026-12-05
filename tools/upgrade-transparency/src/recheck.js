@@ -15,8 +15,8 @@ import {
   validateNotices, validateWatchlist,
 } from './upgrades.js';
 
-export const DEFAULT_LIST = fileURLToPath(new URL('../../../site/upgrades/watchlist.json', import.meta.url));
-export const DEFAULT_NOTICES = fileURLToPath(new URL('../../../site/upgrades/notices.json', import.meta.url));
+export const DEFAULT_LIST = fileURLToPath(new URL('../../../site/upgrade-transparency/watchlist.json', import.meta.url));
+export const DEFAULT_NOTICES = fileURLToPath(new URL('../../../site/upgrade-transparency/notices.json', import.meta.url));
 export const DEFAULT_NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 
 async function pickNode(nodes, chainId, options, log) {
@@ -60,11 +60,15 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
 
   await mapLimit(list.contracts, 4, async (c) => {
     const label = `${c.name} ${c.address}`;
-    try {
-      if (c.systemName) {
+    if (c.systemName) {
+      try {
         const points = await withRetry(() => readSystemAddress(url, c.systemName, options));
         if (points !== c.address) problems.push(`${label}: the system name "${c.systemName}" now points to ${points ?? 'nothing'}`);
+      } catch (e) {
+        problems.push(`${label}: could not read where the system name "${c.systemName}" points (${e.message})`);
       }
+    }
+    try {
       const state = await withRetry(() => readContractState(url, c.address, options));
       states.set(c.address, state);
       if (!state.exists) {
@@ -83,7 +87,7 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
       if (changes.length) updates.push({ address: c.address, known: fresh });
       log(`  ${changes.length ? 'CHANGED ' : 'ok      '} ${label} code ${shortSha(state.codeSha256)}`);
     } catch (e) {
-      problems.push(`${label}: could not read it (${e.message})`);
+      problems.push(`${label}: could not read its code and permissions (${e.message})`);
     }
   });
 
@@ -138,7 +142,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     for (const n of result.notes) console.log(`note: ${n}`);
     for (const p of result.problems) console.error(`PROBLEM: ${p}`);
     if (result.updates.length) {
-      console.log('\nAfter checking why, record these in site/upgrades/watchlist.json ("known"):');
+      console.log('\nAfter checking why, record these in site/upgrade-transparency/watchlist.json ("known"):');
       console.log(JSON.stringify(result.updates, null, 2));
     }
     console.log(result.ok ? 'Every watched contract is as recorded.' : `${result.problems.length} problem(s) found.`);
