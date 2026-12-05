@@ -394,6 +394,7 @@ $('plan').addEventListener('click', async () => {
     if (result.errors.length) say(`${n(result.errors.length)} line(s) have a problem: fix them, then check the list again.`, 'bad');
     else if (rows.length === 0) say('Nobody to send to.', 'bad');
     else if (state.plan.total > balance) say('Your wallet does not hold enough of the token for this list.', 'bad');
+    else if (!canSave()) say('This browser does not let the page save its progress (a private window?). Open the page in a normal window before sending.', 'bad');
     else if (saved?.progress?.some((x) => x)) say('This airdrop was started before. Click "Check what was sent", then continue.', 'warn');
     else say('The list is ready. Read the summary, then go to step 4.', 'ok');
     if (result.errors.length || rows.length === 0 || state.plan.total > balance) {
@@ -441,12 +442,32 @@ function loadSaved(id) {
   }
 }
 
+// Saves progress in this browser and reads it back. Throws when it cannot: the sender then refuses
+// to send, because a page that forgets which transaction numbers it used could pay people twice.
 function save() {
   const p = state.plan;
   if (!p) return;
+  const text = JSON.stringify({ batchSize: p.batchSize, rcPerTransfer: p.saved.rcPerTransfer?.toString() ?? null, progress: p.saved.progress });
   try {
-    localStorage.setItem(SAVE_KEY(p.id), JSON.stringify({ batchSize: p.batchSize, rcPerTransfer: p.saved.rcPerTransfer?.toString() ?? null, progress: p.saved.progress }));
-  } catch { /* private window: progress is only kept while the page is open */ }
+    localStorage.setItem(SAVE_KEY(p.id), text);
+  } catch { /* checked below */ }
+  let back = null;
+  try {
+    back = localStorage.getItem(SAVE_KEY(p.id));
+  } catch { /* checked below */ }
+  if (back !== text) throw new Error('this browser does not let the page save its progress (a private window, or storage is full or blocked). Use a normal window.');
+}
+
+function canSave() {
+  try {
+    const k = 'koinos-tools-airdrop-test';
+    localStorage.setItem(k, '1');
+    const ok = localStorage.getItem(k) === '1';
+    localStorage.removeItem(k);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 const STATUS_WORDS = {
@@ -486,8 +507,32 @@ $('stop').addEventListener('click', () => {
 });
 
 $('start').addEventListener('click', async () => {
+  if (!state.plan || state.busy) return;
+  if (!canSave()) {
+    say('This browser does not let the page save its progress (a private window, or storage is blocked). Open the page in a normal window: without saving, a reload could send the airdrop twice.', 'bad');
+    return;
+  }
+  // One run per airdrop at a time, across all tabs of this browser.
+  if (navigator.locks?.request) {
+    await navigator.locks.request(`koinos-tools-airdrop:${state.plan.id}`, { ifAvailable: true }, async (lock) => {
+      if (!lock) say('This airdrop is already being sent in another tab. Use that tab.', 'bad');
+      else await runAirdrop();
+    });
+  } else {
+    await runAirdrop();
+  }
+});
+
+async function runAirdrop() {
   const p = state.plan;
   if (!p || state.busy) return;
+  // What another tab (or an earlier visit) saved wins over what this tab remembers.
+  const stored = loadSaved(p.id);
+  if (stored) {
+    p.batchSize = stored.batchSize;
+    p.batches = toBatches(p.rows, p.batchSize);
+    p.saved = { rcPerTransfer: stored.rcPerTransfer, progress: stored.progress };
+  }
   setBusy(true);
   const controller = new AbortController();
   state.stop = controller;
@@ -571,7 +616,7 @@ $('start').addEventListener('click', async () => {
     const after = await senderBalance({ url: node.url, token, sender: state.sender });
     const short = p.saved.progress.reduce((s, x) => s + (x?.short?.length ?? 0), 0);
     const spent = balance - after;
-    let text = `Done: ${n(p.rows.length)} recipients, ${n(p.batches.length)} transactions. Your wallet now holds ${formatAmount(after, dec())} ${sym()}.`;
+    let text = `Done: ${n(p.rows.length)} recipients, ${n(p.batches.length)} transactions. Your wallet now holds ${formatAmount(after, dec())} ${sym()}. The blocks become final in about 3 minutes; "Check what was sent" confirms it.`;
     if (short) text += ` ${n(short)} recipients got less than sent: this token takes a tax on transfers.`;
     if (spent < totalOf(left)) text += ' Your balance went down by less than was sent: check the report and the recipients.';
     say(text, short ? 'warn' : 'ok');
@@ -582,7 +627,7 @@ $('start').addEventListener('click', async () => {
     renderSend();
     setBusy(false);
   }
-});
+}
 
 $('recheck').addEventListener('click', async () => {
   const p = state.plan;

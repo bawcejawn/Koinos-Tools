@@ -346,9 +346,56 @@ test('a batch that fails in its block (the node said it was fine) goes again onl
   const progress = toBatches(rows, 2).map(() => null);
   await assert.rejects(sendAirdrop(base(node, { progress })), /Batch 2 failed in its block/);
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'sent', 'confirmed']);
-  assert.equal(progress[0].blockChecked, true);
   await sendAirdrop(base(node, { progress }));
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
   assert.equal(node.sent.length, 4);
   assert.equal(node.sent.at(-1).operations.length, 2);
+});
+
+test('if progress cannot be saved, the batch is not sent', async () => {
+  const node = new FakeNode();
+  const progress = toBatches(rows, 2).map(() => null);
+  let saves = 0;
+  const onProgress = () => {
+    saves += 1;
+    if (saves >= 3) throw new Error('storage is full');
+  };
+  await assert.rejects(sendAirdrop(base(node, { progress, onProgress })), (e) => e.kind === 'not_saved');
+  // Batch 1 was saved and sent; batch 2's number could not be saved, so it never went out.
+  assert.equal(node.sent.length, 1);
+  assert.equal(progress[1], null);
+});
+
+test('a block with no receipt is not "Done"; settled once a receipt is there', async () => {
+  const node = new FakeNode();
+  const realCall = node.call.bind(node);
+  let noReceipts = true;
+  node.call = async (method, params) => {
+    const r = await realCall(method, params);
+    if (noReceipts && method === 'block_store.get_blocks_by_height') for (const item of r.block_items) item.receipt = {};
+    return r;
+  };
+  const batches = toBatches(rows, 5);
+  const progress = batches.map(() => null);
+  await assert.rejects(sendAirdrop(base(node, { batches, progress, waitMs: 3 })), /not in a block yet/);
+  assert.equal(progress[0].status, 'sent');
+  noReceipts = false;
+  const r = await resolveUnknown({ provider: node, sender: SENDER, progress });
+  assert.equal(r.waiting, false);
+  assert.equal(progress[0].status, 'confirmed');
+  assert.equal(progress[0].final, true);
+});
+
+test('batches that keep their number go first, lowest number first', async () => {
+  const node = new FakeNode({ unknownAt: 0 });
+  const progress = toBatches(rows, 2).map(() => null);
+  await assert.rejects(sendAirdrop(base(node, { progress })), /not confirmed/);
+  // Batch 1 kept number 1. Pretend batch 2 is a final failure that may take a new number: it must
+  // not take number 1 before batch 1 does.
+  progress[1] = { status: 'failed', nonce: '9', transactionIds: ['0xgone'] };
+  node.unknownAt = -1;
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
+  assert.deepEqual(node.sent.map(nonceOf), [1n, 2n, 3n]);
+  assert.equal(progress[0].nonce, '1');
 });

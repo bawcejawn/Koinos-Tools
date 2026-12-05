@@ -112,7 +112,7 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     });
     t.diagnostic(`waiting in the mempool at once: ${pendingAtOnce}`);
     assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed', 'confirmed']);
-    assert.ok(progress.every((p) => p.eventsChecked && p.short.length === 0 && p.blockChecked));
+    assert.ok(progress.every((p) => p.eventsChecked && p.short.length === 0));
     assert.equal(pendingAtOnce, 4, 'all four were waiting in the mempool at once');
     // All four were accepted before any block: the nonces count up from the pending nonce.
     assert.deepEqual(progress.map((p) => BigInt(p.nonce) - BigInt(progress[0].nonce)), [0n, 1n, 2n, 3n]);
@@ -136,7 +136,7 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const r = await resolveUnknown({ provider, sender: A, progress });
     assert.equal(r.check, 0);
     assert.equal(progress[0].status, 'confirmed', 'found in its block by its own transaction id');
-    assert.equal(progress[0].blockChecked, true);
+    assert.equal(typeof progress[0].final, 'boolean');
     // Continuing settles it the same way first, and sends nothing again.
     progress[0] = { ...progress[0], status: 'unknown' };
     const before = await balanceOf(A);

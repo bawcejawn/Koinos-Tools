@@ -234,20 +234,9 @@ async function headInfo(provider) {
   return { topology: info?.head_topology, height: Number(info?.head_topology?.height ?? 0), irreversible: Number(info?.last_irreversible_block ?? 0) };
 }
 
-// Where a transaction is: first the node's transaction store (public nodes keep one), then the
-// blocks since the batch was sent. Returns findInBlocks' answer or null.
+// Where a batch's transaction is, on the head's own chain only (a block from an abandoned fork
+// never counts), looking from the height where the batch was sent. Returns findInBlocks' answer or null.
 async function locate(provider, entry, head) {
-  for (const id of entry.transactionIds ?? []) {
-    try {
-      const r = await provider.call('transaction_store.get_transactions_by_id', { transaction_ids: [id] });
-      const blockId = r?.transactions?.[0]?.containing_blocks?.[0];
-      if (!blockId) continue;
-      const b = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
-      const item = b?.block_items?.[0];
-      const receipt = (item?.receipt?.transaction_receipts ?? []).find((x) => x?.id === id);
-      return { id, blockId, blockNumber: Number(item?.block_height ?? 0), reverted: receipt ? Boolean(receipt.reverted) : null };
-    } catch { /* no transaction store: look in the blocks */ }
-  }
   return findInBlocks(provider, entry.transactionIds ?? [], entry.fromHeight ?? 1, head.topology);
 }
 
@@ -277,7 +266,10 @@ export async function resolveUnknown({ provider, sender, progress }) {
   const head = await headInfo(provider);
   let waiting = false;
   for (const [i, p] of progress.entries()) {
-    if (!p || (p.status !== 'unknown' && p.status !== 'sent')) continue;
+    if (!p) continue;
+    const unsettled = p.status === 'unknown' || p.status === 'sent';
+    const notFinal = p.status === 'confirmed' && p.final !== true;
+    if (!unsettled && !notFinal) continue;
     const n = BigInt(p.nonce);
     if (nonces.chain < n) {
       if (nonces.pending !== null && nonces.pending >= n) waiting = true;
@@ -293,8 +285,10 @@ export async function resolveUnknown({ provider, sender, progress }) {
         progress[i] = { ...p, blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` };
         waiting = true;
       }
+    } else if (found.reverted === null) {
+      waiting = true; // no receipt from this node: not settled
     } else {
-      progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, blockChecked: found.reverted === false, error: undefined };
+      progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, final: found.blockNumber <= head.irreversible, error: undefined };
     }
   }
   return { progress, waiting, check: progress.filter((p) => p?.status === 'check').length };
@@ -323,7 +317,7 @@ export function manaNeeded(rcPerTransfer, batches) {
  *   manaWaitMs: how long to wait for held Mana to free up before giving up (default 6 minutes).
  *   signal: an AbortSignal; stops before the next batch.
  * Entry: { status (see STATUSES), nonce, transactionIds, transactionId, fromHeight, rcLimit,
- *          blockNumber?, blockChecked?, short?: [{ address, planned, got }], eventsChecked?, error? }.
+ *          blockNumber?, final?, short?: [{ address, planned, got }], eventsChecked?, error? }.
  * Batches left 'sent' or 'unknown' are settled first (resolveUnknown); 'retry' batches go again with
  * their own number; 'failed' ones (final) get a new number; 'check' stops everything.
  * Returns the progress. Throws on the first problem (after recording it in progress).
@@ -357,9 +351,13 @@ export async function sendAirdrop({
   const sentNow = [];
   let lastSent = null;
   let stoppedBy = null;
-  for (const [i, batch] of batches.entries()) {
+  // Batches that keep their own number go first, lowest number first; then the rest in order.
+  const retries = batches.map((_, i) => i).filter((i) => progress[i]?.status === 'retry')
+    .sort((x, y) => (BigInt(progress[x].nonce) < BigInt(progress[y].nonce) ? -1 : 1));
+  const others = batches.map((_, i) => i).filter((i) => !progress[i] || progress[i].status === 'failed');
+  for (const i of [...retries, ...others]) {
+    const batch = batches[i];
     const before = progress[i];
-    if (before && before.status !== 'retry' && before.status !== 'failed') continue;
     if (signal?.aborted) {
       stoppedBy = new AirdropError('stopped', 'Stopped. Batches already sent stay sent; continue any time.');
       break;
@@ -427,7 +425,14 @@ export async function sendAirdrop({
     const head = await headInfo(provider);
     const fromHeight = before?.status === 'retry' ? Math.min(before.fromHeight ?? head.height, head.height) : head.height;
     progress[i] = { status: 'unknown', nonce: nonce.toString(), transactionIds: ids, transactionId: id, rcLimit: rcLimit.toString(), fromHeight };
-    save();
+    // The caller must be able to keep this (onProgress may throw, for example when the browser
+    // cannot save): otherwise a reload would forget the number and send the batch again.
+    try {
+      await onProgress(progress);
+    } catch (error) {
+      progress[i] = before ?? null;
+      throw new AirdropError('not_saved', `Could not save the airdrop's progress, so batch ${i + 1} was not sent: ${String(error?.message ?? error)}`, { cause: error });
+    }
 
     onStep({ step: 'send', batch: i });
     let receipt;
@@ -481,9 +486,10 @@ export async function sendAirdrop({
         found = await findInBlocks(provider, progress[i].transactionIds, progress[i].fromHeight);
       } catch { found = null; }
       if (found) {
-        progress[i] = found.reverted === true
+        if (found.reverted === null) break; // no receipt from this node: stays 'sent', settled later
+        progress[i] = found.reverted
           ? { ...progress[i], blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` }
-          : { ...progress[i], status: 'confirmed', blockNumber: found.blockNumber, blockChecked: found.reverted === false };
+          : { ...progress[i], status: 'confirmed', blockNumber: found.blockNumber, final: false };
         break;
       }
       if (waited >= waitMs) break;
