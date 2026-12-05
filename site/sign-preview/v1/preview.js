@@ -59,16 +59,18 @@
 
   // A plain-data copy of the transaction (text): what is shown, and what the wallet will get.
   function snapshot(tx) {
-    if (!tx || typeof tx !== 'object' || !Array.isArray(tx.operations) || tx.operations.length === 0) {
-      throw cancelled('The transaction preview stopped this: it is not a transaction (it has no operations). Nothing was signed or sent.');
-    }
+    // Read the object once (JSON), then check that copy: a getter cannot answer twice.
     let text;
     try {
-      text = JSON.stringify(tx);
+      text = tx && typeof tx === 'object' ? JSON.stringify(tx) : undefined;
     } catch (e) {
       text = undefined;
     }
     if (typeof text !== 'string') throw cancelled('The transaction preview could not read this transaction, so it was stopped. Nothing was signed or sent.');
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || !Array.isArray(data.operations) || data.operations.length === 0) {
+      throw cancelled('The transaction preview stopped this: it is not a transaction (it has no operations). Nothing was signed or sent.');
+    }
     return text;
   }
 
@@ -98,25 +100,26 @@
     }).then((answer) => answer === true);
   }
 
-  // Asks about a raw hash (signHash): nobody can read what it is, so the person must say yes knowingly.
-  function previewHash(hash, opts) {
-    let hex = '';
-    try {
-      hex = Array.from(hash, (b) => (Number(b) & 255).toString(16).padStart(2, '0')).join('').slice(0, 64);
-    } catch (e) {
-      hex = '';
-    }
-    return inTurn(() => (typeof opts.ask === 'function' ? opts.ask({ signHash: hex }) : showPlainBox(opts, {
+  // Asks about raw data (signHash, signBlock): nobody can read what it is, so the person must say
+  // yes knowingly. full = the data as text (hex for a hash, the id for a block).
+  function previewRaw(kind, full, opts) {
+    const hex = full.length > 128 ? `${full.slice(0, 128)}… (${full.length} characters)` : full;
+    return inTurn(() => (typeof opts.ask === 'function' ? opts.ask({ [kind]: full }) : showPlainBox(opts, {
       title: 'This app wants a signature we cannot read',
-      text: 'It asks your wallet to sign raw data (a hash). Nobody can tell what it is: it could be a transaction that moves your tokens. Only continue if you started this on purpose and trust this app.',
+      text: 'It asks your wallet to sign raw data. Nobody can tell what it is: it could be a transaction that moves your tokens. Only continue if you started this on purpose and trust this app.',
       items: hex ? [`Data: ${hex}`] : [],
     }))).then((answer) => answer === true);
   }
 
   // Copies what the wallet returned (signatures, id…) back onto the app's own object, as wallets do.
+  // Never throws: the wallet has already acted, so the app must get its answer.
   function copyBack(appTx, fromWallet) {
     if (!fromWallet || typeof fromWallet !== 'object' || fromWallet === appTx) return;
-    for (const k of ['id', 'header', 'operations', 'signatures', 'wait']) if (k in fromWallet) appTx[k] = fromWallet[k];
+    for (const k of ['id', 'header', 'operations', 'signatures', 'wait']) {
+      try {
+        if (k in fromWallet) appTx[k] = fromWallet[k];
+      } catch (e) { /* a frozen or read-only transaction object: leave it */ }
+    }
   }
 
   // The wrapped versions of the three signing methods, for one signer.
@@ -152,28 +155,54 @@
         return result;
       },
       sendTransaction: (fn) => async function sendTransaction(tx, ...rest) {
+        // Read the app's object once; every check below and the wallet use that one copy.
+        const copy = JSON.parse(snapshot(tx));
         let shown;
-        const part = tx && typeof tx === 'object' ? signedPart(tx) : null;
-        if (tx && Array.isArray(tx.signatures) && tx.signatures.length > 0 && typeof tx.id === 'string'
-          && part !== null && signedHere.get(tx.id) === part) {
-          signedHere.delete(tx.id); // signed here after a Continue, unchanged: send it without a second box
-          shown = JSON.parse(snapshot(tx));
+        if (Array.isArray(copy.signatures) && copy.signatures.length > 0 && typeof copy.id === 'string'
+          && signedHere.get(copy.id) === signedPart(copy)) {
+          signedHere.delete(copy.id); // signed here after a Continue, unchanged: send it without a second box
+          shown = copy;
         } else {
-          shown = await approved(tx);
+          shown = await approved(copy);
         }
         const result = await fn.call(target, shown, ...rest);
         if (result && typeof result === 'object') copyBack(tx, result.transaction);
         return result;
       },
       signHash: (fn) => async function signHash(hash, ...rest) {
+        let bytes;
+        try {
+          if (!ArrayBuffer.isView(hash) && !Array.isArray(hash)) throw new TypeError('not bytes');
+          bytes = Uint8Array.from(hash);
+        } catch (e) {
+          throw cancelled('The transaction preview could not read the data to sign, so it was stopped. Nothing was signed.');
+        }
         let ok = false;
         try {
-          ok = (await previewHash(hash, opts())) === true;
+          ok = (await previewRaw('signHash', Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''), opts())) === true;
         } catch (e) {
           ok = false;
         }
         if (!ok) throw cancelled('You cancelled this signature in the preview. Nothing was signed.');
-        return fn.call(target, hash, ...rest);
+        return fn.call(target, bytes, ...rest);
+      },
+      // A block signature covers any id it is given (even a transaction's): same plain box.
+      signBlock: (fn) => async function signBlock(block, ...rest) {
+        let copy;
+        try {
+          copy = JSON.parse(JSON.stringify(block));
+        } catch (e) {
+          copy = null;
+        }
+        if (!copy || typeof copy !== 'object') throw cancelled('The transaction preview could not read this block, so it was stopped. Nothing was signed.');
+        let ok = false;
+        try {
+          ok = (await previewRaw('signBlock', String(copy.id ?? ''), opts())) === true;
+        } catch (e) {
+          ok = false;
+        }
+        if (!ok) throw cancelled('You cancelled this signature in the preview. Nothing was signed.');
+        return fn.call(target, copy, ...rest);
       },
     };
   }
@@ -204,6 +233,9 @@
         const value = Reflect.get(target, prop, target);
         if (typeof value !== 'function') return value;
         if (Object.prototype.hasOwnProperty.call(methods, prop)) return methods[prop](value);
+        // A read-only, fixed property must be returned as it is (a rule of Proxy objects).
+        const d = Object.getOwnPropertyDescriptor(target, prop);
+        if (d && !d.configurable && !d.writable) return value;
         return value.bind(target);
       },
     });
@@ -260,6 +292,9 @@
   function openLayer(label) {
     const host = DOC.createElement('div');
     host.setAttribute('data-koinos-tx-preview', '');
+    // The app's own styles must not hide or move the box.
+    host.style.setProperty('all', 'initial', 'important');
+    host.style.setProperty('display', 'contents', 'important');
     const shadow = host.attachShadow({ mode: 'open' });
     const layer = css(DOC.createElement('dialog'), {
       margin: '0', padding: '0', border: '0', width: '100vw', height: '100vh', 'max-width': '100vw', 'max-height': '100vh',

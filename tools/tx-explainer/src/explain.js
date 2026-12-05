@@ -473,10 +473,12 @@ export async function explainTransaction(input, ctx) {
   const operations = [];
   for (const [i, op] of tx.operations.entries()) {
     let out;
+    const kinds = ['call_contract', 'upload_contract', 'set_system_call', 'set_system_contract'].filter((k) => op[k] !== undefined && op[k] !== null);
     if (op.call_contract) out = await explainCall(ctx, op, payer);
     else if (op.upload_contract) out = await explainUpload(ctx, op, payer);
     else if (op.set_system_call || op.set_system_contract) out = explainSystem(op);
     else out = { kind: 'unknown', text: 'An operation of a kind we do not know.', warnings: [{ level: 'warning', text: 'Unknown operation: do not sign unless you know what it is.' }] };
+    if (kinds.length > 1) out.warnings.push({ level: 'danger', text: `This one operation holds more than one action (${kinds.join(', ')}). Only one would really happen, and it may not be the one described. Do not sign.` });
     operations.push(out);
     for (const w of out.warnings) findings.push({ ...w, where: `operation ${i + 1}` });
   }
@@ -504,35 +506,42 @@ export async function explainTransaction(input, ctx) {
  * protocol types. Returns warnings (empty when everything matches or there is nothing to check yet).
  */
 export async function checkIntegrity(tx) {
-  const h = isObject(tx.header) ? tx.header : {};
+  // Work on a plain copy, so getters or toJSON cannot answer differently later.
+  let copy;
+  try {
+    copy = JSON.parse(JSON.stringify({ id: tx.id, header: tx.header, operations: tx.operations }));
+  } catch {
+    return [{ level: 'danger', text: 'This transaction could not be read as plain data. Do not sign.' }];
+  }
+  const h = isObject(copy.header) ? copy.header : {};
+  const hasId = copy.id !== undefined;
+  const hasRoot = h.operation_merkle_root !== undefined;
+  if (!hasId && !hasRoot) return []; // not prepared yet: the wallet will make the id itself
   const out = [];
   const mismatch = 'The operations shown here are not the ones this transaction would sign';
-  if (h.operation_merkle_root !== undefined) {
-    const ready = ['chain_id', 'rc_limit', 'nonce', 'payer'].every((k) => typeof h[k] === 'string' && h[k] !== '');
-    if (!ready) {
-      out.push({ level: 'warning', text: 'The transaction header is incomplete, so we could not check that it matches the operations.' });
-    } else {
-      try {
-        const copy = JSON.parse(JSON.stringify({ header: { ...h, operation_merkle_root: undefined }, operations: tx.operations }));
-        const prepared = await Transaction.prepareTransaction(copy);
-        if (prepared.header.operation_merkle_root !== h.operation_merkle_root) {
-          out.push({ level: 'danger', text: `${mismatch}: their fingerprint does not match the header. Do not sign.` });
-        }
-      } catch (e) {
-        out.push({ level: 'warning', text: `We could not check that the header matches the operations (${String(e?.message ?? e).slice(0, 100)}).` });
-      }
+  // With an id, a wallet signs that id: anything we cannot confirm about it blocks.
+  const unsure = (what) => ({ level: hasId ? 'danger' : 'warning', text: `We could not check ${what}, so we cannot say what a signature would cover.${hasId ? ' Do not sign.' : ''}` });
+  if (hasRoot) {
+    let root = null;
+    try {
+      // No provider: koilib cannot reach the network here; it throws when a field is missing.
+      const prepared = await Transaction.prepareTransaction({ header: { ...h, operation_merkle_root: undefined }, operations: copy.operations });
+      root = prepared.header.operation_merkle_root;
+    } catch (e) {
+      out.push(unsure(`that the header matches the operations (${String(e?.message ?? e).slice(0, 80)})`));
     }
+    if (root !== null && root !== h.operation_merkle_root) out.push({ level: 'danger', text: `${mismatch}: their fingerprint does not match the header. Do not sign.` });
   }
-  if (tx.id !== undefined) {
+  if (hasId) {
     let computed = null;
     try {
       computed = Transaction.computeTransactionId(h);
     } catch {
       computed = null;
     }
-    if (computed === null) out.push({ level: 'warning', text: 'We could not check the transaction id.' });
-    else if (computed !== tx.id) out.push({ level: 'danger', text: `${mismatch}: its id does not match its contents, and a wallet signs the id. Do not sign.` });
-    else if (h.operation_merkle_root === undefined) out.push({ level: 'danger', text: `${mismatch}: it has an id but no fingerprint of its operations. Do not sign.` });
+    if (computed === null) out.push(unsure('the transaction id'));
+    else if (computed !== copy.id) out.push({ level: 'danger', text: `${mismatch}: its id does not match its contents, and a wallet signs the id. Do not sign.` });
+    else if (!hasRoot) out.push({ level: 'danger', text: `${mismatch}: it has an id but no fingerprint of its operations. Do not sign.` });
   }
   return out;
 }

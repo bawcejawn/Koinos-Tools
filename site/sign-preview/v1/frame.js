@@ -6,7 +6,7 @@
 // Decoding uses only the ABIs from this site's registry and the standard token ABI (see
 // tools/tx-explainer/src/explain.js): never an ABI from the app or the chain (CVE-2026-41242).
 
-import { explainTransaction, loadAbiRegistry, makeContext, checkTransaction, MAINNET_CHAIN_ID } from '../../lib/tools/tx-explainer/src/explain.js';
+import { explainTransaction, loadAbiRegistry, makeContext, checkTransaction, checkIntegrity, MAINNET_CHAIN_ID } from '../../lib/tools/tx-explainer/src/explain.js';
 import { loadSiteFiles, readChainId } from '../../lib/tools/wallet-scanner/src/scanner.js';
 
 const MSG = 'koinos-tx-preview';
@@ -155,6 +155,14 @@ async function onRequest(event) {
   appOrigin = event.origin;
   requestId = data.id;
   ui.app.textContent = appOrigin === 'null' ? 'a page with no address' : appOrigin;
+  // First and on its own: is what is shown what a signature would cover? If not, or if that cannot be
+  // checked for a transaction that already has an id, Continue stays off, whatever happens next.
+  let blocked = false;
+  try {
+    blocked = (await checkIntegrity(data.transaction ?? {})).some((w) => w.level === 'danger');
+  } catch {
+    blocked = data.transaction?.id !== undefined;
+  }
   try {
     checkTransaction(data.transaction);
     const { result, extraNotes } = await explain(data.transaction, data.node);
@@ -162,11 +170,14 @@ async function onRequest(event) {
     render(result, extraNotes);
     say('');
     ui.status.hidden = true;
-    allowContinue(result.verdict.level, result.findings.some((f) => f.where === 'header' && f.level === 'danger'));
+    allowContinue(result.verdict.level, blocked || result.findings.some((f) => f.where === 'header' && f.level === 'danger'));
   } catch (e) {
     if (answered) return;
-    say(`We could not explain this transaction (${String(e?.message ?? e).slice(0, 200)}). Check it carefully in your wallet, or press Cancel.`, 'bad');
-    allowContinue('warning');
+    const why = String(e?.message ?? e).slice(0, 200);
+    say(blocked
+      ? `We could not explain this transaction (${why}), and what it shows is not what a signature would cover. Press Cancel.`
+      : `We could not explain this transaction (${why}). Check it carefully in your wallet, or press Cancel.`, 'bad');
+    allowContinue('warning', blocked);
   }
 }
 

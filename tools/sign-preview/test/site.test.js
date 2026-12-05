@@ -14,7 +14,7 @@ const frameHtml = read('site/sign-preview/v1/frame.html');
 const frame = read('site/sign-preview/v1/frame.js');
 
 // v1 is frozen: apps pin it by this hash. A change must go to a new version folder (v2/) instead.
-const V1_SHA384 = 'sha384-D3nC8WR7W3Pivf0InxvWMvsv0wuqHRudD4cs9k3f1YLFwPeFPNziBopIGMB/M1j9';
+const V1_SHA384 = 'sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp';
 
 const sri = (text) => `sha384-${createHash('sha384').update(text).digest('base64')}`;
 

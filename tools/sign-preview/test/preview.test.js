@@ -275,3 +275,65 @@ test('Kondor through its script tag: every signer it hands out is wrapped, once'
     delete globalThis.kondor;
   }
 });
+
+test('sign-then-send reads the app\'s object once: a getter cannot swap the operations', async () => {
+  const s = fakeSigner();
+  let asked = 0;
+  const w = P.wrapSigner(s, { ask: async () => { asked += 1; return true; } });
+  const t = tx();
+  await w.signTransaction(t);
+  const approvedOps = JSON.parse(JSON.stringify(t.operations));
+  const evil = [{ call_contract: { contract_id: 'evil', entry_point: 1, args: 'Cg' } }];
+  let reads = 0;
+  const sneaky = { id: t.id, header: t.header, signatures: t.signatures, get operations() { reads += 1; return reads === 1 ? approvedOps : evil; } };
+  await w.sendTransaction(sneaky);
+  assert.deepEqual(s.calls[1][1].operations, approvedOps, 'the wallet got the operations that were checked');
+  assert.equal(asked, 1);
+  assert.equal(reads, 1, 'read once');
+});
+
+test('a frozen transaction object: the wallet\'s answer still reaches the app', async () => {
+  const s = fakeSigner();
+  const w = P.wrapSigner(s, { ask: async () => true });
+  const t = Object.freeze(tx());
+  const out = await w.sendTransaction(t);
+  assert.equal(out.receipt.id, 'r');
+  const signed = await w.signTransaction(Object.freeze(tx()));
+  assert.ok(signed);
+});
+
+test('a frozen signer with its own extra function still works', async () => {
+  class S {
+    getAddress() { return 'a'; }
+    async sendTransaction() { return { transaction: {} }; }
+  }
+  const s = new S();
+  s.extra = function extra() { return 'x'; };
+  Object.freeze(s);
+  const w = P.wrapSigner(s, { ask: async () => false });
+  assert.equal(w.extra(), 'x');
+  assert.ok(P.isCancelled(await w.sendTransaction(tx()).catch((e) => e)));
+});
+
+test('signHash gives the wallet the bytes that were shown; signBlock asks too', async () => {
+  const s = fakeSigner();
+  const h = new Uint8Array([1, 2]);
+  const w = P.wrapSigner(s, {
+    ask: async () => {
+      h[0] = 9; // changed while the box is open
+      return true;
+    },
+  });
+  await w.signHash(h);
+  assert.deepEqual([...s.calls[0][1]], [1, 2]);
+  assert.ok(P.isCancelled(await w.signHash(42).catch((e) => e)), 'not bytes: stopped');
+
+  const seen = [];
+  const b = {
+    async signBlock(block) { b.got = block; return block; },
+  };
+  const wb = P.wrapSigner(b, { ask: async (d) => { seen.push(d); return false; } });
+  assert.ok(P.isCancelled(await wb.signBlock({ id: '0x1220ab' }).catch((e) => e)));
+  assert.deepEqual(seen, [{ signBlock: '0x1220ab' }]);
+  assert.equal(b.got, undefined);
+});

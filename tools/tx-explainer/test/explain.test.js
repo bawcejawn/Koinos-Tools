@@ -252,7 +252,25 @@ test('what is shown is what gets signed: the id and the operations fingerprint m
   const junkHeader = await checkIntegrity({ ...good, id: 'x', header: { ...good.header, payer: 'nope' } });
   assert.ok(junkHeader.length && junkHeader.every((w) => ['danger', 'warning'].includes(w.level)));
   const partial = { header: { operation_merkle_root: 'EiA' }, operations: good.operations };
-  assert.match((await checkIntegrity(partial))[0].text, /incomplete/);
+  assert.match((await checkIntegrity(partial))[0].text, /could not check/);
+  assert.equal((await checkIntegrity(partial))[0].level, 'warning', 'no id yet: a warning');
+  assert.equal((await checkIntegrity({ ...partial, id: good.id }))[0].level, 'danger', 'with an id: anything unchecked blocks');
+
+  // rc_limit written as a number: a real transaction still passes, a swapped one is still caught.
+  const numeric = await Transaction.prepareTransaction({ ...structuredClone(base), header: { ...base.header, rc_limit: 50000000 } });
+  assert.deepEqual(await checkIntegrity(numeric), []);
+  const numericSwapped = { ...structuredClone(numeric), operations: swapped.operations };
+  assert.ok((await checkIntegrity(numericSwapped)).some((w) => w.level === 'danger'));
+
+  // An operation koilib cannot encode, next to a valid id: blocked.
+  const odd = { ...structuredClone(good), operations: [{ call_contract: { contract_id: 'not base58 !!', entry_point: 1, args: '' } }] };
+  assert.ok((await checkIntegrity(odd)).some((w) => w.level === 'danger'));
+
+  // Getters cannot answer one way for the check and another way later: it reads a copy once.
+  let reads = 0;
+  const flip = { header: good.header, id: good.id, get operations() { reads += 1; return reads === 1 ? good.operations : swapped.operations; } };
+  assert.deepEqual(await checkIntegrity(flip), []);
+  assert.equal(reads, 1);
 });
 
 test('a token call whose addresses cannot be read is never calm, and keeps the token\'s warnings', async () => {
@@ -265,4 +283,11 @@ test('a token call whose addresses cannot be read is never calm, and keeps the t
   const copy = { call_contract: { ...junk.call_contract, contract_id: ETH_COPY } };
   const r2 = await explainTransaction({ transaction: tx(A, [copy]) }, offline());
   assert.equal(r2.verdict.level, 'danger', 'a known copy stays a danger even with unreadable arguments');
+});
+
+test('one operation holding two actions is a danger', async () => {
+  const op = await call('koin', KOIN, 'transfer', { from: A, to: B, value: '1' });
+  const r = await explainTransaction({ transaction: tx(A, [{ ...op, set_system_call: { call_id: 1 } }]) }, offline());
+  assert.equal(r.verdict.level, 'danger');
+  assert.ok(r.findings.some((f) => /more than one action/.test(f.text)));
 });
