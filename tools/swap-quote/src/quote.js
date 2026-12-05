@@ -9,6 +9,10 @@ import { isAddress } from './proto.js';
 export const STANDARD = 'koinos-swap-quote';
 export const VERSION = 1;
 export const MAX_SLIPPAGE_BPS = 5000;
+export const MAX_TTL_SECONDS = 600;
+const CLOCK_SKEW_MS = 60_000;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+const time = (v) => (typeof v === 'string' && ISO_TIME.test(v) ? Date.parse(v) : NaN);
 const U64_MAX = 2n ** 64n - 1n;
 const DIGITS = /^(0|[1-9][0-9]{0,19})$/;
 const VENUE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -24,6 +28,7 @@ export function minimumOut(amountOut, slippageBps) {
 // result: from bestRoute(). tokenIn / tokenOut: { address, symbol, decimals }.
 export function buildQuote(result, { tokenIn, tokenOut, network, slippageBps = 50, blockHeight = null, readAt = new Date(), ttlSeconds = 30 }) {
   if (!result) throw new TypeError('no route');
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_TTL_SECONDS) throw new RangeError(`ttlSeconds must be 1 to ${MAX_TTL_SECONDS}`);
   const routes = result.routes.map((r) => {
     const min = minimumOut(r.amountOut, slippageBps);
     return {
@@ -129,6 +134,7 @@ export function validateQuote(q, { now } = {}) {
     const rin = amount(r.amountIn, `${w}.amountIn`);
     const rout = amount(r.amountOut, `${w}.amountOut`);
     const rmin = amount(r.minAmountOut, `${w}.minAmountOut`);
+    if (rin === 0n) p.push(`${w}.amountIn must be more than 0`);
     if (rin !== null) sumIn += rin;
     if (rout !== null) sumOut += rout;
     if (rmin !== null) sumMin += rmin;
@@ -160,6 +166,7 @@ export function validateQuote(q, { now } = {}) {
       const lin = amount(l.amountIn, `${lw}.amountIn`);
       const lout = amount(l.amountOut, `${lw}.amountOut`);
       if (lin !== null && carried !== null && lin !== carried) p.push(`${lw}.amountIn must equal what the route holds at that point`);
+      if (lin === 0n) p.push(`${lw}.amountIn must be more than 0`);
       if (lout === 0n) p.push(`${lw}.amountOut must be more than 0`);
       if (typeof l.exact !== 'boolean') p.push(`${lw}.exact must be true or false`);
       if (l.exact === false) allExact = false;
@@ -181,12 +188,16 @@ export function validateQuote(q, { now } = {}) {
   if (amountOut !== null && sumOut !== amountOut) p.push('the routes\' amountOut must add up to amountOut');
   if (minOut !== null && sumMin !== minOut) p.push('the routes\' minAmountOut must add up to minAmountOut');
   if (q.exact === true && !allExact) p.push('exact must be false when any leg is an estimate');
-  const read = Date.parse(q.basis?.readAt);
-  const expires = Date.parse(q.expiresAt);
+  const read = time(q.basis?.readAt);
+  const expires = time(q.expiresAt);
   if (!q.basis || typeof q.basis !== 'object' || Number.isNaN(read)) p.push('basis.readAt must be a date and time');
   if (q.basis && q.basis.blockHeight !== null && (typeof q.basis.blockHeight !== 'string' || !DIGITS.test(q.basis.blockHeight))) p.push('basis.blockHeight must be a number as a string, or null');
   if (Number.isNaN(expires)) p.push('expiresAt must be a date and time');
   else if (!Number.isNaN(read) && (expires <= read || expires - read > 10 * 60 * 1000)) p.push('expiresAt must be after basis.readAt, by at most 10 minutes');
-  if (now !== undefined && !Number.isNaN(expires) && new Date(now).getTime() > expires) p.push('the quote has expired: get a new one');
+  if (now !== undefined) {
+    const t = new Date(now).getTime();
+    if (!Number.isNaN(expires) && t > expires) p.push('the quote has expired: get a new one');
+    if (!Number.isNaN(read) && read > t + CLOCK_SKEW_MS) p.push('basis.readAt is in the future');
+  }
   return p;
 }

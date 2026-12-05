@@ -9,6 +9,8 @@ import { AmmError, cpmmAfter, cpmmMid, cpmmQuote } from './amm.js';
 import { bookAfter, bookMid, bookQuote } from './orderbook.js';
 
 export const DEFAULTS = Object.freeze({ maxHops: 3, maxSplits: 3, slices: 20, candidates: 8 });
+// The quote format allows at most 4 legs per route and 8 routes.
+export const LIMITS = Object.freeze({ maxHops: 4, maxSplits: 8 });
 
 const tokensOf = (v) => (v.kind === 'orderbook' ? [v.base, v.quote] : [v.tokenA, v.tokenB]);
 
@@ -115,6 +117,9 @@ function pathMid(path, state) {
 // Options: maxHops, maxSplits, slices, includeEstimates (order books and other inexact venues).
 export function bestRoute(venues, tokenIn, tokenOut, amountIn, options = {}) {
   const o = { ...DEFAULTS, ...options };
+  for (const k of ['maxHops', 'maxSplits']) {
+    if (!Number.isInteger(o[k]) || o[k] < 1 || o[k] > LIMITS[k]) throw new RangeError(`${k} must be 1 to ${LIMITS[k]}`);
+  }
   if (typeof amountIn !== 'bigint' || amountIn <= 0n) throw new TypeError('amountIn must be a BigInt above 0');
   const ids = new Set();
   for (const v of venues) {
@@ -132,8 +137,10 @@ export function bestRoute(venues, tokenIn, tokenOut, amountIn, options = {}) {
     .slice(0, o.candidates);
 
   let best = null;
-  // Candidates that fail at the full amount may still take a slice, so the split looks at every path.
-  const splitPool = paths.slice(0, 64);
+  // The split tries the best-ranked paths first, then paths that could not fill the whole amount
+  // (they may still take a slice), up to 64 in all.
+  const rankedSet = new Set(ranked.map((r) => r.path));
+  const splitPool = [...ranked.map((r) => r.path), ...paths.filter((p) => !rankedSet.has(p))].slice(0, 64);
   if (ranked.length) best = runRoutes([{ path: ranked[0].path, amountIn }], state);
 
   if (o.maxSplits > 1 && splitPool.length > 1) {

@@ -155,7 +155,14 @@ export function decodeOrderbook(bytes) {
     const x = fieldMap(o);
     return { id: String(x.uint(1)), marketId: x.uint(2), price: x.uint(4), remaining: x.uint(6) };
   };
-  return { bids: f.list(1).map(order), asks: f.list(2).map(order) };
+  // An order id appears once: a node answer that repeats one is cut to its first copy.
+  const seen = new Set();
+  const once = (o) => {
+    if (seen.has(o.id)) return false;
+    seen.add(o.id);
+    return true;
+  };
+  return { bids: f.list(1).map(order).filter(once), asks: f.list(2).map(order).filter(once) };
 }
 
 export async function readMarkets(call, contract) {

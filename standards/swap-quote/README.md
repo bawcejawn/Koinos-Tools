@@ -68,7 +68,9 @@ A **leg** (one swap on one venue):
    are the previous leg's `tokenOut` and `amountOut`, and the last leg's `tokenOut` and `amountOut` are the
    quote's `tokenOut` and the route's `amountOut`. A route never goes back to a token it already held.
 4. Each route's `minAmountOut` follows the formula above, exactly.
-5. `expiresAt` is after `readAt`, by at most 10 minutes.
+5. Every route's and leg's `amountIn` and `amountOut` are more than 0.
+6. `readAt` and `expiresAt` are full ISO 8601 times (like `2026-12-05T06:10:00Z`); `expiresAt` is after
+   `readAt`, by at most 10 minutes, and `readAt` is not in the future.
 
 `validateQuote(quote, { now })` in the reference library checks all of these and returns the problems in
 plain words. A wallet should run it (or its own equivalent) on any quote it did not make itself.
@@ -131,14 +133,20 @@ should prefer exact routes and show estimates as such. The reference router leav
 ## Running a quote (for wallets)
 
 1. Check the quote (`validateQuote`), and that `network` is the chain the wallet is on.
-2. Refuse it after `expiresAt`. Better: get a fresh quote right before showing the signing screen.
-3. Show the person, in plain words: what they give, the least they get (`minAmountOut`), the price impact,
+2. Refuse it after `expiresAt`, or if `basis.readAt` is in the future.
+3. A quote made by someone else **must** be priced again from the chain (or replaced by the wallet's own
+   quote) right before the signing screen. The checks above cannot see a quote whose `amountOut` was set
+   low on purpose, with a loose minimum to match, which would let someone trade around the swap.
+4. Show the person, in plain words: what they give, the least they get (`minAmountOut`), the price impact,
    each step, and whether it is an estimate.
-4. Build the calls for each route in order. Give each pool exactly the leg's `amountIn`, approving exactly
-   that amount if the pool pulls tokens with an allowance (never an unlimited approval). Guard each route
-   with its `minAmountOut`, as the venue's own minimum: KoinDX `swap_tokens_in` takes `amountOutMin` and a
-   `path` for a whole route; pools that take one hop per call take `min_out` on the last hop.
-5. Sign in the person's own wallet. If the price moved too far, the venue refuses and nothing moves.
+5. Build the calls for each route in order, approving exactly each amount if the pool pulls tokens with an
+   allowance (never an unlimited approval). Guard each route with its `minAmountOut`:
+   - Prefer the venue's own multi-hop call, which passes on what each hop really paid: KoinDX
+     `swap_tokens_in` takes `amountIn`, `amountOutMin` (the route's `minAmountOut`) and the route's `path`.
+   - Where each hop is its own call, the next hop spends a fixed amount. So guard every middle hop with
+     `min_out` = that leg's `amountOut`, and the last hop with the route's `minAmountOut`. Otherwise a hop
+     that paid less would let the next hop take the difference from tokens the person already held.
+6. Sign in the person's own wallet. If the price moved too far, the venue refuses and nothing moves.
 
 The local chain test in [tools/swap-quote/e2e](../../tools/swap-quote/e2e/) runs real quotes this way on a
 real pool contract: one-pool, two-hop and split routes pay exactly `amountOut`, and a quote whose price

@@ -25,7 +25,7 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     server.close();
   });
 
-  const open = async ({ nodeDown = false, koindxDisagrees = false } = {}) => {
+  const open = async ({ nodeDown = false, koindxDisagrees = false, koindxDelayMs = 0 } = {}) => {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -43,6 +43,7 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
       if (koindxDisagrees && params?.entry_point === ENTRY.getAmountOut) {
         return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, result: { result: encode(uintField(1, 1n)) } }) });
       }
+      if (koindxDelayMs && params?.entry_point === ENTRY.getAmountOut) await new Promise((r) => setTimeout(r, koindxDelayMs));
       try {
         const result = await node(method, params);
         return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, result }) });
@@ -115,6 +116,23 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', '1');
     await page.click('#go');
     await page.waitForFunction(() => /Warning: KoinDX's own contract gives a different amount/.test(document.querySelector('#facts').textContent));
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('live: a late KoinDX check is not added to a newer quote', async () => {
+    const { page, errors } = await open({ koindxDelayMs: 1500 });
+    await page.click('#mode-live');
+    await page.fill('#amount', '1');
+    await page.click('#go');
+    await page.waitForSelector('#answer:not([hidden])');
+    const q = JSON.parse(await page.textContent('#json'));
+    assert.ok(Date.parse(q.basis.readAt) <= Date.now(), 'stamped with when the chain was read');
+    await page.click('#mode-demo');
+    await page.click('#go');
+    await page.waitForFunction(() => /\(demo numbers\)/.test(document.querySelector('#status').textContent));
+    await page.waitForTimeout(2500);
+    assert.doesNotMatch(await page.textContent('#facts'), /KoinDX/);
     assert.deepEqual(errors, []);
     await page.close();
   });

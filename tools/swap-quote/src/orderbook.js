@@ -32,11 +32,14 @@ export function bookQuote(book, tokenIn, amount) {
       if (left === 0n) break;
       const take = left < order.remaining ? left : order.remaining;
       const got = (take * order.price) / scale;
+      // This bid would take tokens and pay nothing; later bids pay even less. Stop here.
+      if (got === 0n) break;
       fills.push({ id: order.id, base: take, quote: got });
       out += got;
       baseFilled += take;
       left -= take;
     }
+    if (left > 0n && fills.length === 0 && sortBids(book.bids).length) throw new AmmError('small', 'the amount is too small to get anything back');
     if (left > 0n) throw new AmmError('liquidity', 'not enough buy orders on the book for that amount');
   } else if (tokenIn === book.quote) {
     // Buying base: take the lowest asks first.

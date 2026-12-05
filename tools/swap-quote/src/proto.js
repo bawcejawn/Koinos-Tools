@@ -105,6 +105,7 @@ export function decodeFields(bytes) {
       shift += 7n;
       if (shift > 63n) throw new Error('bad protobuf: varint too long');
     }
+    if (result > U64_MAX) throw new Error('bad protobuf: number too large');
     return result;
   };
   while (i < bytes.length) {

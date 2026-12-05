@@ -14,7 +14,7 @@ const el = {
   venues: $('venues'),
 };
 const LIVE_TTL_MS = 30_000;
-const state = { mode: 'demo', live: null, busy: false };
+const state = { mode: 'demo', live: null, busy: false, shown: 0 }; // shown: number of the quote on screen
 
 function text(tag, content, className) {
   const node = document.createElement(tag);
@@ -45,6 +45,7 @@ function setMode(mode) {
   el.live.setAttribute('aria-selected', String(mode === 'live'));
   el.answer.hidden = true;
   el.market.hidden = true;
+  state.shown++;
   say('');
   if (mode === 'demo') {
     el.note.textContent = 'Demo: made-up pools and an order book, so you can see how routing works. These are not real prices.';
@@ -110,12 +111,15 @@ async function quote() {
     const best = bestRoute(venues, from, to, amount, { includeEstimates });
     if (!best) throw new RangeError(`no pool${includeEstimates ? ' or order book' : ''} can swap that right now`);
     const slippageBps = Number(el.slippage.value);
-    const q = buildQuote(best, { tokenIn: tokens[from], tokenOut: tokens[to], network: state.mode === 'live' ? 'mainnet' : 'demo', slippageBps, blockHeight: height });
+    // Stamped with when the chain was read (live data may be up to 30 seconds old), not with now.
+    const readAt = live ? new Date(live.at) : new Date();
+    const q = buildQuote(best, { tokenIn: tokens[from], tokenOut: tokens[to], network: state.mode === 'live' ? 'mainnet' : 'demo', slippageBps, blockHeight: height, readAt });
     const problems = validateQuote(q);
     if (problems.length) throw new Error(`the quote failed its own check: ${problems[0]}`);
+    const number = ++state.shown;
     render(best, q, venues, tokens, includeEstimates);
     say(state.mode === 'live' ? 'Done. Prices change all the time: a real wallet gets a fresh quote right before you swap.' : 'Done (demo numbers).', 'ok');
-    if (live) checkAgainstKoindx(best, live).catch(() => {});
+    if (live) checkAgainstKoindx(best, live, number).catch(() => {});
   } catch (e) {
     say(`Could not get a quote: ${String(e.message || e).slice(0, 200)}`, 'bad');
   } finally {
@@ -161,13 +165,14 @@ function render(best, q, venues, tokens, includeEstimates) {
 }
 
 // Live mode: ask KoinDX's own contract what the first KoinDX step pays, and say whether it agrees.
-async function checkAgainstKoindx(best, live) {
+async function checkAgainstKoindx(best, live, number) {
   const leg = best.routes[0].legs[0];
   if (leg.venue.venue !== 'koindx') return;
   const { reserveIn, reserveOut } = sides(leg.venue, leg.tokenIn);
   const theirs = await koindxAmountOut(live.call, MAINNET.koindx.periphery, leg.amountIn, reserveIn, reserveOut);
+  if (number !== state.shown) return; // a newer quote is on screen now
   const li = theirs === leg.amountOut
-    ? text('li', 'Checked: KoinDX\'s own contract gives the same amount for the first step.', 'ok')
+    ? text('li', 'Checked: KoinDX\'s own contract gives the same amount for the first step (only the first step is checked).', 'ok')
     : text('li', 'Warning: KoinDX\'s own contract gives a different amount for the first step. Do not rely on this quote.', 'bad');
   el.facts.append(li);
 }

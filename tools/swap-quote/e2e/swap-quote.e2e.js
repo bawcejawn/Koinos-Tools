@@ -132,8 +132,9 @@ test('swap quotes on a local chain with a real pool contract', { timeout: 25 * 6
   const tokenMeta = (address) => ({ address, decimals: 8, symbol: address === T4 ? 'T4' : address === TKN ? 'TKN' : 'T3' });
   const balances = async (who) => Object.fromEntries(await Promise.all([T4, TKN, T3].map(async (tk) => [tk, await balanceOf(call, tk, who)])));
 
-  // Runs a quote the way a wallet would: each route in order, each leg as approve + swap of
-  // exactly the leg's amount, the last leg of each route guarded by the route's minAmountOut.
+  // Runs a quote the way the standard says a wallet does with one-hop-per-call pools: each route in
+  // order, each leg as approve + swap of exactly the leg's amount; middle legs guarded by their own
+  // amountOut, the last leg of each route by the route's minAmountOut.
   const execute = async (who, quote) => {
     const ops = [];
     for (const route of quote.routes) {

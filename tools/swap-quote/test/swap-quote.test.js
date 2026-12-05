@@ -6,7 +6,7 @@ import {
   readKoindxPair, readMarkets, rpc, U64_MAX, validateQuote, headHeight, balanceOf,
 } from '../src/index.js';
 import {
-  addressField, base58Decode, base58Encode, decodeFields, encode, fieldMap, fromBase64Url, isAddress, stringField, toBase64Url, uintField, varint,
+  addressField, base58Decode, bytesField, base58Encode, decodeFields, encode, fieldMap, fromBase64Url, isAddress, stringField, toBase64Url, uintField, varint,
 } from '../src/proto.js';
 
 import { FIX, KOIN, VHP, VUSDT, VUSDC, VETH, fixtureNode } from './fixtures/fixture-node.js';
@@ -406,6 +406,51 @@ test('quotes: every kind of broken or tampered quote is caught', () => {
   }
   assert.deepEqual(validateQuote(null), ['a quote must be an object']);
   assert.deepEqual(validateQuote([]), ['a quote must be an object']);
+});
+
+test('review fixes: future readAt, loose dates, zero amounts, ttl and router limits', () => {
+  const q = goodQuote();
+  q.basis.readAt = '2099-01-01T00:00:00Z';
+  q.expiresAt = '2099-01-01T00:10:00Z';
+  assert.ok(validateQuote(q, { now: '2026-12-05T06:00:00Z' }).some((p) => /in the future/.test(p)));
+  const loose = goodQuote();
+  loose.expiresAt = '2026';
+  assert.ok(validateQuote(loose).some((p) => /expiresAt must be a date/.test(p)));
+  const zero = goodQuote();
+  const r0 = zero.routes[0];
+  r0.legs = [{ ...r0.legs[0] }];
+  r0.amountIn = '0';
+  r0.legs[0].amountIn = '0';
+  zero.amountIn = String(zero.routes.reduce((s, r) => s + BigInt(r.amountIn), 0n));
+  const zp = validateQuote(zero);
+  assert.ok(zp.some((p) => /routes\[0\]\.amountIn must be more than 0/.test(p)), zp.join('|'));
+  assert.ok(zp.some((p) => /legs\[0\]\.amountIn must be more than 0/.test(p)));
+  const r = bestRoute(demoVenues(), DK, DU, E8);
+  assert.throws(() => buildQuote(r, { tokenIn: DEMO_TOKENS[0], tokenOut: DEMO_TOKENS[1], network: 'demo', ttlSeconds: 601 }), /ttlSeconds/);
+  assert.throws(() => bestRoute(demoVenues(), DK, DU, E8, { maxHops: 5 }), /maxHops must be 1 to 4/);
+  assert.throws(() => bestRoute(demoVenues(), DK, DU, E8, { maxSplits: 9 }), /maxSplits must be 1 to 8/);
+  assert.throws(() => bestRoute(demoVenues(), DK, DU, E8, { maxSplits: 0 }), /maxSplits/);
+});
+
+test('review fixes: a venue with a fractional fee is skipped, not fatal', () => {
+  const venues = demoVenues();
+  venues[0] = { ...venues[0], feeBps: 25.5 };
+  assert.throws(() => amountOut('uniswap-v2', 5n, 10n, 10n, 25.5), (e) => e instanceof AmmError && e.code === 'fee');
+  const r = bestRoute(venues, DK, DU, 100n * E8);
+  assert.ok(r && r.routes.every((x) => x.legs.every((l) => l.venue.id !== venues[0].id)));
+});
+
+test('review fixes: an order book bid that pays nothing is not taken', () => {
+  const b = { ...book(), bids: [{ id: 'x', price: 1n, remaining: 1000n }, { id: 'y', price: 100000000n, remaining: 5n }] };
+  assert.throws(() => bookQuote(b, KOIN, 200n), /not enough buy orders/);
+  assert.equal(bookQuote(b, KOIN, 5n).amountOut, 5n);
+});
+
+test('review fixes: node answers with numbers above 64 bits or repeated order ids are cleaned', () => {
+  assert.throws(() => decodeFields(Uint8Array.from([0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f])), /too large/);
+  const order = (id, price) => bytesField(2, [...uintField(1, id), ...uintField(4, price), ...uintField(6, 10n)]);
+  const decoded = decodeOrderbook(Uint8Array.from([...order(1n, 5n), ...order(1n, 7n), ...order(2n, 9n)]));
+  assert.deepEqual(decoded.asks.map((o) => [o.id, o.price]), [['1', 5n], ['2', 9n]]);
 });
 
 test('quotes: a route that loops back to a token it already held is refused', () => {

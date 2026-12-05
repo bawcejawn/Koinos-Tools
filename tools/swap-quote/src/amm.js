@@ -35,6 +35,7 @@ const fits128 = (value) => {
 };
 
 function checkFee(feeBps) {
+  if (!(Number.isInteger(feeBps) || typeof feeBps === 'bigint')) throw new AmmError('fee', 'the fee must be a whole number of basis points');
   const fee = BigInt(feeBps);
   if (fee < 0n || fee >= BPS) throw new AmmError('fee', 'the fee must be between 0 and 9999 basis points');
   return fee;
