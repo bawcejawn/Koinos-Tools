@@ -323,3 +323,22 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run test:fast-tx
+
+  abi-registry:
+    # The ABI registry on a real local chain in Docker (uploads with and without an ABI, read back
+    # through contract_meta_store; a real transfer decoded; the whole-chain scan turned into an ABI
+    # index), then its web page in a real browser, with the page's mainnet calls answered by the
+    # local chain. Linux only. Read only, except test uploads and one transfer on the local chain.
+    name: ABI registry end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:abi-registry

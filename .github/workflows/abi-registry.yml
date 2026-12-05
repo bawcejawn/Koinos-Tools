@@ -1,0 +1,34 @@
+name: ABI registry mainnet check
+
+# Calls a few read-only functions of every contract in site/abi-registry/registry.json on Koinos
+# mainnet, to confirm each ABI fits the code really running there, and compares it with any ABI the
+# uploader attached on chain. READ ONLY: no key, nothing is signed or sent. A failed scheduled run
+# means a contract no longer answers as its ABI says (or no node answered): GitHub emails the owner.
+
+on:
+  pull_request:
+    paths:
+      - 'site/abi-registry/**'
+      - 'tools/abi-registry/**'
+      - '.github/workflows/abi-registry.yml'
+  schedule:
+    - cron: '17 8 * * 1' # every Monday, 08:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    name: Registry ABIs fit mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # No npm install needed: the checker has no dependencies.
+      - run: npm run abi-registry:recheck
