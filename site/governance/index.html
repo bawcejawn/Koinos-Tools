@@ -57,7 +57,9 @@
       <li><strong>Block producers:</strong> to vote yes, add the proposal under <code>approve-proposals</code> in the
         <code>block_producer:</code> section of your node's <code>config.yml</code> (each proposal below has a
         <strong>Copy</strong> button with the exact lines), then restart the block producer (Docker:
-        <code>docker compose restart block_producer</code>). To vote no, leave it out. Your vote counts only during
+        <code>docker compose restart block_producer</code>). To vote no, leave it out. Before voting yes on new code, check
+        its <strong>Public source</strong> line: code that can't be rebuilt from public source can't be read by anyone,
+        so ask the proposer to publish it first. Your vote counts only during
         the two voting weeks; after a restart, your address shows under <strong>Producers voting yes</strong>.</li>
       <li><strong>App builders and wallets:</strong> when a proposal replaces a contract's code, compare its new code
         fingerprint with the <a href="../upgrade-transparency/">contract upgrades page</a> and
@@ -79,7 +81,9 @@
         (<code>upload_contract</code>, <code>0x877511dd</code>: a saved code name and a contract). The page reads that
         saved code from the code store <span class="addr">1GArWiQwb1Wn1yB7VBSUfyhJr4Yv9SW8Pj</span>
         (<code>get_bytecode</code>, read only) and shows its size and fingerprint, and which functions its saved ABI
-        lists (read as plain JSON, never given to a protobuf library). Plain-words notes come from
+        lists (read as plain JSON, never given to a protobuf library). Whether each new code rebuilds from public source
+        comes from the <a href="../source-verification/">source verification records</a> and
+        <a href="code-checks.json">code-checks.json</a> (codes we rebuilt from the public source and that came out different). Plain-words notes come from
         <a href="notes.json">notes.json</a>, written and reviewed in this repo with their sources. Nodes come from the
         <a href="../health-board/nodes.json">checked public node list</a>; if one fails, the next is used.</p>
       <p>How voting works (the official contract, <a href="https://github.com/koinos/koinos-contracts-as/tree/master/contracts/governance">koinos-contracts-as</a>):
