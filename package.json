@@ -54,7 +54,8 @@
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js",
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
-    "test:token-launch": "npm run build:token-contract && node --test tools/token-launch/e2e/token-launch.e2e.js"
+    "test:token-launch": "npm run build:token-contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
+    "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
