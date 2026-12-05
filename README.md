@@ -17,6 +17,8 @@ but every tool and standard here is meant for any wallet, dapp or node operator.
 
 ## Roadmap
 
+**Visual roadmap:** https://bawcejawn.github.io/Koinos-Tools/roadmap/ (made from the same list, so it is always current)
+
 Built in this order, one pull request each. For each one we first check what the community
 already has, and link to it or build on it rather than copy it.
 
@@ -43,7 +45,7 @@ already has, and link to it or build on it rather than copy it.
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you when something happens on chain | Developer | tool | planned |
 | 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name | Wallet | tool | planned |
 
-The same list drives the website: it lives in [`site/tools.json`](site/tools.json), and a test
+The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree. The website shows the tools in four groups (Wallet,
 Developer, Network, Trading) so the list stays easy to scan as it grows.
 

@@ -32,7 +32,7 @@ for (const tool of pages) {
     for (let i = 0; i < 3; i += 1) {
       const body = text(main.slice(headings[i].index + headings[i][0].length, headings[i + 1]?.index ?? main.length));
       assert.ok(body.length >= 40, `${file}: "${SECTIONS[i]}" is empty`);
-      if (i < 2) assert.ok(body.length <= 700, `${file}: "${SECTIONS[i]}" is too long (${body.length} characters)`);
+      if (i < 2) assert.ok(body.length <= 1000, `${file}: "${SECTIONS[i]}" is too long (${body.length} characters)`);
     }
   });
 

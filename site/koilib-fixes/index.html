@@ -4,55 +4,90 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>koilib fixes · Koinos Tools</title>
-  <meta name="description" content="A time limit on Koinos node calls, Mana limits sized from a dry run, and plain-word errors for koilib.">
+  <meta name="description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
   <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
     <h1>koilib fixes</h1>
-    <p>Small add-ons for <a href="https://github.com/joticajulian/koilib">koilib</a>, the main JavaScript library
-      for Koinos. For developers of wallets, dapps and bots.</p>
+    <p>Koinos apps that don't freeze, don't waste your Mana, and explain their errors in plain words.</p>
   </header>
   <main class="guide">
     <h2>What it is</h2>
-    <p>Small add-ons for koilib, the JavaScript library most Koinos apps use to talk to the chain. This is code
-      for developers of wallets, dapps and bots, not an app you open.</p>
+    <p><a href="https://github.com/joticajulian/koilib">koilib</a> is the code library almost every Koinos
+      wallet, dapp and bot uses to talk to the chain. These fixes are free add-ons for it. A developer adds them
+      once, and everyone who uses their app gets the benefit.</p>
     <p class="notice">
-      It never asks for a private key: signing stays in the wallet or koilib signer you already use.
-      Every test runs on a local test chain, never on mainnet.
+      <strong>Not a developer?</strong> You don't need to do anything here. Apps that use these fixes just work
+      better for you. If an app you like keeps failing with “error 104”, send its makers this page.
     </p>
 
     <h2>Why it matters</h2>
-    <ul>
-      <li><strong>Apps that hang:</strong> koilib waits forever for a node that stops answering. Now every call has a
-        time limit and moves on to the next node, and a transaction is never sent twice.</li>
-      <li><strong>Error 104</strong> (“insufficient pending account resources”): koilib lets one transaction hold all
-        your Mana for about 3 minutes. Now the Mana limit is measured first, so the next one goes through.</li>
-      <li><strong>Errors nobody understands</strong> become plain sentences, such as
-        “Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</li>
-    </ul>
+    <table>
+      <tr><th>Problem today</th><th>With the fixes</th></tr>
+      <tr>
+        <td><strong>The app freezes.</strong> If a Koinos node stops answering, koilib waits forever.</td>
+        <td>Every call gives up after 10 seconds (30 when sending) and tries the next node.</td>
+      </tr>
+      <tr>
+        <td><strong>“insufficient pending account resources” (error 104).</strong> Each transaction is allowed
+          <em>all</em> your Mana, and Koinos holds it for about 3 minutes, so your next transaction fails.</td>
+        <td>The transaction is first tried on the node without sending it. Its Mana limit is set just above
+          what it really used. On our test chain, a token transfer reserved 0.0044 Mana instead of all 100, and three
+          transfers in a row all went through.</td>
+      </tr>
+      <tr>
+        <td><strong>A transaction sent twice.</strong> After a node failure, koilib could resend to another node.</td>
+        <td>Never resent. You get the transaction id to check first.</td>
+      </tr>
+      <tr>
+        <td><strong>Errors nobody understands</strong>, like <code>{"error":"insufficient pending account resources","code":104}</code>.</td>
+        <td>“Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</td>
+      </tr>
+    </table>
 
     <h2>How to use it</h2>
     <ol>
-      <li>Copy the <code>tools/koilib-fixes/src</code> folder from this project into your app (it needs koilib 10).</li>
-      <li>Use <code>TimeoutProvider</code> where you used koilib's <code>Provider</code>, and <code>estimateMana</code>
-        before you send a transaction.</li>
-      <li>Full examples and every function are in the
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">tool's README</a>.</li>
+      <li>Add it to your project (Node.js 22 or newer). This pins the exact tested version:
+        <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#a8c0cd1d97c37cb5d9491f6906a325602944b35c</pre></div>
+      </li>
+      <li>Use <code>TimeoutProvider</code> wherever you used koilib's <code>Provider</code>, and send with
+        <code>sendWithManaEstimate</code>:
+        <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Transaction } from 'koilib';
+import { TimeoutProvider, sendWithManaEstimate, explainError } from 'koinos-tools/tools/koilib-fixes/src/index.js';
+
+const provider = new TimeoutProvider(['https://your-node.example', 'https://backup-node.example']);
+
+const tx = new Transaction({ signer, provider }); // signer: your wallet or koilib Signer
+await tx.pushOperation(token.functions.transfer, { from, to, value });
+try {
+  const { receipt, estimate } = await sendWithManaEstimate(tx);
+  await tx.wait();
+} catch (error) {
+  const plain = explainError(error) ?? error.explained;
+  showMessage(plain ? plain.message : error.message); // show as text, never as HTML
+}</pre></div>
+      </li>
+      <li>Only want to check Mana before sending? Use <code>getMana</code>:
+        <div class="code"><button type="button" class="copy" data-copy="mana">Copy</button><pre id="mana">import { getMana, formatMana } from 'koinos-tools/tools/koilib-fixes/src/index.js';
+
+const { mana, reserved, available } = await getMana(provider, address);
+console.log(`Free Mana now: ${formatMana(available)}`);</pre></div>
+      </li>
     </ol>
+    <p>Good to know: the wallet asks to approve twice (once for the practice run, once for real). The practice copy is
+      thrown away straight after and can never be sent. Nothing here ever sees a private key.</p>
 
-    <h2>What we found already exists</h2>
+    <h2>More</h2>
     <ul>
-      <li>koilib's README shows how to estimate Mana by hand, and koilib 7 did it automatically; version 8
-        took that out. Nothing in koilib checks Mana that is already held, and nothing limits how long a call waits.</li>
-      <li>These fixes build on koilib rather than replace it, and will be offered to koilib itself.</li>
+      <li>Every function, what we measured, and the tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">the tool's README</a>.</li>
+      <li>We are offering these fixes to koilib itself:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/upstream/koilib-proposal.md">the proposal</a>.</li>
+      <li>Tested end to end on the <a href="../local-chain/">local test chain</a>, never on mainnet.</li>
     </ul>
-
-    <h2>For developers</h2>
-    <p>What we measured (a token transfer needed 0.0044 Mana instead of all 100) and every function are in the
-      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">tool's README</a>.
-      It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
   </main>
   <footer>
     <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>

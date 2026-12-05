@@ -98,3 +98,37 @@ test('guide: every command box has its own Copy button, and the page starts with
   assert.match(page, /fake/);
   assert.match(page, /mainnet/);
 });
+
+test('guide: says plainly that test coins only work on this kit\'s chain', () => {
+  const page = read('site/local-chain/index.html');
+  const note = page.match(/<p class="notice" id="coins-kit-only">([\s\S]*?)<\/p>/);
+  assert.ok(note, 'the kit-only note is on the page');
+  assert.match(note[1], /only on this kit's chain/);
+  assert.match(note[1], /other test chains/);
+  assert.match(note[1], /mainnet/);
+  assert.ok(page.indexOf('id="coins-kit-only"') > page.indexOf('<h2>Get test coins</h2>'), 'note sits in the test coins section');
+  assert.match(read('tools/local-chain/README.md'), /Test coins only work on this kit's chain/);
+});
+
+test('guide: both Docker tabs offer the installer AND the one PowerShell line, and there are start-again and stop lines', () => {
+  const page = read('site/local-chain/index.html');
+  const decode = (t) => t.replace(/&amp;/g, '&');
+  const installLine = '& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))';
+  for (const id of ['panel-have', 'panel-need']) {
+    const panel = page.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`))[0];
+    assert.match(panel, /href="\.\/install-koinos-test-chain\.cmd" download/, `${id} has the download button`);
+    const box = panel.match(/data-copy="([^"]+)">Copy<\/button><pre id="([^"]+)">([^<]*)<\/pre>/);
+    assert.ok(box, `${id} has a copy box`);
+    assert.equal(box[1], box[2]);
+    assert.equal(decode(box[3]), installLine, `${id} copy box holds the installer line`);
+  }
+  const cli = 'node $HOME\\Koinos-Tools\\tools\\local-chain\\src\\cli.js';
+  const pre = (id) => decode(page.match(new RegExp(`<pre id="${id}">([^<]*)</pre>`))[1]);
+  assert.equal(pre('start-again'), `${cli} start`);
+  assert.equal(pre('stop-command'), `${cli} stop`);
+  assert.match(page, /data-copy="start-again"/);
+  assert.match(page, /data-copy="stop-command"/);
+  // ids are unique, so each Copy button copies its own box
+  const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+});
