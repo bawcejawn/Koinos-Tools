@@ -25,7 +25,7 @@ test('every address on the watch list and in the notices passes its checksum', a
 
 test('every verified Koinos token is watched, under its own symbol', () => {
   const watched = new Map(watchlist.contracts.map((c) => [c.address, c]));
-  for (const t of tokens.tokens) {
+  for (const t of tokens.tokens.filter((x) => (x.tier ?? 'verified') === 'verified')) {
     const c = watched.get(t.address);
     assert.ok(c, `${t.symbol} ${t.address} is not on the watch list`);
     assert.ok(c.name.startsWith(t.symbol), `${t.symbol}: named ${c.name}`);
@@ -47,5 +47,14 @@ test('a notice that names a fingerprint with a verification record points at the
     if (!sha || !existsSync(file)) continue;
     const record = JSON.parse(readFileSync(file, 'utf8'));
     assert.ok(n.links.source?.includes(record.source.commit), `${n.id}: links.source should name commit ${record.source.commit}`);
+  }
+});
+
+test('where the token list also records a code fingerprint, the two files agree', () => {
+  const watched = new Map(watchlist.contracts.map((c) => [c.address, c]));
+  for (const t of tokens.tokens) {
+    const c = watched.get(t.address);
+    if (!c || !t.codeSha256) continue;
+    assert.equal(c.known.codeSha256, t.codeSha256, `${t.symbol}: token list and watch list disagree`);
   }
 });

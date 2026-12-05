@@ -1,6 +1,6 @@
 # Koinos token list standard (`koinos-token-list/1`)
 
-Status: version 1, 2026-12-05. Open for comments: open an issue or pull request.
+Status: version 1 (with tiers and code templates added 2026-12-05). Open for comments: open an issue or pull request.
 
 A small, open JSON format for saying **which contract address is the real token** of a given name
 on Koinos, and **which tokens are known copies**. Any wallet, exchange, explorer or app can read it
@@ -84,23 +84,50 @@ with sources saves everyone the work and catches copies in one place.
 | `network` | yes | `mainnet`, or a test network's name. |
 | `chainId` | yes | The chain id (from `chain.get_chain_id`). Mainnet is `EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==`. |
 | `about` | no | A page about the list. |
-| `tokens` | yes | Verified tokens (below). |
+| `tokens` | yes | Tokens (below), each in a tier. |
+| `codeTemplates` | no | Token code that someone has checked (below). |
 | `lookalikes` | no | Known copies (below). |
 
-### A verified token
+### Tiers
+
+Every token in `tokens` has a `tier`. A list should include every token it can find, not only the
+ones one exchange lists, and say exactly how much is known about each:
+
+| `tier` | What it means | What it does **not** mean |
+|---|---|---|
+| `verified` (or no `tier`) | A public source (the project itself, or an established list such as KoinDX's) names this address as that token. Symbol and decimals match the chain. | That it is a good buy, or that its owner can't make more or change its code. |
+| `known-code` | Found on chain, and its code fingerprint (`codeSha256`) is exactly one of the list's `codeTemplates`, so its transfers work the way that checked code does. | Who made it, or that its name is honest. |
+| `unreviewed` | Found on chain (for example in a public pool) and its symbol, name and decimals read from it. | Anything else: its code was not checked. |
+
+Only `verified` tokens are "the real token" of a name. A token that is not verified but whose
+symbol reads like a verified one (see "Reading symbols") must be listed in `lookalikes`, never in
+`tokens`. Two unverified tokens may share a symbol.
+
+### A code template
+
+| Field | Required | Meaning |
+|---|---|---|
+| `codeSha256` | yes | The SHA-256 of the contract code, 64 lowercase hex characters (as `chain.get_contract_meta` gives it, without `0x1220`). |
+| `name` | yes | What it is, like "KoinCity token template". |
+| `note` | yes | What was checked, and what was not. |
+| `sources`, `checked` | yes | Where the check is written up, and when. |
+
+### A token
 
 | Field | Required | Meaning |
 |---|---|---|
 | `address` | yes | The token contract's Koinos address. **This is what identifies the token.** Listed once. |
-| `symbol` | yes | As the contract reports it: 1 to 16 plain ASCII letters, digits, `.`, `-` or `_`. No two tokens in a list may have symbols that read the same (see "Reading symbols"). |
+| `symbol` | yes | As the contract reports it. Verified: 1 to 16 plain ASCII letters, digits, `.`, `-` or `_`, and no two verified tokens may have symbols that read the same (see "Reading symbols"). Other tiers: 1 to 32 characters, no control characters. |
 | `name` | yes | The name the contract reports, up to 64 characters. |
+| `tier` | no | `verified` (the default), `known-code` or `unreviewed` (see "Tiers"). |
+| `codeSha256` | no | The contract's code fingerprint when it was read. Required for `known-code`. |
 | `decimals` | yes | As the contract reports it, a whole number from 0 to 18. |
-| `sources` | yes | At least one `{ name, url }` public page that shows this address belongs to this token. `https://` only. |
+| `sources` | yes | At least one `{ name, url }`, `https://` only. Verified: a public page that shows this address belongs to this token. Other tiers: where it was found (for example a KoinDX pool). |
 | `checked` | yes | When a person last checked the sources, `YYYY-MM-DD`. |
 | `website` | no | The project's own site, `https://` only. |
 | `apps` | no | `{ name, url }` places where the token is used (bridge, exchange, game). `https://` only. |
 | `note` | no | One short sentence, up to 200 characters. |
-| `otherChains` | no | The same asset on another chain: `{ chain, symbol, address, note? }`, chain `ethereum` or `solana`. |
+| `otherChains` | no | The same asset on another chain: `{ chain, symbol, address, note?, sources? }`, chain `ethereum` or `solana`. |
 | `allowances` | no | `false` when the token has no `approve`/`allowance` (KCS-4). Leave it out otherwise. |
 | `logoURI` | no | An `https://` image link. |
 
@@ -113,14 +140,14 @@ Unknown fields are not allowed in version 1, so a typo can't hide.
 | `chain` | yes | `koinos`, `ethereum` or `solana`. |
 | `address` | yes | The copy's address. Never also in `tokens`. |
 | `symbol` | yes | The name it uses (may contain disguised letters). |
-| `looksLike` | yes | The `address` of the real token in this list that it copies. |
+| `looksLike` | yes | The `address` of the verified token in this list whose name it copies. |
 | `reason` | yes | Plain words: why it is not the real one. |
 | `sources`, `checked` | yes | As above. |
 
 ## Rules for apps that read a list
 
 1. **Match by address, never by symbol or name.** A token is verified only if its exact address is
-   in `tokens`.
+   in `tokens` with tier `verified` (or no tier). Show the tier of every other listed token, in words.
 2. **Warn on look-alikes.** If a token is in `lookalikes`, or is not in `tokens` but its symbol
    reads the same as a verified token's symbol, show a clear warning and the real token's address.
 3. **Read the symbol from the chain** when you check a token that is not on the list (the
@@ -132,7 +159,7 @@ Unknown fields are not allowed in version 1, so a typo can't hide.
    HTML.
 
 `checkToken(list, { address, symbol })` in the tool code follows these rules and returns
-`verified`, `known-lookalike`, `lookalike` or `unknown`.
+`verified`, `listed` (another tier), `known-lookalike`, `lookalike` or `unknown`.
 
 ## Reading symbols (look-alike test)
 
@@ -151,10 +178,18 @@ app gets the same answer; it covers the tricks seen so far, not every Unicode lo
 
 ## How a token gets on this project's list
 
-1. Someone opens an issue or pull request with the address and a public source from the token's
-   own project (its site, docs or official account) or an established list such as KoinDX's.
-2. The `symbol` and `decimals` are read from the chain. The **Token list mainnet check** workflow
-   does this for every entry on each change and every week (read only, nothing is signed).
-3. A maintainer merges it. Nobody pays to be listed, and the list never takes a fee.
+- **Found on chain:** a read-only scan (`tools/token-list/src/discover.js`) reads every token in
+  every KoinDX pool (listed by KoinDX or not) and every KoinCity stake pool, with its symbol,
+  decimals and code fingerprint. A person reviews the report, and `merge-found.js` adds the tokens
+  as `known-code` or `unreviewed`, and copies of verified names as look-alikes.
+- **Verified:** someone opens an issue or pull request with the address and a public source from
+  the token's own project (its site, docs or official account) or an established list.
+- The **Token list mainnet check** workflow re-reads every entry's symbol, decimals and code
+  fingerprint on each change and every week (read only, nothing is signed). A `known-code` token
+  whose code changed fails the check.
+- Nobody pays to be listed, and the list never takes a fee.
+
+What this list does **not** do yet: scan every block of the chain. A token with no public pool
+and no KoinCity stake pool is only found when someone reports it.
 
 Removing a token or changing an address raises the major version and needs a stated reason.

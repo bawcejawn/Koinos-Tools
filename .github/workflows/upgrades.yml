@@ -31,5 +31,4 @@ jobs:
         with:
           node-version: 22
       # No npm install needed: the checker has no dependencies.
-      - run: node tools/upgrade-transparency/diag/diag.mjs
       - run: npm run upgrades:recheck
