@@ -1,0 +1,42 @@
+{
+  "standard": "koinos-source-verification/1",
+  "codeSha256": "c665d3ec2d9a30de4237e302a4fd7a60ca73b9ef20055c394a63b3fa466d2cbe",
+  "name": "A Few Pools roadmap votes contract",
+  "description": "One thumbs up or down per wallet per roadmap item, changeable; totals readable by anyone.",
+  "license": "LicenseRef-AFewPools-SourceAvailable",
+  "source": {
+    "repo": "https://github.com/bawcejawn/A-Few-Pools",
+    "commit": "d51d18c8e519954113c8756def383c70dd1659f0"
+  },
+  "build": {
+    "image": "node:20.18.1-bookworm@sha256:968ca0550acc7589a8b1324401ec6e39ace53b2c82d2aed3a278e9ff491c2b1c",
+    "workdir": "contracts/votes",
+    "install": [
+      [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      [
+        "node",
+        "scripts/fix-stdin.cjs"
+      ],
+      [
+        "yarn",
+        "protoc",
+        "--version"
+      ]
+    ],
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "output": "contracts/votes/build/release/votes.wasm"
+  },
+  "app": {
+    "url": "https://afewpools.com/roadmap.html",
+    "site": "https://afewpools.com/"
+  }
+}

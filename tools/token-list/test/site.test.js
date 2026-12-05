@@ -15,7 +15,7 @@ const registry = JSON.parse(read('site/tools.json'));
 const decode = (s) => s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&amp;/g, '&');
 
 test('the page opens with What it is / Why it matters / How to use it', () => {
-  const at = ['What is it?', 'Why it matters', 'How to use it'].map((h) => page.indexOf(`<h2>${h}</h2>`));
+  const at = ['What it is', 'Why it matters', 'How to use it'].map((h) => page.indexOf(`<h2>${h}</h2>`));
   assert.ok(at.every((i) => i > 0), JSON.stringify(at));
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.ok(at[2] < page.indexOf('<h2>Check a token</h2>'));

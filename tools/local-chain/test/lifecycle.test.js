@@ -14,6 +14,7 @@ function fakeChain(t, overrides = {}) {
     checkDocker: async () => ({ ok: true }),
     isPortFree: async () => true,
     ensureDescriptors: async () => {},
+    ensureMetadataContract: async () => join(runDir, 'not-read-in-these-tests.wasm'),
     composeUp: async () => { calls.push('up'); },
     composeDown: async () => { calls.push('down'); },
     ...overrides,

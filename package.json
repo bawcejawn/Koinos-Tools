@@ -19,6 +19,8 @@
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
     "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
+    "verify-source": "node tools/source-verification/src/node/cli.js",
+    "test:source-verification": "node --test tools/source-verification/e2e/source-verification.e2e.js",
     "test:token-list": "node --test tools/token-list/e2e/token-list.e2e.js",
     "token-list:recheck": "node tools/token-list/src/recheck.js",
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
