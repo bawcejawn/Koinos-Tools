@@ -93,6 +93,8 @@ npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run health-board  # check the public mainnet nodes and producers now (read only)
 npm run test:health-board # health board end to end, plus its page in a browser (needs Docker)
+npm run governance    # open governance proposals on mainnet now, in plain words (read only)
+npm run test:governance # governance tracker end to end with the real governance contract, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 
