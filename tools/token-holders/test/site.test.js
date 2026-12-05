@@ -1,0 +1,48 @@
+// The token holders page: wired correctly and safe.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+
+test('the page loads only its own code, needs no eval, and has no key or seed fields', () => {
+  const html = read('site/token-holders/index.html');
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /script-src 'self';/);
+  assert.doesNotMatch(csp, /unsafe/);
+  assert.match(csp, /form-action 'none'/);
+  for (const m of html.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(!/^https?:/.test(m[1]), m[1]);
+  assert.doesNotMatch(html, /type="password"|private key"|seed phrase"/i);
+  assert.ok(TOOL_SOURCES.includes('tools/token-holders/src'));
+});
+
+test('the page shows chain data only as text, and only imports this repo\'s code', () => {
+  const app = read('site/token-holders/app.js');
+  assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/[a-z-]+\/src\/[a-z-]+\.js$/);
+  // It never signs or sends.
+  assert.doesNotMatch(app, /kondor|signTransaction|sendTransaction|submit_transaction/);
+});
+
+test('a link naming another node does not read from it by itself', () => {
+  const app = read('site/token-holders/app.js');
+  assert.match(app, /if \(ownNode\) say\(/);
+});
+
+test('the reader code only calls read methods', () => {
+  const src = read('tools/token-holders/src/holders.js');
+  for (const m of src.matchAll(/rpc\(url, '([a-z_.]+)'/g)) {
+    assert.match(m[1], /^(chain\.(get_chain_id|read_contract)|account_history\.get_account_history|transaction_store\.get_transactions_by_id|block_store\.get_blocks_by_id)$/);
+  }
+});
+
+test('the progress folder is git-ignored, and CI runs the end-to-end test', () => {
+  assert.match(read('.gitignore'), /^tools\/token-holders\/holders-data\/$/m);
+  const ci = read('.github/workflows/ci.yml');
+  assert.match(ci, /run: npm run test:token-holders/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['test:token-holders'], 'node --test tools/token-holders/e2e/token-holders.e2e.js');
+  assert.equal(pkg.scripts['token-holders'], 'node tools/token-holders/src/cli.js');
+});
