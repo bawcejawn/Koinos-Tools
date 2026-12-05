@@ -77,7 +77,8 @@ function updateTaxExample() {
   const box = $('tax-example');
   try {
     const p = taxPreview(1000n, { buy_tax_bps: percentToBps($('buy-tax').value), sell_tax_bps: percentToBps($('sell-tax').value) });
-    box.textContent = `Example with 1,000 tokens: a buyer receives ${p.buyReceives} (tax ${p.buyTax}). A seller sells 1,000 and pays ${p.sellCosts} in all (tax ${p.sellTax}).`;
+    const n = (v) => v.toLocaleString('en-US');
+    box.textContent = `Example with 1,000 tokens: a buyer receives ${n(p.buyReceives)} (tax ${n(p.buyTax)}). A seller sells 1,000 and pays ${n(p.sellCosts)} in all (tax ${n(p.sellTax)}).`;
   } catch (e) {
     box.textContent = e.message;
   }

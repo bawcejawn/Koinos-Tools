@@ -29,7 +29,7 @@ function showInputs() {
   for (const box of document.querySelectorAll('[data-input]')) box.hidden = !recipe.inputs.includes(box.dataset.input);
   $('address-label').textContent = { 'code-changed': 'Contract address', 'producer-quiet': 'Producer address' }[r] ?? 'Address';
   $('below-label').textContent = r === 'mana-below' ? 'Alert when Mana is lower than' : 'Alert when the balance is lower than';
-  $('hours-label').textContent = r === 'producer-quiet' ? 'Alert after this many hours without a block (1 to 4)' : 'Look back (hours, 1 to 24)';
+  $('hours-label').textContent = r === 'producer-quiet' ? 'Alert after this many hours without a block (1 to 4)' : 'How far back each hourly check looks (hours, 1 to 24; 2 is fine)';
   // "Any token" makes sense for transfers only.
   const any = $('token').querySelector('option[value="any"]');
   if (any) any.hidden = r !== 'transfers';

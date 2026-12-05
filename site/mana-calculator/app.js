@@ -6,6 +6,7 @@ import { formatAmount, formatWait, gauge, koinFor, parseAmount, timesNow, waitFo
 import { ADDRESS, DEFAULT_NODES, readAccount } from '../lib/tools/mana-calculator/src/chain.js';
 import { KINDS, validateCostsFile } from '../lib/tools/mana-calculator/src/costs.js';
 import { measure } from '../lib/tools/mana-calculator/src/measure.js';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const OLD_COSTS_MS = 2 * 86_400_000;
@@ -47,6 +48,11 @@ function rows() {
   return out;
 }
 
+// Set when neither the measured file nor the newest blocks could be read, so the note says so
+// instead of "Loading" forever.
+let costsFailed = false;
+const COSTS_FAILED = 'Could not read the newest blocks right now. Try "Measure again" in a minute, or add your own cost below.';
+
 function showCosts() {
   const body = $('costs');
   body.replaceChildren();
@@ -64,7 +70,7 @@ function showCosts() {
   if (!list.length) body.append(el('tr', {}, el('td', { colspan: '5', text: 'No costs measured yet. Press "Measure again" below, or add your own.' })));
   const missing = (costs ?? []).filter((c) => !c.median).map((c) => NAMES[c.kind].toLowerCase());
   const note = $('costs-note');
-  if (!costsInfo) note.textContent = 'Loading the measured costs...';
+  if (!costsInfo) note.textContent = costsFailed ? COSTS_FAILED : 'Loading the measured costs...';
   else {
     const age = Date.now() - costsInfo.checkedAt;
     const from = costsInfo.live ? `the newest ${LIVE_BLOCKS.toLocaleString()} mainnet blocks, measured just now` : `recent mainnet blocks, measured by GitHub ${formatWait(age)} ago`;
@@ -74,7 +80,9 @@ function showCosts() {
   }
   const select = $('plan-kind');
   const was = select.value;
-  select.replaceChildren(...list.map((c) => el('option', { value: c.kind, text: `${c.name} (${mana(c.median)})` })));
+  select.replaceChildren(...(list.length
+    ? list.map((c) => el('option', { value: c.kind, text: `${c.name} (${mana(c.median)})` }))
+    : [el('option', { value: '', text: 'No costs yet: add your own cost above' })]));
   if (list.some((c) => c.kind === was)) select.value = was;
 }
 
@@ -139,7 +147,7 @@ async function lookup(text) {
   } catch (e) {
     current = null;
     status.className = 'result bad';
-    status.textContent = e.kind ? `Could not read the chain: ${e.message}. Try again in a minute.` : e.message;
+    status.textContent = e.kind ? plainError(e, 'Could not read the chain: ') : e.message;
   }
   showSummary();
   showCosts();
@@ -168,8 +176,11 @@ async function measureNow() {
     costs = file.costs;
     costsInfo = { checkedAt: file.checkedAt, headHeight: file.headHeight, live: true };
     showCosts();
+    costsFailed = false;
   } catch {
-    $('costs-note').textContent = 'Could not read the newest blocks right now. Try "Measure again" in a minute, or add your own cost below.';
+    costsFailed = true;
+    showCosts();
+    if (costsInfo) $('costs-note').textContent += ' Measuring again did not work right now: try in a minute.';
   } finally {
     button.disabled = false;
   }
@@ -215,6 +226,7 @@ $('plan').addEventListener('submit', (e) => {
 
 // ?addr=1... opens straight to that address (links from other pages).
 const start = new URL(location.href).searchParams.get('addr');
+showCosts();
 showCosts();
 loadCosts();
 if (start && ADDRESS.test(start)) {

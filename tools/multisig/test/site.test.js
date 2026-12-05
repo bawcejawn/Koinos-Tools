@@ -22,7 +22,7 @@ test('the page: pinned local scripts only, the import map hash matches, no key o
 test('the page shows data only as text, imports only this repo\'s code, and checks the code it uploads', () => {
   const app = read('site/multisig/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(koilib|\.\.\/lib\/tools\/(multisig|koilib-fixes)\/src\/.+)$/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(koilib|\.\.\/assets\/errors\.js|\.\.\/lib\/tools\/(multisig|koilib-fixes)\/src\/.+)$/);
   assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
   assert.match(app, /!read\.sealed \|\| !read\.proven\) throw/, 'a multisig without its safety switches or its set-up proof is refused');
   assert.match(app, /state\.built\.oneWay && !\$\('confirm'\)\.checked/);

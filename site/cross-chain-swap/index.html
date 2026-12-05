@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cross-chain swaps · Koinos Tools</title>
+  <meta name="description" content="Swap Koinos tokens for coins on Ethereum, BNB Chain and other chains: both sides lock with the same secret, so both get paid or both get their coins back. Test networks for now.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Cross-chain swaps</h1>
+    <p>Trade Koinos tokens for coins on another chain, without trusting the other person.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A way to swap coins between Koinos and chains like Ethereum, BNB Chain, Base, Arbitrum, Polygon and
+      Avalanche. Each person locks their coins on their own chain with the same secret lock. When one side opens its
+      lock, the key becomes public, and the other side uses it to open theirs.</p>
+
+    <h2>Why it matters</h2>
+    <p>Trading across chains usually means trusting a bridge, an exchange, or the other person to send second. Here
+      nobody has to trust anyone: either both people get paid, or both get their coins back after a deadline. There is
+      no owner and no fee, and the contracts can never change.</p>
+    <p class="notice">Test networks only for now: nothing here can use real money. This page never asks for a
+      private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a
+      similar wallet) for the other chain.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Press <strong>Connect Kondor</strong> and <strong>Connect MetaMask</strong> below.</li>
+      <li><strong>Making an offer:</strong> fill in what you give, what you want, and both receiving addresses (ask
+        the other person for theirs). Press <strong>Lock and make the offer</strong> twice. Send the offer link to the
+        other person.</li>
+      <li><strong>Accepting an offer:</strong> open the link. The page checks the other person's lock. Press
+        <strong>Lock my side</strong> twice, then send the reply link back.</li>
+      <li><strong>Maker:</strong> open the reply link and press <strong>Claim</strong>. <strong>Taker:</strong> open
+        the offer again and press <strong>Claim</strong>. Each of you gets paid.</li>
+      <li>If the other person stops, wait for your deadline and press <strong>Refund</strong>.</li>
+    </ol>
+
+    <h3>1. Wallets</h3>
+    <div class="form">
+      <div class="row">
+        <button type="button" id="connect-kondor">Connect Kondor</button>
+        <span id="kondor-status" class="hint"></span>
+      </div>
+      <label for="koinos-wallet">Your Koinos wallet</label>
+      <select id="koinos-wallet"><option value="">Connect Kondor first</option></select>
+      <div class="row">
+        <button type="button" id="connect-evm" class="secondary">Connect MetaMask</button>
+        <span id="evm-status" class="hint"></span>
+      </div>
+    </div>
+    <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+
+    <h3>2. Make an offer</h3>
+    <div class="form">
+      <label for="give-chain">You give, on</label>
+      <select id="give-chain"></select>
+      <label for="give-token">Token (empty for the chain's own coin on Ethereum-style chains)</label>
+      <input id="give-token" type="text" autocomplete="off" spellcheck="false" maxlength="60" list="give-tokens">
+      <datalist id="give-tokens"></datalist>
+      <label for="give-amount">Amount</label>
+      <input id="give-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="40" placeholder="10">
+      <label for="want-chain">You want, on</label>
+      <select id="want-chain"></select>
+      <label for="want-token">Token</label>
+      <input id="want-token" type="text" autocomplete="off" spellcheck="false" maxlength="60" list="want-tokens">
+      <datalist id="want-tokens"></datalist>
+      <label for="want-amount">Amount</label>
+      <input id="want-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="40" placeholder="0.5">
+      <label for="maker-receive">Your receiving address on the chain you want</label>
+      <input id="maker-receive" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+      <label for="taker-receive">Their receiving address on the chain you give (ask them)</label>
+      <input id="taker-receive" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+      <button type="button" id="make">Lock and make the offer</button>
+    </div>
+    <p id="make-status" class="result" role="status" aria-live="polite"></p>
+    <div id="make-review"></div>
+    <div id="secret-box" hidden>
+      <p>Your secret key for this swap. It stays in this browser. Save a copy: if this browser forgets it, you can't
+        claim, and both sides simply get their coins back after the deadlines.</p>
+      <div class="code"><button type="button" class="copy" data-copy="secret">Copy</button><pre id="secret"></pre></div>
+    </div>
+
+    <h3>3. Open an offer or a reply</h3>
+    <div class="form">
+      <label for="link">Offer or reply link</label>
+      <div class="row">
+        <input id="link" type="text" autocomplete="off" spellcheck="false" maxlength="5000">
+        <button type="button" id="open" class="secondary">Open</button>
+      </div>
+    </div>
+    <p id="swap-status" class="result" role="status" aria-live="polite"></p>
+    <div id="my-offers"></div>
+    <div id="swap-box"></div>
+    <label id="risk-box" hidden><input id="risk-ok" type="checkbox"> I checked the token address with someone I trust and understand a fake token can be worthless or take my coins</label>
+    <div id="actions" class="row"></div>
+    <p id="action-status" class="result" role="status" aria-live="polite"></p>
+    <div id="share-box" hidden>
+      <p id="share-what"></p>
+      <div class="code"><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    </div>
+
+    <details>
+      <summary>Nodes and contracts (advanced)</summary>
+      <p>The swap contract must be on both chains. Until Koinos Tools lists one for a chain, type its address here.
+        The page only accepts contracts that run exactly the code published here, so a fake contract is refused.</p>
+      <div class="form">
+        <label for="koinos-rpc">Koinos test node (for "Koinos local test chain" and "Koinos test node")</label>
+        <input id="koinos-rpc" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="http://127.0.0.1:8280">
+        <label for="koinos-contract">Koinos swap contract</label>
+        <input id="koinos-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+        <label for="evm-rpc">EVM local test chain node</label>
+        <input id="evm-rpc" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="http://127.0.0.1:8545">
+        <label for="evm-contract">EVM swap contract (on the chain you picked)</label>
+        <input id="evm-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+      </div>
+    </details>
+
+    <details>
+      <summary>Put the swap contract on a test network (once per chain)</summary>
+      <p>One swap contract serves everyone on a chain. Until Koinos Tools lists one for a chain, anyone can put the
+        published build there. The page checks the new contract runs exactly this code, then fills in its address
+        above. Share that address with the other person.</p>
+      <ol>
+        <li>Pick the chain below.</li>
+        <li><strong>Koinos:</strong> in Kondor, add a <strong>new account</strong> (its address becomes the
+          contract's), send it a little test KOIN for Mana, share it with <strong>Connect Kondor</strong> and pick
+          it below. <strong>That KOIN stays in the contract account for good</strong>, by design.</li>
+        <li><strong>Ethereum-style chains:</strong> connect MetaMask with an account that has some test coins for
+          the fee.</li>
+        <li>Press <strong>Put it on the chain</strong> and accept in your wallet.</li>
+      </ol>
+      <div class="form">
+        <label for="deploy-chain">Chain</label>
+        <select id="deploy-chain"></select>
+        <label for="deploy-account">New Koinos account (becomes the contract; Koinos only)</label>
+        <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label><input id="deploy-confirm" type="checkbox"> I understand a new Koinos account used for this can never be used for anything else</label>
+        <div class="row"><button type="button" id="deploy">Put it on the chain</button></div>
+      </div>
+      <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>How it works (for developers)</summary>
+      <p>Each chain has a hash time lock contract (HTLC): <code>lock</code> holds coins for one receiver until a
+        deadline, <code>claim</code> (anyone, before the deadline) pays the receiver when shown the 32-byte secret
+        whose SHA-256 is the hashlock, and makes the secret public; <code>refund</code> (anyone, from the deadline)
+        pays the sender back. The maker's deadline is 48 hours; the taker's is 24 hours and always at least 12
+        hours earlier, so the taker has time to claim after the secret is public. Koinos: an AssemblyScript
+        contract uploaded with every <code>authorizes_*</code> switch on (nobody can change it). EVM: a Solidity
+        contract with no owner (native coins and ERC-20 tokens, fee-on-transfer tokens refused). Built on the ideas
+        of fbslo's Koinos Atomic Swaps (MIT).</p>
+      <p>Build both and compare the fingerprints:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:htlc-contract
+npm run build:htlc-evm</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/cross-chain-swap">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

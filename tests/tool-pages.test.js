@@ -43,6 +43,17 @@ for (const tool of pages) {
       assert.match(html, new RegExp(`data-copy="${m[1]}">Copy</button><pre id="${m[1]}">`), m[1]);
     }
   });
+
+  test(`${tool.page}: no command hidden in running text without a Copy button`, () => {
+    const html = read(`site/${tool.page}/index.html`);
+    const inline = [...html.matchAll(/<code>((?:docker|npm run|npx|git clone|node) [^<]*)<\/code>/g)].map((m) => m[1]);
+    assert.deepEqual(inline, [], 'put each command in a <pre> with its own Copy button');
+  });
+
+  test(`${tool.page}: ends with the shared footer (source link and license)`, () => {
+    const html = read(`site/${tool.page}/index.html`);
+    assert.match(html, /<\/main>\s*<footer>[\s\S]*github\.com\/bawcejawn\/Koinos-Tools[\s\S]*MIT[\s\S]*<\/footer>/);
+  });
 }
 
 test('CLAUDE.md has the rule', () => {

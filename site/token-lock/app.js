@@ -9,6 +9,7 @@ import {
   readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, sendAction, setupTokenLock, sha256Hex,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null };
@@ -166,7 +167,7 @@ async function openLocker() {
     say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
     await Promise.all([showLocks('all'), showPools()]);
   } catch (e) {
-    say('lock-status', `Could not open it: ${e.message}`, 'bad');
+    say('lock-status', plainError(e, 'Could not open it: '), 'bad');
   }
 }
 
@@ -223,7 +224,7 @@ async function showLocks(by, address = '') {
     if (locks.length >= max) text += ` (only the first ${max} are shown; anyone can make small locks, so check the amounts)`;
     say('find-token-result', `${text}.`, locks.length ? 'ok' : '');
   } catch (e) {
-    say('find-token-result', `Could not read the locks: ${e.message}`, 'bad');
+    say('find-token-result', plainError(e, 'Could not read the locks: '), 'bad');
   }
 }
 
@@ -294,7 +295,7 @@ async function showPools() {
     if (!pools.length) list.append(el('li', { class: 'finding', text: 'No staking pools yet.' }));
     for (const pool of pools) list.append(await poolItem(pool));
   } catch (e) {
-    list.append(el('li', { class: 'finding level-warning', text: `Could not read the pools: ${e.message}` }));
+    list.append(el('li', { class: 'finding level-warning', text: plainError(e, 'Could not read the pools: ') }));
   }
 }
 

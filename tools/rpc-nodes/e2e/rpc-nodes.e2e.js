@@ -125,7 +125,9 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     await page.waitForFunction(() => /api\.koinos\.io/.test(document.querySelector('#nodes')?.textContent ?? ''));
     for (const m of methods) assert.ok(['chain.get_chain_id', 'chain.get_head_info', 'block_store.get_blocks_by_height'].includes(m), m);
 
-    // Copy gives the exact file address.
+    // Copy gives the exact file address (in the closed "For app builders" block: open it first).
+    assert.equal(await page.isVisible('button[data-copy="file-url"]'), false, 'developer detail starts closed');
+    await page.click('summary:has-text("For app builders")');
     await page.click('button[data-copy="file-url"]');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json');
 

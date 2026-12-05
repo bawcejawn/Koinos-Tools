@@ -8,6 +8,7 @@ import {
   ADDRESS, KOIN_MAINNET, MULTISIG_ABI, NETWORKS, TEMPLATE_SHA256, TOKEN_APPROVE_ENTRY, TRANSFER_ENTRY, buildAction, checkAllowances, describeCall,
   describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null, verified: null, allowances: [] };
@@ -199,7 +200,7 @@ async function openWallet() {
     pickOwner();
     await showWallet();
   } catch (e) {
-    say('ms-status', `Could not open it: ${e.message}`, 'bad');
+    say('ms-status', plainError(e, 'Could not open it: '), 'bad');
   }
 }
 
@@ -251,7 +252,7 @@ async function showAllowances() {
       list.append(el('li', { class: 'finding', text: `No token allowances found (checked: ${net === 'mainnet' ? 'KOIN, VHP, the verified tokens, and ' : ''}every token its history shows an allowance for). Approvals of NFTs or other contracts' own permissions given before it was set up can not be checked: only trust a multisig whose set-up you or a co-owner watched.` }));
     }
   } catch (e) {
-    list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this wallet could not be checked (${e.message}). Check it on the allowance checker page before you send funds to it.` }));
+    list.append(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this wallet could not be checked: ')} Check it on the allowance checker page before you send funds to it.` }));
   }
 }
 
@@ -300,7 +301,7 @@ async function showProposals() {
     for (const p of proposals) list.append(await proposalItem(p));
     $('older-row').hidden = BigInt(proposals.length) >= state.info.proposalCount;
   } catch (e) {
-    list.append(el('li', { class: 'finding level-warning', text: `Could not read the proposals: ${e.message}` }));
+    list.append(el('li', { class: 'finding level-warning', text: plainError(e, 'Could not read the proposals: ') }));
   }
 }
 

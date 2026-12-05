@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MIT
+// TEST ONLY tokens for the cross-chain swap end-to-end test (never deployed anywhere real).
+pragma solidity 0.8.28;
+
+/// A plain ERC-20 that returns true (like USDC). Anyone can mint: test only.
+contract TestToken {
+    string public symbol;
+    uint8 public decimals;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    constructor(string memory s, uint8 d) { symbol = s; decimals = d; }
+    function mint(address to, uint256 v) external { balanceOf[to] += v; }
+    function approve(address s, uint256 v) external returns (bool) { allowance[msg.sender][s] = v; return true; }
+    function transfer(address to, uint256 v) external virtual returns (bool) { _move(msg.sender, to, v); return true; }
+    function transferFrom(address f, address to, uint256 v) external virtual returns (bool) {
+        require(allowance[f][msg.sender] >= v, "allowance");
+        allowance[f][msg.sender] -= v;
+        _move(f, to, v);
+        return true;
+    }
+    function _move(address f, address to, uint256 v) internal virtual { require(balanceOf[f] >= v, "balance"); balanceOf[f] -= v; balanceOf[to] += v; }
+}
+
+/// Returns nothing from transfer and transferFrom, like USDT on Ethereum.
+contract NoReturnToken {
+    string public symbol = "USDT";
+    uint8 public decimals = 6;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    function mint(address to, uint256 v) external { balanceOf[to] += v; }
+    function approve(address s, uint256 v) external { allowance[msg.sender][s] = v; }
+    function transfer(address to, uint256 v) external { require(balanceOf[msg.sender] >= v); balanceOf[msg.sender] -= v; balanceOf[to] += v; }
+    function transferFrom(address f, address to, uint256 v) external {
+        require(allowance[f][msg.sender] >= v && balanceOf[f] >= v);
+        allowance[f][msg.sender] -= v; balanceOf[f] -= v; balanceOf[to] += v;
+    }
+}
+
+/// Keeps 1% of every transfer: must be refused.
+contract FeeToken is TestToken {
+    constructor() TestToken("FEE", 18) {}
+    function _move(address f, address to, uint256 v) internal override {
+        require(balanceOf[f] >= v, "balance");
+        balanceOf[f] -= v;
+        balanceOf[to] += v - v / 100;
+    }
+}
+
+interface IHtlc {
+    function claim(uint256 id, bytes32 secret) external;
+    function refund(uint256 id) external;
+}
+
+/// A receiver that, when paid, tries to call back into the swap contract (claim again, or refund another lock).
+contract ReenterReceiver {
+    IHtlc public target;
+    uint256 public otherId;
+    bytes32 public secret;
+    bool public tried;
+    bool public reentered;
+    function arm(IHtlc t, uint256 other, bytes32 s) external { target = t; otherId = other; secret = s; }
+    receive() external payable {
+        tried = true;
+        try target.claim(otherId, secret) { reentered = true; } catch {}
+        try target.refund(otherId) { reentered = true; } catch {}
+    }
+}

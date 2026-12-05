@@ -141,3 +141,33 @@ also stamps each giveaway on chain from a server wallet. No free, self-run Koino
   in secret and publishes only one. Entrants should only trust a draw whose fingerprint was posted in public
   before the start block. A host could also keep entrants out of the list; publishing the list lets people
   check they are in it.
+
+## Item 44: Cross-chain swaps
+
+**What exists.** [Koinos Atomic Swaps](https://github.com/fbslo/koinos-atomic-swaps) by fbslo (MIT, 2022):
+hash-time-locked swaps between Koinos and BNB Smart Chain, Polygon and Avalanche. Its Koinos contract is
+upgradeable, uses keccak for the secret, and the EVM side handles ERC-20 only. Bridges (for example wrapped
+tokens) exist, but they ask people to trust the bridge. No maintained, published HTLC for Koinos today.
+
+**What we reuse.** The idea and the order of steps from fbslo's design (read only, nothing copied), and the
+escrow's checked Koinos send (network check, dry run for Mana, what the wallet signed equals what was built).
+
+**Design, and why.**
+
+- One shared HTLC contract per chain, code that can never change: Koinos with all three `authorizes_*`
+  switches on; Solidity with no owner. Pages accept a contract only if its code fingerprint matches the build
+  published here, so a fake contract named in a link is refused.
+- SHA-256 secrets (32 bytes), because both Koinos (`sha2_256` system call) and the EVM (precompile) have it.
+- The second locker (the taker) gets the shorter deadline: at most 24 hours and always at least 12 hours
+  before the maker's 48, so the taker can always claim after the secret is public. The taker refuses to lock
+  if less than 2 hours would be left; the maker refuses to claim a lock that ends within 15 minutes.
+- Exact amounts only: the Koinos contract checks the balance it received, the EVM contract too (fee-on-transfer
+  tokens are refused) and supports tokens that return nothing (USDT style). EVM approvals are for the exact amount.
+- Anyone may claim (the coins only go to the receiver) and anyone may refund after the deadline (the coins only
+  go back to the sender), so nothing gets stuck if a person is away.
+- Main coins plus common bridged tokens: each chain's native coin and Circle's test USDC
+  (developers.circle.com, checked 2026-12-05).
+- Test networks only, as agreed with Carl: the library refuses EVM mainnet chain ids and Koinos mainnet.
+- Tested on a local Koinos chain and a local EVM chain (npm hardhat node; its development accounts are unlocked,
+  so no keys are handled), including reentrancy and fee-token attack contracts on both sides.
+

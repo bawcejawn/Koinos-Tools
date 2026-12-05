@@ -49,6 +49,9 @@ test('roadmap has one filter button per used group, plus All', () => {
 
 test('says so when everything is live', () => {
   assert.match(renderRoadmap({ tools: [tool('a', 'live')] }), /Everything on the list is live/);
+  // "Being built 0" is not shown; a real count is.
+  assert.doesNotMatch(renderRoadmap({ tools: [tool('a', 'live'), tool('bb', 'planned')] }), /Being built 0/);
+  assert.match(renderRoadmap({ tools: [tool('a', 'building')] }), /Being built 1/);
 });
 
 test('filter shows only the picked group, in build order', () => {

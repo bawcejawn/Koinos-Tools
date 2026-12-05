@@ -7,6 +7,7 @@ export const KINDS = ['tool', 'standard', 'research'];
 // short is the word used in the README roadmap's Group column.
 export const CATEGORIES = [
   { id: 'wallet', short: 'Wallet', name: 'Wallet safety and everyday use' },
+  { id: 'create', short: 'Make your own', name: 'Make your own: tokens and contracts, no coding' },
   { id: 'developer', short: 'Developer', name: 'For developers' },
   { id: 'network', short: 'Network', name: 'Network, tokens and governance' },
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
@@ -242,7 +243,7 @@ export function renderRoadmap(registry) {
     '<section class="progress-box">',
     `<p class="big">${s.live} of ${s.total} live</p>`,
     `<progress max="${s.total}" value="${s.live}" aria-label="${s.live} of ${s.total} items are live">${s.live} of ${s.total}</progress>`,
-    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span> <span class="pill pill-building">Being built ${s.building}</span> <span class="pill pill-planned">Planned ${s.planned}</span></p>`,
+    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span></p>`,
     nextLine,
     '</section>',
     filters,

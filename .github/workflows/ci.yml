@@ -383,6 +383,25 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:token-lock
 
+  cross-chain-swap:
+    # Cross-chain swaps: the Koinos lock contract built with the pinned compiler (must match
+    # tools/cross-chain-swap/contract/wasm.sha256) and the EVM one with the pinned solc (must match
+    # evm/runtime.sha256), a local Koinos chain in Docker plus a local EVM chain (hardhat node from npm),
+    # swaps both ways, refunds, refusals, attack contracts, then its web page in a real browser. Linux only.
+    name: Cross-chain swaps end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:cross-chain-swap
+
   multisig:
     # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
     # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN

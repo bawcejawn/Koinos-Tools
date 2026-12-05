@@ -7,6 +7,7 @@ import {
   readTxTime, readUploads, shortSha, upgradeRule, validateNotices, validateWatchlist, RECOMMENDED_NOTICE_HOURS,
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { copyButton } from '../assets/copy.js';
+import { plainError, isNetworkError } from '../assets/errors.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -182,7 +183,7 @@ async function fillWatchedCard(card, c) {
     status.replaceChildren(...parts);
     if (c.updatesOften) lastUpdate(status, c.address);
   } catch (e) {
-    status.replaceChildren(el('span', { class: 'warn', text: `Could not read it right now (${e.message}).` }));
+    status.replaceChildren(el('span', { class: 'warn', text: isNetworkError(e) ? 'Could not reach a node right now.' : `Could not read it right now (${e.message}).` }));
   }
 }
 
@@ -242,7 +243,7 @@ async function check(address) {
     state = await stateOf(address);
   } catch (e) {
     stateCache.delete(address);
-    if (run === checking) show('danger', `Could not read it: ${e.message}`);
+    if (run === checking) show('danger', plainError(e, 'Could not read it: '));
     return;
   }
   if (run !== checking) return;
@@ -289,9 +290,15 @@ async function check(address) {
       readTxTime(MAINNET_NODE, u.tx).then((t) => { if (t?.time) item.prepend(el('strong', { text: `${when(t.time)}: ` })); }).catch(() => {});
     }
     uploads.replaceChildren(el('p', {}, el('strong', { text: 'Code uploads (newest first):' })), list);
+    // What changed between versions is on the contract diff page, not repeated here.
+    if (found.uploads.length > 1) {
+      const diff = new URL('../contract-diff/', location.href);
+      diff.searchParams.set('a', address);
+      uploads.append(el('p', {}, el('a', { href: diff.href, text: 'See what changed between these versions' })));
+    }
     if (partly) uploads.append(el('p', { class: 'hint', text: partly.trim() }));
   } catch (e) {
-    if (run === checking) uploads.replaceChildren(el('p', { class: 'hint', text: `Could not read its history: ${e.message}` }));
+    if (run === checking) uploads.replaceChildren(el('p', { class: 'hint', text: plainError(e, 'Could not read its history: ') }));
   }
 }
 

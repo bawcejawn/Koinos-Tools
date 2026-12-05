@@ -42,9 +42,10 @@ for (const file of files) {
     const list = code.match(/READ_METHODS\s*=\s*(?:Object\.freeze\(|new Set\()?\[([\s\S]*?)\]/);
     assert.ok(list, `${file} builds JSON-RPC requests but has no READ_METHODS list`);
     assert.match(code, /!READ_METHODS\.(includes|has)\(method\)/, `${file} must refuse methods that are not in READ_METHODS`);
-    const methods = [...list[1].matchAll(/'([a-z_]+\.[a-z_]+)'/g)].map((m) => m[1]);
+    // Koinos methods look like chain.get_head_info; EVM ones like eth_call.
+    const methods = [...list[1].matchAll(/'([a-z_]+\.[a-z_]+|eth_[A-Za-z]+)'/g)].map((m) => m[1]);
     assert.ok(methods.length > 0);
-    for (const m of methods) assert.doesNotMatch(m, /submit|upload|set_system|apply_/, `${file}: ${m} is not a read method`);
+    for (const m of methods) assert.doesNotMatch(m, /submit|upload|set_system|apply_|send|sign/i, `${file}: ${m} is not a read method`);
   });
 }
 

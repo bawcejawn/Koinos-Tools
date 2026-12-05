@@ -34,9 +34,9 @@ function link(url, text) {
 // Where an ABI comes from: public source code at a fixed commit, or the ABI its owner attached on
 // chain, copied with the code fingerprint it came with.
 function sourceLink(source) {
-  if (source.onChain) return link(`https://koinosscan.com/address/${source.onChain}`, `${source.author} (on chain, ${source.copied})`);
+  if (source.onChain) return link(`https://koinosscan.com/address/${source.onChain}`, `${source.author} · on chain · ${source.copied}`);
   const host = (() => { try { return new URL(source.url).hostname; } catch { return ''; } })();
-  return link(source.url, `${source.author} (${host})`);
+  return link(source.url, host ? `${source.author} · ${host}` : source.author);
 }
 
 function sourceLine(source) {

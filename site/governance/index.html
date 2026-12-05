@@ -56,8 +56,9 @@
         you. Ask its operator how it will vote on each proposal, and tell them what you want.</li>
       <li><strong>Block producers:</strong> to vote yes, add the proposal under <code>approve-proposals</code> in the
         <code>block_producer:</code> section of your node's <code>config.yml</code> (each proposal below has a
-        <strong>Copy</strong> button with the exact lines), then restart the block producer (Docker:
-        <code>docker compose restart block_producer</code>). To vote no, leave it out. Before voting yes on new code, check
+        <strong>Copy</strong> button with the exact lines), then restart the block producer. With Docker:
+        <div class="code"><button type="button" class="copy" data-copy="restart-bp">Copy</button><pre id="restart-bp">docker compose restart block_producer</pre></div>
+        To vote no, leave it out. Before voting yes on new code, check
         its <strong>Public source</strong> line: code that can't be rebuilt from public source can't be read by anyone,
         so ask the proposer to publish it first. Your vote counts only during
         the two voting weeks; after a restart, your address shows under <strong>Producers voting yes</strong>.</li>
@@ -102,5 +103,8 @@ for (const p of proposals) console.log(explain(p, { head, votes }));</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/governance">Code and tests</a></p>
     </details>
   </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
 </body>
 </html>
