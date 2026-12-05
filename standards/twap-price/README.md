@@ -182,7 +182,9 @@ take the median again, and flag the answer as *thin* when fewer than two pools o
 
 - A Few Pools v2 pools: `get_oracle(token_a, token_b)` returns fields 1 to 5 with the same meaning and math. It does
   not return fields 6 to 9, so a reader must learn the token order from the pool itself (its `get_pool` method),
-  and tell the reference library so with `twapQ64(start, end, { requireTokens: false })`.
+  and tell the reference library so with `twapQ64(start, end, { requireTokens: false })`. The library's
+  `readAfpObservation` does this for you (`measureTwap(..., { kind: 'a-few-pools' })`), and the website lists A Few
+  Pools' mainnet pools so nothing has to be typed.
 - KoinDX v2 pairs: no running totals today. An off-chain reader can sample `get_reserves` over time instead, at the
   cost of trusting its own sampling; a pool upgrade adding F1 to F3 would make them feeds.
 - Adding fields: later versions may add fields numbered 10 and up. Readers MUST ignore fields they don't know.
