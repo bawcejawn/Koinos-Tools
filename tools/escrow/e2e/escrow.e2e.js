@@ -20,6 +20,7 @@ import { ESCROW_ABI } from '../src/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import { REENTER_WALLET_ABI } from './contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from './contracts/fee-token/abi.js';
+import { RELAY_ABI } from './contracts/relay/abi.js';
 import {
   TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, readDeal, readEscrow,
   readTokenMeta, sendEscrowAction,
@@ -334,6 +335,44 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /would not receive the full amount/);
     assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
     assert.equal(await raw(alice, [await op('cancel', { id: String(id) })]), 'ok');
+  });
+
+  await t.test('attack: a contract the person called for something else can\'t make, take or cancel deals for them', async () => {
+    const R = await deployTest('relay', RELAY_ABI);
+    const relayed = async (fn, args) => {
+      const inner = (await esc().functions[fn](args, { onlyOperation: true })).operation.call_contract;
+      return (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    };
+    const t0 = await now();
+    // test KOIN needs no allowance, so before the fix a contract could pull it from whoever signed
+    const args = { maker: A, taker: '', give_token: KOIN, give_amount: String(2n * E8), get_token: TKN, get_amount: '1', deadline: String(t0 + 3_600_000), note: '' };
+    const before = await balance(KOIN, A);
+    // the relay works for calls that need nobody's signature (a positive control)
+    assert.equal(await raw(alice, [await relayed('get_info', {})]), 'ok');
+    assert.match(await raw(alice, [await relayed('create', args)]), /must call this directly/);
+    assert.ok(await balance(KOIN, A) > before - E8, 'nothing was taken from Alice (only Mana)');
+    assert.equal(await raw(alice, [await op('create', args)]), 'ok', 'a direct call still works');
+    const id = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
+    assert.match(await raw(alice, [await relayed('cancel', { id: String(id) })]), /must call this directly/);
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: B, spender: ESC, value: '1' }, { onlyOperation: true })).operation;
+    assert.match(await raw(bob, [ap, await relayed('take', { id: String(id), taker: B })]), /must call this directly/);
+    assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
+  });
+
+  await t.test('allowances: a set-up account that sent anything is refused, and an escrow whose address gave one gets no deposits', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const K = key.getAddress();
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(key, [ap]), 'ok');
+    await assert.rejects(deployEscrow({ provider, nodeUrl, signer: key, bytecode, network: 'test' }), /already sent transactions/);
+    // set up anyway, by hand: the page code then refuses to put tokens in it
+    assert.equal(await raw(key, buildDeployOperations(K, bytecode)), 'ok');
+    assert.equal((await readEscrow({ nodeUrl, provider, address: K })).ok, true);
+    await assert.rejects(
+      sendEscrowAction({ provider, nodeUrl, signer: alice, escrow: K, network: 'test', action: 'create', form: { giveToken: TKN, giveAmount: '5', getToken: KOIN, getAmount: '1', days: '1' } }),
+      /permission to move its tokens/,
+    );
   });
 
   await t.test('the web page: put an escrow on the chain, make a deal, take it from the shared link', async (tt) => {
