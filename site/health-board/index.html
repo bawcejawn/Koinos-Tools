@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Node health board · Koinos Tools</title>
+  <meta name="description" content="Is Koinos running well right now? A free page that checks the public Koinos nodes and shows who is producing blocks, with alerts.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Node health board</h1>
+    <p>Is Koinos running well right now?</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A free page that checks the public Koinos nodes (the servers wallets and apps talk to) and shows which
+      block producers made the newest blocks. Your browser does the checks, and GitHub also checks every 30 minutes
+      and keeps two weeks of history.</p>
+
+    <h2>Why it matters</h2>
+    <p>When a node is down, stuck or behind, the wallets and apps that use it show old balances or fail. When one
+      producer makes most of the blocks, the network leans on them. This page shows both in plain words, and can
+      tell you when something goes wrong, with no paid server.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>The page checks by itself when it opens. Press <strong>Check now</strong> to check again.</li>
+      <li>Read the box below the button. Green means all good. Amber or red lists each problem in plain words.</li>
+      <li>To be told while you work: tick <strong>Keep watching</strong> (checks every minute while this page is open),
+        then press <strong>Desktop alerts</strong> and click <strong>Allow</strong>.</li>
+      <li>To get an email even with this page closed: open the
+        <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools page on GitHub</a> and sign in (free). Click
+        <strong>Watch</strong> at the top right, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click
+        <strong>Apply</strong>. When GitHub's check sees a problem twice in a row, it opens an
+        <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">alert issue</a> and GitHub emails you.</li>
+      <li>Run your own node, or produce blocks? Add it under <strong>Your node and producer</strong> below. It is saved
+        only in this browser.</li>
+    </ol>
+
+    <h3>Right now</h3>
+    <div class="form">
+      <div class="row">
+        <button type="button" id="check">Check now</button>
+        <label><input type="checkbox" id="watch"> Keep watching</label>
+        <button type="button" id="notify" class="secondary">Desktop alerts</button>
+      </div>
+      <label for="blocks">Producers: look at the last</label>
+      <select id="blocks">
+        <option value="200">200 blocks</option>
+        <option value="500">500 blocks</option>
+        <option value="1000">1,000 blocks</option>
+      </select>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="summary" role="alert"></div>
+    <p id="watch-note" class="hint" aria-live="polite"></p>
+
+    <h3>Nodes</h3>
+    <table>
+      <thead><tr><th>Node</th><th>Status</th><th>Newest block</th><th>Block made</th><th>Answer time</th><th>Up (GitHub, 2 weeks)</th><th></th></tr></thead>
+      <tbody id="nodes"></tbody>
+    </table>
+
+    <h3>Block producers</h3>
+    <p id="producers-note" class="hint"></p>
+    <table>
+      <thead><tr><th>Producer address</th><th>Blocks</th><th>Share</th><th>Last block</th></tr></thead>
+      <tbody id="producers"></tbody>
+    </table>
+    <p class="hint">Each Koinos block names the producer address that made it. A producer's share of blocks follows
+      the VHP it holds, plus some luck, so small shares jump around from hour to hour.</p>
+
+    <h3>GitHub's last check</h3>
+    <div id="github"></div>
+    <p><a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">All alert issues</a></p>
+
+    <h3>Your node and producer</h3>
+    <form id="add-node-form" class="form">
+      <label for="my-node">Your node's address</label>
+      <input id="my-node" type="url" placeholder="https://your-node.example" autocomplete="off" spellcheck="false" maxlength="200">
+      <button type="submit">Add node</button>
+      <p id="add-node-note" class="hint" aria-live="polite"></p>
+    </form>
+    <p class="hint">Your node must allow calls from web pages (its JSON-RPC answers with
+      <code>Access-Control-Allow-Origin</code>, as the standard Koinos node does). A node on this computer can use
+      <code>http://127.0.0.1:port</code>.</p>
+    <form id="add-producer-form" class="form">
+      <label for="my-producer">Producer address to watch</label>
+      <input id="my-producer" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <button type="submit">Watch producer</button>
+      <p id="add-producer-note" class="hint" aria-live="polite"></p>
+    </form>
+    <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
+
+    <details>
+      <summary>For developers</summary>
+      <p>Everything here is free to reuse (MIT). The data files are published with this page:</p>
+      <ul>
+        <li><a href="nodes.json">nodes.json</a>: the public nodes that are checked. Add one by pull request.</li>
+        <li><a href="data/latest.json">data/latest.json</a>: GitHub's newest check, with every node, the producers and the alerts.</li>
+        <li><a href="data/history.json">data/history.json</a>: one short entry per check, two weeks.</li>
+      </ul>
+      <p>Run the same check on your own computer (Node.js 22 or newer, in the Koinos Tools folder):</p>
+      <div class="code"><button type="button" class="copy" data-copy="run">Copy</button><pre id="run">npm run health-board</pre></div>
+      <p>Use the checker in your own code (no dependencies, browser or Node.js):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { checkNode, rateNodes } from './tools/health-board/src/health.js';
+
+const results = await Promise.all(['https://api.koinos.io'].map((url) => checkNode(url)));
+console.log(rateNodes(results)); // status: ok, slow, behind, stale, wrong-chain or down</pre></div>
+      <p>The rules: a node is <em>down</em> if it does not answer within 10 seconds, <em>stuck</em> if its newest block is
+        more than 90 seconds old, <em>behind</em> if it is more than 20 blocks behind the best node, and <em>slow</em> if it
+        takes more than 3 seconds. The alert issue opens only after a problem is seen in two checks in a row (at most
+        3 new issues a day), and closes after two clear checks.</p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

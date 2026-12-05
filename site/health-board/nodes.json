@@ -1,0 +1,19 @@
+{
+  "$comment": "Public Koinos mainnet API nodes the health board checks. Add a node by pull request: it must be public, https://, and source must link to where its operator says it is public. Read by tools/health-board and the page.",
+  "format": "koinos-node-list/1",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "nodes": [
+    {
+      "name": "api.koinos.io",
+      "url": "https://api.koinos.io",
+      "operator": "Koinos (official)",
+      "source": "https://docs.koinos.io"
+    },
+    {
+      "name": "api.koinosblocks.com",
+      "url": "https://api.koinosblocks.com",
+      "operator": "koinosblocks.com",
+      "source": "https://koinosblocks.com"
+    }
+  ]
+}

@@ -26,7 +26,9 @@
     "token-list:discover": "node tools/token-list/src/discover.js",
     "test:swap-quote": "node --test tools/swap-quote/e2e/swap-quote.e2e.js tools/swap-quote/e2e/page.e2e.js",
     "build:twap-contract": "npm ci --prefix tools/twap-price/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/twap-price/contract",
-    "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js"
+    "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js",
+    "health-board": "node tools/health-board/src/cli.js",
+    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

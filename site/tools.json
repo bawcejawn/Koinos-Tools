@@ -87,9 +87,9 @@
       "name": "Block producer and node health board",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "A free browser page that reads the chain and shows block producer and node health, with alerts.",
-      "page": null
+      "status": "live",
+      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, in plain words. GitHub checks every 30 minutes, keeps two weeks of history and opens an alert issue you can get by email.",
+      "page": "health-board"
     },
     {
       "id": "fast-tx-research",
