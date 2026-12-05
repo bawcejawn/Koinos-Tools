@@ -58,6 +58,7 @@ already has, and link to it or build on it rather than copy it.
 | 31 | 40 | DAO voting: proposals token holders vote on with locked tokens, a start, an end and a minimum turnout; built from the A Few Pools votes contract. [Page](https://bawcejawn.github.io/Koinos-Tools/dao-voting/), [code](tools/dao-voting/) | Developer | tool | live |
 | 32 | 41 | Fair sale with a bonding curve: a token sold at a price that rises by a public formula as more is sold, and can be sold back (not a launchpad). [Page](https://bawcejawn.github.io/Koinos-Tools/fair-sale/), [code](tools/fair-sale/) | Developer | tool | live |
 | 33 | 42 | Raffle and giveaway with provably fair winners: winners picked from future Koinos blocks, checkable by anyone; based on the WinFairly draw method. [Page](https://bawcejawn.github.io/Koinos-Tools/raffle/), [code](tools/raffle/) | Developer | tool | live |
+| 34 | 43 | Airdrop claims: the sender locks tokens and a list in one shared, code-locked claims contract; anyone types an address to find every airdrop waiting for it and claims it. Each airdrop ends never or on a date, after which unclaimed tokens are locked forever or burned. [Page](https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/), [code](tools/airdrop-claims/) | Network | tool | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

@@ -11,14 +11,19 @@ import {
 import {
   AirdropError, batchRcLimit, batchSizeFor, describeSendError, manaNeeded, measureBatch, readBlockLimits, resolveUnknown, sendAirdrop,
 } from '../lib/tools/airdrop/src/send.js';
-import { newProgress, readMore, readToken } from '../lib/tools/token-holders/src/holders.js';
+import { newProgress, readToken } from '../lib/tools/token-holders/src/holders.js';
+import { readAllHolders } from '../lib/tools/airdrop/src/holders.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
+import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
+import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
 const HOLDER_ENTRIES = 100_000; // token history entries read for a holder list
 const SAVE_KEY = (id) => `koinos-tools-airdrop:${id}`;
+const CLAIM_KEY = (id) => `koinos-tools-airdrop-claims:${id}`;
 
 const state = {
   sender: null, // the address Kondor gave
@@ -78,11 +83,13 @@ function setBusy(on) {
 function updateStart() {
   const ready = state.sender && state.audit?.pass && state.plan && state.plan.rows.length > 0 && $('confirm').checked;
   $('start').disabled = state.busy || !ready;
-  const p = state.plan?.saved?.progress;
+  const claim = deliverMode() === 'claim';
+  const p = claim ? loadClaim(state.plan?.id)?.progress : state.plan?.saved?.progress;
   const started = p?.some((x) => x);
-  $('start').textContent = started ? 'Continue the airdrop' : 'Start the airdrop';
+  $('start').textContent = claim ? (started ? 'Continue setting up the claims' : 'Set up the claim airdrop') : (started ? 'Continue the airdrop' : 'Start the airdrop');
   $('recheck').hidden = !started;
-  $('report').hidden = !state.plan;
+  $('report').hidden = !state.plan || claim;
+  for (const r of document.querySelectorAll('input[name="deliver"]')) r.disabled = state.busy || Boolean(state.plan?.saved?.progress?.some((x) => x) || loadClaim(state.plan?.id)?.progress?.some((x) => x));
 }
 
 // Which node and network the person picked. For "another node", its chain id decides.
@@ -117,6 +124,7 @@ function resetFromNetwork() {
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
   resetFromNetwork();
+  showDeliver();
 });
 $('custom-url').addEventListener('change', resetFromNetwork);
 $('confirm').addEventListener('change', updateStart);
@@ -189,9 +197,9 @@ $('connect').addEventListener('click', async () => {
 
 // Kondor's signer, wrapped so koilib's transaction is handed over as plain data (the extension
 // cannot receive class instances) with the token ABI built into koilib, so Kondor shows "transfer".
-function kondorSigner(address, token) {
+function kondorSigner(address, token, more = {}) {
   const inner = window.kondor.getSigner(address);
-  const abis = { [token]: JSON.parse(JSON.stringify(utils.tokenAbi)) };
+  const abis = { [token]: JSON.parse(JSON.stringify(utils.tokenAbi)), ...JSON.parse(JSON.stringify(more)) };
   return {
     getAddress: () => address,
     async signTransaction(transaction) {
@@ -317,11 +325,12 @@ $('read-holders').addEventListener('click', async () => {
     const node = state.node ?? (state.node = await pickNode());
     const progress = newProgress(token, node.chainId);
     $('holders-status').textContent = 'Reading the token\'s history…';
-    await readMore(node.url, progress, {
+    await readAllHolders(node.url, progress, {
       maxEntries: HOLDER_ENTRIES,
       signal: controller.signal,
       onProgress: (p) => { $('holders-status').textContent = `Read ${n(Object.keys(p.balances).length)} holders so far…`; },
     });
+    if (controller.signal.aborted) throw new Error('stopped before the list was finished, so it was not used');
     const holders = Object.entries(progress.balances).map(([address, balance]) => ({ address, balance }));
     const complete = progress.hi !== null && progress.hi <= progress.lo;
     state.holders = { token, decimals: null, holders, source: 'chain' };
@@ -391,6 +400,7 @@ $('plan').addEventListener('click', async () => {
     const balance = await senderBalance({ url: node.url, token: state.audit.address, sender: state.sender });
     showPlan(result, balance);
     renderSend();
+    showDeliver();
     if (result.errors.length) say(`${n(result.errors.length)} line(s) have a problem: fix them, then check the list again.`, 'bad');
     else if (rows.length === 0) say('Nobody to send to.', 'bad');
     else if (state.plan.total > balance) say('Your wallet does not hold enough of the token for this list.', 'bad');
@@ -512,7 +522,7 @@ $('start').addEventListener('click', async () => {
     say('This browser does not let the page save its progress (a private window, or storage is blocked). Open the page in a normal window: without saving, a reload could send the airdrop twice.', 'bad');
     return;
   }
-  await withAirdropLock(runAirdrop);
+  await withAirdropLock(deliverMode() === 'claim' ? runClaimSetup : runAirdrop);
 });
 
 // One run (or check) per airdrop at a time, across all tabs of this browser. Without locks (a very
@@ -638,7 +648,7 @@ async function runAirdrop() {
 }
 
 $('recheck').addEventListener('click', () => {
-  if (state.plan && !state.busy) withAirdropLock(recheck);
+  if (state.plan && !state.busy) withAirdropLock(deliverMode() === 'claim' ? recheckClaims : recheck);
 });
 
 async function recheck() {
@@ -672,6 +682,207 @@ $('report').addEventListener('click', () => {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 });
 
+// ---- 4b. let people claim ----
+
+function deliverMode() {
+  return document.querySelector('input[name="deliver"]:checked')?.value === 'claim' ? 'claim' : 'send';
+}
+
+function showDeliver() {
+  const claim = deliverMode() === 'claim';
+  $('claim-box').hidden = !claim;
+  $('expiry-row').hidden = document.querySelector('input[name="expiry"]:checked')?.value !== 'date';
+  $('claims-contract-row').hidden = !claim || $('network').value === 'mainnet';
+  $('send-box').hidden = claim || !state.plan;
+  if (claim && state.plan) {
+    const est = manaEstimate(state.plan.rows.length);
+    $('claim-cost').textContent = `Mana for you: about ${formatMana(est.claims)} to set it up, in ${n(Math.ceil(state.plan.rows.length / 200) || 1)} or so transactions (sending to everyone now would use about ${formatMana(est.send)}). Each person pays about 0.02 Mana for their own claim.`;
+  } else $('claim-cost').textContent = '';
+  const saved = claim ? loadClaim(state.plan?.id) : null;
+  if (saved?.progress) renderClaimProgress(saved, saved.progress.length);
+  updateStart();
+}
+for (const r of document.querySelectorAll('input[name="deliver"], input[name="expiry"]')) r.addEventListener('change', showDeliver);
+
+function claimsAddress() {
+  const node = state.node;
+  if (node?.network === 'mainnet') {
+    if (!CLAIMS_CONTRACTS.mainnet) throw new Error('Claim airdrops are not live on Koinos mainnet yet: the shared claims contract has not been uploaded. Use "Send to everyone now" for now.');
+    return CLAIMS_CONTRACTS.mainnet;
+  }
+  const a = $('claims-contract').value.trim();
+  if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)) throw new Error('Type the claims contract address for this test chain.');
+  return a;
+}
+
+function loadClaim(id) {
+  if (!id) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(CLAIM_KEY(id)) ?? 'null');
+    if (!s || !/^[1-9]\d*$/.test(String(s.nextId)) || !Array.isArray(s.progress) || typeof s.contract !== 'string') return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function saveClaim(id, s) {
+  const text = JSON.stringify(s);
+  try {
+    localStorage.setItem(CLAIM_KEY(id), text);
+  } catch { /* checked below */ }
+  let back = null;
+  try {
+    back = localStorage.getItem(CLAIM_KEY(id));
+  } catch { /* checked below */ }
+  if (back !== text) throw new Error('this browser does not let the page save its progress (a private window, or storage is full or blocked). Use a normal window.');
+}
+
+function expiryChoice(nowMs, rowsCount) {
+  if (document.querySelector('input[name="expiry"]:checked')?.value !== 'date') return 0;
+  const v = $('expiry-date').value;
+  const ms = v ? new Date(v).getTime() : NaN;
+  if (!Number.isFinite(ms)) throw new Error('Pick the end date and time, or choose "Never ends".');
+  return checkExpiry(ms, nowMs, transactionCount(rowsCount));
+}
+
+const SETUP_WORDS = {
+  settle: () => 'Asking the chain about the transactions sent before…',
+  check: () => 'Checking the token still runs the same code…',
+  sign: (i, total) => `Kondor opens for transaction ${i + 1} of ${total}. Check it, then accept.`,
+  send: (i) => `Sending transaction ${i + 1}…`,
+  wait: (i) => `Waiting for transaction ${i + 1} to be in a block…`,
+};
+
+function renderClaimProgress(saved, total) {
+  const body = $('send-rows');
+  body.replaceChildren();
+  $('send-box').hidden = false;
+  $('send-progress').max = total;
+  $('send-progress').value = saved.progress.filter((x) => x?.status === 'confirmed').length;
+  const infos = saved.infos ?? [];
+  for (let i = 0; i < total; i += 1) {
+    const x = saved.progress[i];
+    const what = infos[i] ? [infos[i].create ? 'lock the tokens' : '', infos[i].addresses ? `${n(infos[i].addresses)} addresses` : '', infos[i].open ? 'open it' : ''].filter(Boolean).join(', ') : '';
+    const status = el('td', { text: x ? STATUS_WORDS[x.status] ?? x.status : 'Not sent yet' });
+    if (x?.transactionId) status.append(el('br'), el('span', { class: 'addr', text: x.transactionId }));
+    if (x?.error) status.append(el('br'), el('span', { class: 'bad', text: x.error }));
+    body.append(el('tr', {}, el('td', { text: String(i + 1) }), el('td', { text: what }), status));
+  }
+}
+
+async function runClaimSetup() {
+  const p = state.plan;
+  if (!p || state.busy) return;
+  setBusy(true);
+  try {
+    const node = state.node;
+    const token = state.audit.address;
+    const claimsId = claimsAddress();
+    say('Checking the token again…');
+    const again = await runAudit(token);
+    if (!again.pass || again.codeSha256 !== state.audit.codeSha256) {
+      state.audit = null;
+      showAudit(again, null);
+      throw new Error('The token no longer passes the checks. Nothing was sent.');
+    }
+    const info = await checkClaimsContract(node.url, claimsId, node.provider);
+    let saved = loadClaim(p.id);
+    if (saved && saved.contract !== claimsId) throw new Error('This list was already set up with another claims contract. Nothing was sent.');
+    if (saved?.progress?.[0]?.status === 'failed') {
+      saved = null; // the first transaction failed for good: no tokens moved, plan again with a fresh number
+    }
+    if (!saved) {
+      const head = await node.provider.getHeadInfo();
+      const title = checkTitle($('claim-title').value.trim());
+      const expires = expiryChoice(Number(head.head_block_time), p.rows.length);
+      const balance = await senderBalance({ url: node.url, token, sender: state.sender });
+      if (p.total > balance) throw new Error('Your wallet does not hold enough of the token for this list. Nothing was sent.');
+      // A draft of this token from this wallet (for example from a browser that lost its saved progress):
+      // never lock the tokens a second time without the person knowing.
+      const drafts = (await findDrafts(node.provider, claimsId, { creator: state.sender, token })).filter((d) => d.total === p.total);
+      if (drafts.length && !$('status').dataset.draftsSeen?.includes(String(drafts[0].id))) {
+        $('status').dataset.draftsSeen = drafts.map((d) => d.id).join(',');
+        $('status').className = 'result bad';
+        $('status').replaceChildren('This wallet already has a draft airdrop of this token with the same total that never opened: ',
+          el('a', { href: claimLink(node, claimsId, drafts[0].id).href, text: `airdrop #${drafts[0].id}` }),
+          '. Its tokens are still locked. Cancel it there to get them back. Click the button again only if you really want a second one.');
+        return;
+      }
+      saved = { contract: claimsId, nextId: info.nextId.toString(), expires, title, progress: null };
+    }
+    const plan = await planClaimTransactions({ contract: claimsId, token, creator: state.sender, rows: p.rows, nextId: BigInt(saved.nextId), expires: saved.expires, title: saved.title });
+    saved.progress ??= plan.transactions.map(() => null);
+    saved.infos = describeTransactions(plan, p.rows.length);
+    saveClaim(p.id, saved);
+    renderClaimProgress(saved, plan.transactions.length);
+    const signer = kondorSigner(state.sender, token, { [claimsId]: CLAIMS_ABI });
+    const c = await setupClaims({
+      provider: node.provider, signer, network: node.network, creator: state.sender, plan, rows: p.rows, claimsId, token,
+      codeSha256: state.audit.codeSha256, readUrl: node.url, progress: saved.progress,
+      onProgress: () => { saveClaim(p.id, saved); renderClaimProgress(saved, plan.transactions.length); },
+      onStep: ({ step, index }) => { if (SETUP_WORDS[step]) say(SETUP_WORDS[step](index, plan.transactions.length)); },
+    });
+    const link = claimLink(node, claimsId, c.id);
+    $('status').className = 'result ok';
+    $('status').replaceChildren(
+      `Done: airdrop number ${c.id} is open. ${n(c.recipients)} addresses can claim ${formatAmount(c.total, dec())} ${sym()} in total. Share this link: `,
+      el('a', { href: link.href, text: link.href }),
+    );
+  } catch (error) {
+    if (error instanceof SetupError && error.kind === 'replan') {
+      const s = loadClaim(p.id);
+      if (s) {
+        s.progress[0] = { ...s.progress[0], status: 'failed' };
+        saveClaim(p.id, s);
+      }
+    }
+    if (error instanceof SetupError && error.kind === 'cancelled') {
+      try { localStorage.removeItem(CLAIM_KEY(p.id)); } catch { /* nothing saved */ }
+    }
+    say(error instanceof SetupError || error instanceof ClaimsError ? error.message : describeSendError(error), 'bad');
+    // Tokens already locked in a draft: point to where it can be checked or cancelled.
+    const s = loadClaim(p.id);
+    if (s?.progress?.[0]?.status === 'confirmed' && state.node) {
+      $('status').append(' The tokens are in a draft airdrop that is not open yet: ',
+        el('a', { href: claimLink(state.node, s.contract, s.nextId).href, text: 'look at it on the claim page' }),
+        ' (you can finish it here with Continue, or cancel it there and get every token back).');
+    }
+  } finally {
+    setBusy(false);
+  }
+}
+
+function claimLink(node, claimsId, id) {
+  const link = new URL(`../airdrop-claims/?id=${id}`, location.href);
+  if (node.network !== 'mainnet') {
+    link.searchParams.set('contract', claimsId);
+    if (node.custom) link.searchParams.set('node', node.url);
+    else link.searchParams.set('network', 'local');
+  }
+  return link;
+}
+
+async function recheckClaims() {
+  const p = state.plan;
+  const saved = loadClaim(p?.id);
+  if (!saved?.progress) return;
+  setBusy(true);
+  say('Asking the chain which transactions went through…');
+  try {
+    const { waiting, check } = await resolveUnknown({ provider: state.node.provider, sender: state.sender, progress: saved.progress });
+    saveClaim(p.id, saved);
+    renderClaimProgress(saved, saved.progress.length);
+    if (check) say('A transaction number of this setup was used by another transaction from this wallet. Look up the airdrop on the claim page before doing anything else.', 'bad');
+    else if (waiting) say('Some transactions are still waiting for a block (or for their block to be final). Check again in a minute or two.', 'warn');
+    else say('Checked. Click Continue to finish setting it up.', 'ok');
+  } catch (error) {
+    say(describeSendError(error), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
 // A token address in the link (?token=1...) is filled in; nothing runs until a click.
 const params = new URLSearchParams(location.search);
 const linked = params.get('token');
@@ -684,4 +895,4 @@ $('custom-row').hidden = $('network').value !== 'custom';
   $('list-box').hidden = holders;
   $('holders-box').hidden = !holders;
 }
-updateStart();
+showDeliver();
