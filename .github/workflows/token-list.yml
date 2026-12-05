@@ -28,7 +28,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # No npm install needed: the checker has no dependencies.
+      # koilib reads each token's code fingerprint.
+      - run: npm ci --no-audit --no-fund
       - run: npm run token-list:recheck
 
   discover:

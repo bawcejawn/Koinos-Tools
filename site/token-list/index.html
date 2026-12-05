@@ -18,7 +18,7 @@
   </header>
   <main class="guide">
     <h2>What it is</h2>
-    <p>An open list of Koinos tokens whose contract address has been confirmed from a public source, plus a list of
+    <p>An open list of Koinos tokens, sorted into three tiers by how much is known about each one, plus a list of
       known look-alikes: tokens that use the same name as a real one but are not it. It is one file that any
       wallet, exchange or app can read for free.</p>
 
@@ -41,7 +41,8 @@
           <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">The real vUSDT</button>
         </span>
       </li>
-      <li>Read the answer. Green means the real token; red means a copy.</li>
+      <li>Read the answer. Green means a verified token, red means a copy, and amber means found but not reviewed (or not
+        found at all).</li>
     </ol>
 
     <h2>Check a token</h2>
@@ -54,11 +55,44 @@
     </div>
     <div id="answer" class="result" role="status" aria-live="polite"></div>
 
+    <h2>What the tiers mean</h2>
+    <p>Every token we can find is listed, not only the ones one exchange lists. Each token is in one tier, and each
+      tier says exactly what was checked. Nobody pays to be listed.</p>
+    <table>
+      <thead><tr><th>Tier</th><th>What we checked</th><th>What we did <em>not</em> check</th></tr></thead>
+      <tbody>
+        <tr><td><strong class="ok">Verified</strong></td>
+          <td>A public source (the token's own project, or an established list like KoinDX's) names this address.
+            Its symbol and decimals are read from the chain every week.</td>
+          <td>Whether it is a good buy, who holds it, or whether its owner can make more of it or change its code.</td></tr>
+        <tr><td><strong>Known code</strong></td>
+          <td>Found on chain. Its code is exactly a token code that was checked before (for example the KoinCity token
+            template), so sending and receiving work the standard way.</td>
+          <td>Who made it or whether its name is honest. Its owner can usually still make more of it.</td></tr>
+        <tr><td><strong>Unreviewed</strong></td>
+          <td>Found on chain (in a KoinDX pool or a KoinCity stake pool) and its symbol, name and decimals read from it.</td>
+          <td>Anything else. Its code was not checked. Look into it yourself before you trade.</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">A token whose name copies a verified token is never listed as a token: it goes in the look-alikes below.</p>
+
     <h2>Verified tokens <span id="count" class="hint"></span></h2>
     <p class="hint">Click <strong>Copy</strong> to copy an address. The app links go to places where the token is used.</p>
     <table>
       <thead><tr><th>Token</th><th>Address</th><th>Where to use it</th></tr></thead>
       <tbody id="tokens"><tr><td colspan="3">Loading…</td></tr></tbody>
+    </table>
+
+    <h2>Known code, not reviewed <span id="count-known" class="hint"></span></h2>
+    <table>
+      <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
+      <tbody id="tokens-known"></tbody>
+    </table>
+
+    <h2>Found on chain, not reviewed <span id="count-unreviewed" class="hint"></span></h2>
+    <table>
+      <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
+      <tbody id="tokens-unreviewed"></tbody>
     </table>
 
     <h2>Known look-alikes (not the real token)</h2>
@@ -76,14 +110,14 @@
     <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { checkToken } from './token-list.js'; // tools/token-list/src/token-list.js
 const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
 const { status, real } = checkToken(list, { address, symbol });
-// status: 'verified' | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
+// status: 'verified' | 'listed' (known-code or unreviewed) | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
     <p>The format is written up as an open standard: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/token-list">standards/token-list</a>.
       It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
 
     <h2>Add or fix a token</h2>
-    <p>Open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with the token's address
-      and a public page from its own project that shows that address. Each change is checked against the chain before
-      it is added.</p>
+    <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a>
+      with its address and a public page from its own project that shows that address. Each change is checked against
+      the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
     <p class="hint" id="updated"></p>
   </main>
 </body>

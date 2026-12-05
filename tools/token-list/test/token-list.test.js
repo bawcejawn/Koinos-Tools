@@ -230,7 +230,7 @@ test('recheck() compares the whole list with the chain, and fails on a mismatch'
   assert.match(bad.problems.join('\n'), /decimals on chain are 6/);
 
   const missing = { [KOIN]: chain[KOIN], [FAKE_USDT]: chain[FAKE_USDT] };
-  const gone = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(missing) }, log: quiet });
+  const gone = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(missing), retry: { firstWaitMs: 1 } }, log: quiet });
   assert.match(gone.problems.join('\n'), /could not read it/);
 
   // A node on another chain is skipped; with no right node, it stops.

@@ -44,6 +44,23 @@ export const KOINCITY_STAKING_ABI = {
   },
 };
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Public nodes limit how fast anyone may read (HTTP 429). Go slowly, and wait longer after each
+// refusal, so the scan never crowds out other users.
+export async function politely(fn, { tries = 6, firstWaitMs = 1000, wait = sleep } = {}) {
+  let last;
+  for (let i = 0; i < tries; i += 1) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await wait(Math.min(firstWaitMs * 2 ** i, 30_000));
+    }
+  }
+  throw last;
+}
+
 const normalize = (id) => ALIASES[String(id ?? '').toLowerCase()] ?? String(id ?? '');
 
 // Token addresses in KoinDX pools, with the deepest pool's value in USD as KoinDX reports it.
@@ -72,12 +89,12 @@ export async function koindxTokens({ fetchFn = globalThis.fetch, maxPages = 50 }
 // Token addresses named by KoinCity stake pools (staking token and rewards token).
 export async function koincityTokens(provider, { contractId = KOINCITY_STAKING } = {}) {
   const staking = new Contract({ id: contractId, abi: KOINCITY_STAKING_ABI, provider });
-  const total = Number((await staking.functions.getTotalStakes({})).result?.value ?? 0);
+  const total = Number((await politely(() => staking.functions.getTotalStakes({}))).result?.value ?? 0);
   const found = new Map();
   for (let id = total; id >= 1; id -= 1) {
     let entries = [];
     try {
-      entries = (await staking.functions.getStakes({ start: id, limit: 1, user: contractId })).result?.stake_info_entry ?? [];
+      entries = (await politely(() => staking.functions.getStakes({ start: id, limit: 1, user: contractId }))).result?.stake_info_entry ?? [];
     } catch {
       continue;
     }
@@ -92,7 +109,7 @@ export async function koincityTokens(provider, { contractId = KOINCITY_STAKING }
   return { total, found };
 }
 
-export async function discover({ nodes = NODES, log = console.log, fetchFn = globalThis.fetch } = {}) {
+export async function discover({ nodes = NODES, log = console.log, fetchFn = globalThis.fetch, pauseMs = 400 } = {}) {
   let url;
   for (const candidate of nodes) {
     try {
@@ -117,17 +134,18 @@ export async function discover({ nodes = NODES, log = console.log, fetchFn = glo
     if (kdx.has(address)) row.foundIn.push({ source: 'koindx-pools', pools: kdx.get(address).pools, deepestUsd: Math.round(kdx.get(address).deepestUsd) });
     if (kc.found.has(address)) row.foundIn.push({ source: 'koincity-stakes', stakePools: kc.found.get(address) });
     try {
-      Object.assign(row, await readTokenInfo(url, address, { fetchFn }));
+      Object.assign(row, await politely(() => readTokenInfo(url, address, { fetchFn })));
     } catch (e) {
       row.error = `token info: ${e.message}`;
     }
     try {
-      row.codeSha256 = (await readCodeInfo(provider, address))?.codeSha256 ?? null;
+      row.codeSha256 = (await politely(() => readCodeInfo(provider, address)))?.codeSha256 ?? null;
     } catch (e) {
       row.codeError = e.message;
     }
     log(`  ${address} ${JSON.stringify(row.symbol ?? '?')} ${row.codeSha256?.slice(0, 12) ?? '-'} ${row.foundIn.map((f) => f.source).join(',')}`);
     tokens.push(row);
+    await sleep(pauseMs);
   }
   return { node: url, readAt: new Date().toISOString(), koincityStakePools: kc.total, tokens };
 }
