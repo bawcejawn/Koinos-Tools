@@ -337,7 +337,7 @@ export function verifyTransaction(tx, { payer, operations }, expect = {}) {
   if (JSON.stringify(ops) !== JSON.stringify(operations)) refuse('the operations were changed');
 }
 
-async function checkNetwork(provider, network) {
+export async function checkNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
@@ -351,7 +351,7 @@ export async function sha256Hex(bytes) {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function checkedSigner(signer, check) {
+export function checkedSigner(signer, check) {
   return {
     getAddress: () => signer.getAddress(),
     async signTransaction(tx) {
@@ -363,7 +363,7 @@ function checkedSigner(signer, check) {
 }
 
 // Builds, dry-runs, signs, checks, sends and waits. Returns { transactionId, blockNumber, rcUsed }.
-async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep }) {
+export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep }) {
   const target = { payer, operations };
   const verify = (tx, extra) => verifyTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer } });
@@ -388,7 +388,7 @@ async function signAndSend({ provider, signer, chainId, network, payer, operatio
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
 }
 
-async function chainNow(provider) {
+export async function chainNow(provider) {
   const head = await provider.getHeadInfo();
   return Number(head?.head_block_time ?? Date.now());
 }

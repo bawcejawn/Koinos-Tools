@@ -55,7 +55,7 @@ already has, and link to it or build on it rather than copy it.
 | 28 | 37 | Token lock: vesting, staking rewards and liquidity lock: lock tokens until a date or release them bit by bit, pay staking rewards, or lock pool shares so liquidity cannot be pulled. | Developer | tool | planned |
 | 29 | 38 | 2-of-3 multisig wallet: a shared wallet where any 2 of 3 keys must agree before tokens move. | Developer | tool | planned |
 | 30 | 39 | Escrow for OTC and P2P deals: both sides deposit, the swap happens only when both are in, and everyone can take their tokens back after a deadline. [Page](https://bawcejawn.github.io/Koinos-Tools/escrow/), [code](tools/escrow/) | Developer | tool | live |
-| 31 | 40 | DAO voting: proposals token holders vote on with locked tokens, a start, an end and a minimum turnout; built from the A Few Pools votes contract. | Developer | tool | planned |
+| 31 | 40 | DAO voting: proposals token holders vote on with locked tokens, a start, an end and a minimum turnout; built from the A Few Pools votes contract. [Page](https://bawcejawn.github.io/Koinos-Tools/dao-voting/), [code](tools/dao-voting/) | Developer | tool | live |
 | 32 | 41 | Fair sale with a bonding curve: a token sold at a price that rises by a public formula as more is sold, and can be sold back (not a launchpad). | Developer | tool | planned |
 | 33 | 42 | Raffle and giveaway with provably fair winners: winners picked from future Koinos blocks, checkable by anyone; based on the WinFairly draw method. | Developer | tool | planned |
 
