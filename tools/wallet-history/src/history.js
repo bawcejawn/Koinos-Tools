@@ -144,8 +144,10 @@ export function readEntry(entry) {
  * previous page's next), or null for the newest. Returns { items, next } where next is null when
  * there is nothing older. Throws a plain message when the node has no account history.
  */
-// What a Koinos node answers for a method it does not serve (no account history service).
-export const NO_HISTORY = /unknown method|method not found|-32601|unable to translate|not (?:available|supported|enabled)/i;
+// Node answers on the first page that do NOT mean "no account history": a busy node, a limit, a
+// bad page number. Any other error there means the node does not serve account history (real nodes
+// word that in different ways), so the plain message is shown.
+export const NOT_NO_HISTORY = /rate|too many|limit|busy|overload|try again|seq_num|timeout|timed out/i;
 
 export async function readHistoryPage(url, address, { before = null, limit = LIMITS.pageSize, ...options } = {}) {
   await addressBytes(address);
@@ -158,9 +160,9 @@ export async function readHistoryPage(url, address, { before = null, limit = LIM
     answer = await rpc(url, 'account_history.get_account_history', params, options);
   } catch (error) {
     const message = String(error?.message ?? error);
-    // Only the first page, and only the node's "no such method" answers, mean it keeps no history.
-    // Any other node error (a bad page number, a rate limit) is shown in the node's own words.
-    if (before === null && /the node said/.test(message) && NO_HISTORY.test(message)) {
+    // Only an error on the first page can mean the node keeps no history; a busy node or a limit is
+    // shown in the node's own words, and so is any error on an older page.
+    if (before === null && /the node said/.test(message) && !NOT_NO_HISTORY.test(message)) {
       throw new Error('This node does not keep account history, so it cannot show activity. Pick another node.');
     }
     throw error;

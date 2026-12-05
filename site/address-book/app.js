@@ -282,12 +282,13 @@ function render(r, choice) {
 (async () => {
   const loaded = await loadBook(storage);
   book = loaded.book;
-  if (loaded.problem) say(ui.bookStatus, loaded.problem, 'bad');
-  if (loaded.backup) {
-    const blob = new Blob([loaded.backup], { type: 'application/json' });
-    ui.bookStatus.append(' ', el('a', { href: URL.createObjectURL(blob), download: 'koinos-address-book-damaged-copy.json', text: 'Download the copy' }));
-  }
-  else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
+  if (loaded.problem) {
+    say(ui.bookStatus, loaded.problem, 'bad');
+    if (loaded.backup) {
+      const blob = new Blob([loaded.backup], { type: 'application/json' });
+      ui.bookStatus.append(' ', el('a', { href: URL.createObjectURL(blob), download: 'koinos-address-book-damaged-copy.json', text: 'Download the copy' }));
+    }
+  } else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
   renderBook();
   // ?address=1... (from another page) fills in the check box; nothing is read until Check is clicked.
   const params = new URLSearchParams(location.search);

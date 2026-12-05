@@ -50,7 +50,7 @@ export function parseAmount(text, decimals) {
   const typed = String(text ?? '').trim().replace(/[_\s]/g, '');
   // Commas only group thousands (1,000,000). "1,5" or "1.000,5" (comma as the decimal mark) is
   // refused rather than read as a very different number.
-  if (typed.includes(',') && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(typed)) {
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(typed)) {
     throw new Error('Use a dot for decimals, like 1000000.5. Commas may only group thousands, like 1,000,000.');
   }
   const s = typed.replace(/,/g, '');

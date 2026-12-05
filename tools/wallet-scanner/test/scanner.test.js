@@ -180,7 +180,7 @@ test('history: approvals given TO the wallet, reverted and other people\'s trans
   assert.equal(a.scanned, 3);
 });
 
-test('activity: only a "no such method" answer means the node keeps no history; other errors are reported', async () => {
+test('activity: a first-page node error means no history, but a busy or rate-limited node is reported as an error', async () => {
   const none = await readActivity(URL_, W, { fetchFn: fakeNode({ history: null }) });
   assert.equal(none.available, false);
   const limited = async () => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: 'rate limit reached' } }) });

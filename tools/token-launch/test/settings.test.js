@@ -32,6 +32,8 @@ test('percent and amounts', () => {
   assert.throws(() => parseAmount('1,5', 8), /Use a dot for decimals/);
   assert.throws(() => parseAmount('1.000,5', 8), /Use a dot for decimals/);
   assert.throws(() => parseAmount('10,00', 8), /Use a dot for decimals/);
+  assert.throws(() => parseAmount('0,001', 8), /Use a dot for decimals/, 'a group never starts with 0: this is 0.001');
+  assert.throws(() => parseAmount('00,000', 8), /Use a dot for decimals/);
   assert.equal(parseAmount('1,000,000', 0), 1000000n);
   assert.equal(parseAmount('1 000 000', 0), 1000000n);
   assert.equal(formatAmount(100050n, 2), '1,000.5');

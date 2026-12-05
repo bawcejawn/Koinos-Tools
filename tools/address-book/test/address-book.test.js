@@ -110,10 +110,13 @@ test('storage: a saved book that cannot be read in full is copied aside before t
   assert.match(r.problem, /1 saved address could not be read/);
   assert.equal(s2.map.get(BACKUP_KEY), mixed);
 
-  // An older backup is never replaced by a newer damaged copy.
+  // An older backup is never replaced: a newer damaged copy goes in the next slot, once.
   const s3 = memoryStorage({ [STORAGE_KEY]: '{broken', [BACKUP_KEY]: 'older' });
   assert.equal((await loadBook(s3)).backup, '{broken');
+  await loadBook(s3);
   assert.equal(s3.map.get(BACKUP_KEY), 'older');
+  assert.equal(s3.map.get(`${BACKUP_KEY}.2`), '{broken');
+  assert.equal(s3.map.get(`${BACKUP_KEY}.3`), undefined, 'the same text is kept only once');
 });
 
 test('look-alike addresses: same start and end, different middle', () => {

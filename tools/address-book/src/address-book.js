@@ -152,12 +152,16 @@ export function bookFile(book) {
 /** Where a saved book that could not be read in full is copied before anything new is written. */
 export const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 
-// Keeps the original text before the page writes over it. An older backup is kept, not replaced.
+// Keeps the original text before the page writes over it, in up to 3 slots. Older copies are
+// never replaced; the same text is kept only once.
+const BACKUP_SLOTS = [BACKUP_KEY, `${BACKUP_KEY}.2`, `${BACKUP_KEY}.3`];
 function keepBackup(storage, text) {
   try {
-    if (!storage.getItem(BACKUP_KEY)) storage.setItem(BACKUP_KEY, text);
+    const kept = BACKUP_SLOTS.map((k) => storage.getItem(k));
+    const free = kept.indexOf(null);
+    if (!kept.includes(text) && free !== -1) storage.setItem(BACKUP_SLOTS[free], text);
   } catch {
-    // The download link below still has the text.
+    // The download link on the page still has the text.
   }
   return text;
 }
