@@ -30,3 +30,25 @@ jobs:
           node-version: 22
       # No npm install needed: the checker has no dependencies.
       - run: npm run token-list:recheck
+
+  discover:
+    # Finds tokens beyond KoinDX's list: every token in a KoinDX pool and every token in a KoinCity
+    # stake pool, with symbol, decimals and code fingerprint read from mainnet. READ ONLY. The
+    # report is saved as a download on the run page for a person to review; it changes nothing.
+    name: Find tokens on mainnet (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run token-list:discover -- --out found-tokens.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: found-tokens
+          path: found-tokens.json
+          retention-days: 30
