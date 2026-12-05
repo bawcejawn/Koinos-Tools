@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowedOrigin, createFaucet, listen } from '../src/faucet.js';
+import { request } from 'node:http';
+import { allowedHost, allowedOrigin, createFaucet, listen } from '../src/faucet.js';
 
 function fakeChain() {
   const calls = [];
@@ -18,12 +19,25 @@ function fakeChain() {
 
 async function withFaucet(t) {
   const chain = fakeChain();
-  const server = createFaucet(chain);
+  const logged = [];
+  const server = createFaucet(chain, { log: (m) => logged.push(m) });
   const port = await listen(server, 0);
   t.after(() => server.close());
   const call = (path, init = {}) => fetch(`http://127.0.0.1:${port}${path}`, init);
   const post = (body, headers = {}) => call('/fund', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
-  return { chain, call, post };
+  return { chain, call, post, port, logged };
+}
+
+// A raw request, so the Host header can be set (fetch does not allow that).
+function rawGet(port, host) {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path: '/info', headers: { Host: host } }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 test('only pages on this computer are allowed origins', () => {
@@ -55,7 +69,9 @@ test('bad requests get clear errors', async (t) => {
   assert.equal((await post('[1]')).status, 400);
   assert.equal((await post({ address: '1good', koin: { a: 1 } })).status, 400);
   assert.equal((await post('x'.repeat(10_000))).status, 413);
-  assert.equal((await post({ address: '1good', koin: 'boom' })).status, 500);
+  const boom = await post({ address: '1good', koin: 'boom' });
+  assert.equal(boom.status, 500);
+  assert.equal((await boom.json()).error, 'minting failed; see the local chain window for details');
   assert.equal((await call('/nope')).status, 404);
   assert.equal((await call('/fund')).status, 404);
   assert.equal(chain.calls.filter((c) => c.address === '1good' && c.grant.koin !== 'boom').length, 0);
@@ -71,6 +87,25 @@ test('other websites are refused; local pages get CORS headers', async (t) => {
   assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:8080');
   const pre = await call('/fund', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8080' } });
   assert.equal(pre.status, 204);
+  const evilPre = await call('/fund', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } });
+  assert.equal(evilPre.status, 403);
+  assert.equal(evilPre.headers.get('access-control-allow-origin'), null);
+});
+
+test('internal errors are logged, not sent back', async (t) => {
+  const { post, logged } = await withFaucet(t);
+  await post({ address: '1good', koin: 'boom' });
+  assert.deepEqual(logged, ['Faucet: minting failed: unexpected failure']);
+});
+
+test('requests for another host name are refused (DNS rebinding)', async (t) => {
+  const { port } = await withFaucet(t);
+  assert.equal(await rawGet(port, `127.0.0.1:${port}`), 200);
+  assert.equal(await rawGet(port, `localhost:${port}`), 200);
+  assert.equal(await rawGet(port, `evil.example:${port}`), 421);
+  assert.equal(await rawGet(port, '127.0.0.1:1'), 421);
+  assert.equal(allowedHost(undefined, 1), false);
+  assert.equal(allowedHost('[::1]:5', 5), true);
 });
 
 test('the faucet only listens on 127.0.0.1', async (t) => {

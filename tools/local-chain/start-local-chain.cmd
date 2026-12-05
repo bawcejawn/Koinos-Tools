@@ -12,7 +12,10 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist "node_modules\koilib" (
+set NEED_INSTALL=
+if not exist "node_modules\koilib\package.json" set NEED_INSTALL=1
+if not exist "node_modules\@roamin\local-koinos\package.json" set NEED_INSTALL=1
+if defined NEED_INSTALL (
   echo First run: installing the code this kit needs. This takes a minute...
   call npm ci --no-audit --no-fund
   if errorlevel 1 (

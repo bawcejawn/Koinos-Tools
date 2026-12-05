@@ -59,6 +59,19 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
     assert.equal(await chain.provider.getAccountRc(alice.getAddress()), '1250000000');
   });
 
+  await t.test('many fund() calls at once all arrive (no nonce clash)', async () => {
+    const people = Array.from({ length: 4 }, () => new Signer({ privateKey: randomBytes(32) }).getAddress());
+    const results = await Promise.allSettled(people.map((a, i) => chain.fund(a, { koin: String(i + 1), token: '0' })));
+    assert.deepEqual(results.map((r) => r.status), ['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+    for (const [i, a] of people.entries()) assert.equal(await bal(koin, a), BigInt(i + 1) * 100_000_000n);
+  });
+
+  await t.test('chain info holds no key material', () => {
+    const text = JSON.stringify(chain.info);
+    assert.doesNotMatch(text, /priv|wif|secret|seed/i);
+    assert.ok(!text.includes(genesisKeyHex) && !text.includes(genesisWif));
+  });
+
   await t.test('a funded account can send, and the mempool Mana reservation behaves like mainnet', async () => {
     const alice = await chain.newAccount({ koin: '10', token: '0' });
     const bob = new Signer({ privateKey: randomBytes(32), provider: chain.provider }).getAddress();

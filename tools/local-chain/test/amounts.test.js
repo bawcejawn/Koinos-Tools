@@ -10,6 +10,9 @@ test('whole-token amounts become satoshi (8 decimals)', () => {
   assert.equal(toSatoshi('0.00000001'), '1');
   assert.equal(toSatoshi('0'), '0');
   assert.equal(toSatoshi(1000), '100000000000');
+  assert.equal(toSatoshi(0.1), '10000000'); // numbers from JSON
+  assert.throws(() => toSatoshi(1e-8), /plain positive number/); // String(1e-8) is "1e-8"
+  assert.throws(() => toSatoshi(-1), /plain positive number/);
   assert.equal(toSatoshi(String(MAX_GRANT)), (MAX_GRANT * 100000000n).toString());
 });
 

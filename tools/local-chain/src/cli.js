@@ -67,12 +67,17 @@ const say = (text) => console.log(text);
 
 async function start(options) {
   const chain = new LocalChain({ ...options, runDir: RUN_DIR, log: (t) => say(`  ${t}`) });
+  let faucet;
+  let starting;
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
     stopping = true;
     say('\nStopping the local chain and deleting its data...');
     faucet?.close();
+    // If Ctrl+C comes while starting, let start() notice and clean up by itself first.
+    chain.running = false;
+    await starting?.catch(() => {});
     await chain.stop().catch((error) => say(error.message));
     say('Stopped.');
     process.exit(0);
@@ -82,8 +87,14 @@ async function start(options) {
   process.on('SIGHUP', stop);
 
   say('Local Koinos test chain (a private chain on this computer, never mainnet)\n');
-  let faucet;
-  const info = await chain.start();
+  starting = chain.start();
+  let info;
+  try {
+    info = await starting;
+  } catch (error) {
+    if (stopping) return new Promise(() => {}); // the signal handler finishes and exits
+    throw error;
+  }
   faucet = createFaucet(chain);
   const faucetPort = await listen(faucet, options.faucetPort);
   say(`

@@ -19,8 +19,14 @@ export function allowedOrigin(origin) {
   }
 }
 
-export function createFaucet(chain) {
-  return createServer(async (req, res) => {
+// The Host header must name this computer. This blocks "DNS rebinding", where a website points
+// its own name at 127.0.0.1 to reach local servers.
+export function allowedHost(host, port) {
+  return [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(String(host ?? '').toLowerCase());
+}
+
+export function createFaucet(chain, { log = console.error } = {}) {
+  const server = createServer(async (req, res) => {
     const origin = allowedOrigin(req.headers.origin);
     const send = (status, body) => {
       const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
@@ -28,6 +34,7 @@ export function createFaucet(chain) {
       res.writeHead(status, headers);
       res.end(JSON.stringify(body));
     };
+    if (!allowedHost(req.headers.host, server.address()?.port)) return send(421, { error: 'wrong host' });
     if (req.headers.origin && !origin) return send(403, { error: 'only pages on this computer may use the faucet' });
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
@@ -65,10 +72,12 @@ export function createFaucet(chain) {
     try {
       return send(200, await chain.fund(body.address, grant));
     } catch (error) {
-      const known = /address|amount|not running/.test(error.message);
-      return send(known ? 400 : 500, { error: error.message });
+      if (/address|amount|not running/.test(error.message)) return send(400, { error: error.message });
+      log(`Faucet: minting failed: ${error.message}`);
+      return send(500, { error: 'minting failed; see the local chain window for details' });
     }
   });
+  return server;
 }
 
 export function listen(server, port) {

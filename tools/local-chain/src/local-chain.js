@@ -78,6 +78,8 @@ function randomSigner(provider) {
   return new Signer({ privateKey: randomBytes(32), provider });
 }
 
+const STOP_WAIT_MS = 10_000;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class LocalChain {
@@ -87,16 +89,19 @@ export class LocalChain {
     this.rpcUrl = `http://127.0.0.1:${this.options.rpcPort}`;
     this.provider = new Provider([this.rpcUrl]);
     this.log = options.log ?? (() => {});
+    // Docker helpers; tests swap these for fakes.
+    this.docker = { checkDocker, composeUp, composeDown, isPortFree, ensureDescriptors, ...options.docker };
     this.running = false;
-    this.queue = Promise.resolve();
+    this.queue = Promise.resolve(); // blocks, one at a time
+    this.txQueue = Promise.resolve(); // transactions sent by the kit, one at a time
     this.lastTimestamp = 0;
   }
 
   // Starts everything. Resolves once test tokens are deployed and blocks are being produced.
   async start() {
-    const docker = await checkDocker();
+    const docker = await this.docker.checkDocker();
     if (!docker.ok) throw new Error(docker.problem);
-    if (!(await isPortFree(this.options.rpcPort))) {
+    if (!(await this.docker.isPortFree(this.options.rpcPort))) {
       throw new Error(`Port ${this.options.rpcPort} is already in use. Stop whatever uses it ` +
         '(maybe a local chain that is still running: run "npm run chain:stop"), or pick another port with --port.');
     }
@@ -107,12 +112,13 @@ export class LocalChain {
     this.genesis = randomSigner(this.provider);
     writeFileSync(join(this.runDir, 'genesis_data.json'), JSON.stringify(buildGenesis(this.genesis.getAddress()), null, 2));
     this.log('Checking node files...');
-    await ensureDescriptors(this.runDir);
+    await this.docker.ensureDescriptors(this.runDir);
 
     this.log('Starting the Koinos node in Docker (the first time downloads about 300 MB; please wait)...');
     this.running = true;
     try {
-      await composeUp(this.composeOptions());
+      await this.docker.composeUp(this.composeOptions());
+      if (!this.running) throw new Error('stopped while starting');
       await this.waitForNode();
       this.chainId = await this.provider.getChainId();
       if (this.chainId === MAINNET_CHAIN_ID) throw new Error(`${this.rpcUrl} is Koinos MAINNET, not the local chain. Nothing was sent.`);
@@ -200,8 +206,16 @@ export class LocalChain {
     }
   }
 
-  // Signs a transaction with each signer (the first one pays), sends it and waits until it is in a block.
-  async send(operations, signers) {
+  // Signs a transaction with each signer (the last one pays), sends it and waits until it is in a block.
+  // One at a time: the genesis account pays for most of them, and its nonce comes from chain state,
+  // so two transactions prepared before the next block would get the same nonce.
+  send(operations, signers) {
+    const next = this.txQueue.then(() => this.sendNow(operations, signers));
+    this.txQueue = next.catch(() => {});
+    return next;
+  }
+
+  async sendNow(operations, signers) {
     const payer = signers[signers.length - 1].getAddress();
     const rc = await this.provider.getAccountRc(payer);
     let tx = await Transaction.prepareTransaction(
@@ -288,9 +302,10 @@ export class LocalChain {
 
   async stop() {
     this.running = false;
-    await this.producer?.catch(() => {});
-    await this.queue;
-    await composeDown(this.composeOptions());
+    // Wait for the block producer to finish, but not forever if the node stopped answering.
+    const settled = Promise.all([this.producer?.catch(() => {}), this.queue, this.txQueue]);
+    await Promise.race([settled, sleep(STOP_WAIT_MS)]);
+    await this.docker.composeDown(this.composeOptions());
     // Forget the keys.
     this.genesis = undefined;
     this.koin = undefined;

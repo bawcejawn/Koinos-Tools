@@ -56,15 +56,29 @@ export function isPortFree(port) {
   });
 }
 
+// Only projects named koinos-tools-... may be started or stopped, so this kit can never
+// remove another Docker project's containers or data (for example a real node's).
+export const PROJECT_PATTERN = /^koinos-tools-[a-z0-9-]{1,40}$/;
+
+export function assertProject(project) {
+  if (typeof project !== 'string' || !PROJECT_PATTERN.test(project)) {
+    throw new Error(`Docker project name must look like koinos-tools-<name> (got "${project}")`);
+  }
+  return project;
+}
+
 export function composeEnv({ project = DEFAULT_PROJECT, runDir, rpcPort }) {
+  assertProject(project);
   return {
     LOCAL_CHAIN_PROJECT: project,
-    LOCAL_CHAIN_RUN_DIR: runDir,
+    // Forward slashes and no trailing slash, so compose builds a clean path on Windows too.
+    LOCAL_CHAIN_RUN_DIR: String(runDir).replace(/\\/g, '/').replace(/\/+$/, ''),
     LOCAL_CHAIN_RPC_PORT: String(rpcPort),
   };
 }
 
 export function composeArgs(project, ...rest) {
+  assertProject(project);
   return ['compose', '-p', project, '-f', COMPOSE_FILE, ...rest];
 }
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { readFileSync } from 'node:fs';
-import { MESSAGES, checkDocker, composeArgs, composeDown, composeEnv, composeUp, isPortFree } from '../src/docker.js';
+import { MESSAGES, assertProject, checkDocker, composeArgs, composeDown, composeEnv, composeUp, isPortFree } from '../src/docker.js';
 import { COMPOSE_FILE } from '../src/assets.js';
 
 // A fake "run" that answers each docker command from a table.
@@ -25,19 +25,31 @@ test('Docker checks give a plain message for each problem', async () => {
 });
 
 test('compose always names our own project and compose file', async () => {
-  assert.deepEqual(composeArgs('p', 'up', '-d'), ['compose', '-p', 'p', '-f', COMPOSE_FILE, 'up', '-d']);
-  assert.deepEqual(composeEnv({ project: 'p', runDir: '/x', rpcPort: 9 }), {
-    LOCAL_CHAIN_PROJECT: 'p', LOCAL_CHAIN_RUN_DIR: '/x', LOCAL_CHAIN_RPC_PORT: '9',
+  assert.deepEqual(composeArgs('koinos-tools-p', 'up', '-d'), ['compose', '-p', 'koinos-tools-p', '-f', COMPOSE_FILE, 'up', '-d']);
+  assert.deepEqual(composeEnv({ project: 'koinos-tools-p', runDir: '/x/', rpcPort: 9 }), {
+    LOCAL_CHAIN_PROJECT: 'koinos-tools-p', LOCAL_CHAIN_RUN_DIR: '/x', LOCAL_CHAIN_RPC_PORT: '9',
   });
+  assert.equal(composeEnv({ project: 'koinos-tools-x', runDir: 'C:\\Users\\Carl\\My Code\\local-chain-data\\', rpcPort: 1 }).LOCAL_CHAIN_RUN_DIR,
+    'C:/Users/Carl/My Code/local-chain-data');
   const calls = [];
-  await composeUp({ project: 'p', runDir: '/x', rpcPort: 9 }, fakeRun({}, calls));
+  await composeUp({ project: 'koinos-tools-p', runDir: '/x', rpcPort: 9 }, fakeRun({}, calls));
   assert.deepEqual(calls.map((c) => c.args.slice(5)), [['down', '-v', '--remove-orphans'], ['up', '-d', '--quiet-pull']]);
-  for (const c of calls) assert.equal(c.args[2], 'p');
+  for (const c of calls) assert.equal(c.args[2], 'koinos-tools-p');
+});
+
+test('it refuses to touch any Docker project that is not its own', async () => {
+  for (const bad of ['kg-testchain', 'koinos', 'kpred-node', 'koinos-tools-', 'koinos-tools-A', 'koinos-tools-x y', '', undefined, 'koinos-tools-x;rm']) {
+    assert.throws(() => assertProject(bad), /koinos-tools-<name>/, String(bad));
+  }
+  const calls = [];
+  await assert.rejects(composeDown({ project: 'kg-testchain' }, fakeRun({}, calls)), /koinos-tools-<name>/);
+  assert.equal(calls.length, 0);
+  assert.equal(assertProject('koinos-tools-local'), 'koinos-tools-local');
 });
 
 test('a failed compose command reports the end of its output', async () => {
   const run = fakeRun({ compose: { code: 1, stdout: '', stderr: 'line1\nimage not found' } });
-  await assert.rejects(composeDown({ project: 'p' }, run), /docker compose down failed:\n.*image not found/s);
+  await assert.rejects(composeDown({ project: 'koinos-tools-p' }, run), /docker compose down failed:\n.*image not found/s);
 });
 
 test('isPortFree sees a port in use', async () => {
