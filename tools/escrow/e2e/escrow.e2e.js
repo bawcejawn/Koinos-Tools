@@ -17,6 +17,9 @@ import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { ESCROW_ABI } from '../src/abi.js';
+import { buildTestContract } from './build-test-contracts.js';
+import { REENTER_WALLET_ABI } from './contracts/reenter-wallet/abi.js';
+import { FEE_TOKEN_ABI } from './contracts/fee-token/abi.js';
 import {
   TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, readDeal, readEscrow,
   readTokenMeta, sendEscrowAction,
@@ -249,7 +252,90 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual((await listAccountDeals({ provider, address: ESC, account: A, start: 2n, descending: false, limit: 2 })).map((d) => d.id), [2n, 3n]);
     assert.equal((await readDeal({ provider, address: ESC, id: 5n })).state, 'open');
     await assert.rejects(readDeal({ provider, address: ESC, id: 99n }), /no deal/);
+    // paging edges (independent review finding 7)
+    assert.deepEqual((await listDeals({ provider, address: ESC, start: 99n, limit: 2 })).map((d) => d.id), [5n, 4n]);
+    assert.deepEqual((await listAccountDeals({ provider, address: ESC, account: A, start: 2n ** 64n - 1n, limit: 1 })).map((d) => d.id), [5n]);
   });
+
+  // Attack contracts (TEST ONLY, e2e/contracts/): built with the escrow's pinned compiler, deployed here only.
+  const deployTest = async (name, abi, flags = {}) => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const upload = { upload_contract: { contract_id: key.getAddress(), bytecode: utils.encodeBase64url(buildTestContract(name)), abi: JSON.stringify(abi), ...flags } };
+    assert.equal(await raw(key, [upload]), 'ok');
+    return key.getAddress();
+  };
+  const escrowHolds = async (token) => balance(token, ESC);
+
+  await t.test('attack: a smart wallet whose authorize() calls back into take or cancel gets paid once only', async () => {
+    const T = await deployTest('reenter-wallet', REENTER_WALLET_ABI, { authorizes_call_contract: true });
+    await chain.fund(T, { koin: '10', token: '0' });
+    const wallet = new Contract({ id: T, abi: REENTER_WALLET_ABI, provider });
+    const arm = async (fn, args) => {
+      const inner = (await esc().functions[fn](args, { onlyOperation: true })).operation.call_contract;
+      return (await wallet.functions.arm({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    };
+    const lastCode = async () => Number((await wallet.functions.get_last_code({})).result?.value ?? 0);
+    // an honest deal in the same token stays in the escrow the whole time
+    const honest = await action(alice, { action: 'create', form: { giveToken: TKN, giveAmount: '50', getToken: KOIN, getAmount: '1', days: '1' } });
+    const t0 = await now();
+    // the attacker's own deal X: gives 20 TKN for 1 base unit of KOIN, anyone can take it
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: C, spender: ESC, value: String(20n * E8) }, { onlyOperation: true })).operation;
+    const xArgs = { maker: C, taker: '', give_token: TKN, give_amount: String(20n * E8), get_token: KOIN, get_amount: '1', deadline: String(t0 + 3_600_000), note: '' };
+    assert.equal(await raw(carol, [ap, await op('create', xArgs)]), 'ok');
+    const X = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
+    const held = await escrowHolds(TKN);
+    const takeArgs = { id: String(X), taker: T };
+    // The call back hits the lock ("busy"). Koinos then reverts the whole transaction, so nothing moves;
+    // if a chain version let the outer call go on instead, it must still pay only once.
+    const result = await raw(carol, [await arm('take', takeArgs), await op('take', takeArgs)]);
+    if (result === 'ok') {
+      assert.notEqual(await lastCode(), 0, 'the call back into take was refused');
+      assert.notEqual(await lastCode(), 99, 'the wallet really tried to call back');
+      assert.equal(await balance(TKN, T), 20n * E8, 'paid once');
+      assert.equal(await escrowHolds(TKN), held - 20n * E8, 'the honest deal is still fully backed');
+    } else {
+      assert.match(result, /busy/);
+      assert.equal(await balance(TKN, T), 0n);
+      assert.equal(await escrowHolds(TKN), held, 'nothing left the escrow');
+      assert.equal((await readDeal({ provider, address: ESC, id: X })).state, 'open');
+    }
+    t.diagnostic(`reentering take: ${result === 'ok' ? 'inner call refused, outer went on' : 'whole transaction reverted'}`);
+    assert.equal((await readDeal({ provider, address: ESC, id: honest.deal.id })).state, 'open');
+
+    // the same wallet as a MAKER, calling back into cancel while the maker check runs
+    const zArgs = { maker: T, taker: '', give_token: KOIN, give_amount: String(3n * E8), get_token: TKN, get_amount: '1', deadline: String(t0 + 3_600_000), note: '' };
+    assert.equal(await raw(carol, [await op('create', zArgs)]), 'ok');
+    const Z = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
+    const koinHeld = await escrowHolds(KOIN);
+    const tKoin = await balance(KOIN, T);
+    const cancelled = await raw(carol, [await arm('cancel', { id: String(Z) }), await op('cancel', { id: String(Z) })]);
+    if (cancelled === 'ok') {
+      assert.notEqual(await lastCode(), 0);
+      assert.equal(await balance(KOIN, T), tKoin + 3n * E8, 'refunded once');
+      assert.equal(await escrowHolds(KOIN), koinHeld - 3n * E8);
+    } else {
+      assert.match(cancelled, /busy/);
+      assert.equal(await balance(KOIN, T), tKoin);
+      assert.equal(await escrowHolds(KOIN), koinHeld);
+    }
+  });
+
+  await t.test('attack: a token that keeps a fee on transfers is refused, both as what is given and as the price', async () => {
+    const FEE = await deployTest('fee-token', FEE_TOKEN_ABI);
+    const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider });
+    for (const who of [A, B]) assert.equal(await raw(alice, [(await fee.functions.mint({ to: who, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
+    const t0 = await now();
+    const base = { maker: A, taker: '', give_token: FEE, give_amount: String(10n * E8), get_token: KOIN, get_amount: '100', deadline: String(t0 + 3_600_000), note: '' };
+    assert.match(await raw(alice, [await op('create', base)]), /did not deliver the full amount/);
+    // as the price: the maker would get less than asked
+    assert.equal(await raw(alice, [await op('create', { ...base, give_token: KOIN, give_amount: '100', get_token: FEE, get_amount: String(10n * E8) })]), 'ok');
+    const id = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
+    assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /would not receive the full amount/);
+    assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
+    assert.equal(await raw(alice, [await op('cancel', { id: String(id) })]), 'ok');
+  });
+
   await t.test('the web page: put an escrow on the chain, make a deal, take it from the shared link', async (tt) => {
     let chromium;
     try {

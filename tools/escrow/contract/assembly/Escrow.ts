@@ -187,6 +187,7 @@ export class Escrow {
     if (count == 0) return out;
     let id: u64 = args.start;
     if (id == 0) id = args.descending ? count : 1;
+    if (args.descending && id > count) id = count;
     while (id >= 1 && id <= count && u32(out.deals.length) < limit) {
       out.deals.push(this.deals.get(idKey(id))!);
       if (args.descending) id -= 1; else id += 1;
@@ -201,7 +202,8 @@ export class Escrow {
     // start itself is included, so begin one place beyond it (0 = from the first or the newest)
     let key: Uint8Array;
     if (args.start == 0) key = accountKey(args.account, args.descending ? 0xffffffffffffffff : 0);
-    else key = accountKey(args.account, args.descending ? args.start + 1 : args.start - 1);
+    else if (args.descending) key = accountKey(args.account, args.start == 0xffffffffffffffff ? args.start : args.start + 1);
+    else key = accountKey(args.account, args.start - 1);
     while (u32(out.deals.length) < limit) {
       const next = args.descending ? this.accounts.getPrev(key) : this.accounts.getNext(key);
       if (!next || next.key!.length != 33 || !Arrays.equal(next.key!.slice(0, 25), args.account)) break;
@@ -213,7 +215,11 @@ export class Escrow {
 
   // ---------- actions ----------
 
+  // Every change takes the lock FIRST, before any read and before any authority check: checking a smart
+  // wallet's authority runs its authorize(), which could otherwise call back in while a stale copy of a
+  // deal is held (independent review finding 1).
   create(args: escrow.create_args): escrow.deal {
+    this._enter();
     System.require(isAddress(args.maker), "maker must be a Koinos address");
     System.require(args.taker.length == 0 || isAddress(args.taker), "taker must be a Koinos address, or empty for anyone");
     System.require(!Arrays.equal(args.maker, this.contractId) && !Arrays.equal(args.taker, this.contractId), "the escrow itself can't be a side");
@@ -228,7 +234,6 @@ export class Escrow {
     System.require(args.deadline - now <= u64(MAX_DAYS) * DAY_MS, "the deadline can be at most 366 days away");
     this._requireAuthority(args.maker, "maker");
 
-    this._enter();
     const id = this.count.get()!.value + 1;
     const c = new escrow.uint64();
     c.value = id;
@@ -257,6 +262,7 @@ export class Escrow {
   }
 
   take(args: escrow.take_args): escrow.deal {
+    this._enter();
     const d = this._get(args.id);
     System.require(d.state == OPEN, "this deal is already closed");
     System.require(this._now() < d.deadline, "this deal's deadline has passed");
@@ -266,7 +272,6 @@ export class Escrow {
     if (d.taker.length > 0) System.require(Arrays.equal(args.taker, d.taker), "this deal is only for one wallet, and it is not this one");
     this._requireAuthority(args.taker, "taker");
 
-    this._enter();
     d.state = DONE;
     d.taken_by = args.taker;
     d.closed_at = this._now();
@@ -288,12 +293,12 @@ export class Escrow {
   }
 
   cancel(args: escrow.deal_id_args): escrow.deal {
+    this._enter();
     const d = this._get(args.id);
     System.require(d.state == OPEN, "this deal is already closed");
     // before the deadline only the maker can cancel; after it anyone can (the tokens still go to the maker)
     if (this._now() < d.deadline) this._requireAuthority(d.maker, "maker (before the deadline only the maker can cancel)");
 
-    this._enter();
     d.state = CANCELLED;
     d.closed_at = this._now();
     this.deals.put(idKey(d.id), d);

@@ -97,6 +97,7 @@
       <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="3">
       <label for="note">Note (optional, everyone can read it)</label>
       <input id="note" type="text" placeholder="OTC with Sam, order 12" autocomplete="off" maxlength="100">
+      <label><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
       <datalist id="known-tokens"></datalist>
       <div id="create-review"></div>
       <div class="row">
@@ -152,8 +153,10 @@
         the maker (the maker any time, anyone after <code>deadline</code>). Deadlines are at most 366 days. Tokens
         never go to anyone but the deal's own maker or taker. It is uploaded with all three
         <code>authorizes_*</code> switches on, and <code>authorize</code> allows only the contract's own calls, so the
-        deploy key can't move its tokens, send transactions as it, or upload new code. A reentrancy lock guards every
-        change.</p>
+        deploy key can't move its tokens, send transactions as it, or upload new code. Every change takes a
+        reentrancy lock before it reads a deal or checks anyone's authority. A token runs its own code inside the
+        transaction of whoever makes, takes or cancels a deal, so on mainnet the page only uses tokens on the
+        verified list unless the person ticks that they understand the risk.</p>
       <p>Read a deal from your own code (browser or Node.js; read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
 import { readDeal, describeDeal } from './tools/escrow/src/escrow.js';

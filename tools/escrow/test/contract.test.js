@@ -63,3 +63,15 @@ test('every change takes the reentrancy lock before calling a token', () => {
 test('no mainnet escrow is pinned until Carl deploys one', () => {
   assert.ok(DEPLOYMENTS.mainnet === null || /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(DEPLOYMENTS.mainnet));
 });
+
+test('the TEST-ONLY attack contracts are generated from their messages.js and never shipped', async () => {
+  const { BUILT_CODE, TOOL_SOURCES } = await import('../../../scripts/build-site.js');
+  for (const name of ['reenter-wallet', 'fee-token']) {
+    const m = await import(`../e2e/contracts/${name}/messages.js`);
+    const dir = new URL(`../e2e/contracts/${name}/`, import.meta.url);
+    for (const [file, text] of Object.entries(filesFor(m))) assert.equal(readFileSync(new URL(file, dir), 'utf8'), text, `${name}/${file}`);
+    assert.match(readFileSync(new URL('messages.js', dir), 'utf8'), /TEST ONLY/);
+  }
+  assert.ok(!TOOL_SOURCES.some((d) => d.includes('e2e')));
+  assert.ok(!BUILT_CODE.some(([from]) => from.includes('test-contracts')));
+});

@@ -5,11 +5,13 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DEPLOYMENTS, ESCROW_ABI, NETWORKS, TEMPLATE_SHA256, createSummary, deployEscrow, describeDeal, describeError, formatAmount,
-  listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  UNVERIFIED_RISK, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, createReviewed: null, armed: null };
+const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, escrows: {}, createReviewed: null, reviewedArgs: null, armed: null };
+const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -80,6 +82,26 @@ function fillDefaultEscrow() {
   }
 }
 
+// Reads the escrow at the address once per node, and refuses to show deals from anything else.
+async function verifiedEscrow(net, address) {
+  const key = `${net.rpc}|${address}`;
+  if (!state.escrows[key]) {
+    const e = await readEscrow({ nodeUrl: net.rpc, provider: provider(net), address });
+    if (!e.ok) throw new Error(`${e.reason} Its deals are not shown.`);
+    state.escrows[key] = e;
+  }
+  return state.escrows[key];
+}
+
+// Everything shown or armed belongs to one network, escrow and wallet: when one changes, forget it.
+function resetDeals() {
+  state.armed = null;
+  $('deals').replaceChildren();
+  say('deal-status', '');
+}
+
+const verifiedList = () => Object.keys(state.verified);
+
 async function checkEscrow() {
   try {
     const net = pickNetwork();
@@ -133,9 +155,9 @@ async function showToken(inputId, noteId) {
     const net = pickNetwork();
     let trust = '';
     if (net.key === 'mainnet') {
-      trust = state.verified[address] ? ' On the verified token list.' : ' NOT on the verified token list: check this address with the person you trade with. A fake token can copy a real one\'s name.';
+      trust = state.verified[address] ? ' On the verified token list.' : ` NOT on the verified token list. ${UNVERIFIED_RISK}`;
     }
-    box.textContent = `${m.name.replace(/[^\x20-\x7e]/g, '?')} (${m.symbol.replace(/[^\x20-\x7e]/g, '?')}), ${m.decimals} decimals.${trust}`;
+    box.textContent = `${plain(m.name)} (${plain(m.symbol, 12)}), ${m.decimals} decimals.${trust}`;
   } catch {
     box.textContent = 'This address could not be read as a token on this network.';
   }
@@ -227,6 +249,7 @@ function createForm() {
 
 function unreviewCreate() {
   state.createReviewed = null;
+  state.reviewedArgs = null;
   $('create-review').replaceChildren();
   $('create-review').className = '';
   $('create').textContent = 'Review';
@@ -254,11 +277,15 @@ $('create').addEventListener('click', async () => {
     const form = createForm();
     const metas = {};
     for (const t of [form.giveToken, form.getToken]) if (ADDRESS.test(t)) metas[t] = await tokenMeta(t).catch(() => undefined);
-    const { args, problems } = readCreateForm({ ...form, maker }, metas, Date.now());
+    const head = await provider(net).getHeadInfo();
+    const { args, problems } = readCreateForm({ ...form, maker }, metas, Number(head?.head_block_time ?? Date.now()));
+    const risky = unverifiedTokens([form.giveToken, form.getToken], net.network, verifiedList());
+    if (risky.length && !$('unverified-ok').checked) problems.push(`${UNVERIFIED_RISK} Tick the box under the note if you are sure.`);
     if (problems.length) throw new Error(problems.join(' '));
     const key = JSON.stringify({ net: net.rpc, escrow, maker, form });
     if (state.createReviewed !== key) {
       state.createReviewed = key;
+      state.reviewedArgs = args;
       const box = $('create-review');
       box.className = 'answer good';
       box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to make this deal:' })),
@@ -269,7 +296,8 @@ $('create').addEventListener('click', async () => {
     }
     const r = await sendEscrowAction({
       provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(maker, escrow), escrow, network: net.network,
-      action: 'create', form, onStep: (s) => { step = s; say('create-status', STEPS[s] ?? s); },
+      action: 'create', form, expect: state.reviewedArgs, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+      onStep: (s) => { step = s; say('create-status', STEPS[s] ?? s); },
     });
     unreviewCreate();
     if (r.deal) {
@@ -291,37 +319,47 @@ $('create').addEventListener('click', async () => {
 
 // ---------- find, take, cancel ----------
 
-async function dealCard(deal, now, viewer) {
+async function dealCard(deal, now, viewer, ctx) {
   const metas = {};
   for (const t of [deal.giveToken, deal.getToken]) metas[t] = await tokenMeta(t).catch(() => undefined);
+  for (const m of Object.values(metas)) if (m) Object.assign(m, { symbol: plain(m.symbol, 12), name: plain(m.name) });
   const w = describeDeal(deal, metas, now, viewer);
+  const risky = unverifiedTokens([deal.giveToken, deal.getToken], ctx.net.network, verifiedList());
+  const isMaker = viewer && viewer === deal.maker;
   const open = deal.state === 'open' && now < deal.deadline;
   const card = el('div', { class: `answer ${deal.state === 'open' ? (open ? 'good' : 'unsure') : ''}` },
     el('p', {}, el('strong', { text: w.status })),
     el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
-  const net = pickNetwork();
-  if (net.key === 'mainnet') {
-    for (const t of [deal.giveToken, deal.getToken]) {
-      if (!state.verified[t]) card.append(el('p', { class: 'hint', text: `Warning: ${t} is not on the verified token list. Make sure it is the token you expect.` }));
-    }
-  }
+  if (viewer) card.append(el('p', { class: 'hint', text: isMaker ? 'You made this deal.' : deal.taker === viewer ? 'This deal names your wallet as the taker.' : deal.takenBy === viewer ? 'You took this deal.' : 'Someone else\'s deal.' }));
+  for (const t of risky) card.append(el('p', { class: 'hint', text: `Warning: ${t} is not on the verified token list. ${UNVERIFIED_RISK}` }));
   if (w.why) card.append(el('p', { class: 'hint', text: w.why }));
   const row = el('div', { class: 'row' });
   if (w.canTake) {
     const pay = metas[deal.getToken] ? `${formatAmount(deal.getAmount, metas[deal.getToken].decimals)} ${metas[deal.getToken].symbol}` : `${deal.getAmount} base units`;
     const getBack = metas[deal.giveToken] ? `${formatAmount(deal.giveAmount, metas[deal.giveToken].decimals)} ${metas[deal.giveToken].symbol}` : `${deal.giveAmount} base units`;
-    row.append(actionButton('Take', 'take', deal, `You pay ${pay} to the maker and get ${getBack}, in one step.`));
+    row.append(actionButton('Take', 'take', deal, `You pay ${pay} to the maker and get ${getBack}, in one step.`, ctx, risky.length ? card : null));
   }
-  if (w.canCancel) row.append(actionButton('Cancel', 'cancel', deal, `The maker's tokens go back to the maker${now >= deal.deadline ? ' (the deadline has passed, so anyone can do this)' : ''}.`));
-  if (row.childNodes.length) card.append(row);
+  // a third party gains nothing from cancelling, so with an unverified token only the maker sees Cancel
+  if (w.canCancel && (isMaker || !risky.length)) {
+    row.append(actionButton('Cancel', 'cancel', deal, `The maker's tokens go back to the maker${now >= deal.deadline ? ' (the deadline has passed, so anyone can do this)' : ''}.`, ctx, risky.length ? card : null));
+  }
+  if (row.childNodes.length) {
+    if (risky.length) card.append(el('label', {}, el('input', { type: 'checkbox', class: 'risk-ok' }), ' I understand the risk of a token that is not verified'));
+    card.append(row);
+  }
   return card;
 }
 
-function actionButton(label, action, deal, words) {
+function actionButton(label, action, deal, words, ctx, riskCard) {
   const b = el('button', { type: 'button', class: action === 'cancel' ? 'secondary' : '', text: label });
   b.addEventListener('click', async () => {
     if (state.busy) return;
-    const key = `${action}:${deal.id}`;
+    const key = `${ctx.net.rpc}|${ctx.escrow}|${ctx.viewer}|${action}:${deal.id}`;
+    const riskOk = Boolean(riskCard?.querySelector('.risk-ok')?.checked);
+    if (riskCard && !riskOk) {
+      say('deal-status', `Tick "I understand the risk" first. ${UNVERIFIED_RISK}`, 'bad');
+      return;
+    }
     if (state.armed !== key) {
       state.armed = key;
       b.textContent = `${label}: press again to send`;
@@ -332,12 +370,14 @@ function actionButton(label, action, deal, words) {
     let step = 'start';
     setBusy(true);
     try {
-      const net = pickNetwork();
-      const escrow = escrowAddress();
+      // the network, escrow and wallet the card was shown for, not whatever the fields say now
+      const { net, escrow } = ctx;
       const me = wallet();
+      if (me !== ctx.viewer) throw new Error('The wallet changed since this deal was shown. Read it again.');
       const r = await sendEscrowAction({
         provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, escrow), escrow, network: net.network,
-        action, id: deal.id, onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
+        action, id: deal.id, expect: deal, verified: verifiedList(), allowUnverified: riskOk,
+        onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
       });
       say('deal-status', action === 'take' ? `Done: you took deal ${deal.id} (block ${r.blockNumber}). Both sides have their tokens.` : `Done: deal ${deal.id} is cancelled and the tokens went back to the maker (block ${r.blockNumber}).`, 'ok');
       if (r.deal) await showDeals([r.deal]);
@@ -351,13 +391,13 @@ function actionButton(label, action, deal, words) {
   return b;
 }
 
-async function showDeals(deals) {
-  const net = pickNetwork();
+async function showDeals(deals, net = pickNetwork(), escrow = escrowAddress()) {
+  state.armed = null;
+  const ctx = { net, escrow, viewer: $('wallet').value };
   const head = await provider(net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
-  const viewer = $('wallet').value;
   const cards = [];
-  for (const d of deals) cards.push(await dealCard(d, now, viewer));
+  for (const d of deals) cards.push(await dealCard(d, now, ctx.viewer, ctx));
   $('deals').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No deals found.' })]));
 }
 
@@ -379,19 +419,28 @@ $('read-deal').addEventListener('click', () => run(async () => {
   const text = $('deal-id').value.trim();
   if (!/^\d{1,19}$/.test(text) || text === '0') throw new Error('Type a deal number, like 12.');
   const net = pickNetwork();
-  const deal = await readDeal({ provider: provider(net), address: escrowAddress(), id: BigInt(text) });
-  await showDeals([deal]);
+  const escrow = escrowAddress();
+  await verifiedEscrow(net, escrow);
+  const deal = await readDeal({ provider: provider(net), address: escrow, id: BigInt(text) });
+  await showDeals([deal], net, escrow);
 }));
 
 $('my-deals').addEventListener('click', () => run(async () => {
   const net = pickNetwork();
+  const escrow = escrowAddress();
   const me = wallet();
-  await showDeals(await listAccountDeals({ provider: provider(net), address: escrowAddress(), account: me, limit: 20 }));
+  await verifiedEscrow(net, escrow);
+  const deals = await listAccountDeals({ provider: provider(net), address: escrow, account: me, limit: 50 });
+  // your own deals first: anyone can name your wallet in a deal, so those come after
+  deals.sort((a, b) => Number(b.maker === me) - Number(a.maker === me));
+  await showDeals(deals.slice(0, 20), net, escrow);
 }));
 
 $('recent-deals').addEventListener('click', () => run(async () => {
   const net = pickNetwork();
-  await showDeals(await listDeals({ provider: provider(net), address: escrowAddress(), limit: 20 }));
+  const escrow = escrowAddress();
+  await verifiedEscrow(net, escrow);
+  await showDeals(await listDeals({ provider: provider(net), address: escrow, limit: 20 }), net, escrow);
 }));
 
 // ---------- deploy ----------
@@ -434,9 +483,11 @@ $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
   fillDefaultEscrow();
   unreviewCreate();
+  resetDeals();
 });
+for (const id of ['escrow', 'custom-url', 'wallet']) $(id).addEventListener('input', resetDeals);
 $('check-escrow').addEventListener('click', checkEscrow);
-for (const id of ['give-token', 'give-amount', 'get-token', 'get-amount', 'taker', 'days', 'note', 'wallet', 'escrow', 'custom-url']) $(id).addEventListener('input', unreviewCreate);
+for (const id of ['give-token', 'give-amount', 'get-token', 'get-amount', 'taker', 'days', 'note', 'wallet', 'escrow', 'custom-url', 'unverified-ok']) $(id).addEventListener('input', unreviewCreate);
 $('give-token').addEventListener('change', () => showToken('give-token', 'give-token-note'));
 $('get-token').addEventListener('change', () => showToken('get-token', 'get-token-note'));
 $('fingerprint').textContent = TEMPLATE_SHA256;
@@ -454,5 +505,13 @@ if (ADDRESS.test(params.get('escrow') ?? '')) $('escrow').value = params.get('es
 loadTokenList();
 if (/^\d{1,19}$/.test(params.get('deal') ?? '') && $('escrow').value) {
   $('deal-id').value = params.get('deal');
-  $('read-deal').click();
+  // A link to someone else's node is not opened by itself (it would tell that node you visited): press Read.
+  let local = $('network').value !== 'custom';
+  try {
+    local ||= ['127.0.0.1', 'localhost'].includes(new URL($('custom-url').value).hostname);
+  } catch {
+    local = false;
+  }
+  if (local) $('read-deal').click();
+  else say('deal-status', 'This link uses another node. Check its address in section 1, then press Read.');
 }

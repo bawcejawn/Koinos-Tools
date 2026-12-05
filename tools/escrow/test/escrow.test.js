@@ -132,3 +132,11 @@ test('errors in plain words', () => {
   assert.match(describeError(Object.assign(new Error('User rejected'), { fromWallet: true }), 'sign'), /said no in Kondor/);
   assert.match(describeError(new Error('timeout'), 'wait'), /did not confirm it in time/);
 });
+
+test('unverified tokens: flagged on mainnet only', async () => {
+  const { unverifiedTokens, UNVERIFIED_RISK } = await import('../src/escrow.js');
+  assert.deepEqual(unverifiedTokens([KOIN, TKN, TKN], 'mainnet', [KOIN]), [TKN]);
+  assert.deepEqual(unverifiedTokens([KOIN, TKN], 'mainnet', new Set([KOIN, TKN])), []);
+  assert.deepEqual(unverifiedTokens([KOIN, TKN], 'test', []), [], 'nothing is real on a test chain');
+  assert.match(UNVERIFIED_RISK, /take everything in your wallet/);
+});
