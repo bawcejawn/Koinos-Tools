@@ -11,6 +11,14 @@
   "scripts": {
     "test": "node --test",
     "check-secrets": "node scripts/check-secrets.js",
-    "serve": "node scripts/serve.js"
+    "serve": "node scripts/serve.js",
+    "chain": "node tools/local-chain/src/cli.js start",
+    "chain:fund": "node tools/local-chain/src/cli.js fund",
+    "chain:stop": "node tools/local-chain/src/cli.js stop",
+    "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js"
+  },
+  "dependencies": {
+    "@roamin/local-koinos": "0.4.16",
+    "koilib": "10.0.0"
   }
 }

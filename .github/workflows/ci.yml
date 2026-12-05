@@ -30,4 +30,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
+      - run: npm ci --no-audit --no-fund
       - run: npm test
+
+  local-chain:
+    # Starts a real local Koinos chain in Docker and tests it end to end.
+    # Linux only: GitHub's Windows machines cannot run Linux containers.
+    name: Local chain end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:chain

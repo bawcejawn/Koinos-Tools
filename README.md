@@ -23,7 +23,7 @@ already has, and link to it or build on it rather than copy it.
 | Order | # | Item | Kind | Status |
 |---|---|---|---|---|
 | 0 | – | Repo setup: README, rules, tests, CI, website hub | setup | done |
-| 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens | tool | planned |
+| 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://bawcejawn.github.io/Koinos-Tools/local-chain/), [code](tools/local-chain/) | tool | live |
 | 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream | tool | planned |
 | 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given | tool | planned |
 | 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | tool | planned |
@@ -40,6 +40,7 @@ checks that this table and that file agree.
 ## Related community work
 
 - [koinos/koinos](https://github.com/koinos/koinos): official Docker setup for running a Koinos node.
+- [local-koinos](https://github.com/roaminro/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
 - [koinos/koinos-contract-standards](https://github.com/koinos/koinos-contract-standards): the official KCS standards (KCS-4 tokens and others).
 - [koilib](https://www.npmjs.com/package/koilib): the main JavaScript library for Koinos.
 - [docs.koinos.io/resources](https://docs.koinos.io/resources): the official list of community resources.
@@ -57,12 +58,16 @@ checks that this table and that file agree.
 
 ## For developers
 
-You need [Node.js](https://nodejs.org) 22 or newer. Nothing else needs installing yet.
+You need [Node.js](https://nodejs.org) 22 or newer. The local test chain also needs
+[Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```sh
+npm ci                # install the pinned dependencies (once)
 npm test              # run every test (also scans the repo for secrets)
 npm run check-secrets # only the secret scan
 npm run serve         # preview the website at http://localhost:8080
+npm run chain         # start the local test chain (see tools/local-chain/)
+npm run test:chain    # end-to-end test of the local chain (needs Docker)
 ```
 
 On Windows, step by step:
@@ -73,8 +78,9 @@ On Windows, step by step:
    Right-click the ZIP in your Downloads folder and choose **Extract All…**, then **Extract**.
 3. Open the extracted folder, click the address bar at the top of the window, type `cmd`
    and press **Enter**. A black command window opens in that folder.
-4. Type `npm test` and press **Enter**. You should see `pass` lines and `fail 0` at the end.
-5. Type `npm run serve` and press **Enter**, then open http://localhost:8080 in your browser
+4. Type `npm ci` and press **Enter** (only the first time). It installs the pinned libraries.
+5. Type `npm test` and press **Enter**. You should see `pass` lines and `fail 0` at the end.
+6. Type `npm run serve` and press **Enter**, then open http://localhost:8080 in your browser
    to see the website. Press **Ctrl+C** in the command window to stop it.
 
 Every pull request runs the same tests on Windows and Linux with GitHub Actions (free for

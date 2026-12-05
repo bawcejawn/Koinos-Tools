@@ -37,6 +37,20 @@ Windows.
 - When Carl needs to do something, give numbered, click-by-click steps in plain words, written for
   Windows.
 
+## Quality steps for every pull request
+
+Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
+in this order:
+
+1. **Test**: run `npm test` (and `npm run test:chain` when chain code changed). All must pass.
+2. **Security review**: look for key or secret handling, injection (HTML, shell, paths), unsafe
+   network exposure (bind to 127.0.0.1), unpinned downloads, and anything that could reach mainnet.
+3. **Audit**: go through the checklist below, plus an independent review where rule 1 asks for one.
+4. **Fix** every finding, adding a test for each one that was a bug.
+5. **Test again**: the full suite, then CI green on every job, then merge.
+
+Carl may also run the repo through his own audit program; treat its findings like any others.
+
 ## Audit before every merge
 
 Check, and fix anything found, before merging:
@@ -56,14 +70,29 @@ Check, and fix anything found, before merging:
 npm test              # all tests, including the secret scan
 npm run check-secrets # secret scan only
 npm run serve         # preview site/ at http://localhost:8080
+npm run chain         # start the local test chain (tools/local-chain/)
+npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 ```
 
-Node 22 or newer. Tests use Node's built-in test runner (`node --test`), so a new test file only
-needs to end in `.test.js`.
+Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
+exact versions. Tests use Node's built-in test runner (`node --test`), so a new test file only
+needs to end in `.test.js`. Tests that need a running chain go in `tools/<id>/e2e/` and end in `.e2e.js` (so `npm test`
+skips them; note that `node --test` runs every file inside a `test/` folder), use
+`tools/local-chain/src/index.js` with their own project name and ports, and get an `npm run`
+script plus a CI job.
 
 ## Layout
 
-- `site/` website served by GitHub Pages; `site/index.html` is the hub, one folder per tool page.
-- `tools/<id>/` tool code and its tests. `standards/<id>/` written standards. `docs/` guides.
-- `scripts/` helper scripts. `tests/` repo-level tests.
+Keep the repo organized like a professional project: **no new files at the top level** except
+standard project files (README, LICENSE, CLAUDE.md, CONTRIBUTING, SECURITY, package files,
+dotfiles). Everything else goes in a folder:
+
+- `site/` website served by GitHub Pages; `site/index.html` is the hub, `site/<id>/` each tool's page,
+  `site/assets/` shared styles and scripts.
+- `tools/<id>/` one tool: `README.md`, `src/`, `test/` (fast tests), `e2e/` (tests on a real
+  local chain), and any launcher (like a Windows `.cmd`).
+- `standards/<id>/` written standards. `docs/` guides and research notes.
+- `scripts/` repo helper scripts. `tests/` repo-level tests.
+- Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
+  `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
