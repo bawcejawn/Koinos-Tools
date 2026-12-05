@@ -1,0 +1,91 @@
+// Talks to Docker: checks it is ready, and starts or stops the node's containers.
+// Every check returns a plain-words message, because the kit is meant for beginners.
+
+import { execFile } from 'node:child_process';
+import { createServer } from 'node:net';
+import { COMPOSE_FILE } from './assets.js';
+
+export const DEFAULT_PROJECT = 'koinos-tools-local';
+
+// Runs a program without a shell (no quoting problems on Windows) and never throws:
+// resolves to { code, stdout, stderr }; code is 'ENOENT' when the program is not installed.
+export function run(cmd, args, { env, timeout = 0 } = {}) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { env: { ...process.env, ...env }, timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        const code = error ? (error.code ?? 1) : 0;
+        resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      });
+  });
+}
+
+export const MESSAGES = {
+  notInstalled:
+    'Docker is not installed. Install Docker Desktop (free for personal use) from ' +
+    'https://www.docker.com/products/docker-desktop/ then run this again. ' +
+    'See tools/local-chain/README.md for step-by-step help.',
+  notRunning:
+    'Docker is installed but not running. Open Docker Desktop from the Start menu, wait until it ' +
+    'says "Engine running", then run this again.',
+  windowsContainers:
+    'Docker is set to Windows containers. Right-click the Docker whale icon near the clock and ' +
+    'choose "Switch to Linux containers...", then run this again.',
+  noCompose:
+    'Docker Compose is missing. Update Docker Desktop to the latest version, then run this again.',
+};
+
+// Checks Docker step by step. Resolves to { ok: true } or { ok: false, problem: <message> }.
+export async function checkDocker(runImpl = run) {
+  const server = await runImpl('docker', ['version', '--format', '{{.Server.Os}}'], { timeout: 30_000 });
+  if (server.code === 'ENOENT') return { ok: false, problem: MESSAGES.notInstalled };
+  if (server.code !== 0) return { ok: false, problem: MESSAGES.notRunning };
+  const os = server.stdout.trim().toLowerCase();
+  if (os === 'windows') return { ok: false, problem: MESSAGES.windowsContainers };
+  if (os !== 'linux') return { ok: false, problem: MESSAGES.notRunning };
+  const compose = await runImpl('docker', ['compose', 'version'], { timeout: 30_000 });
+  if (compose.code !== 0) return { ok: false, problem: MESSAGES.noCompose };
+  return { ok: true };
+}
+
+// Resolves true when nothing on this computer is listening on 127.0.0.1:port.
+export function isPortFree(port) {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once('error', () => resolve(false));
+    server.listen({ port, host: '127.0.0.1', exclusive: true }, () => server.close(() => resolve(true)));
+  });
+}
+
+export function composeEnv({ project = DEFAULT_PROJECT, runDir, rpcPort }) {
+  return {
+    LOCAL_CHAIN_PROJECT: project,
+    LOCAL_CHAIN_RUN_DIR: runDir,
+    LOCAL_CHAIN_RPC_PORT: String(rpcPort),
+  };
+}
+
+export function composeArgs(project, ...rest) {
+  return ['compose', '-p', project, '-f', COMPOSE_FILE, ...rest];
+}
+
+async function compose(options, args, runImpl, timeout) {
+  const result = await runImpl('docker', composeArgs(options.project ?? DEFAULT_PROJECT, ...args),
+    { env: composeEnv(options), timeout });
+  if (result.code !== 0) {
+    const detail = (result.stderr || result.stdout).trim().split('\n').slice(-5).join('\n');
+    throw new Error(`docker compose ${args[0]} failed:\n${detail}`);
+  }
+  return result;
+}
+
+// Starts the containers from a clean state. The first run downloads about 300 MB of images.
+export async function composeUp(options, runImpl = run) {
+  await composeDown(options, runImpl);
+  return compose(options, ['up', '-d', '--quiet-pull'], runImpl, 15 * 60_000);
+}
+
+// Stops the containers and deletes the chain's data (every start is a fresh chain).
+export async function composeDown(options, runImpl = run) {
+  // runDir is not needed to stop, but compose checks that the variable is set.
+  return compose({ runDir: '.', rpcPort: 8085, ...options }, ['down', '-v', '--remove-orphans'], runImpl, 5 * 60_000);
+}

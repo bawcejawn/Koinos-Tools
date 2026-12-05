@@ -1,0 +1,305 @@
+// The local test chain: starts the node, produces blocks, deploys test tokens and hands them out.
+//
+// Keys: every key here is made fresh with a secure random generator when the chain starts,
+// lives only in this process's memory, and is never printed, logged or written to disk.
+// Stopping the chain throws them away, which is why every start is a brand-new chain.
+
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
+import { KOIN_WASM, KOIN_WASM_SHA256, TOKEN_WASM, TOKEN_WASM_SHA256, ensureDescriptors } from './assets.js';
+import { buildGenesis } from './genesis.js';
+import { assertAddress, isAddress } from './address.js';
+
+export { assertAddress, isAddress };
+import { DEFAULT_PROJECT, checkDocker, composeDown, composeUp, isPortFree } from './docker.js';
+
+export const DEFAULTS = {
+  rpcPort: 8280,
+  project: DEFAULT_PROJECT,
+  blockMs: 3000, // an empty block this often even when idle, like mainnet's 3-second blocks
+  pollMs: 200, // how often to look for new transactions (they go into a block right away)
+  startTimeoutMs: 15 * 60_000,
+};
+
+// Koinos mainnet's chain id. The kit refuses to send anything to a node that reports it.
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+
+export const TOKEN_DECIMALS = 8;
+
+// How much fund() gives unless asked otherwise (whole tokens).
+export const DEFAULT_GRANT = { koin: '1000', token: '1000' };
+
+// Largest grant allowed in one fund() call, in whole tokens, so typos cannot mint absurd amounts.
+export const MAX_GRANT = 1_000_000n;
+
+// KOIN for the genesis account, which pays the Mana for every start-up and faucet transaction.
+export const GENESIS_KOIN = '10000000';
+
+// System calls that make Mana come from KOIN balances, as on mainnet (koinos.chain.system_call_id),
+// and the KOIN contract's entry points for them.
+export const SYSCALL = { get_account_rc: 201, consume_account_rc: 202 };
+export const KOIN_ENTRY = { get_account_rc: 0x2d464aab, consume_account_rc: 0x80e3f5c9 };
+
+// Mana limit for each transaction the kit sends: 2,000 Mana, or 95% of what the payer has.
+// The mempool reserves a pending transaction's whole limit until its block is irreversible
+// (60 blocks later), so asking for all of an account's Mana would block its next transaction.
+export const TX_RC_CAP = 200_000_000_000n;
+
+// Turns a whole-token amount like "12.5" into the smallest unit ("satoshi") string, with checks.
+export function toSatoshi(amount, decimals = TOKEN_DECIMALS) {
+  const text = String(amount).trim();
+  if (!/^\d{1,16}(\.\d+)?$/.test(text)) throw new Error(`amount must be a plain positive number, got "${text}"`);
+  const [, fraction = ''] = text.split('.');
+  if (fraction.length > decimals) throw new Error(`amount "${text}" has more than ${decimals} decimal places`);
+  const value = BigInt(utils.parseUnits(text, decimals));
+  if (value > MAX_GRANT * 10n ** BigInt(decimals)) throw new Error(`amount "${text}" is more than the limit of ${MAX_GRANT} per request`);
+  return value.toString();
+}
+
+export function rcLimitFor(available) {
+  const cap = (BigInt(available) * 95n) / 100n;
+  return (cap < TX_RC_CAP ? cap : TX_RC_CAP).toString();
+}
+
+function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function readPinned(path, sha256) {
+  const bytes = readFileSync(path);
+  const actual = sha256Hex(bytes);
+  if (actual !== sha256) throw new Error(`${path} is not the expected contract build (sha256 ${actual})`);
+  return bytes;
+}
+
+function randomSigner(provider) {
+  return new Signer({ privateKey: randomBytes(32), provider });
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export class LocalChain {
+  constructor(options = {}) {
+    this.options = { ...DEFAULTS, ...options };
+    this.runDir = options.runDir ?? join(process.cwd(), 'local-chain-data');
+    this.rpcUrl = `http://127.0.0.1:${this.options.rpcPort}`;
+    this.provider = new Provider([this.rpcUrl]);
+    this.log = options.log ?? (() => {});
+    this.running = false;
+    this.queue = Promise.resolve();
+    this.lastTimestamp = 0;
+  }
+
+  // Starts everything. Resolves once test tokens are deployed and blocks are being produced.
+  async start() {
+    const docker = await checkDocker();
+    if (!docker.ok) throw new Error(docker.problem);
+    if (!(await isPortFree(this.options.rpcPort))) {
+      throw new Error(`Port ${this.options.rpcPort} is already in use. Stop whatever uses it ` +
+        '(maybe a local chain that is still running: run "npm run chain:stop"), or pick another port with --port.');
+    }
+    const koinWasm = readPinned(KOIN_WASM, KOIN_WASM_SHA256);
+    const tokenWasm = readPinned(TOKEN_WASM, TOKEN_WASM_SHA256);
+
+    mkdirSync(this.runDir, { recursive: true });
+    this.genesis = randomSigner(this.provider);
+    writeFileSync(join(this.runDir, 'genesis_data.json'), JSON.stringify(buildGenesis(this.genesis.getAddress()), null, 2));
+    this.log('Checking node files...');
+    await ensureDescriptors(this.runDir);
+
+    this.log('Starting the Koinos node in Docker (the first time downloads about 300 MB; please wait)...');
+    this.running = true;
+    try {
+      await composeUp(this.composeOptions());
+      await this.waitForNode();
+      this.chainId = await this.provider.getChainId();
+      if (this.chainId === MAINNET_CHAIN_ID) throw new Error(`${this.rpcUrl} is Koinos MAINNET, not the local chain. Nothing was sent.`);
+      this.producer = this.produceLoop();
+
+      this.log('Deploying test tokens...');
+      this.koin = await this.deployToken(koinWasm);
+      await this.send([{ set_system_contract: { contract_id: this.koin.getId(), system_contract: true } }], [this.genesis]);
+      await this.mint(this.genesis.getAddress(), { koin: GENESIS_KOIN, token: '0' }, { limit: false });
+      // From here on, Mana comes from KOIN balances, as on mainnet.
+      await this.send(['get_account_rc', 'consume_account_rc'].map((name) => ({
+        set_system_call: {
+          call_id: SYSCALL[name],
+          target: { system_call_bundle: { contract_id: this.koin.getId(), entry_point: KOIN_ENTRY[name] } },
+        },
+      })), [this.genesis]);
+      this.token = await this.deployToken(tokenWasm);
+      this.info = await this.describe();
+      writeFileSync(join(this.runDir, 'chain-info.json'), JSON.stringify(this.info, null, 2));
+    } catch (error) {
+      await this.stop().catch(() => {});
+      throw error;
+    }
+    return this.info;
+  }
+
+  composeOptions() {
+    return { project: this.options.project, runDir: this.runDir, rpcPort: this.options.rpcPort };
+  }
+
+  async waitForNode() {
+    const deadline = Date.now() + this.options.startTimeoutMs;
+    for (;;) {
+      try {
+        await this.provider.getHeadInfo();
+        return;
+      } catch (error) {
+        if (!this.running) throw new Error('stopped');
+        if (Date.now() > deadline) throw new Error(`The node did not start in time (${error.message}).`);
+        await sleep(1000);
+      }
+    }
+  }
+
+  // Produces one block holding every pending transaction. Calls are queued so blocks never overlap.
+  produceBlock() {
+    const next = this.queue.then(async () => {
+      const head = await this.provider.getHeadInfo();
+      const { pending_transactions: pending = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '500' });
+      const height = Number(head.head_topology.height ?? 0) + 1;
+      // Timestamps must go up from block to block, even when two blocks are made in the same millisecond.
+      this.lastTimestamp = Math.max(Date.now(), this.lastTimestamp + 1, Number(head.head_block_time ?? 0) + 1);
+      const block = await this.genesis.prepareBlock({
+        header: { height: String(height), timestamp: String(this.lastTimestamp) },
+        transactions: pending.map((p) => p.transaction),
+      });
+      await this.provider.submitBlock(await this.genesis.signBlock(block));
+      return { height, transactions: pending.length };
+    });
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  // Makes n empty blocks right away. Useful in tests: after 60 blocks, Mana the mempool
+  // reserved for earlier transactions is released, as happens on mainnet after about 3 minutes.
+  async advanceBlocks(n = 1) {
+    for (let i = 0; i < n; i++) await this.produceBlock();
+  }
+
+  // A block as soon as a transaction arrives, and an empty one every blockMs when idle.
+  async produceLoop() {
+    let lastBlock = 0;
+    while (this.running) {
+      try {
+        const { pending_transactions: pending = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '1' });
+        if (pending.length > 0 || Date.now() - lastBlock >= this.options.blockMs) {
+          const { height, transactions } = await this.produceBlock();
+          lastBlock = Date.now();
+          if (transactions > 0) this.log(`Block ${height}: ${transactions} transaction(s)`);
+        }
+      } catch (error) {
+        if (this.running) this.log(`Block production problem: ${error.message}`);
+      }
+      await sleep(this.options.pollMs);
+    }
+  }
+
+  // Signs a transaction with each signer (the first one pays), sends it and waits until it is in a block.
+  async send(operations, signers) {
+    const payer = signers[signers.length - 1].getAddress();
+    const rc = await this.provider.getAccountRc(payer);
+    let tx = await Transaction.prepareTransaction(
+      { header: { payer, rc_limit: rcLimitFor(rc) }, operations },
+      this.provider,
+      payer,
+    );
+    for (const signer of signers) tx = await signer.signTransaction(tx);
+    const { receipt, transaction } = await this.provider.sendTransaction(tx);
+    if (receipt?.reverted) throw new Error(`transaction reverted: ${(receipt.logs ?? []).join('; ')}`);
+    const { blockNumber } = await transaction.wait('byBlock', 60_000);
+    return { id: transaction.id, blockNumber };
+  }
+
+  // Deploys a token contract under a fresh random address. That address's key is the mint authority.
+  async deployToken(bytecode) {
+    const owner = randomSigner(this.provider);
+    const contract = new Contract({ id: owner.getAddress(), abi: utils.tokenAbi, provider: this.provider, signer: owner, bytecode });
+    const { operation } = await contract.deploy({ onlyOperation: true });
+    await this.send([operation], [owner, this.genesis]);
+    return contract;
+  }
+
+  async describe() {
+    const tokenInfo = async (contract) => {
+      const read = async (name) => (await contract.functions[name]()).result?.value;
+      return {
+        address: contract.getId(),
+        name: await read('name'),
+        symbol: await read('symbol'),
+        decimals: Number(await read('decimals')),
+      };
+    };
+    return {
+      network: 'local test chain (not mainnet)',
+      rpcUrl: this.rpcUrl,
+      chainId: this.chainId,
+      genesisAddress: this.genesis.getAddress(),
+      koin: await tokenInfo(this.koin),
+      testToken: await tokenInfo(this.token),
+    };
+  }
+
+  async mint(address, { koin, token }, { limit = true } = {}) {
+    const operations = [];
+    const signers = [];
+    const mints = [];
+    for (const [contract, amount] of [[this.koin, koin], [this.token, token]]) {
+      if (!contract || amount === undefined) continue;
+      const value = limit ? toSatoshi(amount) : BigInt(utils.parseUnits(String(amount), TOKEN_DECIMALS)).toString();
+      if (value === '0') continue;
+      const { operation } = await contract.functions.mint({ to: address, value }, { onlyOperation: true });
+      operations.push(operation);
+      signers.push(contract.signer);
+      const symbol = contract === this.koin ? this.info?.koin.symbol : this.info?.testToken.symbol;
+      mints.push({ contract: contract.getId(), symbol, amount: utils.formatUnits(value, TOKEN_DECIMALS), value });
+    }
+    // Each token's own key signs its mint; the genesis account pays the Mana.
+    if (operations.length > 0) await this.send(operations, [...signers, this.genesis]);
+    return { address, mints };
+  }
+
+  // Mints test KOIN and test tokens to an address. Amounts are whole tokens, as strings.
+  async fund(address, { koin = DEFAULT_GRANT.koin, token = DEFAULT_GRANT.token } = {}) {
+    if (!this.running || !this.token) throw new Error('the local chain is not running');
+    assertAddress(address);
+    const grant = { koin: String(koin), token: String(token) };
+    toSatoshi(grant.koin);
+    toSatoshi(grant.token);
+    return this.mint(address, grant);
+  }
+
+  // A fresh random test account, funded and ready to sign on this chain. For tests: the key stays in memory.
+  async newAccount(grant) {
+    const signer = randomSigner(this.provider);
+    await this.fund(signer.getAddress(), grant);
+    return signer;
+  }
+
+  async balanceOf(contract, owner) {
+    const { result } = await contract.functions.balanceOf({ owner });
+    return BigInt(result?.value ?? '0');
+  }
+
+  async stop() {
+    this.running = false;
+    await this.producer?.catch(() => {});
+    await this.queue;
+    await composeDown(this.composeOptions());
+    // Forget the keys.
+    this.genesis = undefined;
+    this.koin = undefined;
+    this.token = undefined;
+  }
+}
+
+export async function startLocalChain(options) {
+  const chain = new LocalChain(options);
+  await chain.start();
+  return chain;
+}

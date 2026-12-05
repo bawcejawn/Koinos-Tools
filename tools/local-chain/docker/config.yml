@@ -1,0 +1,13 @@
+# Koinos node settings for the local test chain. Based on config-example/config.yml in
+# https://github.com/koinos/koinos (MIT). No p2p and no block_producer service: this node
+# never talks to mainnet, and tools/local-chain/src produces the blocks.
+global:
+  amqp: amqp://guest:guest@amqp:5672/
+  log-level: info
+  log-color: false
+  log-datetime: true
+  instance-id: LocalTestChain
+  fork-algorithm: fifo
+
+jsonrpc:
+  listen: /tcp/8080

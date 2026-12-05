@@ -54,3 +54,16 @@ a { color: var(--accent); }
   margin-bottom: 1.5rem;
 }
 footer { color: var(--muted); font-size: .9rem; }
+.guide { max-width: 760px; }
+.guide h2 { margin-top: 2rem; }
+.guide ol li, .guide ul li { margin: .35rem 0; }
+.guide table { border-collapse: collapse; width: 100%; }
+.guide th, .guide td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+pre { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; overflow-x: auto; }
+kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 .3rem; background: var(--card); }
+button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+.result { margin-top: .75rem; }
+.ok { color: #1f8a4c; font-weight: 600; }
+.bad { color: #c0392b; font-weight: 600; }
+.back { display: inline-block; margin-bottom: .5rem; }

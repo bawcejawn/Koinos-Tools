@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local test chain kit · Koinos Tools</title>
+  <meta name="description" content="One command starts a private Koinos test chain on your own computer, with test tokens.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="./check.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Local test chain kit</h1>
+    <p>A private Koinos chain on your own computer, with test KOIN and a test token. Nothing here touches mainnet.</p>
+  </header>
+  <main class="guide">
+    <p class="notice">
+      The chain runs only on your computer. Its keys are made fresh each time it starts, stay in
+      memory, and are thrown away when it stops. You never type or see a private key.
+    </p>
+
+    <h2>What you get</h2>
+    <ul>
+      <li>The official Koinos node (the same versions mainnet nodes run), started in Docker.</li>
+      <li>A new block as soon as you send a transaction, and an empty block every 3 seconds.</li>
+      <li><strong>tKOIN</strong> (test KOIN) and <strong>TKN</strong> (a test token), both with 8 decimals.
+        Mana comes from tKOIN, just like Mana comes from KOIN on mainnet.</li>
+      <li>A faucet: one command sends test tokens to any address.</li>
+    </ul>
+
+    <h2>Start it on Windows</h2>
+    <p>You need two free programs. You only install them once.</p>
+    <ol>
+      <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>: click
+        <strong>Download for Windows</strong>, open the downloaded file, keep the default choices and click
+        <strong>OK</strong> / <strong>Close</strong>. Restart your computer if it asks.</li>
+      <li>Open <strong>Docker Desktop</strong> from the Start menu. Accept the terms, skip the sign-in, and wait
+        until the bottom-left corner says <strong>Engine running</strong>.</li>
+      <li>Install <a href="https://nodejs.org">Node.js</a>: click the <strong>LTS</strong> download button,
+        open the file and click <strong>Next</strong> until it finishes.</li>
+      <li>Get the code: on the <a href="https://github.com/bawcejawn/Koinos-Tools">GitHub page</a> click the green
+        <strong>Code</strong> button, then <strong>Download ZIP</strong>. Right-click the ZIP in your Downloads folder,
+        choose <strong>Extract All…</strong>, then <strong>Extract</strong>.</li>
+      <li>In the extracted folder, open <code>tools</code>, then <code>local-chain</code>, and double-click
+        <strong>start-local-chain.cmd</strong>. If Windows shows “Windows protected your PC”, click
+        <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+      <li>Wait. The first start downloads about 300 MB and can take a few minutes. When the window says
+        <strong>Ready.</strong>, the chain is running.</li>
+      <li>Keep that window open while you use the chain. To stop it, click the window and press
+        <kbd>Ctrl</kbd>+<kbd>C</kbd>. Stopping deletes the chain; the next start is a fresh one.</li>
+    </ol>
+
+    <h2>Is my chain running?</h2>
+    <p>This button asks your own computer (it reads only; it sends nothing anywhere else).</p>
+    <button id="check" type="button">Check my local chain</button>
+    <div id="result" class="result" aria-live="polite"></div>
+
+    <h2>Get test tokens</h2>
+    <p>Open a second command window in the main folder (click the address bar, type <code>cmd</code>,
+      press <kbd>Enter</kbd>) and type, with your own test address:</p>
+    <pre>npm run chain:fund -- 1YourAddressHere</pre>
+    <p>It sends 1000 tKOIN and 1000 TKN. Add <code>--koin 50 --token 5</code> to choose amounts.</p>
+
+    <h2>Addresses</h2>
+    <table>
+      <tr><th>Node (JSON-RPC)</th><td><code>http://127.0.0.1:8280</code></td></tr>
+      <tr><th>Faucet</th><td><code>http://127.0.0.1:8281</code></td></tr>
+      <tr><th>Token addresses</th><td>Shown when the chain starts. They change every start.</td></tr>
+    </table>
+
+    <h2>If something goes wrong</h2>
+    <ul>
+      <li><strong>“Docker is not installed / not running”</strong>: do steps 1 and 2 again, and wait for
+        <strong>Engine running</strong>.</li>
+      <li><strong>“Windows containers”</strong>: right-click the whale icon near the clock and choose
+        <strong>Switch to Linux containers…</strong></li>
+      <li><strong>“Port 8280 is already in use”</strong>: a chain is probably still running. Close its window, or run
+        <code>npm run chain:stop</code>.</li>
+      <li><strong>“insufficient pending account resources”</strong> when sending two transactions quickly: Koinos
+        holds back the Mana of a transaction until its block is final (60 blocks, about 3 minutes). Mainnet does the same.
+        Wait a little, or send transactions with a smaller Mana limit.</li>
+    </ul>
+
+    <h2>For developers</h2>
+    <p>Commands, the JavaScript API for tests, and how it works are in the
+      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/local-chain">tool's README</a>.
+      Built on <a href="https://github.com/roaminro/local-koinos">local-koinos</a> by Roamin and the official
+      <a href="https://github.com/koinos/koinos">koinos/koinos</a> node setup.</p>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

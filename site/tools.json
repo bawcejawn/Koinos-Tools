@@ -6,9 +6,9 @@
       "number": 12,
       "name": "Local test chain kit",
       "kind": "tool",
-      "status": "planned",
+      "status": "live",
       "summary": "One command starts a private Koinos test chain on your own computer (Windows friendly), with test tokens. Every other tool here is tested on it.",
-      "page": null
+      "page": "local-chain"
     },
     {
       "id": "koilib-fixes",

@@ -1,0 +1,86 @@
+# Local test chain kit
+
+One command starts a private Koinos chain on your own computer, with test KOIN and a test token.
+Every other tool in this repo is tested on it. It never connects to mainnet or to any other node.
+
+Step-by-step help for Windows beginners is on the website:
+https://bawcejawn.github.io/Koinos-Tools/local-chain/
+
+## Quick start
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running, Linux
+containers) and [Node.js](https://nodejs.org) 22 or newer.
+
+- **Windows:** double-click `start-local-chain.cmd` in this folder.
+- **Any system:** from the repo root run `npm ci` once, then:
+
+```sh
+npm run chain                          # start a fresh chain; Ctrl+C stops it and deletes it
+npm run chain:fund -- <address>        # send 1000 tKOIN and 1000 TKN to an address
+npm run chain:fund -- <address> --koin 50 --token 5
+npm run chain:stop                     # clean up if a chain window was closed without Ctrl+C
+```
+
+Start options: `--port 8280` (JSON-RPC), `--faucet-port 8281`, `--block-time 3` (seconds
+between empty blocks when idle).
+
+When it is ready it prints the node address, the chain id and the token addresses, and saves
+them (public information only) in `tools/local-chain/local-chain-data/chain-info.json`.
+
+## What runs
+
+| Part | Where | Notes |
+|---|---|---|
+| Koinos node: `chain` v1.5.2, `mempool` v1.5.0, `block_store` v1.1.0, `jsonrpc` v1.2.0, RabbitMQ 3.13 | Docker project `koinos-tools-local` | Official images, same versions as mainnet nodes ([koinos/koinos](https://github.com/koinos/koinos) `env.example`). No p2p service: it talks to nobody. |
+| JSON-RPC | `http://127.0.0.1:8280` | Bound to 127.0.0.1 only. CORS is open, so local pages can read it. |
+| Block producer | the Node.js process | A block as soon as a transaction arrives, and an empty one every 3 seconds. Blocks are signed by the genesis key. |
+| Faucet | `http://127.0.0.1:8281` | `GET /info`, `POST /fund {"address", "koin"?, "token"?}`. Only pages served from this computer may call it. At most 1,000,000 of each token per request. |
+| tKOIN | random address each start | The KOIN contract build from [local-koinos](https://github.com/roaminro/local-koinos), 8 decimals, set as a system contract. Mana comes from tKOIN balances, as on mainnet. |
+| TKN | random address each start | The plain KCS-4 test token from local-koinos (no `approve`/`allowance` yet), 8 decimals. |
+
+Every start is a brand-new chain. Stopping removes the containers and their data volume.
+
+## Keys and safety
+
+- Every key (genesis, tKOIN, TKN, test accounts) is made with Node's secure random generator when
+  the chain starts, lives only in that process's memory, and is never printed, logged or saved.
+  Nobody ever types a key. The integration test checks that no key reaches the disk.
+- The genesis data from local-koinos has its genesis key (whose private key is published) removed
+  and replaced by the fresh one, so nobody else can produce blocks on your chain.
+- Before sending anything, the kit checks the node's chain id and refuses if it is mainnet's.
+- Downloads are pinned: Docker images by version, the contract files by SHA-256, and
+  `koinos_descriptors.pb` by commit and SHA-256. A changed file is refused.
+- `.npmrc` turns off npm install scripts for the whole repo.
+
+## Use it in tests
+
+```js
+import { startLocalChain } from '../../local-chain/src/index.js';
+
+const chain = await startLocalChain({ runDir, project: 'my-test', rpcPort: 8290 });
+const alice = await chain.newAccount({ koin: '100', token: '10' }); // funded; key stays in memory
+// chain.provider (koilib Provider), chain.koin and chain.token (koilib Contracts), chain.info
+await chain.advanceBlocks(61); // release Mana the mempool reserved (see below)
+await chain.stop();
+```
+
+Run the kit's own end-to-end test with `npm run test:chain` (needs Docker). `npm test` runs the
+fast tests only. CI runs both; the chain test runs on Linux, because GitHub's Windows machines
+cannot run Linux containers.
+
+## Things that behave like mainnet
+
+- **Mana reservation (error code 104).** The mempool holds back a pending transaction's whole
+  Mana limit until its block is final, 60 blocks later (about 3 minutes on mainnet). koilib asks
+  for all of an account's Mana by default, so a second transaction sent right away fails with
+  `insufficient pending account resources`. The kit's own transactions use a smaller limit. In
+  tests, set `rcLimit` or call `chain.advanceBlocks(61)`. Roadmap item 18 researches this.
+
+## Credits and prior art
+
+- [local-koinos](https://github.com/roaminro/local-koinos) (MIT) by Roamin: the community's local
+  devnet tool. We reuse its KOIN and token contract builds and its genesis settings, and follow
+  its approach of producing blocks from a script. This kit adds current node versions (it
+  pins chain v1.0.2), keys generated at run time, Mana from KOIN, a faucet, and Windows checks.
+- [koinos/koinos](https://github.com/koinos/koinos) (MIT): the official node setup this follows.
+- [koilib](https://github.com/joticajulian/koilib) (MIT): signing and RPC.

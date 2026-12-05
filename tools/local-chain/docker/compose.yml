@@ -1,0 +1,58 @@
+# Local Koinos test chain: the official Koinos microservices, pinned to the versions mainnet
+# nodes run (see https://github.com/koinos/koinos, env.example). Started and stopped by
+# tools/local-chain/src/cli.js, which fills in the ${...} values. Do not run it by hand.
+name: ${LOCAL_CHAIN_PROJECT:-koinos-tools-local}
+
+x-koinos: &koinos
+  restart: "no"
+  depends_on: [amqp]
+  volumes: [state:/koinos]
+  command: --basedir=/koinos
+
+services:
+  amqp:
+    image: rabbitmq:3.13.7-alpine
+    configs:
+      - { source: rabbitmq, target: /etc/rabbitmq/rabbitmq.conf }
+
+  chain:
+    <<: *koinos
+    image: koinos/koinos-chain:v1.5.2
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+      - { source: genesis, target: /koinos/chain/genesis_data.json }
+
+  mempool:
+    <<: *koinos
+    image: koinos/koinos-mempool:v1.5.0
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+
+  block_store:
+    <<: *koinos
+    image: koinos/koinos-block-store:v1.1.0
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+
+  jsonrpc:
+    <<: *koinos
+    image: koinos/koinos-jsonrpc:v1.2.0
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+      - { source: descriptors, target: /koinos/jsonrpc/descriptors/koinos_descriptors.pb }
+    ports:
+      # Only this computer can reach the node.
+      - "127.0.0.1:${LOCAL_CHAIN_RPC_PORT:-8085}:8080"
+
+volumes:
+  state:
+
+configs:
+  rabbitmq:
+    file: ./rabbitmq.conf
+  koinos:
+    file: ./config.yml
+  genesis:
+    file: ${LOCAL_CHAIN_RUN_DIR:?run directory not set}/genesis_data.json
+  descriptors:
+    file: ${LOCAL_CHAIN_RUN_DIR:?run directory not set}/koinos_descriptors.pb
