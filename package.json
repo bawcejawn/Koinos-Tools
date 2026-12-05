@@ -77,7 +77,9 @@
     "test:airdrop-claims": "npm run build:claims-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",
     "test:token-lock": "npm run build:token-lock-contract && npm run build:test --prefix tools/token-lock/contract && node --test tools/token-lock/e2e/token-lock.e2e.js",
-    "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
+    "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js",
+    "build:multisig-contract": "npm ci --prefix tools/multisig/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/multisig/contract",
+    "test:multisig": "npm run build:multisig-contract && npm run build:test --prefix tools/multisig/contract && node --test tools/multisig/e2e/multisig.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
