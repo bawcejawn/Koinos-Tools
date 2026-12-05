@@ -49,7 +49,7 @@ with sources saves everyone the work and catches copies in one place.
     {
       "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
       "symbol": "vUSDT",
-      "name": "Vortex USDT",
+      "name": "Vortex Tether USD",
       "decimals": 8,
       "website": "https://vortexbridge.io",
       "note": "Bridges 1:1 to USDT on Ethereum.",
@@ -93,7 +93,7 @@ with sources saves everyone the work and catches copies in one place.
 |---|---|---|
 | `address` | yes | The token contract's Koinos address. **This is what identifies the token.** Listed once. |
 | `symbol` | yes | As the contract reports it: 1 to 16 plain ASCII letters, digits, `.`, `-` or `_`. No two tokens in a list may have symbols that read the same (see "Reading symbols"). |
-| `name` | yes | A human name, up to 64 characters. |
+| `name` | yes | The name the contract reports, up to 64 characters. |
 | `decimals` | yes | As the contract reports it, a whole number from 0 to 18. |
 | `sources` | yes | At least one `{ name, url }` public page that shows this address belongs to this token. `https://` only. |
 | `checked` | yes | When a person last checked the sources, `YYYY-MM-DD`. |

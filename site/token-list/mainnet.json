@@ -92,7 +92,7 @@
     {
       "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
       "symbol": "KOINDX",
-      "name": "Koindx token",
+      "name": "Koindx Token",
       "decimals": 8,
       "website": "https://koindx.com",
       "apps": [
@@ -165,7 +165,7 @@
     {
       "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
       "symbol": "vUSDT",
-      "name": "Vortex USDT",
+      "name": "Vortex Tether USD",
       "decimals": 8,
       "website": "https://vortexbridge.io",
       "note": "Bridges 1:1 to USDT on Ethereum.",
@@ -210,7 +210,7 @@
     {
       "address": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
       "symbol": "vUSDC",
-      "name": "Vortex USDC",
+      "name": "Vortex USD Coin",
       "decimals": 8,
       "website": "https://vortexbridge.io",
       "note": "Bridges 1:1 to USDC on Ethereum.",
@@ -448,7 +448,7 @@
     {
       "address": "1KU6cUY3TwYQzTRHakUcviiYmxNepRKkhQ",
       "symbol": "DGK",
-      "name": "Dogekoinos",
+      "name": "Dogekoin",
       "decimals": 8,
       "website": "https://dogekoin.app",
       "apps": [
@@ -528,7 +528,7 @@
     {
       "address": "1LntV8aVpngLCYLTZuHuuevvUZcBhVPegf",
       "symbol": "GAS",
-      "name": "GAS FEEs",
+      "name": "FEEs",
       "decimals": 8,
       "website": "https://koinosgasfees.com",
       "apps": [
@@ -567,7 +567,7 @@
     {
       "address": "18JRrBdnNqQ99faV6sn6Un1MbvU5sZWgzf",
       "symbol": "RUN",
-      "name": "Stealth I RUN",
+      "name": "STEALTH",
       "decimals": 8,
       "website": "https://stealthirun.github.io/Whitepaper",
       "apps": [
@@ -663,7 +663,7 @@
     {
       "address": "169UynEtFWxuvk2EX6mPphZutYDxy1NAjV",
       "symbol": "52KPH",
-      "name": "52KPH",
+      "name": "52kph Fan Token",
       "decimals": 8,
       "apps": [
         {
@@ -720,7 +720,7 @@
     {
       "address": "1HpqHhCQPqeJf15MwAGF6RmhJ9aet8Hd5k",
       "symbol": "Kat",
-      "name": "Trumpkat",
+      "name": "Trump Kat",
       "decimals": 8,
       "apps": [
         {
@@ -738,8 +738,8 @@
     },
     {
       "address": "1MKWW9dJXVUcJU9PHF1zDnzRTFQJ6q4NKy",
-      "symbol": "Snake",
-      "name": "Snake Oil",
+      "symbol": "snake",
+      "name": "snake oil",
       "decimals": 8,
       "apps": [
         {
