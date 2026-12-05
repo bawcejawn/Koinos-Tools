@@ -67,9 +67,9 @@
       "name": "Shared swap and quote standard",
       "kind": "standard",
       "category": "trading",
-      "status": "planned",
-      "summary": "One way for aggregators to get quotes and route swaps across KoinDX, order books and other pools.",
-      "page": null
+      "status": "live",
+      "summary": "Find the best price for a swap across KoinDX pools, order books and other pools, and write it down in one shared format any wallet can check. Try it with made-up pools or real mainnet prices.",
+      "page": "swap-quote"
     },
     {
       "id": "upgrade-transparency",

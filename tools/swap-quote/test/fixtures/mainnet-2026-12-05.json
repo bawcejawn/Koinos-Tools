@@ -1,0 +1,32 @@
+{
+  "$comment": "Real answers from Koinos mainnet (https://api.koinos.io, chain.read_contract), read on 2026-12-05 around block 41648619. Raw base64 results exactly as the node returned them; null means the node returned an empty result (all fields zero). Read-only calls; nothing was signed or sent.",
+  "height": "41648619",
+  "koindx": {
+    "periphery": "17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s",
+    "pairs": [
+      { "a": "koin", "b": "vhp", "pair": "1NqLghiFRwkXZR7NBFHHiCJkF5gLHyJap1", "getPair": "ChkA738KGC8ExTw9frtA5O8zPz4Bku_42hKy", "getTokens": "ChkAENkhMJcHUv9oer8IuCZYgNi3q2rCNepOEhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLA", "getReserves": "Chs5MTUzMzc3NTcwMTY3Mjk4MDUyNzA2NDc5MjQQyKja7cvyBhixkpS2sfAGIPr8qZ6kNA==" },
+      { "a": "koin", "b": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh", "pair": "1E8AjPZxKLJGFouXtNNkPcYxAgsTh4AUTN", "getPair": "ChkAj_SreYsxsVKEd_-NCvR0QCiC2WrwK-Dd", "getTokens": "ChkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAEhkAEGpqf_pwf7znl1R8btCdpOlEEigi1F3o", "getReserves": "ChU5NzM2MTAyNTA4NjM4OTUxMjk2NjYQgLLM3qYHGK3G1bwOINL-j6KkNA==" },
+      { "a": "koin", "b": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj", "pair": "19ygpmxRiM9zU7yiVc9wnbtHEK4Aa6s2gL", "getPair": "ChkAYnmLFO_L5a56EmjK-Ft9BkZ5XhTf8hCN", "getTokens": "ChkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAEhkA59A8mf2_Cd4yOG2a0nU4fQUNWK06Ojh0", "getReserves": "ChczNjQwMzg5NTU0NjAxMDQ1NzEzOTgzMhC1veux4CwYhdyTrVggkrSdoqQ0" },
+      { "a": "koin", "b": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG", "pair": "1PWto4ZxqG9HMiBLzesRUiBULuzosKexsg", "getPair": "ChkA9voQ02oeYOmlXtgrw6QotPD6s9YX0Y5f", "getTokens": "ChkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAEhkABQqKph8yV4lQdlMhFPO-G6aS9SCmPzMj", "getReserves": "ChUxNDYzNDQ4MTYyNDA3MDc3MjUxMDQQyZTGis17GMv_vxAg9oCSoqQ0" },
+      { "a": "vhp", "b": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh", "getPair": null },
+      { "a": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh", "b": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj", "pair": "1PdbUNgKRZBzqGVco92RAKDJWXbWqjwA2Z", "getPair": "ChkA-D6EgjNAXwE6m5ZAgYiA1xv9aF5YA1vu", "getTokens": "ChkA59A8mf2_Cd4yOG2a0nU4fQUNWK06Ojh0EhkAEGpqf_pwf7znl1R8btCdpOlEEigi1F3o", "getReserves": "ChE2MzMxMjUxMTI0NjE5Nzk4MBD5pJF4GKfOuHgg4Puvj6Q0" }
+    ],
+    "balancesOfKoinVusdtPair": { "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK": "CICyzN6mBw==", "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh": "CK3G1bwO" },
+    "$mathComment": "periphery get_amount_out / get_amount_in (amount, reserveA = reserve of the token going in, reserveB = reserve of the token coming out). A string starting with ERR is the node's error.",
+    "math": [
+      { "x": "1000000", "rA": "100000000000", "rB": "50000000000", "getAmountOut": "CLm4Hg==" },
+      { "x": "1", "rA": "250917099776", "rB": "3885327149", "getAmountOut": null, "getAmountIn": "CEE=" },
+      { "x": "100000000", "rA": "250917099776", "rB": "3885327149", "getAmountOut": "CJ2eXg==", "getAmountIn": "COGn3OAY" },
+      { "x": "5000000000", "rA": "250917099776", "rB": "3885327149", "getAmountOut": "CJnojSQ=", "getAmountIn": "ERR could not subtract" },
+      { "x": "100000000000", "rA": "250917099776", "rB": "3885327149", "getAmountOut": "CLjigI8E", "getAmountIn": "ERR could not subtract" },
+      { "x": "12345", "rA": "7", "rB": "9", "getAmountOut": "CAg=", "getAmountIn": "ERR could not subtract" },
+      { "x": "18446744073709551615", "rA": "18446744073709551615", "rB": "18446744073709551615", "getAmountOut": "ERR could not multiply", "getAmountIn": "ERR could not multiply" },
+      { "x": "3885327149", "rA": "3885327149", "rB": "250917099776", "getAmountOut": "CLq-tuTSAw==", "getAmountIn": "CMCPmx0=" }
+    ]
+  },
+  "tradekoinos": {
+    "contract": "1Bke72aGbpq4brDY3m1UQxRCGBB9GPTJQz",
+    "getMarkets": "CjoIARIZAC4z_RqpB7IkzpzmyUIokB0oOgLalW2nkRoZABBqan_6cH-855dUfG7QnaTpRBIoItRd6CABCjoIAhIZAC4z_RqpB7IkzpzmyUIokB0oOgLalW2nkRoZAOfQPJn9vwneMjhtmtJ1OH0FDVitOjo4dCABCjoIAxIZAC4z_RqpB7IkzpzmyUIokB0oOgLalW2nkRoZAAUKiqYfMleJUHZTIRTzvhumkvUgpj8zIyABCjoIBBIZAAUKiqYfMleJUHZTIRTzvhumkvUgpj8zIxoZABBqan_6cH-855dUfG7QnaTpRBIoItRd6CABCjoIBRIZAAUKiqYfMleJUHZTIRTzvhumkvUgpj8zIxoZAOfQPJn9vwneMjhtmtJ1OH0FDVitOjo4dCABCjoIBhIZABBqan_6cH-855dUfG7QnaTpRBIoItRd6BoZAOfQPJn9vwneMjhtmtJ1OH0FDVitOjo4dCABCk0IBxIZAFqxuw7rYlCEt4GMo8_NmhgzZze-pfrywBoZABBqan_6cH-855dUfG7QnaTpRBIoItRd6CABKIDqMDABOAFAwMG6myhIwP-WKQo6CAgSGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAaGQDn0DyZ_b8J3jI4bZrSdTh9BQ1YrTo6OHQgAQo6CAkSGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAaGQAFCoqmHzJXiVB2UyEU874bppL1IKY_MyMgAQo6CAoSGQBWhpyKSTd5rIk03KLVpBkpLeFqYpXpEOEaGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgAQo6CAsSGQBWhpyKSTd5rIk03KLVpBkpLeFqYpXpEOEaGQAQamp_-nB_vOeXVHxu0J2k6UQSKCLUXeggAQo6CAwSGQBWhpyKSTd5rIk03KLVpBkpLeFqYpXpEOEaGQDn0DyZ_b8J3jI4bZrSdTh9BQ1YrTo6OHQgAQo6CA0SGQBWhpyKSTd5rIk03KLVpBkpLeFqYpXpEOEaGQAFCoqmHzJXiVB2UyEU874bppL1IKY_MyMgAQpPCA4SGQAQ2SEwlwdS_2h6vwi4JliA2LerasI16k4aGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgASjAq6YtMAU4BUDA0cy3T0jAh5fJTQo6CA8SGQAQ2SEwlwdS_2h6vwi4JliA2LerasI16k4aGQAQamp_-nB_vOeXVHxu0J2k6UQSKCLUXeggAQo6CBASGQAQ2SEwlwdS_2h6vwi4JliA2LerasI16k4aGQDn0DyZ_b8J3jI4bZrSdTh9BQ1YrTo6OHQgAQo6CBESGQAQ2SEwlwdS_2h6vwi4JliA2LerasI16k4aGQAFCoqmHzJXiVB2UyEU874bppL1IKY_MyMgAQo6CBISGQCKe7CiKDX3tti1ezG9938axJrStGKg1DsaGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgAQo6CBMSGQCa5REmBE4pVTIC94GEV-FMhAAJC5z1Zh8aGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgAQo6CBQSGQByr3FE23M2-fSuz2A0wZmfyy1bv6W-VnIaGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgAQo6CBUSGQCKe7CiKDX3tti1ezG9938axJrStGKg1DsaGQDn0DyZ_b8J3jI4bZrSdTh9BQ1YrTo6OHQgAQpNCBYSGQCVm7yCWzf4MnU2cG6zyBzIAj6s7mt_FwEaGQBasbsO62JQhLeBjKPPzZoYM2c3vqX68sAgASiAwtcvMAI4AkCAttwFSIC23AUKOggXEhkA2tAphCrxA71olJ_PKGp4jH8ALNaQ4L0RGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggYEhkAaNkhKiZohMEMULEO08LpZuVdSUObwGT7GhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggZEhkAxQPR4fUSqu7FSqBQZJty_kuQ_u_PgLrYGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggaEhkAreiy-j1p185Uy3BN1XlukOf6w1hlDdwIGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggbEhkAVF7-veL7Z8I0kr25i5PgYjI0tep0Z22mGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggcEhkA7Y0XivGlxrcGuZfPjmpj3Xea0R7sozh4GhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggdEhkA_e3X_SWea7HZcTAbdjcI-MZNa7nPu7VvGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggeEhkArtnE26ceyo8kiwDVqD7jDzCpJBX7hoxmGhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAEKOggfEhkAsOXr1WbwpsAUzwzSoJ2pfLKOP6NPcPx9GhkAWrG7DutiUIS3gYyjz82aGDNnN76l-vLAIAE=",
+    "getOrderbookMarket7Limit20": "EjwIFhAHGAEggMLXLyiAwtcvMIDC1y84gMLXL0IZAMQ4H-3SzVAZi74r4AOXtZZxgQQhqIPTBEiUlbaIhDQ="
+  }
+}
