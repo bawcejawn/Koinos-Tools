@@ -80,3 +80,40 @@ export const PRICE_FEED_ABI = {
     },
   },
 };
+
+// A Few Pools pool contract (v2 and later): only the two read methods this library uses, with the field numbers of
+// its pool.proto (A-Few-Pools contracts/pool/build/pool-abi.json, commit 2b9d1c6e). get_oracle returns the same
+// running totals as the standard's fields 1 to 5; get_pool gives the pool's own token order and reserves.
+const afpPair = REFERENCE_FEED_ABI.koilib_types.nested.feed.nested.pair_arguments;
+const obsFields = REFERENCE_FEED_ABI.koilib_types.nested.feed.nested.price_observation.fields;
+export const AFP_POOL_ABI = {
+  methods: {
+    get_oracle: { entry_point: 0x36c62fcd, argument: 'pool.pair_arguments', return: 'pool.oracle_object', read_only: true },
+    get_pool: { entry_point: 0x5c137711, argument: 'pool.pair_arguments', return: 'pool.pool_object', read_only: true },
+  },
+  koilib_types: {
+    nested: {
+      pool: {
+        nested: {
+          pair_arguments: afpPair,
+          oracle_object: {
+            fields: {
+              price_a_hi: obsFields.price_a_hi, price_a_lo: obsFields.price_a_lo,
+              price_b_hi: obsFields.price_b_hi, price_b_lo: obsFields.price_b_lo,
+              time_s: obsFields.time_s,
+            },
+          },
+          pool_object: {
+            fields: {
+              exists: { type: 'bool', id: 1 },
+              token_a: { type: 'bytes', id: 2, ...addr },
+              token_b: { type: 'bytes', id: 3, ...addr },
+              reserve_a: u64(4),
+              reserve_b: u64(5),
+            },
+          },
+        },
+      },
+    },
+  },
+};
