@@ -15,7 +15,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
-import { MAX_TAX_BPS, TEMPLATE_CODE, bpsToPercent, parseAmount, percentToBps, readLaunchToken } from './settings.js';
+import { MAX_TAX_BPS, TEMPLATE_CODE, bpsToPercent, formatAmount, parseAmount, percentToBps, readLaunchToken } from './settings.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -86,6 +86,7 @@ export function readLaunchForm(form) {
 export function launchSummary(args) {
   const lines = [
     `${args.name} (${args.symbol}), ${args.decimals} decimals.`,
+    `Total supply: ${formatAmount(args.supply, args.decimals)} ${args.symbol}.`,
     `Every token goes to the owner wallet ${args.owner}. No more can ever be made.`,
   ];
   if (args.buy_tax_bps || args.sell_tax_bps) {

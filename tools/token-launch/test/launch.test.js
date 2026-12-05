@@ -39,6 +39,7 @@ test('readLaunchForm: every bad field is named in plain words', () => {
 test('launchSummary says what can and cannot change', () => {
   const text = launchSummary(readLaunchForm(GOOD).args).join(' ');
   assert.match(text, /Buy tax 3%, sell tax 5\.5%/);
+  assert.match(text, /Total supply: 1,000,000 MYTKN\./, 'the supply is shown before the wallet opens');
   assert.match(text, /never raise/);
   assert.match(text, /locked forever/);
   assert.match(launchSummary(readLaunchForm({ ...GOOD, buyTax: '0', sellTax: '0' }).args).join(' '), /No taxes\. \(They can never be added later/);

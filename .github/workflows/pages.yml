@@ -55,6 +55,8 @@ jobs:
       - run: npm run build:token-contract
       # The DAO voting page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:dao-contract
+      # The fair sale page uploads this build (its SHA-256 is pinned in the page's code).
+      - run: npm run build:fair-sale-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       - id: pages

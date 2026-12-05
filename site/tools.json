@@ -317,9 +317,9 @@
       "name": "Fair sale with a bonding curve",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Sell a token at a price that rises as more is sold, by a fixed public formula, so early and late buyers know the rules. Buyers can sell back to the curve. A simple template, not a launchpad.",
-      "page": null
+      "page": "fair-sale"
     },
     {
       "id": "raffle",

@@ -78,3 +78,41 @@ Written fresh around those parts; no file is copied whole.
 - Testing the end of a vote: the local chain uses real time and votes last at least a day, so the
   end-to-end test also builds a TEST ONLY copy where an hour is one second, used for results and
   after-the-end withdraws.
+
+## Item 41: Fair sale with a bonding curve
+
+**What exists.** A web search and a look through the Koinos resources found no bonding-curve or step-price sale
+contract for Koinos. Elsewhere, bonding curves mostly power meme-coin launchpads (a platform that takes fees and
+moves the money into a pool when a target is hit). Carl asked for a simple template, not a launchpad, so this is a
+contract each creator runs alone, with no platform, no fee and no pool step.
+
+**What we reuse.** The one-time `initialize` signed by the contract key, the reentrancy lock and `authorize` from
+the A Few Pools votes and pool contracts (MIT for Koinos Tools, Carl, 2026-12-05), as in the DAO voting template.
+Written fresh around them; no file is copied whole.
+
+**Design, and why.**
+
+- **Steps, not a smooth curve.** The supply is cut into 1 to 100 equal steps, and the price rises evenly from the
+  start price to the end price. A table of steps is easy to read and check ("the first 10% at 0.001 KOIN, ..."),
+  and the math needs only one multiplication and division per step (128-bit, with the pinned as-bignum that
+  the Koinos SDK already uses). One step means one fixed price.
+- **Exact and path-independent.** V(x), the value of the curve up to x sold, rounds each part down. A buy pays
+  V(after) - V(before), and a sell-back gets V(before) - V(after). So the sale always holds exactly V(sold),
+  can always pay everyone who sells back, and splitting or ordering trades can't gain or lose a base unit. The page
+  works prices out with the same integer math, and the end-to-end test checks it against the contract after
+  every trade.
+- **Sell-back until the end; the creator is paid only after it.** Buyers can change their minds, and the
+  creator can't take the money and leave early. Only tokens a wallet bought from the sale can be sold back
+  (the contract counts them per wallet): otherwise the creator, or anyone holding the token from elsewhere,
+  could sell outside tokens in and take the buyers' money before the end (found by the independent review).
+  What the curve still allows: an early buyer, the creator included if they buy, can sell back at the higher
+  price later buyers pushed it to, which lowers what those later buyers get back. The page says so. After the end, anyone can finish: the money raised and the unsold
+  tokens go to the creator, and nothing can be bought or sold any more.
+- Buys and sell-backs carry a most-to-pay / least-to-get limit (the page leaves 1% room), so a trade that
+  lands just before yours can't surprise you.
+- Fee-on-transfer tokens are refused, as the token for sale and as the pay token, so every sold token is fully
+  paid for.
+- What it does not do: no minimum raise, no cap per wallet (anyone can use many wallets), no pool afterwards.
+  The creator can add liquidity to a pool after finishing, by hand.
+- Testing the end: sales last at least a day, so the end-to-end test also builds a TEST ONLY copy where an
+  hour is one second.

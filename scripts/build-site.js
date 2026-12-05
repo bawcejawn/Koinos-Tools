@@ -56,15 +56,17 @@ export const TOOL_SOURCES = [
   'tools/token-launch/src',
   'tools/airdrop-claims/src',
   'tools/dao-voting/src',
+  'tools/fair-sale/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract; the Pages workflow builds
-// them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
+// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:fair-sale-contract; the Pages
+// workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
   ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
+  ['tools/fair-sale/contract/build/fair-sale.wasm', 'fair-sale/fair-sale.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
