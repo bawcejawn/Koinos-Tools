@@ -1,8 +1,8 @@
 # Burn rewards and contract diff: what exists already
 
-Checked 2026-12-05, before building items 28 and 29 (Carl's "must have" list).
+Checked 2026-12-05, before building items 35 and 36 (Carl's "must have" list).
 
-## Item 28: Burn and block reward calculator
+## Item 35: Burn and block reward calculator
 
 What already exists:
 
@@ -24,7 +24,7 @@ Nothing open reads the live chain numbers, works out a personal estimate (blocks
 turning back) and checks itself against real blocks, so we build that. It stays apart from the Mana
 calculator (different question), linking to it because burned KOIN gives no Mana.
 
-## Item 29: Contract diff
+## Item 36: Contract diff
 
 What already exists:
 
