@@ -32,7 +32,7 @@ already has, and link to it or build on it rather than copy it.
 | 5 | 2 | Verified token list and look-alikes: the real addresses of Koinos tokens and known copies, as an open file and standard any wallet or dapp can read. [Page](https://bawcejawn.github.io/Koinos-Tools/token-list/), [standard](standards/token-list/), [list file](site/token-list/mainnet.json), [code](tools/token-list/) | Wallet | standard | live |
 | 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | Trading | standard | planned |
 | 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | Trading | standard | planned |
-| 8 | 5 | Upgrade transparency: a standard plus a page listing pending contract upgrades | Network | standard | planned |
+| 8 | 5 | Upgrade transparency: a standard for announcing contract upgrades, plus a page showing what is coming, what changed and who can change it. [Page](https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/), [standard](standards/upgrade-transparency/), [code](tools/upgrade-transparency/) | Network | standard | live |
 | 9 | 16 | Block producer and node health board: a free browser page with alerts | Network | tool | planned |
 | 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | Developer | research | planned |
 | 11 | 20 | Contract ABI registry: an open list of contract ABIs (the names and inputs of each contract's functions), read from the chain where a contract publishes one | Developer | tool | planned |
@@ -93,6 +93,8 @@ npm run test:source-verification # source verification end to end, with a browse
 npm run verify-source -- rebuild-all # rebuild every verified contract from its source (needs Docker)
 npm run test:token-list # token list chain reader end to end, with a browser test (needs Docker)
 npm run token-list:recheck # compare the token list with Koinos mainnet (read only)
+npm run upgrades:recheck # check watched contracts' code and permissions on mainnet (read only)
+npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (needs Docker)
 npm run build:site    # copy koilib, kondor-js and tool code into site/lib/ (serve does this too)
 ```
 
