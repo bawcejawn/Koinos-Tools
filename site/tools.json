@@ -193,7 +193,7 @@
     },
     {
       "id": "wallet-history",
-      "number": 33,
+      "number": 28,
       "name": "Wallet history in plain words",
       "kind": "tool",
       "category": "wallet",

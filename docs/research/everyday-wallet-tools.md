@@ -9,7 +9,7 @@ What we checked before building: the Koinos explorers (KoinosScan and others), t
 Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
 [a-few-pools-reuse.md](a-few-pools-reuse.md) and [new-tools-sources.md](new-tools-sources.md).
 
-## Item 33: Wallet history in plain words
+## Item 28: Wallet history in plain words
 
 **Community**
 - The explorers list every transaction of an address, with the raw operations and events. They do not
@@ -41,7 +41,7 @@ Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
   person's own labels. Links to the transaction explainer and to an explorer. A filter, paging and a
   CSV download (cells that could run as spreadsheet formulas are made harmless).
 
-## Item 34: Portfolio
+## Item 29: Portfolio
 
 **Community**
 - No Koinos portfolio page found. Explorers show token balances of one address. Wallets show balances
@@ -59,7 +59,7 @@ Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
   pools against the bridged dollar tokens, all read from the chain. Show what selling would really
   pay, not just the pool price, and never count look-alike tokens in the total.
 
-## Item 32: Address book and "is this address safe?"
+## Item 30: Address book and "is this address safe?"
 
 **Community**
 - Kondor and other wallets keep saved addresses inside the wallet. There is no shared way to check an
