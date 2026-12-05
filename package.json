@@ -35,6 +35,7 @@
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
     "token-holders": "node tools/token-holders/src/cli.js",
     "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js",
+    "test:fast-tx": "node --test tools/fast-tx-research/e2e/fast-tx.e2e.js",
     "abi-registry": "node tools/abi-registry/src/cli.js",
     "abi-registry:recheck": "node tools/abi-registry/src/cli.js recheck",
     "test:abi-registry": "node --test tools/abi-registry/e2e/abi-registry.e2e.js"

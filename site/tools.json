@@ -97,9 +97,9 @@
       "name": "Research: faster back-to-back transactions",
       "kind": "research",
       "category": "developer",
-      "status": "planned",
-      "summary": "Can a wallet send the next transaction before the last one is in a block? A design and a local chain test.",
-      "page": null
+      "status": "live",
+      "summary": "Can an app send the next transaction before the last one is in a block? Yes, up to 10 at once: what we measured, how apps should do it, and a test you can run.",
+      "page": "fast-tx-research"
     },
     {
       "id": "abi-registry",

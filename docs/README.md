@@ -8,6 +8,9 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   repo already has for each item on the build list, what needs cleanup, and the license rule.
 - [Sources for the new tools](research/new-tools-sources.md): what A Few Pools, Knode Games and the
   Koinos community already have for roadmap orders 11 to 19.
+- [Faster back-to-back transactions](research/fast-back-to-back-transactions.md): what Koinos already
+  shipped (up to 10 waiting transactions per account), what we measured on the local chain, and
+  how apps should send without waiting for blocks (item 18).
 
 ## Upstream proposals
 
@@ -16,3 +19,6 @@ Changes we offer to other open-source Koinos projects. Each one is a draft for C
 - [koilib: timeouts and reserved Mana](upstream/koilib-proposal.md): issue text, pull request text
   and a tested patch ([provider-timeout.patch](upstream/koilib/provider-timeout.patch)) for koilib,
   from [koilib fixes](../tools/koilib-fixes/).
+- [Koinos node: faster back-to-back transactions](upstream/koinos-node-proposal.md): two small
+  questions for koinos-mempool and koinos-chain (held Mana after a block, dry-run nonce), from
+  [item 18](research/fast-back-to-back-transactions.md).
