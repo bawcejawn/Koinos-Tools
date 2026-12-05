@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Event alerts · Koinos Tools</title>
+  <meta name="description" content="Get an email when something happens on Koinos: tokens arrive, a contract changes, a producer stops, a balance or Mana gets low. Free, with GitHub.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Event alerts</h1>
+    <p>Get an email when something happens on Koinos.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Ready-made alerts you set up once in your own free GitHub account. Every hour, GitHub reads the Koinos
+      chain for you. When your address receives tokens, a contract's code changes, a block producer stops, or a
+      balance or Mana gets low, it opens an issue and GitHub emails you.</p>
+
+    <h2>Why it matters</h2>
+    <p>You can't watch the chain all day. Alerts tell you about a payment, an unexpected upgrade of a contract
+      you use, or a bot wallet running dry, before it costs you. No server, no paid service, no app to keep open.</p>
+    <p class="notice">Read only. The alert never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Below, pick what to watch, type the address, and press <strong>Make my alert</strong>.</li>
+      <li>Press <strong>Copy</strong> under the result.</li>
+      <li>Sign in to GitHub (free) and <a href="https://github.com/new" target="_blank" rel="noopener noreferrer">make a new repository</a>:
+        type a name like <code>koinos-alerts</code>, choose <strong>Public</strong> (free minutes have no limit), turn on
+        <strong>Add README</strong>, and click <strong>Create repository</strong>.</li>
+      <li>In your new repository, click <strong>Add file</strong>, then <strong>Create new file</strong>. As the name, type
+        <code>.github/workflows/koinos-alert.yml</code>. Click in the big box, press <kbd>Ctrl</kbd>+<kbd>V</kbd>, then click
+        <strong>Commit changes…</strong> twice.</li>
+      <li>To test it now: click the <strong>Actions</strong> tab, click your alert on the left, click
+        <strong>Run workflow</strong>, then the green <strong>Run workflow</strong> button. After a minute it shows a green tick.</li>
+    </ol>
+    <p class="notes">That's all: it runs every hour by itself. When it finds something, you get an email and an
+      issue in that repository; close the issue once you've read it. Want another alert? Repeat steps 1 to 4 with a
+      different file name, like <code>koinos-alert-2.yml</code>.</p>
+
+    <h3>Make my alert</h3>
+    <form id="form" class="form">
+      <label for="recipe">What to watch</label>
+      <select id="recipe"></select>
+      <p id="recipe-help" class="notes"></p>
+      <label for="address" id="address-label">Address</label>
+      <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <div data-input="direction">
+        <label for="direction">Which way</label>
+        <select id="direction">
+          <option value="any">Sent or received</option>
+          <option value="in">Received only</option>
+          <option value="out">Sent only</option>
+        </select>
+      </div>
+      <div data-input="token">
+        <label for="token">Token</label>
+        <select id="token"></select>
+        <input id="token-other" type="text" placeholder="Token address 1..." autocomplete="off" spellcheck="false" maxlength="40" hidden>
+      </div>
+      <div data-input="min-amount">
+        <label for="min-amount">Only amounts of at least (optional)</label>
+        <input id="min-amount" type="text" inputmode="decimal" placeholder="0" maxlength="40">
+      </div>
+      <div data-input="below">
+        <label for="below" id="below-label">Alert when lower than</label>
+        <input id="below" type="text" inputmode="decimal" placeholder="10" maxlength="40">
+      </div>
+      <div data-input="code-sha256">
+        <label for="code-sha256">Fingerprint of the code you know</label>
+        <div class="row">
+          <input id="code-sha256" type="text" placeholder="64 letters and numbers" autocomplete="off" spellcheck="false" maxlength="64">
+          <button type="button" id="read-sha" class="secondary">Read it now</button>
+        </div>
+      </div>
+      <div data-input="hours">
+        <label for="hours" id="hours-label">Look back (hours)</label>
+        <input id="hours" type="text" inputmode="numeric" placeholder="2" maxlength="2">
+      </div>
+      <label for="name">A short name for this alert (optional)</label>
+      <input id="name" type="text" placeholder="My wallet" maxlength="60">
+      <button type="submit">Make my alert</button>
+    </form>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="result" hidden>
+      <h3>Your alert</h3>
+      <div class="code"><button type="button" class="copy" data-copy="workflow">Copy</button><pre id="workflow"></pre></div>
+      <p class="notes" id="pin-note"></p>
+    </div>
+
+    <details>
+      <summary>For developers</summary>
+      <p>Each alert is a GitHub Action in this repository (<code>tools/event-recipes/action.yml</code>), pinned to an exact
+        commit, so the code that runs in your repository only changes when you change that line. Recipes:
+        <code>activity</code>, <code>transfers</code>, <code>code-changed</code>, <code>producer-quiet</code>,
+        <code>balance-below</code>, <code>mana-below</code>. Alert by <code>issue</code> (default), <code>fail</code> (the run
+        fails, and GitHub emails whoever last edited the workflow) or <code>print</code>.</p>
+      <p>Try a recipe on your own computer first (Node.js 22 or newer, in the Koinos Tools folder). It only prints:</p>
+      <div class="code"><button type="button" class="copy" data-copy="try">Copy</button><pre id="try">npm run event-alert -- --recipe mana-below --address 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK --below 10</pre></div>
+      <p>Notes: GitHub may run a scheduled job late, so event recipes look back 2 hours and the issue remembers what was
+        already reported. GitHub pauses scheduled jobs in a repository with no activity for 60 days and emails you
+        first; click <strong>Enable workflow</strong> in the Actions tab to carry on.</p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/event-recipes">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>
