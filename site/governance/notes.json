@@ -9,11 +9,24 @@
       ],
       "title": "Upgrade of the Koinos Fund contracts",
       "written": "2026-12-05",
-      "text": "Both proposals install new code on the five system contracts behind the Koinos Fund: KOIN, Proof of Burn, Governance, KOIN claim and the Fund itself. The Koinos Fund is already running: part of the new KOIN from every block goes to it, KOIN and VHP holders vote on projects, and each month it pays the projects with the most votes (on 2026-12-05 it held about 466,000 KOIN, with 8 active projects and its next payment on 2026-12-31). The proposals do not say what the new code changes. The newest public Koinos source for these contracts (koinos-contracts-as, October 2025 to August 2026) adds Fund fixes: a larger answer buffer, a check on the payee address, and length limits on project titles and descriptions. Nobody has yet shown that the saved code was built from that source, so its fingerprints below are the only proof of what would run. The two proposals make the same changes: if either passes, the upgrade happens.",
+      "text": "Both proposals install new code on the five system contracts behind the Koinos Fund: KOIN, Proof of Burn, Governance, KOIN claim and the Fund itself. The Koinos Fund is already running: part of the new KOIN from every block goes to it, KOIN and VHP holders vote on projects, and each month it pays the projects with the most votes (on 2026-12-05 it held about 466,000 KOIN, with 8 active projects and its next payment on 2026-12-31). We rebuilt all five from the newest public Koinos source. That source rebuilds exactly to the KOIN and Fund code running today, but to none of the new code. The new code has extra checks the public source lacks (for example \"claim must be called directly by a transaction operation\" and \"vote weight exceeds limit\"), so it looks like fixes that are not published yet. Until the proposer publishes the source, nobody can read what the new code does. The two proposals make the same changes: if either passes, the upgrade happens.",
       "sources": [
-        { "url": "https://github.com/koinos/koinos-contracts-as/tree/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/fund", "label": "Koinos Fund contract source (koinos-contracts-as)" },
-        { "url": "https://github.com/koinos/koinos-contracts-as/tree/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/bytelauncher", "label": "Code launcher the proposals call (koinos-contracts-as)" },
-        { "url": "https://koinosscan.com/address/1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9", "label": "Koinos Fund contract on koinosscan" }
+        {
+          "url": "https://bawcejawn.github.io/Koinos-Tools/source-verification/",
+          "label": "Our rebuild of the code running today (source verification)"
+        },
+        {
+          "url": "https://github.com/koinos/koinos-contracts-as/tree/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/fund",
+          "label": "Koinos Fund contract source (koinos-contracts-as)"
+        },
+        {
+          "url": "https://github.com/koinos/koinos-contracts-as/tree/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/bytelauncher",
+          "label": "Code launcher the proposals call (koinos-contracts-as)"
+        },
+        {
+          "url": "https://koinosscan.com/address/1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9",
+          "label": "Koinos Fund contract on koinosscan"
+        }
       ]
     }
   }

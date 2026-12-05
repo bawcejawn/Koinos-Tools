@@ -50,6 +50,7 @@ export const TOOL_SOURCES = [
   'tools/portfolio/src',
   'tools/address-book/src',
   'tools/escrow/src',
+  'tools/contract-diff/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it

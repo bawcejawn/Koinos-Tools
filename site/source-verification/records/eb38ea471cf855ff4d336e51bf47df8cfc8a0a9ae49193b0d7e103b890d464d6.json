@@ -1,0 +1,34 @@
+{
+  "standard": "koinos-source-verification/1",
+  "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
+  "name": "KOIN system token",
+  "description": "The KOIN token contract running on mainnet today, rebuilt from the public Koinos source.",
+  "license": "MIT",
+  "source": {
+    "repo": "https://github.com/koinos/koinos-contracts-as",
+    "commit": "4fc33bbe0520a77a89619da1e9e6efe98e7c423c"
+  },
+  "build": {
+    "image": "node:20.18.1-bookworm@sha256:968ca0550acc7589a8b1324401ec6e39ace53b2c82d2aed3a278e9ff491c2b1c",
+    "workdir": "contracts/koin",
+    "install": [
+      [
+        "yarn",
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts"
+      ]
+    ],
+    "command": [
+      "yarn",
+      "build:release"
+    ],
+    "output": "contracts/koin/build/release/contract.wasm"
+  },
+  "deployments": [
+    {
+      "network": "mainnet",
+      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
+    }
+  ]
+}

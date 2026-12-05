@@ -12,6 +12,7 @@
 
 import { ProtoError, Reader, Writer, bytesField, fromBase58, fromBase64, fromHex, readMessage, toBase58, toBase64url, toHex, varintField } from './proto.js';
 import { MAINNET_CHAIN_ID, RpcError, normalizeNodeUrl } from '../../health-board/src/health.js';
+import { sourceLines, sourceStatus } from './code-checks.js';
 
 export { MAINNET_CHAIN_ID, RpcError, normalizeNodeUrl };
 
@@ -592,7 +593,7 @@ const contractText = (id, names) => (names[id] ? `${names[id]} (${id})` : `contr
 // What one operation does, in plain words: { title, details: [text] }. codeHash: the bytecode's
 // fingerprint (from fingerprint()), when known; known: { address: codeSha256 } of watched contracts;
 // launched: readLaunchedCode()'s answer; currentMethods: { address: [function names today] }.
-export function describeOperation(op, { names = {}, codeHash = null, known = {}, launched = {}, currentMethods = {} } = {}) {
+export function describeOperation(op, { names = {}, codeHash = null, known = {}, launched = {}, currentMethods = {}, sources = null } = {}) {
   switch (op.type) {
     case 'upload_contract': {
       const details = [`New code: ${op.bytecode.length.toLocaleString('en-US')} bytes.`];
@@ -623,7 +624,12 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {},
               : 'The ABI saved with it lists the same functions as today.');
           } else if (code.methods) details.push(`Functions in the ABI saved with it: ${code.methods.join(', ')}.`);
         } else if (code?.error) details.push(`The saved code could not be read just now (${code.error}).`);
-        return { title: `Replace the code of ${contractText(launch.target, names)}`, details, launch };
+        let source = null;
+        if (code?.sha256 && sources) {
+          source = sourceStatus(code.sha256, sources);
+          details.push(...sourceLines(source, { verified: sources.verified ?? {} }));
+        }
+        return { title: `Replace the code of ${contractText(launch.target, names)}`, details, launch, source };
       }
       return {
         title: `Call ${contractText(op.contractId, names)}`,
@@ -644,6 +650,33 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {},
     default:
       return { title: 'Unknown action', details: [] };
   }
+}
+
+// How much of a proposal's new code is built from public source: { total, verified, notFound,
+// unchecked }, counting each launched code once. sources: { verified, checks } (code-checks.js).
+export function sourceSummary(p, { launched = {}, sources = null } = {}) {
+  const out = { total: 0, verified: 0, notFound: 0, unchecked: 0 };
+  for (const op of p.operations ?? []) {
+    const l = launchOf(op);
+    if (!l) continue;
+    out.total += 1;
+    const st = sources && launched[l.codeName]?.sha256 ? sourceStatus(launched[l.codeName].sha256, sources) : null;
+    if (st?.status === 'verified') out.verified += 1;
+    else if (st?.status === 'not-in-public-source') out.notFound += 1;
+    else out.unchecked += 1;
+  }
+  return out;
+}
+
+// One plain sentence about it, or null when the proposal installs no saved code.
+export function sourceSentence(sum) {
+  if (!sum.total) return null;
+  if (sum.verified === sum.total) return `All ${sum.total} new codes rebuild exactly from public source.`;
+  const parts = [];
+  if (sum.notFound) parts.push(`${sum.notFound} of ${sum.total} new codes could NOT be rebuilt from the public source`);
+  if (sum.verified) parts.push(`${sum.verified} rebuild exactly from public source`);
+  if (sum.unchecked) parts.push(`${sum.unchecked} not checked yet`);
+  return `${parts.join('; ')}. ${sum.notFound ? 'Until the proposer publishes the source they were built from, nobody can read what this code really does.' : ''}`.trim();
 }
 
 // For each proposal id, the other proposals that make exactly the same changes.
