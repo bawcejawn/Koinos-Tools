@@ -94,14 +94,14 @@ npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run health-board  # check the public mainnet nodes and producers now (read only)
 npm run test:health-board # health board end to end, plus its page in a browser (needs Docker)
-npm run token-holders -- <token> # holders and supply of a token, saved to a file (read only, resumable)
-npm run test:token-holders # token holders end to end, plus its page in a browser (needs Docker)
-npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
-npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
+npm run governance    # open governance proposals on mainnet now, in plain words (read only)
+npm run test:governance # governance tracker end to end with the real governance contract, plus its page (needs Docker)
 npm run test:fast-tx  # back-to-back transactions research end to end (needs Docker)
 npm run abi-registry -- check # check the ABI registry files (show <address>, from-index, normalize: see tools/abi-registry)
 npm run abi-registry:recheck # call each registry contract's probe functions on mainnet (read only)
 npm run test:abi-registry # ABI registry end to end, plus its page in a browser (needs Docker)
+npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
+npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 

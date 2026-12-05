@@ -13,6 +13,7 @@ import {
   ensureDescriptors, ensureMetadataContract,
 } from './assets.js';
 import { buildGenesis } from './genesis.js';
+import { addVotes } from './block-header.js';
 import { assertAddress, isAddress } from './address.js';
 
 export { assertAddress, isAddress };
@@ -102,6 +103,9 @@ export class LocalChain {
     this.queue = Promise.resolve(); // blocks, one at a time
     this.txQueue = Promise.resolve(); // transactions sent by the kit, one at a time
     this.lastTimestamp = 0;
+    // Governance proposal ids (0x1220...) the kit's block producer votes yes on in every block it
+    // makes, as a mainnet block producer does. Empty: no votes. Tests set it.
+    this.approvedProposals = [];
     this.paused = false; // true: no automatic blocks (advanceBlocks still makes them)
   }
 
@@ -197,6 +201,7 @@ export class LocalChain {
         header: { height: String(height), timestamp: String(this.lastTimestamp) },
         transactions: pending.map((p) => p.transaction),
       });
+      addVotes(block, this.approvedProposals);
       await this.provider.submitBlock(await this.genesis.signBlock(block));
       return { height, transactions: pending.length };
     });
