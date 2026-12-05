@@ -73,3 +73,30 @@ test('pauseBlocks stops automatic blocks only; advanceBlocks still makes them', 
   chain.resumeBlocks();
   assert.deepEqual(await chain.produceBlock({ auto: true }), { height: 3, transactions: 0 });
 });
+
+test('a block holds only the pending transactions that fit in the chain\'s limits, oldest first', async (t) => {
+  const { chain } = fakeChain(t);
+  const blocks = [];
+  const tx = (id, compute) => ({ transaction: { id }, compute_bandwidth_used: String(compute), disk_storage_used: '10', network_bandwidth_used: '100' });
+  let pending = [tx('a', 40), tx('b', 40), tx('c', 40), tx('d', 5)];
+  chain.provider = {
+    getHeadInfo: async () => ({ head_topology: { height: String(blocks.length) }, head_block_time: '1' }),
+    call: async (method) => {
+      if (method === 'chain.get_resource_limits') return { resource_limit_data: { compute_bandwidth_limit: '100', disk_storage_limit: '1000', network_bandwidth_limit: '1000' } };
+      return { pending_transactions: pending };
+    },
+    submitBlock: async (block) => {
+      const ids = block.transactions.map((x) => x.id);
+      blocks.push(ids);
+      pending = pending.filter((p) => !ids.includes(p.transaction.id));
+    },
+  };
+  chain.genesis = { prepareBlock: async (b) => b, signBlock: async (b) => b };
+  assert.deepEqual(await chain.produceBlock(), { height: 1, transactions: 2 });
+  assert.deepEqual(await chain.produceBlock(), { height: 2, transactions: 2 });
+  assert.deepEqual(blocks, [['a', 'b'], ['c', 'd']]);
+  // One transaction bigger than a block still goes in, alone, so the chain gives its answer.
+  pending = [tx('huge', 500), tx('e', 1)];
+  assert.deepEqual(await chain.produceBlock(), { height: 3, transactions: 1 });
+  assert.deepEqual(blocks.at(-1), ['huge']);
+});

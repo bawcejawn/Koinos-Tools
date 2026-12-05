@@ -217,9 +217,9 @@
       "name": "Airdrop tool",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Send a token to many wallets at once: upload a list or pick a token's holders. The token must pass our contract checks first, and every transfer is signed in your own wallet.",
-      "page": null
+      "page": "airdrop"
     },
     {
       "id": "token-launch",
@@ -297,9 +297,9 @@
       "name": "Escrow for OTC and P2P deals",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Two people trade tokens without trusting each other: both deposit, the swap happens only when both sides are in, and anyone gets their tokens back after a deadline. A checked template, tried on the local test chain first.",
-      "page": null
+      "page": "escrow"
     },
     {
       "id": "dao-voting",

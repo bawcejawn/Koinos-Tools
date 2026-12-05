@@ -1,0 +1,399 @@
+{
+  "methods": {
+    "get_info": {
+      "argument": "escrow.empty_object",
+      "return": "escrow.info",
+      "description": "Template name and number of deals so far",
+      "entry_point": 3179243600,
+      "read_only": true,
+      "entry-point": "0xbd7f6850",
+      "read-only": true
+    },
+    "get_deal": {
+      "argument": "escrow.deal_id_args",
+      "return": "escrow.deal",
+      "description": "One deal by its number",
+      "entry_point": 686588566,
+      "read_only": true,
+      "entry-point": "0x28ec8296",
+      "read-only": true
+    },
+    "get_deals": {
+      "argument": "escrow.list_args",
+      "return": "escrow.deals",
+      "description": "Deals by number (up to 50); start 0 = from the first or the newest",
+      "entry_point": 1819488203,
+      "read_only": true,
+      "entry-point": "0x6c732fcb",
+      "read-only": true
+    },
+    "get_account_deals": {
+      "argument": "escrow.account_list_args",
+      "return": "escrow.deals",
+      "description": "Deals an account made or was named in (up to 50)",
+      "entry_point": 1708006873,
+      "read_only": true,
+      "entry-point": "0x65ce1dd9",
+      "read-only": true
+    },
+    "create": {
+      "argument": "escrow.create_args",
+      "return": "escrow.deal",
+      "description": "Maker: put tokens in and say what you want for them, who may take it and until when",
+      "entry_point": 4203235248,
+      "read_only": false,
+      "entry-point": "0xfa8847b0",
+      "read-only": false
+    },
+    "take": {
+      "argument": "escrow.take_args",
+      "return": "escrow.deal",
+      "description": "Taker: pay what the maker asked; both sides get their tokens at once",
+      "entry_point": 3515899129,
+      "read_only": false,
+      "entry-point": "0xd1905cf9",
+      "read-only": false
+    },
+    "cancel": {
+      "argument": "escrow.deal_id_args",
+      "return": "escrow.deal",
+      "description": "Give the maker back their tokens: the maker any time, anyone after the deadline",
+      "entry_point": 594860311,
+      "read_only": false,
+      "entry-point": "0x2374d917",
+      "read-only": false
+    }
+  },
+  "events": {
+    "escrow.created_event": {
+      "type": "escrow.deal",
+      "argument": "escrow.deal"
+    },
+    "escrow.taken_event": {
+      "type": "escrow.deal",
+      "argument": "escrow.deal"
+    },
+    "escrow.cancelled_event": {
+      "type": "escrow.deal",
+      "argument": "escrow.deal"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "escrow": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "str": {
+            "fields": {
+              "value": {
+                "type": "string",
+                "id": 1
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "memo": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "create_args": {
+            "fields": {
+              "maker": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "taker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_amount": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "get_token": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "get_amount": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "deadline": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 8
+              }
+            }
+          },
+          "deal": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "maker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "taker": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_token": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_amount": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "get_token": {
+                "type": "bytes",
+                "id": 6,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "get_amount": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "deadline": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 9
+              },
+              "state": {
+                "type": "uint32",
+                "id": 10
+              },
+              "created_at": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "closed_at": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "taken_by": {
+                "type": "bytes",
+                "id": 13,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "take_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "taker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "deal_id_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "list_args": {
+            "fields": {
+              "start": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 2
+              },
+              "descending": {
+                "type": "bool",
+                "id": 3
+              }
+            }
+          },
+          "account_list_args": {
+            "fields": {
+              "account": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "start": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 3
+              },
+              "descending": {
+                "type": "bool",
+                "id": 4
+              }
+            }
+          },
+          "deals": {
+            "fields": {
+              "deals": {
+                "type": "deal",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
+          "info": {
+            "fields": {
+              "template": {
+                "type": "string",
+                "id": 1
+              },
+              "deal_count": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_days": {
+                "type": "uint32",
+                "id": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
