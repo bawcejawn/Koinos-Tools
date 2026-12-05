@@ -41,7 +41,16 @@
       "name": "Governance",
       "group": "system",
       "systemName": "governance",
-      "known": null
+      "known": {
+        "codeSha256": "833f9937a326562966987cbbcb7e4a15974773e3323f578cd0b71849654bd370",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
