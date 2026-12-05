@@ -478,7 +478,6 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     if (action === 'take') {
       if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
       const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);
-      deposits = [deal.getToken];
       operations = await buildTakeOperations(escrow, deal, me, meta);
     } else {
       if (!words.canCancel) throw new Error(`Only the maker can cancel before the deadline. ${words.status} Nothing was sent.`);

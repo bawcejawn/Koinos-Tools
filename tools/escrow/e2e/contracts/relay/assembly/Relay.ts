@@ -5,7 +5,8 @@ import { relay } from "./proto";
 export class Relay {
   relay(args: relay.relay_args): relay.empty_object {
     const res = System.call(args.target, args.entry, args.args);
-    System.require(res.code == 0, "the relayed call failed");
+    // pass on the inner error, so a test can tell WHY the call was refused
+    if (res.code != 0) System.revert(res.res.error != null ? res.res.error!.message : "the relayed call failed");
     return new relay.empty_object();
   }
 

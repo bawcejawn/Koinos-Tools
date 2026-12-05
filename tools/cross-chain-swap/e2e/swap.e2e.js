@@ -312,9 +312,10 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const inner = (await op(H, 'lock', { sender: A, receiver: C, token: KOIN, amount: String(2n * E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })).call_contract;
     const relayed = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
     const held = await balance(KOIN, H);
-    const r = await raw(alice, [relayed]);
-    assert.notEqual(r, 'ok');
-    assert.match(r, /directly|relayed call failed/);
+    const info = (await op(H, 'get_info', {})).call_contract;
+    const control = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: H, entry: info.entry_point, args: info.args }, { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [control]), 'ok', 'the relay works for calls that need nobody\'s signature');
+    assert.match(await raw(alice, [relayed]), /must call this directly/);
     assert.equal(await balance(KOIN, H), held, 'nothing was locked');
 
     // an account that gave an allowance before set-up is refused, and a contract set up from it gets no locks
@@ -323,13 +324,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const K = key.getAddress();
     const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
     assert.equal(await raw(key, [ap]), 'ok');
-    let refused;
-    for (let i = 0; i < 30; i += 1) {
-      refused = await deployKoinosHtlc({ provider, nodeUrl, signer: key, bytecode }).then(() => null, (e) => e);
-      if (refused && /allowances/.test(refused.message)) break;
-      await sleep(1000);
-    }
-    assert.match(refused?.message ?? 'deployed', /has given token allowances/);
+    await assert.rejects(deployKoinosHtlc({ provider, nodeUrl, signer: key, bytecode }), /already sent transactions/);
     assert.equal(await raw(key, buildKoinosDeployOperations(K, bytecode)), 'ok');
     assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: K })).ok, true);
     await assert.rejects(sendKoinosAction({

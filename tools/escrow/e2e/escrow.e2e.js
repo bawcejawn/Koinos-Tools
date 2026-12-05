@@ -347,32 +347,25 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // test KOIN needs no allowance, so before the fix a contract could pull it from whoever signed
     const args = { maker: A, taker: '', give_token: KOIN, give_amount: String(2n * E8), get_token: TKN, get_amount: '1', deadline: String(t0 + 3_600_000), note: '' };
     const before = await balance(KOIN, A);
-    const r1 = await raw(alice, [await relayed('create', args)]);
-    assert.notEqual(r1, 'ok');
-    assert.match(r1, /directly|relayed call failed/);
+    // the relay works for calls that need nobody's signature (a positive control)
+    assert.equal(await raw(alice, [await relayed('get_info', {})]), 'ok');
+    assert.match(await raw(alice, [await relayed('create', args)]), /must call this directly/);
     assert.ok(await balance(KOIN, A) > before - E8, 'nothing was taken from Alice (only Mana)');
     assert.equal(await raw(alice, [await op('create', args)]), 'ok', 'a direct call still works');
     const id = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
-    assert.notEqual(await raw(alice, [await relayed('cancel', { id: String(id) })]), 'ok');
+    assert.match(await raw(alice, [await relayed('cancel', { id: String(id) })]), /must call this directly/);
     const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: B, spender: ESC, value: '1' }, { onlyOperation: true })).operation;
-    assert.notEqual(await raw(bob, [ap, await relayed('take', { id: String(id), taker: B })]), 'ok');
+    assert.match(await raw(bob, [ap, await relayed('take', { id: String(id), taker: B })]), /must call this directly/);
     assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
   });
 
-  await t.test('allowances: a set-up account that gave one is refused, and an escrow whose address gave one gets no deposits', async () => {
+  await t.test('allowances: a set-up account that sent anything is refused, and an escrow whose address gave one gets no deposits', async () => {
     const key = await chain.newAccount({ koin: '500', token: '0' });
     key.provider = provider;
     const K = key.getAddress();
     const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
     assert.equal(await raw(key, [ap]), 'ok');
-    // the node's account history indexes a block a moment after the chain accepts it
-    let refused;
-    for (let i = 0; i < 30; i += 1) {
-      refused = await deployEscrow({ provider, nodeUrl, signer: key, bytecode, network: 'test' }).then(() => null, (e) => e);
-      if (refused && /allowances/.test(refused.message)) break;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    assert.match(refused?.message ?? 'deployed', /has given token allowances/);
+    await assert.rejects(deployEscrow({ provider, nodeUrl, signer: key, bytecode, network: 'test' }), /already sent transactions/);
     // set up anyway, by hand: the page code then refuses to put tokens in it
     assert.equal(await raw(key, buildDeployOperations(K, bytecode)), 'ok');
     assert.equal((await readEscrow({ nodeUrl, provider, address: K })).ok, true);
