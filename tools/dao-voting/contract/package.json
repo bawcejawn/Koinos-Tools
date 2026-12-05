@@ -1,0 +1,15 @@
+{
+  "name": "koinos-tools-dao-voting-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Koinos Tools DAO voting: token holders lock tokens to vote yes, no or abstain on proposals, with fixed rules.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}

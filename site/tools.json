@@ -307,9 +307,9 @@
       "name": "DAO voting",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Proposals that token holders vote on, with a start, an end and a minimum turnout. Votes count locked tokens, so nobody can vote twice by moving tokens. Built from the A Few Pools votes contract.",
-      "page": null
+      "page": "dao-voting"
     },
     {
       "id": "fair-sale",
