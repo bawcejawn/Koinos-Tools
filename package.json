@@ -36,6 +36,8 @@
     "test:wallet-scanner": "node --test tools/wallet-scanner/e2e/wallet-scanner.e2e.js",
     "token-holders": "node tools/token-holders/src/cli.js",
     "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js",
+    "event-alert": "node tools/event-recipes/src/run.js",
+    "test:event-recipes": "node --test tools/event-recipes/e2e/event-recipes.e2e.js",
     "test:fast-tx": "node --test tools/fast-tx-research/e2e/fast-tx.e2e.js",
     "abi-registry": "node tools/abi-registry/src/cli.js",
     "abi-registry:recheck": "node tools/abi-registry/src/cli.js recheck",
