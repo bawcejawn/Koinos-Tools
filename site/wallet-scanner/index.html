@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Wallet safety scanner · Koinos Tools</title>
+  <meta name="description" content="Check any Koinos address for risky allowances, look-alike tokens and contracts nobody has checked. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Wallet safety scanner</h1>
+    <p>One check for any Koinos address: what could hurt it, and what to do about it.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that looks at a Koinos wallet and lists anything risky, in plain words: who may still spend its tokens,
+      tokens it holds that copy a real token's name, and contracts it used that nobody has checked or that can be
+      changed at any time. It only reads public data from the chain.</p>
+
+    <h2>Why it matters</h2>
+    <p>Most losses do not come from a hacked wallet, but from an old <em>allowance</em> (a permission you gave an app
+      to spend your tokens) or a fake token with a real-looking name. These are easy to miss and easy to fix once
+      you see them.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
+      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+      <li>Click <strong>Scan</strong> and wait a few seconds.</li>
+      <li>Read the list. <strong>Red</strong> means fix it now, <strong>amber</strong> means take a look,
+        <strong>grey</strong> is for your information, <strong>green</strong> is fine.</li>
+      <li>To fix an allowance, click <strong>Cancel it in the allowance checker</strong> next to it. Cancelling is
+        signed in your own wallet there.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan
+      any address: the data is public.</p>
+
+    <h2>Scan a wallet</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="owner">Wallet address</label>
+      <div class="row">
+        <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="scan" type="button">Scan</button>
+      </div>
+      <details>
+        <summary>Also check these tokens (optional)</summary>
+        <label for="tokens">Token contract addresses, one per line</label>
+        <textarea id="tokens" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      </details>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <div id="verdict" class="answer"></div>
+      <h2>What we found</h2>
+      <ul id="findings" class="findings"></ul>
+      <p><a id="share" href="#">Link to this scan</a> <span class="hint">(fills in the address; the scan runs when you click Scan)</span></p>
+
+      <details>
+        <summary>Everything that was checked</summary>
+        <h3>Tokens</h3>
+        <table>
+          <thead><tr><th>Token</th><th>Held</th><th>On the token list</th></tr></thead>
+          <tbody id="token-rows"></tbody>
+        </table>
+        <h3>Allowances given</h3>
+        <table>
+          <thead><tr><th>Token</th><th>Who may spend it</th><th>Amount</th></tr></thead>
+          <tbody id="allowance-rows"></tbody>
+        </table>
+        <h3>Contracts looked up</h3>
+        <table>
+          <thead><tr><th>Address</th><th>What it is</th><th>Who may change its code</th></tr></thead>
+          <tbody id="contract-rows"></tbody>
+        </table>
+        <p id="coverage" class="hint"></p>
+      </details>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>What it checks</h3>
+      <ul>
+        <li><strong>Allowances</strong> on KOIN, VHP and every token the wallet ever approved (KCS-4
+          <code>get_allowances</code>, the same as the <a href="../allowances/">allowance checker</a>). Each spender is
+          looked up: a known app, a contract nobody checked, or a plain wallet (riskiest: a person can take the tokens).
+          Unlimited is worse than a set amount.</li>
+        <li><strong>Tokens held</strong>, matched by address against the <a href="../token-list/">verified token list</a>:
+          known copies and tokens whose name reads like a verified one (like <code>KOlN</code> with a small L) are red.</li>
+        <li><strong>Contracts used</strong>: whether their source is <a href="../source-verification/">verified</a>, who may
+          replace their code, and whether a <a href="../upgrade-transparency/">watched contract</a> changed with no notice.</li>
+        <li>It reads the wallet's newest 1,000 history entries from the node, and says so when there is more.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Other chains have tools like this (revoke.cash, wallet security scanners in Trust Wallet and others).
+          We found none for Koinos.</li>
+        <li>Knode Games' trust page shows the same kind of facts (code fingerprints, who can change what, notice
+          before changes) for its own contracts. This page asks those questions about any address.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>The scanner is one file with no dependencies that runs in Node and in the browser. Use it from your own app or
+        wallet:</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { loadSiteFiles, scanWallet } from './scanner.js'; // tools/wallet-scanner/src/scanner.js
+const { files, notes } = await loadSiteFiles(); // the token list, source records and watch list
+const report = await scanWallet({ url: 'https://api.koinos.io', owner: '1...', files, notes });
+console.log(report.verdict.text);
+for (const f of report.findings) console.log(f.level, f.title);</pre></div>
+      <p>Code, tests and the full list of checks: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-scanner">the tool's README</a>.
+        It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -35,8 +35,13 @@
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
     "mana-costs": "node tools/mana-calculator/src/cli.js",
     "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js",
+    "names:recheck": "node tools/names/src/recheck.js",
+    "test:names": "node --test tools/names/e2e/names.e2e.js",
+    "test:wallet-scanner": "node --test tools/wallet-scanner/e2e/wallet-scanner.e2e.js",
     "token-holders": "node tools/token-holders/src/cli.js",
     "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js",
+    "event-alert": "node tools/event-recipes/src/run.js",
+    "test:event-recipes": "node --test tools/event-recipes/e2e/event-recipes.e2e.js",
     "test:fast-tx": "node --test tools/fast-tx-research/e2e/fast-tx.e2e.js",
     "abi-registry": "node tools/abi-registry/src/cli.js",
     "abi-registry:recheck": "node tools/abi-registry/src/cli.js recheck",
@@ -45,9 +50,7 @@
     "build:governance-contract": "npm ci --prefix tools/governance/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/governance/contract",
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
-    "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
-    "names:recheck": "node tools/names/src/recheck.js",
-    "test:names": "node --test tools/names/e2e/names.e2e.js"
+    "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

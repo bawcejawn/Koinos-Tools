@@ -127,9 +127,9 @@
       "name": "Wallet safety scanner",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Enter any address to see risky allowances, calls to unknown or unverified contracts, and look-alike tokens it holds. Read only.",
-      "page": null
+      "page": "wallet-scanner"
     },
     {
       "id": "mana-calculator",
@@ -177,9 +177,9 @@
       "name": "Event alert recipes",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Copy-and-use GitHub Actions recipes (free) that watch the chain and alert you when something happens, like a transfer to your address or a contract upgrade.",
-      "page": null
+      "status": "live",
+      "summary": "Get an email when something happens on Koinos: tokens arrive, a contract's code changes, a producer stops, a balance or Mana gets low. Free, set up once in your own GitHub.",
+      "page": "event-recipes"
     },
     {
       "id": "names",
