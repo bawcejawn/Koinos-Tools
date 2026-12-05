@@ -80,28 +80,28 @@
    "name": "KOIN token",
    "abi": "koin",
    "probe": ["name", "symbol", "decimals", "total_supply"],
-   "checked": null
+   "checked": "2026-12-05"
   },
   {
    "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
    "name": "VHP token",
    "abi": "vhp",
    "probe": ["name", "symbol", "decimals", "total_supply"],
-   "checked": null
+   "checked": "2026-12-05"
   },
   {
    "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
    "name": "Governance",
    "abi": "governance",
    "probe": ["get_proposals"],
-   "checked": null
+   "checked": "2026-12-05"
   },
   {
    "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
    "name": "Proof of Burn (block production)",
    "abi": "pob",
    "probe": ["get_metadata", "get_consensus_parameters"],
-   "checked": null
+   "checked": "2026-12-05"
   }
  ]
 }
