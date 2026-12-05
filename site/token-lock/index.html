@@ -206,6 +206,11 @@
       <p>Vesting is linear from <code>start_ms</code> to <code>end_ms</code>, with nothing before <code>cliff_ms</code>.
         Staking rewards use a reward-per-staked-unit counter (10<sup>18</sup> scale); <code>get_stake</code> shows what a
         wallet has earned now.</p>
+      <p>Tokens that tax transfers: a payout counts only when the token lock's balance falls by exactly the amount.
+        If a launch-template token's owner marks the receiving wallet (a contract wallet) as a pool, its payouts
+        would cost a tax on top and are refused; the lock's wallet can then hand the lock to a plain wallet.
+        If the token lock itself is marked as a pool, payouts arrive with the buy tax taken off (the page warns).
+        Setting up a copy and checking one need a node with <code>block_store</code> (public Koinos nodes have it).</p>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:token-lock-contract</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-lock">Code and tests</a></p>

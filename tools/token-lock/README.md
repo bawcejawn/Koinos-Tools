@@ -15,6 +15,8 @@ forever. Page: <https://bawcejawn.github.io/Koinos-Tools/token-lock/>
 | Lock's wallet | Can hand the lock over, or keep an all-at-once lock locked longer. |
 | Staking pools | Anyone starts one. Its admin adds rewards, paid evenly over 1 minute to 5 years, shared by stake. The admin can not take rewards or stakes back. While nobody stakes, the payout waits. |
 | Unstake | Never depends on the reward token (rewards are a separate claim). |
+| Trust | A copy is trusted only with proof of a clean start: `initialize` refuses an address holding data from earlier code and saves its own transaction; pages check that transaction on chain. |
+| Tax tokens | A payout counts only when the balance falls by exactly the amount. A launch token whose owner marks a contract wallet as a pool makes payouts to it fail (hand the lock to a plain wallet); if the token lock itself is marked, payouts arrive minus the buy tax. |
 | Limits | Lock end at most 100 years ahead; total rewards added to one pool at most 2^64 - 1 base units. |
 
 ## Files
