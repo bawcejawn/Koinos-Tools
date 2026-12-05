@@ -35,11 +35,21 @@ test('the address finder catches both kinds and ignores commit hashes', () => {
   assert.deepEqual(findAddresses('item 11 and 2026-12-05'), []);
 });
 
-test('the A Few Pools note covers every build-list item except the test chain kit', () => {
-  const text = read('docs/research/a-few-pools-reuse.md');
+test('every build-list item except the test chain kit has a research section', () => {
+  const all = researchFiles.map((f) => read(`docs/research/${f}`)).join('\n');
   const { tools } = JSON.parse(read('site/tools.json'));
   for (const tool of tools.filter((t) => t.id !== 'local-chain')) {
-    assert.match(text, new RegExp(`^## Item ${tool.number}: `, 'm'), `missing a section for item ${tool.number} (${tool.name})`);
+    assert.match(all, new RegExp(`^## Item ${tool.number}: `, 'm'), `missing a section for item ${tool.number} (${tool.name})`);
   }
-  assert.match(text, /^## Read this first: the license/m);
+  assert.match(read('docs/research/a-few-pools-reuse.md'), /^## Read this first: the license/m);
+});
+
+test('the new-tools note covers items 19 to 27, states both licenses, and pins both commits', () => {
+  const text = read('docs/research/new-tools-sources.md');
+  for (let n = 19; n <= 27; n++) assert.match(text, new RegExp(`^## Item ${n}: `, 'm'), `item ${n}`);
+  assert.match(text, /^## Read this first: the licenses/m);
+  assert.match(text, /Knode Games\*\* is proprietary/);
+  assert.match(text, /ideas only/i);
+  assert.match(text, /A-Few-Pools\/tree\/[0-9a-f]{40}/);
+  assert.match(text, /KnodeGames2\/tree\/[0-9a-f]{40}/);
 });
