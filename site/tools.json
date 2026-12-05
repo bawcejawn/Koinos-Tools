@@ -15,9 +15,9 @@
       "number": 11,
       "name": "koilib fixes",
       "kind": "tool",
-      "status": "planned",
-      "summary": "A timeout on node calls and better mana estimates for koilib, built and tested here, then offered upstream.",
-      "page": null
+      "status": "live",
+      "summary": "A time limit on node calls, Mana limits sized from a dry run (no more error 104 on the next transaction), and plain-word errors for koilib. Tested on the local chain, offered upstream.",
+      "page": "koilib-fixes"
     },
     {
       "id": "allowances",

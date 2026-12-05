@@ -24,7 +24,7 @@ already has, and link to it or build on it rather than copy it.
 |---|---|---|---|---|
 | 0 | – | Repo setup: README, rules, tests, CI, website hub | setup | done |
 | 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://bawcejawn.github.io/Koinos-Tools/local-chain/), [code](tools/local-chain/) | tool | live |
-| 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream | tool | planned |
+| 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://bawcejawn.github.io/Koinos-Tools/koilib-fixes/), [code](tools/koilib-fixes/) | tool | live |
 | 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given | tool | planned |
 | 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | tool | planned |
 | 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | standard | planned |

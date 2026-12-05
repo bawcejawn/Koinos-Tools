@@ -1,0 +1,348 @@
+diff --git a/src/Provider.ts b/src/Provider.ts
+index e30785c..74f85e5 100644
+--- a/src/Provider.ts
++++ b/src/Provider.ts
+@@ -83,6 +83,7 @@ export interface ProviderInterface {
+   ) => Promise<number | string>;
+   getNextNonce: (account: string) => Promise<string>;
+   getAccountRc: (account: string) => Promise<string>;
++  getReservedAccountRc?: (account: string) => Promise<string>;
+   getTransactionsById: (transactionIds: string[]) => Promise<{
+     transactions: {
+       transaction: TransactionJson;
+@@ -243,6 +244,45 @@ export interface ProviderInterface {
+ 
+ /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+ 
++export interface ProviderOptions {
++  /**
++   * Time limit in milliseconds for each call to a node. When the
++   * node does not answer in time, the call fails like any other node
++   * error (onError is called and the next node may be used).
++   * By default there is no limit.
++   */
++  timeout?: number;
++
++  /**
++   * Time limit in milliseconds for submitting a transaction or a
++   * block. Defaults to `timeout`.
++   */
++  submitTimeout?: number;
++}
++
++/**
++ * Methods that change the chain. If the node fails while one of them
++ * is running, the call is never repeated on another node: it may have
++ * been accepted already.
++ */
++const SUBMIT_METHODS = ["chain.submit_transaction", "chain.submit_block"];
++
++/**
++ * Error thrown when the node fails (no answer in time, network error,
++ * or an answer that is not JSON-RPC). Errors returned by the chain
++ * itself are normal Errors, as before.
++ */
++export class NodeError extends Error {
++  /** node that failed */
++  node: string;
++
++  constructor(message: string, node: string) {
++    super(message);
++    this.name = "NodeError";
++    this.node = node;
++  }
++}
++
+ async function sleep(ms: number): Promise<void> {
+   return new Promise((r) => setTimeout(r, ms));
+ }
+@@ -299,13 +339,27 @@ export class Provider implements ProviderInterface {
+    * ]);
+    * ```
+    */
+-  constructor(rpcNodes: string | string[]) {
++  constructor(rpcNodes: string | string[], options?: ProviderOptions) {
+     if (Array.isArray(rpcNodes)) this.rpcNodes = rpcNodes;
+     else this.rpcNodes = [rpcNodes];
+     this.currentNodeId = 0;
+     this.onError = () => true;
++    this.timeout = options?.timeout;
++    this.submitTimeout = options?.submitTimeout ?? options?.timeout;
+   }
+ 
++  /**
++   * Time limit in milliseconds for each call to a node.
++   * Undefined means no limit (the behaviour before this option existed).
++   */
++  public timeout?: number;
++
++  /**
++   * Time limit in milliseconds for "chain.submit_transaction" and
++   * "chain.submit_block". Defaults to [[Provider.timeout]].
++   */
++  public submitTimeout?: number;
++
+   /**
+    * Function to make jsonrpc requests to the RPC node
+    * @param method - jsonrpc method
+@@ -458,9 +512,19 @@ export class Provider implements ProviderInterface {
+    * ```
+    */
+   async call<T = unknown>(method: string, params: unknown): Promise<T> {
++    const isSubmit = SUBMIT_METHODS.includes(method);
++    const timeout = isSubmit ? this.submitTimeout : this.timeout;
+     /* eslint-disable no-await-in-loop */
+     // eslint-disable-next-line no-constant-condition
+     while (true) {
++      const url = this.rpcNodes[this.currentNodeId];
++      let json: {
++        result: T;
++        error?: {
++          message?: string;
++          data?: string;
++        };
++      };
+       try {
+         const body = {
+           id: Math.round(Math.random() * 1000),
+@@ -469,44 +533,64 @@ export class Provider implements ProviderInterface {
+           params,
+         };
+ 
+-        const url = this.rpcNodes[this.currentNodeId];
+-
+-        const response = await fetch(url, {
+-          method: "POST",
+-          body: JSON.stringify(body),
+-        });
+-        const json = (await response.json()) as {
+-          result: T;
+-          error?: {
+-            message?: string;
+-            data?: string;
+-          };
+-        };
+-
+-        if (json.result !== undefined) return json.result;
+-
+-        if (!json.error) throw new Error("undefined error");
+-        const { message, data } = json.error;
+-        if (!data) throw new Error(message);
+-        let dataJson: Record<string, unknown>;
++        const controller =
++          timeout && typeof AbortController !== "undefined"
++            ? new AbortController()
++            : undefined;
++        const timer = controller
++          ? setTimeout(() => controller.abort(), timeout)
++          : undefined;
+         try {
+-          dataJson = JSON.parse(data);
++          const response = await fetch(url, {
++            method: "POST",
++            body: JSON.stringify(body),
++            ...(controller && { signal: controller.signal }),
++          });
++          json = (await response.json()) as typeof json;
+         } catch (e) {
+-          dataJson = { data };
++          if (controller?.signal.aborted)
++            throw new NodeError(
++              `node ${url} did not answer within ${String(timeout)} ms`,
++              url
++            );
++          throw new NodeError((e as Error).message, url);
++        } finally {
++          if (timer) clearTimeout(timer);
+         }
+-        throw new Error(
+-          JSON.stringify({
+-            ...(message && { error: message }),
+-            ...dataJson,
+-          })
+-        );
++        if (!json || (json.result === undefined && !json.error))
++          throw new NodeError(`node ${url} did not answer with JSON-RPC`, url);
+       } catch (e) {
+-        const currentNode = this.rpcNodes[this.currentNodeId];
++        // The node failed. A submit is never repeated on another node:
++        // it may have been accepted already.
++        if (isSubmit) throw e;
++        const currentNode = url;
+         this.currentNodeId = (this.currentNodeId + 1) % this.rpcNodes.length;
+         const newNode = this.rpcNodes[this.currentNodeId];
+         const abort = this.onError(e as Error, currentNode, newNode);
+         if (abort) throw e;
++        continue;
+       }
++
++      // The node answered. An error here comes from the chain itself
++      // (for instance a contract that reverts), so it is returned
++      // without switching nodes.
++      if (json.result !== undefined) return json.result;
++
++      if (!json.error) throw new Error("undefined error");
++      const { message, data } = json.error;
++      if (!data) throw new Error(message);
++      let dataJson: Record<string, unknown>;
++      try {
++        dataJson = JSON.parse(data);
++      } catch (e) {
++        dataJson = { data };
++      }
++      throw new Error(
++        JSON.stringify({
++          ...(message && { error: message }),
++          ...dataJson,
++        })
++      );
+     }
+   }
+ 
+@@ -572,6 +656,24 @@ export class Provider implements ProviderInterface {
+     return rc;
+   }
+ 
++  /**
++   * Function to call "mempool.get_reserved_account_rc" to get the mana
++   * that the mempool holds for pending transactions of an account.
++   * The mempool holds the whole rc_limit of each transaction until its
++   * block is irreversible, so the mana available for a new transaction
++   * is getAccountRc minus getReservedAccountRc.
++   * @param account - account address
++   * @returns mana reserved, in the same units as getAccountRc
++   */
++  async getReservedAccountRc(account: string): Promise<string> {
++    const { rc } = await this.call<{ rc?: string }>(
++      "mempool.get_reserved_account_rc",
++      { account }
++    );
++    if (!rc) return "0";
++    return rc;
++  }
++
+   /**
+    * Get transactions by id and their corresponding block ids
+    */
+diff --git a/tests/provider.spec.ts b/tests/provider.spec.ts
+new file mode 100644
+index 0000000..c38a23e
+--- /dev/null
++++ b/tests/provider.spec.ts
+@@ -0,0 +1,116 @@
++import * as crossFetch from "cross-fetch";
++import { Provider, NodeError } from "../src";
++
++jest.mock("cross-fetch");
++const mockFetch = jest.spyOn(crossFetch, "fetch");
++
++const answer = (body: unknown) =>
++  Promise.resolve({ json: () => body } as unknown as Response);
++
++const hang = (_url: unknown, init?: RequestInit) =>
++  new Promise<Response>((_resolve, reject) => {
++    init?.signal?.addEventListener("abort", () =>
++      reject(new Error("The operation was aborted"))
++    );
++  });
++
++afterEach(() => {
++  mockFetch.mockReset();
++});
++
++describe("Provider timeout and failover", () => {
++  it("has no time limit and no signal by default", async () => {
++    mockFetch.mockImplementation(() => answer({ result: { rc: "10" } }));
++    const provider = new Provider("http://node-a");
++    expect(await provider.getAccountRc("1abc")).toBe("10");
++    const init = mockFetch.mock.calls[0][1] as RequestInit;
++    expect(init.signal).toBeUndefined();
++  });
++
++  it("fails a call that takes longer than timeout", async () => {
++    mockFetch.mockImplementation(hang as typeof fetch);
++    const provider = new Provider("http://node-a", { timeout: 50 });
++    await expect(provider.getHeadInfo()).rejects.toThrow(
++      "node http://node-a did not answer within 50 ms"
++    );
++    await expect(provider.getHeadInfo()).rejects.toBeInstanceOf(NodeError);
++  });
++
++  it("moves to the next node after a timeout when onError allows it", async () => {
++    mockFetch.mockImplementation(((url: string, init?: RequestInit) =>
++      url === "http://node-a"
++        ? hang(url, init)
++        : answer({ result: { chain_id: "abc" } })) as typeof fetch);
++    const provider = new Provider(["http://node-a", "http://node-b"], {
++      timeout: 50,
++    });
++    const seen: string[] = [];
++    provider.onError = (error, node, newNode) => {
++      seen.push(`${node} -> ${newNode}: ${error.message}`);
++      return false;
++    };
++    expect(await provider.getChainId()).toBe("abc");
++    expect(seen).toStrictEqual([
++      "http://node-a -> http://node-b: node http://node-a did not answer within 50 ms",
++    ]);
++  });
++
++  it("returns chain errors without switching nodes", async () => {
++    mockFetch.mockImplementation(() =>
++      answer({
++        error: {
++          message: "insufficient pending account resources",
++          data: '{"code":104}',
++        },
++      })
++    );
++    const provider = new Provider(["http://node-a", "http://node-b"]);
++    const onError = jest.fn(() => false);
++    provider.onError = onError;
++    await expect(provider.call("chain.get_head_info", {})).rejects.toThrow(
++      '{"error":"insufficient pending account resources","code":104}'
++    );
++    expect(onError).not.toHaveBeenCalled();
++    expect(provider.currentNodeId).toBe(0);
++    expect(mockFetch).toHaveBeenCalledTimes(1);
++  });
++
++  it("never sends a transaction to a second node", async () => {
++    mockFetch.mockImplementation(hang as typeof fetch);
++    const provider = new Provider(["http://node-a", "http://node-b"], {
++      timeout: 1000,
++      submitTimeout: 50,
++    });
++    provider.onError = () => false;
++    await expect(
++      provider.call("chain.submit_transaction", {
++        transaction: {},
++        broadcast: true,
++      })
++    ).rejects.toBeInstanceOf(NodeError);
++    expect(mockFetch).toHaveBeenCalledTimes(1);
++  });
++
++  it("treats an answer that is not JSON-RPC as a node failure", async () => {
++    mockFetch.mockImplementationOnce(() => answer({ hello: "world" }));
++    mockFetch.mockImplementationOnce(() =>
++      answer({ result: { chain_id: "b" } })
++    );
++    const provider = new Provider(["http://node-a", "http://node-b"]);
++    provider.onError = () => false;
++    expect(await provider.getChainId()).toBe("b");
++  });
++
++  it("reads the mana held by the mempool", async () => {
++    mockFetch.mockImplementationOnce(() => answer({ result: { rc: "500" } }));
++    mockFetch.mockImplementationOnce(() => answer({ result: {} }));
++    const provider = new Provider("http://node-a");
++    expect(await provider.getReservedAccountRc("1abc")).toBe("500");
++    expect(await provider.getReservedAccountRc("1abc")).toBe("0");
++    const body = JSON.parse(
++      (mockFetch.mock.calls[0][1] as RequestInit).body as string
++    ) as { method: string; params: unknown };
++    expect(body.method).toBe("mempool.get_reserved_account_rc");
++    expect(body.params).toStrictEqual({ account: "1abc" });
++  });
++});

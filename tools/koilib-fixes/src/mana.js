@@ -1,0 +1,158 @@
+// Better Mana limits for koilib transactions.
+//
+// The problem (measured on the local test chain, koinos chain v1.5.2 and mempool v1.5.0):
+//  - By default koilib sets a transaction's Mana limit (rc_limit) to ALL the Mana the payer has.
+//  - The mempool holds back a transaction's whole limit until its block is final, 60 blocks later
+//    (about 3 minutes on mainnet), even after the transaction is in a block.
+//  - So the next transaction from the same account fails with code 104,
+//    "insufficient pending account resources", for about 3 minutes.
+//
+// The fix: ask the node what the transaction really uses, then set the limit just above that.
+//  - getMana() reads the account's Mana, how much the mempool holds back, and what is left.
+//  - estimateMana() runs the transaction on the node WITHOUT broadcasting it (broadcast: false),
+//    reads the Mana it used, and sets the limit to that plus a margin (10% + 0.0005 Mana).
+//    A dry run is not held in the mempool and is never put in a block.
+//  - sendWithManaEstimate() does that, then signs and sends for real.
+//
+// The dry run needs a signature, so the signer signs twice (once for the dry run, once for real).
+// With a browser wallet that means two approval windows. This code never sees a private key:
+// signing happens in the koilib signer or wallet the caller passes in.
+//
+// Units: Mana ("rc") is counted like KOIN, in units of 0.00000001 (8 decimals). 100000000 rc = 1 Mana.
+
+import { utils } from 'koilib';
+import { explainError, MESSAGES } from './explain.js';
+
+export const MANA_DECIMALS = 8;
+export const DEFAULT_MARGIN_PERCENT = 10;
+// A fixed extra on top of the margin, so very small transactions also get some room.
+// Measured: a token transfer used 352,385 rc, then 354,354 rc a few blocks later (+0.6%).
+export const DEFAULT_EXTRA_RC = 50_000n;
+
+export class ManaError extends Error {
+  constructor(kind, details = {}) {
+    super(MESSAGES[kind] ?? kind);
+    this.name = 'ManaError';
+    this.kind = kind;
+    Object.assign(this, details);
+  }
+}
+
+function toBigInt(name, value) {
+  let n;
+  try {
+    n = BigInt(value);
+  } catch {
+    throw new TypeError(`${name} must be a whole number, got ${JSON.stringify(value)}`);
+  }
+  if (n < 0n) throw new TypeError(`${name} must not be negative, got ${n}`);
+  return n;
+}
+
+// 123456789n -> "1.23456789" (Mana, like KOIN, has 8 decimals).
+export function formatMana(rc) {
+  return utils.formatUnits(toBigInt('rc', rc).toString(), MANA_DECIMALS);
+}
+
+// The limit to use for a transaction that used `rcUsed` in a dry run.
+export function suggestRcLimit(rcUsed, { marginPercent = DEFAULT_MARGIN_PERCENT, extraRc = DEFAULT_EXTRA_RC } = {}) {
+  const used = toBigInt('rcUsed', rcUsed);
+  if (!Number.isInteger(marginPercent) || marginPercent < 0 || marginPercent > 1000) {
+    throw new TypeError(`marginPercent must be a whole number from 0 to 1000, got ${marginPercent}`);
+  }
+  const extra = toBigInt('extraRc', extraRc);
+  const margin = (used * BigInt(marginPercent) + 99n) / 100n; // rounded up
+  return used + margin + extra;
+}
+
+// How much Mana an account has, how much the mempool holds for its pending transactions,
+// and how much is left for a new transaction. All values are BigInt rc.
+export async function getMana(provider, address) {
+  const mana = toBigInt('account rc', await provider.getAccountRc(address));
+  const answer = await provider.call('mempool.get_reserved_account_rc', { account: address });
+  // The node leaves the field out when nothing is held.
+  const reserved = toBigInt('reserved rc', answer?.rc ?? '0');
+  const available = mana > reserved ? mana - reserved : 0n;
+  return { mana, reserved, available };
+}
+
+function assertTransaction(transaction) {
+  if (!transaction || typeof transaction !== 'object' || !transaction.transaction || typeof transaction.adjustRcLimit !== 'function') {
+    throw new TypeError('pass a koilib Transaction (new Transaction({ signer, provider }))');
+  }
+  if (!transaction.signer) throw new TypeError('the transaction needs a signer: the dry run must be signed');
+}
+
+// Removes signatures so the dry-run copy (signed with the full Mana limit) can never be sent by mistake.
+function forgetSignatures(transaction) {
+  transaction.transaction.signatures = [];
+}
+
+/**
+ * Runs the transaction on the node without broadcasting it and sets its Mana limit to what it
+ * really uses plus a margin. Afterwards the transaction is unsigned, with the new limit, ready
+ * for transaction.sign() and transaction.send().
+ *
+ * Only for transactions signed by one signer (transaction.signer).
+ * Returns { rcUsed, rcLimit, mana, reserved, available, tight } (BigInt rc). tight is true when
+ * the limit had to be cut down to the Mana that is available now.
+ * Throws a ManaError (kind out_of_mana or mana_reserved) when the Mana is not there, and the
+ * node's own error (with .explained) when the transaction would fail, for example a revert.
+ */
+export async function estimateMana(transaction, options = {}) {
+  assertTransaction(transaction);
+  const provider = options.provider ?? transaction.provider;
+  if (!provider) throw new TypeError('the transaction needs a provider');
+  const payer = transaction.transaction.header?.payer ?? transaction.signer.getAddress();
+  const status = await getMana(provider, payer);
+  if (status.mana === 0n) throw new ManaError('out_of_mana', { ...status, payer });
+
+  // The dry run may use all the payer's Mana: the node does not hold Mana for a dry run.
+  if (!transaction.transaction.id) await transaction.prepare({ rcLimit: status.mana.toString() });
+  else transaction.adjustRcLimit(status.mana.toString());
+
+  let receipt;
+  try {
+    await transaction.sign();
+    receipt = await transaction.send({ broadcast: false });
+  } catch (error) {
+    forgetSignatures(transaction);
+    const explained = explainError(error);
+    // With the whole Mana as the limit, "limit too low" means the account does not have enough.
+    if (explained?.kind === 'rc_limit_too_low') throw new ManaError('out_of_mana', { ...status, payer, cause: error });
+    if (explained) error.explained = explained;
+    throw error;
+  }
+  forgetSignatures(transaction);
+
+  if (receipt?.reverted) {
+    const reason = (receipt.logs ?? []).join('; ') || 'reverted';
+    const error = new Error(`transaction reverted: ${reason}`);
+    error.explained = explainError(error);
+    error.receipt = receipt;
+    throw error;
+  }
+  const rcUsed = toBigInt('rc_used', receipt?.rc_used ?? 0);
+  if (rcUsed > status.mana) throw new ManaError('out_of_mana', { ...status, payer, rcUsed });
+  if (rcUsed > status.available) throw new ManaError('mana_reserved', { ...status, payer, rcUsed });
+
+  let rcLimit = suggestRcLimit(rcUsed, options);
+  let tight = false;
+  if (rcLimit > status.available) {
+    rcLimit = status.available;
+    tight = true;
+  }
+  transaction.adjustRcLimit(rcLimit.toString());
+  return { rcUsed, rcLimit, ...status, tight };
+}
+
+/**
+ * estimateMana(), then sign and broadcast. Returns { receipt, estimate }.
+ * Wait for the block yourself with transaction.wait().
+ */
+export async function sendWithManaEstimate(transaction, options = {}) {
+  const estimate = await estimateMana(transaction, options);
+  await transaction.sign();
+  const receipt = await transaction.send({ broadcast: true });
+  return { receipt, estimate };
+}
