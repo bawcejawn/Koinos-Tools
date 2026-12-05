@@ -77,3 +77,16 @@ test('compose file: pinned official images, local-only ports, no peer-to-peer', 
   for (const p of ports) assert.match(p, /^127\.0\.0\.1:/, `port ${p} must be bound to 127.0.0.1`);
   assert.doesNotMatch(text, /koinos-p2p|block_producer:|block-producer/);
 });
+
+test('node services that share the state volume start after chain (no config.yml mount race)', () => {
+  const text = readFileSync(COMPOSE_FILE, 'utf8');
+  const services = text.slice(text.indexOf('\nservices:\n'), text.indexOf('\nvolumes:\n'));
+  const blocks = services.split(/\n(?= {2}\w+:\n)/).slice(1);
+  const mounting = blocks.filter((b) => b.includes('target: /koinos/config.yml'));
+  assert.ok(mounting.length >= 5);
+  for (const block of mounting) {
+    const name = block.trim().split(':')[0];
+    if (name === 'chain') continue;
+    assert.match(block, /\n {4}depends_on: \[amqp, chain\]\n/, name);
+  }
+});
