@@ -45,3 +45,8 @@ const r2 = await readChainAbi(readOnlyRpc(url), '1A5BmMqV5jN5zBrdkhQumAfDZBzXLPB
 console.log('FUNDMETA', JSON.stringify(r2).slice(0, 300));
 const ns = await rpc('chain.invoke_system_call', { name: 'get_contract_address', args: Buffer.from([0x0a, 11, ...Buffer.from('koinos-fund')]).toString('base64url') + '=' });
 console.log('NSFUND', JSON.stringify(ns));
+for (const [c, e, label, a] of [['159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv', 4244088463, 'POBMETA', ''], ['1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9', 776169940, 'FUNDVARS', ''], ['1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9', 1544343095, 'FUNDPROJECTS', ''], ['19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', 1550980247, 'FUNDKOIN', Buffer.concat([Buffer.from([0x0a, 25]), Buffer.from(fromBase58b('1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9'))]).toString('base64url')]]) {
+  const pad = a + '='.repeat((4 - a.length % 4) % 4);
+  console.log(label, JSON.stringify(await rpc('chain.read_contract', { contract_id: c, entry_point: e, args: pad })).slice(0, 1500));
+}
+function fromBase58b(s) { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'; let n = 0n; for (const ch of s) n = n * 58n + BigInt(A.indexOf(ch)); let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex; return Buffer.from(hex, 'hex'); }
