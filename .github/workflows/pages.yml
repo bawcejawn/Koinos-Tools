@@ -59,6 +59,10 @@ jobs:
       - run: npm run build:fair-sale-contract
       # The token lock page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:token-lock-contract
+      # The cross-chain swaps page offers these builds (Koinos wasm SHA-256 pinned in the page's code; the EVM
+      # contract's code is checked against its pinned SHA-256 once it is on a chain).
+      - run: npm run build:htlc-contract
+      - run: npm run build:htlc-evm
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       - id: pages

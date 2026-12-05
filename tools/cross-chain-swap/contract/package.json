@@ -1,0 +1,15 @@
+{
+  "name": "koinos-tools-htlc-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Koinos Tools hash time lock for cross-chain swaps: both sides get paid, or both get their coins back.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}

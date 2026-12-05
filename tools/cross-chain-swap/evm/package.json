@@ -1,0 +1,15 @@
+{
+  "name": "koinos-tools-htlc-evm",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "EVM side of Koinos Tools cross-chain swaps: the compiler, and a local EVM test chain for the tests.",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "hardhat": "2.22.17",
+    "solc": "0.8.28"
+  }
+}

@@ -59,6 +59,7 @@ export const TOOL_SOURCES = [
   'tools/fair-sale/src',
   'tools/raffle/src',
   'tools/token-lock/src',
+  'tools/cross-chain-swap/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
@@ -70,6 +71,8 @@ export const BUILT_CODE = [
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
   ['tools/fair-sale/contract/build/fair-sale.wasm', 'fair-sale/fair-sale.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
+  ['tools/cross-chain-swap/contract/build/htlc.wasm', 'cross-chain-swap/htlc.wasm'],
+  ['tools/cross-chain-swap/evm/build/HtlcSwap.json', 'cross-chain-swap/HtlcSwap.json'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

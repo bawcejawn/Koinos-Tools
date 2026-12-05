@@ -7,7 +7,7 @@
 // messages.js exports: DIR (e.g. 'tools/escrow/contract'), TITLE, PACKAGE, CLASS (the class in assembly/<CLASS>.ts),
 // NAME (file stem: <NAME>.proto, <NAME>-abi.json), ABI_EXPORT (name of the ABI constant in ../src/abi.js;
 // ABI_FILE moves that file, for test contracts),
-// MESSAGES, METHODS, EVENTS. Field types: string, bytes, address, uint32, uint64, bool, msg:<name>,
+// MESSAGES, METHODS, EVENTS. Field types: string, bytes, hex (bytes shown as hex), address, uint32, uint64, bool, msg:<name>,
 // list:<name>, list:address. Each tool's test calls filesFor() and compares with the files on disk.
 
 import { createHash } from 'node:crypto';
@@ -28,7 +28,7 @@ const inner = (type) => type.split(':')[1];
 function asType(type) {
   switch (kind(type)) {
     case 'string': return ['string', '""'];
-    case 'bytes': case 'address': return ['Uint8Array', 'new Uint8Array(0)'];
+    case 'bytes': case 'hex': case 'address': return ['Uint8Array', 'new Uint8Array(0)'];
     case 'uint32': return ['u32', '0'];
     case 'uint64': return ['u64', '0'];
     case 'bool': return ['bool', 'false'];
@@ -42,7 +42,7 @@ function asEncode(num, name, type) {
   const f = `message.${name}`;
   switch (kind(type)) {
     case 'string': return `if (${f}.length != 0) { writer.uint32(${(num << 3) | 2}); writer.string(${f}); }`;
-    case 'bytes': case 'address': return `if (${f}.length != 0) { writer.uint32(${(num << 3) | 2}); writer.bytes(${f}); }`;
+    case 'bytes': case 'hex': case 'address': return `if (${f}.length != 0) { writer.uint32(${(num << 3) | 2}); writer.bytes(${f}); }`;
     case 'uint32': return `if (${f} != 0) { writer.uint32(${num << 3}); writer.uint32(${f}); }`;
     case 'uint64': return `if (${f} != 0) { writer.uint32(${num << 3}); writer.uint64(${f}); }`;
     case 'bool': return `if (${f}) { writer.uint32(${num << 3}); writer.bool(${f}); }`;
@@ -58,7 +58,7 @@ function asDecode(num, name, type) {
   const f = `message.${name}`;
   switch (kind(type)) {
     case 'string': return `case ${num}: ${f} = reader.string(); break;`;
-    case 'bytes': case 'address': return `case ${num}: ${f} = reader.bytes(); break;`;
+    case 'bytes': case 'hex': case 'address': return `case ${num}: ${f} = reader.bytes(); break;`;
     case 'uint32': return `case ${num}: ${f} = reader.uint32(); break;`;
     case 'uint64': return `case ${num}: ${f} = reader.uint64(); break;`;
     case 'bool': return `case ${num}: ${f} = reader.bool(); break;`;
@@ -109,6 +109,7 @@ export function assemblyScript(m) {
 function protoType(type) {
   switch (kind(type)) {
     case 'address': return ['bytes', ' [(koinos.btype) = ADDRESS]'];
+    case 'hex': return ['bytes', ' [(koinos.btype) = HEX]'];
     case 'uint64': return ['uint64', ' [jstype = JS_STRING]'];
     case 'msg': return [inner(type), ''];
     case 'list': return inner(type) === 'address' ? ['repeated bytes', ' [(koinos.btype) = ADDRESS]'] : [`repeated ${inner(type)}`, ''];
@@ -145,6 +146,7 @@ function koilibField(num, type) {
   const f = { type: '', id: num };
   switch (kind(type)) {
     case 'address': f.type = 'bytes'; f.options = { '(btype)': 'ADDRESS' }; break;
+    case 'hex': f.type = 'bytes'; f.options = { '(btype)': 'HEX' }; break;
     case 'uint64': f.type = 'uint64'; f.options = { jstype: 'JS_STRING' }; break;
     case 'msg': f.type = inner(type); break;
     case 'list':

@@ -378,7 +378,8 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const local = new Date(end.getTime() - end.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
     // datetime-local takes seconds when set directly (typing it only offers minutes).
     await page.$eval('#lk-end', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, local);
-    assert.equal(await page.inputValue('#lk-end'), local);
+    // Chromium drops ":00" seconds from the value (it failed once when the end fell on a whole minute).
+    assert.equal(await page.inputValue('#lk-end'), local.endsWith(':00') ? local.slice(0, 16) : local);
     await page.fill('#lk-title', 'Page lock');
     await page.click('#lk-review');
     await statusIs('status', /Read what will happen/, 30_000);
