@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # The node health board (site/health-board/): a fresh check is published with the site every
-    # 30 minutes. GitHub may run scheduled jobs late or skip one; the page shows the data's age.
+    # The node health board (site/health-board/) and the Mana costs (site/mana-calculator/): fresh
+    # data is published with the site every 30 minutes. GitHub may run scheduled jobs late or skip one; the page shows the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -72,6 +72,16 @@ jobs:
           --previous "$BASE/health-board/data/history.json"
           --page-url "$BASE/health-board/"
           --plan "$RUNNER_TEMP/health/issue-plan.json" $ISSUE_OPEN
+      # READ ONLY: reads the receipts of the newest mainnet blocks and works out what common actions
+      # cost in Mana (site/mana-calculator/), adding to the samples the site published last time.
+      # If it fails, the site is still published (the page then measures from the browser).
+      - name: Mana costs from mainnet blocks (read only)
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: >-
+          npm run mana-costs -- --out site/mana-calculator/data
+          --previous "$BASE/mana-calculator/data/costs.json"
       - uses: actions/upload-artifact@v4
         with:
           name: health-issue-plan

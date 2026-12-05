@@ -32,7 +32,9 @@
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
-    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js"
+    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
+    "mana-costs": "node tools/mana-calculator/src/cli.js",
+    "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

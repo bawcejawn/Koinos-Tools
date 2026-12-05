@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mana calculator · Koinos Tools</title>
+  <meta name="description" content="How much Mana a Koinos wallet has, what common actions cost, and when it will be full again.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Mana calculator</h1>
+    <p>How much Mana you have, what things cost, and when it is full again.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Every Koinos transaction is paid with Mana instead of a fee. Your KOIN gives you Mana: up to 1 Mana for each
+      KOIN. This page shows any wallet's Mana now, what common actions really cost (measured from recent mainnet
+      blocks), and how long until the Mana is back.</p>
+
+    <h2>Why it matters</h2>
+    <p>When Mana runs out, the wallet says "insufficient Mana" and nothing can be sent until it comes back. Used Mana
+      comes back by itself, evenly over 5 days. Knowing the numbers tells you when you can act again, and how much KOIN
+      you need for what you do every day.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste a Koinos address (it starts with <strong>1</strong>) into the box below. Or type how much KOIN you have.</li>
+      <li>Press <strong>Show Mana</strong>.</li>
+      <li>Read the box: Mana now, and when it is full. The table shows how many of each action you can do now, and when
+        the next one is ready.</li>
+      <li>Planning? Under <strong>How much KOIN do I need?</strong> pick an action and how many a day.</li>
+    </ol>
+
+    <h3>Your Mana</h3>
+    <form id="lookup" class="form">
+      <label for="who">Koinos address, or an amount of KOIN</label>
+      <div class="row">
+        <input id="who" type="text" placeholder="1... or 250" autocomplete="off" spellcheck="false" maxlength="60">
+        <button type="submit">Show Mana</button>
+      </div>
+    </form>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="summary"></div>
+
+    <h3>What things cost</h3>
+    <p id="costs-note" class="hint"></p>
+    <table>
+      <thead><tr><th>Action</th><th>Typical (Mana)</th><th>Up to (Mana)</th><th>You can do now</th><th>Next one ready</th></tr></thead>
+      <tbody id="costs"></tbody>
+    </table>
+    <p><button type="button" id="measure" class="secondary">Measure again from the newest blocks</button></p>
+    <form id="custom" class="form">
+      <label for="custom-cost">Know what your own action costs? Add it (Mana)</label>
+      <div class="row">
+        <input id="custom-cost" type="text" placeholder="0.05" autocomplete="off" spellcheck="false" maxlength="24">
+        <button type="submit">Add</button>
+      </div>
+      <p id="custom-note" class="hint" aria-live="polite"></p>
+    </form>
+
+    <h3>How much KOIN do I need?</h3>
+    <form id="plan" class="form">
+      <label for="plan-kind">Action</label>
+      <select id="plan-kind"></select>
+      <label for="plan-count">How many times a day</label>
+      <div class="row">
+        <input id="plan-count" type="text" value="10" inputmode="numeric" autocomplete="off" maxlength="6">
+        <button type="submit">Work it out</button>
+      </div>
+    </form>
+    <p id="plan-answer" class="result" aria-live="polite"></p>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The rules: an account's most Mana is its KOIN balance. Used Mana comes back in a straight line, so an empty
+        account is full after 5 days (432,000,000 ms). The node's <code>chain.get_account_rc</code> gives the Mana now;
+        <code>mempool.get_reserved_account_rc</code> gives Mana held for pending transactions (held up to 60 blocks,
+        about 3 minutes). Amounts are in rc: 100,000,000 rc = 1 Mana.</p>
+      <p>The costs come from the receipts of the newest mainnet blocks (<code>rc_used</code>). GitHub measures them every
+        30 minutes and publishes <a href="data/costs.json">data/costs.json</a> (format <code>koinos-mana-costs/1</code>,
+        30 days of samples). "Typical" is the middle value, "Up to" is the 90th percentile.
+        Costs move with the network's resource prices.</p>
+      <p>Measure on your own computer (Node.js 22 or newer, in the Koinos Tools folder; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="run">Copy</button><pre id="run">npm run mana-costs</pre></div>
+      <p>Use the math in your own code (no dependencies, browser or Node.js):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { gauge, waitFor, formatWait } from './tools/mana-calculator/src/mana.js';
+import { readAccount } from './tools/mana-calculator/src/chain.js';
+
+const account = await readAccount('https://api.koinos.io', '1YourAddress...');
+const g = gauge(account); // { max, now, available, perHour, msToFull, percent, ... }
+console.log(formatWait(g.msToFull), formatWait(waitFor(g, 30000000n)));</pre></div>
+      <p>To size a transaction's Mana limit before sending it, use <a href="../koilib-fixes/">koilib fixes</a>
+        (<code>estimateMana</code>).</p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/mana-calculator">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

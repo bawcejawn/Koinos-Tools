@@ -38,7 +38,7 @@ already has, and link to it or build on it rather than copy it.
 | 11 | 20 | Contract ABI registry: an open list of contract ABIs (the names and inputs of each contract's functions), read from the chain where a contract publishes one | Developer | tool | planned |
 | 12 | 19 | Transaction explainer: read in plain words what a transaction will do before you sign it | Wallet | tool | planned |
 | 13 | 21 | Wallet safety scanner: risky allowances, unknown contracts and look-alike tokens for any address | Wallet | tool | planned |
-| 14 | 22 | Mana calculator: how much Mana you have, what actions cost, and when it refills | Wallet | tool | planned |
+| 14 | 22 | Mana calculator: how much Mana you have, what actions really cost (measured from mainnet blocks every 30 minutes), and when it refills. [Page](https://bawcejawn.github.io/Koinos-Tools/mana-calculator/), [code](tools/mana-calculator/) | Wallet | tool | live |
 | 15 | 23 | Governance tracker: every governance proposal, its stage and its votes so far | Network | tool | planned |
 | 16 | 24 | Public node list with health checks: public API nodes, checked often, for apps to fail over | Network | tool | planned |
 | 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token | Network | tool | planned |
