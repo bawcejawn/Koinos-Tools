@@ -49,6 +49,8 @@ export function fakeNode({ chainId = CHAIN_ID, contracts = {}, names = {}, histo
     if (fail[method]) return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: fail[method] } }) };
     if (method === 'chain.get_chain_id') return answer({ chain_id: chainId });
     if (method === 'chain.invoke_system_call') {
+      // Like the real Koinos JSON-RPC service: unpadded base64 of the wrong length is refused.
+      if (params.args.length % 4 !== 0) return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: 'Unable to translate request' } }) };
       const args = decodeFields(Uint8Array.from(atob(params.args.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (params.args.length % 4)) % 4)), (c) => c.charCodeAt(0)));
       const arg = args[1][0];
       if (params.id === 112) {
