@@ -47,7 +47,13 @@ export const bpsToPercent = (bps) => `${(Number(bps) / 100).toFixed(2).replace(/
 
 // "1,000,000.5" with 8 decimals -> base units as a BigInt.
 export function parseAmount(text, decimals) {
-  const s = String(text ?? '').trim().replace(/[,_\s]/g, '');
+  const typed = String(text ?? '').trim().replace(/[_\s]/g, '');
+  // Commas only group thousands (1,000,000). "1,5" or "1.000,5" (comma as the decimal mark) is
+  // refused rather than read as a very different number.
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(typed)) {
+    throw new Error('Use a dot for decimals, like 1000000.5. Commas may only group thousands, like 1,000,000.');
+  }
+  const s = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type a plain number, like 1000000.');
   const [whole, frac = ''] = s.split('.');
   if (frac.length > decimals) throw new Error(`At most ${decimals} decimals.`);

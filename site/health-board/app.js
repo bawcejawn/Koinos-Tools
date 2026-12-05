@@ -43,15 +43,26 @@ export function ago(ms) {
 const percent = (share) => (share === null ? '–' : `${(share * 100).toFixed(share >= 0.995 || share < 0.1 ? 0 : 1)}%`);
 const statusClass = (status) => (status === 'ok' ? 'ok' : status === 'slow' || status === 'behind' ? 'warn' : 'bad');
 
+const MAX_SAVED = 20; // nodes, and producers, each person can add in this browser
+
 function loadSaved(key, check) {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(value) ? value.filter(check).slice(0, 20) : [];
+    return Array.isArray(value) ? value.filter(check).slice(0, MAX_SAVED) : [];
   } catch {
     return [];
   }
 }
-const saveList = (key, items) => localStorage.setItem(key, JSON.stringify(items));
+// Saves a list; returns a plain problem, or null when it was saved.
+function saveList(key, items) {
+  if (items.length > MAX_SAVED) return `You can add up to ${MAX_SAVED}. Remove some with "Clear mine" first.`;
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+    return null;
+  } catch {
+    return 'This browser does not let the page keep data (private mode?), so it was not saved.';
+  }
+}
 const goodUrl = (u) => {
   try {
     return typeof u === 'string' && normalizeNodeUrl(u) === u;
@@ -179,8 +190,13 @@ function notifyNew(alerts) {
   }
 }
 
+let checkAgain = false; // something changed during a check: run one more when it ends
+
 export async function checkNow() {
-  if (checking) return;
+  if (checking) {
+    checkAgain = true;
+    return;
+  }
   checking = true;
   $('check').disabled = true;
   setStatus('Asking each node for its newest block…');
@@ -208,12 +224,16 @@ export async function checkNow() {
     const alerts = assess({ nodes: rated, producers: stats, watch });
     renderSummary(alerts);
     notifyNew(alerts);
-    setStatus(`Checked ${new Date().toLocaleTimeString()} from your browser.`, 'ok');
+    setStatus(`Checked ${new Date().toLocaleTimeString()} from your browser.`);
   } catch (e) {
     setStatus(`The check failed: ${e.message}`, 'bad');
   } finally {
     checking = false;
     $('check').disabled = false;
+  }
+  if (checkAgain) {
+    checkAgain = false;
+    await checkNow();
   }
 }
 
@@ -242,7 +262,11 @@ function setupForms() {
     e.preventDefault();
     try {
       const url = normalizeNodeUrl($('my-node').value);
-      saveList(STORE_NODES, [...new Set([...myNodes(), url])]);
+      const problem = saveList(STORE_NODES, [...new Set([...myNodes(), url])]);
+      if (problem) {
+        $('add-node-note').textContent = problem;
+        return;
+      }
       $('my-node').value = '';
       $('add-node-note').textContent = `Added ${url}. Saved only in this browser.`;
       checkNow();
@@ -257,14 +281,20 @@ function setupForms() {
       $('add-producer-note').textContent = 'That is not a Koinos address. It starts with 1 and has about 34 letters and numbers.';
       return;
     }
-    saveList(STORE_PRODUCERS, [...new Set([...myProducers(), address])]);
+    const problem = saveList(STORE_PRODUCERS, [...new Set([...myProducers(), address])]);
+    if (problem) {
+      $('add-producer-note').textContent = problem;
+      return;
+    }
     $('my-producer').value = '';
     $('add-producer-note').textContent = `Watching ${address}. Saved only in this browser.`;
     checkNow();
   });
   $('clear-mine').addEventListener('click', () => {
-    localStorage.removeItem(STORE_NODES);
-    localStorage.removeItem(STORE_PRODUCERS);
+    try {
+      localStorage.removeItem(STORE_NODES);
+      localStorage.removeItem(STORE_PRODUCERS);
+    } catch { /* nothing was saved in a browser that blocks storage */ }
     $('add-producer-note').textContent = 'Your nodes and producers were removed from this browser.';
     checkNow();
   });

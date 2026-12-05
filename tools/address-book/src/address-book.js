@@ -149,7 +149,28 @@ export function bookFile(book) {
   return `${JSON.stringify({ standard: STANDARD, saved: new Date().toISOString(), entries: book.entries }, null, 2)}\n`;
 }
 
-/** The book from storage (localStorage in a page; any { getItem, setItem } in tests). */
+/** Where a saved book that could not be read in full is copied before anything new is written. */
+export const BACKUP_KEY = `${STORAGE_KEY}.backup`;
+
+// Keeps the original text before the page writes over it, in up to 3 slots. Older copies are
+// never replaced; the same text is kept only once.
+const BACKUP_SLOTS = [BACKUP_KEY, `${BACKUP_KEY}.2`, `${BACKUP_KEY}.3`];
+function keepBackup(storage, text) {
+  try {
+    const kept = BACKUP_SLOTS.map((k) => storage.getItem(k));
+    const free = kept.indexOf(null);
+    if (!kept.includes(text) && free !== -1) storage.setItem(BACKUP_SLOTS[free], text);
+  } catch {
+    // The download link on the page still has the text.
+  }
+  return text;
+}
+
+/**
+ * The book from storage (localStorage in a page; any { getItem, setItem } in tests). When the saved
+ * book cannot be read in full, its original text is copied to BACKUP_KEY and returned as `backup`
+ * so the page can offer it as a download before the next save writes over it.
+ */
 export async function loadBook(storage) {
   let text = null;
   try {
@@ -158,11 +179,21 @@ export async function loadBook(storage) {
     return { book: emptyBook(), problem: 'This browser does not let the page keep data (private mode?). The book will not be kept.' };
   }
   if (!text) return { book: emptyBook(), problem: null };
+  const damaged = 'The saved book could not be read. A copy was kept: download it below, then load a saved file to get your addresses back.';
   try {
     const read = await readBook(JSON.parse(text));
-    return { book: read.book, problem: read.problem ? 'The saved book was damaged, so it was set aside. Load a saved file to get it back.' : null };
+    if (read.problem) return { book: emptyBook(), problem: damaged, backup: keepBackup(storage, text) };
+    if (read.skipped) {
+      const n = read.skipped;
+      return {
+        book: read.book,
+        problem: `${n} saved address${n === 1 ? '' : 'es'} could not be read and ${n === 1 ? 'was' : 'were'} left out. A copy of the original was kept: download it below.`,
+        backup: keepBackup(storage, text),
+      };
+    }
+    return { book: read.book, problem: null };
   } catch {
-    return { book: emptyBook(), problem: 'The saved book was damaged, so it was set aside. Load a saved file to get it back.' };
+    return { book: emptyBook(), problem: damaged, backup: keepBackup(storage, text) };
   }
 }
 

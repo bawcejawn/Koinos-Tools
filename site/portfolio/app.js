@@ -96,13 +96,16 @@ function render(p, choice) {
   const wallets = p.owners.length === 1 ? 'This wallet holds' : `These ${p.owners.length} wallets hold`;
   const lines = [];
   if (onMainnet) {
-    lines.push(el('p', {}, el('strong', { text: `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
+    lines.push(el('p', {}, el('strong', { text: p.totals.usd === null
+      ? `${wallets} about ${formatKoin(p.totals.koin)} at today's pool prices. The dollar value could not be read right now.`
+      : `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
     if (p.totals.sellKoin < p.totals.koin) {
       lines.push(el('p', { text: `Selling it all now, one token at a time on KoinDX, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
     }
     if (p.koinUsd) lines.push(el('p', { class: 'hint', text: `1 KOIN ≈ ${formatUsdPrice(p.koinUsd.price)}, from the KoinDX dollar pools${p.koinUsd.thin ? ' (little money in them: rough)' : ''}.` }));
   } else {
-    lines.push(el('p', {}, el('strong', { text: `${wallets} ${p.rows.filter((r) => !r.error).length} token${p.rows.length === 1 ? '' : 's'}. No prices on this network.` })));
+    const read = p.rows.filter((r) => !r.error).length;
+    lines.push(el('p', {}, el('strong', { text: `${wallets} ${read} token${read === 1 ? '' : 's'}. No prices on this network.` })));
   }
   if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
   ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;

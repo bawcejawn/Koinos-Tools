@@ -110,6 +110,15 @@ test('a node without account history gets a plain message', async () => {
   await assert.rejects(readHistoryPage('http://node', fx.owner, { fetchFn }), /does not keep account history/);
 });
 
+test('a busy or rate-limited node, and any error on an older page, are shown in the node\'s own words', async () => {
+  const busy = async () => nodeError('too many requests, slow down');
+  await assert.rejects(readHistoryPage('http://node', fx.owner, { fetchFn: busy }), (e) => /too many requests/.test(e.message) && !/does not keep/.test(e.message));
+  const other = async () => nodeError('internal error: no such microservice');
+  await assert.rejects(readHistoryPage('http://node', fx.owner, { fetchFn: other }), /does not keep account history/, 'other first-page errors still mean no history');
+  const missing = async () => nodeError('unknown method account_history.get_account_history');
+  await assert.rejects(readHistoryPage('http://node', fx.owner, { before: 40n, fetchFn: missing }), (e) => !/does not keep/.test(e.message));
+});
+
 test('times: two batched reads, and the block the node has is used when a transaction lists two', async () => {
   const calls = [];
   const page = await readHistoryPage('http://node', fx.owner, { fetchFn: fixtureNode({ calls }) });
