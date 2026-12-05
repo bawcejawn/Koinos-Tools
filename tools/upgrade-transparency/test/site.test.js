@@ -71,3 +71,9 @@ test('the page explains each "who can change it" label once, and groups contract
   // Addresses are shortened on cards, with the full one in the Copy button and tooltip.
   assert.match(app, /title: c\.address, text: shortAddr\(c\.address\)/);
 });
+
+test('a contract with more than one upload links to the contract diff page instead of repeating it', () => {
+  assert.match(app, /if \(found\.uploads\.length > 1\) \{\s+const diff = new URL\('\.\.\/contract-diff\/', location\.href\);\s+diff\.searchParams\.set\('a', address\);/);
+  // the address was checked before anything was read
+  assert.match(app, /if \(!KOINOS_ADDRESS\.test\(address\)\)/);
+});

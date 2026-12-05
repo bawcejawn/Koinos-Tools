@@ -8,6 +8,7 @@ import {
   parseAddressList, parseNodeUrl, revokeAllowances, MAINNET_CHAIN_ID,
 } from '../lib/tools/allowances/src/allowances.js';
 import { utils } from 'koilib';
+import { showRelated } from '../assets/related.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -147,6 +148,7 @@ function code(text) {
 }
 
 function render(view) {
+  showRelated(document.getElementById('related'), view.owner, 'allowances', view.network === 'mainnet' ? 'mainnet' : el.network.value);
   el.results.hidden = false;
   el.rows.replaceChildren();
   const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';

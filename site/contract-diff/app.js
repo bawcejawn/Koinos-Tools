@@ -5,6 +5,7 @@
 import {
   KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
+import { plainError } from '../assets/errors.js';
 
 const NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -149,7 +150,7 @@ async function run(first, second) {
     history.replaceState(null, '', url);
   } catch (e) {
     status.className = 'result bad';
-    status.textContent = /typo|not a Koinos address|No contract/.test(e.message) ? e.message : `Could not read the chain: ${e.message}. Try again in a minute.`;
+    status.textContent = /typo|not a Koinos address|No contract/.test(e.message) ? e.message : plainError(e, 'Could not read the chain: ');
   } finally {
     busy = false;
     if (button) button.disabled = false;

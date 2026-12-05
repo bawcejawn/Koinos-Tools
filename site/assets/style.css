@@ -30,7 +30,7 @@ header h1 { margin: 0 0 .25rem; }
 header p { margin: 0; color: var(--muted); }
 a { color: var(--accent); }
 .group h2 { font-size: 1.25rem; margin: 1.75rem 0 .75rem; }
-.group h2 .count { font-size: .85rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
+.group h2 .count { white-space: nowrap; font-size: .85rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
 .cards {
   display: grid;
   gap: 1rem;
@@ -134,7 +134,7 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .jump a.chip[hidden], .group[hidden], .tool-card[hidden] { display: none; }
 .hub-count { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
 .group { scroll-margin-top: 9.5rem; }
-@media (max-width: 700px) { .jump { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; } .jump a.chip { flex: none; } }
+/* Phones: the jump links wrap onto two lines, so every group stays in sight. */
 .tool-card { display: flex; flex-direction: column; }
 .tool-card .meta { margin: 0 0 .2rem; }
 .tool-card p.open { margin-top: auto; padding-top: .8rem; }
@@ -206,7 +206,14 @@ td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 
 /* Phones: a wide table scrolls inside itself, so the page never scrolls sideways. */
 @media (max-width: 700px) {
-  main table { display: block; max-width: 100%; overflow-x: auto; }
+  main table { display: block; max-width: 100%; overflow-x: auto; font-size: .88rem;
+    /* A soft shadow on the right edge shows there is more to swipe to; it goes away at the end. */
+    background: linear-gradient(to right, var(--bg) 30%, transparent) left / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--bg) 30%, transparent) right / 2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .18), transparent) right / .8rem 100% no-repeat scroll; }
+  main th, main td { padding: .35rem .45rem; }
+  /* Addresses and node links keep a readable width; the table scrolls instead of cutting them up. */
+  main td:has(> .addr), main td:has(> a > .addr), main td:has(> code) { min-width: 11rem; }
 }
 /* Airdrop page: the token checks and the "send to" choice. */
 .checks { list-style: none; padding-left: 0; }
@@ -218,3 +225,13 @@ fieldset.choice label, .form label input[type="checkbox"] { font-weight: 400; }
 .form label.check-row { display: flex; gap: .45rem; align-items: center; font-weight: normal; }
 .entry-actions { display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: .9rem; }
 .entry-actions button { padding: .1rem .5rem; font-size: .85rem; }
+
+/* Checkboxes and radio buttons keep their own size and sit next to their label. */
+input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin: 0 .45rem 0 0; vertical-align: middle; }
+.form label:has(> input[type="checkbox"]), .form label:has(> input[type="radio"]) { display: flex; align-items: center; font-weight: normal; }
+
+/* Tool pages: the header and footer line up with the page's text column, with no big gap. */
+body:has(> main.guide) > header, body:has(> main.guide) > footer { max-width: 760px; }
+body:has(> main.guide) > header { padding-bottom: 0; }
+main.guide > h2:first-child { margin-top: 1rem; }
+.related { margin-left: 0; }
