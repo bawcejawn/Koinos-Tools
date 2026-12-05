@@ -121,6 +121,7 @@ npm run test:event-recipes # alert recipes end to end, plus its page in a browse
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
+npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:layout   # every page in a real browser at desktop and phone width (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
