@@ -29,7 +29,7 @@ already has, and link to it or build on it rather than copy it.
 | 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://bawcejawn.github.io/Koinos-Tools/koilib-fixes/), [code](tools/koilib-fixes/) | Developer | tool | live |
 | 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given, signing in your own wallet. [Page](https://bawcejawn.github.io/Koinos-Tools/allowances/), [code](tools/allowances/) | Wallet | tool | live |
 | 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | Developer | tool | planned |
-| 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | Wallet | standard | planned |
+| 5 | 2 | Verified token list and look-alikes: the real addresses of Koinos tokens and known copies, as an open file and standard any wallet or dapp can read. [Page](https://bawcejawn.github.io/Koinos-Tools/token-list/), [standard](standards/token-list/), [list file](site/token-list/mainnet.json), [code](tools/token-list/) | Wallet | standard | live |
 | 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | Trading | standard | planned |
 | 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | Trading | standard | planned |
 | 8 | 5 | Upgrade transparency: a standard plus a page listing pending contract upgrades | Network | standard | planned |
@@ -60,6 +60,7 @@ contract calls into words.
 - [local-koinos](https://github.com/roaminro/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
 - [koinos/koinos-contract-standards](https://github.com/koinos/koinos-contract-standards): the official KCS standards (KCS-4 tokens and others).
 - [koilib](https://www.npmjs.com/package/koilib): the main JavaScript library for Koinos.
+- [KoinDX token list](https://github.com/koindx/token-list): KoinDX's default token list; our verified token list builds on it and names it as a source.
 - [docs.koinos.io/resources](https://docs.koinos.io/resources): the official list of community resources.
 - [Koinos Nicknames](https://hive.blog/koinos/@jga/nicknames) by Julián González: the on-chain @name contract our name lookup will read.
 - [Koinos governance](https://docs.koinos.io/overview/governance): how proposals and block producer votes work.
@@ -88,6 +89,8 @@ npm run serve         # preview the website at http://localhost:8080
 npm run chain         # start the local test chain (see tools/local-chain/)
 npm run test:chain    # end-to-end test of the local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, with a browser test (needs Docker)
+npm run test:token-list # token list chain reader end to end, with a browser test (needs Docker)
+npm run token-list:recheck # compare the token list with Koinos mainnet (read only)
 npm run build:site    # copy koilib, kondor-js and tool code into site/lib/ (serve does this too)
 ```
 

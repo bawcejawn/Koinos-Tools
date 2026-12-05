@@ -1,0 +1,320 @@
+// Verified token list and look-alikes: read, check and use a Koinos token list
+// (standard: standards/token-list/README.md). One ES module, no dependencies, runs in Node and in
+// the browser.
+//
+// The golden rule: a token is identified by its contract ADDRESS, never by its symbol or name.
+// Anyone can make a token called "KOIN". The symbol is only used to warn that a token's name reads
+// like a verified token's name.
+//
+// Provenance: look() and its look-alike letter map started from A Few Pools js/token-safety.js
+// (bawcejawn/A-Few-Pools commit d85bee9c9fb6d6d5ac883615d56756d09e369b58), released here under MIT
+// by its author, Carl (bawcejawn), and rewritten and extended for this repo.
+
+export const STANDARD = 'koinos-token-list/1';
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+export const CHAINS = ['koinos', 'ethereum', 'solana'];
+
+// A Koinos address: base58 (no 0, O, I or l), starting with 1, 26 to 35 characters.
+export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+const ADDRESS_BY_CHAIN = {
+  koinos: KOINOS_ADDRESS,
+  ethereum: /^0x[0-9a-fA-F]{40}$/,
+  solana: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
+};
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SYMBOL = /^[A-Za-z0-9._-]{1,16}$/;
+
+// Letters from other alphabets that look like Latin letters. Capitals are folded to small letters
+// first (toLowerCase), so only small letters are needed here.
+// Mapped by how the CAPITAL letter looks, since symbols are mostly written in capitals
+// (Greek Η looks like H, so η maps to h).
+const CONFUSABLE = {
+  // Cyrillic
+  а: 'a', в: 'b', е: 'e', ё: 'e', з: '3', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't',
+  у: 'y', х: 'x', і: 'i', ї: 'i', ј: 'j', ѕ: 's', ԁ: 'd', ԛ: 'q', ԝ: 'w', һ: 'h', ӏ: 'l', ү: 'y',
+  ѵ: 'v',
+  // Greek
+  α: 'a', β: 'b', ε: 'e', ζ: 'z', η: 'h', ι: 'i', κ: 'k', μ: 'm', ν: 'n', ο: 'o', ρ: 'p', τ: 't',
+  υ: 'y', χ: 'x', ϲ: 'c', ϳ: 'j',
+  // Latin letters that look like other Latin letters
+  ı: 'i', ȷ: 'j', ɡ: 'g', ł: 'l', ø: 'o', ß: 'b',
+};
+
+// A symbol the way people read it: width and accents folded (NFKD, marks removed), case ignored,
+// look-alike letters from other alphabets read as Latin, spaces and punctuation ignored, and
+// 0/O, 1/l/I, 5/S and 3/E treated as the same. Two symbols with the same look() are easy to mix up.
+export function look(symbol) {
+  return String(symbol ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/./gsu, (c) => CONFUSABLE[c] ?? c)
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/0/g, 'o')
+    .replace(/[1l]/g, 'i')
+    .replace(/5/g, 's')
+    .replace(/3/g, 'e');
+}
+
+// True when the text has any character outside plain printable ASCII (a sign of a disguised name).
+export const hasHiddenLetters = (text) => /[^\x20-\x7e]/.test(String(text ?? ''));
+
+const isHttps = (url) => {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const fail = (errors, where, message) => errors.push(`${where}: ${message}`);
+
+function checkLinks(errors, where, links, field, { required = false } = {}) {
+  if (links === undefined && !required) return;
+  if (!Array.isArray(links) || (required && links.length === 0)) {
+    fail(errors, where, `${field} must be a${required ? ' non-empty' : 'n'} array`);
+    return;
+  }
+  links.forEach((link, i) => {
+    if (!link || typeof link.name !== 'string' || !link.name.trim() || link.name.length > 80) fail(errors, where, `${field}[${i}].name is missing or too long`);
+    if (!isHttps(link?.url)) fail(errors, where, `${field}[${i}].url must be an https:// link`);
+  });
+}
+
+const KNOWN_TOKEN_FIELDS = new Set(['address', 'symbol', 'name', 'decimals', 'website', 'note', 'apps', 'otherChains', 'allowances', 'sources', 'checked', 'logoURI']);
+const KNOWN_LOOKALIKE_FIELDS = new Set(['chain', 'address', 'symbol', 'looksLike', 'reason', 'sources', 'checked']);
+
+// Checks a token list against the standard. Returns a list of problems (empty when it is valid).
+export function validateList(list) {
+  const errors = [];
+  if (!list || typeof list !== 'object') return ['the list is not a JSON object'];
+  if (list.standard !== STANDARD) fail(errors, 'list', `standard must be "${STANDARD}"`);
+  if (typeof list.name !== 'string' || !list.name.trim()) fail(errors, 'list', 'name is missing');
+  const v = list.version;
+  if (!v || ![v.major, v.minor, v.patch].every((n) => Number.isInteger(n) && n >= 0)) fail(errors, 'list', 'version must be { major, minor, patch } whole numbers');
+  if (!DATE.test(list.updated ?? '')) fail(errors, 'list', 'updated must be a YYYY-MM-DD date');
+  if (typeof list.network !== 'string' || !list.network) fail(errors, 'list', 'network is missing');
+  if (typeof list.chainId !== 'string' || !list.chainId) fail(errors, 'list', 'chainId is missing');
+  if (list.network === 'mainnet' && list.chainId !== MAINNET_CHAIN_ID) fail(errors, 'list', 'chainId is not the Koinos mainnet chain id');
+  if (!Array.isArray(list.tokens)) return [...errors, 'list: tokens must be an array'];
+  if (!Array.isArray(list.lookalikes ?? [])) return [...errors, 'list: lookalikes must be an array'];
+
+  const addresses = new Map();
+  const looks = new Map();
+  list.tokens.forEach((t, i) => {
+    const where = `tokens[${i}]${t?.symbol ? ` (${t.symbol})` : ''}`;
+    if (!t || typeof t !== 'object') return fail(errors, where, 'not an object');
+    for (const key of Object.keys(t)) if (!KNOWN_TOKEN_FIELDS.has(key)) fail(errors, where, `unknown field "${key}"`);
+    if (!KOINOS_ADDRESS.test(t.address ?? '')) fail(errors, where, 'address is not a Koinos address');
+    else if (addresses.has(t.address)) fail(errors, where, `address is listed twice (also ${addresses.get(t.address)})`);
+    else addresses.set(t.address, where);
+    if (!SYMBOL.test(t.symbol ?? '')) fail(errors, where, 'symbol must be 1 to 16 plain letters, digits, dots, dashes or underscores');
+    const key = look(t.symbol);
+    if (key && looks.has(key)) fail(errors, where, `symbol reads the same as ${looks.get(key)}: wallets could not warn about copies of either`);
+    else if (key) looks.set(key, where);
+    if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 64) fail(errors, where, 'name must be 1 to 64 characters');
+    if (!Number.isInteger(t.decimals) || t.decimals < 0 || t.decimals > 18) fail(errors, where, 'decimals must be a whole number from 0 to 18');
+    if (t.website !== undefined && !isHttps(t.website)) fail(errors, where, 'website must be an https:// link');
+    if (t.logoURI !== undefined && !isHttps(t.logoURI)) fail(errors, where, 'logoURI must be an https:// link');
+    if (t.note !== undefined && (typeof t.note !== 'string' || t.note.length > 200)) fail(errors, where, 'note must be text up to 200 characters');
+    if (t.allowances !== undefined && typeof t.allowances !== 'boolean') fail(errors, where, 'allowances must be true or false');
+    checkLinks(errors, where, t.apps, 'apps');
+    checkLinks(errors, where, t.sources, 'sources', { required: true });
+    if (!DATE.test(t.checked ?? '')) fail(errors, where, 'checked must be a YYYY-MM-DD date');
+    if (t.otherChains !== undefined) {
+      if (!Array.isArray(t.otherChains)) fail(errors, where, 'otherChains must be an array');
+      else t.otherChains.forEach((o, j) => {
+        if (!CHAINS.includes(o?.chain) || o.chain === 'koinos') fail(errors, where, `otherChains[${j}].chain must be one of ${CHAINS.slice(1).join(', ')}`);
+        else if (!ADDRESS_BY_CHAIN[o.chain].test(o.address ?? '')) fail(errors, where, `otherChains[${j}].address is not a ${o.chain} address`);
+        if (!SYMBOL.test(o?.symbol ?? '')) fail(errors, where, `otherChains[${j}].symbol is not valid`);
+      });
+    }
+  });
+
+  (list.lookalikes ?? []).forEach((l, i) => {
+    const where = `lookalikes[${i}]${l?.symbol ? ` (${l.symbol})` : ''}`;
+    if (!l || typeof l !== 'object') return fail(errors, where, 'not an object');
+    for (const key of Object.keys(l)) if (!KNOWN_LOOKALIKE_FIELDS.has(key)) fail(errors, where, `unknown field "${key}"`);
+    if (!CHAINS.includes(l.chain)) fail(errors, where, `chain must be one of ${CHAINS.join(', ')}`);
+    else if (!ADDRESS_BY_CHAIN[l.chain].test(l.address ?? '')) fail(errors, where, `address is not a ${l.chain} address`);
+    if (l.chain === 'koinos' && addresses.has(l.address)) fail(errors, where, 'address is also listed as a verified token');
+    if (typeof l.symbol !== 'string' || !l.symbol || l.symbol.length > 32) fail(errors, where, 'symbol must be 1 to 32 characters');
+    if (!addresses.has(l.looksLike)) fail(errors, where, 'looksLike must be the address of a token in this list');
+    if (typeof l.reason !== 'string' || !l.reason.trim() || l.reason.length > 300) fail(errors, where, 'reason must be 1 to 300 characters');
+    checkLinks(errors, where, l.sources, 'sources', { required: true });
+    if (!DATE.test(l.checked ?? '')) fail(errors, where, 'checked must be a YYYY-MM-DD date');
+  });
+  return errors;
+}
+
+// What a list says about one token. `token` is { address } and, if known (for example read from the
+// chain), { symbol }. Returns { status, token?, lookalike?, real?, warnings[] } where status is:
+//   'verified'        the address is on the list: this is the real token of that name;
+//   'known-lookalike' the address is on the look-alike list: the list says it is NOT the real one;
+//   'lookalike'       not on the list, and its symbol reads like a verified token's symbol;
+//   'unknown'         not on the list, and its symbol does not read like a verified one.
+// Unknown is not the same as bad: most tokens are simply not on any list.
+export function checkToken(list, token) {
+  const address = String(token?.address ?? '').trim();
+  const symbol = token?.symbol;
+  const warnings = [];
+  const byAddress = (a) => list.tokens.find((t) => t.address === a);
+  const verified = byAddress(address);
+  if (verified) {
+    if (symbol !== undefined && symbol !== verified.symbol) {
+      warnings.push(`The chain says this token's symbol is "${symbol}", but the list says "${verified.symbol}".`);
+    }
+    return { status: 'verified', token: verified, warnings };
+  }
+  const known = (list.lookalikes ?? []).find((l) => l.chain === 'koinos' && l.address === address);
+  if (known) return { status: 'known-lookalike', lookalike: known, real: byAddress(known.looksLike), warnings };
+  if (symbol !== undefined) {
+    if (hasHiddenLetters(symbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
+    const key = look(symbol);
+    const real = key ? list.tokens.find((t) => look(t.symbol) === key) : undefined;
+    if (real) return { status: 'lookalike', real, warnings };
+  }
+  return { status: 'unknown', warnings };
+}
+
+// Searches a list by what someone typed: an address, a symbol or part of a name.
+// Returns { verified: [...tokens], lookalikes: [...entries], disguised, verdict } where
+//   disguised: the text reads like a verified symbol but is not exactly it (for example "KОIN" with
+//              a Cyrillic О), the trick copies use;
+//   verdict:   'good'   (what was typed is a verified token),
+//              'danger' (it is a known look-alike's address, or a disguised symbol),
+//              'unsure' (only copies use that name, or nothing was found).
+// A search for a copied name ("USDT") also returns the real token it copies ("vUSDT").
+export function search(list, text) {
+  const raw = String(text ?? '').trim();
+  const none = { verified: [], lookalikes: [], disguised: false, verdict: 'unsure' };
+  if (!raw) return none;
+  const lookalikeList = list.lookalikes ?? [];
+  const realOf = (l) => list.tokens.find((t) => t.address === l.looksLike);
+  const withReal = (verified, lookalikes) => {
+    for (const real of lookalikes.map(realOf)) if (real && !verified.includes(real)) verified.push(real);
+    return verified;
+  };
+
+  const exact = list.tokens.filter((t) => t.address === raw);
+  if (exact.length) return { verified: exact, lookalikes: [], disguised: false, verdict: 'good' };
+  const copyAt = lookalikeList.filter((l) => l.address.toLowerCase() === raw.toLowerCase());
+  if (copyAt.length) return { verified: withReal([], copyAt), lookalikes: copyAt, disguised: false, verdict: 'danger' };
+
+  const key = look(raw);
+  if (!key) return none;
+  const lower = raw.toLowerCase();
+  const bySymbol = list.tokens.filter((t) => look(t.symbol) === key);
+  const byName = !bySymbol.length && lower.length >= 3 ? list.tokens.filter((t) => t.name.toLowerCase().includes(lower)) : [];
+  const verified = [...bySymbol, ...byName];
+  const copies = lookalikeList.filter((l) => look(l.symbol) === key);
+  const related = lookalikeList.filter((l) => !copies.includes(l) && bySymbol.some((t) => t.address === l.looksLike));
+  const lookalikes = [...copies, ...related];
+  const disguised = bySymbol.length > 0 && !bySymbol.some((t) => t.symbol.toLowerCase() === lower);
+  let verdict = 'unsure';
+  if (disguised) verdict = 'danger';
+  else if (bySymbol.length || (byName.length && !copies.length)) verdict = 'good';
+  return { verified: withReal(verified, copies), lookalikes, disguised, verdict };
+}
+
+// ---------- Reading a token's symbol, name and decimals from the chain (read only) ----------
+
+// KCS token entry points (the same numbers koilib's tokenAbi uses).
+export const ENTRY_POINTS = { name: 0x82a3537f, symbol: 0xb76a7ca1, decimals: 0xee80fd2f };
+
+function base64urlToBytes(text) {
+  const b64 = String(text ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function readVarint(bytes, at) {
+  let value = 0n;
+  let shift = 0n;
+  for (let i = at; i < bytes.length && i < at + 10; i += 1) {
+    value |= BigInt(bytes[i] & 0x7f) << shift;
+    if ((bytes[i] & 0x80) === 0) return [value, i + 1];
+    shift += 7n;
+  }
+  throw new Error('bad number in the node\'s answer');
+}
+
+// Decodes field 1 of a protobuf message: the "value" of Koinos' string_result and uint32_result.
+// An empty message means the default value ('' or 0), as protobuf leaves defaults out.
+export function decodeField1(bytes, type) {
+  let at = 0;
+  let found = type === 'string' ? '' : 0;
+  while (at < bytes.length) {
+    const [tag, next] = readVarint(bytes, at);
+    at = next;
+    const field = Number(tag >> 3n);
+    const wire = Number(tag & 7n);
+    if (wire === 0) {
+      const [value, after] = readVarint(bytes, at);
+      at = after;
+      if (field === 1 && type === 'uint32') {
+        if (value > 0xffffffffn) throw new Error('number too big in the node\'s answer');
+        found = Number(value);
+      }
+    } else if (wire === 2) {
+      const [len, after] = readVarint(bytes, at);
+      const end = after + Number(len);
+      if (end > bytes.length) throw new Error('cut-off answer from the node');
+      if (field === 1 && type === 'string') found = new TextDecoder().decode(bytes.subarray(after, end));
+      at = end;
+    } else if (wire === 1) at += 8;
+    else if (wire === 5) at += 4;
+    else throw new Error('unexpected data in the node\'s answer');
+  }
+  return found;
+}
+
+async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = 10_000 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
+    const body = await res.json();
+    if (body?.error) throw new Error(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
+    return body?.result ?? {};
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The node's chain id (to make sure a mainnet list is checked against mainnet).
+export async function readChainId(url, options) {
+  const result = await rpc(url, 'chain.get_chain_id', {}, options);
+  return String(result.chain_id ?? '');
+}
+
+// Reads { symbol, name, decimals } of a token contract from a node. Read only: nothing is signed or sent.
+export async function readTokenInfo(url, address, options = {}) {
+  if (!KOINOS_ADDRESS.test(String(address))) throw new Error('not a Koinos address');
+  const read = async (entry, type) => {
+    const result = await rpc(url, 'chain.read_contract', { contract_id: address, entry_point: ENTRY_POINTS[entry], args: '' }, options);
+    return decodeField1(base64urlToBytes(result.result ?? ''), type);
+  };
+  const [symbol, name, decimals] = await Promise.all([read('symbol', 'string'), read('name', 'string'), read('decimals', 'uint32')]);
+  return { symbol, name, decimals };
+}
+
+// Compares a list entry with what the chain says. Returns the problems (empty when they agree).
+// Name differences are reported separately: lists may use a clearer name than the contract does.
+export function compareWithChain(entry, info) {
+  const problems = [];
+  const notes = [];
+  if (info.symbol !== entry.symbol) problems.push(`symbol on chain is "${info.symbol}", list says "${entry.symbol}"`);
+  if (entry.decimals !== undefined && info.decimals !== entry.decimals) problems.push(`decimals on chain are ${info.decimals}, list says ${entry.decimals}`);
+  if (entry.name !== undefined && info.name !== entry.name) notes.push(`name on chain is "${info.name}", list says "${entry.name}"`);
+  return { problems, notes };
+}
