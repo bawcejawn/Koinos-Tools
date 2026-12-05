@@ -1,0 +1,428 @@
+// The token lock on a real local chain in Docker: set up through the same code the web page uses, then
+// real locks (all at once and vesting), a liquidity-style lock, staking pools with rewards in two tokens,
+// every rule the contract promises, and the page in a real browser. Never touches mainnet.
+// Not part of "npm test". Run it with:   npm run test:token-lock   (needs Docker)
+//
+// Keys: every account is made at random when the test runs, memory only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Contract, Serializer, Transaction, utils } from 'koilib';
+import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { TOKEN_LOCK_ABI } from '../src/abi.js';
+import {
+  SCALE, TEMPLATE, TEMPLATE_SHA256, buildAction, listLocks, listPools, readLock, readPool, readStake, readToken, readTokenLock, sendAction, setupTokenLock,
+} from '../src/lock.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+
+const PROJECT = 'koinos-tools-token-lock-test';
+const RPC_PORT = 8470;
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const WASM = new URL('../contract/build/token-lock.wasm', import.meta.url);
+const PRELOAD = new URL('../contract/build/test-contracts/preload.wasm', import.meta.url);
+const E8 = 10n ** 8n;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
+  assert.ok(existsSync(WASM), 'build the contract first: npm run build:token-lock-contract');
+  const bytecode = readFileSync(WASM);
+
+  await t.test('the contract build is reproducible and is the template the page offers', () => {
+    const want = readFileSync(new URL('../contract/wasm.sha256', import.meta.url), 'utf8').trim();
+    const got = createHash('sha256').update(bytecode).digest('hex');
+    assert.equal(got, want);
+    assert.equal(got, TEMPLATE_SHA256);
+  });
+
+  const runDir = mkdtempSync(join(tmpdir(), 'token-lock-test-'));
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  t.after(async () => {
+    await chain.stop().catch(() => {});
+    rmSync(runDir, { recursive: true, force: true });
+  });
+  const info = await chain.start();
+  assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  const { provider } = chain;
+  const nodeUrl = chain.rpcUrl;
+  const TKN = info.testToken.address;
+  const KOIN = info.koin.address;
+
+  const lockKey = await chain.newAccount({ koin: '500', token: '0' });
+  const LOCKER = lockKey.getAddress();
+  const alice = await chain.newAccount({ koin: '1000', token: '10000' });
+  const bob = await chain.newAccount({ koin: '1000', token: '10000' });
+  const ALICE = alice.getAddress();
+  const BOB = bob.getAddress();
+  for (const s of [lockKey, alice, bob]) s.provider = provider;
+
+  const balance = async (who, token = TKN) => BigInt((await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: who })).result?.value ?? '0');
+  const held = async (token = TKN) => BigInt((await new Contract({ id: LOCKER, abi: TOKEN_LOCK_ABI, provider }).functions.held({ address: token })).result?.value ?? '0');
+  const headMs = async () => BigInt((await provider.getHeadInfo()).head_block_time);
+  const tknInfo = await readToken(provider, TKN);
+  const koinInfo = await readToken(provider, KOIN);
+  const act = async (signer, kind, params, ctx = {}) => {
+    const built = await buildAction(kind, params, { locker: LOCKER, wallet: signer.getAddress(), nowMs: Number(await headMs()), token: tknInfo, ...ctx });
+    return sendAction({ provider, nodeUrl, signer, locker: LOCKER, built, network: 'test' });
+  };
+  // A raw transaction, to try what the page would never build.
+  const raw = async (signer, ops) => {
+    const tx = new Transaction({ signer, provider, options: { rcLimit: '200000000' } });
+    for (const o of ops) await tx.pushOperation(o);
+    const receipt = await tx.send();
+    if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+    await tx.wait('byBlock', 60_000);
+    return receipt;
+  };
+  const lockFns = (signer) => new Contract({ id: LOCKER, abi: TOKEN_LOCK_ABI, provider, signer }).functions;
+  const op = async (signer, name, args) => (await lockFns(signer)[name](args, { onlyOperation: true })).operation;
+  const transferOp = async (signer, token, from, to, value) => (await new Contract({ id: token, abi: utils.tokenAbi, provider, signer }).functions.transfer({ from, to, value: String(value) }, { onlyOperation: true })).operation;
+  const date = (ms) => new Date(Number(ms)).toISOString();
+
+  let setupDone;
+  await t.test('set up: one transaction uploads the code, seals the address and names it', async () => {
+    const steps = [];
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Test locks', network: 'mainnet' }), /not Koinos mainnet/);
+    const changed = Buffer.from(bytecode);
+    changed[changed.length - 1] ^= 1;
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode: changed, name: 'Test locks', network: 'test' }), /not a build published/);
+    const done = await setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Test locks', network: 'test', onStep: (s) => steps.push(s) });
+    setupDone = done;
+    assert.equal(done.read.proven, true, 'its set-up transaction is found and checked on the chain');
+    assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
+    assert.equal(done.read.knownTemplate, 'koinos-tools-token-lock/1');
+    assert.equal(done.read.sealed, true);
+    assert.equal(done.read.info.name, 'Test locks');
+    t.diagnostic(`set up used ${done.rcUsed} rc, usage ${JSON.stringify(done.usage, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Again', network: 'test' }), /already has a contract/);
+  });
+
+  await t.test('a lock without the tokens sent in the same transaction is refused', async () => {
+    const now = await headMs();
+    await assert.rejects(raw(alice, [await op(alice, 'create_lock', {
+      token: TKN, beneficiary: BOB, amount: String(5n * E8), start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
+    })]), /send the tokens to the token lock in the same transaction/);
+    await assert.rejects(raw(alice, [await op(alice, 'create_lock', {
+      token: BOB, beneficiary: BOB, amount: '1', start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
+    })]), /must be a token contract/);
+    await assert.rejects(raw(alice, [await op(alice, 'create_lock', {
+      token: TKN, beneficiary: BOB, amount: '1', start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: BOB,
+    })]), /authoriz/i);
+    // A vesting start far in the past (a fake "already mostly unlocked" lock) and the token lock as the
+    // receiving wallet are refused, even with the tokens sent.
+    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'create_lock', {
+      token: TKN, beneficiary: BOB, amount: '1', start_ms: '1', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
+    })]), /start date can not be in the past/);
+    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'create_lock', {
+      token: TKN, beneficiary: LOCKER, amount: '1', start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
+    })]), /can not be the token lock/);
+    assert.equal(await balance(LOCKER), 0n);
+  });
+
+  let lockA;
+  let lockV;
+  await t.test('create an all-at-once lock and a vesting lock through the page code', async () => {
+    const now = await headMs();
+    const bobBefore = await balance(BOB);
+    await act(alice, 'create_lock', { token: TKN, beneficiary: BOB, amount: '100', end: date(now + 25_000n), mode: 'once', title: 'Team tokens' });
+    await act(alice, 'create_lock', { token: TKN, beneficiary: BOB, amount: '1000', start: date(now), end: date(now + 30_000n), mode: 'vesting', title: 'Vesting' });
+    const locks = await listLocks(provider, LOCKER);
+    assert.equal(locks.length, 2);
+    [lockA, lockV] = locks;
+    assert.equal(lockA.amount, 100n * E8);
+    assert.equal(lockA.cliffMs, lockA.endMs);
+    assert.equal(lockA.beneficiary, BOB);
+    assert.equal(lockA.creator, ALICE);
+    assert.equal(lockA.title, 'Team tokens');
+    assert.equal(lockV.amount, 1000n * E8);
+    assert.equal(await held(), 1100n * E8);
+    assert.equal(await balance(LOCKER), 1100n * E8);
+    assert.equal(await balance(BOB), bobBefore);
+    assert.deepEqual((await listLocks(provider, LOCKER, { by: 'token', address: TKN })).map((l) => l.id), [1n, 2n]);
+    assert.deepEqual((await listLocks(provider, LOCKER, { by: 'beneficiary', address: BOB })).map((l) => l.id), [1n, 2n]);
+    assert.deepEqual(await listLocks(provider, LOCKER, { by: 'beneficiary', address: ALICE }), []);
+  });
+
+  await t.test('nothing comes out early, and nobody can take the tokens', async () => {
+    await assert.rejects(raw(alice, [await op(alice, 'claim_lock', { id: String(lockA.id) })]), /nothing has unlocked yet/);
+    // The token lock address's own key: can not move tokens, can not upload new code.
+    await assert.rejects(raw(lockKey, [await transferOp(lockKey, TKN, LOCKER, ALICE, 1n)]), /authori|reverted|refused/i);
+    const upload = { upload_contract: { contract_id: LOCKER, bytecode: utils.encodeBase64url(bytecode), abi: '' } };
+    await assert.rejects(raw(alice, [upload]), /authori|reverted|refused|transaction/i);
+    // Only the lock's wallet can hand it over or extend it.
+    await assert.rejects(raw(alice, [await op(alice, 'set_beneficiary', { id: String(lockA.id), beneficiary: ALICE })]), /authoriz/i);
+    await assert.rejects(raw(bob, [await op(bob, 'extend_lock', { id: String(lockV.id), end_ms: String(lockV.endMs + 1000n) })]), /only a lock that opens all at once/);
+    await assert.rejects(raw(bob, [await op(bob, 'extend_lock', { id: String(lockA.id), end_ms: String(lockA.endMs - 1n) })]), /later than the current one/);
+    assert.equal(await balance(LOCKER), 1100n * E8);
+  });
+
+  await t.test('vesting unlocks bit by bit; anyone can ask, the tokens only go to the lock\'s wallet', async () => {
+    await sleep(12_000);
+    await chain.advanceBlocks(1);
+    const mid = await readLock(provider, LOCKER, lockV.id);
+    assert.ok(mid.claimable > 0n && mid.claimable < mid.amount, `part should be claimable, got ${mid.claimable}`);
+    const bobBefore = await balance(BOB);
+    await act(alice, 'claim_lock', {}, { lock: mid });
+    const got = (await balance(BOB)) - bobBefore;
+    assert.ok(got >= mid.claimable && got < mid.amount, `claimed ${got}`);
+    const after = await readLock(provider, LOCKER, lockV.id);
+    assert.equal(after.claimed, got);
+  });
+
+  await t.test('extend and hand over an all-at-once lock', async () => {
+    const newEnd = lockA.endMs + 5_000n;
+    await act(bob, 'extend_lock', { end: date(newEnd) }, { lock: lockA });
+    let l = await readLock(provider, LOCKER, lockA.id);
+    assert.equal(l.endMs, newEnd);
+    assert.equal(l.cliffMs, newEnd);
+    await act(bob, 'set_beneficiary', { beneficiary: ALICE }, { lock: l });
+    l = await readLock(provider, LOCKER, lockA.id);
+    assert.equal(l.beneficiary, ALICE);
+    assert.deepEqual((await listLocks(provider, LOCKER, { by: 'beneficiary', address: ALICE })).map((x) => x.id), [lockA.id]);
+    assert.deepEqual((await listLocks(provider, LOCKER, { by: 'beneficiary', address: BOB })).map((x) => x.id), [lockV.id]);
+    lockA = l;
+  });
+
+  await t.test('after the end date everything can be claimed, exactly once', async () => {
+    const wait = Number(lockA.endMs > lockV.endMs ? lockA.endMs : lockV.endMs) - Date.now() + 2_000;
+    if (wait > 0) await sleep(wait);
+    await chain.advanceBlocks(1);
+    const aliceBefore = await balance(ALICE);
+    await act(bob, 'claim_lock', {}, { lock: await readLock(provider, LOCKER, lockA.id) });
+    assert.equal((await balance(ALICE)) - aliceBefore, 100n * E8);
+    const v = await readLock(provider, LOCKER, lockV.id);
+    await act(bob, 'claim_lock', {}, { lock: v });
+    assert.equal((await readLock(provider, LOCKER, lockV.id)).claimed, 1000n * E8);
+    await assert.rejects(raw(bob, [await op(bob, 'claim_lock', { id: String(lockV.id) })]), /all claimed/);
+    assert.equal(await held(), 0n);
+    assert.equal(await balance(LOCKER), 0n);
+  });
+
+  let pool;
+  await t.test('staking pool: rewards are shared by what each wallet stakes, over time', async () => {
+    await act(alice, 'create_pool', { stakeToken: TKN, rewardToken: TKN, title: 'TKN staking' });
+    [pool] = await listPools(provider, LOCKER);
+    assert.equal(pool.admin, ALICE);
+    // Only the admin can add rewards.
+    await assert.rejects(buildAction('fund_pool', { amount: '600', days: '1' }, { locker: LOCKER, wallet: BOB, token: tknInfo, pool }), /Only the pool's admin/);
+    await assert.rejects(raw(bob, [await transferOp(bob, TKN, BOB, LOCKER, 600n * E8), await op(bob, 'fund_pool', { id: '1', amount: String(600n * E8), duration_ms: '60000' })]), /authoriz/i);
+    // Rewards with nobody staking wait: the payout clock does not run.
+    await act(alice, 'fund_pool', { amount: '600', days: String(60 / 86400) }, { pool });
+    // The admin can not slow down a running payout by adding a crumb over a long time.
+    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'fund_pool', { id: '1', amount: '1', duration_ms: String(1000n * 86_400_000n) })]), /would slow down the payout/);
+    await sleep(5_000);
+    await act(bob, 'stake', { amount: '300' }, { pool: await readPool(provider, LOCKER, pool.id) });
+    await act(alice, 'stake', { amount: '100' }, { pool: await readPool(provider, LOCKER, pool.id) });
+    pool = await readPool(provider, LOCKER, pool.id);
+    assert.equal(pool.totalStaked, 400n * E8);
+    assert.equal(pool.stakers, 2n);
+    assert.equal(pool.rewardsFunded, 600n * E8);
+    assert.ok(pool.periodEndMs - pool.createdMs > 60_000n, 'the payout end moved later while nobody staked');
+    assert.equal(await held(), 1000n * E8);
+    // Wait for the payout to end, then collect.
+    await sleep(Number(pool.periodEndMs) - Date.now() + 2_000);
+    await chain.advanceBlocks(1);
+    const bobStake = await readStake(provider, LOCKER, pool.id, BOB);
+    const aliceStake = await readStake(provider, LOCKER, pool.id, ALICE);
+    t.diagnostic(`earned: bob ${bobStake.earned}, alice ${aliceStake.earned}`);
+    const total = bobStake.earned + aliceStake.earned;
+    assert.ok(total <= 600n * E8, 'never more than funded');
+    assert.ok(total > 590n * E8, `nearly all rewards paid out (bob staked a block before alice): ${total}`);
+    // Bob staked 3x alice for nearly all the time.
+    assert.ok(bobStake.earned > 2n * aliceStake.earned, 'shared by stake');
+    const bobBefore = await balance(BOB);
+    await act(bob, 'claim_rewards', {}, { pool, stake: bobStake });
+    assert.equal((await balance(BOB)) - bobBefore, bobStake.earned);
+    // Taking a stake back never touches the rewards; they are collected on their own.
+    const aliceBefore = await balance(ALICE);
+    const un = await buildAction('unstake', { amount: '100' }, { locker: LOCKER, wallet: ALICE, token: tknInfo, pool, stake: aliceStake });
+    assert.equal(un.operations.length, 1);
+    await act(alice, 'unstake', { amount: '100' }, { pool, stake: aliceStake });
+    assert.equal((await balance(ALICE)) - aliceBefore, 100n * E8);
+    await act(alice, 'claim_rewards', {}, { pool, stake: await readStake(provider, LOCKER, pool.id, ALICE) });
+    assert.equal((await balance(ALICE)) - aliceBefore, 100n * E8 + aliceStake.earned);
+    await assert.rejects(raw(alice, [await op(alice, 'unstake', { id: String(pool.id), staker: ALICE, amount: '1' })]), /more than this wallet has staked/);
+    await assert.rejects(raw(alice, [await op(alice, 'unstake', { id: String(pool.id), staker: BOB, amount: '1' })]), /authoriz/i);
+    await act(bob, 'unstake', { amount: '300' }, { pool, stake: await readStake(provider, LOCKER, pool.id, BOB) });
+    pool = await readPool(provider, LOCKER, pool.id);
+    assert.equal(pool.totalStaked, 0n);
+    assert.equal(pool.rewardsPaid, total);
+    assert.equal(pool.rewardReserve, 600n * E8 - total);
+    assert.equal(await held(), pool.rewardReserve);
+    assert.equal(await balance(LOCKER), pool.rewardReserve);
+  });
+
+  await t.test('a pool that pays rewards in KOIN (a token without allowances) works the same way', async () => {
+    await act(bob, 'create_pool', { stakeToken: TKN, rewardToken: KOIN, title: 'TKN for KOIN' });
+    const pools = await listPools(provider, LOCKER);
+    let p = pools[1];
+    assert.equal(p.rewardToken, KOIN);
+    await act(bob, 'fund_pool', { amount: '2', days: String(60 / 86400) }, { pool: p, token: koinInfo });
+    await act(alice, 'stake', { amount: '50' }, { pool: p });
+    await sleep(10_000);
+    await chain.advanceBlocks(1);
+    const s = await readStake(provider, LOCKER, p.id, ALICE);
+    assert.ok(s.earned > 0n && s.earned < 2n * E8, `some KOIN earned: ${s.earned}`);
+    const before = await balance(ALICE, KOIN);
+    const sent = await act(alice, 'claim_rewards', {}, { pool: p, stake: s, token: koinInfo });
+    // Mana is paid in KOIN too, so the balance can only be checked loosely.
+    assert.ok(sent.transactionId);
+    p = await readPool(provider, LOCKER, p.id);
+    assert.ok(p.rewardsPaid >= s.earned);
+    assert.ok((await balance(ALICE, KOIN)) > before - 1n * E8);
+    assert.equal(await held(KOIN), p.rewardReserve);
+    assert.ok(p.rate > 0n && p.rate <= (2n * E8 * SCALE) / 60_000n);
+  });
+
+  await t.test('a copy whose address held fake records first is refused by initialize and not trusted by the page', async () => {
+    const attacker = await chain.newAccount({ koin: '500', token: '0' });
+    attacker.provider = provider;
+    const FAKE = attacker.getAddress();
+    const preload = readFileSync(PRELOAD);
+    // Fake info that points at the REAL token lock's set-up transaction, plus a fake 10^12 stake.
+    const idBytes = Buffer.from(setupDone.transactionId.replace(/^0x/, ''), 'hex');
+    const fakeInfo = { template: TEMPLATE, name: 'Fake locks', lock_count: '0', pool_count: '1', setup_transaction: utils.encodeBase64url(idBytes), setup_height: String(setupDone.blockNumber - 1) };
+    const args = await new Serializer(TOKEN_LOCK_ABI.koilib_types).serialize(fakeInfo, 'token_lock.lock_info');
+    await raw(attacker, [
+      { upload_contract: { contract_id: FAKE, bytecode: utils.encodeBase64url(preload), abi: '', authorizes_upload_contract: true } },
+      { call_contract: { contract_id: FAKE, entry_point: 1, args: utils.encodeBase64url(args) } },
+    ]);
+    await raw(attacker, [{ upload_contract: { contract_id: FAKE, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } }]);
+    const read = await readTokenLock({ provider, nodeUrl }, FAKE);
+    assert.equal(read.knownTemplate, TEMPLATE, 'it runs the real code');
+    assert.equal(read.sealed, true);
+    assert.equal(read.proven, false);
+    assert.match(read.reason, /another address|not found|Do not use it/);
+    // The page code refuses to send anything to it.
+    const built = await buildAction('stake', { amount: '1' }, { locker: FAKE, wallet: ALICE, token: tknInfo, pool: { id: 1n, stakeToken: TKN, rewardToken: TKN } });
+    await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, locker: FAKE, built, network: 'test' }), /Nothing was sent/);
+    // And a second attacker, who tries to initialize on top of the fake records, is refused by the contract.
+    const attacker2 = await chain.newAccount({ koin: '500', token: '0' });
+    attacker2.provider = provider;
+    const FAKE2 = attacker2.getAddress();
+    await raw(attacker2, [
+      { upload_contract: { contract_id: FAKE2, bytecode: utils.encodeBase64url(preload), abi: '', authorizes_upload_contract: true } },
+      { call_contract: { contract_id: FAKE2, entry_point: 1, args: utils.encodeBase64url(await new Serializer(TOKEN_LOCK_ABI.koilib_types).serialize({ name: '' }, 'token_lock.lock_info')) } },
+    ]);
+    const init = (await new Contract({ id: FAKE2, abi: TOKEN_LOCK_ABI, provider }).functions.initialize({ name: 'Mine' }, { onlyOperation: true })).operation;
+    await assert.rejects(raw(attacker2, [
+      { upload_contract: { contract_id: FAKE2, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
+      init,
+    ]), /already holds data from other code/);
+  });
+
+  await t.test('the page in a real browser: read, set up, lock, claim and stake, signed by a stand-in Kondor', async () => {
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const pageKey = await chain.newAccount({ koin: '500', token: '0' });
+    const PAGE_LOCKER = pageKey.getAddress();
+    pageKey.provider = provider;
+    const keys = { [PAGE_LOCKER]: pageKey, [ALICE]: alice };
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // A stand-in for the Kondor extension: signs in Node.js with the test keys (memory only).
+    await page.exposeFunction('__testSign', async (address, txJson) => {
+      const signer = keys[address];
+      if (!signer) throw new Error(`no test key for ${address}`);
+      return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+    });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => [{ name: 'Main', address: '${ALICE}' }, { name: 'New', address: '${PAGE_LOCKER}' }],
+        getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }),
+      };`,
+    }));
+    const statusIs = (id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
+
+    // Read the token lock the test set up.
+    await page.goto(`${base}token-lock/?network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
+    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    await statusIs('lock-status', /Test locks/, 30_000);
+    await page.waitForSelector('#locks-list li', { timeout: 30_000 });
+    assert.match(await page.textContent('#locks-list'), /Team tokens/);
+    await page.fill('#find-token', TKN);
+    await page.click('#find-token-go');
+    await statusIs('find-token-result', /2 lock/, 30_000);
+    await page.waitForSelector('#pools-list li', { timeout: 30_000 });
+    assert.match(await page.textContent('#pools-list'), /TKN staking/);
+
+    // Set up a new token lock from the page.
+    await page.click('#connect');
+    await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
+    await page.selectOption('#wallet', ALICE);
+    await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
+    await page.selectOption('#setup-account', PAGE_LOCKER);
+    await page.fill('#setup-name', 'Page locks');
+    await page.click('#setup');
+    await statusIs('setup-status', /Done: your token lock is at/);
+    await statusIs('lock-status', /Page locks/);
+    assert.equal(await page.inputValue('#locker'), PAGE_LOCKER);
+
+    // Lock tokens: review first, then send.
+    await page.fill('#lk-token', TKN);
+    await page.fill('#lk-amount', '7');
+    const end = new Date(Date.now() + 15_000);
+    const local = new Date(end.getTime() - end.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    // datetime-local takes seconds when set directly (typing it only offers minutes).
+    await page.$eval('#lk-end', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, local);
+    assert.equal(await page.inputValue('#lk-end'), local);
+    await page.fill('#lk-title', 'Page lock');
+    await page.click('#lk-review');
+    await statusIs('status', /Read what will happen/, 30_000);
+    assert.match(await page.textContent('#review'), /Send 7 TKN from your wallet/);
+    await page.click('#send');
+    await statusIs('status', /Done/);
+    const [made] = await listLocks(provider, PAGE_LOCKER);
+    assert.equal(made.amount, 7n * E8);
+    assert.equal(made.beneficiary, ALICE);
+    assert.equal(made.title, 'Page lock');
+
+    // After the unlock date: Claim from the list.
+    await sleep(Number(made.endMs) - Date.now() + 2_000);
+    await chain.advanceBlocks(1);
+    await page.click('#find-all');
+    await page.locator('#locks-list button', { hasText: 'Claim' }).first().click();
+    await statusIs('status', /Read what will happen/, 30_000);
+    const before = await balance(ALICE);
+    await page.click('#send');
+    await statusIs('status', /Done/);
+    assert.equal((await balance(ALICE)) - before, 7n * E8);
+
+    // A staking pool from the page, then stake in it.
+    await page.locator('summary', { hasText: 'Start a staking pool' }).click();
+    await page.fill('#pl-stake', TKN);
+    await page.fill('#pl-reward', TKN);
+    await page.fill('#pl-title', 'Page pool');
+    await page.click('#pl-review');
+    await statusIs('status', /Read what will happen/, 30_000);
+    await page.click('#send');
+    await statusIs('status', /Done/);
+    await page.waitForSelector('#pools-list li:has-text("Page pool")', { timeout: 30_000 });
+    await page.locator('#pools-list li', { hasText: 'Page pool' }).locator('button', { hasText: 'Stake' }).click();
+    await page.fill('#act-amount', '3');
+    await page.click('#act-review');
+    await statusIs('status', /Read what will happen/, 30_000);
+    await page.click('#send');
+    await statusIs('status', /Done/);
+    assert.equal((await readStake(provider, PAGE_LOCKER, 1n, ALICE)).staked, 3n * E8);
+    // A mistake is caught before Kondor opens.
+    await page.locator('#pools-list li', { hasText: 'Page pool' }).locator('button', { hasText: 'Take stake back' }).click();
+    await page.fill('#act-amount', '4');
+    await page.click('#act-review');
+    await statusIs('status', /more than your wallet has staked/, 30_000);
+    assert.deepEqual(errors, []);
+  });
+});

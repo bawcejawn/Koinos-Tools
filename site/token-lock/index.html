@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Token lock · Koinos Tools</title>
+  <meta name="description" content="Lock Koinos tokens until a date, release them bit by bit (vesting), lock pool shares so liquidity can not be pulled, and run staking pools with rewards. Open, checked code with no owner.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Token lock</h1>
+    <p>Lock tokens, vest them over time, lock pool shares, and run staking pools with rewards.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>One open, checked contract that holds tokens under rules nobody can change. You can lock tokens until a date,
+      release them bit by bit over months (vesting, for a team or investors), lock your pool shares so everyone can see
+      the liquidity can not be pulled, or start a staking pool that pays rewards to everyone who stakes.</p>
+
+    <h2>Why it matters</h2>
+    <p>Buyers trust a token more when the team's tokens and the pool's liquidity are locked where nobody can touch them.
+      This contract has no owner and its code is locked forever: not even the person who set it up can cancel a lock,
+      take tokens out early, or take back staking rewards. Anyone can check a token's locks on this page.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet. Pick the network below and press <strong>Connect Kondor</strong>.</li>
+      <li>Open a token lock: paste its address and press <strong>Open</strong> (or set up your own at the bottom of the page).</li>
+      <li>To lock tokens: fill in <strong>Lock tokens</strong>, press <strong>Review</strong>, read what will happen,
+        then press <strong>Send</strong>. Kondor opens twice: a free test run, then the real one.</li>
+      <li>To check a token: paste it under <strong>Find locks</strong>. To claim what has unlocked, press
+        <strong>Claim</strong> next to the lock.</li>
+      <li>To stake: pick a pool under <strong>Staking pools</strong>, press <strong>Stake</strong>, type the amount,
+        Review, Send. Collect rewards or take your stake back at any time.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
+      wallet. Never send tokens to the token lock by hand: always use this page, which sends them and records them in
+      one transaction. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+
+    <h3>1. Network, wallet and token lock</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="wallet">Your wallet</label>
+      <select id="wallet"><option value="">Connect Kondor first</option></select>
+      <label for="locker">Token lock address</label>
+      <div class="row">
+        <input id="locker" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="open" class="secondary">Open</button>
+      </div>
+    </div>
+    <p id="lock-status" class="result" role="status" aria-live="polite"></p>
+
+    <h3>2. Lock tokens</h3>
+    <div class="form">
+      <label for="lk-token">Token (or pool share, for a liquidity lock)</label>
+      <input id="lk-token" type="text" placeholder="1... token address" autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="lk-amount">Amount</label>
+      <input id="lk-amount" type="text" inputmode="decimal" placeholder="1000" autocomplete="off" maxlength="30">
+      <label for="lk-mode">How it unlocks</label>
+      <select id="lk-mode">
+        <option value="once">All at once, on one date</option>
+        <option value="vesting">Bit by bit, from a start date to an end date (vesting)</option>
+      </select>
+      <div id="lk-vesting-row" hidden>
+        <label for="lk-start">Start date (empty = now)</label>
+        <input id="lk-start" type="datetime-local">
+        <label for="lk-cliff">Nothing unlocks before (cliff, optional)</label>
+        <input id="lk-cliff" type="datetime-local">
+      </div>
+      <label for="lk-end" id="lk-end-label">Unlock date</label>
+      <input id="lk-end" type="datetime-local">
+      <label for="lk-beneficiary">Wallet that receives the tokens (empty = your wallet)</label>
+      <input id="lk-beneficiary" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="lk-title">Title (optional, shown to everyone)</label>
+      <input id="lk-title" type="text" placeholder="Team tokens" autocomplete="off" maxlength="64">
+      <p class="hint">A lock can never be cancelled or shortened. Only the receiving wallet can hand it over, or keep an
+        all-at-once lock locked for longer.</p>
+      <div class="row">
+        <button type="button" id="lk-review" class="secondary">Review</button>
+      </div>
+    </div>
+
+    <h3>3. Find locks</h3>
+    <div class="form">
+      <label for="find-token">Locks of a token or pool share</label>
+      <div class="row">
+        <input id="find-token" type="text" placeholder="1... token address" autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="find-token-go" class="secondary">Find</button>
+      </div>
+      <div class="row">
+        <button type="button" id="find-mine" class="secondary">Locks that pay my wallet</button>
+        <button type="button" id="find-all" class="secondary">All locks</button>
+      </div>
+    </div>
+    <p id="find-token-result" class="result" role="status" aria-live="polite"></p>
+    <ul id="locks-list" class="findings"></ul>
+
+    <h3>4. Staking pools</h3>
+    <ul id="pools-list" class="findings"></ul>
+    <details>
+      <summary>Start a staking pool</summary>
+      <div class="form">
+        <label for="pl-stake">Token people stake</label>
+        <input id="pl-stake" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="pl-reward">Token paid as rewards</label>
+        <input id="pl-reward" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="pl-title">Title</label>
+        <input id="pl-title" type="text" placeholder="Stake MYTKN, earn MYTKN" autocomplete="off" maxlength="64">
+        <p class="hint">Your wallet becomes the pool's admin: only you can add rewards, and you can never take rewards or
+          anyone's stake back. Rewards you add are paid out evenly over the days you pick, to everyone staking, by how
+          much each stakes. While nobody stakes, the payout waits.</p>
+        <div class="row">
+          <button type="button" id="pl-review" class="secondary">Review</button>
+        </div>
+      </div>
+    </details>
+
+    <h3>5. Review and send</h3>
+    <div id="act-fields" class="form" hidden>
+      <p id="act-title" class="hint"></p>
+      <div id="act-amount-row" hidden>
+        <label for="act-amount" id="act-amount-label">Amount</label>
+        <input id="act-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+      </div>
+      <div id="act-days-row" hidden>
+        <label for="act-days">Pay the rewards over how many days</label>
+        <input id="act-days" type="text" inputmode="decimal" value="30" autocomplete="off" maxlength="10">
+      </div>
+      <div id="act-address-row" hidden>
+        <label for="act-address" id="act-address-label">Address</label>
+        <input id="act-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <div id="act-date-row" hidden>
+        <label for="act-date">New unlock date</label>
+        <input id="act-date" type="datetime-local">
+      </div>
+      <div class="row">
+        <button type="button" id="act-review" class="secondary">Review</button>
+      </div>
+    </div>
+    <div id="review"></div>
+    <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I understand this can never be undone</label>
+    <div class="row">
+      <button type="button" id="send" disabled>Send</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <details>
+      <summary>Set up a new token lock</summary>
+      <p>Most people should use a token lock that is already set up (paste its address above). To set up your own:</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>. Its address becomes the token lock's address.</li>
+        <li>Send it some KOIN for Mana. Setting up uses about as much Mana as launching a token; the free test run in
+          Kondor shows the exact amount before anything is sent. After the set up this account can do nothing else,
+          and KOIN left in it stays there forever, so send only a little more than the test run asks for.</li>
+        <li>Press Connect Kondor above and share the new account. Pick it below, type a name, then Set up.</li>
+      </ol>
+      <div class="form">
+        <label for="setup-account">New account</label>
+        <select id="setup-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-name">Name</label>
+        <input id="setup-name" type="text" placeholder="My project's locks" autocomplete="off" maxlength="32">
+        <div class="row">
+          <button type="button" id="setup" disabled>Set up</button>
+        </div>
+      </div>
+      <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The template is AssemblyScript (<code>koinos-tools-token-lock/1</code>), MIT licensed. Code fingerprint (SHA-256)
+        of the build this page uploads: <code id="fingerprint" class="addr"></code>. CI rebuilds it and checks the
+        fingerprint on every change.</p>
+      <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and
+        <code>authorizes_upload_contract</code> on. After <code>initialize</code>, <code>authorize</code> refuses
+        everything except the contract's own calls, so the address's key can never upload code or move tokens.</p>
+      <p>Deposits: transfer the tokens to the token lock and call <code>create_lock</code>, <code>stake</code> or
+        <code>fund_pool</code> in the same transaction. The contract counts what it owes per token (<code>held</code>)
+        and accepts only what arrived on top, so it works with tokens without allowances, like KOIN.</p>
+      <p>Vesting is linear from <code>start_ms</code> to <code>end_ms</code>, with nothing before <code>cliff_ms</code>.
+        Staking rewards use a reward-per-staked-unit counter (10<sup>18</sup> scale); <code>get_stake</code> shows what a
+        wallet has earned now.</p>
+      <p>Tokens that tax transfers: a payout counts only when the token lock's balance falls by exactly the amount.
+        If a launch-template token's owner marks the receiving wallet (a contract wallet) as a pool, its payouts
+        would cost a tax on top and are refused; the lock's wallet can then hand the lock to a plain wallet.
+        If the token lock itself is marked as a pool, payouts arrive with the buy tax taken off (the page warns).
+        Setting up a copy and checking one need a node with <code>block_store</code> (public Koinos nodes have it).</p>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:token-lock-contract</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-lock">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

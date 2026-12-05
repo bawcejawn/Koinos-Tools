@@ -19,6 +19,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   portfolio and an address book on Koinos, and what we learned from real mainnet history (items 28 to 30).
 - [Token launch templates](research/token-launch.md): what exists for launching a Koinos token, how
   the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
+- [Token lock](research/token-lock.md): what exists for locks, vesting and staking rewards, and how
+  the token lock keeps them safe with no owner (item 37).
 - [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
   community already has for the burn reward calculator (item 35) and the contract diff (item 36).
 - [Contract templates](research/contract-templates.md): what exists for escrow, DAO voting, a fair sale

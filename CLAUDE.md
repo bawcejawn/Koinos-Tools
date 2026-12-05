@@ -147,6 +147,8 @@ npm run build:fair-sale-contract # build the fair sale contract (used by test:fa
 npm run test:fair-sale # fair sale end to end: fund, buy, sell back, finish on a local chain, plus its page (needs Docker)
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
+npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
+npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

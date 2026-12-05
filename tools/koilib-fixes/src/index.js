@@ -22,3 +22,4 @@ export {
   DEFAULT_EXTRA_RC,
 } from './mana.js';
 export { explainError, MESSAGES } from './explain.js';
+export { blockReceipt, assertNotRevertedInBlock } from './receipt.js';

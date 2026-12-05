@@ -277,9 +277,9 @@
       "name": "Token lock: vesting, staking rewards and liquidity lock",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Lock tokens until a date or release them bit by bit (vesting), pay holders staking rewards, or lock pool shares so liquidity cannot be pulled. A checked template, tried on the local test chain first.",
-      "page": null
+      "page": "token-lock"
     },
     {
       "id": "multisig",
