@@ -411,6 +411,32 @@ export function unverifiedTokens(tokens, network, verified) {
 const sameDeal = (a, b) => ['maker', 'taker', 'giveToken', 'giveAmount', 'getToken', 'getAmount'].every((k) => String(a[k]) === String(b[k]));
 
 /**
+ * The checks made before the wallet opens, as one pure function (tested on its own).
+ * action: 'create' | 'take' | 'cancel'; me: the signer; network: 'mainnet' | 'test'.
+ * For create: args (rebuilt now) and expect (the reviewed args, or null). For take and cancel: deal (read
+ * now) and expect (the deal as it was shown, or null). Throws a plain sentence ending "Nothing was sent."
+ */
+export function checkBeforeSigning({ action, me, network, verified = [], allowUnverified = false, args = null, deal = null, expect = null }) {
+  const isMaker = action === 'create' || deal?.maker === me;
+  if (action === 'create') {
+    if (expect) {
+      for (const k of ['maker', 'taker', 'give_token', 'give_amount', 'get_token', 'get_amount', 'note']) {
+        if (String(expect[k] ?? '') !== String(args[k])) throw new Error(`What would be sent differs from what you reviewed (${k}). Press Review again. Nothing was sent.`);
+      }
+      const drift = BigInt(expect.deadline ?? 0) - BigInt(args.deadline);
+      if (drift > 600_000n || drift < -600_000n) throw new Error('The deadline moved since you reviewed it. Press Review again. Nothing was sent.');
+    }
+  } else if (expect && !sameDeal(deal, expect)) {
+    throw new Error('This deal is not the one you were shown. Read it again. Nothing was sent.');
+  }
+  const tokens = action === 'create' ? [args.give_token, args.get_token] : [deal.giveToken, deal.getToken];
+  const risky = unverifiedTokens(tokens, network, verified);
+  if (!risky.length) return;
+  if (!isMaker && action === 'cancel') throw new Error(`This deal uses a token that is not on the verified token list (${risky.join(', ')}). Only its maker should cancel it. Nothing was sent.`);
+  if (!allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+}
+
+/**
  * Checks and sends one escrow action. signer: the person's wallet (it signs and pays).
  * action: 'create' { form } | 'take' { id } | 'cancel' { id }.
  * expect: for create, the arguments the person reviewed; for take and cancel, the deal as it was shown.
@@ -430,12 +456,6 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   const now = await chainNow(provider);
   let operations;
   let created = null;
-  const riskCheck = (tokens, isMaker) => {
-    const risky = unverifiedTokens(tokens, network, verified);
-    if (!risky.length) return;
-    if (!isMaker && action === 'cancel') throw new Error(`This deal uses a token that is not on the verified token list (${risky.join(', ')}). Only its maker should cancel it. Nothing was sent.`);
-    if (!allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
-  };
   if (action === 'create') {
     const tokens = [String(form.giveToken ?? '').trim(), String(form.getToken ?? '').trim()];
     const metas = {};
@@ -444,21 +464,14 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     }
     const { args, problems } = readCreateForm({ ...form, maker: me }, metas, now);
     if (problems.length) throw new Error(problems.join(' '));
-    if (expect) {
-      for (const k of ['maker', 'taker', 'give_token', 'give_amount', 'get_token', 'get_amount', 'note']) {
-        if (String(expect[k] ?? '') !== String(args[k])) throw new Error(`What would be sent differs from what you reviewed (${k}). Press Review again. Nothing was sent.`);
-      }
-      if (Math.abs(Number(BigInt(expect.deadline ?? 0) - BigInt(args.deadline))) > 10 * 60_000) throw new Error('The deadline moved since you reviewed it. Press Review again. Nothing was sent.');
-    }
-    riskCheck(tokens, true);
+    checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect });
     created = args;
     operations = await buildCreateOperations(escrow, args, metas[args.give_token]);
   } else {
     const deal = await readDeal({ provider, address: escrow, id });
     if (deal.id === 0n || deal.state === 'unknown') throw new Error('No deal with that number. Nothing was sent.');
-    if (expect && !sameDeal(deal, expect)) throw new Error('This deal is not the one you were shown. Read it again. Nothing was sent.');
+    checkBeforeSigning({ action, me, network, verified, allowUnverified, deal, expect });
     const words = describeDeal(deal, {}, now, me);
-    riskCheck([deal.giveToken, deal.getToken], deal.maker === me);
     if (action === 'take') {
       if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
       const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);

@@ -43,7 +43,7 @@ function fromWallet(error) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['connect', 'create', 'read-deal', 'my-deals', 'recent-deals', 'deploy', 'check-escrow', 'network']) $(id).disabled = busy;
+  for (const id of ['connect', 'create', 'read-deal', 'my-deals', 'recent-deals', 'deploy', 'check-escrow', 'network', 'escrow', 'custom-url', 'wallet']) $(id).disabled = busy;
   for (const b of document.querySelectorAll('#deals button')) b.disabled = busy;
 }
 
@@ -134,10 +134,12 @@ async function loadTokenList() {
   }
 }
 
-async function tokenMeta(address) {
-  const net = pickNetwork();
+async function tokenMeta(address, net = pickNetwork()) {
   const key = `${net.rpc}|${address}`;
-  if (!state.metas[key]) state.metas[key] = await readTokenMeta(net.rpc, provider(net), address);
+  if (!state.metas[key]) {
+    const m = await readTokenMeta(net.rpc, provider(net), address);
+    state.metas[key] = { ...m, symbol: plain(m.symbol, 12), name: plain(m.name) };
+  }
   return state.metas[key];
 }
 
@@ -276,7 +278,7 @@ $('create').addEventListener('click', async () => {
     const maker = wallet();
     const form = createForm();
     const metas = {};
-    for (const t of [form.giveToken, form.getToken]) if (ADDRESS.test(t)) metas[t] = await tokenMeta(t).catch(() => undefined);
+    for (const t of [form.giveToken, form.getToken]) if (ADDRESS.test(t)) metas[t] = await tokenMeta(t, net).catch(() => undefined);
     const head = await provider(net).getHeadInfo();
     const { args, problems } = readCreateForm({ ...form, maker }, metas, Number(head?.head_block_time ?? Date.now()));
     const risky = unverifiedTokens([form.giveToken, form.getToken], net.network, verifiedList());
@@ -305,7 +307,7 @@ $('create').addEventListener('click', async () => {
       $('share-link').textContent = shareLink(net, escrow, r.deal.id);
       $('share-box').hidden = false;
       $('deal-id').value = String(r.deal.id);
-      await showDeals([r.deal]);
+      await showDeals([r.deal], net, escrow);
     } else {
       say('create-status', `Sent (block ${r.blockNumber}). Press My deals to see it.`, 'ok');
     }
@@ -321,8 +323,7 @@ $('create').addEventListener('click', async () => {
 
 async function dealCard(deal, now, viewer, ctx) {
   const metas = {};
-  for (const t of [deal.giveToken, deal.getToken]) metas[t] = await tokenMeta(t).catch(() => undefined);
-  for (const m of Object.values(metas)) if (m) Object.assign(m, { symbol: plain(m.symbol, 12), name: plain(m.name) });
+  for (const t of [deal.giveToken, deal.getToken]) metas[t] = await tokenMeta(t, ctx.net).catch(() => undefined);
   const w = describeDeal(deal, metas, now, viewer);
   const risky = unverifiedTokens([deal.giveToken, deal.getToken], ctx.net.network, verifiedList());
   const isMaker = viewer && viewer === deal.maker;
@@ -380,7 +381,7 @@ function actionButton(label, action, deal, words, ctx, riskCard) {
         onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
       });
       say('deal-status', action === 'take' ? `Done: you took deal ${deal.id} (block ${r.blockNumber}). Both sides have their tokens.` : `Done: deal ${deal.id} is cancelled and the tokens went back to the maker (block ${r.blockNumber}).`, 'ok');
-      if (r.deal) await showDeals([r.deal]);
+      if (r.deal) await showDeals([r.deal], net, escrow);
     } catch (e) {
       say('deal-status', describeError(e, step), 'bad');
       b.textContent = label;

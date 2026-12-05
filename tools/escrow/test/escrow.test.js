@@ -140,3 +140,48 @@ test('unverified tokens: flagged on mainnet only', async () => {
   assert.deepEqual(unverifiedTokens([KOIN, TKN], 'test', []), [], 'nothing is real on a test chain');
   assert.match(UNVERIFIED_RISK, /take everything in your wallet/);
 });
+
+test('before the wallet opens: send exactly what was reviewed and shown, and guard unverified tokens', async () => {
+  const { checkBeforeSigning } = await import('../src/escrow.js');
+  const args = readCreateForm({ maker: A, taker: B, giveToken: TKN, giveAmount: '2', getToken: KOIN, getAmount: '1', days: '1', note: 'n' }, metas, NOW).args;
+  const ok = (p) => assert.doesNotThrow(() => checkBeforeSigning(p));
+  const no = (p, re) => assert.throws(() => checkBeforeSigning(p), re);
+  // create: the reviewed arguments must match, the deadline may drift by at most 10 minutes
+  ok({ action: 'create', me: A, network: 'test', args, expect: args });
+  ok({ action: 'create', me: A, network: 'test', args, expect: { ...args, deadline: String(BigInt(args.deadline) + 599_000n) } });
+  no({ action: 'create', me: A, network: 'test', args, expect: { ...args, deadline: String(BigInt(args.deadline) - 601_000n) } }, /deadline moved/);
+  for (const k of ['maker', 'taker', 'give_token', 'give_amount', 'get_token', 'get_amount', 'note']) {
+    no({ action: 'create', me: A, network: 'test', args, expect: { ...args, [k]: `${args[k]}x` } }, new RegExp(`differs from what you reviewed \\(${k}\\)`));
+  }
+  // take and cancel: the deal on chain must be the one shown
+  const deal = normalizeDeal({ id: '1', maker: A, taker: '', give_token: TKN, give_amount: '5', get_token: KOIN, get_amount: '7', deadline: String(NOW), state: 1 });
+  ok({ action: 'take', me: B, network: 'test', deal, expect: deal });
+  for (const k of ['maker', 'taker', 'giveToken', 'giveAmount', 'getToken', 'getAmount']) {
+    no({ action: 'take', me: B, network: 'test', deal, expect: { ...deal, [k]: k.endsWith('Amount') ? deal[k] + 1n : C } }, /not the one you were shown/);
+  }
+  // mainnet: unverified tokens need the ticked risk box; a third party can never cancel such a deal
+  const verified = [KOIN];
+  no({ action: 'create', me: A, network: 'mainnet', args, verified }, /take everything in your wallet.*Not verified: 1a4Main/);
+  ok({ action: 'create', me: A, network: 'mainnet', args, verified, allowUnverified: true });
+  no({ action: 'take', me: B, network: 'mainnet', deal, verified }, /take everything in your wallet/);
+  ok({ action: 'take', me: B, network: 'mainnet', deal, verified, allowUnverified: true });
+  no({ action: 'cancel', me: C, network: 'mainnet', deal, verified, allowUnverified: true }, /Only its maker should cancel it/);
+  no({ action: 'cancel', me: A, network: 'mainnet', deal, verified }, /take everything in your wallet/);
+  ok({ action: 'cancel', me: A, network: 'mainnet', deal, verified, allowUnverified: true });
+  ok({ action: 'cancel', me: C, network: 'mainnet', deal, verified: [KOIN, TKN] });
+  ok({ action: 'take', me: B, network: 'mainnet', deal, verified: new Set([KOIN, TKN]) });
+  no({ action: 'take', me: B, network: 'mainnet', deal }, /Not verified/, 'no list given: every token counts as unverified');
+  ok({ action: 'cancel', me: C, network: 'test', deal }, 'nothing is real on a test chain');
+});
+
+test('sendEscrowAction runs those checks before it builds or signs anything', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export async function sendEscrowAction'), src.indexOf('export async function deployEscrow'));
+  const sign = body.indexOf('await signAndSend(');
+  const create = body.indexOf("checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect })");
+  const other = body.indexOf("checkBeforeSigning({ action, me, network, verified, allowUnverified, deal, expect })");
+  assert.ok(create > 0 && other > 0 && sign > other && sign > create);
+  assert.ok(create < body.indexOf('buildCreateOperations') && other < body.indexOf('buildTakeOperations'));
+  assert.match(body, /verified = \[\]/, 'fail closed: no list means nothing is verified');
+});
