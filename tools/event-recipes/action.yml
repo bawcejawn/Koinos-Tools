@@ -1,0 +1,77 @@
+# Koinos event alert: a free GitHub Action that reads public Koinos chain data and tells you when
+# something happens (an address gets tokens, a contract's code changes, a producer goes quiet, a
+# balance or Mana gets low). Read only: it never signs or sends a transaction and needs no keys.
+# Make a ready-to-paste workflow at https://bawcejawn.github.io/Koinos-Tools/event-recipes/
+name: Koinos event alert
+description: Read-only alerts for Koinos addresses and contracts, as GitHub issues (GitHub emails you).
+author: Koinos Tools
+branding:
+  icon: bell
+  color: blue
+inputs:
+  recipe:
+    description: activity, transfers, code-changed, producer-quiet, balance-below or mana-below
+    required: true
+  address:
+    description: The Koinos address to watch
+    required: true
+  name:
+    description: A short name for this alert (shown in the issue title)
+    required: false
+    default: ''
+  hours:
+    description: How many hours back to look (activity, transfers, producer-quiet)
+    required: false
+    default: ''
+  token:
+    description: A token contract address (transfers, balance-below; KOIN by default for balance-below)
+    required: false
+    default: ''
+  direction:
+    description: 'transfers: in, out or any'
+    required: false
+    default: any
+  min-amount:
+    description: 'transfers: the smallest amount to report (needs token)'
+    required: false
+    default: '0'
+  below:
+    description: 'balance-below and mana-below: alert when lower than this amount'
+    required: false
+    default: ''
+  code-sha256:
+    description: 'code-changed: the fingerprint of the code you know'
+    required: false
+    default: ''
+  node:
+    description: The Koinos node to read from (https)
+    required: false
+    default: https://api.koinos.io
+  alert:
+    description: issue (open or update an issue), fail (fail the run), or print (only print)
+    required: false
+    default: issue
+  github-token:
+    description: Leave as is. The short-lived token GitHub gives this run, used only to write the alert issue.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Check the chain
+      shell: bash
+      # Inputs go in as environment variables, never pasted into the script, so no input can run commands.
+      env:
+        KA_RECIPE: ${{ inputs.recipe }}
+        KA_ADDRESS: ${{ inputs.address }}
+        KA_NAME: ${{ inputs.name }}
+        KA_HOURS: ${{ inputs.hours }}
+        KA_TOKEN: ${{ inputs.token }}
+        KA_DIRECTION: ${{ inputs.direction }}
+        KA_MIN_AMOUNT: ${{ inputs.min-amount }}
+        KA_BELOW: ${{ inputs.below }}
+        KA_CODE_SHA256: ${{ inputs.code-sha256 }}
+        KA_NODE: ${{ inputs.node }}
+        KA_ALERT: ${{ inputs.alert }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/src/run.js"
