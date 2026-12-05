@@ -71,6 +71,8 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'kt-check'
           & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -CheckOnly -InstallDir $dir
           if (Test-Path $dir) { throw 'CheckOnly created the folder' }
+          # A failed docker check inside must not leak out as a failed exit code.
+          if ($LASTEXITCODE -ne 0) { throw "exit code leaked: $LASTEXITCODE" }
       # Note: this downloads and tests the code on main (what a user gets today), with this pull
       # request's install.ps1. It checks the download path works; the PR's own code is tested above.
       - name: Full setup from the real GitHub download (no prerequisites, no start)

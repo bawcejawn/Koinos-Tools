@@ -51,6 +51,7 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   assert.match(text, /\$Npm = 'npm\.cmd'/, 'calls npm.cmd so the default execution policy cannot block it');
   assert.match(text, /& node \$cli start/, 'starts the chain with node.exe so Ctrl+C stops it cleanly');
   assert.match(text, /--source winget/);
+  assert.match(text, /\$global:LASTEXITCODE = 0/, 'a failed check (e.g. Docker not running) must not leak its exit code');
   assert.match(text, /Rename-Item -LiteralPath \$InstallDir/, 'renames before deleting, so a locked file loses nothing');
   assert.match(text, /--ignore-scripts/);
 });

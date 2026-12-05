@@ -76,7 +76,11 @@ function Quiet([string]$Exe, [string[]]$Arguments) {
   $ErrorActionPreference = 'Continue'
   try {
     $out = (& $Exe @Arguments 2>$null | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $code = $LASTEXITCODE
+    # Do not leave a failed check's exit code behind: callers (and CI) would read it as the
+    # whole setup failing.
+    $global:LASTEXITCODE = 0
+    if ($code -ne 0) { return $null }
     return $out
   } catch {
     return $null
