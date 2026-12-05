@@ -342,3 +342,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:abi-registry
+
+  governance:
+    # The governance tracker on a real local chain in Docker, with the official governance contract
+    # (built with its 10-block test weeks): proposals submitted, voted on by the kit's producer and
+    # followed to the end; then its web page in a real browser, with the mainnet nodes answered by
+    # the local chain. Linux only. Only the local chain is written to.
+    name: Governance tracker end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:governance

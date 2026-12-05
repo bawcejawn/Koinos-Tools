@@ -1,0 +1,14 @@
+{
+  "name": "koinos-tools-governance-test-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The official Koinos governance contract, built with its short test periods (10 blocks per week), for local chain tests only.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release --use BUILD_FOR_TESTING=1"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}

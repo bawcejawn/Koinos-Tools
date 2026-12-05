@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Governance tracker · Koinos Tools</title>
+  <meta name="description" content="Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when it ends, in plain words.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Governance tracker</h1>
+    <p>What is being voted on in Koinos right now?</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A free page that shows every Koinos governance proposal that is open right now: what it would change, which
+      stage it is in, how many votes it has and when voting ends. It reads the Governance contract straight from the
+      public nodes.</p>
+
+    <h2>Why it matters</h2>
+    <p>Proposals change the chain itself, like the code of KOIN or of the system contracts. Block producers vote on
+      them with the blocks they make, and a proposal that passes is applied automatically. This page lets anyone see
+      what is coming before it happens.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Open this page. It reads the proposals by itself. Press <strong>Check again</strong> to read them again.</li>
+      <li>Each proposal shows its stage: <strong>In review</strong> (one week), <strong>Voting now</strong> (two weeks)
+        or <strong>Passed, waiting to be applied</strong> (one more week).</li>
+      <li>Read <strong>What it would do</strong> and the vote bar. The line under the bar says if it can still pass.</li>
+      <li>To get an email for each new proposal: open the
+        <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools page on GitHub</a> and sign in (free). Click
+        <strong>Watch</strong>, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click <strong>Apply</strong>.
+        A check opens one <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal">issue per proposal</a>
+        and updates it at each stage.</li>
+    </ol>
+
+    <h3>Right now</h3>
+    <p><button type="button" id="refresh">Check again</button></p>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="summary"></div>
+    <div id="proposals"></div>
+
+    <h3>Past proposals</h3>
+    <p>The Governance contract forgets a proposal once it is finished. Every proposal seen since this tracker started
+      keeps its <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal+is%3Aclosed">closed
+      issue on GitHub</a>, with how it ended.</p>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The Governance contract is <span class="addr">19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX</span>. This page calls its
+        read-only <code>get_proposals</code> (entry point <code>0xd44caa11</code>) through
+        <code>chain.read_contract</code>, and reads the newest 1,000 block headers to see who votes. Nodes come from the
+        <a href="../health-board/nodes.json">checked public node list</a>; if one fails, the next is used.</p>
+      <p>How voting works (the official contract, <a href="https://github.com/koinos/koinos-contracts-as/tree/master/contracts/governance">koinos-contracts-as</a>):
+        a proposal is a list of operations, submitted with a fee of 0.0001% of all KOIN, which is burned. Voting starts
+        201,600 blocks (about one week) later and lasts 403,200 blocks. Each block whose header lists the proposal in
+        <code>approved_proposals</code> is one yes vote. It passes with yes votes in 60% of the voting blocks (75% if it
+        changes governance itself), and is applied 201,600 blocks after voting ends. Dates on this page are estimates
+        from the recent block rate.</p>
+      <p>The same report on your own computer (Node.js 22 or newer, in the Koinos Tools folder):</p>
+      <div class="code"><button type="button" class="copy" data-copy="run">Copy</button><pre id="run">npm run governance</pre></div>
+      <p>Use the reader in your own code (no dependencies, browser or Node.js):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { readGovernance, explain } from './tools/governance/src/governance.js';
+
+const { head, proposals, votes } = await readGovernance('https://api.koinos.io');
+for (const p of proposals) console.log(explain(p, { head, votes }));</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/governance">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>
