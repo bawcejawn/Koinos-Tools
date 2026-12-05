@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Escrow for OTC and P2P deals · Koinos Tools</title>
+  <meta name="description" content="Swap Koinos tokens with someone you don't have to trust: both sides get their tokens in the same step, or the maker gets theirs back. Signed in your own Kondor wallet.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Escrow for OTC and P2P deals</h1>
+    <p>Swap tokens with someone you don't have to trust.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A shared escrow contract on Koinos and a page to use it. You put your tokens in and say what you want for them.
+      The other person pays, and in that same step you get their tokens and they get yours. Until someone takes the
+      deal you can cancel it and get your tokens back.</p>
+
+    <h2>Why it matters</h2>
+    <p>In an OTC or person-to-person trade, someone usually has to send first and hope the other side pays. Here
+      nobody sends first: the swap happens all at once or not at all. The escrow has no owner and no fee, and its code
+      can never change. If a deal runs out of time, anyone can send the tokens back to the maker, so they can't get
+      stuck.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet and press <strong>Connect Kondor</strong> below.</li>
+      <li><strong>To make a deal:</strong> fill in what you give, what you want, and who can take it. Press
+        <strong>Review</strong>, read the summary, then press <strong>Send</strong>. Kondor opens twice: a free test
+        run, then the real one.</li>
+      <li>Copy the deal link the page shows and send it to the other person.</li>
+      <li><strong>To take a deal:</strong> open the link (or type the deal number under <em>Find a deal</em>), read
+        it, and press <strong>Take</strong>.</li>
+      <li>Changed your mind? Open your deal and press <strong>Cancel</strong>. Your tokens come back.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
+      wallet. Always check the token addresses: a fake token can copy a real one's name. Try it first on the
+      <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+
+    <h3>1. Network and wallet</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+      </div>
+      <label for="escrow">Escrow address</label>
+      <div class="row">
+        <input id="escrow" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="check-escrow" class="secondary">Check</button>
+      </div>
+      <p class="hint" id="escrow-note"></p>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="wallet">Your wallet</label>
+      <select id="wallet"><option value="">Connect Kondor first</option></select>
+    </div>
+    <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+
+    <h3>2. Make a deal</h3>
+    <div class="form">
+      <label for="give-token">You give: token address</label>
+      <input id="give-token" type="text" list="known-tokens" placeholder="1... (type a symbol like KOIN to pick)" autocomplete="off" spellcheck="false" maxlength="60">
+      <p class="hint" id="give-token-note"></p>
+      <label for="give-amount">You give: amount</label>
+      <input id="give-amount" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
+      <label for="get-token">You get: token address</label>
+      <input id="get-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+      <p class="hint" id="get-token-note"></p>
+      <label for="get-amount">You get: amount</label>
+      <input id="get-amount" type="text" inputmode="decimal" placeholder="25" autocomplete="off" maxlength="30">
+      <label for="taker">Who can take it (their wallet address)</label>
+      <input id="taker" type="text" placeholder="1... (empty = anyone)" autocomplete="off" spellcheck="false" maxlength="40">
+      <p class="hint">Best: paste the other person's wallet, so nobody else can take it. Empty means the first person
+        who pays gets it.</p>
+      <label for="days">Open for (days)</label>
+      <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="3">
+      <label for="note">Note (optional, everyone can read it)</label>
+      <input id="note" type="text" placeholder="OTC with Sam, order 12" autocomplete="off" maxlength="100">
+      <datalist id="known-tokens"></datalist>
+      <div id="create-review"></div>
+      <div class="row">
+        <button type="button" id="create">Review</button>
+      </div>
+    </div>
+    <p id="create-status" class="result" role="status" aria-live="polite"></p>
+    <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+
+    <h3>3. Find a deal</h3>
+    <div class="form">
+      <label for="deal-id">Deal number</label>
+      <div class="row">
+        <input id="deal-id" type="text" inputmode="numeric" placeholder="12" autocomplete="off" maxlength="20">
+        <button type="button" id="read-deal" class="secondary">Read</button>
+      </div>
+      <div class="row">
+        <button type="button" id="my-deals" class="secondary">My deals</button>
+        <button type="button" id="recent-deals" class="secondary">Newest deals</button>
+      </div>
+    </div>
+    <p id="deal-status" class="result" role="status" aria-live="polite"></p>
+    <div id="deals"></div>
+
+    <details>
+      <summary>Put the escrow on a network (once per network)</summary>
+      <p>One escrow serves everyone on a network. On the local test chain you put it there yourself. On mainnet,
+        Carl does it once and its address is filled in above.</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>: its address becomes the escrow's address.</li>
+        <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the escrow account for good</strong> (nobody can
+          move it, by design), so send only what the page asks for.</li>
+        <li>Press <strong>Connect Kondor</strong> above and share the new account. Pick it below and press
+          <strong>Put it on the network</strong>.</li>
+      </ol>
+      <div class="form">
+        <label for="deploy-account">New account (becomes the escrow)</label>
+        <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
+        <div class="row"><button type="button" id="deploy">Put it on the network</button></div>
+      </div>
+      <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The escrow is an AssemblyScript contract (<code>koinos-tools-escrow/1</code>), MIT licensed. Code fingerprint
+        (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible:
+        CI rebuilds it and checks that fingerprint on every change.</p>
+      <p>Rules in the code: <code>create</code> pulls exactly <code>give_amount</code> from the maker (a token that
+        delivers less is refused); <code>take</code> sends exactly <code>get_amount</code> from the taker straight to
+        the maker and releases the deal's tokens to the taker, in one call; <code>cancel</code> returns the tokens to
+        the maker (the maker any time, anyone after <code>deadline</code>). Deadlines are at most 366 days. Tokens
+        never go to anyone but the deal's own maker or taker. It is uploaded with all three
+        <code>authorizes_*</code> switches on, and <code>authorize</code> allows only the contract's own calls, so the
+        deploy key can't move its tokens, send transactions as it, or upload new code. A reentrancy lock guards every
+        change.</p>
+      <p>Read a deal from your own code (browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
+import { readDeal, describeDeal } from './tools/escrow/src/escrow.js';
+
+const provider = new Provider(['https://api.koinos.io']);
+const deal = await readDeal({ provider, address: '1Escrow...', id: 1n });
+console.log(describeDeal(deal).lines.join('\n'));</pre></div>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:escrow-contract</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/escrow">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

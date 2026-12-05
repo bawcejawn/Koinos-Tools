@@ -133,6 +133,8 @@ npm run test:names    # name lookup and @name creation end to end, plus its page
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
+npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)
+npm run test:escrow   # escrow end to end: deploy, make, take, cancel on a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

@@ -1,0 +1,65 @@
+// The escrow contract's generated files, fingerprint and safety switches.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
+import * as messages from '../contract/messages.js';
+import { ENTRY, ESCROW_ABI } from '../src/abi.js';
+import { DEPLOYMENTS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/escrow.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+
+test('generated files match messages.js (run: node scripts/contract-codegen.js tools/escrow/contract)', () => {
+  for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
+});
+
+test('entry points are the first 4 bytes of sha256(method name)', () => {
+  assert.equal(entryPoint('balance_of'), 0x5c721497);
+  assert.equal(entryPoint('transfer'), 0x27f576ca);
+  for (const [name, ep] of Object.entries(ENTRY)) {
+    assert.equal(ep, Number.parseInt(createHash('sha256').update(name).digest('hex').slice(0, 8), 16));
+    assert.equal(ESCROW_ABI.methods[name].entry_point, ep);
+  }
+  const src = read('assembly/Escrow.ts');
+  assert.match(src, /const BALANCE_OF: u32 = 0x5c721497;/);
+  assert.match(src, /const TRANSFER: u32 = 0x27f576ca;/);
+});
+
+test('the page offers exactly the build CI makes', () => {
+  assert.equal(read('wasm.sha256').trim(), TEMPLATE_SHA256);
+  assert.equal(TEMPLATE_CODE[TEMPLATE_SHA256], TEMPLATE);
+  assert.match(read('assembly/Escrow.ts'), new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
+});
+
+test('read-only methods are marked so wallets and explorers treat them as reads', () => {
+  for (const m of ['get_info', 'get_deal', 'get_deals', 'get_account_deals']) assert.equal(ESCROW_ABI.methods[m].read_only, true, m);
+  for (const m of ['create', 'take', 'cancel']) assert.equal(ESCROW_ABI.methods[m].read_only, false, m);
+});
+
+test('authorize lets only the contract itself act for its address, and never allows new code', () => {
+  const src = read('assembly/Escrow.ts');
+  const auth = src.slice(src.indexOf('authorize(args: authority.authorize_arguments)'));
+  assert.match(auth, /contract_call\) \{\s*const ok = args\.call != null && args\.call!\.caller\.length > 0 && Arrays\.equal\(args\.call!\.caller, this\.contractId\);/);
+  assert.match(auth, /return new authority\.authorize_result\(false\);\s*\}\s*\}\s*$/);
+  assert.doesNotMatch(src, /announce_upgrade|set_owner|pause\(|mint\(/);
+});
+
+test('every change takes the reentrancy lock before calling a token', () => {
+  const src = read('assembly/Escrow.ts');
+  for (const fn of ['create', 'take', 'cancel']) {
+    const body = src.slice(src.indexOf(`  ${fn}(args:`), src.indexOf('\n  }\n', src.indexOf(`  ${fn}(args:`)));
+    const lock = body.indexOf('this._enter();');
+    assert.ok(lock > 0, fn);
+    for (const call of ['this._pull(', 'this._push(', 'this._send(']) {
+      const at = body.indexOf(call);
+      if (at >= 0) assert.ok(at > lock, `${fn}: ${call} before the lock`);
+    }
+    assert.ok(body.indexOf('this._exit();') > body.lastIndexOf('this._p'), `${fn}: unlock after the token calls`);
+  }
+});
+
+test('no mainnet escrow is pinned until Carl deploys one', () => {
+  assert.ok(DEPLOYMENTS.mainnet === null || /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(DEPLOYMENTS.mainnet));
+});
