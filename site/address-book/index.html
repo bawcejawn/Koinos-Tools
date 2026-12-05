@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Address book and address safety check · Koinos Tools</title>
+  <meta name="description" content="Save Koinos addresses under your own names, and check any address or @name before you send to it. Kept in your browser. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Address book and address safety check</h1>
+    <p>Know who you are sending to, before you send.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Two things in one page. A <strong>check</strong>: paste any Koinos address or @name and see, in plain words,
+      what it is (a wallet, an app, a token, a copy of one), whether it was ever used, and whether it only
+      <em>looks</em> like an address you know. And an <strong>address book</strong>: save addresses under your
+      own names, kept only in this browser, with a watch list.</p>
+
+    <h2>Why it matters</h2>
+    <p>A Koinos transfer cannot be undone. Scammers send tiny amounts from look-alike addresses (same first and
+      last letters) so that a copy from your history goes to them. A typo can send to an address nobody owns.
+      A quick check, and your own names for the addresses you use, stop both.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste an address (it starts with <strong>1</strong>) or an @name into <strong>Address or @name</strong>,
+        and click <strong>Check</strong>.</li>
+      <li>Read the answer. <strong>Red</strong> means stop, <strong>amber</strong> means look closer.</li>
+      <li>To keep it, type a name (like "Mom") under <strong>Save to my address book</strong> and click
+        <strong>Save</strong>. Tick <strong>Watch</strong> to see its latest activity on this page.</li>
+      <li>Click <strong>Save book to a file</strong> now and then: the book lives only in this browser.</li>
+    </ol>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
+      Your book stays on this computer, in this browser.</p>
+
+    <h2>Check an address</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="target">Address or @name</label>
+      <div class="row">
+        <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+        <button id="check" type="button">Check</button>
+      </div>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="result" hidden>
+      <div id="verdict" class="answer"></div>
+      <ul id="findings" class="findings"></ul>
+      <p id="result-links" class="links"></p>
+    </section>
+
+    <h2>Save to my address book</h2>
+    <div class="form">
+      <label for="entry-address">Address</label>
+      <input id="entry-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="entry-label">Name</label>
+      <input id="entry-label" type="text" placeholder="Mom" autocomplete="off" maxlength="60">
+      <label for="entry-note">Note (optional)</label>
+      <input id="entry-note" type="text" autocomplete="off" maxlength="200">
+      <label class="check-row"><input id="entry-watch" type="checkbox"> Watch (show its latest activity below)</label>
+      <button id="save" type="button">Save</button>
+    </div>
+    <p id="book-status" class="result" role="status" aria-live="polite"></p>
+
+    <h2>My address book</h2>
+    <p class="row">
+      <button id="refresh" type="button" class="secondary">Refresh watch list</button>
+      <button id="export" type="button" class="secondary">Save book to a file</button>
+      <button id="import-button" type="button" class="secondary">Load a book file</button>
+      <input id="import" type="file" accept=".json,application/json" hidden>
+    </p>
+    <table>
+      <thead><tr><th>Name</th><th>Address</th><th>Latest activity</th><th></th></tr></thead>
+      <tbody id="entries"></tbody>
+    </table>
+    <p id="book-hint" class="hint"></p>
+
+    <details>
+      <summary>More details: what is checked, where the book is kept, code</summary>
+      <h3>What the check looks at</h3>
+      <ul>
+        <li><strong>Typos:</strong> every Koinos address ends with a checksum; a wrong letter is caught.</li>
+        <li><strong>Look-alikes:</strong> an address that starts and ends like one in your book, a known app or a
+          verified token, but is a different address, is red. Scammers make these on purpose.</li>
+        <li><strong>What it is:</strong> a plain wallet or a contract; a known app, a token on the
+          <a href="../token-list/">verified token list</a> or a known copy; <a href="../source-verification/">verified
+          code</a>; who may change its code (the same checks as the <a href="../wallet-scanner/">wallet safety
+          scanner</a>).</li>
+        <li><strong>Used before:</strong> an address with no history at all is often a typo.</li>
+        <li><strong>@names:</strong> the names it has (Koinos Nicknames). A name typed in is looked up on mainnet, with
+          the <a href="../names/">name lookup</a>'s look-alike warnings.</li>
+      </ul>
+      <h3>Where the book is kept</h3>
+      <p>In this browser's storage for this website (<code>localStorage</code>), as plain text: addresses and the
+        names you gave them. Nothing is sent anywhere. Clearing the browser's data, or another browser or computer,
+        means an empty book: use <strong>Save book to a file</strong> and <strong>Load a book file</strong> to move
+        it.</p>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Wallets such as Kondor keep saved addresses inside the wallet. Nothing on Koinos checks an address before
+          you send, or warns about look-alike addresses.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies, runs in Node and in the browser. The book file format is
+        <code>koinos-address-book/1</code>:</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { checkAddress, makeKnowledge, resolveInput, MAINNET_CHAIN_ID } from './address-book.js'; // tools/address-book/src/address-book.js
+import { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
+const url = 'https://api.koinos.io';
+const { files } = await loadSiteFiles();
+const knowledge = makeKnowledge({ chainId: MAINNET_CHAIN_ID, files });
+const target = await resolveInput('@name or 1...', { url, chainId: MAINNET_CHAIN_ID });
+const r = await checkAddress(target.address, { url, knowledge, ...target });
+console.log(r.verdict.text, r.findings);</pre></div>
+      <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/address-book">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
