@@ -28,6 +28,7 @@
     "contract-scan": "node tools/token-list/src/chain-scan.js",
     "build:twap-contract": "npm ci --prefix tools/twap-price/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/twap-price/contract",
     "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js",
+    "twap-price:check-mainnet": "node tools/twap-price/src/check-mainnet.js",
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js"
   },

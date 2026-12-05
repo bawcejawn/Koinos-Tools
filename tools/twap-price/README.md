@@ -15,6 +15,7 @@ time-weighted average price (TWAP) from Koinos DEX pools.
 | [`src/simulate.js`](src/simulate.js) | A pretend pool for the website demo and the tests |
 | [`src/abi.js`](src/abi.js) | koilib ABIs: the standard, the reference contract, and the two A Few Pools pool reads (`AFP_POOL_ABI`) |
 | [`contract/`](contract/) | Reference feed contract in AssemblyScript (MIT) |
+| [`src/check-mainnet.js`](src/check-mainnet.js) | Read-only mainnet check of the six A Few Pools pools the page offers (`npm run twap-price:check-mainnet`; runs in GitHub Actions on changes and every Monday) |
 | `test/` | Fast tests (`npm test`) |
 | `e2e/` | The reference contract on a real local chain (`npm run test:twap-price`, needs Docker) |
 
