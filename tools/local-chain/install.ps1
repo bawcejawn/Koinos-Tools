@@ -76,7 +76,11 @@ function Quiet([string]$Exe, [string[]]$Arguments) {
   $ErrorActionPreference = 'Continue'
   try {
     $out = (& $Exe @Arguments 2>$null | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $code = $LASTEXITCODE
+    # Do not leave a failed check's exit code behind: callers (and CI) would read it as the
+    # whole setup failing.
+    $global:LASTEXITCODE = 0
+    if ($code -ne 0) { return $null }
     return $out
   } catch {
     return $null
@@ -93,8 +97,9 @@ function Node-Major {
 
 function Winget-Install([string]$Id, [string]$Name) {
   if (-not (Has-Command 'winget')) {
+    $links = @{ 'Docker Desktop' = 'https://www.docker.com/products/docker-desktop/'; 'Node.js' = 'https://nodejs.org (the LTS button)' }
     Fail ("winget (Windows' app installer) is missing, so $Name cannot be installed for you. " +
-      'Install "App Installer" from the Microsoft Store, or install ' + $Name + ' yourself, then paste the line again.')
+      "Install $Name yourself from $($links[$Name]), or install `"App Installer`" from the Microsoft Store, then paste the line again.")
   }
   Info "Installing $Name with winget (Windows may ask for permission: click Yes)..."
   & winget install --id $Id --exact --source winget --silent --accept-source-agreements --accept-package-agreements
@@ -162,6 +167,7 @@ if (-not $SkipPrereqs) {
   $dockerBin = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin'
   if ((-not (Has-Command 'docker')) -and (Test-Path -LiteralPath (Join-Path $dockerBin 'docker.exe'))) { $env:Path = "$env:Path;$dockerBin" }
   if (-not (Has-Command 'docker')) {
+    Info 'Docker Desktop is not installed. Installing it now (free for personal use; https://www.docker.com/products/docker-desktop/).'
     Winget-Install 'Docker.DockerDesktop' 'Docker Desktop'
     # A fresh Docker Desktop needs a restart (it turns on Windows features and adds you to the
     # docker-users group), so stop here with a clear next step instead of waiting and failing.
@@ -173,7 +179,7 @@ if (-not $SkipPrereqs) {
     Write-Host '   3. Open PowerShell and paste the same line again. It continues from here.'
     return
   }
-  if (Docker-Ready) { Ok 'Docker is running' }
+  if (Docker-Ready) { Ok 'Docker is running (your existing Docker apps are left alone)' }
   else {
     $exe = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
     if (Test-Path $exe) { Start-Process $exe }

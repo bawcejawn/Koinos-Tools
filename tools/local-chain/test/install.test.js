@@ -38,8 +38,12 @@ test('the script is plain ASCII (Windows PowerShell 5.1 misreads other character
 test('it downloads only this repo, installs only the two known apps, runs no docker commands itself, and never changes policy', () => {
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
-    assert.match(url, /^https:\/\/(github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\//, url);
+    // This repo, plus the official download pages named in help messages (never downloaded by the script).
+    assert.match(url, /^https:\/\/((github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$)/, url);
   }
+  // The only thing it downloads is this repo's ZIP.
+  assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
+  assert.doesNotMatch(text, /\birm\b(?! https:\/\/raw\.githubusercontent\.com\/bawcejawn)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
   const ids = [...text.matchAll(/Winget-Install '([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(ids, ['Docker.DockerDesktop', 'OpenJS.NodeJS.LTS']);
   assert.doesNotMatch(text, /Set-ExecutionPolicy/i);
@@ -47,6 +51,7 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   assert.match(text, /\$Npm = 'npm\.cmd'/, 'calls npm.cmd so the default execution policy cannot block it');
   assert.match(text, /& node \$cli start/, 'starts the chain with node.exe so Ctrl+C stops it cleanly');
   assert.match(text, /--source winget/);
+  assert.match(text, /\$global:LASTEXITCODE = 0/, 'a failed check (e.g. Docker not running) must not leak its exit code');
   assert.match(text, /Rename-Item -LiteralPath \$InstallDir/, 'renames before deleting, so a locked file loses nothing');
   assert.match(text, /--ignore-scripts/);
 });
@@ -99,4 +104,15 @@ test('it sets up a working copy, and running it again replaces its own copy', { 
   assert.equal(again.code, 0, again.out);
   assert.equal(existsSync(join(dir, 'old-file.txt')), false);
   assert.ok(existsSync(join(dir, '.koinos-tools-install')));
+});
+
+test('the guide and README say what to do with or without Docker, with the download link', () => {
+  const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');
+  const readme = readFileSync(join(REPO, 'tools/local-chain/README.md'), 'utf8');
+  for (const doc of [page, readme]) {
+    assert.match(doc, /Already have Docker/);
+    assert.match(doc, /Don(&#39;|')t have Docker\?/);
+    assert.ok(doc.includes('https://www.docker.com/products/docker-desktop/'));
+  }
+  assert.match(text, /Install \$Name yourself from/, 'the no-winget message names where to get it');
 });
