@@ -18,7 +18,9 @@
     "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js",
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
-    "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js"
+    "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
+    "build:twap-contract": "npm ci --prefix tools/twap-price/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/twap-price/contract",
+    "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

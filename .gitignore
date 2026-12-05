@@ -12,3 +12,4 @@ Thumbs.db
 coverage/
 local-chain-data/
 site/lib/
+tools/twap-price/contract/build/

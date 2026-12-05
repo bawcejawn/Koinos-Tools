@@ -23,7 +23,7 @@ export const BUNDLES = [
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
-export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src'];
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/twap-price/src'];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });

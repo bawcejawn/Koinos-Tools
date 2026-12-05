@@ -130,3 +130,6 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .featured-card { border: 2px solid var(--accent); display: flex; flex-direction: column; }
 .featured-card h3 { font-size: 1.25rem; }
 .featured-card p.open { margin-top: auto; padding-top: .9rem; }
+
+/* Price feed demo chart (site/twap-price/) */
+#demo-chart { display: block; width: 100%; height: auto; margin: .5rem 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }

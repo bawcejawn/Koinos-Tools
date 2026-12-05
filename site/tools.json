@@ -57,9 +57,9 @@
       "name": "Open price feed standard (TWAP)",
       "kind": "standard",
       "category": "trading",
-      "status": "planned",
-      "summary": "How contracts read a fair, time-weighted price from DEX pools.",
-      "page": null
+      "status": "live",
+      "summary": "A fair token price that one big trade can't fake: an open standard for time-weighted prices from DEX pools, a free reader, and a demo you can play with.",
+      "page": "twap-price"
     },
     {
       "id": "swap-quote",
