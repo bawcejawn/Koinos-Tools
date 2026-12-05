@@ -89,12 +89,14 @@ npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (
 npm run contract-scan -- --node http://127.0.0.1:8080 # every contract on chain, from your own node (read only, resumable)
 npm run test:swap-quote # swap quotes end to end: real swaps on a local chain, plus its page (needs Docker)
 npm run test:twap-price # price feed reference contract end to end, plus its page (needs Docker)
+npm run twap-price:check-mainnet # check the fair price page's A Few Pools pools on mainnet (read only)
 npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (needs Docker)
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run health-board  # check the public mainnet nodes and producers now (read only)
 npm run test:health-board # health board end to end, plus its page in a browser (needs Docker)
 npm run governance    # open governance proposals on mainnet now, in plain words (read only)
 npm run test:governance # governance tracker end to end with the real governance contract, plus its page (needs Docker)
+npm run test:fast-tx  # back-to-back transactions research end to end (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 

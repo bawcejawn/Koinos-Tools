@@ -58,7 +58,7 @@
       "kind": "standard",
       "category": "trading",
       "status": "live",
-      "summary": "A fair token price that one big trade can't fake: an open standard for time-weighted prices from DEX pools, a free reader, and a demo you can play with.",
+      "summary": "See a token's fair price: the pool price right now next to its average over the last minutes, which one big trade can't fake. Pick a pool, nothing to type. Plus an open standard and a demo.",
       "page": "twap-price"
     },
     {
@@ -97,9 +97,9 @@
       "name": "Research: faster back-to-back transactions",
       "kind": "research",
       "category": "developer",
-      "status": "planned",
-      "summary": "Can a wallet send the next transaction before the last one is in a block? A design and a local chain test.",
-      "page": null
+      "status": "live",
+      "summary": "Can an app send the next transaction before the last one is in a block? Yes, up to 10 at once: what we measured, how apps should do it, and a test you can run.",
+      "page": "fast-tx-research"
     },
     {
       "id": "abi-registry",
@@ -167,9 +167,9 @@
       "name": "Token holders and supply",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "For any KCS-4 token: total supply, top holders and how spread out it is, built from public chain data.",
-      "page": null
+      "status": "live",
+      "summary": "Who holds a Koinos token: total supply, the largest holders, and how spread out it is, read straight from the chain. Save the list as a file.",
+      "page": "token-holders"
     },
     {
       "id": "event-recipes",

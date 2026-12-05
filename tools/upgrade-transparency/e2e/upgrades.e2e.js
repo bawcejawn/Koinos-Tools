@@ -158,8 +158,14 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     await page.route('https://api.koinos.io/**', async (route) => {
       const body = route.request().postData();
       nodeCalls.push(JSON.parse(body).method);
-      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-      await route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
+      // The page keeps reading in the background (upload dates); once the test is over, its
+      // late calls are simply dropped.
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        await route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
+      } catch {
+        await route.abort().catch(() => {});
+      }
     });
     // Local data files instead of the mainnet ones. The recorded state is v2, so the page must say
     // "changed" (the chain runs v3 now).
@@ -175,12 +181,12 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     const card = await page.textContent('#notices');
     assert.match(card, /Test contract v2/);
     assert.equal(await page.getAttribute('#notices a[href="https://example.com/demo"]', 'rel'), 'noopener noreferrer');
-    assert.match(await page.textContent('#notices a[href="https://example.com/demo"]'), /Try the demo \(example\.com\)/);
+    assert.match(await page.textContent('#notices a[href="https://example.com/demo"]'), /^Demo$/);
 
     // Watched contracts: changed since recorded.
     await page.waitForFunction(() => /Changed since/.test(document.querySelector('#watched')?.textContent ?? ''));
-    assert.match(await page.textContent('#watched'), /code changed: was/);
-    assert.match(await page.textContent('#watched'), /One key, any time/);
+    assert.match(await page.textContent('#watched'), /Code changed: was/);
+    assert.match(await page.textContent('#watched'), /Owner key/);
 
     // Check a contract via its History button: fingerprint, rule in words, and its three uploads.
     await page.click(`[data-check="${address}"]`);
@@ -204,6 +210,7 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     await page.click('#demos button:first-child');
     await page.waitForFunction(() => /No contract runs|Could not read/.test(document.querySelector('#answer')?.textContent ?? ''));
 
+    await page.waitForLoadState('networkidle');
     assert.deepEqual(problems, []);
     assert.ok(nodeCalls.length > 0);
     for (const m of nodeCalls) assert.match(m, /^(chain\.invoke_system_call|account_history\.get_account_history|transaction_store\.get_transactions_by_id|block_store\.get_blocks_by_id)$/);

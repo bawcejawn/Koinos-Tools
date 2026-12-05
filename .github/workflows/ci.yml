@@ -290,6 +290,40 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:health-board
 
+  token-holders:
+    # Token holders on a real local chain in Docker: test tokens minted to many accounts, moved and
+    # emptied, every holder found with exact balances; then its web page in a real browser, with the
+    # mainnet node answered by the local chain. Linux only. The tool only reads.
+    name: Token holders end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:token-holders
+
+  fast-tx:
+    # Research item 18 on a real local chain in Docker: today's limits on back-to-back transactions
+    # (nonce clash, 10 waiting, dry-run nonce, Mana held 60 blocks) and the proposed sender. Linux only.
+    name: Back-to-back transactions end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:fast-tx
+
   governance:
     # The governance tracker on a real local chain in Docker, with the official governance contract
     # (built with its 10-block test weeks): proposals submitted, voted on by the kit's producer and
