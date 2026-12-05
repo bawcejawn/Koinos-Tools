@@ -1,0 +1,44 @@
+{
+  "methods": {
+    "relay": {
+      "argument": "relay.relay_args",
+      "return": "relay.empty_object",
+      "description": "Call target with args; fail if that call fails",
+      "entry_point": 1747958498,
+      "read_only": false,
+      "entry-point": "0x682fbae2",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "relay": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "relay_args": {
+            "fields": {
+              "target": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "entry": {
+                "type": "uint32",
+                "id": 2
+              },
+              "args": {
+                "type": "bytes",
+                "id": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

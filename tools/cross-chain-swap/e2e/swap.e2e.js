@@ -20,6 +20,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { HTLC_ABI } from '../src/abi.js';
 import { EVM } from '../src/chains.js';
 import {
@@ -300,6 +301,41 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       assert.match(result, /busy|already closed/);
       assert.equal(await balance(KOIN, H), held);
     }
+  });
+
+  await t.test('Koinos: a contract the sender called for something else can\'t lock their coins; set-up accounts with allowances are refused', async () => {
+    const relayKey = await chain.newAccount({ koin: '500', token: '0' });
+    relayKey.provider = provider;
+    const R = relayKey.getAddress();
+    assert.equal(await raw(relayKey, [{ upload_contract: { contract_id: R, bytecode: utils.encodeBase64url(buildAttackContract('relay')), abi: JSON.stringify(RELAY_ABI) } }]), 'ok');
+    const now = await kNow();
+    const inner = (await op(H, 'lock', { sender: A, receiver: C, token: KOIN, amount: String(2n * E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })).call_contract;
+    const relayed = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const held = await balance(KOIN, H);
+    const r = await raw(alice, [relayed]);
+    assert.notEqual(r, 'ok');
+    assert.match(r, /directly|relayed call failed/);
+    assert.equal(await balance(KOIN, H), held, 'nothing was locked');
+
+    // an account that gave an allowance before set-up is refused, and a contract set up from it gets no locks
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const K = key.getAddress();
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(key, [ap]), 'ok');
+    let refused;
+    for (let i = 0; i < 30; i += 1) {
+      refused = await deployKoinosHtlc({ provider, nodeUrl, signer: key, bytecode }).then(() => null, (e) => e);
+      if (refused && /allowances/.test(refused.message)) break;
+      await sleep(1000);
+    }
+    assert.match(refused?.message ?? 'deployed', /has given token allowances/);
+    assert.equal(await raw(key, buildKoinosDeployOperations(K, bytecode)), 'ok');
+    assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: K })).ok, true);
+    await assert.rejects(sendKoinosAction({
+      provider, nodeUrl, signer: alice, htlc: K, action: 'lock',
+      args: { sender: A, receiver: B, token: TKN, amount: 5n * E8, hashlock: await hashOf(newSecret()), deadline: (await kNow()) + 3 * HOUR },
+    }), /permission to move its tokens/);
   });
 
   await t.test('EVM refusals, refund after the deadline, a fee token, and a receiver that calls back in', async () => {

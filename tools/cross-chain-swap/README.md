@@ -49,7 +49,9 @@ npm run test:cross-chain-swap # both local chains + the page in Chromium (needs 
 
 Use the page's "Put the swap contract on a test network" section. Koinos: a NEW Kondor account becomes the
 contract (the KOIN it holds for Mana stays there for good). EVM: MetaMask sends the published build, then the
-page checks the new contract's code. Once a contract is on a public test network, its address can go in
+page checks the new contract's code. The Koinos account must never have given a token allowance (one given before
+set-up survives sealing); the page refuses such an account, and refuses to lock tokens in a contract whose
+address has an allowance on them. `lock` accepts only a direct call or the sender's own smart wallet. Once a contract is on a public test network, its address can go in
 `DEPLOYMENTS` in `src/chains.js` so nobody has to type it.
 
 ## Before any mainnet use

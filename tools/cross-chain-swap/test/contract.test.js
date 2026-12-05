@@ -82,3 +82,12 @@ test('EVM: no owner, every change guarded, exact amounts, safe token calls', () 
 test('no swap contract is pinned on any chain until Carl deploys one (test networks only)', () => {
   assert.deepEqual(Object.keys(DEPLOYMENTS), []);
 });
+
+test('Koinos: lock accepts only a direct call or the sender\'s own smart wallet, never another contract', () => {
+  const at = as.indexOf('System.checkAuthority(authority.authorization_type.contract_call, args.sender)');
+  const before = as.slice(as.lastIndexOf('lock(args: htlc.lock_args)', at), at);
+  assert.match(before, /const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, args\.sender\),/);
+  const lib = read('src/koinos.js');
+  assert.match(lib, /await checkSetupAccount\(provider, htlc, \{ network: 'test' \}\);/);
+  assert.match(lib, /await assertNoAllowances\(provider, htlc, \[args\.token\]/);
+});

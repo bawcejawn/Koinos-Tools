@@ -37,6 +37,12 @@ published build from a NEW Kondor account (that account's address becomes the es
 account holds for Mana stays there for good: nobody can move it. On mainnet Carl does this himself;
 then its address goes in `DEPLOYMENTS.mainnet` in `src/escrow.js`.
 
+The account must never have given a token allowance: an allowance given by its key before the upload survives
+sealing, so that spender could take tokens people put in. The page refuses such an account, and refuses to put
+tokens into an escrow whose address has an allowance on them (`tools/allowances/src/sealed.js`). The contract
+also accepts make, take and cancel only as a direct call (or from the person's own smart wallet), never from
+another contract running in a transaction the person signed.
+
 ## Read a deal from your own code
 
 ```js

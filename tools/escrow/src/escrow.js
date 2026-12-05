@@ -15,13 +15,14 @@
 import { Contract, Transaction, utils } from 'koilib';
 import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/1';
 // SHA-256 of every escrow build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'ba14c0eb66fdad16e4bc971fb0e366c1ff505fa34126db608bc40197d67ef24a': TEMPLATE,
+  '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -456,6 +457,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   const now = await chainNow(provider);
   let operations;
   let created = null;
+  let deposits = [];
   if (action === 'create') {
     const tokens = [String(form.giveToken ?? '').trim(), String(form.getToken ?? '').trim()];
     const metas = {};
@@ -466,6 +468,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     if (problems.length) throw new Error(problems.join(' '));
     checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect });
     created = args;
+    deposits = [args.give_token];
     operations = await buildCreateOperations(escrow, args, metas[args.give_token]);
   } else {
     const deal = await readDeal({ provider, address: escrow, id });
@@ -475,12 +478,15 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     if (action === 'take') {
       if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
       const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);
+      deposits = [deal.getToken];
       operations = await buildTakeOperations(escrow, deal, me, meta);
     } else {
       if (!words.canCancel) throw new Error(`Only the maker can cancel before the deadline. ${words.status} Nothing was sent.`);
       operations = await buildCancelOperations(escrow, deal);
     }
   }
+  // tokens going in must not be movable by an allowance the escrow's address gave before it was sealed
+  if (deposits.length) await assertNoAllowances(provider, escrow, deposits, { network });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   let deal = null;
@@ -509,6 +515,7 @@ export async function deployEscrow({ provider, nodeUrl, signer, bytecode, networ
   const escrow = signer.getAddress();
   const state = await readContractState(nodeUrl, escrow);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the escrow. Nothing was sent.');
+  await checkSetupAccount(provider, escrow, { network });
   const operations = clone(buildDeployOperations(escrow, bytecode));
   const sent = await signAndSend({ provider, signer, chainId, network, payer: escrow, operations, waitMs, onStep });
   onStep('confirm');

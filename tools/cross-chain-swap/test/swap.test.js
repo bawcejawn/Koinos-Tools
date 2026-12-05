@@ -11,7 +11,7 @@ import { NATIVE } from '../src/evm.js';
 const HOUR = 3600_000;
 const NOW = 1_800_000_000_000;
 const KOIN_HTLC = '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS';
-const KOIN_TOKEN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+const KOIN_TOKEN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const TAKER_KOINOS = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
 const EVM_HTLC = '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB';
 const MAKER_EVM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
