@@ -1,0 +1,95 @@
+{
+  "$comment": "The list of tools shown on the hub page. Order = build order. status is planned, building or live. page is a folder under site/ and is required when status is live.",
+  "tools": [
+    {
+      "id": "local-chain",
+      "number": 12,
+      "name": "Local test chain kit",
+      "kind": "tool",
+      "status": "planned",
+      "summary": "One command starts a private Koinos test chain on your own computer (Windows friendly), with test tokens. Every other tool here is tested on it.",
+      "page": null
+    },
+    {
+      "id": "koilib-fixes",
+      "number": 11,
+      "name": "koilib fixes",
+      "kind": "tool",
+      "status": "planned",
+      "summary": "A timeout on node calls and better mana estimates for koilib, built and tested here, then offered upstream.",
+      "page": null
+    },
+    {
+      "id": "allowances",
+      "number": 3,
+      "name": "Allowance checker and revoke",
+      "kind": "tool",
+      "status": "planned",
+      "summary": "See every KCS-4 token allowance a wallet has given, and cancel the ones you no longer want.",
+      "page": null
+    },
+    {
+      "id": "source-verification",
+      "number": 1,
+      "name": "Contract source verification",
+      "kind": "tool",
+      "status": "planned",
+      "summary": "Link a contract's code fingerprint to its public source and build settings, and show verified or not.",
+      "page": null
+    },
+    {
+      "id": "token-list",
+      "number": 2,
+      "name": "Verified token list and look-alikes",
+      "kind": "standard",
+      "status": "planned",
+      "summary": "An open list of verified tokens and known look-alikes, as a file and a standard any wallet or dapp can read.",
+      "page": null
+    },
+    {
+      "id": "twap-price",
+      "number": 14,
+      "name": "Open price feed standard (TWAP)",
+      "kind": "standard",
+      "status": "planned",
+      "summary": "How contracts read a fair, time-weighted price from DEX pools.",
+      "page": null
+    },
+    {
+      "id": "swap-quote",
+      "number": 13,
+      "name": "Shared swap and quote standard",
+      "kind": "standard",
+      "status": "planned",
+      "summary": "One way for aggregators to get quotes and route swaps across KoinDX, order books and other pools.",
+      "page": null
+    },
+    {
+      "id": "upgrade-transparency",
+      "number": 5,
+      "name": "Upgrade transparency",
+      "kind": "standard",
+      "status": "planned",
+      "summary": "A standard for announcing contract upgrades, plus a page listing pending upgrades.",
+      "page": null
+    },
+    {
+      "id": "health-board",
+      "number": 16,
+      "name": "Block producer and node health board",
+      "kind": "tool",
+      "status": "planned",
+      "summary": "A free browser page that reads the chain and shows block producer and node health, with alerts.",
+      "page": null
+    },
+    {
+      "id": "fast-tx-research",
+      "number": 18,
+      "name": "Research: faster back-to-back transactions",
+      "kind": "research",
+      "status": "planned",
+      "summary": "Can a wallet send the next transaction before the last one is in a block? A design and a local chain test.",
+      "page": null
+    }
+  ]
+}

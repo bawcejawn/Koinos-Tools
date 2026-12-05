@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.key
+*.pem
+*.wif
+wallet*.json
+keys/
+secrets/
+.DS_Store
+Thumbs.db
+coverage/
+local-chain-data/
