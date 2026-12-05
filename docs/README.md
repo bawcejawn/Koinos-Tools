@@ -12,7 +12,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   shipped (up to 10 waiting transactions per account), what we measured on the local chain, and
   how apps should send without waiting for blocks (item 18).
 - [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
-  community already has for the burn reward calculator (item 35) and the contract diff (item 36).
+  community already has for the burn reward calculator (item 28) and the contract diff (item 29).
 
 ## Upstream proposals
 

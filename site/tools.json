@@ -193,7 +193,7 @@
     },
     {
       "id": "burn-rewards",
-      "number": 35,
+      "number": 28,
       "name": "Burn and block reward calculator",
       "kind": "tool",
       "category": "network",
