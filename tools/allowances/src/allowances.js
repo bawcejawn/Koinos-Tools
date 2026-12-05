@@ -416,12 +416,14 @@ export async function revokeAllowances({ provider, signer, owner, items, network
   await verifyTransaction(transaction.transaction, owner, checked, expect);
   // What the wallet must sign, field by field.
   const header = { ...transaction.transaction.header };
+  const id = transaction.transaction.id;
   onStep('sign');
   const signed = await transaction.sign();
   if (signed && signed !== transaction.transaction) transaction.transaction = signed;
   if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
   // The wallet hands back what it signed: it must be exactly what was built, before it is sent.
   await verifyTransaction(transaction.transaction, owner, checked, { ...expect, header });
+  if (transaction.transaction.id !== id) throw new Error('The transaction is not the cancel that was built (the wallet changed its id). Nothing was sent.');
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The transaction was refused by the chain: ${(receipt.logs ?? []).join('; ')}`);
@@ -482,18 +484,28 @@ export async function verifyTransaction(tx, owner, items, expect = {}) {
     if (args.owner !== owner || args.spender !== items[i].spender || String(args.value ?? '0') !== '0') {
       refuse('an operation does not set the allowance to 0');
     }
-    if (expect.operations && JSON.stringify(op) !== JSON.stringify(expect.operations[i])) refuse('an operation was changed');
+    if (expect.operations) {
+      const built = expect.operations[i]?.call_contract ?? {};
+      const keys = Object.keys(call).filter((k) => !['contract_id', 'entry_point', 'args'].includes(k));
+      if (keys.length || call.contract_id !== built.contract_id || Number(call.entry_point) !== Number(built.entry_point) || call.args !== built.args) {
+        refuse('an operation was changed');
+      }
+    }
   }
 }
 
 // Plain words for an error during a check or a cancel. step is the last onStep() value.
-// A wallet "no" is only recognised while the wallet is asked (estimate, sign). Errors that mean
+// A wallet "no" is only recognised for errors the wallet itself threw (error.fromWallet) while
+// it is asked (connect, estimate, sign). Errors that mean
 // "this may have been sent" or "the wallet signed something else" are never reworded.
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
   if (error?.name === 'SubmitUnknownError') return message;
   if (/not the cancel that was built/.test(message)) return `Stopped for your safety: ${message}`;
-  if ((step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
+  if ((step === 'wait' || step === 'confirm') && !/reverted|refused/i.test(message)) {
+    return 'The cancel was sent, but the node did not confirm it in time. Click "Check allowances" again before cancelling again.';
+  }
+  if (error?.fromWallet && (step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
     return 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;

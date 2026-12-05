@@ -72,7 +72,7 @@ el.connect.addEventListener('click', async () => {
   // kondor-js is always on the page; only the extension answers. Say so if nothing happens.
   const hint = setTimeout(() => say('Waiting for Kondor… If no Kondor window opened, Kondor is not installed or is locked: install it (link above), unlock it, reload this page.'), 8000);
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find(isAddress) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
@@ -115,7 +115,9 @@ async function check() {
     state.view = { ...node, owner, ...result, ignored: extra.invalid };
     render(state.view);
     const problems = result.failed.length + (result.history.error ? 1 : 0);
+    const partial = result.skipped > 0 || result.incomplete.length > 0 || (result.history.available && !result.history.complete);
     if (problems) say(`Found ${result.rows.length} allowance(s), but ${problems} check(s) failed, so the list may be incomplete. See the notes below the list.`, 'bad');
+    else if (partial) say(`Found ${result.rows.length} allowance(s) so far. Not everything could be checked: see the notes below the list.`, 'bad');
     else say(result.rows.length ? `Found ${result.rows.length} allowance(s).` : 'No allowances found.', result.rows.length ? '' : 'ok');
   } catch (error) {
     say(plain(error), 'bad');
@@ -217,10 +219,14 @@ function kondorSigner(address, tokens) {
       const plainTx = JSON.parse(JSON.stringify(transaction));
       let signed;
       try {
-        signed = await inner.signTransaction(plainTx, abis);
+        try {
+          signed = await inner.signTransaction(plainTx, abis);
+        } catch (error) {
+          if (!/clone|serializ/i.test(String(error?.message ?? error))) throw error;
+          signed = await inner.signTransaction(JSON.parse(JSON.stringify(transaction)));
+        }
       } catch (error) {
-        if (!/clone|serializ/i.test(String(error?.message ?? error))) throw error;
-        signed = await inner.signTransaction(JSON.parse(JSON.stringify(transaction)));
+        throw fromWallet(error);
       }
       return JSON.parse(JSON.stringify(signed));
     },
@@ -263,6 +269,13 @@ async function revoke(indexes) {
   } finally {
     setBusy(false);
   }
+}
+
+// Marks an error the wallet threw, so "you said no" is only ever said about the wallet.
+function fromWallet(error) {
+  const e = error instanceof Error ? error : new Error(String(error));
+  e.fromWallet = true;
+  return e;
 }
 
 function withTimeout(promise, ms, message) {

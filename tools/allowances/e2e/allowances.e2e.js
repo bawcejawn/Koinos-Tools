@@ -234,6 +234,22 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     const left = await listAllowances(provider, TKN, D);
     assert.deepEqual(left.allowances, []);
 
+    // A check that fails is never shown as "No allowances found": make the node fail token reads.
+    const failing = await browser.newPage();
+    await failing.route(`${chain.rpcUrl}/**`, async (route) => {
+      const body = route.request().postData() ?? '';
+      if (body.includes('chain.read_contract')) return route.fulfill({ status: 502, body: 'bad gateway' });
+      return route.continue();
+    });
+    await failing.goto(`${base}/allowances/`);
+    await failing.selectOption('#network', 'custom');
+    await failing.fill('#custom-url', chain.rpcUrl);
+    await failing.fill('#owner', D);
+    await failing.click('#check');
+    await failing.waitForFunction(() => /check\(s\) failed/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.doesNotMatch(await failing.textContent('#status'), /No allowances found/);
+    await failing.close();
+
     // A wallet address typed by hand (not the connected one) can be checked, but not cancelled.
     await page.fill('#owner', A);
     await page.click('#check');

@@ -330,9 +330,15 @@ test('revokeAllowances refuses a wallet that signs something else', async () => 
 });
 
 test('describeError: a wallet "no" only while the wallet is asked; safety stops and "maybe sent" are never reworded', () => {
-  assert.equal(describeError(new Error('Transaction rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
-  assert.equal(describeError(new Error('request denied'), 'estimate'), 'You said no in Kondor. Nothing was sent.');
-  assert.notEqual(describeError(new Error('request denied'), 'wait'), 'You said no in Kondor. Nothing was sent.');
+  const wallet = (m) => Object.assign(new Error(m), { fromWallet: true });
+  assert.equal(describeError(wallet('Transaction rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
+  assert.equal(describeError(wallet('request denied'), 'estimate'), 'You said no in Kondor. Nothing was sent.');
+  // The same words from the node (not the wallet) are not a wallet "no".
+  assert.notEqual(describeError(new Error('permission denied'), 'estimate'), 'You said no in Kondor. Nothing was sent.');
+  // After sending: never "nothing was sent".
+  const late = describeError(new NodeError('The Koinos node did not answer within 10 seconds.', { kind: 'timeout' }), 'wait');
+  assert.match(late, /was sent/);
+  assert.doesNotMatch(late, /Nothing/);
   const maybe = new SubmitUnknownError('The node closed the connection; the transaction may have gone through. Check 0x12', { id: '0x12' });
   assert.match(describeError(maybe, 'send'), /may have gone through/);
   assert.match(describeError(new Error('The transaction is not the cancel that was built (x). Nothing was sent.'), 'sign'), /^Stopped for your safety/);
@@ -403,7 +409,31 @@ test('verifyTransaction: missing payer, other chain, and wallet-changed header f
   for (const [what, [h, expect]] of Object.entries(bad)) {
     await assert.rejects(verifyTransaction({ header: h, operations }, owner, items, expect), /Nothing was sent/, what);
   }
+  // A wallet may hand back the same operation with keys in another order or the entry point as text.
+  const c = operations[0].call_contract;
+  const reordered = [{ call_contract: { args: c.args, entry_point: String(c.entry_point), contract_id: c.contract_id } }];
+  await verifyTransaction({ header, operations: reordered }, owner, items, { operations });
   const extraField = [{ call_contract: { ...operations[0].call_contract, args: `${operations[0].call_contract.args}` } }];
   extraField[0].call_contract.extra = 1;
   await assert.rejects(verifyTransaction({ header, operations: extraField }, owner, items, { operations }), /was changed/);
+});
+
+test('revokeAllowances: a wallet that raises the Mana limit or changes the id is refused before sending', async () => {
+  for (const change of [(tx) => { tx.header.rc_limit = '100000000000'; }, (tx) => { tx.id = '0x1220' + '00'.repeat(32); }]) {
+    const owner = new Signer({ privateKey: randomBytes(32) });
+    const token = newAddress();
+    const node = sendingNode({ tokens: { [token]: {} } });
+    let n = 0;
+    const signer = {
+      getAddress: () => owner.getAddress(),
+      async signTransaction(tx) {
+        n += 1;
+        const signed = await owner.signTransaction(JSON.parse(JSON.stringify(tx)));
+        if (n === 2) change(signed);
+        return signed;
+      },
+    };
+    await assert.rejects(revokeAllowances({ provider: node, signer, owner: owner.getAddress(), items: [{ token, spender: newAddress() }], network: 'test' }), /Nothing was sent/);
+    assert.deepEqual(node.sent.map((x) => x.broadcast), [false]);
+  }
 });
