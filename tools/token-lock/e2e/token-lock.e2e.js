@@ -108,7 +108,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Test locks', network: 'mainnet' }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
-    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode: changed, name: 'Test locks', network: 'test' }), /not a build published/);
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode: changed, name: 'Test locks', network: 'test' }), /not the current build published/);
     const done = await setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Test locks', network: 'test', onStep: (s) => steps.push(s) });
     setupDone = done;
     assert.equal(done.read.proven, true, 'its set-up transaction is found and checked on the chain');
@@ -376,7 +376,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const read = await readTokenLock({ provider, nodeUrl }, TRAP);
     assert.equal(read.proven, true);
     assert.equal(read.oldBuild, false);
-    const found = await checkLockerAllowances(provider, TRAP, { network: 'test', extraTokens: [TKN] });
+    const found = await checkLockerAllowances(provider, TRAP, { network: 'test', extraTokens: [TKN], info: read.info });
     assert.equal(found.complete, true);
     assert.deepEqual(found.rows.map((r) => [r.token.address, r.spender]), [[TKN, RE]]);
     // The page code refuses to put tokens in it.

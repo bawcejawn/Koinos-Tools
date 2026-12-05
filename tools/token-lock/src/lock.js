@@ -151,16 +151,19 @@ export async function readTokenLock({ provider, nodeUrl }, locker) {
   return { ...base, proven: true, info };
 }
 
-export const OLD_BUILD_WARNING = 'This token lock uses an older build. It works, but actions in a person\'s name (hand a lock over, extend it, pool admin changes, unstake) could also be done by another app\'s contract inside a transaction they sign there. Only sign transactions in apps you trust.';
+export const OLD_BUILD_WARNING = 'This token lock uses an older build. It works, but actions in a person\'s name (for example handing a lock over, extending it or changing a pool\'s admin) could also be done by another app\'s contract inside a transaction they sign there. Only sign transactions in apps you trust.';
 
 /**
  * Token allowances the token lock's address gave. Any found is DANGER: it can only have been given by the
  * address's key before set-up, it survives the set-up, nothing can cancel it, and its spender can take
  * the lock's tokens. Checks KOIN and VHP on mainnet, every token the history shows an approve for, and
- * extraTokens (pass the tokens of its locks and pools). Returns { rows, complete, failed, unreadable }.
+ * extraTokens (pass the tokens of its locks and pools). info: readTokenLock's info of a PROVEN token lock,
+ * so only the history up to its set-up is read. Returns { rows, complete, failed, unreadable }.
  */
-export async function checkLockerAllowances(provider, locker, { network = 'test', extraTokens = [] } = {}) {
-  return checkAccountAllowances(provider, locker, { network, extraTokens });
+export async function checkLockerAllowances(provider, locker, { network = 'test', extraTokens = [], info } = {}) {
+  // Once the set-up is proven, only the history before it matters: nothing in its name can approve after.
+  const untilTransaction = info?.setupTransaction ? `0x${toHex(fromB64(info.setupTransaction))}` : undefined;
+  return checkAccountAllowances(provider, locker, { network, extraTokens, untilTransaction });
 }
 
 export async function readLock(provider, locker, id) {
@@ -547,7 +550,7 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
   if (!read.isTokenLock || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
   if (built.deposit) {
     // Never put tokens where an old allowance of the token lock's address could take them.
-    const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens: [built.deposit.token] });
+    const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens: [built.deposit.token], info: read.info });
     if (allowances.rows.length) throw new Error(`DANGER: this token lock's address gave ${allowances.rows.length} token allowance(s) before it was set up. Nothing can cancel them, and their spenders can take tokens put in it. Do not put tokens in it. Nothing was sent.`);
     if (!allowances.complete) throw new Error('Could not check this token lock for token allowances on this node, so nothing was put in it. Try again, or use a node with account history. Nothing was sent.');
   }

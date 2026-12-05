@@ -107,7 +107,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form, network: 'mainnet' }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
-    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode: changed, form, network: 'test' }), /not a build published/);
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode: changed, form, network: 'test' }), /not the current build published/);
   });
 
   let launched;

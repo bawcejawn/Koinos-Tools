@@ -229,8 +229,9 @@ const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.toke
  * Returns { tokens: [address], scanned, complete, available }. available is false when the node
  * has no account history service; complete is false when older entries were not read.
  */
-export async function findApprovedTokens(provider, owner, { pageSize = LIMITS.historyPage, maxEntries = LIMITS.historyEntries } = {}) {
+export async function findApprovedTokens(provider, owner, { pageSize = LIMITS.historyPage, maxEntries = LIMITS.historyEntries, untilTransaction } = {}) {
   assertAddress(owner, 'owner');
+  if (untilTransaction) return findApprovedTokensBefore(provider, owner, untilTransaction, { pageSize, maxEntries });
   const tokens = new Set();
   let scanned = 0;
   let seqNum;
@@ -269,6 +270,44 @@ export async function findApprovedTokens(provider, owner, { pageSize = LIMITS.hi
   return { tokens: [...tokens], scanned, complete: false, available: true };
 }
 
+// For an address sealed by a contract set-up (multisig, token lock): approvals can only come from before
+// the set-up transaction, so read the history OLDEST first and stop there. Complete when the set-up
+// transaction is reached, whatever happened after it (so dust sent later can not hide anything).
+async function findApprovedTokensBefore(provider, owner, untilTransaction, { pageSize, maxEntries }) {
+  const tokens = new Set();
+  let scanned = 0;
+  let seqNum = 0n;
+  while (scanned < maxEntries) {
+    const params = { address: owner, limit: Math.min(pageSize, maxEntries - scanned), ascending: true, irreversible: false, seq_num: seqNum.toString() };
+    let answer;
+    try {
+      answer = await markNodeAnswers(provider).call('account_history.get_account_history', params);
+    } catch (error) {
+      if (scanned === 0 && error instanceof ChainAnswer) return { tokens: [], scanned, complete: false, available: false };
+      const cause = error.cause ?? error;
+      if (scanned === 0) throw cause;
+      return { tokens: [...tokens], scanned, complete: false, available: true, error: plain(cause) };
+    }
+    const values = Array.isArray(answer?.values) ? answer.values : [];
+    let highest;
+    for (const entry of values) {
+      scanned += 1;
+      const seq = BigInt(entry?.seq_num ?? 0);
+      if (highest === undefined || seq > highest) highest = seq;
+      for (const event of entry?.trx?.receipt?.events ?? []) {
+        if (typeof event?.name !== 'string' || !event.name.endsWith('approve_event')) continue;
+        if (!isAddress(event.source) || !Array.isArray(event.impacted) || !event.impacted.includes(owner)) continue;
+        if (await approvedBy(event, owner)) tokens.add(event.source);
+      }
+      if (entry?.trx?.transaction?.id === untilTransaction) return { tokens: [...tokens], scanned, complete: true, available: true };
+    }
+    // The end of the history without the set-up transaction: something is wrong, so not complete.
+    if (values.length === 0 || values.length < params.limit || highest === undefined) return { tokens: [...tokens], scanned, complete: false, available: true };
+    seqNum = highest + 1n;
+  }
+  return { tokens: [...tokens], scanned, complete: false, available: true };
+}
+
 // True when the approve event was given BY owner (not to owner as the spender). If the event
 // cannot be read, the token is kept: checking one token too many is harmless.
 async function approvedBy(event, owner) {
@@ -287,14 +326,14 @@ async function approvedBy(event, owner) {
  *           checked: [token info], unsupported: [token info], failed: [{ address, message }],
  *           history: { available, complete, scanned }, incomplete: [address] }.
  */
-export async function checkWallet(provider, owner, { knownTokens = [], extraTokens = [], onProgress = () => {}, limits = {} } = {}) {
+export async function checkWallet(provider, owner, { knownTokens = [], extraTokens = [], onProgress = () => {}, limits = {}, untilTransaction } = {}) {
   assertAddress(owner, 'owner');
   await assertExact64();
   const max = { ...LIMITS, ...limits };
   onProgress({ step: 'history' });
   let history;
   try {
-    history = await findApprovedTokens(provider, owner, { pageSize: max.historyPage, maxEntries: max.historyEntries });
+    history = await findApprovedTokens(provider, owner, { pageSize: max.historyPage, maxEntries: max.historyEntries, untilTransaction });
   } catch (error) {
     history = { tokens: [], scanned: 0, complete: false, available: true, error: plain(error) };
   }
@@ -338,9 +377,9 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
  * address's history shows an approve for, and `extraTokens`. Returns { rows: [{ token: { address, symbol, decimals }, spender, value, unlimited }],
  * complete } (complete is false when part of it could not be checked).
  */
-export async function checkAccountAllowances(provider, address, { network = 'test', extraTokens = [] } = {}) {
+export async function checkAccountAllowances(provider, address, { network = 'test', extraTokens = [], untilTransaction } = {}) {
   const knownTokens = network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [];
-  const r = await checkWallet(provider, address, { knownTokens, extraTokens });
+  const r = await checkWallet(provider, address, { knownTokens, extraTokens, untilTransaction });
   // A token whose history shows an approve by this address, but which can not list allowances: one may exist.
   const unreadable = r.unsupported.filter((t) => (r.history.tokens ?? []).includes(t.address));
   const complete = r.failed.length === 0 && r.incomplete.length === 0 && unreadable.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;

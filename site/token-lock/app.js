@@ -166,8 +166,8 @@ async function openLocker() {
     if (!read.exists || !read.isTokenLock || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.locker = address;
     say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
-    if (read.oldBuild) $('lock-safety').append(el('li', { class: 'finding level-warning', text: OLD_BUILD_WARNING }));
-    await Promise.all([showLocks('all'), showPools(), showAllowances(address)]);
+    if (read.oldBuild) $('lock-safety').append(el('li', { class: 'finding level-warning', 'data-keep': 'yes', text: OLD_BUILD_WARNING }));
+    await Promise.all([showLocks('all'), showPools(), showAllowances(address, read.info)]);
   } catch (e) {
     say('lock-status', plainError(e, 'Could not open it: '), 'bad');
   }
@@ -191,31 +191,39 @@ async function verifiedTokens() {
 }
 
 // Allowances the token lock's address gave (only possible before it was set up): nothing can cancel them,
-// and their spenders can take the tokens held here.
-async function showAllowances(locker) {
+// and their spenders can take the tokens held here. Only its history up to the proven set-up is read.
+let allowanceCheck = 0;
+async function showAllowances(locker, info) {
+  const run = ++allowanceCheck;
   const list = $('lock-safety');
+  const items = [];
   try {
     const { provider } = conn();
     const net = $('network').value === 'mainnet' ? 'mainnet' : 'test';
-    const [locks, pools] = await Promise.all([listLocks(provider, locker, { max: 500 }), listPools(provider, locker)]);
+    const max = 500;
+    const [locks, pools] = await Promise.all([listLocks(provider, locker, { max }), listPools(provider, locker, { max })]);
+    // Its own tokens first; checkWallet marks the check incomplete if there are too many to read.
     const own = [...locks.map((l) => l.token), ...pools.flatMap((p) => [p.stakeToken, p.rewardToken])];
-    const extra = [...new Set([...(net === 'mainnet' ? await verifiedTokens() : []), ...own].filter((t) => ADDRESS.test(String(t))))].slice(0, 90);
-    const found = await checkLockerAllowances(provider, locker, { network: net, extraTokens: extra });
-    if (locker !== state.locker) return;
+    const extra = [...new Set([...own, ...(net === 'mainnet' ? await verifiedTokens() : [])].filter((t) => ADDRESS.test(String(t))))];
+    const found = await checkLockerAllowances(provider, locker, { network: net, extraTokens: extra, info });
+    const complete = found.complete && locks.length < max && pools.length < max;
     if (found.rows.length) {
       const li = el('li', { class: 'finding level-danger' }, el('strong', { text: `DANGER: this token lock's address gave ${found.rows.length} token allowance(s) before it was set up` }),
         el('p', { text: 'Nothing can cancel them, and each spender below can take that token from this token lock. Do not put tokens in it. If you have tokens here, claim them as soon as they unlock.' }));
       for (const r of found.rows) li.append(el('p', {}, `${r.unlimited ? 'Unlimited' : await show(r.value, r.token.address)} of ${r.token.symbol || 'a token'} (`, el('code', { class: 'addr', text: r.token.address }), ') can be taken by ', el('code', { class: 'addr', text: r.spender }), '.'));
-      list.append(li);
+      items.push(li);
     }
-    if (!found.complete) {
-      list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this token lock could not all be checked on this node${found.rows.length ? ', so there may be more than those above' : ''}. Check its address on the allowance checker page before you put tokens in it.` }));
+    if (!complete) {
+      items.push(el('li', { class: 'finding level-warning', text: `Token allowances of this token lock could not all be checked on this node${found.rows.length ? ', so there may be more than those above' : ''}. Check its address on the allowance checker page before you put tokens in it.` }));
     } else if (!found.rows.length) {
-      list.append(el('li', { class: 'finding', text: `No token allowances from this token lock's address (checked: ${net === 'mainnet' ? 'KOIN, VHP, the verified tokens, ' : ''}every token it holds and every token its history shows an allowance for).` }));
+      items.push(el('li', { class: 'finding', text: `No token allowances from this token lock's address (checked: ${net === 'mainnet' ? 'KOIN, VHP, the verified tokens, ' : ''}every token it holds and every token its history before set-up shows an allowance for).` }));
     }
   } catch (e) {
-    if (locker === state.locker) list.append(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this token lock could not be checked: ')} Check its address on the allowance checker page before you put tokens in it.` }));
+    items.push(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this token lock could not be checked: ')} Check its address on the allowance checker page before you put tokens in it.` }));
   }
+  if (run !== allowanceCheck || locker !== state.locker) return;
+  // The older-build note (if any) stays first.
+  list.replaceChildren(...[...list.children].filter((c) => c.dataset.keep === 'yes'), ...items);
 }
 
 $('open').addEventListener('click', openLocker);
