@@ -27,6 +27,7 @@ const BASE64 = /^[A-Za-z0-9+/_-]*={0,2}$/;
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'hasOwnProperty', 'toString', 'valueOf']);
 const ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
 const GITHUB_PINNED = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[0-9a-f]{40}\/[\w./-]+$/;
 const NPM_PINNED = /^https:\/\/www\.npmjs\.com\/package\/(@[\w.-]+\/)?[\w.-]+\/v\/\d+\.\d+\.\d+$/;
 
@@ -199,7 +200,13 @@ export function validateRegistry(registry, { abiFiles } = {}) {
     const s = a.source;
     if (!isObject(s)) say(`${where}: source is missing (where the ABI comes from)`);
     else {
-      if (!GITHUB_PINNED.test(s.url ?? '') && !NPM_PINNED.test(s.url ?? '')) say(`${where}: source.url must be a GitHub file at a fixed commit, or an npm package at a fixed version`);
+      if (s.onChain !== undefined) {
+        // Copied from the ABI the contract's uploader attached on chain, pinned to the code it came with.
+        if (!KOINOS_ADDRESS.test(s.onChain ?? '')) say(`${where}: source.onChain must be the contract address the ABI was read from`);
+        if (!SHA256_HEX.test(s.codeSha256 ?? '')) say(`${where}: source.codeSha256 must be the code fingerprint (64 hex) the ABI was read with`);
+        if (!DATE.test(s.copied ?? '')) say(`${where}: source.copied must be the date the ABI was read, like 2026-12-05`);
+        if (s.url !== undefined) say(`${where}: source has both url and onChain; use one`);
+      } else if (!GITHUB_PINNED.test(s.url ?? '') && !NPM_PINNED.test(s.url ?? '')) say(`${where}: source.url must be a GitHub file at a fixed commit, an npm package at a fixed version, or onChain`);
       if (typeof s.license !== 'string' || !s.license) say(`${where}: source.license is missing`);
       if (typeof s.author !== 'string' || !s.author) say(`${where}: source.author is missing`);
     }
