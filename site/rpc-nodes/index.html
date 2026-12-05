@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Public node list · Koinos Tools</title>
+  <meta name="description" content="The public Koinos API nodes, checked every 30 minutes, best first, in one file any app can read to switch to a working node when one fails.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Public node list</h1>
+    <p>Which Koinos API nodes work right now?</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A list of the public Koinos API nodes (the servers wallets and apps talk to), checked by GitHub every 30
+      minutes and put in order, best first. Apps read one small file to know which node to use, and which one to
+      switch to when a node fails.</p>
+
+    <h2>Why it matters</h2>
+    <p>When an app knows only one node and that node goes down, the app stops working. With this list, an app can
+      move to the next working node by itself. The list and the checks are free and open, so every Koinos app can
+      share them.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Open this page. It checks every node from your browser by itself. Press <strong>Check now</strong> to check again.</li>
+      <li>Read the table: <strong>Working</strong> nodes are safe to use; the first one is the best right now.</li>
+      <li>Building an app? Copy the file address under <strong>For app builders</strong> and follow the two steps there.</li>
+      <li>Running a public node? Fill in <strong>Add your node</strong>. The page checks it and gives you the lines to
+        send in, so everyone can use it.</li>
+    </ol>
+
+    <h3>Right now</h3>
+    <p><button type="button" id="check">Check now</button></p>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <table>
+      <thead><tr><th>#</th><th>Node</th><th>Run by</th><th>Now</th><th>Answer time</th><th>Newest block</th><th>Up, last day</th><th>Up, 2 weeks</th></tr></thead>
+      <tbody id="nodes"></tbody>
+    </table>
+    <p id="published" class="hint"></p>
+
+    <h3>For app builders</h3>
+    <ol>
+      <li>Read this file when your app starts. Its <code>order</code> lists the nodes, best first:
+        <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json</pre></div></li>
+      <li>Give that order to koilib. When a node fails, koilib moves on to the next one:
+        <div class="code"><button type="button" class="copy" data-copy="koilib">Copy</button><pre id="koilib">import { Provider } from 'koilib';
+import { loadNodes } from './tools/rpc-nodes/src/rpc-nodes.js';
+
+const { urls } = await loadNodes(); // never empty: falls back to the known nodes
+const provider = new Provider(urls);</pre></div></li>
+    </ol>
+    <p class="hint">Never send the same transaction to a second node because the first one was slow: it may already be
+      on its way. The read-only client below refuses to, and <a href="../koilib-fixes/">koilib fixes</a> shows how to
+      send safely.</p>
+
+    <h3>Add your node</h3>
+    <form id="add-form" class="form">
+      <label for="add-url">Node address</label>
+      <input id="add-url" type="url" placeholder="https://your-node.example" autocomplete="off" spellcheck="false" maxlength="200" required>
+      <label for="add-operator">Run by (your name or project)</label>
+      <input id="add-operator" type="text" autocomplete="off" maxlength="60" required>
+      <label for="add-source">A page where you say the node is public</label>
+      <input id="add-source" type="url" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200" required>
+      <button type="submit">Check my node</button>
+    </form>
+    <p id="add-note" class="result" aria-live="polite"></p>
+    <div id="add-result" hidden>
+      <p>It works. Send these lines in: open <a href="https://github.com/bawcejawn/Koinos-Tools/edit/main/site/health-board/nodes.json">the
+        node list on GitHub</a> (free account), add them inside <code>"nodes": [ ... ]</code> after the last node (with a
+        comma before), then click <strong>Commit changes</strong> and <strong>Propose changes</strong>.</p>
+      <div class="code"><button type="button" class="copy" data-copy="entry">Copy</button><pre id="entry"></pre></div>
+    </div>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The file (format <code>koinos-rpc-nodes/1</code>) has <code>chainId</code>, <code>checkedAt</code> (ms),
+        <code>order</code> (node addresses, best first) and <code>nodes</code>, each with <code>status</code>
+        (ok, slow, behind, stale, wrong-chain or down), <code>usable</code>, <code>latencyMs</code>, <code>height</code>,
+        <code>uptimeDay</code> and <code>uptimeTwoWeeks</code> (0 to 1). Best first means: usable now, then more uptime
+        over the last day, then faster. It is written by the <a href="../health-board/">health board's</a> check; the
+        list of nodes is <a href="../health-board/nodes.json">nodes.json</a>, changed only by reviewed pull request.</p>
+      <p>A small read-only client with failover (no dependencies, browser or Node.js). It moves to the next node only
+        when a node fails, never when the chain refuses a request, and it refuses to send transactions:</p>
+      <div class="code"><button type="button" class="copy" data-copy="client">Copy</button><pre id="client">import { loadNodes, createReadClient } from './tools/rpc-nodes/src/rpc-nodes.js';
+
+const { urls } = await loadNodes();
+const client = createReadClient(urls);
+const head = await client.call('chain.get_head_info');</pre></div>
+      <p>See the order from the command line (Node.js 22 or newer, in the Koinos Tools folder):</p>
+      <div class="code"><button type="button" class="copy" data-copy="run">Copy</button><pre id="run">npm run rpc-nodes</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

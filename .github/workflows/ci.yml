@@ -361,3 +361,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:governance
+
+  rpc-nodes:
+    # The public node list on a real local chain in Docker: the health board check writes the ranked
+    # file, the read-only client fails over from dead and silent nodes; then the page in a real
+    # browser, with the mainnet nodes answered by the local chain. Linux only. Read only.
+    name: Public node list end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:rpc-nodes
