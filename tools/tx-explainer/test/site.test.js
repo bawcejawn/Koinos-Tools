@@ -1,0 +1,53 @@
+// The explainer's web page: read only, text only, no wallet, scripts only from this site.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const page = read('site/tx-explainer/index.html');
+const app = read('site/tx-explainer/app.js');
+const lib = read('tools/tx-explainer/src/explain.js');
+
+test('text only, no key or seed fields, no wallet, nothing sent', () => {
+  for (const code of [app, lib]) {
+    assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+    assert.doesNotMatch(code, /privateKey|signTransaction|sendTransaction|submit_transaction|localStorage|sessionStorage|kondor/i);
+  }
+  assert.doesNotMatch(page, /type="password"|<iframe|<form|kondor\.min/i);
+  const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);
+  assert.ok(fields.length >= 4);
+  for (const field of fields) assert.doesNotMatch(field, /key|seed|phrase|password|mnemonic|secret|wif/i, field);
+  assert.match(page, /never asks for a key or seed phrase/);
+});
+
+test('scripts come from this site, and the CSP allows only the import map by its hash', () => {
+  const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../assets/copy.js', 'app.js']);
+  const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[^']+';/); // unsafe-eval: koilib's protobufjs decoders
+  assert.match(csp, /base-uri 'none'/);
+  assert.match(csp, /form-action 'none'/);
+  const inline = [...page.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.equal(inline.length, 1);
+  assert.ok(csp.includes(`'sha256-${createHash('sha256').update(inline[0]).digest('base64')}'`));
+  assert.deepEqual(JSON.parse(inline[0]), { imports: { koilib: '../assets/koilib-global.js' } });
+});
+
+test('links only to this project; nodes are the official one or this computer', () => {
+  const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
+  for (const host of hosts) assert.equal(host, 'github.com');
+  assert.match(app, /mainnet: 'https:\/\/api\.koinos\.io'/);
+  assert.match(app, /local: 'http:\/\/127\.0\.0\.1:8280'/);
+});
+
+test('the site build copies the explainer and everything it imports', () => {
+  for (const dir of ['tools/tx-explainer/src', 'tools/abi-registry/src', 'tools/wallet-scanner/src', 'tools/token-list/src', 'tools/upgrade-transparency/src']) {
+    assert.ok(TOOL_SOURCES.includes(dir), dir);
+  }
+  const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+  for (const i of imports) assert.match(i, /^\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency)\/src\/[a-z-]+\.js$/);
+});

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Transaction explainer · Koinos Tools</title>
+  <meta name="description" content="Paste a Koinos transaction and read, in plain words, what it will do before you sign it.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then reads 64-bit amounts exactly (like "unlimited", 2^64 - 1). -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Transaction explainer</h1>
+    <p>Read what a transaction will do, in plain words, before you sign it.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that takes a Koinos transaction and tells you what it does: who gets which tokens, who will be
+      allowed to spend them, which app is called, and how much Mana it may use. It also warns you about the
+      risky kinds: unlimited allowances, fake tokens, code uploads and apps nobody knows.</p>
+
+    <h2>Why it matters</h2>
+    <p>A wallet asks you to sign a transaction that is hard to read. A bad app can hide "let me spend all your
+      KOIN" behind a button that says "claim". Reading it first, in words, is the best way to catch that.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Copy the transaction (its JSON) from your wallet or app, or copy a transaction id (it starts with
+        <code>0x1220</code>) from an explorer.</li>
+      <li>Paste it into the box below. Or click an example:
+        <span class="demos" id="examples"></span>
+      </li>
+      <li>Click <strong>Explain</strong>.</li>
+      <li>Read the summary at the top first. <strong>Red</strong> means do not sign until you understand it,
+        <strong>amber</strong> means check something first.</li>
+    </ol>
+    <p class="notice">This page only reads. It never asks for a key or seed phrase, and it cannot sign or send
+      anything. Pasting a transaction here does not send it.</p>
+
+    <h2>Explain a transaction</h2>
+    <div class="form">
+      <label for="input">Transaction JSON or transaction id</label>
+      <textarea id="input" rows="8" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}  or  0x1220...'></textarea>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+        <option value="offline">Do not read the chain (lists only)</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <button id="explain" type="button">Explain</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <div id="verdict" class="answer"></div>
+      <h2>What it does</h2>
+      <ol id="operations" class="findings"></ol>
+      <div id="result-box" hidden>
+        <h3>What happened</h3>
+        <p id="receipt"></p>
+        <ul id="events" class="notes"></ul>
+      </div>
+      <h3>Warnings</h3>
+      <ul id="findings" class="findings"></ul>
+      <details>
+        <summary>Transaction details</summary>
+        <table><tbody id="header-rows"></tbody></table>
+      </details>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>How it reads a transaction</h3>
+      <ul>
+        <li>Each contract call is matched with a description of that contract's functions (its ABI) from the
+          <a href="../abi-registry/">ABI registry</a>; tokens use the standard token ABI. If none is known, it reads
+          the one the contract's uploader attached on chain, and says that nobody checked it.</li>
+        <li>Tokens are matched by address with the <a href="../token-list/">verified token list</a>, so a copy with
+          the same name is caught.</li>
+        <li>With a network picked, it also reads the chain: token decimals, whether a spender is an app or a plain
+          wallet, and whether a contract changed its code (the same checks as the
+          <a href="../wallet-scanner/">wallet safety scanner</a>).</li>
+        <li>For a transaction id, it gets the transaction and its result from the node, and lists what happened.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Koinos explorers (like KoinosScan) show sent transactions, and Kondor shows the operations before you
+          sign. We found no tool that explains them in words and warns about risks.</li>
+        <li>Other chains have this built into some wallets (transaction simulation and warnings).</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>Use it in your app or wallet before asking someone to sign:</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { explainTransaction, makeContext } from './explain.js'; // tools/tx-explainer/src/explain.js
+const ctx = makeContext({ files, registry, abis, chain: { url: 'https://api.koinos.io' } });
+const { verdict, operations } = await explainTransaction({ transaction }, ctx);
+console.log(verdict.text, operations.map((o) =&gt; o.text));</pre></div>
+      <p>Code, tests and how to load the lists: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/tx-explainer">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

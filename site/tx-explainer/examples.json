@@ -1,0 +1,91 @@
+{
+ "$comment": "Example transactions for the explainer page. Made-up addresses; nothing here was signed or sent. A test checks each one.",
+ "examples": [
+  {
+   "id": "send",
+   "label": "Send 10 KOIN",
+   "transaction": {
+    "header": {
+     "chain_id": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+     "rc_limit": "50000000",
+     "nonce": "CAM",
+     "payer": "19A2y7HZVgYsnHgg7Z2eFCn8hMGzrQcaKt"
+    },
+    "operations": [
+     {
+      "call_contract": {
+       "contract_id": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+       "entry_point": 670398154,
+       "args": "ChkAWXZkaFjSFo7WKaU6w_HfiBXQl6U-BJMzEhkAxQbVidurtkurwjNM-4jDuxQYOSmTO2onGICU69wD"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "approve-app",
+   "label": "Let KoinDX spend 5 KOIN",
+   "transaction": {
+    "header": {
+     "chain_id": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+     "rc_limit": "50000000",
+     "nonce": "CAM",
+     "payer": "19A2y7HZVgYsnHgg7Z2eFCn8hMGzrQcaKt"
+    },
+    "operations": [
+     {
+      "call_contract": {
+       "contract_id": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+       "entry_point": 1960973952,
+       "args": "ChkAWXZkaFjSFo7WKaU6w_HfiBXQl6U-BJMzEhkASNDWYZdHeig_Rn8I4UqOfj5cUzyaJtMCGIDKte4B"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "approve-unlimited",
+   "label": "A risky unlimited allowance",
+   "transaction": {
+    "header": {
+     "chain_id": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+     "rc_limit": "50000000",
+     "nonce": "CAM",
+     "payer": "19A2y7HZVgYsnHgg7Z2eFCn8hMGzrQcaKt"
+    },
+    "operations": [
+     {
+      "call_contract": {
+       "contract_id": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+       "entry_point": 1960973952,
+       "args": "ChkAWXZkaFjSFo7WKaU6w_HfiBXQl6U-BJMzEhkAYMRPEhk9vwdfr-zLu1xBCdjWniFRRuKOGP___________wE="
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "upload",
+   "label": "Code upload (never sign this)",
+   "transaction": {
+    "header": {
+     "chain_id": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+     "rc_limit": "50000000",
+     "nonce": "CAM",
+     "payer": "19A2y7HZVgYsnHgg7Z2eFCn8hMGzrQcaKt"
+    },
+    "operations": [
+     {
+      "upload_contract": {
+       "contract_id": "19A2y7HZVgYsnHgg7Z2eFCn8hMGzrQcaKt",
+       "bytecode": "AGFzbQEAAAA=",
+       "authorizes_call_contract": true,
+       "authorizes_transaction_application": true,
+       "authorizes_upload_contract": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

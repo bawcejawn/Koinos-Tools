@@ -1,0 +1,166 @@
+// Transaction explainer page. READ ONLY: no wallet, no key; nothing is signed or sent. Pasting a
+// transaction here does not send it. Everything decoded from the transaction or read from the chain
+// is shown with textContent, never as HTML.
+
+import { explainTransaction, fetchTransaction, loadAbiRegistry, makeContext, parseInput, MAINNET_CHAIN_ID } from '../lib/tools/tx-explainer/src/explain.js';
+import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+
+const NODES = {
+  mainnet: 'https://api.koinos.io',
+  local: 'http://127.0.0.1:8280',
+};
+const LEVEL_WORDS = { danger: 'Do not sign', warning: 'Check this', info: 'Good to know', ok: 'Fine' };
+const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', ok: 'good' };
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  input: $('input'), network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), explain: $('explain'),
+  status: $('status'), results: $('results'), verdict: $('verdict'), operations: $('operations'), findings: $('findings'),
+  headerRows: $('header-rows'), resultBox: $('result-box'), receipt: $('receipt'), events: $('events'), examples: $('examples'),
+};
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(text, kind = '') {
+  ui.status.replaceChildren(el('span', { class: kind, text }));
+}
+
+function nodeUrl() {
+  const choice = ui.network.value;
+  if (choice === 'offline') return null;
+  if (choice !== 'custom') return NODES[choice];
+  let url;
+  try {
+    url = new URL(ui.customUrl.value.trim());
+  } catch {
+    throw new Error('The node address must be a full web address, like https://api.example.com');
+  }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
+  return url.href;
+}
+
+let lists = null;
+async function loadLists() {
+  if (!lists) {
+    const base = new URL('../', location.href).href;
+    const [site, abi] = await Promise.all([loadSiteFiles(base), loadAbiRegistry(base)]);
+    lists = { files: site.files, registry: abi.registry, abis: abi.abis, notes: [...site.notes, ...abi.notes] };
+  }
+  return lists;
+}
+
+ui.network.addEventListener('change', () => {
+  ui.customRow.hidden = ui.network.value !== 'custom';
+});
+ui.explain.addEventListener('click', () => run());
+
+let busy = false;
+async function run() {
+  if (busy) return;
+  let parsed;
+  let url;
+  try {
+    parsed = parseInput(ui.input.value);
+    url = nodeUrl();
+  } catch (error) {
+    say(error.message, 'bad');
+    return;
+  }
+  if (parsed.id && !url) {
+    say('To look up a transaction id, pick a network (not "Do not read the chain").', 'bad');
+    return;
+  }
+  busy = true;
+  ui.explain.disabled = true;
+  ui.results.hidden = true;
+  try {
+    say('Reading the lists…');
+    const l = await loadLists();
+    let chainId = MAINNET_CHAIN_ID;
+    if (url) {
+      say('Connecting to the node…');
+      chainId = await readChainId(url);
+      if (ui.network.value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+      if (ui.network.value === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    }
+    if (parsed.id) {
+      say('Getting the transaction from the node…');
+      parsed = await fetchTransaction(url, parsed.id);
+    }
+    say('Reading the transaction…');
+    const ctx = makeContext({ chainId, files: l.files, notes: l.notes, registry: l.registry, abis: l.abis, chain: url ? { url } : null });
+    render(await explainTransaction(parsed, ctx));
+    say('Done. Nothing was signed or sent.', 'ok');
+  } catch (error) {
+    say(`Could not explain it: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+  } finally {
+    busy = false;
+    ui.explain.disabled = false;
+  }
+}
+
+function finding(f) {
+  const li = el('li', { class: `finding level-${f.level}` }, el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ', el('span', { text: f.text }));
+  if (f.where) li.append(' ', el('span', { class: 'hint', text: `(${f.where})` }));
+  return li;
+}
+
+function render(r) {
+  ui.verdict.className = `answer ${VERDICT_CLASS[r.verdict.level]}`;
+  ui.verdict.replaceChildren(el('p', {}, el('strong', { text: r.verdict.text })));
+
+  ui.operations.replaceChildren();
+  for (const op of r.operations) {
+    const worst = op.warnings.reduce((w, x) => (['danger', 'warning', 'info', 'ok'].indexOf(x.level) < ['danger', 'warning', 'info', 'ok'].indexOf(w) ? x.level : w), 'ok');
+    const li = el('li', { class: `finding level-${worst}` }, el('strong', { text: op.text }));
+    if (op.args?.length) {
+      const d = el('details', {}, el('summary', { text: `Function ${op.method}: its inputs` }));
+      const t = el('table');
+      for (const a of op.args) t.append(el('tr', {}, el('td', {}, el('code', { text: a.name })), el('td', { class: 'addr', text: a.value })));
+      d.append(t);
+      li.append(d);
+    }
+    ui.operations.append(li);
+  }
+
+  ui.findings.replaceChildren();
+  const shown = r.findings.filter((f) => f.level !== 'ok');
+  for (const f of shown) ui.findings.append(finding(f));
+  if (!shown.length) ui.findings.append(el('li', { text: 'None.' }));
+
+  ui.resultBox.hidden = !r.receiptText;
+  ui.receipt.textContent = r.receiptText ?? '';
+  ui.events.replaceChildren(...r.events.map((e) => el('li', { text: e.text })));
+
+  ui.headerRows.replaceChildren(...r.header.map((h) => el('tr', {}, el('th', { text: h.label }), el('td', { class: 'addr', text: h.value }))));
+  ui.results.hidden = false;
+}
+
+// Example buttons, from examples.json (made-up addresses; nothing there was signed or sent).
+(async () => {
+  try {
+    const res = await fetch('examples.json', { cache: 'no-cache' });
+    const { examples } = await res.json();
+    for (const e of examples) {
+      const b = el('button', { type: 'button', class: 'secondary', text: String(e.label) });
+      b.addEventListener('click', () => {
+        ui.input.value = JSON.stringify(e.transaction, null, 2);
+        ui.network.value = 'offline';
+        ui.customRow.hidden = true;
+        run();
+      });
+      ui.examples.append(b, ' ');
+    }
+  } catch {
+    ui.examples.textContent = '(examples could not be loaded)';
+  }
+})();
