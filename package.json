@@ -33,6 +33,8 @@
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
+    "mana-costs": "node tools/mana-calculator/src/cli.js",
+    "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js",
     "test:wallet-scanner": "node --test tools/wallet-scanner/e2e/wallet-scanner.e2e.js",
     "token-holders": "node tools/token-holders/src/cli.js",
     "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js",

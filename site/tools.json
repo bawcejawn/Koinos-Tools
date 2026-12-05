@@ -137,9 +137,9 @@
       "name": "Mana calculator",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "How much Mana a wallet has, what common actions cost, and when it will be full again.",
-      "page": null
+      "status": "live",
+      "summary": "How much Mana a wallet has, what common actions really cost (measured from recent mainnet blocks), and when it will be full again. Read only.",
+      "page": "mana-calculator"
     },
     {
       "id": "governance-tracker",
