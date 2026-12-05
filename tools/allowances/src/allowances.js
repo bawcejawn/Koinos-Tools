@@ -370,22 +370,6 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
   return result;
 }
 
-/**
- * Token allowances an address has given (to anyone). Used by the sealed contract templates (multisig,
- * token lock): an allowance given by the address's key BEFORE the contract was set up survives the set-up
- * and lets that spender take the contract's tokens. Checks KOIN and VHP on mainnet, every token the
- * address's history shows an approve for, and `extraTokens`. Returns { rows: [{ token: { address, symbol, decimals }, spender, value, unlimited }],
- * complete } (complete is false when part of it could not be checked).
- */
-export async function checkAccountAllowances(provider, address, { network = 'test', extraTokens = [], untilTransaction } = {}) {
-  const knownTokens = network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [];
-  const r = await checkWallet(provider, address, { knownTokens, extraTokens, untilTransaction });
-  // A token whose history shows an approve by this address, but which can not list allowances: one may exist.
-  const unreadable = r.unsupported.filter((t) => (r.history.tokens ?? []).includes(t.address));
-  const complete = r.failed.length === 0 && r.incomplete.length === 0 && unreadable.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
-  return { rows: r.rows, complete, failed: r.failed, unreadable };
-}
-
 function plain(error) {
   return explainError(error)?.message ?? String(error?.message ?? error).slice(0, 300);
 }

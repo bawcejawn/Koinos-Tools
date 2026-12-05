@@ -15,7 +15,7 @@
 
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { checkAccountAllowances } from '../../allowances/src/allowances.js';
+import { checkAccountAllowances } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,

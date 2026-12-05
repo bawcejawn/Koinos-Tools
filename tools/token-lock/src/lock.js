@@ -14,8 +14,7 @@
 import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { checkAccountAllowances } from '../../allowances/src/allowances.js';
-import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 

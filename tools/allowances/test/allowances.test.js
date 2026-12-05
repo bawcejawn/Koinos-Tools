@@ -5,8 +5,9 @@ import { Contract, Serializer, Signer, utils } from 'koilib';
 import { NodeError, SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import {
   MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
-  checkAccountAllowances, findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
+  findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
 } from '../src/allowances.js';
+import { checkAccountAllowances } from '../src/sealed.js';
 
 // Everything here runs against a fake node in memory. Keys are random, made at run time.
 const newAddress = () => new Signer({ privateKey: randomBytes(32) }).getAddress();
