@@ -47,6 +47,7 @@ export const TOOL_SOURCES = [
   'tools/event-recipes/src',
   'tools/wallet-history/src',
   'tools/burn-rewards/src',
+  'tools/portfolio/src',
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
