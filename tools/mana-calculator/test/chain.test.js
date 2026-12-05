@@ -45,6 +45,8 @@ test('balanceOfArgs is field 1 with the 25 address bytes', async () => {
   const args = Buffer.from(balanceOfArgs(bytes), 'base64url');
   assert.equal(args[0], 0x0a);
   assert.equal(args[1], 25);
+  // Padded base64, as the node's JSON-RPC needs (any length).
+  assert.equal(balanceOfArgs(Uint8Array.from([1, 2])), 'CgIBAg==');
   assert.deepEqual([...args.subarray(2)], [...bytes]);
 });
 

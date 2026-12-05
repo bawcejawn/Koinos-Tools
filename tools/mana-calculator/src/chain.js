@@ -70,7 +70,8 @@ export async function addressBytes(address) {
 function toBase64Url(bytes) {
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // Keeps the "=" padding: the node's JSON-RPC refuses args without it ("Unable to translate request").
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_');
 }
 
 function fromBase64Url(text) {
