@@ -8,6 +8,7 @@ import {
 } from '../lib/tools/token-holders/src/holders.js';
 import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
@@ -123,6 +124,10 @@ async function read({ further = false } = {}) {
     return;
   }
   const token = $('token').value.trim();
+  if (!token) {
+    say('Pick a token from the list, or paste its address.', 'bad');
+    return;
+  }
   try {
     await addressBytes(token);
   } catch (e) {
@@ -155,7 +160,7 @@ async function read({ further = false } = {}) {
     if (progress.failed.length) say(`Done, but ${progress.failed.length} balances could not be read (the node was busy). Press “Read further back” to try them again.`);
     await render();
   } catch (e) {
-    say(`Could not read this token: ${e.message}`, 'bad');
+    say(plainError(e, 'Could not read this token: '), 'bad');
   } finally {
     controller = null;
     busy(false);

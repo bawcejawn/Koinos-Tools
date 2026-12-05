@@ -4,6 +4,7 @@
 
 import { explainTransaction, fetchTransaction, loadAbiRegistry, makeContext, parseInput, MAINNET_CHAIN_ID } from '../lib/tools/tx-explainer/src/explain.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { plainError } from '../assets/errors.js';
 
 const NODES = {
   mainnet: 'https://api.koinos.io',
@@ -101,7 +102,7 @@ async function run() {
     render(await explainTransaction(parsed, ctx));
     say('Done. Nothing was signed or sent.', 'ok');
   } catch (error) {
-    say(`Could not explain it: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+    say(plainError(error, 'Could not explain it: '), 'bad');
   } finally {
     busy = false;
     ui.explain.disabled = false;

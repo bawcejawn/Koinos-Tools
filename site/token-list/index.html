@@ -83,17 +83,21 @@
       <tbody id="tokens"><tr><td colspan="3">Loading…</td></tr></tbody>
     </table>
 
-    <h2>Known code, not reviewed <span id="count-known" class="hint"></span></h2>
-    <table>
-      <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
-      <tbody id="tokens-known"></tbody>
-    </table>
+    <details>
+      <summary>Known code, not reviewed <span id="count-known" class="hint"></span></summary>
+      <table>
+        <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
+        <tbody id="tokens-known"></tbody>
+      </table>
+    </details>
 
-    <h2>Found on chain, not reviewed <span id="count-unreviewed" class="hint"></span></h2>
-    <table>
-      <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
-      <tbody id="tokens-unreviewed"></tbody>
-    </table>
+    <details>
+      <summary>Found on chain, not reviewed <span id="count-unreviewed" class="hint"></span></summary>
+      <table>
+        <thead><tr><th>Token</th><th>Address</th><th>Where it was found</th></tr></thead>
+        <tbody id="tokens-unreviewed"></tbody>
+      </table>
+    </details>
 
     <h2>Known look-alikes (not the real token)</h2>
     <table>
@@ -101,7 +105,8 @@
       <tbody id="lookalikes"></tbody>
     </table>
 
-    <h2>For wallet and app makers</h2>
+    <details>
+      <summary>For wallet and app makers</summary>
     <p>The list is a JSON file. Read it from this address (free, no key, open to any website):</p>
     <div class="code"><button type="button" class="copy" data-copy="list-url">Copy</button><pre id="list-url">https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json</pre></div>
     <p>Match tokens by <strong>address</strong>, never by symbol. Use the symbol only to warn: if a token that is not on
@@ -113,6 +118,7 @@ const { status, real } = checkToken(list, { address, symbol });
 // status: 'verified' | 'listed' (known-code or unreviewed) | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
     <p>The format is written up as an open standard: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/token-list">standards/token-list</a>.
       It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
+    </details>
 
     <h2>Add or fix a token</h2>
     <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a>
@@ -120,5 +126,8 @@ const { status, real } = checkToken(list, { address, symbol });
       the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
     <p class="hint" id="updated"></p>
   </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
 </body>
 </html>

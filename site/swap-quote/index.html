@@ -95,7 +95,8 @@
       </table>
     </section>
 
-    <h2>For developers</h2>
+    <details>
+      <summary>For developers</summary>
     <p>The standard is in <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/swap-quote">standards/swap-quote</a>.
       The reference library (no dependencies, works in Node and the browser) is in
       <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/swap-quote">tools/swap-quote</a>.</p>
@@ -107,9 +108,10 @@ const { venues, tokens: info } = await loadVenues(call, MAINNET, tokens);
 const KOIN = tokens[0], VUSDT = tokens[2];
 const best = bestRoute(venues, KOIN, VUSDT, 100n * 10n ** 8n); // 100 KOIN, in whole units
 console.log(buildQuote(best, { tokenIn: info[KOIN], tokenOut: info[VUSDT], network: 'mainnet', slippageBps: 50 }));</pre></div>
+    </details>
   </main>
   <footer>
-    <p>Free and open (MIT). <a href="https://github.com/bawcejawn/Koinos-Tools">Source on GitHub</a>.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

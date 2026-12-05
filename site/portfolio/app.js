@@ -3,6 +3,8 @@
 
 import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { plainError } from '../assets/errors.js';
+import { showRelated } from '../assets/related.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -82,7 +84,7 @@ async function show() {
     render(p, choice);
     say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
-    say(`Could not read the portfolio: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+    say(plainError(error, 'Could not read the portfolio: '), 'bad');
   } finally {
     busy = false;
     ui.show.disabled = false;
@@ -138,6 +140,7 @@ function render(p, choice) {
   link.searchParams.set('address', p.owners.join(','));
   if (choice === 'local') link.searchParams.set('network', 'local');
   ui.share.href = link.href;
+  showRelated(document.getElementById('related'), p.owners.length === 1 ? p.owners[0] : '', 'portfolio', choice);
   ui.results.hidden = false;
 }
 

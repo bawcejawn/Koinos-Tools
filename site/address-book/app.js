@@ -9,6 +9,7 @@ import {
 import { describe, makeContext as historyContext, readHistoryPage, addTimes } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { copyButton } from '../assets/copy.js';
+import { plainError, isNetworkError } from '../assets/errors.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -202,7 +203,7 @@ ui.refresh.addEventListener('click', async () => {
         const w = await describe(item, e.address, ctx);
         activity.set(e.address, { text: `${item.time ? `${new Date(item.time).toLocaleString()}: ` : ''}${w.title}` });
       } catch (error) {
-        if (round === networkRound) activity.set(e.address, { text: `Could not read (${String(error?.message ?? error).slice(0, 80)})` });
+        if (round === networkRound) activity.set(e.address, { text: isNetworkError(error) ? 'Could not reach a node' : `Could not read (${String(error?.message ?? error).slice(0, 80)})` });
       }
     }
     if (round !== networkRound) {
@@ -214,7 +215,7 @@ ui.refresh.addEventListener('click', async () => {
     renderBook();
     say(ui.bookStatus, `Watch list read: ${new Date().toLocaleString()}.`, 'ok');
   } catch (error) {
-    say(ui.bookStatus, `Could not read the watch list: ${String(error?.message ?? error).slice(0, 200)}`, 'bad');
+    say(ui.bookStatus, plainError(error, 'Could not read the watch list: '), 'bad');
   } finally {
     ui.refresh.disabled = !book.entries.some((e) => e.watch);
   }
@@ -250,7 +251,7 @@ async function check() {
     render(r, node.choice);
     say(ui.status, `Checked: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
-    say(ui.status, String(error?.message ?? error).slice(0, 300), 'bad');
+    say(ui.status, plainError(error), 'bad');
   } finally {
     busy = false;
     ui.check.disabled = false;

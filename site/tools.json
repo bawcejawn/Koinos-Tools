@@ -48,7 +48,7 @@
       "kind": "standard",
       "category": "wallet",
       "status": "live",
-      "summary": "Every Koinos token we can find, in three plain tiers (verified, known code, unreviewed), plus known copies to avoid. One open file any wallet or app can read, with a page to check any token.",
+      "summary": "Every Koinos token we can find, in three plain groups (verified, known code, found on chain), plus known copies to avoid. One open file any wallet can read, and a page to check any token.",
       "page": "token-list"
     },
     {
@@ -88,7 +88,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, in plain words, with alerts by email. Also keeps the public node list: the nodes ranked best first, in one small file any app reads to switch to a working node.",
+      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, with email alerts. Also the ranked node list apps use to switch to a working node.",
       "page": "health-board"
     },
     {
@@ -108,7 +108,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "Look up what any Koinos contract's functions are called and what they take: an open list of checked ABIs (system contracts from public source code; A Few Pools, Knode Games and Nicknames from the ABI on chain), tested against mainnet weekly, plus the ABI any other contract carries on chain, clearly marked as unchecked.",
+      "summary": "See what a contract's functions are called and what they take. Checked ABIs for known contracts, tested weekly; any other contract's ABI is shown and marked unchecked.",
       "page": "abi-registry"
     },
     {
@@ -208,7 +208,7 @@
       "kind": "tool",
       "category": "wallet",
       "status": "live",
-      "summary": "Save addresses with your own labels, kept only in your browser. Check any address or @name before you send: wallet or contract, known app or token, a copy of one, or a look-alike of an address you saved.",
+      "summary": "Save addresses with your own labels, kept only in your browser, and check any address or @name before you send: what it is, and whether it copies one you know.",
       "page": "address-book"
     },
     {
@@ -226,7 +226,7 @@
       "number": 32,
       "name": "Token launch templates",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Start a real token from a checked template, with an optional buy and sell tax (at most 10%, can only go down), a fixed supply and a code you can lock forever. Try it on the local test chain first. Not a launchpad.",
       "page": "token-launch"
@@ -276,7 +276,7 @@
       "number": 37,
       "name": "Token lock: vesting, staking rewards and liquidity lock",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Lock tokens until a date or release them bit by bit (vesting), pay holders staking rewards, or lock pool shares so liquidity cannot be pulled. A checked template, tried on the local test chain first.",
       "page": "token-lock"
@@ -286,7 +286,7 @@
       "number": 38,
       "name": "2-of-3 multisig wallet",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "planned",
       "summary": "A shared wallet where any 2 of 3 keys must agree before tokens move, so one lost or stolen key cannot empty it. A checked template, tried on the local test chain first.",
       "page": null
@@ -296,7 +296,7 @@
       "number": 39,
       "name": "Escrow for OTC and P2P deals",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Two people trade tokens without trusting each other: both deposit, the swap happens only when both sides are in, and anyone gets their tokens back after a deadline. A checked template, tried on the local test chain first.",
       "page": "escrow"
@@ -306,7 +306,7 @@
       "number": 40,
       "name": "DAO voting",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Proposals that token holders vote on, with a start, an end and a minimum turnout. Votes count locked tokens, so nobody can vote twice by moving tokens. Built from the A Few Pools votes contract.",
       "page": "dao-voting"
@@ -316,7 +316,7 @@
       "number": 41,
       "name": "Fair sale with a bonding curve",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Sell a token at a price that rises as more is sold, by a fixed public formula, so early and late buyers know the rules. Buyers can sell back to the curve. A simple template, not a launchpad.",
       "page": "fair-sale"
@@ -326,7 +326,7 @@
       "number": 42,
       "name": "Raffle and giveaway with provably fair winners",
       "kind": "tool",
-      "category": "developer",
+      "category": "create",
       "status": "live",
       "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
       "page": "raffle"

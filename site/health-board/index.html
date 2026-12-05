@@ -112,7 +112,8 @@
     </table>
     <p id="published" class="hint" aria-live="polite"></p>
 
-    <h3>For app builders</h3>
+    <details>
+      <summary>For app builders: use this list in your app</summary>
     <ol>
       <li>Read this file when your app starts. Its <code>order</code> lists the nodes, best first:
         <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json</pre></div></li>
@@ -127,6 +128,7 @@ const provider = new TimeoutProvider(urls);</pre></div></li>
     </ol>
     <p class="hint">Never send the same transaction to a second node because the first one was slow: it may already be
       on its way. <code>TimeoutProvider</code> and the read-only client below never do.</p>
+    </details>
 
     <h3>Add your public node</h3>
     <p>Running a node anyone may use? Fill this in. The page checks it from your browser and gives you the lines to
@@ -184,5 +186,8 @@ const head = await client.call('chain.get_head_info');</pre></div>
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
     </details>
   </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
 </body>
 </html>

@@ -4,6 +4,8 @@
 
 import { UNLIMITED, formatAmount, loadSiteFiles, scanWallet } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { plainError } from '../assets/errors.js';
+import { showRelated } from '../assets/related.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', network: 'mainnet', label: 'Koinos mainnet' },
@@ -129,7 +131,7 @@ async function scan() {
     render(report, choice);
     say(`Scan done: ${new Date().toLocaleString()}.`, 'ok');
   } catch (error) {
-    say(`The scan could not run: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+    say(plainError(error, 'The scan could not run: '), 'bad');
   } finally {
     busy = false;
     ui.scan.disabled = false;
@@ -202,6 +204,7 @@ function render(report, choice) {
   link.searchParams.set('address', report.owner);
   if (choice === 'local') link.searchParams.set('network', 'local');
   ui.share.href = link.href;
+  showRelated(document.getElementById('related'), report.owner, 'wallet-scanner', choice);
   ui.results.hidden = false;
 }
 

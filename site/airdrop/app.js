@@ -18,6 +18,7 @@ import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
 import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -275,7 +276,7 @@ $('audit').addEventListener('click', async () => {
     say(result.pass ? 'The token passed. Now pick who gets it (step 3).' : 'The token did not pass. See why above.', result.pass ? 'ok' : 'bad');
   } catch (error) {
     state.audit = null;
-    say(`Could not check the token: ${error.message}`, 'bad');
+    say(plainError(error, 'Could not check the token: '), 'bad');
   } finally {
     setBusy(false);
   }
@@ -336,7 +337,7 @@ $('read-holders').addEventListener('click', async () => {
     state.holders = { token, decimals: null, holders, source: 'chain' };
     $('holders-status').textContent = `${n(holders.length)} holders of ${token}${complete ? '' : ` (only the newest ${n(HOLDER_ENTRIES)} history entries were read, so some older holders may be missing)`}.`;
   } catch (error) {
-    $('holders-status').textContent = `Could not read the holders: ${error.message}`;
+    $('holders-status').textContent = plainError(error, 'Could not read the holders: ');
   } finally {
     state.stop = null;
     setBusy(false);

@@ -8,6 +8,7 @@ import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress,
 import { validateCodeChecks, verifiedFromIndex } from '../lib/tools/governance/src/code-checks.js';
 import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
+import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
@@ -203,7 +204,8 @@ async function check() {
       box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes, launched: r.launched ?? {}, currentMethods, twins, notes, sources }));
     }
   } catch (err) {
-    $('status').textContent = err.message;
+    $('status').className = 'result bad';
+    $('status').textContent = plainError(err);
   } finally {
     busy = false;
     $('refresh').disabled = false;

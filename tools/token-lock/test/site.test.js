@@ -22,7 +22,7 @@ test('the page: pinned local scripts only, the import map hash matches, no key o
 test('the page shows data only as text, imports only this repo\'s code, and checks the code it uploads', () => {
   const app = read('site/token-lock/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(koilib|\.\.\/lib\/tools\/(token-lock|token-launch|koilib-fixes)\/src\/.+)$/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(koilib|\.\.\/lib\/tools\/(token-lock|token-launch|koilib-fixes)\/src\/.+|\.\.\/assets\/errors\.js)$/);
   assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
   assert.match(app, /!read\.sealed \|\| !read\.proven\) throw/, 'a token lock without its safety switches or its set-up proof is refused');
   assert.match(app, /state\.built\.oneWay && !\$\('confirm'\)\.checked/);

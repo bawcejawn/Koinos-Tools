@@ -5,6 +5,8 @@
 import { EXPLORERS, LIMITS, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { plainError } from '../assets/errors.js';
+import { showRelated } from '../assets/related.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -111,9 +113,10 @@ async function start() {
     state = { owner, url, choice, chainId, ctx, items: [], next: null, done: false };
     await readPage();
     updateShare();
+    showRelated(document.getElementById('related'), owner, 'wallet-history', choice);
     ui.results.hidden = false;
   } catch (error) {
-    say(`Could not read the history: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+    say(plainError(error, 'Could not read the history: '), 'bad');
   } finally {
     busy = false;
     ui.show.disabled = false;
@@ -138,7 +141,7 @@ async function more() {
   try {
     await readPage();
   } catch (error) {
-    say(`Could not read more: ${String(error?.message ?? error).slice(0, 300)}`, 'bad');
+    say(plainError(error, 'Could not read more: '), 'bad');
   } finally {
     busy = false;
     ui.older.disabled = state.done;

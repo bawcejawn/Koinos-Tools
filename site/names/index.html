@@ -25,7 +25,9 @@
     <h2>What it is</h2>
     <p>Koinos has free @names, like <code>@alice</code>, that point to a wallet address. This page looks a name up
       (or shows the names of an address), warns you when a name could be a copy of another one, and lets you create
-      your own @name. It uses the Koinos Nicknames contract, the same one Kollection and Knode Games use.</p>
+      your own @name. It uses the Koinos Nicknames contract, the same one Kollection and Knode Games use.
+      About to send to someone? The <a href="../address-book/">address check</a> looks up @names too, and also compares
+      the address with the ones you saved.</p>
 
     <h2>Why it matters</h2>
     <p>A name is easier to read than an address, so people trust it. But names are free and first come, first served:
@@ -107,5 +109,8 @@ console.log(await namesOf('https://api.koinos.io', '1YourAddress...')); // { mai
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/names">Code and tests</a></p>
     </details>
   </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
 </body>
 </html>
