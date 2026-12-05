@@ -49,4 +49,4 @@ for (const [c, e, label, a] of [['159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv', 424408846
   const pad = a + '='.repeat((4 - a.length % 4) % 4);
   console.log(label, JSON.stringify(await rpc('chain.read_contract', { contract_id: c, entry_point: e, args: pad })).slice(0, 1500));
 }
-function fromBase58b(s) { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'; let n = 0n; for (const ch of s) n = n * 58n + BigInt(A.indexOf(ch)); let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex; return Buffer.from(hex, 'hex'); }
+function fromBase58b(s) { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'; let n = 0n; for (const ch of s) n = n * 58n + BigInt(A.indexOf(ch)); let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex; const z = s.match(/^1*/)[0].length; return Buffer.concat([Buffer.alloc(z), Buffer.from(hex, 'hex')]); }
