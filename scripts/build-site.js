@@ -45,6 +45,7 @@ export const TOOL_SOURCES = [
   'tools/governance/src',
   'tools/rpc-nodes/src',
   'tools/event-recipes/src',
+  'tools/portfolio/src',
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

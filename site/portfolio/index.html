@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Portfolio · Koinos Tools</title>
+  <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Portfolio</h1>
+    <p>Everything your Koinos wallets hold, and what it is worth.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that finds every token one or more Koinos wallets hold, adds them up, and shows what each is worth
+      in KOIN and in US dollars. Prices come straight from the KoinDX pools on the chain, not from a website.
+      It also shows what selling would really pay, because a small pool pays much less than its price.</p>
+
+    <h2>Why it matters</h2>
+    <p>Koinos tokens are spread over many contracts and wallets, and no wallet shows them all with values.
+      A big number can also be misleading: a token in a tiny pool, or a copy of a real token, is worth far less
+      than it looks. This page says so plainly, and leaves copies out of the total.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste one wallet address (it starts with <strong>1</strong>), or several, one per line.</li>
+      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+      <li>Click <strong>Show portfolio</strong> and wait a few seconds.</li>
+      <li>Read the total at the top, then each token below it. Notes in amber or red tell you when a value is
+        not what it seems.</li>
+      <li>Missing a token? Open <strong>Also check these tokens</strong>, paste its address, and click
+        <strong>Show portfolio</strong> again.</li>
+    </ol>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
+      Prices are a guide, not advice.</p>
+
+    <h2>See a portfolio</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="owners">Wallet addresses (one per line, up to 10)</label>
+      <textarea id="owners" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
+      <details>
+        <summary>Also check these tokens (optional)</summary>
+        <label for="tokens">Token contract addresses, one per line</label>
+        <textarea id="tokens" rows="2" spellcheck="false" autocomplete="off"></textarea>
+      </details>
+      <button id="show" type="button">Show portfolio</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <div id="total" class="answer"></div>
+      <table>
+        <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <ul id="notes" class="notes"></ul>
+      <p><a id="share" href="#">Link to this portfolio</a> <span class="hint">(fills in the wallets; it reads when you click Show portfolio)</span></p>
+    </section>
+
+    <details>
+      <summary>More details: how prices are worked out, what already exists, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li><strong>Which tokens:</strong> KOIN, VHP, vUSDT, vUSDC and vETH, every token in the newest 1,000
+          history entries of each wallet, and any you type in.</li>
+        <li><strong>Amounts:</strong> each token's own <code>balance_of</code>, for each wallet, added up.</li>
+        <li><strong>Value in KOIN:</strong> the token's KoinDX pool with KOIN, at the pool's price now. The page
+          also works out what selling all of it in that pool would pay, and says so when it is 5% or more
+          less. A pool with under 10,000 KOIN in it is called out as easy to move.</li>
+        <li><strong>Value in dollars:</strong> the KOIN price from the KOIN/vUSDT and KOIN/vUSDC pools, each
+          counted by the money in it (the same weighted median as the <a href="../twap-price/">fair price</a>
+          tool). vUSDT and vUSDC count as one dollar each: they are bridged 1:1 to USDT and USDC.</li>
+        <li><strong>Copies of real tokens</strong> (from the <a href="../token-list/">verified token list</a>)
+          are shown in red and never counted. Tokens that are not verified are counted with a note.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Explorers show the balances of one address. Wallets show their own accounts, with prices for a few
+          tokens. We found no Koinos page that adds up several wallets, values every token from the chain, and
+          says what selling would really pay.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies, runs in Node and in the browser:</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { readPortfolio, MAINNET_CHAIN_ID } from './portfolio.js'; // tools/portfolio/src/portfolio.js
+import { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
+const { files, notes } = await loadSiteFiles();
+const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_CHAIN_ID, owners: ['1...'], files, notes });
+console.log(p.totals.usd, p.rows.map((r) => [r.symbol, r.total, r.usd]));</pre></div>
+      <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/portfolio">the tool's README</a>.
+        It is tested with real mainnet pool data and end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

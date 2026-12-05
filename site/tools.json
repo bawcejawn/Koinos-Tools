@@ -207,9 +207,9 @@
       "name": "Portfolio",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Everything one or more wallets hold, with its value in KOIN and US dollars read from the pools, and what selling would really pay. Look-alike tokens are never counted. Read only.",
-      "page": null
+      "page": "portfolio"
     },
     {
       "id": "address-book",
