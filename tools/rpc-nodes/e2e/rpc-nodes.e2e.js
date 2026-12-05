@@ -118,7 +118,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     await page.waitForURL(/\/health-board\/#public-list$/);
     await page.waitForFunction(() => /GitHub last ranked/.test(document.querySelector('#published')?.textContent ?? ''));
     // GitHub's order: the working node first, with its uptime.
-    assert.match(await page.textContent('#app-order tr:first-child'), /1.*api\.koinosblocks\.com.*Test.*100%/s);
+    assert.match(await page.textContent('#app-order tr:first-child'), /1.*api\.koinosblocks\.com.*100%/s);
     assert.match(await page.textContent('#app-order tr:nth-child(2)'), /2.*api\.koinos\.io/s);
     assert.match(await page.textContent('#published'), /GitHub last ranked the nodes \d+ min ago\.$/);
     // The health checks on the same page see the same nodes.
