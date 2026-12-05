@@ -20,6 +20,7 @@ export const MESSAGES = {
   lock_info: [
     [1, 'template', 'string'], [2, 'name', 'string'], [3, 'lock_count', 'uint64'], [4, 'pool_count', 'uint64'],
     [5, 'max_lock_ms', 'uint64'], [6, 'min_reward_ms', 'uint64'], [7, 'max_reward_ms', 'uint64'],
+    [8, 'setup_transaction', 'bytes'], [9, 'setup_height', 'uint64'],
   ],
 
   // Locks and vesting.

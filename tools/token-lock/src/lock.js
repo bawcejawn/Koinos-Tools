@@ -20,7 +20,7 @@ import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-token-lock/1';
 // SHA-256 of every token lock build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '3fe27610f9b251cf9739ddd6334ec3f12fbb576c8bc51f5584984df75223f889': TEMPLATE,
+  'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -79,9 +79,45 @@ export function describeLock(lock, nowMs) {
   return { kind: allAtOnce ? 'all at once' : 'vesting', status, left };
 }
 
+const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const fromB64 = (text) => utils.decodeBase64url(String(text ?? '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+
 /**
- * Reads a token lock: { exists, isTokenLock, knownTemplate, codeSha256, sealed, info, reason }.
- * sealed is true when all three "authorizes" switches are on (the contract decides everything).
+ * Checks the token lock's proof of a clean start: the transaction initialize saved must be on the chain,
+ * in a block near the saved height, not reverted, with exactly two operations: this code uploaded to
+ * this address with all three switches on, then initialize. (initialize refuses when the address holds
+ * data written by earlier code, so a copy with fake records can never have such a transaction.)
+ * Returns { ok, reason }.
+ */
+export async function checkSetupProof(provider, locker, info) {
+  if (!info.setupTransaction || !info.setupHeight) return { ok: false, reason: 'It does not say how it was set up.' };
+  const txId = `0x${toHex(fromB64(info.setupTransaction))}`;
+  const head = await provider.getHeadInfo();
+  const answer = await provider.call('block_store.get_blocks_by_height', {
+    head_block_id: head.head_topology.id, ancestor_start_height: Number(info.setupHeight), num_blocks: 2, return_block: true, return_receipt: true,
+  });
+  for (const item of answer?.block_items ?? []) {
+    const tx = (item.block?.transactions ?? []).find((x) => x?.id === txId);
+    if (!tx) continue;
+    const receipt = (item.receipt?.transaction_receipts ?? []).find((x) => x?.id === txId);
+    if (!receipt || receipt.reverted) return { ok: false, reason: 'Its set-up transaction was reverted.' };
+    const ops = tx.operations ?? [];
+    const up = ops[0]?.upload_contract;
+    const init = ops[1]?.call_contract;
+    if (ops.length !== 2 || !up || !init) return { ok: false, reason: 'Its set-up transaction is not an upload followed by initialize.' };
+    if (up.contract_id !== locker || init.contract_id !== locker || Number(init.entry_point) !== ENTRY.initialize) return { ok: false, reason: 'Its set-up transaction is for another address.' };
+    if (!(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract)) return { ok: false, reason: 'It was set up with a safety switch off.' };
+    const sha = await sha256Hex(fromB64(up.bytecode));
+    if (!TEMPLATE_CODE[sha]) return { ok: false, reason: 'It was set up with code that is not a Koinos Tools build.' };
+    return { ok: true };
+  }
+  return { ok: false, reason: 'Its set-up transaction was not found where it says.' };
+}
+
+/**
+ * Reads a token lock: { exists, isTokenLock, knownTemplate, codeSha256, sealed, proven, info, reason }.
+ * sealed: all three "authorizes" switches are on. proven: checkSetupProof passed. Use it only when
+ * knownTemplate, sealed and proven are all true.
  */
 export async function readTokenLock({ provider, nodeUrl }, locker) {
   if (!ADDRESS.test(String(locker))) return { exists: false, reason: 'That is not a Koinos address.' };
@@ -89,15 +125,23 @@ export async function readTokenLock({ provider, nodeUrl }, locker) {
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
-  if (!knownTemplate) {
-    return { exists: true, isTokenLock: false, knownTemplate, codeSha256: state.codeSha256, sealed, reason: 'This contract\'s code is not a token lock published by Koinos Tools.' };
-  }
+  const base = { exists: true, isTokenLock: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, sealed, proven: false };
+  if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a token lock published by Koinos Tools.' };
   const { result } = await lockContract(locker, provider).functions.get_info({});
   const info = {
     template: result?.template ?? '', name: result?.name ?? '', lockCount: big(result?.lock_count), poolCount: big(result?.pool_count),
+    setupTransaction: result?.setup_transaction ?? '', setupHeight: big(result?.setup_height),
   };
-  if (!info.template) return { exists: true, isTokenLock: true, knownTemplate, codeSha256: state.codeSha256, sealed, notSetUp: true, info, reason: 'This token lock is not set up yet.' };
-  return { exists: true, isTokenLock: true, knownTemplate, codeSha256: state.codeSha256, sealed, info };
+  if (!info.template) return { ...base, notSetUp: true, info, reason: 'This token lock is not set up yet.' };
+  if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
+  let proof;
+  try {
+    proof = await checkSetupProof(provider, locker, info);
+  } catch (e) {
+    proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
+  }
+  if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it: it may hold fake records.` };
+  return { ...base, proven: true, info };
 }
 
 export async function readLock(provider, locker, id) {
@@ -216,6 +260,7 @@ export async function buildAction(kind, params, ctx) {
       if (end - now > BigInt(LIMITS.maxLockMs)) throw new Error('Unlock date: at most 100 years ahead.');
       const startEff = start === 0n ? now : start;
       if (vesting && start !== 0n && start >= end) throw new Error('Start date: must be before the end date.');
+      if (vesting && start !== 0n && start + 600_000n < now) throw new Error('Start date: can not be in the past (leave it empty to start now).');
       if (vesting && cliff !== 0n && (cliff < startEff || cliff > end)) throw new Error('Cliff date: must be between the start and the end date.');
       const t = title(params.title);
       const lines = [
@@ -295,13 +340,10 @@ export async function buildAction(kind, params, ctx) {
       if (!pool) throw new Error('Open the pool first.');
       const amount = amountOf(params.amount);
       if (amount > (ctx.stake?.staked ?? 0n)) throw new Error('That is more than your wallet has staked here.');
-      const ops = [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount) })];
+      // Rewards are collected separately, so a broken reward token can never stop a stake coming back.
       const lines = [`Take ${show(amount)} back from pool ${pool.id}.`];
-      if ((ctx.stake?.earned ?? 0n) > 0n) {
-        ops.push(await op('claim_rewards', { id: String(pool.id), staker: wallet }));
-        lines.push('Also collect the rewards you have earned.');
-      }
-      return { operations: ops, lines };
+      if ((ctx.stake?.earned ?? 0n) > 0n) lines.push('Your rewards stay in the pool for you: collect them with Collect rewards.');
+      return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount) })], lines };
     }
     case 'claim_rewards': {
       const pool = ctx.pool;
@@ -466,7 +508,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
   onStep('confirm');
   const read = await readTokenLock({ provider, nodeUrl }, locker);
-  if (!read.isTokenLock || !read.knownTemplate || !read.sealed || read.notSetUp || read.info.name !== String(name).trim()) {
+  if (!read.isTokenLock || !read.knownTemplate || !read.sealed || !read.proven || read.notSetUp || read.info.name !== String(name).trim()) {
     throw new Error(`Sent (transaction ${sent.transactionId}), but the token lock does not read back as expected yet. Open it below in a minute.`);
   }
   return { locker, ...sent, read };
@@ -478,7 +520,7 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const read = await readTokenLock({ provider, nodeUrl }, locker);
-  if (!read.isTokenLock || read.notSetUp) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
+  if (!read.isTokenLock || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
   const wallet = signer.getAddress();
   const operations = JSON.parse(JSON.stringify(built.operations));
   const verify = (tx, extra) => verifyActionTransaction(tx, { wallet, locker, operations, deposit: built.deposit }, { chainId, network, ...extra });

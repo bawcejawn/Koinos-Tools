@@ -71,6 +71,8 @@ export namespace token_lock {
       if (message.max_lock_ms != 0) { writer.uint32(40); writer.uint64(message.max_lock_ms); }
       if (message.min_reward_ms != 0) { writer.uint32(48); writer.uint64(message.min_reward_ms); }
       if (message.max_reward_ms != 0) { writer.uint32(56); writer.uint64(message.max_reward_ms); }
+      if (message.setup_transaction.length != 0) { writer.uint32(66); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(72); writer.uint64(message.setup_height); }
     }
 
     static decode(reader: Reader, length: i32): lock_info {
@@ -86,6 +88,8 @@ export namespace token_lock {
           case 5: message.max_lock_ms = reader.uint64(); break;
           case 6: message.min_reward_ms = reader.uint64(); break;
           case 7: message.max_reward_ms = reader.uint64(); break;
+          case 8: message.setup_transaction = reader.bytes(); break;
+          case 9: message.setup_height = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -99,6 +103,8 @@ export namespace token_lock {
     max_lock_ms: u64 = 0;
     min_reward_ms: u64 = 0;
     max_reward_ms: u64 = 0;
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
   }
 
   export class create_lock_args {

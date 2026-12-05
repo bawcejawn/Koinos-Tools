@@ -25,6 +25,8 @@ message lock_info {
   uint64 max_lock_ms = 5 [jstype = JS_STRING];
   uint64 min_reward_ms = 6 [jstype = JS_STRING];
   uint64 max_reward_ms = 7 [jstype = JS_STRING];
+  bytes setup_transaction = 8;
+  uint64 setup_height = 9 [jstype = JS_STRING];
 }
 
 message create_lock_args {

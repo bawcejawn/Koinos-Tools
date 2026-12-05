@@ -269,6 +269,17 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 8
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },

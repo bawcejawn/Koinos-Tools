@@ -3,6 +3,9 @@
 // contract do more work than the test run did. koilib's wait() only says which block holds it.
 // blockReceipt() reads the block's own receipt for the transaction, so a page never says "Done" for a
 // transaction the block reverted.
+// Limits: it reads the block at that height on the node's current chain. After a fork the receipt may
+// not be found (found: false, treated as not reverted), and a node without block_store makes it throw
+// (pages then say "sent, not confirmed yet").
 
 /**
  * The receipt of `transactionId` in block `blockNumber`, read from the node's block store.

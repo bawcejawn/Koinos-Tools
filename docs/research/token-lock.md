@@ -42,6 +42,16 @@ too: it is the same thing as a plain lock, for the pool's share token.
 - **Limits**: lock end at most 100 years ahead; total rewards ever added to one pool at most 2^64 - 1
   base units, which keeps every 128-bit product in range.
 
+- **After the independent review** (PR 57): a copy can only be trusted with proof of a clean start.
+  Code uploaded to the address before the template could have written fake records (a fake stake that
+  would drain real deposits, or fake "liquidity locked" entries). So `initialize` refuses unless every
+  storage space is empty and saves its own transaction id and block; the page finds that transaction
+  on the chain and checks it (this code, this address, all switches on, not reverted) before it shows or
+  sends anything. Also: new rewards can never slow a running payout; a vesting start can not be in the
+  past; payouts count only when the contract's balance really fell; no method that changes anything can
+  be re-entered by a token's code; the page never bundles taking a stake back with collecting rewards;
+  and it warns when a launch token taxes transfers to and from the token lock.
+
 ### Template ideas still open
 
 NFT collection, claim page (airdrop claim instead of push), fair sale; escrow, DAO voting and raffle

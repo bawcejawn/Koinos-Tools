@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Signer } from 'koilib';
 import { ENTRY } from '../src/abi.js';
 import {
-  MAINNET_CHAIN_ID, SCALE, buildAction, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
+  checkSetupProof, MAINNET_CHAIN_ID, TEMPLATE_SHA256, SCALE, buildAction, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
   verifyActionTransaction, verifySetupTransaction,
 } from '../src/lock.js';
 
@@ -46,6 +46,7 @@ test('lock form mistakes are caught before the wallet opens', async () => {
   await assert.rejects(buildAction('create_lock', { ...base, title: 'é' }, ctx()), /plain letters/);
   await assert.rejects(buildAction('create_lock', { ...base, mode: 'vesting', start: iso(NOW + 2 * DAY) }, ctx()), /before the end date/);
   await assert.rejects(buildAction('create_lock', { ...base, mode: 'vesting', cliff: iso(NOW + 2 * DAY) }, ctx()), /between the start and the end/);
+  await assert.rejects(buildAction('create_lock', { ...base, mode: 'vesting', start: iso(NOW - DAY) }, ctx()), /can not be in the past/);
   await assert.rejects(buildAction('create_lock', base, ctx({ wallet: '' })), /Connect your wallet/);
   await assert.rejects(buildAction('nope', {}, ctx()), /Unknown action/);
 });
@@ -86,8 +87,10 @@ test('pool actions: deposits for stake and rewards; only the admin adds rewards;
   await assert.rejects(buildAction('fund_pool', { amount: '100', days: '0.0001' }, ctx({ pool })), /1 minute/);
   await assert.rejects(buildAction('fund_pool', { amount: '100', days: '2000' }, ctx({ pool })), /5 years/);
   await assert.rejects(buildAction('unstake', { amount: '6' }, ctx({ pool, stake: { staked: 500_000_000n, earned: 0n } })), /more than your wallet has staked/);
+  // Rewards are never bundled with taking a stake back: a broken reward token can not trap a stake.
   const un = await buildAction('unstake', { amount: '5' }, ctx({ pool, stake: { staked: 500_000_000n, earned: 7n } }));
-  assert.deepEqual(un.operations.map((o) => o.call_contract.entry_point), [ENTRY.unstake, ENTRY.claim_rewards]);
+  assert.deepEqual(un.operations.map((o) => o.call_contract.entry_point), [ENTRY.unstake]);
+  assert.match(un.lines.join(' '), /Collect rewards/);
   assert.equal(un.deposit, undefined);
   await assert.rejects(buildAction('claim_rewards', {}, ctx({ pool, stake: { staked: 1n, earned: 0n } })), /No rewards/);
   const create = await buildAction('create_pool', { stakeToken: TOKEN, rewardToken: OTHER, title: 'Pool' }, ctx());
@@ -141,4 +144,35 @@ test('plain words for locks and reward rates', () => {
   assert.ok(rewardsPerDay(p) >= 999n && rewardsPerDay(p) <= 1000n);
   assert.equal(normalizePool({ rate_hi: '1', rate_lo: '0' }).rate, 1n << 64n);
   assert.throws(() => parseDate('', 'Unlock date'), /Unlock date: pick a date/);
+});
+
+test('the set-up proof: only a real, clean set-up transaction of this address with this code counts', async () => {
+  const { utils } = await import('koilib');
+  const { createHash } = await import('node:crypto');
+  const { readFileSync, existsSync } = await import('node:fs');
+  // Any bytes whose SHA-256 is a published build: use the real build when it is there, else stand in the hash.
+  const wasmUrl = new URL('../contract/build/token-lock.wasm', import.meta.url);
+  const code = existsSync(wasmUrl) ? readFileSync(wasmUrl) : null;
+  if (code) assert.equal(createHash('sha256').update(code).digest('hex'), TEMPLATE_SHA256);
+  const id = `0x1220${'ab'.repeat(32)}`;
+  const info = { setupTransaction: utils.encodeBase64url(Buffer.from(id.slice(2), 'hex')), setupHeight: 10n };
+  const upload = (over = {}) => ({ upload_contract: { contract_id: LOCKER, bytecode: utils.encodeBase64url(code ?? new Uint8Array([1])), authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true, ...over } });
+  const init = (over = {}) => ({ call_contract: { contract_id: LOCKER, entry_point: ENTRY.initialize, args: '', ...over } });
+  const provider = (ops, receipt = { id }) => ({
+    getHeadInfo: async () => ({ head_topology: { id: 'h' } }),
+    call: async (method, params) => {
+      assert.equal(method, 'block_store.get_blocks_by_height');
+      assert.equal(params.ancestor_start_height, 10);
+      return { block_items: [{ block: { transactions: [{ id, operations: ops }] }, receipt: { transaction_receipts: [receipt] } }] };
+    },
+  });
+  if (code) assert.deepEqual(await checkSetupProof(provider([upload(), init()]), LOCKER, info), { ok: true });
+  assert.match((await checkSetupProof(provider([upload(), init()], { id, reverted: true }), LOCKER, info)).reason, /reverted/);
+  assert.match((await checkSetupProof(provider([upload({ contract_id: OTHER }), init()]), LOCKER, info)).reason, /another address/);
+  assert.match((await checkSetupProof(provider([upload({ authorizes_call_contract: false }), init()]), LOCKER, info)).reason, /switch off/);
+  assert.match((await checkSetupProof(provider([upload({ bytecode: utils.encodeBase64url(new Uint8Array([9])) }), init()]), LOCKER, info)).reason, /not a Koinos Tools build/);
+  assert.match((await checkSetupProof(provider([upload()]), LOCKER, info)).reason, /upload followed by initialize/);
+  assert.match((await checkSetupProof(provider([upload(), init({ entry_point: 1 })]), LOCKER, info)).reason, /another address/);
+  assert.match((await checkSetupProof(provider([]), LOCKER, { ...info, setupTransaction: utils.encodeBase64url(new Uint8Array([1, 2])) })).reason, /not found/);
+  assert.match((await checkSetupProof(provider([]), LOCKER, { setupTransaction: '', setupHeight: 0n })).reason, /does not say/);
 });

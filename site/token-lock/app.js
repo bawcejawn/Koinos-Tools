@@ -8,6 +8,7 @@ import {
   ADDRESS, NETWORKS, TEMPLATE_SHA256, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, sendAction, setupTokenLock, sha256Hex,
 } from '../lib/tools/token-lock/src/lock.js';
+import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null };
@@ -160,11 +161,9 @@ async function openLocker() {
   try {
     const { provider, nodeUrl } = conn();
     const read = await readTokenLock({ provider, nodeUrl }, address);
-    if (!read.exists || !read.isTokenLock) throw new Error(read.reason);
-    if (read.notSetUp) throw new Error(read.reason);
-    if (!read.sealed) throw new Error('This token lock was uploaded without all its safety switches on: its key could still act for it. Do not use it.');
+    if (!read.exists || !read.isTokenLock || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.locker = address;
-    say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
+    say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
     await Promise.all([showLocks('all'), showPools()]);
   } catch (e) {
     say('lock-status', `Could not open it: ${e.message}`, 'bad');
@@ -179,7 +178,8 @@ async function lockItem(lock) {
   const now = Date.now();
   const d = describeLock(lock, now);
   const li = el('li', { class: `finding level-${d.status === 'locked' || d.status === 'unlocking' ? 'ok' : 'warning'}` });
-  li.append(el('strong', { text: `#${lock.id} ${lock.title || '(no title)'}: ${await show(lock.amount, lock.token)}` }));
+  li.append(el('strong', { text: `Lock #${lock.id}: ${await show(lock.amount, lock.token)}` }));
+  if (lock.title) li.append(el('p', { text: `Title, written by whoever made the lock: "${lock.title}"` }));
   li.append(el('p', {
     text: d.kind === 'all at once'
       ? `Unlocks all at once on ${when(lock.endMs)}. Status: ${d.status}.`
@@ -212,12 +212,15 @@ async function showLocks(by, address = '') {
   }
   say('find-token-result', 'Reading…');
   try {
-    const locks = await listLocks(conn().provider, state.locker, { by, address });
+    const max = 500;
+    // A search by token shows only that token's locks, whatever the index says.
+    const locks = (await listLocks(conn().provider, state.locker, { by, address, max })).filter((l) => by !== 'token' || l.token === address);
     for (const lock of locks) list.append(await lockItem(lock));
     const total = new Map();
     for (const l of locks) total.set(l.token, (total.get(l.token) ?? 0n) + l.amount - l.claimed);
     let text = `${locks.length} lock(s)`;
     if (by === 'token' && locks.length) text += `, still holding ${await show(total.get(address) ?? 0n, address)}`;
+    if (locks.length >= max) text += ` (only the first ${max} are shown; anyone can make small locks, so check the amounts)`;
     say('find-token-result', `${text}.`, locks.length ? 'ok' : '');
   } catch (e) {
     say('find-token-result', `Could not read the locks: ${e.message}`, 'bad');
@@ -246,10 +249,10 @@ $('find-all').addEventListener('click', () => showLocks('all'));
 
 async function poolItem(pool) {
   const li = el('li', { class: 'finding level-ok' });
-  li.append(el('strong', { text: `#${pool.id} ${pool.title || '(no title)'}` }));
+  li.append(el('strong', { text: `Pool #${pool.id}${pool.title ? `: "${pool.title}"` : ''}` }));
   const stakeT = await tokenInfo(pool.stakeToken).catch(() => ({ symbol: '?' }));
   const rewardT = await tokenInfo(pool.rewardToken).catch(() => ({ symbol: '?' }));
-  li.append(el('p', { text: `Stake ${stakeT.symbol}, earn ${rewardT.symbol}. Staked now: ${await show(pool.totalStaked, pool.stakeToken)} by ${pool.stakers} wallet(s).` }));
+  li.append(el('p', { text: `Stake ${stakeT.symbol}, earn ${rewardT.symbol}. Staked now: ${await show(pool.totalStaked, pool.stakeToken)}. ${pool.stakers} wallet(s) have staked here so far.` }));
   const active = pool.periodEndMs > BigInt(Date.now());
   li.append(el('p', {
     text: active
@@ -304,7 +307,7 @@ const FIELDS = {
   set_beneficiary: { title: 'Hand this lock to another wallet.', address: 'New wallet' },
   extend_lock: { title: 'Keep this lock locked for longer. It can never be shortened again.', date: true },
   stake: { title: 'Stake tokens in this pool. You can take them back at any time.', amount: 'Amount to stake' },
-  unstake: { title: 'Take your stake back (your rewards are collected too).', amount: 'Amount to take back' },
+  unstake: { title: 'Take your stake back. Rewards stay for you: collect them with Collect rewards.', amount: 'Amount to take back' },
   claim_rewards: { title: 'Collect the rewards you have earned.' },
   fund_pool: { title: 'Add rewards. They are paid out evenly over the days you pick. You can not take them back.', amount: 'Rewards to add', days: true },
   set_pool_admin: { title: 'Hand this pool to another admin.', address: 'New admin' },
@@ -359,6 +362,14 @@ async function review() {
     const token = state.pending.token ?? tokenOf(kind, ctx);
     const info = token ? await tokenInfo(token) : null;
     const built = await buildAction(kind, params, { ...ctx, locker: state.locker, wallet, nowMs: Date.now(), token: info });
+    if (token) {
+      try {
+        const lt = await readLaunchToken(conn().nodeUrl, token);
+        if (lt.isLaunchToken && (lt.pools ?? []).includes(state.locker)) {
+          built.lines.push(`Warning: this token's owner marked the token lock as a pool, so tokens coming out of it pay the token's buy tax (${lt.settings.buy_tax_bps / 100}%), and tokens going in cost the sell tax on top.`);
+        }
+      } catch { /* not a launch token, or not readable: nothing to add */ }
+    }
     state.built = { ...built, kind, wallet };
     const box = $('review');
     box.className = `answer ${built.oneWay ? 'unsure' : 'good'}`;

@@ -58,6 +58,20 @@ test('the code keeps the promises the page makes', () => {
   // Tokens leave only through payOut, to a lock's wallet or a staker.
   assert.equal([...src.matchAll(/\.transfer\(/g)].length, 1, 'one transfer call, in payOut');
   assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claim_rewards');
+  // No re-entry: every method that changes anything takes the guard first and drops it last.
+  for (const name of ['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'set_pool_admin', 'stake', 'unstake', 'claim_rewards']) {
+    const body = src.slice(src.indexOf(`  ${name}(args`), src.indexOf('\n  }\n', src.indexOf(`  ${name}(args`)));
+    assert.match(body, /this\.ready\(\);\n\s+this\.enter\(\);/, `${name} takes the guard`);
+    assert.match(body, /this\.leave\(\);\n\s+return /, `${name} drops the guard`);
+  }
+  // A clean start: initialize refuses an address with data from earlier code, and saves its proof.
+  assert.match(src, /already holds data from other code/);
+  assert.match(src, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);
+  // A payout counts only when the balance really fell by the amount.
+  assert.match(src, /before - after == amount/);
+  // New rewards never slow a running payout; vesting can not start in the past.
+  assert.match(src, /rate >= oldRate/);
+  assert.match(src, /the start date can not be in the past/);
   // Unstake never depends on the reward token.
   const unstake = src.slice(src.indexOf('  unstake('), src.indexOf('  claim_rewards('));
   assert.doesNotMatch(unstake, /reward_token/);
