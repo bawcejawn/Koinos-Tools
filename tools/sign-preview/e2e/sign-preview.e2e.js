@@ -108,7 +108,7 @@ test('preview before signing, with real transactions on a local chain', { timeou
   const B = new Signer({ privateKey: randomBytes(32) }).getAddress();
   const X = new Signer({ privateKey: randomBytes(32) }).getAddress();
   const token = new Contract({ id: TKN, abi: utils.tokenAbi, provider, signer: alice });
-  const balanceB = async () => (await token.functions.balance_of({ owner: B })).result?.value ?? '0';
+  const balanceB = async () => (await token.functions.balanceOf({ owner: B })).result?.value ?? '0';
 
   async function build(ops) {
     const tx = new Transaction({ signer: alice, provider, options: { rcLimit: '20000000' } });
