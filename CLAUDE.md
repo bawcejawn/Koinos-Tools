@@ -136,6 +136,8 @@ npm run build:twap-contract # build the price feed test contract (used by test:t
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:token-contract # build the launch token template (used by test:token-launch and the Pages build)
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
+npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
+npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

@@ -290,6 +290,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:token-launch
 
+  token-lock:
+    # The token lock template: built with the pinned compiler (the build must match
+    # tools/token-lock/contract/wasm.sha256), set up on a real local chain in Docker, real locks, vesting
+    # and staking pools with rewards in two tokens, every rule, then its web page in a real browser. Linux only.
+    name: Token lock end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:token-lock
+
   upgrades:
     # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
     # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the

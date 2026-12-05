@@ -1,0 +1,34 @@
+# Token lock
+
+Lock tokens until a date, release them bit by bit (vesting), lock pool shares so liquidity can not be
+pulled, and run staking pools that pay rewards. One open contract with no owner, whose code is locked
+forever. Page: <https://bawcejawn.github.io/Koinos-Tools/token-lock/>
+
+## The rules (all in `contract/assembly/TokenLock.ts`)
+
+| What | Rule |
+| --- | --- |
+| Owner | None. After `initialize`, `authorize` refuses everything but the contract's own calls, so the key of its address can never upload code or move tokens. |
+| Deposits | Send the tokens and call `create_lock`, `stake` or `fund_pool` in the same transaction. Only what arrived on top of what is owed (`held`) counts. Works with KOIN. |
+| Locks | Unlock all at once, or linearly from start to end (vesting) with an optional cliff. Can not be cancelled or shortened. |
+| Claim | Anyone can ask; the tokens only go to the lock's wallet. |
+| Lock's wallet | Can hand the lock over, or keep an all-at-once lock locked longer. |
+| Staking pools | Anyone starts one. Its admin adds rewards, paid evenly over 1 minute to 5 years, shared by stake. The admin can not take rewards or stakes back. While nobody stakes, the payout waits. |
+| Unstake | Never depends on the reward token (rewards are a separate claim). |
+| Limits | Lock end at most 100 years ahead; total rewards added to one pool at most 2^64 - 1 base units. |
+
+## Files
+
+- `contract/messages.js`: the one source of messages and methods. `node tools/token-lock/contract/generate.js`
+  writes `assembly/index.ts`, `assembly/proto.ts`, `token-lock.proto`, `token-lock-abi.json` and `src/abi.js`
+  (a test checks they are up to date).
+- `contract/wasm.sha256`: fingerprint of the build. `npm run build:token-lock-contract` must reproduce it.
+- `src/lock.js`: set up, read, and build and send every action (browser and Node.js; signs only in the wallet).
+- `test/`: fast tests (`npm test`). `e2e/`: the real thing on a local chain (`npm run test:token-lock`, needs Docker).
+
+## Changing the contract
+
+1. Edit `contract/messages.js` and/or `contract/assembly/TokenLock.ts`; run the generator.
+2. `npm run build:token-lock-contract`, then put the new SHA-256 in `contract/wasm.sha256` and add it to
+   `TEMPLATE_CODE` in `src/lock.js` (keep the old ones once anything is set up on mainnet).
+3. `npm test` and `npm run test:token-lock`; an independent review before merge.

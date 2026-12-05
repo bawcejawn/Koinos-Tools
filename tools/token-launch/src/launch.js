@@ -12,7 +12,7 @@
 //   - after the block, the settings are read back from the chain and must match.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
 import { MAX_TAX_BPS, TEMPLATE_CODE, bpsToPercent, parseAmount, percentToBps, readLaunchToken } from './settings.js';
@@ -208,6 +208,7 @@ async function signAndSend(transaction, verify, onStep, waitMs) {
   if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  await assertNotRevertedInBlock(transaction.provider, transaction.transaction.id, blockNumber);
   const usage = { disk: BigInt(receipt?.disk_storage_used ?? 0), network: BigInt(receipt?.network_bandwidth_used ?? 0), compute: BigInt(receipt?.compute_bandwidth_used ?? 0) };
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), rcLimit: estimate.rcLimit, usage };
 }

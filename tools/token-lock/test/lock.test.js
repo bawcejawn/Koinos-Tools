@@ -1,0 +1,144 @@
+// The token lock's page code without a chain: every action is built exactly, checked before it opens the
+// wallet, and what the wallet signs must be exactly what was built.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Signer } from 'koilib';
+import { ENTRY } from '../src/abi.js';
+import {
+  MAINNET_CHAIN_ID, SCALE, buildAction, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
+  verifyActionTransaction, verifySetupTransaction,
+} from '../src/lock.js';
+
+const addr = () => new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+const LOCKER = addr();
+const WALLET = addr();
+const OTHER = addr();
+const TOKEN = addr();
+const NOW = Date.parse('2026-12-05T12:00:00Z');
+const tok = { symbol: 'TKN', decimals: 8 };
+const ctx = (extra = {}) => ({ locker: LOCKER, wallet: WALLET, nowMs: NOW, token: tok, ...extra });
+const iso = (ms) => new Date(ms).toISOString();
+const DAY = 86_400_000;
+const header = { chain_id: 'test-chain', payer: WALLET, rc_limit: '100', nonce: 'x', operation_merkle_root: 'y' };
+
+test('lock tokens: a transfer to the token lock, then create_lock, in one transaction', async () => {
+  const b = await buildAction('create_lock', { token: TOKEN, amount: '12.5', end: iso(NOW + 30 * DAY), mode: 'once', title: 'Team' }, ctx());
+  assert.equal(b.operations.length, 2);
+  const [t, c] = b.operations.map((o) => o.call_contract);
+  assert.equal(t.contract_id, TOKEN);
+  assert.equal(t.entry_point, 0x27f576ca);
+  assert.equal(c.contract_id, LOCKER);
+  assert.equal(c.entry_point, ENTRY.create_lock);
+  assert.deepEqual(b.deposit, { token: TOKEN, amount: 1_250_000_000n });
+  assert.match(b.lines.join(' '), /12\.5 TKN/);
+  assert.match(b.lines.join(' '), /Only your wallet can receive it/);
+  verifyActionTransaction({ header, operations: JSON.parse(JSON.stringify(b.operations)) }, { wallet: WALLET, locker: LOCKER, operations: JSON.parse(JSON.stringify(b.operations)), deposit: b.deposit });
+});
+
+test('lock form mistakes are caught before the wallet opens', async () => {
+  const base = { token: TOKEN, amount: '1', end: iso(NOW + DAY), mode: 'once' };
+  await assert.rejects(buildAction('create_lock', { ...base, end: iso(NOW - 1000) }, ctx()), /must be in the future/);
+  await assert.rejects(buildAction('create_lock', { ...base, end: iso(NOW + 101 * 365 * DAY) }, ctx()), /at most 100 years/);
+  await assert.rejects(buildAction('create_lock', { ...base, amount: '0' }, ctx()), /more than 0/);
+  await assert.rejects(buildAction('create_lock', { ...base, amount: '1.123456789' }, ctx()), /./);
+  await assert.rejects(buildAction('create_lock', { ...base, token: 'nope' }, ctx()), /Token: paste a Koinos address/);
+  await assert.rejects(buildAction('create_lock', { ...base, beneficiary: LOCKER }, ctx()), /not the token lock itself/);
+  await assert.rejects(buildAction('create_lock', { ...base, title: 'é' }, ctx()), /plain letters/);
+  await assert.rejects(buildAction('create_lock', { ...base, mode: 'vesting', start: iso(NOW + 2 * DAY) }, ctx()), /before the end date/);
+  await assert.rejects(buildAction('create_lock', { ...base, mode: 'vesting', cliff: iso(NOW + 2 * DAY) }, ctx()), /between the start and the end/);
+  await assert.rejects(buildAction('create_lock', base, ctx({ wallet: '' })), /Connect your wallet/);
+  await assert.rejects(buildAction('nope', {}, ctx()), /Unknown action/);
+});
+
+test('vesting: start, cliff and end are sent as given; all-at-once sends cliff = end', async () => {
+  const end = NOW + 90 * DAY;
+  const v = await buildAction('create_lock', { token: TOKEN, amount: '1', mode: 'vesting', start: iso(NOW + DAY), cliff: iso(NOW + 10 * DAY), end: iso(end), beneficiary: OTHER }, ctx());
+  const args = v.operations[1].call_contract.args;
+  assert.ok(typeof args === 'string' && args.length > 0);
+  assert.match(v.lines.join(' '), /bit by bit/);
+  assert.match(v.lines.join(' '), new RegExp(`Only ${OTHER} can receive it`));
+  const once = await buildAction('create_lock', { token: TOKEN, amount: '1', mode: 'once', end: iso(end) }, ctx());
+  assert.match(once.lines.join(' '), /all unlocks on/);
+});
+
+test('lock actions: only the lock\'s wallet can hand over or extend; extend only later and only all-at-once', async () => {
+  const lock = normalizeLock({ id: '3', token: TOKEN, beneficiary: WALLET, amount: '100', claimed: '0', start_ms: String(NOW), cliff_ms: String(NOW + DAY), end_ms: String(NOW + DAY), claimable: '0' });
+  await assert.rejects(buildAction('claim_lock', {}, ctx({ lock })), /Nothing has unlocked yet/);
+  const claim = await buildAction('claim_lock', {}, ctx({ lock: { ...lock, claimable: 5n } }));
+  assert.equal(claim.operations.length, 1);
+  assert.equal(claim.operations[0].call_contract.entry_point, ENTRY.claim_lock);
+  await assert.rejects(buildAction('set_beneficiary', { beneficiary: OTHER }, ctx({ lock: { ...lock, beneficiary: OTHER } })), /Only the lock's wallet/);
+  const hand = await buildAction('set_beneficiary', { beneficiary: OTHER }, ctx({ lock }));
+  assert.equal(hand.oneWay, true);
+  await assert.rejects(buildAction('extend_lock', { end: iso(NOW) }, ctx({ lock })), /later than the current one/);
+  await assert.rejects(buildAction('extend_lock', { end: iso(NOW + 2 * DAY) }, ctx({ lock: { ...lock, cliffMs: lock.startMs } })), /all at once/);
+  const ext = await buildAction('extend_lock', { end: iso(NOW + 2 * DAY) }, ctx({ lock }));
+  assert.equal(ext.oneWay, true);
+});
+
+test('pool actions: deposits for stake and rewards; only the admin adds rewards; unstake collects rewards too', async () => {
+  const pool = normalizePool({ id: '1', admin: WALLET, stake_token: TOKEN, reward_token: OTHER, period_end_ms: '0' });
+  const stake = await buildAction('stake', { amount: '5' }, ctx({ pool }));
+  assert.deepEqual(stake.deposit, { token: TOKEN, amount: 500_000_000n });
+  const fund = await buildAction('fund_pool', { amount: '100', days: '30' }, ctx({ pool }));
+  assert.deepEqual(fund.deposit, { token: OTHER, amount: 10_000_000_000n });
+  await assert.rejects(buildAction('fund_pool', { amount: '100', days: '30' }, ctx({ pool: { ...pool, admin: OTHER } })), /Only the pool's admin/);
+  await assert.rejects(buildAction('fund_pool', { amount: '100', days: '0.0001' }, ctx({ pool })), /1 minute/);
+  await assert.rejects(buildAction('fund_pool', { amount: '100', days: '2000' }, ctx({ pool })), /5 years/);
+  await assert.rejects(buildAction('unstake', { amount: '6' }, ctx({ pool, stake: { staked: 500_000_000n, earned: 0n } })), /more than your wallet has staked/);
+  const un = await buildAction('unstake', { amount: '5' }, ctx({ pool, stake: { staked: 500_000_000n, earned: 7n } }));
+  assert.deepEqual(un.operations.map((o) => o.call_contract.entry_point), [ENTRY.unstake, ENTRY.claim_rewards]);
+  assert.equal(un.deposit, undefined);
+  await assert.rejects(buildAction('claim_rewards', {}, ctx({ pool, stake: { staked: 1n, earned: 0n } })), /No rewards/);
+  const create = await buildAction('create_pool', { stakeToken: TOKEN, rewardToken: OTHER, title: 'Pool' }, ctx());
+  assert.equal(create.operations[0].call_contract.entry_point, ENTRY.create_pool);
+});
+
+test('what the wallet signs must be exactly what was built', async () => {
+  const b = await buildAction('stake', { amount: '5' }, ctx({ pool: normalizePool({ id: '1', admin: WALLET, stake_token: TOKEN, reward_token: OTHER }) }));
+  const ops = JSON.parse(JSON.stringify(b.operations));
+  const target = { wallet: WALLET, locker: LOCKER, operations: ops, deposit: b.deposit };
+  const check = (tx, expect = {}) => verifyActionTransaction(tx, target, expect);
+  check({ header, operations: ops });
+  assert.throws(() => check({ header: { ...header, payer: OTHER }, operations: ops }), /another account pays/);
+  assert.throws(() => check({ header: { ...header, chain_id: MAINNET_CHAIN_ID }, operations: ops }, { network: 'test' }), /for mainnet/);
+  const moved = JSON.parse(JSON.stringify(ops));
+  moved[0].call_contract.contract_id = OTHER;
+  assert.throws(() => check({ header, operations: moved }), /not the token transfer/);
+  const other = JSON.parse(JSON.stringify(ops));
+  other[1].call_contract.contract_id = OTHER;
+  assert.throws(() => check({ header, operations: other }), /calls another contract/);
+  const changed = JSON.parse(JSON.stringify(ops));
+  changed[1].call_contract.args = `${changed[1].call_contract.args}A`;
+  assert.throws(() => check({ header, operations: changed }), /operations were changed/);
+  assert.throws(() => check({ header, operations: [ops[1]] }), /different number/);
+  assert.throws(() => check({ header, operations: ops }, { header: { ...header, rc_limit: '999' } }), /changed its rc_limit/);
+});
+
+test('set up: upload with all three safety switches on, then initialize, paid by the new account', async () => {
+  const bytecode = new Uint8Array([0, 97, 115, 109]);
+  const ops = JSON.parse(JSON.stringify(await buildSetupOperations({ locker: LOCKER, bytecode, name: 'Locks' })));
+  const up = ops[0].upload_contract;
+  assert.equal(up.contract_id, LOCKER);
+  assert.equal(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract, true);
+  assert.equal(ops[1].call_contract.entry_point, ENTRY.initialize);
+  const h = { ...header, payer: LOCKER };
+  verifySetupTransaction({ header: h, operations: ops }, { locker: LOCKER, operations: ops });
+  const off = JSON.parse(JSON.stringify(ops));
+  off[0].upload_contract.authorizes_call_contract = false;
+  assert.throws(() => verifySetupTransaction({ header: h, operations: off }, { locker: LOCKER, operations: ops }), /safety switch is off/);
+  await assert.rejects(buildSetupOperations({ locker: LOCKER, bytecode, name: '' }), /Name/);
+});
+
+test('plain words for locks and reward rates', () => {
+  const l = normalizeLock({ amount: '100', claimed: '0', start_ms: '1000', cliff_ms: '1000', end_ms: '5000' });
+  assert.deepEqual(describeLock(l, 2000), { kind: 'vesting', status: 'unlocking', left: 100n });
+  assert.equal(describeLock({ ...l, cliffMs: 5000n }, 2000).status, 'locked');
+  assert.equal(describeLock({ ...l, cliffMs: 5000n }, 2000).kind, 'all at once');
+  assert.equal(describeLock(l, 6000).status, 'fully unlocked');
+  assert.equal(describeLock({ ...l, claimed: 100n }, 6000).status, 'fully claimed');
+  const p = normalizePool({ rate_hi: '0', rate_lo: String((1000n * SCALE) / 86_400_000n) });
+  assert.ok(rewardsPerDay(p) >= 999n && rewardsPerDay(p) <= 1000n);
+  assert.equal(normalizePool({ rate_hi: '1', rate_lo: '0' }).rate, 1n << 64n);
+  assert.throws(() => parseDate('', 'Unlock date'), /Unlock date: pick a date/);
+});

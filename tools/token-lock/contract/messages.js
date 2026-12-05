@@ -1,0 +1,97 @@
+// The token lock's messages and methods, in one place. generate.js writes assembly/index.ts,
+// assembly/proto.ts, token-lock.proto, token-lock-abi.json and ../src/abi.js from this file, and a test
+// checks they are up to date.
+//
+// Field types: string, bytes, address (bytes shown as a Koinos address), uint32, uint64, bool,
+// msg:<name> (one message), list:<name> (repeated message), list:address (repeated address).
+
+export const PACKAGE = 'token_lock';
+export const CLASS = 'TokenLock';
+export const DIR = 'tools/token-lock/contract';
+export const NAME = 'token-lock';
+export const ABI_EXPORT = 'TOKEN_LOCK_ABI';
+export const TITLE = 'Koinos Tools token lock';
+
+// [field number, name, type]
+export const MESSAGES = {
+  empty_object: [],
+  uint64: [[1, 'value', 'uint64']],
+  initialize_args: [[1, 'name', 'string']],
+  lock_info: [
+    [1, 'template', 'string'], [2, 'name', 'string'], [3, 'lock_count', 'uint64'], [4, 'pool_count', 'uint64'],
+    [5, 'max_lock_ms', 'uint64'], [6, 'min_reward_ms', 'uint64'], [7, 'max_reward_ms', 'uint64'],
+  ],
+
+  // Locks and vesting.
+  create_lock_args: [
+    [1, 'token', 'address'], [2, 'beneficiary', 'address'], [3, 'amount', 'uint64'], [4, 'start_ms', 'uint64'],
+    [5, 'cliff_ms', 'uint64'], [6, 'end_ms', 'uint64'], [7, 'title', 'string'], [8, 'creator', 'address'],
+  ],
+  lock: [
+    [1, 'id', 'uint64'], [2, 'token', 'address'], [3, 'creator', 'address'], [4, 'beneficiary', 'address'],
+    [5, 'amount', 'uint64'], [6, 'claimed', 'uint64'], [7, 'start_ms', 'uint64'], [8, 'cliff_ms', 'uint64'],
+    [9, 'end_ms', 'uint64'], [10, 'title', 'string'], [11, 'created_ms', 'uint64'], [12, 'claimable', 'uint64'],
+  ],
+  id_args: [[1, 'id', 'uint64']],
+  address_args: [[1, 'address', 'address']],
+  set_beneficiary_args: [[1, 'id', 'uint64'], [2, 'beneficiary', 'address']],
+  extend_lock_args: [[1, 'id', 'uint64'], [2, 'end_ms', 'uint64']],
+  list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32']],
+  list_by_args: [[1, 'address', 'address'], [2, 'start', 'uint64'], [3, 'limit', 'uint32']],
+  lock_list: [[1, 'locks', 'list:lock']],
+
+  // Staking pools with rewards.
+  create_pool_args: [[1, 'admin', 'address'], [2, 'stake_token', 'address'], [3, 'reward_token', 'address'], [4, 'title', 'string']],
+  pool: [
+    [1, 'id', 'uint64'], [2, 'admin', 'address'], [3, 'stake_token', 'address'], [4, 'reward_token', 'address'],
+    [5, 'title', 'string'], [6, 'total_staked', 'uint64'], [7, 'rate_hi', 'uint64'], [8, 'rate_lo', 'uint64'],
+    [9, 'period_end_ms', 'uint64'], [10, 'last_update_ms', 'uint64'], [11, 'rpt_hi', 'uint64'], [12, 'rpt_lo', 'uint64'],
+    [13, 'reward_reserve', 'uint64'], [14, 'rewards_funded', 'uint64'], [15, 'rewards_paid', 'uint64'],
+    [16, 'created_ms', 'uint64'], [17, 'stakers', 'uint64'],
+  ],
+  fund_pool_args: [[1, 'id', 'uint64'], [2, 'amount', 'uint64'], [3, 'duration_ms', 'uint64']],
+  stake_args: [[1, 'id', 'uint64'], [2, 'staker', 'address'], [3, 'amount', 'uint64']],
+  staker_args: [[1, 'id', 'uint64'], [2, 'staker', 'address']],
+  stake: [
+    [1, 'pool_id', 'uint64'], [2, 'staker', 'address'], [3, 'staked', 'uint64'], [4, 'paid_hi', 'uint64'],
+    [5, 'paid_lo', 'uint64'], [6, 'owed', 'uint64'], [7, 'earned', 'uint64'],
+  ],
+  set_admin_args: [[1, 'id', 'uint64'], [2, 'admin', 'address']],
+  pool_list: [[1, 'pools', 'list:pool']],
+
+  // Events.
+  payout_event: [[1, 'kind', 'string'], [2, 'id', 'uint64'], [3, 'token', 'address'], [4, 'to', 'address'], [5, 'amount', 'uint64']],
+  deposit_event: [[1, 'kind', 'string'], [2, 'id', 'uint64'], [3, 'token', 'address'], [4, 'from', 'address'], [5, 'amount', 'uint64']],
+};
+
+// Entry point = the first 4 bytes of sha256(method name).
+// [name, argument, return, read only, description]
+export const METHODS = [
+  ['get_info', 'empty_object', 'lock_info', true, 'Template, name, counts and limits of this token lock'],
+  ['get_lock', 'id_args', 'lock', true, 'One lock, with what can be claimed now'],
+  ['get_locks', 'list_args', 'lock_list', true, 'Locks in id order, from start (0 = first)'],
+  ['get_locks_by_token', 'list_by_args', 'lock_list', true, 'Locks of one token (or pool share), from lock id start'],
+  ['get_locks_by_beneficiary', 'list_by_args', 'lock_list', true, 'Locks that pay one wallet, from lock id start'],
+  ['get_pool', 'id_args', 'pool', true, 'One staking pool'],
+  ['get_pools', 'list_args', 'pool_list', true, 'Staking pools in id order, from start (0 = first)'],
+  ['get_stake', 'staker_args', 'stake', true, 'What a wallet has staked in a pool, and the rewards it has earned now'],
+  ['held', 'address_args', 'uint64', true, 'How much of a token this contract owes to locks and pools (the token address)'],
+  ['create_lock', 'create_lock_args', 'uint64', false, 'Lock tokens sent to this contract in the same transaction; returns the lock id'],
+  ['claim_lock', 'id_args', 'uint64', false, 'Send what has unlocked to the lock\'s wallet (anyone may ask); returns the amount'],
+  ['set_beneficiary', 'set_beneficiary_args', 'empty_object', false, 'Lock\'s wallet: hand the lock to another wallet'],
+  ['extend_lock', 'extend_lock_args', 'empty_object', false, 'Lock\'s wallet: keep an all-at-once lock locked for longer (never shorter)'],
+  ['create_pool', 'create_pool_args', 'uint64', false, 'Start a staking pool (signed by its admin); returns the pool id'],
+  ['fund_pool', 'fund_pool_args', 'empty_object', false, 'Admin: add rewards sent in the same transaction, paid out evenly over a time'],
+  ['set_pool_admin', 'set_admin_args', 'empty_object', false, 'Admin: hand the pool to another admin'],
+  ['stake', 'stake_args', 'empty_object', false, 'Stake tokens sent to this contract in the same transaction'],
+  ['unstake', 'stake_args', 'empty_object', false, 'Take staked tokens back, with rewards earned (signed by the staker)'],
+  ['claim_rewards', 'staker_args', 'uint64', false, 'Send a staker the rewards earned (anyone may ask); returns the amount'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set up once, right after upload (signed by the lock address); locks the code forever'],
+];
+
+export const EVENTS = {
+  'token_lock.lock_event': 'lock',
+  'token_lock.pool_event': 'pool',
+  'token_lock.deposit_event': 'deposit_event',
+  'token_lock.payout_event': 'payout_event',
+};

@@ -1,0 +1,71 @@
+// The token lock's contract files: generated from one source, entry points right, build pinned, and the
+// rules the page promises are in the code.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FILES, entryPoint } from '../contract/generate.js';
+import { METHODS } from '../contract/messages.js';
+import { ENTRY, TOKEN_LOCK_ABI } from '../src/abi.js';
+import { LIMITS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/lock.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+const src = read('assembly/TokenLock.ts');
+
+test('generated files are up to date (run: node tools/token-lock/contract/generate.js)', () => {
+  for (const [file, make] of Object.entries(FILES)) assert.equal(read(file), make(), file);
+});
+
+test('entry points: one per method, plus authorize where the chain calls it', () => {
+  assert.equal(Object.keys(ENTRY).length, METHODS.length);
+  for (const [name] of METHODS) assert.equal(TOKEN_LOCK_ABI.methods[name].entry_point, entryPoint(name), name);
+  assert.equal(entryPoint('authorize'), 0x4a2dbd90);
+  assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
+  assert.equal(new Set(Object.values(ENTRY)).size, METHODS.length, 'no two methods share an entry point');
+});
+
+test('the ABI marks reads read-only and uses only types it defines', () => {
+  const types = TOKEN_LOCK_ABI.koilib_types.nested.token_lock.nested;
+  const reads = ['get_info', 'get_lock', 'get_locks', 'get_locks_by_token', 'get_locks_by_beneficiary', 'get_pool', 'get_pools', 'get_stake', 'held'];
+  for (const [name, m] of Object.entries(TOKEN_LOCK_ABI.methods)) {
+    assert.ok(types[m.argument.split('.')[1]], `${name} argument`);
+    assert.ok(types[m.return.split('.')[1]], `${name} return`);
+    assert.equal(m.read_only, reads.includes(name), name);
+  }
+  assert.deepEqual(types.lock.fields.beneficiary.options, { '(btype)': 'ADDRESS' });
+  assert.deepEqual(types.lock.fields.amount.options, { jstype: 'JS_STRING' });
+});
+
+test('the build is pinned: wasm.sha256 is the newest published template', () => {
+  const sha = read('wasm.sha256').trim();
+  assert.match(sha, /^[0-9a-f]{64}$/);
+  assert.equal(TEMPLATE_SHA256, sha);
+  assert.equal(TEMPLATE_CODE[sha], TEMPLATE);
+  assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}"`));
+  const pkg = JSON.parse(read('package.json'));
+  assert.deepEqual(pkg.devDependencies, { '@koinos/sdk-as': '1.5.1', assemblyscript: '0.27.29' });
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.packages[''].name, pkg.name);
+  assert.equal(read('.npmrc').trim(), 'ignore-scripts=true');
+});
+
+test('the code keeps the promises the page makes', () => {
+  // No owner: no method changes rules, and authorize refuses everything once set up, except own calls.
+  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /owner/i);
+  assert.match(src, /if \(i\.template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\);/);
+  assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\)\);\n\s+\}\n\s+return new authority\.authorize_result\(false\);/);
+  assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
+  // Tokens leave only through payOut, to a lock's wallet or a staker.
+  assert.equal([...src.matchAll(/\.transfer\(/g)].length, 1, 'one transfer call, in payOut');
+  assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claim_rewards');
+  // Unstake never depends on the reward token.
+  const unstake = src.slice(src.indexOf('  unstake('), src.indexOf('  claim_rewards('));
+  assert.doesNotMatch(unstake, /reward_token/);
+  // Limits match the page.
+  assert.match(src, new RegExp(`MAX_LOCK_MS: u64 = 100 \\* 365 \\* 24 \\* 3600 \\* 1000`));
+  assert.equal(LIMITS.maxLockMs, 100 * 365 * 24 * 3600 * 1000);
+  assert.match(src, /MIN_REWARD_MS: u64 = 60 \* 1000/);
+  assert.equal(LIMITS.minRewardMs, 60_000);
+  assert.match(src, /MAX_REWARD_MS: u64 = 5 \* 365 \* 24 \* 3600 \* 1000/);
+  assert.equal(LIMITS.maxRewardMs, 5 * 365 * 24 * 3600 * 1000);
+});

@@ -1,0 +1,578 @@
+// Koinos Tools token lock (template "koinos-tools-token-lock/1"). MIT licensed.
+//
+// One contract that holds tokens under fixed, public rules that nobody can change:
+//  - Locks: tokens (or pool shares, for a liquidity lock) that unlock all at once on a date, or bit by bit
+//    between a start and an end date (vesting), with an optional cliff before which nothing unlocks.
+//    Locks can not be cancelled or shortened. Only the lock's wallet (beneficiary) can hand the lock to
+//    another wallet, or keep an all-at-once lock locked for longer.
+//  - Staking pools: anyone can start a pool for a stake token and a reward token. The pool's admin adds
+//    rewards, paid out evenly over a time to everyone staking, in proportion to what they stake. The admin
+//    can NOT take rewards or stakes back, or stop a payout. While nobody stakes, the payout clock waits.
+//  - No owner. The code is locked when it is set up: after initialize, authorize() refuses everything,
+//    so the key of the lock's address can never upload new code or move tokens held here.
+//
+// Deposits: send the tokens to this contract and call create_lock / stake / fund_pool in the SAME
+// transaction (the page does this). The contract counts what it owes for each token ("held") and accepts
+// as a deposit only what arrived on top of that, so it also works with tokens that have no allowances.
+// Tokens sent here without such a call can be claimed by the next deposit, by anyone: always use the page.
+
+import { System, Storage, Protobuf, Arrays, Crypto, Token, authority, value } from "@koinos/sdk-as";
+import { u128 } from "as-bignum/assembly";
+import { token_lock } from "./proto";
+
+export const TEMPLATE = "koinos-tools-token-lock/1";
+export const MAX_LOCK_MS: u64 = 100 * 365 * 24 * 3600 * 1000; // a lock can end at most 100 years ahead
+export const MIN_REWARD_MS: u64 = 60 * 1000; // rewards are paid over 1 minute ...
+export const MAX_REWARD_MS: u64 = 5 * 365 * 24 * 3600 * 1000; // ... to 5 years
+const MAX_LIST: u32 = 50;
+// Rewards per staked unit are counted in 10^18ths. With total rewards ever added to a pool capped at
+// 2^64 - 1, every product below stays under 2^125 (see fund_pool).
+const SCALE: u128 = u128.from<u64>(1000000000000000000);
+
+const INFO_SPACE_ID = 0;
+const LOCKS_SPACE_ID = 1;
+const BY_TOKEN_SPACE_ID = 2;
+const BY_BENEFICIARY_SPACE_ID = 3;
+const POOLS_SPACE_ID = 4;
+const STAKES_SPACE_ID = 5;
+const HELD_SPACE_ID = 6;
+
+function isAddress(a: Uint8Array): bool {
+  return a.length == 25 && a[0] == 0;
+}
+
+function validText(t: string, min: i32, max: i32): bool {
+  if (t.length < min || t.length > max) return false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
+  }
+  return true;
+}
+
+function idKey(id: u64): Uint8Array {
+  const k = new Uint8Array(8);
+  for (let i = 0; i < 8; i++) k[i] = <u8>((id >> (<u64>(56 - 8 * i))) & 0xff);
+  return k;
+}
+
+function keyId(k: Uint8Array, at: i32): u64 {
+  let id: u64 = 0;
+  for (let i = 0; i < 8; i++) id = (id << 8) | <u64>k[at + i];
+  return id;
+}
+
+function join(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const k = new Uint8Array(a.length + b.length);
+  k.set(a, 0);
+  k.set(b, a.length);
+  return k;
+}
+
+function hasPrefix(k: Uint8Array, prefix: Uint8Array): bool {
+  if (k.length < prefix.length) return false;
+  for (let i = 0; i < prefix.length; i++) if (k[i] != prefix[i]) return false;
+  return true;
+}
+
+function u64v(v: u64): token_lock.uint64 {
+  const o = new token_lock.uint64();
+  o.value = v;
+  return o;
+}
+
+function hiLo(hi: u64, lo: u64): u128 {
+  return new u128(lo, hi);
+}
+
+// True if the transaction carries a signature by `address` (Koinos Box System2.isSignedBy, MIT).
+function isSignedBy(address: Uint8Array): bool {
+  const field = System.getTransactionField("signatures");
+  if (!field || !field.message_value) return false;
+  const signatures = Protobuf.decode<value.list_type>(field.message_value!.value!, value.list_type.decode);
+  const txId = System.getTransactionField("id")!.bytes_value;
+  for (let i = 0; i < signatures.values.length; i++) {
+    if (signatures.values[i].bytes_value.length != 65) continue;
+    const publicKey = System.recoverPublicKey(signatures.values[i].bytes_value, txId);
+    if (!publicKey) continue;
+    if (Arrays.equal(Crypto.addressFromPublicKey(publicKey!), address)) return true;
+  }
+  return false;
+}
+
+function isContract(address: Uint8Array): bool {
+  if (!isAddress(address)) return false;
+  const meta = System.getContractMetadata(address);
+  return meta != null && meta!.hash.length > 0;
+}
+
+export class TokenLock {
+  contractId: Uint8Array = System.getContractId();
+
+  info: Storage.Obj<token_lock.lock_info> = new Storage.Obj(
+    this.contractId, INFO_SPACE_ID, token_lock.lock_info.decode, token_lock.lock_info.encode, () => new token_lock.lock_info()
+  );
+  locks: Storage.Map<Uint8Array, token_lock.lock> = new Storage.Map(
+    this.contractId, LOCKS_SPACE_ID, token_lock.lock.decode, token_lock.lock.encode, () => new token_lock.lock()
+  );
+  byToken: Storage.Map<Uint8Array, token_lock.uint64> = new Storage.Map(
+    this.contractId, BY_TOKEN_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
+  );
+  byBeneficiary: Storage.Map<Uint8Array, token_lock.uint64> = new Storage.Map(
+    this.contractId, BY_BENEFICIARY_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
+  );
+  pools: Storage.Map<Uint8Array, token_lock.pool> = new Storage.Map(
+    this.contractId, POOLS_SPACE_ID, token_lock.pool.decode, token_lock.pool.encode, () => new token_lock.pool()
+  );
+  stakes: Storage.Map<Uint8Array, token_lock.stake> = new Storage.Map(
+    this.contractId, STAKES_SPACE_ID, token_lock.stake.decode, token_lock.stake.encode, () => new token_lock.stake()
+  );
+  heldBy: Storage.Map<Uint8Array, token_lock.uint64> = new Storage.Map(
+    this.contractId, HELD_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
+  );
+
+  ready(): token_lock.lock_info {
+    const i = this.info.get()!;
+    System.require(i.template.length > 0, "the token lock is not set up yet");
+    return i;
+  }
+
+  now(): u64 {
+    return System.getHeadInfo().head_block_time;
+  }
+
+  // ---------- held amounts and deposits ----------
+
+  heldOf(tokenId: Uint8Array): u64 {
+    return this.heldBy.get(tokenId)!.value;
+  }
+
+  setHeld(tokenId: Uint8Array, v: u64): void {
+    if (v == 0) this.heldBy.remove(tokenId);
+    else this.heldBy.put(tokenId, u64v(v));
+  }
+
+  // Accept `amount` of `tokenId` sent to this contract earlier in the same transaction.
+  takeDeposit(tokenId: Uint8Array, amount: u64, kind: string, id: u64, from: Uint8Array): void {
+    System.require(amount > 0, "the amount must be more than 0");
+    const held = this.heldOf(tokenId);
+    const balance = new Token(tokenId).balanceOf(this.contractId);
+    System.require(balance >= held, "this token's balance here is less than what is owed: it can not be used");
+    System.require(balance - held >= amount, "send the tokens to the token lock in the same transaction first");
+    System.require(held <= U64.MAX_VALUE - amount, "amount too large");
+    this.setHeld(tokenId, held + amount);
+    const e = new token_lock.deposit_event();
+    e.kind = kind;
+    e.id = id;
+    e.token = tokenId;
+    e.from = from;
+    e.amount = amount;
+    System.event("token_lock.deposit_event", Protobuf.encode(e, token_lock.deposit_event.encode), [from]);
+  }
+
+  payOut(tokenId: Uint8Array, to: Uint8Array, amount: u64, kind: string, id: u64): void {
+    const held = this.heldOf(tokenId);
+    System.require(held >= amount, "owed amount is wrong");
+    this.setHeld(tokenId, held - amount);
+    System.require(new Token(tokenId).transfer(this.contractId, to, amount), "the token refused the transfer");
+    const e = new token_lock.payout_event();
+    e.kind = kind;
+    e.id = id;
+    e.token = tokenId;
+    e.to = to;
+    e.amount = amount;
+    System.event("token_lock.payout_event", Protobuf.encode(e, token_lock.payout_event.encode), [to]);
+  }
+
+  // ---------- setup and authority ----------
+
+  initialize(args: token_lock.initialize_args): token_lock.empty_object {
+    const i = this.info.get()!;
+    System.require(i.template.length == 0, "the token lock is already set up");
+    System.requireAuthority(authority.authorization_type.contract_call, this.contractId);
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the token lock with all three 'authorizes' options on, so its key can never act for it"
+    );
+    System.require(validText(args.name, 1, 32), "name: 1 to 32 plain letters, numbers, spaces or signs");
+    i.template = TEMPLATE;
+    i.name = args.name;
+    i.max_lock_ms = MAX_LOCK_MS;
+    i.min_reward_ms = MIN_REWARD_MS;
+    i.max_reward_ms = MAX_REWARD_MS;
+    this.info.put(i);
+    return new token_lock.empty_object();
+  }
+
+  // Before setup: only the lock address's own key (the upload and setup transaction). After setup:
+  // nothing in this address's name, except this contract's own calls (paying out what it owes).
+  authorize(args: authority.authorize_arguments): authority.authorize_result {
+    const i = this.info.get()!;
+    if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
+    if (args.type == authority.authorization_type.contract_call && args.call != null) {
+      return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId));
+    }
+    return new authority.authorize_result(false);
+  }
+
+  get_info(): token_lock.lock_info {
+    return this.info.get()!;
+  }
+
+  held(args: token_lock.address_args): token_lock.uint64 {
+    return u64v(this.heldOf(args.address));
+  }
+
+  // ---------- locks ----------
+
+  claimable(l: token_lock.lock, now: u64): u64 {
+    if (now < l.cliff_ms) return 0;
+    let vested: u64 = l.amount;
+    if (now < l.end_ms && l.end_ms > l.start_ms) {
+      vested = u128.muldiv(u128.fromU64(l.amount), u128.fromU64(now - l.start_ms), u128.fromU64(l.end_ms - l.start_ms)).toU64();
+    }
+    return vested > l.claimed ? vested - l.claimed : 0;
+  }
+
+  getLockOrFail(id: u64): token_lock.lock {
+    const l = this.locks.get(idKey(id));
+    System.require(l != null, "no lock with this id");
+    return l!;
+  }
+
+  withClaimable(l: token_lock.lock): token_lock.lock {
+    l.claimable = this.claimable(l, this.now());
+    return l;
+  }
+
+  lockEvent(l: token_lock.lock): void {
+    System.event("token_lock.lock_event", Protobuf.encode(l, token_lock.lock.encode), [l.beneficiary]);
+  }
+
+  create_lock(args: token_lock.create_lock_args): token_lock.uint64 {
+    const i = this.ready();
+    System.require(isAddress(args.creator), "creator must be an address");
+    System.requireAuthority(authority.authorization_type.contract_call, args.creator);
+    System.require(isContract(args.token), "the token must be a token contract");
+    System.require(!Arrays.equal(args.token, this.contractId), "the token lock can not lock itself");
+    System.require(isAddress(args.beneficiary), "the lock's wallet must be an address");
+    System.require(validText(args.title, 0, 64), "title: up to 64 plain letters, numbers, spaces or signs");
+    const now = this.now();
+    const start = args.start_ms == 0 ? now : args.start_ms;
+    const cliff = args.cliff_ms == 0 ? start : args.cliff_ms;
+    System.require(start <= cliff && cliff <= args.end_ms, "dates must be in order: start, cliff, end");
+    System.require(args.end_ms > now, "the end date must be in the future");
+    System.require(args.end_ms - now <= MAX_LOCK_MS, "the end date can be at most 100 years ahead");
+
+    const id = i.lock_count + 1;
+    this.takeDeposit(args.token, args.amount, "lock", id, args.creator);
+    i.lock_count = id;
+    this.info.put(i);
+
+    const l = new token_lock.lock();
+    l.id = id;
+    l.token = args.token;
+    l.creator = args.creator;
+    l.beneficiary = args.beneficiary;
+    l.amount = args.amount;
+    l.start_ms = start;
+    l.cliff_ms = cliff;
+    l.end_ms = args.end_ms;
+    l.title = args.title;
+    l.created_ms = now;
+    this.locks.put(idKey(id), l);
+    this.byToken.put(join(args.token, idKey(id)), u64v(id));
+    this.byBeneficiary.put(join(args.beneficiary, idKey(id)), u64v(id));
+    this.lockEvent(l);
+    return u64v(id);
+  }
+
+  claim_lock(args: token_lock.id_args): token_lock.uint64 {
+    this.ready();
+    const l = this.getLockOrFail(args.id);
+    const amount = this.claimable(l, this.now());
+    System.require(amount > 0, "nothing has unlocked yet, or it was all claimed");
+    l.claimed += amount;
+    this.locks.put(idKey(l.id), l);
+    this.payOut(l.token, l.beneficiary, amount, "lock", l.id);
+    this.lockEvent(l);
+    return u64v(amount);
+  }
+
+  set_beneficiary(args: token_lock.set_beneficiary_args): token_lock.empty_object {
+    this.ready();
+    const l = this.getLockOrFail(args.id);
+    System.requireAuthority(authority.authorization_type.contract_call, l.beneficiary);
+    System.require(isAddress(args.beneficiary), "the new wallet must be an address");
+    System.require(!Arrays.equal(args.beneficiary, this.contractId), "the new wallet can not be the token lock");
+    this.byBeneficiary.remove(join(l.beneficiary, idKey(l.id)));
+    l.beneficiary = args.beneficiary;
+    this.byBeneficiary.put(join(l.beneficiary, idKey(l.id)), u64v(l.id));
+    this.locks.put(idKey(l.id), l);
+    this.lockEvent(l);
+    return new token_lock.empty_object();
+  }
+
+  extend_lock(args: token_lock.extend_lock_args): token_lock.empty_object {
+    this.ready();
+    const l = this.getLockOrFail(args.id);
+    System.requireAuthority(authority.authorization_type.contract_call, l.beneficiary);
+    System.require(l.cliff_ms == l.end_ms, "only a lock that opens all at once can be extended");
+    System.require(l.claimed < l.amount, "this lock is already fully claimed");
+    System.require(args.end_ms > l.end_ms, "the new end date must be later than the current one");
+    System.require(args.end_ms - this.now() <= MAX_LOCK_MS, "the end date can be at most 100 years ahead");
+    l.cliff_ms = args.end_ms;
+    l.end_ms = args.end_ms;
+    this.locks.put(idKey(l.id), l);
+    this.lockEvent(l);
+    return new token_lock.empty_object();
+  }
+
+  get_lock(args: token_lock.id_args): token_lock.lock {
+    return this.withClaimable(this.getLockOrFail(args.id));
+  }
+
+  get_locks(args: token_lock.list_args): token_lock.lock_list {
+    const out = new token_lock.lock_list();
+    const limit: u32 = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    const now = this.now();
+    let key = idKey(args.start);
+    while (<u32>out.locks.length < limit) {
+      const next = this.locks.getNext(key);
+      if (next == null) break;
+      key = next.key!;
+      const l = next.value;
+      l.claimable = this.claimable(l, now);
+      out.locks.push(l);
+    }
+    return out;
+  }
+
+  listBy(index: Storage.Map<Uint8Array, token_lock.uint64>, args: token_lock.list_by_args): token_lock.lock_list {
+    const out = new token_lock.lock_list();
+    System.require(isAddress(args.address), "address must be an address");
+    const limit: u32 = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    const now = this.now();
+    let key = join(args.address, idKey(args.start));
+    while (<u32>out.locks.length < limit) {
+      const next = index.getNext(key);
+      if (next == null || !hasPrefix(next.key!, args.address)) break;
+      key = next.key!;
+      const l = this.locks.get(idKey(keyId(key, 25)))!;
+      l.claimable = this.claimable(l, now);
+      out.locks.push(l);
+    }
+    return out;
+  }
+
+  get_locks_by_token(args: token_lock.list_by_args): token_lock.lock_list {
+    return this.listBy(this.byToken, args);
+  }
+
+  get_locks_by_beneficiary(args: token_lock.list_by_args): token_lock.lock_list {
+    return this.listBy(this.byBeneficiary, args);
+  }
+
+  // ---------- staking pools ----------
+
+  getPoolOrFail(id: u64): token_lock.pool {
+    const p = this.pools.get(idKey(id));
+    System.require(p != null, "no staking pool with this id");
+    return p!;
+  }
+
+  // Bring a pool's reward counter up to `now`. While nobody stakes, the payout end moves later by the
+  // idle time, so no reward is lost to an empty pool.
+  update(p: token_lock.pool, now: u64): void {
+    if (now <= p.last_update_ms) return;
+    if (p.total_staked == 0) {
+      if (p.period_end_ms > p.last_update_ms) p.period_end_ms += now - p.last_update_ms;
+      p.last_update_ms = now;
+      return;
+    }
+    const t = now < p.period_end_ms ? now : p.period_end_ms;
+    if (t > p.last_update_ms) {
+      const add = u128.muldiv(hiLo(p.rate_hi, p.rate_lo), u128.fromU64(t - p.last_update_ms), u128.fromU64(p.total_staked));
+      const rpt = hiLo(p.rpt_hi, p.rpt_lo) + add;
+      p.rpt_hi = rpt.hi;
+      p.rpt_lo = rpt.lo;
+    }
+    p.last_update_ms = now;
+  }
+
+  stakeKey(id: u64, staker: Uint8Array): Uint8Array {
+    return join(idKey(id), staker);
+  }
+
+  // Move a stake's earned rewards into `owed`, at the pool's current counter.
+  checkpoint(p: token_lock.pool, s: token_lock.stake): void {
+    const rpt = hiLo(p.rpt_hi, p.rpt_lo);
+    const paid = hiLo(s.paid_hi, s.paid_lo);
+    if (s.staked > 0 && rpt > paid) {
+      const earned = u128.muldiv(u128.fromU64(s.staked), rpt - paid, SCALE);
+      const sum = u128.fromU64(s.owed) + earned;
+      s.owed = sum > u128.fromU64(U64.MAX_VALUE) ? U64.MAX_VALUE : sum.toU64();
+    }
+    s.paid_hi = rpt.hi;
+    s.paid_lo = rpt.lo;
+  }
+
+  getStake(id: u64, staker: Uint8Array): token_lock.stake {
+    const s = this.stakes.get(this.stakeKey(id, staker));
+    if (s != null) return s!;
+    const n = new token_lock.stake();
+    n.pool_id = id;
+    n.staker = staker;
+    return n;
+  }
+
+  poolEvent(p: token_lock.pool): void {
+    System.event("token_lock.pool_event", Protobuf.encode(p, token_lock.pool.encode), [p.admin]);
+  }
+
+  create_pool(args: token_lock.create_pool_args): token_lock.uint64 {
+    const i = this.ready();
+    System.require(isAddress(args.admin), "admin must be an address");
+    System.requireAuthority(authority.authorization_type.contract_call, args.admin);
+    System.require(isContract(args.stake_token), "the stake token must be a token contract");
+    System.require(isContract(args.reward_token), "the reward token must be a token contract");
+    System.require(!Arrays.equal(args.stake_token, this.contractId) && !Arrays.equal(args.reward_token, this.contractId), "the token lock is not a token");
+    System.require(validText(args.title, 0, 64), "title: up to 64 plain letters, numbers, spaces or signs");
+    const id = i.pool_count + 1;
+    i.pool_count = id;
+    this.info.put(i);
+    const p = new token_lock.pool();
+    p.id = id;
+    p.admin = args.admin;
+    p.stake_token = args.stake_token;
+    p.reward_token = args.reward_token;
+    p.title = args.title;
+    p.created_ms = this.now();
+    p.last_update_ms = p.created_ms;
+    this.pools.put(idKey(id), p);
+    this.poolEvent(p);
+    return u64v(id);
+  }
+
+  fund_pool(args: token_lock.fund_pool_args): token_lock.empty_object {
+    this.ready();
+    const p = this.getPoolOrFail(args.id);
+    System.requireAuthority(authority.authorization_type.contract_call, p.admin);
+    System.require(args.duration_ms >= MIN_REWARD_MS && args.duration_ms <= MAX_REWARD_MS, "pay rewards over 1 minute to 5 years");
+    System.require(p.rewards_funded <= U64.MAX_VALUE - args.amount, "this pool can not take more rewards");
+    this.takeDeposit(p.reward_token, args.amount, "rewards", p.id, p.admin);
+    const now = this.now();
+    this.update(p, now);
+    // Rewards not paid out yet carry over into the new period. rate * remaining <= rewards left * SCALE.
+    let left = u128.Zero;
+    if (p.period_end_ms > now) left = hiLo(p.rate_hi, p.rate_lo) * u128.fromU64(p.period_end_ms - now);
+    const rate = (u128.fromU64(args.amount) * SCALE + left) / u128.fromU64(args.duration_ms);
+    System.require(rate > u128.Zero, "too few rewards for that time");
+    p.rate_hi = rate.hi;
+    p.rate_lo = rate.lo;
+    p.period_end_ms = now + args.duration_ms;
+    p.last_update_ms = now;
+    p.rewards_funded += args.amount;
+    p.reward_reserve += args.amount;
+    this.pools.put(idKey(p.id), p);
+    this.poolEvent(p);
+    return new token_lock.empty_object();
+  }
+
+  set_pool_admin(args: token_lock.set_admin_args): token_lock.empty_object {
+    this.ready();
+    const p = this.getPoolOrFail(args.id);
+    System.requireAuthority(authority.authorization_type.contract_call, p.admin);
+    System.require(isAddress(args.admin), "the new admin must be an address");
+    System.require(!Arrays.equal(args.admin, this.contractId), "the new admin can not be the token lock");
+    p.admin = args.admin;
+    this.pools.put(idKey(p.id), p);
+    this.poolEvent(p);
+    return new token_lock.empty_object();
+  }
+
+  stake(args: token_lock.stake_args): token_lock.empty_object {
+    this.ready();
+    const p = this.getPoolOrFail(args.id);
+    System.require(isAddress(args.staker), "staker must be an address");
+    System.require(!Arrays.equal(args.staker, this.contractId), "the token lock can not stake");
+    System.require(p.total_staked <= U64.MAX_VALUE - args.amount, "amount too large");
+    this.takeDeposit(p.stake_token, args.amount, "stake", p.id, args.staker);
+    this.update(p, this.now());
+    const s = this.getStake(p.id, args.staker);
+    this.checkpoint(p, s);
+    if (!this.stakes.has(this.stakeKey(p.id, args.staker))) p.stakers += 1;
+    s.staked += args.amount;
+    p.total_staked += args.amount;
+    this.stakes.put(this.stakeKey(p.id, args.staker), s);
+    this.pools.put(idKey(p.id), p);
+    return new token_lock.empty_object();
+  }
+
+  // Takes stake back only. Rewards are a separate claim, so a broken reward token can never trap a stake.
+  unstake(args: token_lock.stake_args): token_lock.empty_object {
+    this.ready();
+    const p = this.getPoolOrFail(args.id);
+    System.requireAuthority(authority.authorization_type.contract_call, args.staker);
+    const s = this.getStake(p.id, args.staker);
+    System.require(args.amount > 0, "the amount must be more than 0");
+    System.require(args.amount <= s.staked, "that is more than this wallet has staked");
+    this.update(p, this.now());
+    this.checkpoint(p, s);
+    s.staked -= args.amount;
+    p.total_staked -= args.amount;
+    this.stakes.put(this.stakeKey(p.id, args.staker), s);
+    this.pools.put(idKey(p.id), p);
+    this.payOut(p.stake_token, args.staker, args.amount, "unstake", p.id);
+    return new token_lock.empty_object();
+  }
+
+  claim_rewards(args: token_lock.staker_args): token_lock.uint64 {
+    this.ready();
+    const p = this.getPoolOrFail(args.id);
+    const s = this.getStake(p.id, args.staker);
+    this.update(p, this.now());
+    this.checkpoint(p, s);
+    const pay = s.owed < p.reward_reserve ? s.owed : p.reward_reserve;
+    System.require(pay > 0, "no rewards to claim yet");
+    s.owed -= pay;
+    p.reward_reserve -= pay;
+    p.rewards_paid += pay;
+    this.stakes.put(this.stakeKey(p.id, args.staker), s);
+    this.pools.put(idKey(p.id), p);
+    this.payOut(p.reward_token, args.staker, pay, "rewards", p.id);
+    return u64v(pay);
+  }
+
+  get_pool(args: token_lock.id_args): token_lock.pool {
+    const p = this.getPoolOrFail(args.id);
+    this.update(p, this.now());
+    return p;
+  }
+
+  get_pools(args: token_lock.list_args): token_lock.pool_list {
+    const out = new token_lock.pool_list();
+    const limit: u32 = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    const now = this.now();
+    let key = idKey(args.start);
+    while (<u32>out.pools.length < limit) {
+      const next = this.pools.getNext(key);
+      if (next == null) break;
+      key = next.key!;
+      const p = next.value;
+      this.update(p, now);
+      out.pools.push(p);
+    }
+    return out;
+  }
+
+  get_stake(args: token_lock.staker_args): token_lock.stake {
+    const p = this.getPoolOrFail(args.id);
+    const s = this.getStake(p.id, args.staker);
+    this.update(p, this.now());
+    this.checkpoint(p, s);
+    s.earned = s.owed < p.reward_reserve ? s.owed : p.reward_reserve;
+    return s;
+  }
+}
