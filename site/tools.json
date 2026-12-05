@@ -180,6 +180,96 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "wallet-history",
+      "number": 28,
+      "name": "Wallet history in plain words",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "building",
+      "summary": "What happened to any wallet, newest first, in plain sentences: sent, received, swapped, allowed, failed. Links to the explorers for details, and saves a spreadsheet.",
+      "page": null
+    },
+    {
+      "id": "portfolio",
+      "number": 29,
+      "name": "Portfolio",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Everything one or more wallets hold, with its value in KOIN and US dollars read from the pools, and what selling would really pay. Look-alike tokens are never counted. Read only.",
+      "page": null
+    },
+    {
+      "id": "address-book",
+      "number": 30,
+      "name": "Address book and address safety check",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Save addresses with your own labels, kept only in your browser. Check any address or @name before you send: wallet or contract, known app or token, a copy of one, or a look-alike of an address you saved.",
+      "page": null
+    },
+    {
+      "id": "airdrop",
+      "number": 31,
+      "name": "Airdrop tool",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "Send a token to many wallets at once: upload a list or pick a token's holders. The token must pass our contract checks first, and every transfer is signed in your own wallet.",
+      "page": null
+    },
+    {
+      "id": "token-launch",
+      "number": 32,
+      "name": "Token launch templates",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Start your own token from a checked template, with an optional buy and sell tax. A simple tool to launch a real token, tried on the local test chain first. Not a launchpad.",
+      "page": null
+    },
+    {
+      "id": "sign-preview",
+      "number": 33,
+      "name": "Preview before signing, for apps",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before they sign it. Uses the transaction explainer.",
+      "page": null
+    },
+    {
+      "id": "chain-memory",
+      "number": 34,
+      "name": "Chain memory",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Every contract ever uploaded to Koinos: the code it runs, which contracts share that code, its tokens and its upgrade history. Open files people, apps and AI assistants can read. Starts when the whole-chain scan is in.",
+      "page": null
+    },
+    {
+      "id": "burn-rewards",
+      "number": 35,
+      "name": "Burn and block reward calculator",
+      "kind": "tool",
+      "category": "network",
+      "status": "building",
+      "summary": "What burning KOIN for VHP and producing blocks (yourself or in a pool) would earn, how often you would make a block, and how fast VHP turns back into KOIN. Live chain numbers, checked against real blocks. Read only.",
+      "page": null
+    },
+    {
+      "id": "contract-diff",
+      "number": 36,
+      "name": "Contract diff",
+      "kind": "tool",
+      "category": "developer",
+      "status": "building",
+      "summary": "Compare two versions of a contract, or two contracts: same code or not, rights it gained, size, and functions added, removed or changed. Every version the chain kept, in plain words. Read only.",
+      "page": null
     }
   ]
 }

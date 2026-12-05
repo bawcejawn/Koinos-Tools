@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, visibleIds } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
@@ -91,4 +91,62 @@ test('roadmap page loads its script with a strict content policy', () => {
 test('hub and README link to the roadmap page', () => {
   assert.match(read('site/index.html'), /href="\.\/roadmap\/"/);
   assert.ok(read('README.md').includes('https://bawcejawn.github.io/Koinos-Tools/roadmap/'));
+});
+
+// ---- Keeping the roadmap current (Carl, 2026-12-05) ----
+// Every planned item goes on the roadmap as soon as it is planned, and switches to live in the
+// pull request that builds it. These checks make both hard to forget.
+
+// Items added after the first list are numbered one after another from here, with no gaps.
+const FIRST_SEQUENTIAL_NUMBER = 28;
+
+function readmeRows() {
+  return read('README.md').split('\n')
+    .filter((line) => /^\| \d+ \| \d+ \|/.test(line))
+    .map((line) => {
+      const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+      return { order: Number(cells[0]), number: Number(cells[1]), status: cells[cells.length - 1], line };
+    });
+}
+
+test('README roadmap rows match tools.json: order, number and status', () => {
+  const rows = readmeRows();
+  assert.equal(rows.length, registry.tools.length, 'one README row per item in site/tools.json');
+  registry.tools.forEach((t, i) => {
+    const row = rows[i];
+    assert.ok(row.line.includes(t.name), `README row ${i + 1} should be "${t.name}"`);
+    assert.equal(row.order, i + 1, `"${t.name}" should be order ${i + 1}`);
+    assert.equal(row.number, t.number, `"${t.name}" should have number ${t.number}`);
+    assert.equal(row.status, t.status, `"${t.name}" status in README should be ${t.status}`);
+  });
+});
+
+test(`items from number ${FIRST_SEQUENTIAL_NUMBER} on are numbered one after another, in build order`, () => {
+  const later = registry.tools.filter((t) => t.number >= FIRST_SEQUENTIAL_NUMBER).map((t) => t.number);
+  assert.deepEqual(later, later.map((_, i) => FIRST_SEQUENTIAL_NUMBER + i));
+  const first = registry.tools.findIndex((t) => t.number >= FIRST_SEQUENTIAL_NUMBER);
+  if (first >= 0) {
+    assert.ok(registry.tools.slice(first).every((t) => t.number >= FIRST_SEQUENTIAL_NUMBER),
+      'new items go at the end of the list');
+  }
+});
+
+test('an item whose page has been built is marked live', () => {
+  for (const t of registry.tools.filter((x) => x.status !== 'live')) {
+    for (const folder of new Set([t.id, t.page].filter(Boolean))) {
+      assert.ok(!existsSync(new URL(`site/${folder}/index.html`, root)),
+        `site/${folder}/ exists, so "${t.name}" should be live in site/tools.json and the README`);
+    }
+  }
+});
+
+test('every item a research note plans is on the roadmap', () => {
+  const numbers = new Set(registry.tools.map((t) => t.number));
+  const dir = new URL('docs/research/', root);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+    const text = readFileSync(new URL(file, dir), 'utf8');
+    for (const [, n] of text.matchAll(/^#{2,3} Item (\d+)\b/gm)) {
+      assert.ok(numbers.has(Number(n)), `docs/research/${file} plans item ${n}, which is missing from site/tools.json`);
+    }
+  }
 });

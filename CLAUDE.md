@@ -28,6 +28,10 @@ Windows.
 
 - Build order and status live in `README.md` (roadmap) and `site/tools.json`. Keep both in sync;
   a test enforces it. One pull request per roadmap item.
+- Carl's rule: add an item to both as `planned` as soon as it is planned (new items go at the end,
+  numbered one after the last with no gaps), mark it `building` when its pull request opens, and
+  switch it to `live` (with its `page`) in the pull request that builds it. Keep its id, name and
+  number stable. `tests/roadmap.test.js` checks all of this.
 - Before building an item, check whether something like it already exists in the Koinos community
   (official repos, docs.koinos.io/resources, npm, GitHub topic `koinos`). Say what was found, and
   link to or build on it instead of copying.

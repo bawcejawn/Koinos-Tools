@@ -35,10 +35,12 @@ test('the address finder catches both kinds and ignores commit hashes', () => {
   assert.deepEqual(findAddresses('item 11 and 2026-12-05'), []);
 });
 
-test('every build-list item except the test chain kit has a research section', () => {
+// Planned items are on the roadmap before anyone researches them; the research section comes in
+// the pull request that builds the item, so it is required once the item is live.
+test('every live item except the test chain kit has a research section', () => {
   const all = researchFiles.map((f) => read(`docs/research/${f}`)).join('\n');
   const { tools } = JSON.parse(read('site/tools.json'));
-  for (const tool of tools.filter((t) => t.id !== 'local-chain')) {
+  for (const tool of tools.filter((t) => t.id !== 'local-chain' && t.status === 'live')) {
     assert.match(all, new RegExp(`^## Item ${tool.number}: `, 'm'), `missing a section for item ${tool.number} (${tool.name})`);
   }
   assert.match(read('docs/research/a-few-pools-reuse.md'), /^## Read this first: the license/m);
@@ -46,7 +48,11 @@ test('every build-list item except the test chain kit has a research section', (
 
 test('the new-tools note covers items 19 to 27, states both licenses, and pins both commits', () => {
   const text = read('docs/research/new-tools-sources.md');
-  for (let n = 19; n <= 27; n++) assert.match(text, new RegExp(`^## Item ${n}: `, 'm'), `item ${n}`);
+  for (let n = 19; n <= 27; n++) {
+    // Item 24 (public node list) became part of item 16, the network health page (PR 41).
+    const heading = n === 24 ? /^## Public node list with health checks \(was item 24; since PR 41 part of item 16/m : new RegExp(`^## Item ${n}: `, 'm');
+    assert.match(text, heading, `item ${n}`);
+  }
   assert.match(text, /^## Read this first: the licenses/m);
   assert.match(text, /Knode Games\*\* is proprietary/);
   assert.match(text, /ideas only/i);
