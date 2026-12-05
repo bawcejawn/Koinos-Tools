@@ -12,7 +12,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   shipped (up to 10 waiting transactions per account), what we measured on the local chain, and
   how apps should send without waiting for blocks (item 18).
 - [Token launch templates](research/token-launch.md): what exists for launching a Koinos token, how
-  the launch template's taxes stay safe with pools, and more starter templates to build (item 28).
+  the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
 
 ## Upstream proposals
 

@@ -1,4 +1,4 @@
-# Launch a token (roadmap item 28)
+# Launch a token (roadmap item 32)
 
 A no-code way to launch a Koinos token from one open, checked template, with an optional buy and sell
 tax. Page: <https://bawcejawn.github.io/Koinos-Tools/token-launch/>

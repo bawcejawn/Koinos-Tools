@@ -193,7 +193,7 @@
     },
     {
       "id": "token-launch",
-      "number": 28,
+      "number": 32,
       "name": "Launch a token (templates with buy and sell taxes)",
       "kind": "tool",
       "category": "create",

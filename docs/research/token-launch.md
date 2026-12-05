@@ -1,10 +1,10 @@
 # Token launch templates
 
-Research note, 2026-12-05, for roadmap item 28. Carl asked for "a simple and easy to use tool that
+Research note, 2026-12-05, for roadmap item 32. Carl asked for "a simple and easy to use tool that
 actually accomplishes the real goal of launching a token", not a launchpad, where tokens can have
 transaction taxes like a buy and sell tax.
 
-## Item 28: Launch a token (templates with buy and sell taxes)
+## Item 32: Launch a token (templates with buy and sell taxes)
 
 ### What already exists
 
