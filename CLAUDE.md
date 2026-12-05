@@ -152,3 +152,5 @@ dotfiles). Everything else goes in a folder:
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
+- Apps load `site/sign-preview/v1/` from `bawcejawn.github.io/Koinos-Tools` with an integrity hash: never
+  rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).

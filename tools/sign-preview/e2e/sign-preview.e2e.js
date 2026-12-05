@@ -47,6 +47,8 @@ function appPage(base, extra) {
 window.kondor = { getSigner(address) { return {
   address, getAddress() { return address; },
   async sendTransaction(tx, opts) { return JSON.parse(await window.walletSend(JSON.stringify(tx))); },
+  async signTransaction(tx) { return JSON.parse(await window.walletSign(JSON.stringify(tx))); },
+  async signHash(hash) { window.hashSigned = true; return new Uint8Array(65); },
 }; } };
 </script>
 ${scriptTag(base, extra)}
@@ -59,7 +61,26 @@ window.send = async (address, tx) => {
     return KoinosTxPreview.isCancelled(e) ? 'cancelled: ' + e.message : 'error: ' + e.message;
   }
 };
-</script></head><body><h1>Test app</h1><button id="b">Send</button></body></html>`;
+window.signThenSend = async (address, tx) => {
+  try {
+    const signer = window.kondor.getSigner(address);
+    const signed = await signer.signTransaction(tx);
+    const r = await signer.sendTransaction(signed);
+    return 'sent ' + r.transaction.id;
+  } catch (e) {
+    return KoinosTxPreview.isCancelled(e) ? 'cancelled: ' + e.message : 'error: ' + e.message;
+  }
+};
+window.signHashOnly = async (address) => {
+  try {
+    await window.kondor.getSigner(address).signHash(new Uint8Array(32).fill(7));
+    return 'signed';
+  } catch (e) {
+    return KoinosTxPreview.isCancelled(e) ? 'cancelled: ' + e.message : 'error: ' + e.message;
+  }
+};
+</script></head><body><h1>Test app</h1><button id="b">Send</button>
+<dialog id="swap"><p>Confirm swap?</p><button id="confirm-swap">Confirm swap</button></dialog></body></html>`;
 }
 
 test('preview before signing, with real transactions on a local chain', { timeout: 25 * 60_000 }, async (t) => {
@@ -117,6 +138,10 @@ test('preview before signing, with real transactions on a local chain', { timeou
       const u = new URL(r.url());
       if (!['127.0.0.1', 'localhost'].includes(u.hostname)) problems.push(`left this computer: ${r.url()}`);
       if (u.port === String(RPC_PORT)) nodeCalls.push(JSON.parse(r.postData() ?? '{}').method);
+    });
+    await page.exposeFunction('walletSign', async (json) => {
+      walletCalls += 1;
+      return JSON.stringify(await alice.signTransaction(JSON.parse(json)));
     });
     await page.exposeFunction('walletSend', async (json) => {
       walletCalls += 1;
@@ -212,6 +237,61 @@ test('preview before signing, with real transactions on a local chain', { timeou
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.match(await result, /^cancelled/);
     assert.equal(walletCalls, 1);
+    await page.close();
+  });
+
+  await t.test('sign, then send: one box; the wallet signs exactly what was shown', async () => {
+    const tx = await build([['transfer', { from: A, to: B, value: '100000000' }]]);
+    const page = await openApp();
+    const result = page.evaluate(([a, x]) => window.signThenSend(a, x), [A, tx]);
+    const frame = await frameOf(page);
+    await frame.waitForSelector('#go:not([disabled])', { timeout: 60_000 });
+    await frame.click('#go');
+    assert.match(await result, /^sent 0x1220/);
+    assert.equal(walletCalls, 3, 'signed once, sent once, and only one box');
+    assert.equal(await balanceB(), '300000000');
+    await page.close();
+  });
+
+  await t.test('the box sits above the app\'s own pop-up (a modal <dialog>) and can be clicked', async () => {
+    const tx = await build([['transfer', { from: A, to: B, value: '100000000' }]]);
+    const page = await openApp();
+    await page.evaluate(() => document.getElementById('swap').showModal());
+    const result = page.evaluate(([a, x]) => window.send(a, x), [A, tx]);
+    const frame = await frameOf(page);
+    await frame.waitForSelector('#verdict:not([hidden])', { timeout: 60_000 });
+    await frame.click('#cancel', { timeout: 10_000 });
+    assert.match(await result, /^cancelled/);
+    assert.equal(walletCalls, 3);
+    await page.close();
+  });
+
+  await t.test('operations swapped after the header was made: the box says so and cannot continue', async () => {
+    const tx = await build([['transfer', { from: A, to: B, value: '100000000' }]]);
+    const other = await build([['transfer', { from: A, to: X, value: '4000000000' }]]);
+    tx.operations = other.operations; // the id and fingerprint still belong to the 1 TKN transfer
+    const page = await openApp();
+    const result = page.evaluate(([a, x]) => window.send(a, x), [A, tx]);
+    const frame = await frameOf(page);
+    await frame.waitForSelector('#verdict:not([hidden])', { timeout: 60_000 });
+    assert.match(await frame.textContent('#verdict'), /Do not sign/);
+    assert.match(await frame.textContent('#top-warnings'), /not the ones this transaction would sign/);
+    await page.waitForTimeout(1500);
+    assert.equal(await frame.getAttribute('#go', 'disabled'), '', 'Continue stays off');
+    assert.equal(await frame.textContent('#go'), 'Cannot continue');
+    await frame.click('#cancel');
+    assert.match(await result, /^cancelled/);
+    assert.equal(walletCalls, 3);
+    await page.close();
+  });
+
+  await t.test('signHash (raw data) shows a plain warning box; Cancel stops it', async () => {
+    const page = await openApp();
+    const result = page.evaluate((a) => window.signHashOnly(a), A);
+    await page.waitForFunction(() => /signature we cannot read/.test(document.querySelector('[data-koinos-tx-preview]')?.shadowRoot?.textContent ?? ''));
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.match(await result, /^cancelled: You cancelled this signature/);
+    assert.equal(await page.evaluate(() => window.hashSigned === true), false);
     await page.close();
   });
 

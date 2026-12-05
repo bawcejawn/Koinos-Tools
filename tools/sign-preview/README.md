@@ -36,16 +36,24 @@ transactions, `none` for lists only), `data-frame` (where the box is, for a self
 
 | Risk | What it does |
 |---|---|
-| The box is skipped by mistake | `signTransaction` and `sendTransaction` both wait for the answer; only a plain `true` (Continue) lets the call through. Errors, timeouts and odd answers stop it. |
-| The transaction changes after it is shown | A copy is taken before; if the object differs after Continue, it is stopped. |
-| The app's page fakes a Continue | Answers count only from the box's own frame (checked by window and origin) with a random id for that one transaction. Tested. |
+| The box is skipped by mistake | `signTransaction`, `sendTransaction` and `signHash` all wait for the answer; only a plain `true` (Continue) lets the call through. Errors and odd answers stop it. |
+| The wallet signs something other than what was shown | The wallet gets a fresh plain copy of exactly what the box showed, never the app's object (so later changes, `toJSON` or getters cannot swap it). The box also recomputes the transaction id and the fingerprint of its operations (koilib's built-in protocol types): if they do not match, it says so and Continue stays off. |
+| One Continue reused | Only a transaction this same signer just signed after a Continue, unchanged (same id, header and operations), may then be sent without a second box, once. |
+| Raw signatures | `signHash` signs data nobody can read (it could be a transaction): a plain warning box asks first. |
+| The app's page fakes a Continue | Answers count only from the box's own frame (checked by window and origin) with a random id for that one transaction. Tested. Code in the app's own page could still bypass the add-on entirely, or press the plain fallback box's button: this protects people from mistakes and bad transactions, not from an app that cheats on purpose. |
+| The box hides behind the app's pop-up | It is a modal `<dialog>` in the browser's top layer, above the app's own dialogs, with keyboard focus kept inside. |
 | Code from this site runs in the app | The explanation runs in a sandboxed frame on this site's origin (scripts only: no pop-ups, no top-level navigation, no forms). The add-on in the app is small, has no imports, and is pinned by its integrity hash. |
 | Untrusted ABIs (CVE-2026-41242) | The frame decodes only with the ABI registry and the standard token ABI, never an ABI from the app or the chain (as the explainer). |
-| The box cannot load | After a few seconds a plain box (text only) says so, lists the contracts called, and offers Cancel or Continue. |
+| The box cannot load | A plain box (text only) says so, lists the contracts called, and lets the person Cancel or Continue (after a short wait). |
 | Double click goes straight through | Continue is enabled only a moment after the answer shows. Red findings make it "Continue anyway". |
+| A wrong node | The lists (real tokens, look-alikes) follow the transaction's own network; a node on another network is not read. |
 
-It cannot stop an app that leaves it out on purpose: the wallet stays the last word. It is for honest
-apps that want their users to know what they sign.
+It cannot stop an app that leaves it out or gets around it on purpose: the wallet stays the last word.
+
+**Keep the address working.** Apps pin `v1/preview.js`, which loads the box from
+`https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html`. Never rename the repository,
+move the site to a custom domain, or move `v1/`: pinned apps would fall back to the plain box. The
+add-on sends its version (`v: 1`) with each request, so a later box can warn about old copies.
 
 Apps with a Content-Security-Policy need `script-src https://bawcejawn.github.io` and
 `frame-src https://bawcejawn.github.io`.
@@ -53,10 +61,12 @@ Apps with a Content-Security-Policy need `script-src https://bawcejawn.github.io
 ## Tests
 
 - `test/` (part of `npm test`): wrapping signers (Continue, Cancel, errors, odd answers, a changed
-  transaction, sign-then-send, one box at a time, Kondor's `getSigner`), and the page and files' safety
+  transaction, `toJSON`, sign-then-send and replays, `signHash`, frozen signers, one box at a time,
+  Kondor's `getSigner` and `KondorSigner`), and the page and files' safety
   rules, including that the page's integrity hash matches `v1/preview.js` and v1 has not changed.
 - `e2e/sign-preview.e2e.js` (`npm run test:sign-preview`, needs Docker): a test app on another origin
   loads the add-on with the page's integrity hash and sends real transactions on the local test chain.
-  Continue sends one; Cancel on a risky one, Esc, and a box that cannot load stop them before the wallet
-  is asked (balances checked on chain); fake answers from the app's page are ignored; the box makes only
+  Continue sends one; sign-then-send shows one box; Cancel on a risky one, Esc, a box over the app's own
+  `<dialog>`, swapped operations (Continue stays off), `signHash` and a box that cannot load all stop
+  before the wallet is asked (balances checked on chain); fake answers from the app's page are ignored; the box makes only
   read calls to the node.

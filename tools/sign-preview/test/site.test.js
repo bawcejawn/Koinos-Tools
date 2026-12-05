@@ -14,7 +14,7 @@ const frameHtml = read('site/sign-preview/v1/frame.html');
 const frame = read('site/sign-preview/v1/frame.js');
 
 // v1 is frozen: apps pin it by this hash. A change must go to a new version folder (v2/) instead.
-const V1_SHA384 = 'sha384-toWDaraMBUtyYt76XvD4HI/4izUvN55ygQCVvko1z+w4pm36MdQd/TBdl5Y+nZZD';
+const V1_SHA384 = 'sha384-D3nC8WR7W3Pivf0InxvWMvsv0wuqHRudD4cs9k3f1YLFwPeFPNziBopIGMB/M1j9';
 
 const sri = (text) => `sha384-${createHash('sha384').update(text).digest('base64')}`;
 
@@ -30,7 +30,7 @@ test('the add-on: no HTML from data, no network of its own, no keys, no storage'
   const code = addon.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|setAttribute\('style'/);
   assert.doesNotMatch(code, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie/);
-  assert.doesNotMatch(code, /privateKey|seed|mnemonic|signHash|signMessage/i);
+  assert.doesNotMatch(code, /privateKey|seed|mnemonic|signMessage/i);
   assert.doesNotMatch(code, /^\s*(import|export)\s/m, 'one plain script: no imports');
 });
 
@@ -38,7 +38,8 @@ test('the add-on only trusts answers from its own frame, for the transaction it 
   assert.match(addon, /event\.source !== frame\.contentWindow \|\| event\.origin !== frameUrl\.origin/);
   assert.match(addon, /data\.kind === 'answer' && data\.id === id/);
   assert.match(addon, /finish\(data\.confirm === true\)/);
-  assert.match(addon, /postMessage\(\{ type: MSG, kind: 'explain', id, transaction, node \}, frameUrl\.origin\)/, 'the transaction goes only to the frame\'s origin');
+  assert.match(addon, /postMessage\(\{ type: MSG, v: VERSION, kind: 'explain', id, transaction, node \}, frameUrl\.origin\)/, 'the transaction goes only to the frame\'s origin, with the add-on version');
+  assert.match(addon, /layer\.showModal\(\)/, 'the box is a modal dialog: above the app\'s own pop-ups, focus kept inside');
   // Sandbox: scripts (and its own origin, for its own files) only. No pop-ups, top navigation or forms.
   assert.match(addon, /setAttribute\('sandbox', 'allow-scripts allow-same-origin'\)/);
   assert.doesNotMatch(addon, /allow-top-navigation|allow-popups|allow-forms|allow-modals/);

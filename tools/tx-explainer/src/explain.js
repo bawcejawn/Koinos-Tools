@@ -21,6 +21,8 @@ import {
   KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, UNLIMITED, buildKnowledge, checkFiles, formatAmount, lookUpContract, readTokenInfo,
 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
+// Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
+import { Transaction } from 'koilib';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
 
@@ -365,6 +367,12 @@ async function explainCall(ctx, op, payer) {
       out.warnings.push(...s.warnings);
       return out;
     }
+    // A token call whose addresses cannot be read: never let that look calm, and keep the token's
+    // own warnings (a known copy stays a danger).
+    if ((await tokenFor(ctx, call.contract_id)).symbol !== undefined || from === 'standard') {
+      out.warnings.push(...tokenWarnings(await tokenFor(ctx, call.contract_id), call.contract_id));
+      out.warnings.push({ level: 'warning', text: `The addresses in this ${decoded.method} call could not be read. Do not sign unless you know what it does.` });
+    }
   }
   out.text = `Calls ${decoded.method} on ${label(who)}.`;
   if (decoded.readOnly) out.warnings.push({ level: 'info', text: 'This function only reads: in a transaction it changes nothing, but still uses Mana.' });
@@ -458,6 +466,7 @@ export async function explainTransaction(input, ctx) {
     rows.push({ label: 'Number (nonce)', value: n === null ? 'unreadable' : String(n) });
   }
   if (typeof tx.id === 'string') rows.push({ label: 'Transaction id', value: tx.id });
+  for (const w of await checkIntegrity(tx)) findings.push({ ...w, where: 'header' });
   const sigs = Array.isArray(tx.signatures) ? tx.signatures.length : 0;
   rows.push({ label: 'Signatures', value: sigs ? `${sigs} (already signed)` : 'none yet' });
 
@@ -486,6 +495,46 @@ export async function explainTransaction(input, ctx) {
 
   findings.sort((a, b) => rank(a.level) - rank(b.level));
   return { header: rows, operations, events, receiptText, findings, verdict: verdictOf(findings, operations.length, sigs > 0 || Boolean(receipt)) };
+}
+
+/**
+ * Checks that what is shown is what gets signed. A wallet signs the transaction id, which is the hash
+ * of the header; the header holds a fingerprint (merkle root) of the operations. If either does not
+ * match, the operations shown are not the ones a signature would cover. Uses only koilib's built-in
+ * protocol types. Returns warnings (empty when everything matches or there is nothing to check yet).
+ */
+export async function checkIntegrity(tx) {
+  const h = isObject(tx.header) ? tx.header : {};
+  const out = [];
+  const mismatch = 'The operations shown here are not the ones this transaction would sign';
+  if (h.operation_merkle_root !== undefined) {
+    const ready = ['chain_id', 'rc_limit', 'nonce', 'payer'].every((k) => typeof h[k] === 'string' && h[k] !== '');
+    if (!ready) {
+      out.push({ level: 'warning', text: 'The transaction header is incomplete, so we could not check that it matches the operations.' });
+    } else {
+      try {
+        const copy = JSON.parse(JSON.stringify({ header: { ...h, operation_merkle_root: undefined }, operations: tx.operations }));
+        const prepared = await Transaction.prepareTransaction(copy);
+        if (prepared.header.operation_merkle_root !== h.operation_merkle_root) {
+          out.push({ level: 'danger', text: `${mismatch}: their fingerprint does not match the header. Do not sign.` });
+        }
+      } catch (e) {
+        out.push({ level: 'warning', text: `We could not check that the header matches the operations (${String(e?.message ?? e).slice(0, 100)}).` });
+      }
+    }
+  }
+  if (tx.id !== undefined) {
+    let computed = null;
+    try {
+      computed = Transaction.computeTransactionId(h);
+    } catch {
+      computed = null;
+    }
+    if (computed === null) out.push({ level: 'warning', text: 'We could not check the transaction id.' });
+    else if (computed !== tx.id) out.push({ level: 'danger', text: `${mismatch}: its id does not match its contents, and a wallet signs the id. Do not sign.` });
+    else if (h.operation_merkle_root === undefined) out.push({ level: 'danger', text: `${mismatch}: it has an id but no fingerprint of its operations. Do not sign.` });
+  }
+  return out;
 }
 
 export function verdictOf(findings, count, alreadySigned) {

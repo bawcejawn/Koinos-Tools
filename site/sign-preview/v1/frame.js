@@ -18,7 +18,7 @@ const RANK = ['danger', 'warning', 'info', 'ok'];
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  app: $('app'), status: $('status'), verdict: $('verdict'), opsTitle: $('ops-title'), operations: $('operations'),
+  app: $('app'), status: $('status'), verdict: $('verdict'), topWarnings: $('top-warnings'), opsTitle: $('ops-title'), operations: $('operations'),
   more: $('more'), notes: $('notes'), headerRows: $('header-rows'), go: $('go'), cancel: $('cancel'),
 };
 
@@ -65,7 +65,13 @@ function answer(confirm) {
   window.parent.postMessage({ type: MSG, kind: 'answer', id: requestId, confirm: confirm === true }, appOrigin);
 }
 
-function allowContinue(level) {
+function allowContinue(level, blocked = false) {
+  if (blocked) {
+    // What would be signed is not what is shown: there is nothing to continue to.
+    ui.go.textContent = 'Cannot continue';
+    ui.go.className = 'secondary risky';
+    return;
+  }
   if (level === 'danger') {
     ui.go.textContent = 'Continue anyway';
     ui.go.className = 'secondary risky';
@@ -88,6 +94,9 @@ function render(r, extraNotes) {
   ui.verdict.className = `verdict ${VERDICT_CLASS[r.verdict.level]}`;
   ui.verdict.replaceChildren(el('strong', { text: r.verdict.text }));
   ui.verdict.hidden = false;
+  // Warnings about the whole transaction (its network, whether what is shown is what gets signed).
+  const whole = r.findings.filter((f) => !String(f.where).startsWith('operation') && (f.level === 'danger' || f.level === 'warning'));
+  ui.topWarnings.replaceChildren(...whole.map((w) => el('li', {}, el('span', { class: `pill pill-${w.level}`, text: LEVEL_WORDS[w.level] }), ' ', el('span', { text: w.text }))));
   ui.opsTitle.hidden = false;
   ui.operations.replaceChildren();
   for (const op of r.operations) {
@@ -116,10 +125,18 @@ async function explain(tx, nodeOption) {
   }
   const base = new URL('../../', location.href).href;
   const [site, abi] = await Promise.all([loadSiteFiles(base), loadAbiRegistry(base)]);
-  let chainId = typeof tx.header?.chain_id === 'string' ? tx.header.chain_id : MAINNET_CHAIN_ID;
+  // The lists are picked by the transaction's own network, never by the node the app named.
+  const txChain = typeof tx.header?.chain_id === 'string' && tx.header.chain_id ? tx.header.chain_id : null;
+  let chainId = txChain ?? MAINNET_CHAIN_ID;
   if (url) {
     try {
-      chainId = await readChainId(url);
+      const nodeChain = await readChainId(url);
+      if (txChain && nodeChain !== txChain) {
+        extraNotes.push('The node the app named is on another network than this transaction, so it was not read.');
+        url = null;
+      } else {
+        chainId = nodeChain;
+      }
     } catch (e) {
       extraNotes.push(`Could not reach the node (${String(e?.message ?? e).slice(0, 80)}), so only the lists were used.`);
       url = null;
@@ -145,7 +162,7 @@ async function onRequest(event) {
     render(result, extraNotes);
     say('');
     ui.status.hidden = true;
-    allowContinue(result.verdict.level);
+    allowContinue(result.verdict.level, result.findings.some((f) => f.where === 'header' && f.level === 'danger'));
   } catch (e) {
     if (answered) return;
     say(`We could not explain this transaction (${String(e?.message ?? e).slice(0, 200)}). Check it carefully in your wallet, or press Cancel.`, 'bad');

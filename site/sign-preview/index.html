@@ -27,14 +27,15 @@
     <h2>Why it matters</h2>
     <p>Wallet pop-ups show raw data that most people cannot read, so they click Approve and hope. This box catches
       unlimited allowances, fake look-alike tokens, unknown or changed contracts and code uploads before anything
-      is signed. It helps honest apps show they have nothing to hide.</p>
+      is signed, so people know what they approve.</p>
 
     <h2>How to use it</h2>
     <p>For app builders. It takes one line, and it never touches keys.</p>
     <ol>
       <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
-        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-toWDaraMBUtyYt76XvD4HI/4izUvN55ygQCVvko1z+w4pm36MdQd/TBdl5Y+nZZD" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
-        That is all for apps that use Kondor that way: every transaction now shows the box first.</li>
+        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-D3nC8WR7W3Pivf0InxvWMvsv0wuqHRudD4cs9k3f1YLFwPeFPNziBopIGMB/M1j9" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
+        That is all for apps that use Kondor that way: every transaction from <code>kondor.getSigner()</code> or
+        <code>new kondor.KondorSigner()</code> now shows the box first.</li>
       <li>Other wallets, or Kondor from npm: add the same line without <code>data-wrap="kondor"</code>, then wrap
         your signer once, where you create it:
         <div class="code"><button type="button" class="copy" data-copy="wrap">Copy</button><pre id="wrap">signer = KoinosTxPreview.wrapSigner(signer);</pre></div></li>
@@ -79,9 +80,11 @@
         <li>If the box cannot load (no connection, or your site's Content-Security-Policy blocks it), a plain box says so
           and lets the person cancel or go on. If your site has a policy, add
           <code>frame-src https://bawcejawn.github.io</code> and <code>script-src https://bawcejawn.github.io</code>.</li>
-        <li>If the transaction is changed while the box is open, it is stopped.</li>
-        <li>An app that wants to cheat can leave this out, so the wallet stays the last word. This is for honest apps
-          that want their users to know what they sign.</li>
+        <li>The wallet gets a copy of exactly what the box showed. The box also checks the transaction's id and the
+          fingerprint of its operations: if they do not match what is shown, it says so and Continue stays off.</li>
+        <li>It also covers <code>signHash</code> (signing raw data nobody can read) with a plain warning box.</li>
+        <li>An app that wants to cheat can leave this out or get around it, so the wallet stays the last word. This is
+          for honest apps that want their users to know what they sign.</li>
       </ul>
       <h3>Options</h3>
       <ul>

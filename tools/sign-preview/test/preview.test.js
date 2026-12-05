@@ -22,8 +22,13 @@ function fakeSigner() {
     getAddress() { return this.address; },
     async signTransaction(t, abis) {
       calls.push(['sign', t, abis]);
-      t.signatures = ['c2ln'];
+      t.id ??= `0x1220${'ab'.repeat(32)}`;
+      t.signatures = [...(t.signatures ?? []), 'c2ln'];
       return t;
+    },
+    async signHash(h) {
+      calls.push(['hash', h]);
+      return new Uint8Array([1]);
     },
     async sendTransaction(t, opts) {
       calls.push(['send', t, opts]);
@@ -39,7 +44,7 @@ test('the API is there, frozen, and cannot be replaced by the page', () => {
   assert.equal(globalThis.KoinosTxPreview, P);
 });
 
-test('Continue: the wallet gets the same transaction and arguments, once', async () => {
+test('Continue: the wallet gets a plain copy of exactly what was shown, once; the app\'s object is updated', async () => {
   const s = fakeSigner();
   const seen = [];
   const w = P.wrapSigner(s, { ask: async (data) => { seen.push(data); return true; } });
@@ -47,11 +52,20 @@ test('Continue: the wallet gets the same transaction and arguments, once', async
   const out = await w.sendTransaction(t, { broadcast: true });
   assert.equal(out.receipt.id, 'r');
   assert.equal(s.calls.length, 1);
-  assert.equal(s.calls[0][1], t, 'the very same object');
+  assert.notEqual(s.calls[0][1], t, 'never the app\'s own object');
+  assert.deepEqual(s.calls[0][1], JSON.parse(JSON.stringify(t)));
   assert.deepEqual(s.calls[0][2], { broadcast: true });
   assert.equal(seen.length, 1);
-  assert.notEqual(seen[0], t, 'the box gets a plain copy, not the app\'s object');
-  assert.deepEqual(seen[0], JSON.parse(JSON.stringify(t)));
+  assert.notEqual(seen[0], t);
+  assert.notEqual(seen[0], s.calls[0][1], 'the box and the wallet get separate copies');
+  assert.deepEqual(seen[0], s.calls[0][1]);
+
+  const t2 = tx();
+  const signed = await w.signTransaction(t2, ['abi']);
+  assert.equal(signed, t2, 'signTransaction returns the app\'s object, now signed (as wallets do)');
+  assert.deepEqual(t2.signatures, ['c2ln']);
+  assert.match(t2.id, /^0x1220/);
+  assert.deepEqual(s.calls[1][2], ['abi']);
 });
 
 test('Cancel: the wallet is never asked, and the error says so', async () => {
@@ -77,19 +91,28 @@ test('anything but a clear yes stops it: errors, "yes", 1, a hanging-then-failin
   }
 });
 
-test('a transaction changed while the box is open is stopped', async () => {
+test('a transaction changed while the box is open: the wallet still gets what was shown', async () => {
   const s = fakeSigner();
   const t = tx();
+  const shown = JSON.parse(JSON.stringify(t));
   const w = P.wrapSigner(s, {
     ask: async () => {
       t.operations[0].call_contract.args = 'CgEB'; // the app (or anything) swaps the call
       return true;
     },
   });
-  const err = await w.sendTransaction(t).catch((e) => e);
-  assert.ok(P.isCancelled(err));
-  assert.match(err.message, /changed while it was being shown/);
-  assert.equal(s.calls.length, 0);
+  await w.sendTransaction(t);
+  assert.deepEqual(s.calls[0][1], shown);
+});
+
+test('toJSON and getters cannot show one thing and send another', async () => {
+  const s = fakeSigner();
+  const t = tx();
+  t.toJSON = () => ({ ...tx(), operations: [{ call_contract: { contract_id: 'shown', entry_point: 1, args: 'Cg' } }] });
+  let seen;
+  await P.wrapSigner(s, { ask: async (d) => { seen = d; return true; } }).sendTransaction(t);
+  assert.deepEqual(s.calls[0][1], seen, 'the wallet gets exactly what the box got');
+  assert.equal(typeof s.calls[0][1].toJSON, 'undefined');
 });
 
 test('not a transaction: stopped without a box', async () => {
@@ -107,7 +130,7 @@ test('not a transaction: stopped without a box', async () => {
   assert.equal(s.calls.length, 0);
 });
 
-test('sign, then send the same approved transaction: one box; an unknown signed one still asks', async () => {
+test('sign, then send the same transaction: one box; anything else still asks', async () => {
   const s = fakeSigner();
   let asked = 0;
   const w = P.wrapSigner(s, { ask: async () => { asked += 1; return true; } });
@@ -117,11 +140,47 @@ test('sign, then send the same approved transaction: one box; an unknown signed 
   await w.sendTransaction(t);
   assert.equal(asked, 1);
   assert.deepEqual(s.calls.map((c) => c[0]), ['sign', 'send']);
+  // Only once: sending it again asks.
+  await w.sendTransaction(t);
+  assert.equal(asked, 2);
 
-  const other = tx({ signatures: ['c2ln'] });
-  other.operations[0].call_contract.args = 'CgIC';
-  await w.sendTransaction(other);
-  assert.equal(asked, 2, 'a signed transaction nobody approved here is still shown');
+  // Same operations, but junk signatures, another header or another id: each asks.
+  const t2 = tx();
+  await w.signTransaction(t2);
+  assert.equal(asked, 3);
+  const replays = [
+    { ...JSON.parse(JSON.stringify(t2)), signatures: ['junk'], id: `0x1220${'cd'.repeat(32)}` },
+    { ...JSON.parse(JSON.stringify(t2)), header: { ...t2.header, nonce: 'CAQ' } },
+    { ...JSON.parse(JSON.stringify(t2)), header: { ...t2.header, payer: '1other' } },
+  ];
+  for (const r of replays) await w.sendTransaction(r);
+  assert.equal(asked, 6);
+  // Another wrapped signer does not share what this one signed.
+  const other = P.wrapSigner(fakeSigner(), { ask: async () => { asked += 1; return true; } });
+  await other.sendTransaction(JSON.parse(JSON.stringify(t2)));
+  assert.equal(asked, 7);
+});
+
+test('signHash (raw data nobody can read) asks too, and Cancel stops it', async () => {
+  const s = fakeSigner();
+  const seen = [];
+  await P.wrapSigner(s, { ask: async (d) => { seen.push(d); return true; } }).signHash(new Uint8Array([0xab, 0x01]));
+  assert.deepEqual(seen, [{ signHash: 'ab01' }]);
+  assert.equal(s.calls.length, 1);
+  const err = await P.wrapSigner(s, { ask: async () => false }).signHash(new Uint8Array(32)).catch((e) => e);
+  assert.ok(P.isCancelled(err));
+  assert.equal(s.calls.length, 1);
+});
+
+test('a frozen signer still works and still asks', async () => {
+  const s = Object.freeze(fakeSigner());
+  let asked = 0;
+  const w = P.wrapSigner(s, { ask: async () => { asked += 1; return false; } });
+  assert.equal(w.getAddress(), s.address);
+  assert.ok(P.isCancelled(await w.sendTransaction(tx()).catch((e) => e)));
+  assert.equal(asked, 1);
+  assert.equal(s.calls.length, 0);
+  assert.equal(P.wrapSigner(w), w);
 });
 
 test('everything else passes through, with the signer as "this"', async () => {
@@ -187,7 +246,13 @@ test('preview() answers true or false, and a failed box answers by throwing (nev
 test('Kondor through its script tag: every signer it hands out is wrapped, once', async () => {
   assert.equal(P.wrapKondor(), false, 'no window.kondor yet');
   const made = [];
+  class KondorSigner {
+    constructor({ address }) { this.address = address; this.calls = []; }
+    getAddress() { return this.address; }
+    async sendTransaction(t) { this.calls.push(t); return { transaction: t }; }
+  }
   globalThis.kondor = {
+    KondorSigner,
     getSigner(address) {
       const s = fakeSigner();
       s.address = address;
@@ -203,6 +268,9 @@ test('Kondor through its script tag: every signer it hands out is wrapped, once'
     assert.ok(P.isCancelled(await signer.sendTransaction(tx()).catch((e) => e)));
     assert.equal(made[0].calls.length, 0);
     assert.equal(made.length, 1);
+    const built = new globalThis.kondor.KondorSigner({ address: '1def' });
+    assert.equal(built.getAddress(), '1def');
+    assert.ok(P.isCancelled(await built.sendTransaction(tx()).catch((e) => e)), 'new kondor.KondorSigner() is covered too');
   } finally {
     delete globalThis.kondor;
   }

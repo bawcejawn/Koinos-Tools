@@ -126,7 +126,9 @@ test('a transaction for another chain says so', async () => {
 });
 
 test('a sent transaction: the receipt\'s result and token events are explained', async () => {
-  const t = tx(A, [await call('koin', KOIN, 'transfer', { from: A, to: B, value: '100000000' })], { id: `0x1220${'a'.repeat(64)}`, signatures: ['x'] });
+  const { Transaction } = await import('koilib');
+  const t = await Transaction.prepareTransaction(tx(A, [await call('koin', KOIN, 'transfer', { from: A, to: B, value: '100000000' })]));
+  t.signatures = ['x'];
   const { encodeMessage } = await import('../../wallet-scanner/src/scanner.js');
   const { base58Decode, bytesToBase64url } = await import('../../upgrade-transparency/src/upgrades.js');
   const data = bytesToBase64url(encodeMessage([[1, base58Decode(A)], [2, base58Decode(B)], [3, 100000000n]]));
@@ -218,4 +220,49 @@ test('every example on the page explains as it says', async () => {
     assert.equal(r.verdict.level, want[e.id][0], e.id);
     assert.match(r.operations[0].text, want[e.id][1], e.id);
   }
+});
+
+test('what is shown is what gets signed: the id and the operations fingerprint must match', async () => {
+  const { Transaction } = await import('koilib');
+  const { checkIntegrity } = await import('../src/explain.js');
+  const base = tx(A, [await call('koin', KOIN, 'transfer', { from: A, to: B, value: '100000000' })]);
+  const good = await Transaction.prepareTransaction(structuredClone(base));
+  assert.ok(good.id && good.header.operation_merkle_root);
+  assert.deepEqual(await checkIntegrity(good), []);
+  assert.equal((await explainTransaction({ transaction: good }, offline())).verdict.level, 'ok');
+
+  // Operations swapped after the header was made: the box would show one thing, the wallet sign another.
+  const swapped = structuredClone(good);
+  swapped.operations = [await call('koin', KOIN, 'transfer', { from: A, to: B, value: '1' })];
+  const r1 = await explainTransaction({ transaction: swapped }, offline());
+  assert.equal(r1.verdict.level, 'danger');
+  assert.ok(r1.findings.some((f) => /fingerprint does not match/.test(f.text)));
+
+  // A header changed (a new nonce) but the old id kept: the id no longer matches.
+  const reId = structuredClone(good);
+  reId.header.rc_limit = '1';
+  assert.match((await checkIntegrity(reId)).map((w) => w.text).join(), /id does not match/);
+
+  // An id with no fingerprint ties nothing to the operations.
+  const noRoot = structuredClone(base);
+  noRoot.id = Transaction.computeTransactionId(noRoot.header);
+  assert.match((await checkIntegrity(noRoot)).map((w) => `${w.level}:${w.text}`).join(), /^danger:.*no fingerprint/);
+
+  // Junk is a warning, never silently fine.
+  const junkHeader = await checkIntegrity({ ...good, id: 'x', header: { ...good.header, payer: 'nope' } });
+  assert.ok(junkHeader.length && junkHeader.every((w) => ['danger', 'warning'].includes(w.level)));
+  const partial = { header: { operation_merkle_root: 'EiA' }, operations: good.operations };
+  assert.match((await checkIntegrity(partial))[0].text, /incomplete/);
+});
+
+test('a token call whose addresses cannot be read is never calm, and keeps the token\'s warnings', async () => {
+  // A real transfer call, but its "to" address is empty: it decodes, but is not an address.
+  const junk = await call('koin', KOIN, 'transfer', { from: A, to: '', value: '1' });
+  const r = await explainTransaction({ transaction: tx(A, [junk]) }, offline());
+  assert.notEqual(r.verdict.level, 'ok');
+  assert.ok(r.findings.some((f) => /addresses in this transfer call could not be read/.test(f.text)));
+
+  const copy = { call_contract: { ...junk.call_contract, contract_id: ETH_COPY } };
+  const r2 = await explainTransaction({ transaction: tx(A, [copy]) }, offline());
+  assert.equal(r2.verdict.level, 'danger', 'a known copy stays a danger even with unreadable arguments');
 });

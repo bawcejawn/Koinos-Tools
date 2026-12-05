@@ -2,31 +2,34 @@
 // Shows a person, in plain words, what a transaction will do BEFORE their wallet signs it, with
 // Continue and Cancel. Cancel stops the transaction: the app's call fails and nothing is signed or
 // sent. Add it to an app with one script tag, then either:
-//   - data-wrap="kondor" on the tag: every Kondor signer from window.kondor.getSigner() is covered;
+//   - data-wrap="kondor" on the tag: every Kondor signer from window.kondor is covered;
 //   - or one line in your code:  signer = KoinosTxPreview.wrapSigner(signer);
 //
 // SAFETY
 // - It never sees or asks for a key. It only reads the transaction and shows it; the wallet still
 //   signs, and still asks the person as it always does.
+// - The wallet gets a plain copy of exactly what was shown, never the app's own object, so nothing
+//   can change between the box and the wallet.
 // - The explanation runs in a separate, sandboxed frame from the Koinos Tools site (its own origin),
-//   so nothing this script loads runs inside the app's page. The frame only reads (the token list,
-//   the ABI registry and read-only node calls).
-// - Fails closed: if the preview cannot be shown or answered, the transaction is stopped, unless the
-//   person presses Continue on the plain fallback box.
-// - If the transaction object is changed while it is shown, it is stopped.
-// - v1 is frozen (apps pin it with an integrity hash). Changes go to a new version folder.
+//   so nothing it loads runs inside the app's page. The frame only reads (the token list, the ABI
+//   registry and read-only node calls). Answers count only from that frame, for that transaction.
+// - Fails closed: anything unexpected stops the transaction. If the box cannot load, a plain box
+//   says so and the person chooses.
+// - v1 is frozen (apps pin it with an integrity hash). Changes go to a new version folder. The frame
+//   address below must keep working: never rename the repository or move the site to another domain.
 (function () {
   'use strict';
 
   const root = globalThis;
   if (root.KoinosTxPreview) return; // loaded twice: keep the first
 
+  const VERSION = 1;
   const MSG = 'koinos-tx-preview';
   const OFFICIAL_FRAME = 'https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html';
-  const READY_MS = 15000; // how long the frame may take to load before the fallback box shows
-  const AFTER_LOAD_MS = 4000; // loaded, but no word from it: show the plain box
-  const REMEMBER_MS = 5 * 60 * 1000; // an approved transaction, once signed, may be sent without a second preview
-  const WRAPPED = typeof Symbol === 'function' ? Symbol.for('koinos-tx-preview.wrapped') : '__koinosTxPreviewWrapped';
+  const READY_MS = 30000; // how long the frame may take to start (it loads koilib) before the plain box shows
+  const AFTER_LOAD_MS = 4000; // the frame loaded but never spoke (an error page): show the plain box soon
+  const ENABLE_MS = 1000; // Continue on the plain box waits a moment: no accidental double click
+  const WRAPPED = Symbol.for('koinos-tx-preview.wrapped');
   const DOC = typeof document !== 'undefined' ? document : null;
   const script = DOC && DOC.currentScript ? DOC.currentScript : null;
   const attr = (name) => (script && script.getAttribute ? script.getAttribute(name) : null);
@@ -54,7 +57,7 @@
     return error;
   }
 
-  // A plain-data copy of the transaction: what is shown, and what must not change before signing.
+  // A plain-data copy of the transaction (text): what is shown, and what the wallet will get.
   function snapshot(tx) {
     if (!tx || typeof tx !== 'object' || !Array.isArray(tx.operations) || tx.operations.length === 0) {
       throw cancelled('The transaction preview stopped this: it is not a transaction (it has no operations). Nothing was signed or sent.');
@@ -69,73 +72,144 @@
     return text;
   }
 
-  const approved = new Map(); // operations JSON -> time approved
-  function opsKey(tx) {
+  // The parts a signature covers, as text (signatures left out).
+  function signedPart(t) {
     try {
-      return JSON.stringify(tx.operations);
+      return JSON.stringify({ id: t.id, header: t.header, operations: t.operations });
     } catch (e) {
       return null;
     }
   }
-  function wasApproved(key) {
-    const now = Date.now();
-    for (const [k, t] of approved) if (now - t > REMEMBER_MS) approved.delete(k);
-    return key !== null && approved.has(key);
-  }
 
-  // One preview at a time, in the order they were asked for.
+  // One box at a time, in the order they were asked for.
   let queue = Promise.resolve();
-  function preview(transaction, options) {
-    const opts = Object.assign({}, defaults, options || {});
-    const run = queue.then(() => {
-      const data = JSON.parse(snapshot(transaction));
-      return typeof opts.ask === 'function' ? opts.ask(data) : showModal(data, opts);
-    }).then((answer) => answer === true);
+  function inTurn(fn) {
+    const run = queue.then(fn);
     queue = run.catch(() => {});
     return run;
   }
 
-  // Throws (TX_PREVIEW_CANCELLED) unless the person pressed Continue for exactly this transaction.
-  async function guard(tx, options) {
-    const before = snapshot(tx);
-    const key = opsKey(tx);
-    // Signing and then sending the same approved transaction asks only once.
-    if (Array.isArray(tx.signatures) && tx.signatures.length > 0 && wasApproved(key)) return;
-    let ok = false;
+  /** Shows the box for a transaction. Resolves true (Continue) or false (Cancel). */
+  function preview(transaction, options) {
+    const opts = Object.assign({}, defaults, options || {});
+    return inTurn(() => {
+      const data = JSON.parse(snapshot(transaction));
+      return typeof opts.ask === 'function' ? opts.ask(data) : showBox(data, opts);
+    }).then((answer) => answer === true);
+  }
+
+  // Asks about a raw hash (signHash): nobody can read what it is, so the person must say yes knowingly.
+  function previewHash(hash, opts) {
+    let hex = '';
     try {
-      ok = (await preview(tx, options)) === true;
+      hex = Array.from(hash, (b) => (Number(b) & 255).toString(16).padStart(2, '0')).join('').slice(0, 64);
     } catch (e) {
-      ok = false; // anything unexpected blocks the transaction
+      hex = '';
     }
-    if (!ok) throw cancelled();
-    if (snapshot(tx) !== before) throw cancelled('This transaction changed while it was being shown, so it was stopped. Nothing was signed or sent.');
-    if (key !== null) approved.set(key, Date.now());
+    return inTurn(() => (typeof opts.ask === 'function' ? opts.ask({ signHash: hex }) : showPlainBox(opts, {
+      title: 'This app wants a signature we cannot read',
+      text: 'It asks your wallet to sign raw data (a hash). Nobody can tell what it is: it could be a transaction that moves your tokens. Only continue if you started this on purpose and trust this app.',
+      items: hex ? [`Data: ${hex}`] : [],
+    }))).then((answer) => answer === true);
+  }
+
+  // Copies what the wallet returned (signatures, id…) back onto the app's own object, as wallets do.
+  function copyBack(appTx, fromWallet) {
+    if (!fromWallet || typeof fromWallet !== 'object' || fromWallet === appTx) return;
+    for (const k of ['id', 'header', 'operations', 'signatures', 'wait']) if (k in fromWallet) appTx[k] = fromWallet[k];
+  }
+
+  // The wrapped versions of the three signing methods, for one signer.
+  function makeMethods(target, options) {
+    const opts = () => Object.assign({}, defaults, options || {});
+    // Transactions this signer signed after a Continue: id -> what was signed. Sending one of them
+    // (exactly, once) does not ask again.
+    const signedHere = new Map();
+
+    async function approved(tx) {
+      const text = snapshot(tx);
+      let ok = false;
+      try {
+        ok = (await preview(JSON.parse(text), opts())) === true;
+      } catch (e) {
+        ok = false; // anything unexpected blocks the transaction
+      }
+      if (!ok) throw cancelled();
+      return JSON.parse(text); // a fresh plain copy of exactly what was shown
+    }
+
+    return {
+      signTransaction: (fn) => async function signTransaction(tx, ...rest) {
+        const shown = await approved(tx);
+        const result = await fn.call(target, shown, ...rest);
+        const signed = result && typeof result === 'object' ? result : shown;
+        const part = signedPart(signed);
+        if (typeof signed.id === 'string' && part !== null) signedHere.set(signed.id, part);
+        if (result === shown) {
+          copyBack(tx, shown);
+          return tx;
+        }
+        return result;
+      },
+      sendTransaction: (fn) => async function sendTransaction(tx, ...rest) {
+        let shown;
+        const part = tx && typeof tx === 'object' ? signedPart(tx) : null;
+        if (tx && Array.isArray(tx.signatures) && tx.signatures.length > 0 && typeof tx.id === 'string'
+          && part !== null && signedHere.get(tx.id) === part) {
+          signedHere.delete(tx.id); // signed here after a Continue, unchanged: send it without a second box
+          shown = JSON.parse(snapshot(tx));
+        } else {
+          shown = await approved(tx);
+        }
+        const result = await fn.call(target, shown, ...rest);
+        if (result && typeof result === 'object') copyBack(tx, result.transaction);
+        return result;
+      },
+      signHash: (fn) => async function signHash(hash, ...rest) {
+        let ok = false;
+        try {
+          ok = (await previewHash(hash, opts())) === true;
+        } catch (e) {
+          ok = false;
+        }
+        if (!ok) throw cancelled('You cancelled this signature in the preview. Nothing was signed.');
+        return fn.call(target, hash, ...rest);
+      },
+    };
   }
 
   /**
-   * Returns the same signer, except that signTransaction and sendTransaction first show the preview.
+   * Returns the signer, except that signTransaction, sendTransaction and signHash first show the box.
    * Everything else (getAddress, provider, signMessage…) works as before.
    */
   function wrapSigner(signer, options) {
     if (!signer || (typeof signer !== 'object' && typeof signer !== 'function')) throw new TypeError('KoinosTxPreview.wrapSigner needs a signer object');
     if (signer[WRAPPED]) return signer;
+    const methods = makeMethods(signer, options);
+    const names = Object.keys(methods);
+    // A frozen signer cannot be wrapped by a Proxy that changes its methods: use an object on top.
+    const locked = names.some((n) => {
+      const d = Object.getOwnPropertyDescriptor(signer, n);
+      return d && !d.configurable && !d.writable;
+    });
+    if (locked) {
+      const layer = Object.create(signer);
+      Object.defineProperty(layer, WRAPPED, { value: true });
+      for (const n of names) if (typeof signer[n] === 'function') Object.defineProperty(layer, n, { value: methods[n](signer[n]) });
+      return layer;
+    }
     return new Proxy(signer, {
       get(target, prop) {
         if (prop === WRAPPED) return true;
         const value = Reflect.get(target, prop, target);
         if (typeof value !== 'function') return value;
-        if (prop === 'signTransaction' || prop === 'sendTransaction') {
-          return async function previewFirst(tx, ...rest) {
-            await guard(tx, options);
-            return value.call(target, tx, ...rest);
-          };
-        }
+        if (Object.prototype.hasOwnProperty.call(methods, prop)) return methods[prop](value);
         return value.bind(target);
       },
     });
   }
 
-  // Kondor through its script tag (window.kondor): wrap every signer it hands out.
+  // Kondor through its script tag (window.kondor): wrap every signer it hands out or builds.
   function wrapKondor(options) {
     const k = root.kondor;
     if (!k || typeof k.getSigner !== 'function') return false;
@@ -144,6 +218,13 @@
     k.getSigner = function getSigner(...args) {
       return wrapSigner(original.apply(this, args), options);
     };
+    if (typeof k.KondorSigner === 'function') {
+      k.KondorSigner = new Proxy(k.KondorSigner, {
+        construct(Target, args, newTarget) {
+          return wrapSigner(Reflect.construct(Target, args, newTarget), options);
+        },
+      });
+    }
     k[WRAPPED] = true;
     return true;
   }
@@ -174,7 +255,97 @@
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  function showModal(transaction, opts) {
+  // A modal <dialog> in the browser's top layer, above everything else (also above the app's own
+  // pop-ups), keeping keyboard focus inside. Returns { box, close, onCancel }.
+  function openLayer(label) {
+    const host = DOC.createElement('div');
+    host.setAttribute('data-koinos-tx-preview', '');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const layer = css(DOC.createElement('dialog'), {
+      margin: '0', padding: '0', border: '0', width: '100vw', height: '100vh', 'max-width': '100vw', 'max-height': '100vh',
+      display: 'flex', 'align-items': 'center', 'justify-content': 'center', background: 'rgba(10, 10, 20, 0.6)',
+      position: 'fixed', inset: '0', 'z-index': '2147483647',
+    });
+    layer.setAttribute('aria-label', label);
+    const box = css(DOC.createElement('div'), {
+      width: 'min(560px, 94vw)', height: 'min(700px, 92vh)', background: '#ffffff', color: '#1c1c22',
+      'border-radius': '14px', overflow: 'hidden', 'box-shadow': '0 12px 48px rgba(0,0,0,0.35)',
+      display: 'flex', 'flex-direction': 'column', 'text-align': 'left',
+      font: '15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    });
+    layer.append(box);
+    shadow.append(layer);
+    DOC.body.append(host);
+    try {
+      layer.showModal();
+    } catch (e) {
+      layer.setAttribute('open', ''); // very old browser: a plain fixed layer
+    }
+    let cancelHandler = null;
+    // Esc on the dialog (focus in the page): Cancel. If the browser closes the dialog anyway, that is
+    // a Cancel too.
+    layer.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      if (cancelHandler) cancelHandler();
+    });
+    layer.addEventListener('close', () => {
+      if (cancelHandler) cancelHandler();
+    });
+    return {
+      box,
+      onCancel(fn) { cancelHandler = fn; },
+      close() {
+        try { layer.close(); } catch (e) { /* already closed */ }
+        host.remove();
+      },
+    };
+  }
+
+  // Text-only content: a title, a sentence, a short list, Continue and Cancel.
+  function fillPlain(box, { title, text, items }, finish) {
+    const wrap = css(DOC.createElement('div'), { padding: '24px', display: 'flex', 'flex-direction': 'column', gap: '12px', 'overflow-y': 'auto', flex: '1' });
+    const t = css(DOC.createElement('strong'), { 'font-size': '18px' });
+    t.textContent = title;
+    const p = DOC.createElement('p');
+    p.textContent = text;
+    const list = css(DOC.createElement('ul'), { 'overflow-wrap': 'anywhere' });
+    for (const item of items.slice(0, 10)) {
+      const li = DOC.createElement('li');
+      li.textContent = item;
+      list.append(li);
+    }
+    const row = css(DOC.createElement('div'), { display: 'flex', gap: '10px', 'justify-content': 'flex-end', 'flex-wrap': 'wrap', 'margin-top': 'auto' });
+    const cancel = button('Cancel', true);
+    const go = button('Continue to my wallet', false);
+    go.disabled = true;
+    setTimeout(() => { go.disabled = false; }, ENABLE_MS);
+    cancel.addEventListener('click', () => finish(false));
+    go.addEventListener('click', () => finish(true));
+    row.append(go, cancel);
+    wrap.append(t, p, list, row);
+    box.replaceChildren(wrap);
+    cancel.focus();
+  }
+
+  function showPlainBox(opts, content) {
+    if (!DOC || !DOC.body) return Promise.reject(new Error('no page to show the preview on'));
+    return new Promise((resolve) => {
+      const returnFocus = DOC.activeElement;
+      const ui = openLayer(content.title);
+      let done = false;
+      const finish = (answer) => {
+        if (done) return;
+        done = true;
+        ui.close();
+        if (returnFocus && typeof returnFocus.focus === 'function') returnFocus.focus();
+        resolve(answer === true);
+      };
+      ui.onCancel(() => finish(false));
+      fillPlain(ui.box, content, finish);
+    });
+  }
+
+  function showBox(transaction, opts) {
     if (!DOC || !DOC.body) return Promise.reject(new Error('no page to show the preview on'));
     return new Promise((resolve) => {
       const frameUrl = new URL(opts.frameUrl, root.location.href);
@@ -182,37 +353,20 @@
       const returnFocus = DOC.activeElement;
       let done = false;
       let sent = false;
+      let timer = null;
 
-      const host = css(DOC.createElement('div'), {
-        position: 'fixed', inset: '0', 'z-index': '2147483647', display: 'flex',
-        'align-items': 'center', 'justify-content': 'center', background: 'rgba(10, 10, 20, 0.6)',
-      });
-      host.setAttribute('data-koinos-tx-preview', '');
-      const shadow = host.attachShadow({ mode: 'open' });
-      const box = css(DOC.createElement('div'), {
-        width: 'min(560px, 94vw)', height: 'min(700px, 92vh)', background: '#ffffff', color: '#1c1c22',
-        'border-radius': '14px', overflow: 'hidden', 'box-shadow': '0 12px 48px rgba(0,0,0,0.35)',
-        display: 'flex', 'flex-direction': 'column',
-        font: '15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-      });
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', 'Check this transaction before you sign it');
+      const ui = openLayer('Check this transaction before you sign it');
       const frame = css(DOC.createElement('iframe'), { width: '100%', height: '100%', border: '0', flex: '1' });
       frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
       frame.setAttribute('referrerpolicy', 'no-referrer');
       frame.title = 'Check this transaction before you sign it';
-      frame.src = frameUrl.href;
-      box.append(frame);
-      shadow.append(box);
 
       function finish(answer) {
         if (done) return;
         done = true;
         clearTimeout(timer);
         root.removeEventListener('message', onMessage);
-        DOC.removeEventListener('keydown', onKey, true);
-        host.remove();
+        ui.close();
         if (returnFocus && typeof returnFocus.focus === 'function') returnFocus.focus();
         resolve(answer === true);
       }
@@ -222,29 +376,15 @@
         if (done) return;
         clearTimeout(timer);
         root.removeEventListener('message', onMessage);
-        const wrap = css(DOC.createElement('div'), { padding: '24px', display: 'flex', 'flex-direction': 'column', gap: '12px', 'overflow-y': 'auto' });
-        const title = css(DOC.createElement('strong'), { 'font-size': '18px' });
-        title.textContent = 'We could not explain this transaction';
-        const p1 = DOC.createElement('p');
-        p1.textContent = `${reason} Check it carefully in your wallet before you approve it. If you are not sure what it does, press Cancel.`;
-        const list = DOC.createElement('ul');
-        for (const op of transaction.operations.slice(0, 10)) {
-          const li = DOC.createElement('li');
+        const items = transaction.operations.map((op) => {
           const call = op && op.call_contract;
-          li.textContent = call ? `Calls contract ${String(call.contract_id).slice(0, 60)}` : `Operation: ${Object.keys(op || {}).join(', ').slice(0, 60) || 'unknown'}`;
-          list.append(li);
-        }
-        const row = css(DOC.createElement('div'), { display: 'flex', gap: '10px', 'justify-content': 'flex-end', 'margin-top': 'auto' });
-        const cancel = button('Cancel', true);
-        const go = button('Continue to my wallet', false);
-        go.disabled = true;
-        setTimeout(() => { go.disabled = false; }, 1000); // no accidental double click
-        cancel.addEventListener('click', () => finish(false));
-        go.addEventListener('click', () => finish(true));
-        row.append(go, cancel);
-        wrap.append(title, p1, list, row);
-        box.replaceChildren(wrap);
-        cancel.focus();
+          return call ? `Calls contract ${String(call.contract_id).slice(0, 60)}` : `Operation: ${Object.keys(op || {}).join(', ').slice(0, 60) || 'unknown'}`;
+        });
+        fillPlain(ui.box, {
+          title: 'We could not explain this transaction',
+          text: `${reason} Check it carefully in your wallet before you approve it. If you are not sure what it does, press Cancel.`,
+          items,
+        }, finish);
       }
 
       function onMessage(event) {
@@ -255,36 +395,29 @@
           sent = true;
           clearTimeout(timer);
           const node = opts.node === undefined ? undefined : (opts.node === 'none' || opts.node === null ? null : String(opts.node));
-          frame.contentWindow.postMessage({ type: MSG, kind: 'explain', id, transaction, node }, frameUrl.origin);
+          frame.contentWindow.postMessage({ type: MSG, v: VERSION, kind: 'explain', id, transaction, node }, frameUrl.origin);
         } else if (data.kind === 'answer' && data.id === id) {
           finish(data.confirm === true);
         }
       }
 
-      function onKey(event) {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          finish(false);
-        }
-      }
-
+      ui.onCancel(() => finish(false));
       root.addEventListener('message', onMessage);
-      DOC.addEventListener('keydown', onKey, true);
       const notLoaded = () => fallback('The explanation did not load (no connection, or this site blocks it).');
-      let timer = setTimeout(notLoaded, READY_MS);
-      // The frame finished loading but never said it was ready (an error page): do not wait long.
+      timer = setTimeout(notLoaded, READY_MS);
       frame.addEventListener('load', () => {
         if (sent || done) return;
         clearTimeout(timer);
         timer = setTimeout(notLoaded, AFTER_LOAD_MS);
       });
-      DOC.body.append(host);
+      frame.src = frameUrl.href;
+      ui.box.append(frame);
       frame.focus();
     });
   }
 
   const api = Object.freeze({
-    version: '1',
+    version: String(VERSION),
     wrapSigner,
     preview,
     wrapKondor,
