@@ -35,10 +35,12 @@ test('the address finder catches both kinds and ignores commit hashes', () => {
   assert.deepEqual(findAddresses('item 11 and 2026-12-05'), []);
 });
 
-test('every build-list item except the test chain kit has a research section', () => {
+// Planned items are on the roadmap before anyone researches them; the research section comes in
+// the pull request that builds the item, so it is required once the item is live.
+test('every live item except the test chain kit has a research section', () => {
   const all = researchFiles.map((f) => read(`docs/research/${f}`)).join('\n');
   const { tools } = JSON.parse(read('site/tools.json'));
-  for (const tool of tools.filter((t) => t.id !== 'local-chain')) {
+  for (const tool of tools.filter((t) => t.id !== 'local-chain' && t.status === 'live')) {
     assert.match(all, new RegExp(`^## Item ${tool.number}: `, 'm'), `missing a section for item ${tool.number} (${tool.name})`);
   }
   assert.match(read('docs/research/a-few-pools-reuse.md'), /^## Read this first: the license/m);
