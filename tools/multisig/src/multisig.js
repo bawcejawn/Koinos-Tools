@@ -25,7 +25,7 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  'b6dbfbb7d334d5602e775c04e1f3db80eb11ede04f60511f392f171037aa8f89': TEMPLATE,
+  '14315d204856dbfe79973d33668bc52a3ad97c528f778afdc64bcafda656e934': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -137,8 +137,10 @@ export async function listProposals(provider, address, { max = 100 } = {}) {
 export async function checkAllowances(provider, address, { network = 'test', extraTokens = [] } = {}) {
   const knownTokens = network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [];
   const r = await checkWallet(provider, address, { knownTokens, extraTokens });
-  const complete = r.failed.length === 0 && r.incomplete.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
-  return { rows: r.rows, complete, failed: r.failed };
+  // A token whose history shows an approve by this address, but which can not list allowances: one may exist.
+  const unreadable = r.unsupported.filter((t) => (r.history.tokens ?? []).includes(t.address));
+  const complete = r.failed.length === 0 && r.incomplete.length === 0 && unreadable.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
+  return { rows: r.rows, complete, failed: r.failed, unreadable };
 }
 
 /** { symbol, decimals } of a token, read with the built-in token ABI. */

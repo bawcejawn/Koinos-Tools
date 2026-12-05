@@ -86,6 +86,14 @@ async function verifiedTokens() {
   return state.verified;
 }
 
+// Tokens to check for allowances besides KOIN, VHP and the address's history: on mainnet the verified list,
+// plus the token typed in the send form.
+async function tokensToCheck() {
+  const typed = $('send-token').value.trim();
+  const list = $('network').value === 'mainnet' ? Object.keys(await verifiedTokens()) : [];
+  return [...new Set([...list, typed].filter((t) => ADDRESS.test(t)))].slice(0, 90);
+}
+
 // Token details for every token call in these proposals' calls.
 async function tokensOf(calls) {
   const tokens = {};
@@ -226,8 +234,7 @@ async function showAllowances() {
   const list = $('ms-owners');
   try {
     const net = $('network').value === 'mainnet' ? 'mainnet' : 'test';
-    const extraTokens = $('send-token').value.trim() && ADDRESS.test($('send-token').value.trim()) ? [$('send-token').value.trim()] : [];
-    const found = await checkAllowances(conn().provider, state.wallet, { network: net, extraTokens });
+    const found = await checkAllowances(conn().provider, state.wallet, { network: net, extraTokens: await tokensToCheck() });
     state.allowances = found.rows;
     if (found.rows.length) {
       const li = el('li', { class: 'finding level-danger' }, el('strong', { text: `DANGER: this wallet's address gave ${found.rows.length} token allowance(s)` }),
@@ -237,8 +244,11 @@ async function showAllowances() {
       b.addEventListener('click', () => review('propose_revoke_allowances', { days: '7' }));
       li.append(el('div', { class: 'entry-actions' }, b));
       list.append(li);
-    } else if (!found.complete) {
-      list.append(el('li', { class: 'finding level-warning', text: 'Token allowances of this wallet could not all be checked on this node. Check it on the allowance checker page before you send funds to it.' }));
+    }
+    if (!found.complete) {
+      list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this wallet could not all be checked on this node${found.rows.length ? ', so there may be more than those above' : ''}. Check it on the allowance checker page before you send funds to it.` }));
+    } else if (!found.rows.length) {
+      list.append(el('li', { class: 'finding', text: `No token allowances found (checked: ${net === 'mainnet' ? 'KOIN, VHP, the verified tokens, and ' : ''}every token its history shows an allowance for). Approvals of NFTs or other contracts' own permissions given before it was set up can not be checked: only trust a multisig whose set-up you or a co-owner watched.` }));
     }
   } catch (e) {
     list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this wallet could not be checked (${e.message}). Check it on the allowance checker page before you send funds to it.` }));
@@ -415,7 +425,7 @@ $('setup').addEventListener('click', async () => {
     const owners = ['setup-owner1', 'setup-owner2', 'setup-owner3'].map((id) => $(id).value.trim());
     const done = await setupMultisig({
       provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, owners, network: net.network,
-      extraTokens: [...new Set([...Object.keys(await verifiedTokens()), $('send-token').value.trim()].filter((t) => ADDRESS.test(t)))].slice(0, 90),
+      extraTokens: await tokensToCheck(),
       onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); },
     });
     say('setup-status', `Done: your multisig wallet is at ${done.wallet}. Send funds to this address, and share it with the other owners.`, 'ok');

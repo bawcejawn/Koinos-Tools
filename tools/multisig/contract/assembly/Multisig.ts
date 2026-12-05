@@ -121,8 +121,13 @@ export class Multisig {
   }
 
   // The owner must be one of the 3 owners and must have signed (or authorized) this transaction.
+  // Called straight from the owner's transaction (or by the owner's own smart wallet), never through another
+  // contract: a plain wallet's signature authorizes every contract in the transaction it signs, so without
+  // this a dApp the owner signs for could approve a proposal in their name.
   requireOwner(i: multisig.wallet_info, owner: Uint8Array): void {
     System.require(isAddress(owner) && indexOf(i.owners, owner) >= 0, "only one of the wallet's 3 owners can do this");
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, owner), "owners must call the wallet directly, not through another contract");
     System.requireAuthority(authority.authorization_type.contract_call, owner);
   }
 

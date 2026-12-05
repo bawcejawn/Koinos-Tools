@@ -344,6 +344,24 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await balance(EVE), before);
   });
 
+  await t.test('a contract in a transaction an owner signs can not approve or propose in their name', async () => {
+    const RE = await reenterAddress();
+    await act(bob, 'propose_send', { token: TKN, to: EVE, amount: '1', title: 'Phish', days: '1' }, { token: tknInfo });
+    const p = await newest();
+    const via = async (signer, name, args) => {
+      const a = utils.decodeBase64url((await op(signer, name, args)).call_contract.args);
+      const entry = Buffer.alloc(4);
+      entry.writeUInt32BE(ENTRY[name]);
+      return { call_contract: { contract_id: RE, entry_point: 1, args: utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(MS)), entry, Buffer.from(a)])) } };
+    };
+    // Alice signs a transaction for "some app" (RE); RE tries to approve Bob's proposal as Alice.
+    const before = await balance(EVE);
+    await assert.rejects(raw(alice, [await via(alice, 'approve', { id: String(p.id), owner: ALICE })]), /owners must call the wallet directly/);
+    await assert.rejects(raw(alice, [await via(alice, 'propose', { proposer: ALICE, title: 'x', calls: [await transferCall(TKN, MS, EVE, 1n)], life_ms: '600000' })]), /owners must call the wallet directly/);
+    assert.equal(await balance(EVE), before);
+    await act(bob, 'cancel', {}, { proposal: p });
+  });
+
   await t.test('an account that gave a token allowance before set up is refused; a wallet with one is flagged and can cancel it', async () => {
     const key = await chain.newAccount({ koin: '500', token: '0' });
     key.provider = provider;

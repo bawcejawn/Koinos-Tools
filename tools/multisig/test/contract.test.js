@@ -69,6 +69,8 @@ test('the code keeps the promises the page makes', () => {
     assert.match(b, /this\.leave\(\);\n\s+return /, `${name} drops the guard`);
   }
   assert.match(body('requireOwner'), /System\.requireAuthority\(authority\.authorization_type\.contract_call, owner\);/);
+  // Never through another contract: a plain wallet's signature authorizes every contract in its transaction.
+  assert.match(body('requireOwner'), /caller\.length == 0 \|\| Arrays\.equal\(caller, owner\), "owners must call the wallet directly/);
   // Only the wallet itself swaps owners, and only while a proposal runs; it may call itself for nothing else.
   assert.match(body('replace_owner'), /Arrays\.equal\(caller\.caller, this\.contractId\) && this\.guard\.get\(\)!\.value == 1/);
   assert.match(body('propose'), /c\.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner"/);

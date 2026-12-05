@@ -205,7 +205,11 @@
       <p>Token allowances are kept by each token, not by the multisig: one the address's key gave before set up would
         let its spender take tokens with no owner. Set up refuses an account with allowances (KOIN, VHP, tokens on the
         verified list, and any token its history shows an approve for), and opening a multisig checks again and offers
-        a proposal that cancels them. A token that keeps allowances without an approve event can not be checked.</p>
+        a proposal that cancels them. A token that keeps allowances without an approve event, and NFT approvals, can not
+        be checked, and whoever holds the new account's key could skip this page: only trust a multisig whose set-up
+        you or a co-owner watched.</p>
+      <p>Owners must call the wallet straight from their own transaction (or from their own smart wallet): a contract
+        in a transaction an owner signs for some app can not approve a proposal in their name.</p>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:multisig-contract</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/multisig">Code and tests</a></p>
