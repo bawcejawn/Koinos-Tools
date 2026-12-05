@@ -24,7 +24,7 @@ export const BUNDLES = [
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
-export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/token-holders/src', 'tools/abi-registry/src', 'tools/governance/src', 'tools/event-recipes/src'];
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/token-holders/src', 'tools/abi-registry/src', 'tools/governance/src', 'tools/rpc-nodes/src', 'tools/event-recipes/src'];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });
@@ -68,6 +68,7 @@ export function siteCommit(root = ROOT, env = process.env) {
     return null;
   }
 }
+
 
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

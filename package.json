@@ -43,7 +43,9 @@
     "test:abi-registry": "node --test tools/abi-registry/e2e/abi-registry.e2e.js",
     "governance": "node tools/governance/src/cli.js",
     "build:governance-contract": "npm ci --prefix tools/governance/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/governance/contract",
-    "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js"
+    "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
+    "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
+    "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
