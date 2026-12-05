@@ -28,7 +28,24 @@ const state = {
   plan: null, // { id, rows, batchSize, batches, total, saved: { rcPerTransfer, progress } }
   busy: false,
   stop: null,
-  measured: new Map(), // chainId/token -> { rcPerTransfer, batchSize } from a free test run
+  // chainId/token -> { rcPerTransfer, batchSize } from a free test run (also kept in this browser).
+  measured: {
+    key: (k) => `koinos-tools-airdrop-measured:${k}`,
+    get(k) {
+      try {
+        const m = JSON.parse(localStorage.getItem(this.key(k)) ?? 'null');
+        if (!m || !/^[1-9]\d{0,18}$/.test(String(m.rcPerTransfer)) || !Number.isInteger(m.batchSize) || m.batchSize < LIMITS.minBatch || m.batchSize > LIMITS.batch) return undefined;
+        return { rcPerTransfer: BigInt(m.rcPerTransfer), batchSize: m.batchSize };
+      } catch {
+        return undefined;
+      }
+    },
+    set(k, { rcPerTransfer, batchSize }) {
+      try {
+        localStorage.setItem(this.key(k), JSON.stringify({ rcPerTransfer: rcPerTransfer.toString(), batchSize }));
+      } catch { /* private window */ }
+    },
+  },
 };
 
 function el(tag, props = {}, ...children) {
@@ -435,9 +452,13 @@ function save() {
 const STATUS_WORDS = {
   sent: 'Sent, waiting for a block',
   confirmed: 'Done',
-  failed: 'Refused',
-  unknown: 'Not sure: click "Check what was sent"',
+  failed: 'Failed in its block: will be sent again',
+  retry: 'Not sent: will be sent again',
+  unknown: 'Not sure yet: click "Check what was sent"',
+  check: 'Check by hand: its transaction number was used by another transaction',
 };
+// Batches that "Continue" may still send.
+const toSend = (x) => !x || x.status === 'retry' || x.status === 'failed';
 
 function renderSend() {
   const p = state.plan;
@@ -483,11 +504,11 @@ $('start').addEventListener('click', async () => {
       throw new Error('The token no longer passes the checks. Nothing was sent.');
     }
     p.saved.progress ??= p.batches.map(() => null);
-    if (p.saved.progress.every((x) => x && x.status !== 'failed')) {
-      say('Nothing is left to send. Click "Check what was sent" for transactions not marked Done.', 'ok');
+    if (p.saved.progress.every((x) => x?.status === 'confirmed')) {
+      say('Nothing is left to send: every transaction is Done.', 'ok');
       return;
     }
-    const left = p.batches.flatMap((b, i) => (p.saved.progress[i] && p.saved.progress[i].status !== 'failed' ? [] : b));
+    const left = p.batches.flatMap((b, i) => (toSend(p.saved.progress[i]) ? b : []));
     const balance = await senderBalance({ url: node.url, token, sender: state.sender });
     if (totalOf(left) > balance) throw new Error('Your wallet does not hold enough of the token for what is left to send. Nothing was sent.');
     const signer = kondorSigner(state.sender, token);
@@ -496,7 +517,7 @@ $('start').addEventListener('click', async () => {
       // One free test run of the first batch measures this token's Mana per transfer. If the batch
       // does not fit in one transaction, try smaller batches (only before anything was sent).
       for (;;) {
-        const first = p.batches.find((_, i) => !p.saved.progress[i]);
+        const first = p.batches.find((_, i) => toSend(p.saved.progress[i]));
         say(`Kondor opens for a free test run of ${first.length} transfers: the node only tries it, it is not put in a block. Accept it to measure the Mana…`);
         try {
           const m = await measureBatch({ provider: node.provider, signer, network: node.network, token, sender: state.sender, batch: first });
@@ -523,7 +544,7 @@ $('start').addEventListener('click', async () => {
       save();
     }
 
-    const remaining = p.batches.filter((_, i) => !p.saved.progress[i] || p.saved.progress[i].status === 'failed');
+    const remaining = p.batches.filter((_, i) => toSend(p.saved.progress[i]));
     const need = manaNeeded(p.saved.rcPerTransfer, remaining);
     const mana = await getMana(node.provider, state.sender);
     const firstLimit = batchRcLimit(p.saved.rcPerTransfer, remaining[0]?.length ?? 1);
@@ -531,6 +552,7 @@ $('start').addEventListener('click', async () => {
     const manaNote = mana.mana < need ? ` You have less Mana (${formatMana(mana.mana)}) than the whole airdrop needs (about ${formatMana(need)}), so it may stop part way: continue when your Mana has refilled.` : '';
 
     const words = {
+      settle: () => 'Asking the chain about the transactions sent before…',
       check: (b) => `Transaction ${b + 1} of ${p.batches.length}: checking the token still runs the same code…`,
       mana: (b) => `Transaction ${b + 1}: waiting for enough free Mana…`,
       slot: (b) => `Transaction ${b + 1}: waiting for a free place at the node…`,
@@ -568,10 +590,12 @@ $('recheck').addEventListener('click', async () => {
   setBusy(true);
   say('Asking the chain which transactions went through…');
   try {
-    const { waiting } = await resolveUnknown({ provider: state.node.provider, sender: state.sender, progress: p.saved.progress });
+    const { waiting, check } = await resolveUnknown({ provider: state.node.provider, sender: state.sender, progress: p.saved.progress });
     save();
     renderSend();
-    say(waiting ? 'Some transactions are still waiting for a block. Check again in a minute.' : 'Checked. Transactions not marked Done will be sent when you continue.', waiting ? 'warn' : 'ok');
+    if (check) say(`${check} transaction(s) need a check by hand (see the list). Nothing will be sent for them. Look at those recipients' balances, and send to them in a new airdrop only if they got nothing.`, 'bad');
+    else if (waiting) say('Some transactions are still waiting for a block (or for their block to be final). Check again in a minute or two.', 'warn');
+    else say('Checked. Transactions not marked Done will be sent when you continue.', 'ok');
   } catch (error) {
     say(describeSendError(error), 'bad');
   } finally {

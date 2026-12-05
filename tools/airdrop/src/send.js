@@ -205,58 +205,99 @@ export function batchSizeFor(rcPerTransfer, { compute }) {
 }
 
 /**
- * Whether a transaction in a block went through: 'ok', 'reverted', or null when the node cannot
- * say. A transaction can be accepted by the node and still fail in the block (for example when an
- * earlier transaction spent the same tokens), and it still uses its number and Mana. Read only.
+ * Looks for any of `txIds` in the blocks from `fromHeight` up to the head (on the head's own chain),
+ * and says whether it went through there. Returns { id, blockId, blockNumber, reverted } or null.
+ * reverted is null when the node gave no receipt. koilib's own wait('byBlock') only looks at blocks
+ * made after it starts waiting, so it misses a transaction already in a block, which is common when
+ * several were sent back to back. Read only.
  */
-export async function receiptInBlock(provider, blockId, txId) {
-  try {
-    const r = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
-    const receipts = r?.block_items?.[0]?.receipt?.transaction_receipts;
-    if (!Array.isArray(receipts)) return null;
-    const mine = receipts.find((x) => x?.id === txId);
-    if (!mine) return null;
-    return mine.reverted ? 'reverted' : 'ok';
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Looks for a transaction in the blocks from `fromHeight` up to the head (on the head's own chain),
- * and says whether it went through there. Returns { blockId, blockNumber, reverted } or null.
- * koilib's own wait('byBlock') only looks at blocks made after it starts waiting, so it misses a
- * transaction already in a block, which is common when several were sent back to back. Read only.
- */
-export async function findInBlocks(provider, txId, fromHeight) {
-  const head = (await provider.call('chain.get_head_info', {}))?.head_topology;
-  const top = Number(head?.height ?? 0);
-  for (let start = Math.max(1, Number(fromHeight)); start <= top; start += 100) {
+export async function findInBlocks(provider, txIds, fromHeight, head) {
+  const ids = new Set(Array.isArray(txIds) ? txIds : [txIds]);
+  const h = head ?? (await provider.call('chain.get_head_info', {}))?.head_topology;
+  const top = Number(h?.height ?? 0);
+  for (let start = Math.max(1, Number(fromHeight) || 1); start <= top; start += 100) {
     const r = await provider.call('block_store.get_blocks_by_height', {
-      head_block_id: head.id, ancestor_start_height: String(start), num_blocks: Math.min(100, top - start + 1), return_block: true, return_receipt: true,
+      head_block_id: h.id, ancestor_start_height: String(start), num_blocks: Math.min(100, top - start + 1), return_block: true, return_receipt: true,
     });
     for (const item of r?.block_items ?? []) {
-      const txs = item?.block?.transactions ?? [];
-      if (!txs.some((t) => t?.id === txId)) continue;
-      const receipt = (item?.receipt?.transaction_receipts ?? []).find((x) => x?.id === txId);
-      return { blockId: item.block_id, blockNumber: Number(item.block_height), reverted: receipt ? Boolean(receipt.reverted) : null };
+      const tx = (item?.block?.transactions ?? []).find((t) => ids.has(t?.id));
+      if (!tx) continue;
+      const receipt = (item?.receipt?.transaction_receipts ?? []).find((x) => x?.id === tx.id);
+      return { id: tx.id, blockId: item.block_id, blockNumber: Number(item.block_height), reverted: receipt ? Boolean(receipt.reverted) : null };
     }
   }
   return null;
 }
 
-async function headHeight(provider) {
-  return Number((await provider.call('chain.get_head_info', {}))?.head_topology?.height ?? 0);
+async function headInfo(provider) {
+  const info = await provider.call('chain.get_head_info', {});
+  return { topology: info?.head_topology, height: Number(info?.head_topology?.height ?? 0), irreversible: Number(info?.last_irreversible_block ?? 0) };
 }
 
-// The block a transaction is in (transaction_store, on public nodes), or null.
-async function blockOf(provider, txId) {
-  try {
-    const r = await provider.call('transaction_store.get_transactions_by_id', { transaction_ids: [txId] });
-    return r?.transactions?.[0]?.containing_blocks?.[0] ?? null;
-  } catch {
-    return null;
+// Where a transaction is: first the node's transaction store (public nodes keep one), then the
+// blocks since the batch was sent. Returns findInBlocks' answer or null.
+async function locate(provider, entry, head) {
+  for (const id of entry.transactionIds ?? []) {
+    try {
+      const r = await provider.call('transaction_store.get_transactions_by_id', { transaction_ids: [id] });
+      const blockId = r?.transactions?.[0]?.containing_blocks?.[0];
+      if (!blockId) continue;
+      const b = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
+      const item = b?.block_items?.[0];
+      const receipt = (item?.receipt?.transaction_receipts ?? []).find((x) => x?.id === id);
+      return { id, blockId, blockNumber: Number(item?.block_height ?? 0), reverted: receipt ? Boolean(receipt.reverted) : null };
+    } catch { /* no transaction store: look in the blocks */ }
   }
+  return findInBlocks(provider, entry.transactionIds ?? [], entry.fromHeight ?? 1, head.topology);
+}
+
+// ---- the state of each batch ----
+//
+// progress[i] is null (never tried) or { status, nonce, transactionIds, fromHeight, ... }.
+// Once a batch was tried with a transaction number (nonce), it is only ever tried again with THAT
+// number, until the chain settles it. Two transactions with the same number can never both go
+// through, so a batch can never be paid twice, whatever a node or the page was told.
+//   sent       the node took it; not settled yet
+//   unknown    the node did not say, or said no: it may or may not be out there
+//   retry      its number was not used and nothing is waiting: it is sent again with the same number
+//   confirmed  its own transaction is in a block and went through
+//   failed     its own transaction failed in a block that can no longer change: it may get a new number
+//   check      its number was used by some other transaction: a person must check (nothing is re-sent)
+export const STATUSES = Object.freeze(['sent', 'unknown', 'retry', 'confirmed', 'failed', 'check']);
+
+const FAILED_WORDS = 'it failed in its block (the token refused it there), so its recipients got nothing';
+
+/**
+ * Settles every batch that is 'sent' or 'unknown', from what the chain says. Read only.
+ * Returns { progress, waiting, check }: waiting is true when something is still waiting for a block
+ * (or for its block to be final); check counts batches a person must look at.
+ */
+export async function resolveUnknown({ provider, sender, progress }) {
+  const nonces = await getNonces(provider, sender);
+  const head = await headInfo(provider);
+  let waiting = false;
+  for (const [i, p] of progress.entries()) {
+    if (!p || (p.status !== 'unknown' && p.status !== 'sent')) continue;
+    const n = BigInt(p.nonce);
+    if (nonces.chain < n) {
+      if (nonces.pending !== null && nonces.pending >= n) waiting = true;
+      else progress[i] = { ...p, status: 'retry' };
+      continue;
+    }
+    const found = await locate(provider, p, head);
+    if (!found) {
+      progress[i] = { ...p, status: 'check', error: 'its transaction number was used by another transaction from this wallet, so we cannot tell whether these recipients were paid' };
+    } else if (found.reverted === true) {
+      if (found.blockNumber <= head.irreversible) progress[i] = { ...p, status: 'failed', blockNumber: found.blockNumber, error: FAILED_WORDS };
+      else {
+        progress[i] = { ...p, blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` };
+        waiting = true;
+      }
+    } else {
+      progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, blockChecked: found.reverted === false, error: undefined };
+    }
+  }
+  return { progress, waiting, check: progress.filter((p) => p?.status === 'check').length };
 }
 
 /** The Mana limit for a batch of n transfers, from the measured Mana per transfer. */
@@ -278,11 +319,13 @@ export function manaNeeded(rcPerTransfer, batches) {
  *   the code check, the same node as provider), rcPerTransfer (from measureBatch),
  *   progress: an array, one entry per batch (null = not sent). It is updated in place, and
  *     onProgress(progress) is called after every change, so a page can save it.
- *   onStep({ step, batch }): 'check', 'mana', 'slot', 'sign', 'send', 'sent', 'wait', 'done'.
+ *   onStep({ step, batch }): 'settle', 'check', 'mana', 'slot', 'sign', 'send', 'sent', 'wait', 'done'.
  *   manaWaitMs: how long to wait for held Mana to free up before giving up (default 6 minutes).
  *   signal: an AbortSignal; stops before the next batch.
- * Entry: { status: 'sent' | 'confirmed' | 'failed' | 'unknown', transactionId, nonce, rcLimit,
- *          blockNumber?, short?: [{ address, planned, got }], eventsChecked, error? }.
+ * Entry: { status (see STATUSES), nonce, transactionIds, transactionId, fromHeight, rcLimit,
+ *          blockNumber?, blockChecked?, short?: [{ address, planned, got }], eventsChecked?, error? }.
+ * Batches left 'sent' or 'unknown' are settled first (resolveUnknown); 'retry' batches go again with
+ * their own number; 'failed' ones (final) get a new number; 'check' stops everything.
  * Returns the progress. Throws on the first problem (after recording it in progress).
  */
 export async function sendAirdrop({
@@ -296,18 +339,31 @@ export async function sendAirdrop({
   if (!Array.isArray(progress) || progress.length !== batches.length) throw new TypeError('progress must have one entry per batch');
   if (!/^[0-9a-f]{64}$/.test(String(codeSha256))) throw new TypeError('the audited code fingerprint is required');
   if (!(BigInt(rcPerTransfer ?? 0) > 0n)) throw new TypeError('measure the Mana per transfer first (measureBatch)');
-  if (progress.some((p) => p?.status === 'unknown')) {
-    throw new AirdropError('unknown', 'A batch may or may not have been sent. Check it first (Check what was sent), then continue.');
-  }
   await assertExact64();
   const chainId = await assertNetwork(provider, network);
   const save = () => onProgress(progress);
-  const pending = new Map(); // batch index -> koilib Transaction sent in this run
-  let lastSent = null;
 
+  // First settle anything left from before: nothing is sent while an earlier try is unsettled.
+  if (progress.some((p) => p?.status === 'sent' || p?.status === 'unknown')) {
+    onStep({ step: 'settle' });
+    const r = await resolveUnknown({ provider, sender, progress });
+    save();
+    if (r.waiting) throw new AirdropError('waiting', 'Some transactions are still waiting for a block (or for their block to be final). Wait a minute or two, then continue.');
+  }
+  if (progress.some((p) => p?.status === 'check')) {
+    throw new AirdropError('check', 'A transaction number of this airdrop was used by another transaction from this wallet, so we cannot tell whether those recipients were paid. Check their balances; send to them in a new airdrop only if they got nothing.');
+  }
+
+  const sentNow = [];
+  let lastSent = null;
+  let stoppedBy = null;
   for (const [i, batch] of batches.entries()) {
-    if (progress[i] && progress[i].status !== 'failed') continue;
-    if (signal?.aborted) throw new AirdropError('stopped', 'Stopped. Batches already sent stay sent; continue any time.');
+    const before = progress[i];
+    if (before && before.status !== 'retry' && before.status !== 'failed') continue;
+    if (signal?.aborted) {
+      stoppedBy = new AirdropError('stopped', 'Stopped. Batches already sent stay sent; continue any time.');
+      break;
+    }
     checkBatch(batch);
 
     onStep({ step: 'check', batch: i });
@@ -324,7 +380,6 @@ export async function sendAirdrop({
       if (m.available >= rcLimit) break;
       if (m.mana < rcLimit) throw new ManaError('out_of_mana', { ...m, rcUsed: rcLimit });
       if (waited >= manaWaitMs) throw new ManaError('mana_reserved', { ...m, rcUsed: rcLimit });
-      if (signal?.aborted) throw new AirdropError('stopped', 'Stopped. Batches already sent stay sent; continue any time.');
       await sleep(pollMs);
     }
 
@@ -333,12 +388,24 @@ export async function sendAirdrop({
     let nonces;
     for (let waited = 0; ; waited += pollMs) {
       nonces = await getNonces(provider, sender);
-      const waiting = nonces.pending !== null && nonces.pending > nonces.chain ? nonces.pending - nonces.chain : 0n;
-      if (waiting < BigInt(PENDING_LIMIT - 1)) break;
+      const waitingNow = nonces.pending !== null && nonces.pending > nonces.chain ? nonces.pending - nonces.chain : 0n;
+      if (waitingNow < BigInt(PENDING_LIMIT - 1)) break;
       if (waited >= manaWaitMs) throw new AirdropError('busy', 'This account has too many transactions waiting. Wait a minute, then continue.');
       await sleep(pollMs);
     }
-    const nonce = lastSent !== null && lastSent + 1n > nonces.next ? lastSent + 1n : nonces.next;
+    let nonce;
+    if (before?.status === 'retry') {
+      // Tried before and never used: only ever again with the same number.
+      nonce = BigInt(before.nonce);
+      const next = lastSent !== null && lastSent + 1n > nonces.next ? lastSent + 1n : nonces.next;
+      if (next !== nonce) {
+        progress[i] = { ...before, status: 'unknown' };
+        save();
+        throw new AirdropError('unknown', `Batch ${i + 1} must be sent again with its own transaction number, but the wallet's next number has changed. Click "Check what was sent".`);
+      }
+    } else {
+      nonce = lastSent !== null && lastSent + 1n > nonces.next ? lastSent + 1n : nonces.next;
+    }
     await transaction.prepare({ rcLimit: rcLimit.toString(), nonce: encodeNonce(nonce) });
     transaction.transaction.signatures = [];
     const header = { ...transaction.transaction.header };
@@ -355,16 +422,22 @@ export async function sendAirdrop({
       throw new AirdropError('changed', 'The transaction is not the airdrop that was built (the wallet changed its id). Nothing was sent.');
     }
 
+    // From here on the batch belongs to this number: record it before anything goes out.
+    const ids = [...new Set([...(before?.status === 'retry' ? before.transactionIds ?? [] : []), id])];
+    const head = await headInfo(provider);
+    const fromHeight = before?.status === 'retry' ? Math.min(before.fromHeight ?? head.height, head.height) : head.height;
+    progress[i] = { status: 'unknown', nonce: nonce.toString(), transactionIds: ids, transactionId: id, rcLimit: rcLimit.toString(), fromHeight };
+    save();
+
     onStep({ step: 'send', batch: i });
     let receipt;
-    const entry = { status: 'unknown', transactionId: id, nonce: nonce.toString(), rcLimit: rcLimit.toString(), fromHeight: await headHeight(provider) };
     try {
       for (let attempt = 0; ; attempt += 1) {
         try {
           receipt = await transaction.send({ broadcast: true });
           break;
         } catch (error) {
-          // Refused because 10 are already waiting: not accepted, so the same signed one can go again.
+          // Refused because 10 are already waiting: not taken, so the same signed one can go again.
           if (errorCode(error) === CODES.pending_limit && attempt < 20) {
             await sleep(pollMs);
             continue;
@@ -373,108 +446,61 @@ export async function sendAirdrop({
         }
       }
     } catch (error) {
-      const code = errorCode(error);
-      if (error instanceof SubmitUnknownError || error?.name === 'SubmitUnknownError' || code === null) {
-        progress[i] = entry;
-        save();
-        lastSent = null;
-        throw new AirdropError('unknown', `The node did not confirm batch ${i + 1} (transaction ${id}). It may or may not be sent. Wait two minutes, then click "Check what was sent" before sending again.`, { cause: error, batch: i });
-      }
-      progress[i] = { ...entry, status: 'failed', error: (explainError(error)?.message ?? String(error?.message ?? error)).slice(0, 300) };
+      // Whatever the node said, the batch keeps its number and stays "unknown" until the chain
+      // settles it: a node that says no may still have passed it on.
+      const words = (explainError(error)?.message ?? String(error?.message ?? error)).slice(0, 300);
+      progress[i] = { ...progress[i], error: words };
       save();
-      if (code === CODES.invalid_nonce) {
-        throw new AirdropError('nonce', 'The node refused the transaction number: another app or tab may be sending from this wallet. Close it, then continue.', { cause: error, batch: i });
-      }
-      throw new AirdropError('refused', `Batch ${i + 1} was refused, so nothing more was sent: ${progress[i].error}`, { cause: error, batch: i });
+      stoppedBy = new AirdropError('unknown', `Batch ${i + 1} was not confirmed by the node (${words}). Nothing more was sent. Wait two minutes, then click "Check what was sent" before you continue.`, { cause: error, batch: i });
+      break;
     }
     if (receipt?.rpc_error) {
-      progress[i] = entry;
-      save();
-      throw new AirdropError('unknown', `The node did not confirm batch ${i + 1} (transaction ${id}). Wait two minutes, then click "Check what was sent".`, { batch: i });
+      stoppedBy = new AirdropError('unknown', `The node did not confirm batch ${i + 1}. Nothing more was sent. Wait two minutes, then click "Check what was sent".`, { batch: i });
+      break;
     }
-    if (receipt?.reverted) {
-      // The node took it, but it already fails: it will most likely fail in the block too.
-      progress[i] = { ...entry, status: 'failed', error: `refused by the token: ${(receipt.logs ?? []).join('; ') || 'reverted'}`.slice(0, 300) };
-      save();
-      throw new AirdropError('refused', `The token refused batch ${i + 1}: ${progress[i].error}. Nothing more was sent.`, { batch: i });
-    }
-    const check = compareDelivered(batch, deliveredFromEvents(receipt, { token, sender }));
     lastSent = nonce;
-    progress[i] = { ...entry, status: 'sent', eventsChecked: check.checked, short: check.short.map((s) => ({ address: s.address, planned: s.planned.toString(), got: s.got.toString() })) };
-    pending.set(i, true);
+    const check = compareDelivered(batch, deliveredFromEvents(receipt, { token, sender }));
+    progress[i] = { ...progress[i], status: 'sent', eventsChecked: check.checked, short: check.short.map((x) => ({ address: x.address, planned: x.planned.toString(), got: x.got.toString() })) };
+    if (receipt?.reverted) progress[i].error = `the node expects it to fail: ${(receipt.logs ?? []).join('; ') || 'reverted'}`.slice(0, 300);
+    sentNow.push(i);
     save();
     onStep({ step: 'sent', batch: i });
+    if (receipt?.reverted) {
+      // It is waiting and will most likely fail in its block: send nothing more, see what happens.
+      stoppedBy = new AirdropError('refused', `The token is expected to refuse batch ${i + 1} (${progress[i].error}). Nothing more was sent.`, { batch: i });
+      break;
+    }
   }
 
-  // Every batch sent in this run must reach a block, and go through there.
-  const failedInBlock = [];
-  for (const i of pending.keys()) {
+  // Every batch sent in this run is followed to its block.
+  for (const i of sentNow) {
     onStep({ step: 'wait', batch: i });
-    let found = null;
     for (let waited = 0; ; waited += pollMs) {
+      let found = null;
       try {
-        found = await findInBlocks(provider, progress[i].transactionId, progress[i].fromHeight);
-      } catch {
-        found = null;
+        found = await findInBlocks(provider, progress[i].transactionIds, progress[i].fromHeight);
+      } catch { found = null; }
+      if (found) {
+        progress[i] = found.reverted === true
+          ? { ...progress[i], blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` }
+          : { ...progress[i], status: 'confirmed', blockNumber: found.blockNumber, blockChecked: found.reverted === false };
+        break;
       }
-      if (found || waited >= waitMs) break;
+      if (waited >= waitMs) break;
       await sleep(pollMs);
-    }
-    if (!found) {
-      progress[i] = { ...progress[i], status: 'unknown', error: 'not seen in a block yet' };
-      save();
-      throw new AirdropError('unknown', `Batch ${i + 1} was sent but is not in a block yet. Wait two minutes, then click "Check what was sent".`, { batch: i });
-    }
-    if (found.reverted === true) {
-      progress[i] = { ...progress[i], status: 'failed', blockNumber: found.blockNumber, error: 'it failed in the block (the token refused it there), so nothing was sent in it' };
-      failedInBlock.push(i + 1);
-    } else {
-      progress[i] = { ...progress[i], status: 'confirmed', blockNumber: found.blockNumber, blockChecked: found.reverted === false };
     }
     save();
   }
-  if (failedInBlock.length) {
-    throw new AirdropError('refused', `Batch ${failedInBlock.join(', ')} failed in the block, so its recipients got nothing. Check your balance, then continue to send it again.`);
+  if (stoppedBy) throw stoppedBy;
+  const unsettled = progress.map((p, i) => (p?.status === 'sent' ? i + 1 : null)).filter(Boolean);
+  if (unsettled.length) {
+    const failedIn = unsettled.filter((n) => progress[n - 1].error);
+    throw new AirdropError(failedIn.length ? 'refused' : 'unknown', failedIn.length
+      ? `Batch ${failedIn.join(', ')} failed in its block, so its recipients got nothing. In about 3 minutes, click Continue to send it again.`
+      : `Batch ${unsettled.join(', ')} was sent but is not in a block yet. Wait two minutes, then click "Check what was sent".`);
   }
   onStep({ step: 'done' });
   return progress;
-}
-
-/**
- * After a batch was left 'unknown' or 'sent' (the page closed, or the node did not answer): asks
- * the chain whether its nonce was used (and, where the node can say, whether it went through). The sender must not send anything else from this wallet in
- * the meantime (the page says so).
- *   used, and nothing is waiting any more        -> 'confirmed'
- *   still waiting in the mempool                 -> stays as it is (try again in a minute)
- *   not used and nothing waiting                 -> null (not sent: it will be sent again)
- * Returns { progress, waiting } (waiting: true when something is still in the mempool).
- */
-export async function resolveUnknown({ provider, sender, progress }) {
-  const nonces = await getNonces(provider, sender);
-  let waiting = false;
-  for (const [i, p] of progress.entries()) {
-    if (!p || (p.status !== 'unknown' && p.status !== 'sent')) continue;
-    const n = BigInt(p.nonce);
-    if (nonces.chain >= n) {
-      // Its number was used. Where the node keeps transactions (public nodes do), also check that
-      // it went through in its block.
-      let outcome = null;
-      const block = await blockOf(provider, p.transactionId);
-      if (block) outcome = await receiptInBlock(provider, block, p.transactionId);
-      else if (Number.isInteger(p.fromHeight)) {
-        const found = await findInBlocks(provider, p.transactionId, p.fromHeight).catch(() => null);
-        if (found?.reverted !== null && found?.reverted !== undefined) outcome = found.reverted ? 'reverted' : 'ok';
-      }
-      progress[i] = outcome === 'reverted'
-        ? { ...p, status: 'failed', error: 'it failed in the block (the token refused it there), so nothing was sent in it' }
-        : { ...p, status: 'confirmed', blockChecked: outcome === 'ok', error: undefined };
-    } else if (nonces.pending !== null && nonces.pending >= n) {
-      waiting = true;
-    } else {
-      progress[i] = null;
-    }
-  }
-  return { progress, waiting };
 }
 
 /** Plain words for an error while measuring or sending. */

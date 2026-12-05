@@ -29,9 +29,9 @@ function transferEventData(from, to, value) {
 
 // A pretend node: chain and pending nonces, Mana, and submit_transaction that records each send.
 class FakeNode extends Provider {
-  constructor({ chainId = CHAIN, mana = 10n ** 12n, tax = 0n, failSubmitAt = -1, unknownAt = -1, revertAt = -1, revertInBlockAt = -1, noStores = false } = {}) {
+  constructor({ chainId = CHAIN, mana = 10n ** 12n, tax = 0n, failSubmitAt = -1, unknownAt = -1, acceptThenUnknownAt = -1, revertAt = -1, revertInBlockAt = -1, noStores = false, libLag = 0 } = {}) {
     super(['http://fake']);
-    Object.assign(this, { chainId, mana, tax, failSubmitAt, unknownAt, revertAt, revertInBlockAt, noStores });
+    Object.assign(this, { chainId, mana, tax, failSubmitAt, unknownAt, acceptThenUnknownAt, revertAt, revertInBlockAt, noStores, libLag });
     this.chainNonce = 0n;
     this.pendingNonce = null;
     this.reserved = 0n;
@@ -59,6 +59,7 @@ class FakeNode extends Provider {
         this.sent.push(tx);
         this.pendingNonce = nonce;
         this.reserved += BigInt(tx.header.rc_limit);
+        if (i === this.acceptThenUnknownAt) throw Object.assign(new Error('socket hang up'), { name: 'SubmitUnknownError' });
         const events = [];
         for (const op of tx.operations) {
           const args = await this.serializer.deserialize(op.call_contract.args, 'token.transfer_args');
@@ -68,23 +69,25 @@ class FakeNode extends Provider {
       }
       case 'chain.get_head_info': {
         this.mine();
-        return { head_topology: { id: `0xblock${this.blocks.length}`, height: String(this.blocks.length) } };
+        return { head_topology: { id: `0xblock${this.blocks.length}`, height: String(this.blocks.length) }, last_irreversible_block: String(Math.max(0, this.blocks.length - this.libLag)) };
       }
       case 'block_store.get_blocks_by_height': {
         const from = Number(params.ancestor_start_height);
         return { block_items: this.blocks.slice(from - 1, from - 1 + params.num_blocks).map((b) => ({
           block_id: b.id, block_height: String(b.height), block: { transactions: b.txs.map((t) => ({ id: t.id })) },
-          receipt: { transaction_receipts: b.txs.map((t) => ({ id: t.id, reverted: this.sent.indexOf(t) === this.revertInBlockAt })) },
+          receipt: { transaction_receipts: b.txs.map((t) => ({ id: t.id, reverted: this.isReverted(t) })) },
         })) };
       }
       case 'block_store.get_blocks_by_id': {
         if (this.noStores) throw new Error('no block store');
-        return { block_items: [{ receipt: { transaction_receipts: this.sent.map((t, i) => ({ id: t.id, reverted: i === this.revertInBlockAt })) } }] };
+        const b = this.blocks.find((x) => x.id === params.block_ids[0]);
+        if (!b) return { block_items: [] };
+        return { block_items: [{ block_id: b.id, block_height: String(b.height), receipt: { transaction_receipts: b.txs.map((t) => ({ id: t.id, reverted: this.isReverted(t) })) } }] };
       }
       case 'transaction_store.get_transactions_by_id': {
         if (this.noStores) throw new Error('no transaction store');
-        const found = this.sent.some((t) => t.id === params.transaction_ids[0]);
-        return { transactions: found ? [{ containing_blocks: ['0x1'] }] : [] };
+        const b = this.blocks.find((x) => x.txs.some((t) => t.id === params.transaction_ids[0]));
+        return { transactions: b ? [{ containing_blocks: [b.id] }] : [] };
       }
       default: throw new Error(`unexpected call ${method}`);
     }
@@ -102,6 +105,27 @@ class FakeNode extends Provider {
   }
 
   async wait() {
+    this.mine();
+  }
+
+  isReverted(t) {
+    const i = this.sent.indexOf(t);
+    return i === this.revertInBlockAt || i === this.revertAt;
+  }
+
+  // Empty blocks, so earlier ones become final.
+  advance(n) {
+    for (let k = 0; k < n; k += 1) this.blocks.push({ id: `0xblock${this.blocks.length + 1}`, height: this.blocks.length + 1, txs: [] });
+  }
+
+  // Another transaction from the same account takes the next number (another app, or a node that
+  // swapped in a different signed transaction).
+  foreign() {
+    this.mine();
+    const nonce = this.chainNonce + 1n;
+    const t = { id: `0xforeign${nonce}`, header: { nonce: encodeNonce(nonce) }, operations: [] };
+    this.sent.push(t);
+    this.pendingNonce = nonce;
     this.mine();
   }
 }
@@ -184,7 +208,10 @@ test('sendAirdrop sends every batch back to back, with the next pending nonce, t
   assert.deepEqual(node.sent.map((t) => t.operations.length), [2, 2, 1]);
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
   assert.ok(progress.every((p) => p.eventsChecked && p.short.length === 0));
-  assert.deepEqual(saved[0].map((p) => p?.status ?? null), ['sent', null, null]);
+  // The number is saved BEFORE the batch goes out, so a closed page can always settle it later.
+  assert.deepEqual(saved[0].map((p) => p?.status ?? null), ['unknown', null, null]);
+  assert.equal(saved[0][0].nonce, '1');
+  assert.deepEqual(saved[1].map((p) => p?.status ?? null), ['sent', null, null]);
   assert.equal(steps.filter((s) => s === 'sign').length, 3, 'one wallet signature per batch, no dry runs');
   assert.equal(steps.at(-1), 'done');
 });
@@ -196,44 +223,72 @@ test('a tax token: the airdrop says who got less', async () => {
   assert.equal(progress[0].short[0].got, '90');
 });
 
-test('the node does not confirm: stop, mark it unknown, refuse to continue until checked', async () => {
+const nonceOf = (t) => decodeNonce(t.header.nonce);
+
+test('the node never took a batch: it goes again with the SAME number, so it cannot be paid twice', async () => {
   const node = new FakeNode({ unknownAt: 1 });
   const progress = toBatches(rows, 2).map(() => null);
   await assert.rejects(sendAirdrop(base(node, { progress })), (e) => e instanceof AirdropError && e.kind === 'unknown');
-  assert.deepEqual(progress.map((p) => p?.status ?? null), ['sent', 'unknown', null]);
-  await assert.rejects(sendAirdrop(base(node, { progress })), /Check what was sent/);
-
-  // The node did take it after all (its nonce was used): it counts as sent, nothing is paid twice.
-  node.sent.push({});
-  node.chainNonce = 2n;
-  node.pendingNonce = null;
-  const r = await resolveUnknown({ provider: node, sender: SENDER, progress });
-  assert.equal(r.waiting, false);
-  assert.deepEqual(progress.map((p) => p?.status ?? null), ['confirmed', 'confirmed', null]);
+  assert.deepEqual(progress.map((p) => p?.status ?? null), ['confirmed', 'unknown', null]);
+  assert.equal(progress[1].nonce, '2');
   node.unknownAt = -1;
   await sendAirdrop(base(node, { progress }));
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
-  assert.equal(decodeNonce(node.sent.at(-1).header.nonce), 3n);
+  assert.deepEqual(node.sent.map(nonceOf), [1n, 2n, 3n]);
 });
 
-test('resolveUnknown: still waiting stays; never used goes back to be sent', async () => {
+test('the node took a batch but did not say so: it is found in its block and not sent again', async () => {
+  const node = new FakeNode({ acceptThenUnknownAt: 1 });
+  const progress = toBatches(rows, 2).map(() => null);
+  await assert.rejects(sendAirdrop(base(node, { progress })), /not confirmed by the node/);
+  assert.equal(progress[1].status, 'unknown');
+  node.acceptThenUnknownAt = -1;
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
+  assert.deepEqual(node.sent.map(nonceOf), [1n, 2n, 3n], 'batch 2 went out once');
+});
+
+test('a batch\'s number used by another transaction: stop and ask a person, never re-send', async () => {
+  const node = new FakeNode({ unknownAt: 1 });
+  const progress = toBatches(rows, 2).map(() => null);
+  await assert.rejects(sendAirdrop(base(node, { progress })), /not confirmed/);
+  node.unknownAt = -1;
+  node.foreign(); // number 2 is used by something else (another app, or a node swapping transactions)
+  const sentBefore = node.sent.length;
+  await assert.rejects(sendAirdrop(base(node, { progress })), (e) => e.kind === 'check');
+  assert.equal(progress[1].status, 'check');
+  await assert.rejects(sendAirdrop(base(node, { progress })), (e) => e.kind === 'check');
+  assert.equal(node.sent.length, sentBefore, 'nothing more was sent');
+});
+
+test('resolveUnknown: waiting stays; a number never used and nothing waiting goes back as retry', async () => {
   const node = new FakeNode();
   node.chainNonce = 4n;
   node.pendingNonce = 6n;
-  const progress = [{ status: 'unknown', nonce: '6' }, { status: 'unknown', nonce: '5' }, { status: 'sent', nonce: '3' }];
+  const progress = [{ status: 'unknown', nonce: '6', transactionIds: ['0xa'] }, { status: 'sent', nonce: '5', transactionIds: ['0xb'] }];
+  node.mine = () => {}; // keep the pending ones pending
   const r = await resolveUnknown({ provider: node, sender: SENDER, progress });
   assert.equal(r.waiting, true);
-  assert.deepEqual(progress.map((p) => p?.status ?? null), ['unknown', 'unknown', 'confirmed']);
+  assert.deepEqual(progress.map((p) => p.status), ['unknown', 'sent']);
   node.pendingNonce = null;
   await resolveUnknown({ provider: node, sender: SENDER, progress });
-  assert.deepEqual(progress.map((p) => p?.status ?? null), [null, null, 'confirmed']);
+  assert.deepEqual(progress.map((p) => p.status), ['retry', 'retry']);
 });
 
-test('a refused batch stops the airdrop; the ones before it stay sent', async () => {
-  const node = new FakeNode({ revertAt: 1 });
+test('a batch the node expects to fail: nothing more is sent; once its block is final it goes again with a new number', async () => {
+  const node = new FakeNode({ revertAt: 1, libLag: 3 });
   const progress = toBatches(rows, 2).map(() => null);
-  await assert.rejects(sendAirdrop(base(node, { progress })), /refused batch 2/);
-  assert.deepEqual(progress.map((p) => p?.status ?? null), ['sent', 'failed', null]);
+  await assert.rejects(sendAirdrop(base(node, { progress })), /expected to refuse batch 2/);
+  assert.deepEqual(progress.map((p) => p?.status ?? null), ['confirmed', 'sent', null]);
+  assert.match(progress[1].error, /failed in its block/);
+  // Its block is not final yet: nothing is sent.
+  await assert.rejects(sendAirdrop(base(node, { progress })), (e) => e.kind === 'waiting');
+  assert.equal(node.sent.length, 2);
+  node.advance(3);
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
+  assert.deepEqual(node.sent.map(nonceOf), [1n, 2n, 3n, 4n]);
+  assert.equal(node.sent[2].operations.length, 2, 'batch 2 again, with a new number');
 });
 
 test('stops before sending when the token\'s code changed after the audit', async () => {
@@ -286,33 +341,14 @@ test('batch size: at most 35% of a block\'s compute, between 5 and 40 transfers'
   assert.equal(batchSizeFor(1n, { compute: 0n }), LIMITS.batch);
 });
 
-test('a batch that fails in its block is marked failed (its recipients got nothing), and the others confirmed', async () => {
+test('a batch that fails in its block (the node said it was fine) goes again only once that block is final', async () => {
   const node = new FakeNode({ revertInBlockAt: 1 });
   const progress = toBatches(rows, 2).map(() => null);
-  await assert.rejects(sendAirdrop(base(node, { progress })), /Batch 2 failed in the block/);
-  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'failed', 'confirmed']);
+  await assert.rejects(sendAirdrop(base(node, { progress })), /Batch 2 failed in its block/);
+  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'sent', 'confirmed']);
   assert.equal(progress[0].blockChecked, true);
-  // Continuing sends only that batch again.
-  node.revertInBlockAt = -1;
-  const before = node.sent.length;
   await sendAirdrop(base(node, { progress }));
-  assert.equal(node.sent.length, before + 1);
-  assert.deepEqual(node.sent.at(-1).operations.length, 2);
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
-});
-
-test('resolveUnknown: a used number whose transaction failed in its block goes back to be sent', async () => {
-  const node = new FakeNode({ revertInBlockAt: 0, unknownAt: 1 });
-  const progress = toBatches(rows, 2).map(() => null);
-  await assert.rejects(sendAirdrop(base(node, { progress })), /may or may not/);
-  assert.equal(progress[0].status, 'sent');
-  await node.wait();
-  await resolveUnknown({ provider: node, sender: SENDER, progress });
-  assert.equal(progress[0].status, 'failed');
-  // Without a transaction store (like the local kit), a used number counts as confirmed, unchecked.
-  const plain = new FakeNode({ noStores: true });
-  const p2 = [{ status: 'unknown', nonce: '1', transactionId: '0xabc' }];
-  plain.chainNonce = 1n;
-  await resolveUnknown({ provider: plain, sender: SENDER, progress: p2 });
-  assert.deepEqual([p2[0].status, p2[0].blockChecked], ['confirmed', false]);
+  assert.equal(node.sent.length, 4);
+  assert.equal(node.sent.at(-1).operations.length, 2);
 });

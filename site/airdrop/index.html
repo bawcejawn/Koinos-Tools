@@ -176,9 +176,13 @@
           <a href="../fast-tx-research/">back-to-back transactions</a> research. If your Mana is held by the ones just
           sent, the page waits for it.</li>
         <li>If a token takes a tax on transfers, the page reads the token's own events and tells you who got less.</li>
-        <li>If the page closes or the node stops answering, open it again with the same token and list, and click
-          <strong>Check what was sent</strong>: it asks the chain which transactions went through, so nobody is paid twice.
-          Do not send anything else from the wallet until the airdrop is done.</li>
+        <li>If the page closes or the node stops answering, open it again <strong>in the same browser</strong> with the
+          same token and list, and click <strong>Check what was sent</strong>: it asks the chain which transactions went
+          through. A transaction that is tried again always keeps its own transaction number, and the chain never
+          accepts two transactions with the same number, so nobody is paid twice.</li>
+        <li>The page remembers what was sent in this browser only. In another browser, or after clearing it, the same
+          list would be sent again: finish an airdrop where you started it, and keep the report.</li>
+        <li>Do not send anything else from the wallet until the airdrop is done.</li>
       </ul>
       <h3>What we found already exists</h3>
       <ul>

@@ -133,11 +133,15 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const progress = await sendAirdrop({ provider, signer: alice, network: 'test', token: TKN, sender: A, batches, codeSha256: tknSha, readUrl: url, rcPerTransfer });
     // Pretend the page closed before it heard back.
     progress[0] = { ...progress[0], status: 'unknown' };
-    await assert.rejects(sendAirdrop({ provider, signer: alice, network: 'test', token: TKN, sender: A, batches, codeSha256: tknSha, readUrl: url, rcPerTransfer, progress }), /Check what was sent/);
-    await resolveUnknown({ provider, sender: A, progress });
-    assert.equal(progress[0].status, 'confirmed');
+    const r = await resolveUnknown({ provider, sender: A, progress });
+    assert.equal(r.check, 0);
+    assert.equal(progress[0].status, 'confirmed', 'found in its block by its own transaction id');
+    assert.equal(progress[0].blockChecked, true);
+    // Continuing settles it the same way first, and sends nothing again.
+    progress[0] = { ...progress[0], status: 'unknown' };
     const before = await balanceOf(A);
     await sendAirdrop({ provider, signer: alice, network: 'test', token: TKN, sender: A, batches, codeSha256: tknSha, readUrl: url, rcPerTransfer, progress });
+    assert.equal(progress[0].status, 'confirmed');
     assert.equal(await balanceOf(A), before, 'nothing was sent twice');
     for (const r of rows) assert.equal(await balanceOf(r.address), r.amount);
   });
@@ -154,9 +158,10 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await chain.pauseBlocks();
     const run = sendAirdrop({ provider, signer: poor, network: 'test', token: TKN, sender: P, batches, codeSha256: tknSha, readUrl: url, rcPerTransfer, progress,
       onStep: ({ step }) => { if (step === 'wait') chain.resumeBlocks(); } });
-    await assert.rejects(run, /Batch 2 failed in the block/);
+    await assert.rejects(run, /Batch 2 failed in its block/);
     assert.equal(progress[0].status, 'confirmed');
-    assert.equal(progress[1].status, 'failed');
+    assert.equal(progress[1].status, 'sent', 'not re-sendable until its block is final');
+    assert.match(progress[1].error, /failed in its block/);
     assert.equal(await balanceOf(rows[0].address), rows[0].amount);
     assert.equal(await balanceOf(rows[1].address), 0n);
   });
