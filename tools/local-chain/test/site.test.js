@@ -81,3 +81,20 @@ test('guide: three tabs, each tab points at a real panel, and every copy button 
   const js = read('site/local-chain/guide.js');
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
 });
+
+test('guide: every command box has its own Copy button, and the page starts with what a test chain is', () => {
+  const page = read('site/local-chain/index.html');
+  const boxes = [...page.matchAll(/<pre id="([^"]+)">/g)].map((m) => m[1]);
+  assert.ok(boxes.length >= 4);
+  for (const id of boxes) assert.match(page, new RegExp(`data-copy="${id}">Copy</button><pre id="${id}">`), id);
+  assert.doesNotMatch(page, /<pre>(?![\s\S]*?data-copy)/, 'no command box without a Copy button');
+  assert.ok(page.indexOf('What is it?') < page.indexOf('Start it'));
+  const fix = page.match(/<pre id="fix-machine-config">([^<]+)<\/pre>/)[1];
+  assert.deepEqual(fix.split('\n'), [
+    'cd /d C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\Config',
+    'copy machine.config machine.config.broken-backup',
+    'copy /y machine.config.default machine.config',
+  ]);
+  assert.match(page, /fake/);
+  assert.match(page, /mainnet/);
+});
