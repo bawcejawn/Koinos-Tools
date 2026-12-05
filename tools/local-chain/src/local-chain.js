@@ -8,7 +8,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
-import { KOIN_WASM, KOIN_WASM_SHA256, TOKEN_WASM, TOKEN_WASM_SHA256, ensureDescriptors } from './assets.js';
+import {
+  KOIN_WASM, KOIN_WASM_SHA256, METADATA_CONTRACT, METADATA_ENTRY_POINT, TOKEN_WASM, TOKEN_WASM_SHA256,
+  ensureDescriptors, ensureMetadataContract,
+} from './assets.js';
 import { buildGenesis } from './genesis.js';
 import { assertAddress, isAddress } from './address.js';
 
@@ -41,6 +44,10 @@ export const GENESIS_KOIN = '10000000';
 // and the KOIN contract's entry points for them.
 export const SYSCALL = { get_account_rc: 201, consume_account_rc: 202 };
 export const KOIN_ENTRY = { get_account_rc: 0x2d464aab, consume_account_rc: 0x80e3f5c9 };
+// System call get_contract_metadata (a contract's code fingerprint and permissions). A fresh chain
+// does not have it ("thunk 112 is not enabled"). Mainnet added it by a governance vote (applied
+// January 2024) as a system contract; the kit deploys that same contract (see assets.js).
+export const GET_CONTRACT_METADATA = 112;
 
 // Mana limit for each transaction the kit sends: 2,000 Mana, or 95% of what the payer has.
 // The mempool reserves a pending transaction's whole limit until its block is irreversible
@@ -90,7 +97,7 @@ export class LocalChain {
     this.provider = new Provider([this.rpcUrl]);
     this.log = options.log ?? (() => {});
     // Docker helpers; tests swap these for fakes.
-    this.docker = { checkDocker, composeUp, composeDown, isPortFree, ensureDescriptors, ...options.docker };
+    this.docker = { checkDocker, composeUp, composeDown, isPortFree, ensureDescriptors, ensureMetadataContract, ...options.docker };
     this.running = false;
     this.queue = Promise.resolve(); // blocks, one at a time
     this.txQueue = Promise.resolve(); // transactions sent by the kit, one at a time
@@ -113,6 +120,7 @@ export class LocalChain {
     writeFileSync(join(this.runDir, 'genesis_data.json'), JSON.stringify(buildGenesis(this.genesis.getAddress()), null, 2));
     this.log('Checking node files...');
     await this.docker.ensureDescriptors(this.runDir);
+    const metadataPath = await this.docker.ensureMetadataContract(this.runDir);
 
     this.log('Starting the Koinos node in Docker (the first time downloads about 300 MB; please wait)...');
     this.running = true;
@@ -135,6 +143,17 @@ export class LocalChain {
           target: { system_call_bundle: { contract_id: this.koin.getId(), entry_point: KOIN_ENTRY[name] } },
         },
       })), [this.genesis]);
+      // get_contract_metadata, set up the way mainnet has it.
+      this.metadataContract = await this.deployContract(readPinned(metadataPath, METADATA_CONTRACT.sha256));
+      await this.send([
+        { set_system_contract: { contract_id: this.metadataContract.getId(), system_contract: true } },
+        {
+          set_system_call: {
+            call_id: GET_CONTRACT_METADATA,
+            target: { system_call_bundle: { contract_id: this.metadataContract.getId(), entry_point: METADATA_ENTRY_POINT } },
+          },
+        },
+      ], [this.genesis]);
       this.token = await this.deployToken(tokenWasm);
       this.info = await this.describe();
       writeFileSync(join(this.runDir, 'chain-info.json'), JSON.stringify(this.info, null, 2));
@@ -232,8 +251,13 @@ export class LocalChain {
 
   // Deploys a token contract under a fresh random address. That address's key is the mint authority.
   async deployToken(bytecode) {
+    return this.deployContract(bytecode, utils.tokenAbi);
+  }
+
+  // Deploys any contract under a fresh random address (its key stays in memory, as contract.signer).
+  async deployContract(bytecode, abi = { methods: {} }) {
     const owner = randomSigner(this.provider);
-    const contract = new Contract({ id: owner.getAddress(), abi: utils.tokenAbi, provider: this.provider, signer: owner, bytecode });
+    const contract = new Contract({ id: owner.getAddress(), abi, provider: this.provider, signer: owner, bytecode });
     const { operation } = await contract.deploy({ onlyOperation: true });
     await this.send([operation], [owner, this.genesis]);
     return contract;
@@ -256,6 +280,7 @@ export class LocalChain {
       genesisAddress: this.genesis.getAddress(),
       koin: await tokenInfo(this.koin),
       testToken: await tokenInfo(this.token),
+      metadataContract: this.metadataContract.getId(),
     };
   }
 
@@ -310,6 +335,7 @@ export class LocalChain {
     this.genesis = undefined;
     this.koin = undefined;
     this.token = undefined;
+    this.metadataContract = undefined;
   }
 }
 
