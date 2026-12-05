@@ -34,7 +34,8 @@
           "upload": true
         },
         "checked": "2026-12-05"
-      }
+      },
+      "systemName": "vhp"
     },
     {
       "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
@@ -65,7 +66,29 @@
           "upload": true
         },
         "checked": "2026-12-05"
-      }
+      },
+      "systemName": "pob"
+    },
+    {
+      "address": "19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE",
+      "name": "Name service",
+      "group": "system",
+      "systemName": "name_service",
+      "known": null
+    },
+    {
+      "address": "1HGN9h47CzoFwU2bQZwe6BYoX4TM6pXc4b",
+      "name": "Resources (Mana prices)",
+      "group": "system",
+      "systemName": "resources",
+      "known": null
+    },
+    {
+      "address": "18zw3ZokdfHtudzaWAUnU4tUvKzKiJeN76",
+      "name": "KOIN claim (from the ERC-20 snapshot)",
+      "group": "system",
+      "systemName": "claim",
+      "known": null
     },
     {
       "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
