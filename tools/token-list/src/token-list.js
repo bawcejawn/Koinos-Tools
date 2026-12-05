@@ -23,6 +23,17 @@ const ADDRESS_BY_CHAIN = {
 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SYMBOL = /^[A-Za-z0-9._-]{1,16}$/;
+// Symbols of tokens that are not verified are shown as the chain gives them: 1 to 32 characters,
+// no control or invisible format characters.
+const CHAIN_SYMBOL = /^[^\p{C}]{1,32}$/u;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+// How much is known about a listed token (see standards/token-list/README.md, "Tiers"):
+//   verified    the address is confirmed by a public source (the project itself or an established list);
+//   known-code  found on chain, and it runs exactly a token code someone has checked (codeTemplates);
+//   unreviewed  found on chain (for example in a public pool), nothing checked yet.
+export const TIERS = ['verified', 'known-code', 'unreviewed'];
+export const tierOf = (token) => token?.tier ?? 'verified';
 
 // Letters from other alphabets that look like Latin letters. Capitals are folded to small letters
 // first (toLowerCase), so only small letters are needed here.
@@ -81,7 +92,8 @@ function checkLinks(errors, where, links, field, { required = false } = {}) {
   });
 }
 
-const KNOWN_TOKEN_FIELDS = new Set(['address', 'symbol', 'name', 'decimals', 'website', 'note', 'apps', 'otherChains', 'allowances', 'sources', 'checked', 'logoURI']);
+const KNOWN_TOKEN_FIELDS = new Set(['address', 'symbol', 'name', 'decimals', 'tier', 'codeSha256', 'website', 'note', 'apps', 'otherChains', 'allowances', 'sources', 'checked', 'logoURI']);
+const KNOWN_TEMPLATE_FIELDS = new Set(['codeSha256', 'name', 'note', 'sources', 'checked']);
 const KNOWN_LOOKALIKE_FIELDS = new Set(['chain', 'address', 'symbol', 'looksLike', 'reason', 'sources', 'checked']);
 
 // Checks a token list against the standard. Returns a list of problems (empty when it is valid).
@@ -99,7 +111,23 @@ export function validateList(list) {
   if (!Array.isArray(list.tokens)) return [...errors, 'list: tokens must be an array'];
   if (!Array.isArray(list.lookalikes ?? [])) return [...errors, 'list: lookalikes must be an array'];
 
+  const templates = new Set();
+  if (list.codeTemplates !== undefined && !Array.isArray(list.codeTemplates)) fail(errors, 'list', 'codeTemplates must be an array');
+  (Array.isArray(list.codeTemplates) ? list.codeTemplates : []).forEach((c, i) => {
+    const where = `codeTemplates[${i}]`;
+    if (!c || typeof c !== 'object') return fail(errors, where, 'not an object');
+    for (const key of Object.keys(c)) if (!KNOWN_TEMPLATE_FIELDS.has(key)) fail(errors, where, `unknown field "${key}"`);
+    if (!HEX64.test(c.codeSha256 ?? '')) fail(errors, where, 'codeSha256 must be 64 lowercase hex characters');
+    else if (templates.has(c.codeSha256)) fail(errors, where, 'codeSha256 is listed twice');
+    else templates.add(c.codeSha256);
+    if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80) fail(errors, where, 'name must be 1 to 80 characters');
+    if (typeof c.note !== 'string' || !c.note.trim() || c.note.length > 300) fail(errors, where, 'note must be 1 to 300 characters');
+    checkLinks(errors, where, c.sources, 'sources', { required: true });
+    if (!DATE.test(c.checked ?? '')) fail(errors, where, 'checked must be a YYYY-MM-DD date');
+  });
+
   const addresses = new Map();
+  const verifiedAt = new Set();
   const looks = new Map();
   list.tokens.forEach((t, i) => {
     const where = `tokens[${i}]${t?.symbol ? ` (${t.symbol})` : ''}`;
@@ -108,10 +136,19 @@ export function validateList(list) {
     if (!KOINOS_ADDRESS.test(t.address ?? '')) fail(errors, where, 'address is not a Koinos address');
     else if (addresses.has(t.address)) fail(errors, where, `address is listed twice (also ${addresses.get(t.address)})`);
     else addresses.set(t.address, where);
-    if (!SYMBOL.test(t.symbol ?? '')) fail(errors, where, 'symbol must be 1 to 16 plain letters, digits, dots, dashes or underscores');
-    const key = look(t.symbol);
-    if (key && looks.has(key)) fail(errors, where, `symbol reads the same as ${looks.get(key)}: wallets could not warn about copies of either`);
-    else if (key) looks.set(key, where);
+    const tier = tierOf(t);
+    if (!TIERS.includes(tier)) fail(errors, where, `tier must be one of ${TIERS.join(', ')}`);
+    if (tier === 'verified') {
+      if (KOINOS_ADDRESS.test(t.address ?? '')) verifiedAt.add(t.address);
+      if (!SYMBOL.test(t.symbol ?? '')) fail(errors, where, 'symbol must be 1 to 16 plain letters, digits, dots, dashes or underscores');
+      const key = look(t.symbol);
+      if (key && looks.has(key)) fail(errors, where, `symbol reads the same as ${looks.get(key)}: wallets could not warn about copies of either`);
+      else if (key) looks.set(key, where);
+    } else if (typeof t.symbol !== 'string' || !CHAIN_SYMBOL.test(t.symbol)) {
+      fail(errors, where, 'symbol must be 1 to 32 characters with no hidden control characters');
+    }
+    if (t.codeSha256 !== undefined && !HEX64.test(t.codeSha256)) fail(errors, where, 'codeSha256 must be 64 lowercase hex characters');
+    if (tier === 'known-code' && !templates.has(t.codeSha256)) fail(errors, where, 'a known-code token must have the codeSha256 of one of the codeTemplates');
     if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 64) fail(errors, where, 'name must be 1 to 64 characters');
     if (!Number.isInteger(t.decimals) || t.decimals < 0 || t.decimals > 18) fail(errors, where, 'decimals must be a whole number from 0 to 18');
     if (t.website !== undefined && !isHttps(t.website)) fail(errors, where, 'website must be an https:// link');
@@ -127,8 +164,17 @@ export function validateList(list) {
         if (!CHAINS.includes(o?.chain) || o.chain === 'koinos') fail(errors, where, `otherChains[${j}].chain must be one of ${CHAINS.slice(1).join(', ')}`);
         else if (!ADDRESS_BY_CHAIN[o.chain].test(o.address ?? '')) fail(errors, where, `otherChains[${j}].address is not a ${o.chain} address`);
         if (!SYMBOL.test(o?.symbol ?? '')) fail(errors, where, `otherChains[${j}].symbol is not valid`);
+        if (o?.sources !== undefined) checkLinks(errors, where, o.sources, `otherChains[${j}].sources`);
       });
     }
+  });
+
+  // A token that is not verified but reads like a verified one is a copy of its name: it belongs
+  // in lookalikes, so no app shows it as if it were the real one.
+  list.tokens.forEach((t, i) => {
+    if (tierOf(t) === 'verified' || typeof t?.symbol !== 'string') return;
+    const real = looks.get(look(t.symbol));
+    if (look(t.symbol) && real) fail(errors, `tokens[${i}] (${t.symbol})`, `symbol reads the same as verified ${real}: list it under lookalikes instead`);
   });
 
   (list.lookalikes ?? []).forEach((l, i) => {
@@ -139,7 +185,7 @@ export function validateList(list) {
     else if (!ADDRESS_BY_CHAIN[l.chain].test(l.address ?? '')) fail(errors, where, `address is not a ${l.chain} address`);
     if (l.chain === 'koinos' && addresses.has(l.address)) fail(errors, where, 'address is also listed as a verified token');
     if (typeof l.symbol !== 'string' || !l.symbol || l.symbol.length > 32) fail(errors, where, 'symbol must be 1 to 32 characters');
-    if (!addresses.has(l.looksLike)) fail(errors, where, 'looksLike must be the address of a token in this list');
+    if (!verifiedAt.has(l.looksLike)) fail(errors, where, 'looksLike must be the address of a verified token in this list');
     if (typeof l.reason !== 'string' || !l.reason.trim() || l.reason.length > 300) fail(errors, where, 'reason must be 1 to 300 characters');
     checkLinks(errors, where, l.sources, 'sources', { required: true });
     if (!DATE.test(l.checked ?? '')) fail(errors, where, 'checked must be a YYYY-MM-DD date');
@@ -149,72 +195,87 @@ export function validateList(list) {
 
 // What a list says about one token. `token` is { address } and, if known (for example read from the
 // chain), { symbol }. Returns { status, token?, lookalike?, real?, warnings[] } where status is:
-//   'verified'        the address is on the list: this is the real token of that name;
+//   'verified'        the address is a verified token: this is the real token of that name;
+//   'listed'          the address is on the list but not verified (token.tier says what is known);
 //   'known-lookalike' the address is on the look-alike list: the list says it is NOT the real one;
-//   'lookalike'       not on the list, and its symbol reads like a verified token's symbol;
+//   'lookalike'       not verified, and its symbol reads like a verified token's symbol;
 //   'unknown'         not on the list, and its symbol does not read like a verified one.
 // Unknown is not the same as bad: most tokens are simply not on any list.
 export function checkToken(list, token) {
   const address = String(token?.address ?? '').trim();
   const symbol = token?.symbol;
   const warnings = [];
-  const byAddress = (a) => list.tokens.find((t) => t.address === a);
-  const verified = byAddress(address);
-  if (verified) {
-    if (symbol !== undefined && symbol !== verified.symbol) {
-      warnings.push(`The chain says this token's symbol is "${symbol}", but the list says "${verified.symbol}".`);
+  const verifiedTokens = list.tokens.filter((t) => tierOf(t) === 'verified');
+  const entry = list.tokens.find((t) => t.address === address);
+  if (entry && tierOf(entry) === 'verified') {
+    if (symbol !== undefined && symbol !== entry.symbol) {
+      warnings.push(`The chain says this token's symbol is "${symbol}", but the list says "${entry.symbol}".`);
     }
-    return { status: 'verified', token: verified, warnings };
+    return { status: 'verified', token: entry, warnings };
   }
   const known = (list.lookalikes ?? []).find((l) => l.chain === 'koinos' && l.address === address);
-  if (known) return { status: 'known-lookalike', lookalike: known, real: byAddress(known.looksLike), warnings };
-  if (symbol !== undefined) {
-    if (hasHiddenLetters(symbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
-    const key = look(symbol);
-    const real = key ? list.tokens.find((t) => look(t.symbol) === key) : undefined;
-    if (real) return { status: 'lookalike', real, warnings };
+  if (known) return { status: 'known-lookalike', lookalike: known, real: verifiedTokens.find((t) => t.address === known.looksLike), warnings };
+  const shownSymbol = symbol ?? entry?.symbol;
+  if (shownSymbol !== undefined) {
+    if (hasHiddenLetters(shownSymbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
+    const key = look(shownSymbol);
+    const real = key ? verifiedTokens.find((t) => look(t.symbol) === key) : undefined;
+    if (real) return { status: 'lookalike', real, token: entry, warnings };
   }
+  if (entry) return { status: 'listed', token: entry, warnings };
   return { status: 'unknown', warnings };
 }
 
 // Searches a list by what someone typed: an address, a symbol or part of a name.
-// Returns { verified: [...tokens], lookalikes: [...entries], disguised, verdict } where
+// Returns { verified: [...], listed: [...], lookalikes: [...], disguised, verdict } where
+//   verified:  verified tokens that match;
+//   listed:    tokens on the list that are not verified (known-code or unreviewed) that match;
 //   disguised: the text reads like a verified symbol but is not exactly it (for example "KОIN" with
 //              a Cyrillic О), the trick copies use;
 //   verdict:   'good'   (what was typed is a verified token),
 //              'danger' (it is a known look-alike's address, or a disguised symbol),
-//              'unsure' (only copies use that name, or nothing was found).
+//              'unsure' (only unverified tokens or copies use that name, or nothing was found).
 // A search for a copied name ("USDT") also returns the real token it copies ("vUSDT").
 export function search(list, text) {
   const raw = String(text ?? '').trim();
-  const none = { verified: [], lookalikes: [], disguised: false, verdict: 'unsure' };
+  const none = { verified: [], listed: [], lookalikes: [], disguised: false, verdict: 'unsure' };
   if (!raw) return none;
   const lookalikeList = list.lookalikes ?? [];
-  const realOf = (l) => list.tokens.find((t) => t.address === l.looksLike);
+  const verifiedTokens = list.tokens.filter((t) => tierOf(t) === 'verified');
+  const otherTokens = list.tokens.filter((t) => tierOf(t) !== 'verified');
+  const realOf = (l) => verifiedTokens.find((t) => t.address === l.looksLike);
   const withReal = (verified, lookalikes) => {
     for (const real of lookalikes.map(realOf)) if (real && !verified.includes(real)) verified.push(real);
     return verified;
   };
 
-  const exact = list.tokens.filter((t) => t.address === raw);
-  if (exact.length) return { verified: exact, lookalikes: [], disguised: false, verdict: 'good' };
+  const exact = verifiedTokens.filter((t) => t.address === raw);
+  if (exact.length) return { ...none, verified: exact, verdict: 'good' };
+  const exactOther = otherTokens.filter((t) => t.address === raw);
+  if (exactOther.length) return { ...none, listed: exactOther };
   const copyAt = lookalikeList.filter((l) => l.address.toLowerCase() === raw.toLowerCase());
-  if (copyAt.length) return { verified: withReal([], copyAt), lookalikes: copyAt, disguised: false, verdict: 'danger' };
+  if (copyAt.length) return { ...none, verified: withReal([], copyAt), lookalikes: copyAt, verdict: 'danger' };
 
   const key = look(raw);
   if (!key) return none;
   const lower = raw.toLowerCase();
-  const bySymbol = list.tokens.filter((t) => look(t.symbol) === key);
-  const byName = !bySymbol.length && lower.length >= 3 ? list.tokens.filter((t) => t.name.toLowerCase().includes(lower)) : [];
-  const verified = [...bySymbol, ...byName];
+  const matches = (tokens) => {
+    const bySymbol = tokens.filter((t) => look(t.symbol) === key);
+    const byName = !bySymbol.length && lower.length >= 3 ? tokens.filter((t) => String(t.name).toLowerCase().includes(lower)) : [];
+    return { bySymbol, byName };
+  };
+  const v = matches(verifiedTokens);
+  const o = matches(otherTokens);
+  const verified = [...v.bySymbol, ...v.byName];
+  const listed = [...o.bySymbol, ...o.byName];
   const copies = lookalikeList.filter((l) => look(l.symbol) === key);
-  const related = lookalikeList.filter((l) => !copies.includes(l) && bySymbol.some((t) => t.address === l.looksLike));
+  const related = lookalikeList.filter((l) => !copies.includes(l) && v.bySymbol.some((t) => t.address === l.looksLike));
   const lookalikes = [...copies, ...related];
-  const disguised = bySymbol.length > 0 && !bySymbol.some((t) => t.symbol.toLowerCase() === lower);
+  const disguised = v.bySymbol.length > 0 && !v.bySymbol.some((t) => t.symbol.toLowerCase() === lower);
   let verdict = 'unsure';
   if (disguised) verdict = 'danger';
-  else if (bySymbol.length || (byName.length && !copies.length)) verdict = 'good';
-  return { verified: withReal(verified, copies), lookalikes, disguised, verdict };
+  else if (v.bySymbol.length || (v.byName.length && !copies.length)) verdict = 'good';
+  return { verified: withReal(verified, copies), listed, lookalikes, disguised, verdict };
 }
 
 // ---------- Reading a token's symbol, name and decimals from the chain (read only) ----------

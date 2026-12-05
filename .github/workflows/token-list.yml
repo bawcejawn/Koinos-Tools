@@ -46,6 +46,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      # How big a whole-chain scan would be (a few sample reads only).
+      - run: node tools/token-list/src/scan-probe.js --samples 6
+        continue-on-error: true
       - run: npm run token-list:discover -- --out found-tokens.json
       - uses: actions/upload-artifact@v4
         with:
