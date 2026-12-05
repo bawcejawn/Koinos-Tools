@@ -39,3 +39,9 @@ for (const n of names) {
   console.log('BC', n, o.name, o.code.length, sha, methods);
 }
 console.log('HEAD', head.height);
+const cp = await rpc('chain.read_contract', { contract_id: '159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv', entry_point: 1607969807, args: '' });
+console.log('POBPARAMS', JSON.stringify(cp));
+const r2 = await readChainAbi(readOnlyRpc(url), '1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9');
+console.log('FUNDMETA', JSON.stringify(r2).slice(0, 300));
+const ns = await rpc('chain.invoke_system_call', { name: 'get_contract_address', args: Buffer.from([0x0a, 11, ...Buffer.from('koinos-fund')]).toString('base64url') + '=' });
+console.log('NSFUND', JSON.stringify(ns));
