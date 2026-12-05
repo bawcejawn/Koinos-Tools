@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { Provider, Signer, Transaction, utils } from 'koilib';
 import {
   AirdropError, LIMITS, MANA_EXTRA_RC, batchRcLimit, batchSizeFor, buildTransferOperations, compareDelivered, deliveredFromEvents,
-  describeSendError, manaNeeded, resolveUnknown, sendAirdrop, verifyBatchTransaction,
+  SEARCH_BLOCKS, describeSendError, findInBlocks, manaNeeded, resolveUnknown, sendAirdrop, verifyBatchTransaction,
 } from '../src/send.js';
 import { toBatches } from '../src/plan.js';
 import { decodeNonce, encodeNonce } from '../../fast-tx-research/src/back-to-back.js';
@@ -398,4 +398,29 @@ test('batches that keep their number go first, lowest number first', async () =>
   assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
   assert.deepEqual(node.sent.map(nonceOf), [1n, 2n, 3n]);
   assert.equal(progress[0].nonce, '1');
+});
+
+test('a "Done" batch whose block is not final yet, then shows as failed (a fork): back to waiting, not Done', async () => {
+  const node = new FakeNode({ libLag: 5 });
+  const progress = toBatches(rows, 2).map(() => null);
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => p.final), [false, false, false]);
+  node.revertInBlockAt = 1; // the new chain has batch 2 failing
+  const r = await resolveUnknown({ provider: node, sender: SENDER, progress });
+  assert.equal(r.waiting, true);
+  assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'sent', 'confirmed']);
+  assert.equal(progress[1].final, undefined);
+  assert.match(progress[1].error, /failed in its block/);
+});
+
+test('the block search stops after a fixed number of blocks', async () => {
+  const heights = [];
+  const provider = { call: async (method, params) => {
+    assert.equal(method, 'block_store.get_blocks_by_height');
+    heights.push(Number(params.ancestor_start_height) + params.num_blocks - 1);
+    return { block_items: [] };
+  } };
+  const found = await findInBlocks(provider, ['0xa'], 10, { id: '0xhead', height: String(10 + SEARCH_BLOCKS * 5) });
+  assert.equal(found, null);
+  assert.equal(Math.max(...heights), 10 + SEARCH_BLOCKS);
 });

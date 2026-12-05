@@ -512,27 +512,35 @@ $('start').addEventListener('click', async () => {
     say('This browser does not let the page save its progress (a private window, or storage is blocked). Open the page in a normal window: without saving, a reload could send the airdrop twice.', 'bad');
     return;
   }
-  // One run per airdrop at a time, across all tabs of this browser.
-  if (navigator.locks?.request) {
-    await navigator.locks.request(`koinos-tools-airdrop:${state.plan.id}`, { ifAvailable: true }, async (lock) => {
-      if (!lock) say('This airdrop is already being sent in another tab. Use that tab.', 'bad');
-      else await runAirdrop();
-    });
-  } else {
-    await runAirdrop();
-  }
+  await withAirdropLock(runAirdrop);
 });
+
+// One run (or check) per airdrop at a time, across all tabs of this browser. Without locks (a very
+// old browser), nothing is sent: two tabs could otherwise send the same batch.
+async function withAirdropLock(fn) {
+  if (!navigator.locks?.request) {
+    say('This browser is too old for the airdrop (it cannot stop two tabs sending the same airdrop). Use a recent Chrome, Brave or Edge.', 'bad');
+    return;
+  }
+  await navigator.locks.request(`koinos-tools-airdrop:${state.plan.id}`, { ifAvailable: true }, async (lock) => {
+    if (!lock) say('This airdrop is busy in another tab. Use that tab, or close it and try again.', 'bad');
+    else await fn();
+  });
+}
+
+// What another tab (or an earlier visit) saved wins over what this tab remembers.
+function reloadSaved(p) {
+  const stored = loadSaved(p.id);
+  if (!stored) return;
+  p.batchSize = stored.batchSize;
+  p.batches = toBatches(p.rows, p.batchSize);
+  p.saved = { rcPerTransfer: stored.rcPerTransfer, progress: stored.progress };
+}
 
 async function runAirdrop() {
   const p = state.plan;
   if (!p || state.busy) return;
-  // What another tab (or an earlier visit) saved wins over what this tab remembers.
-  const stored = loadSaved(p.id);
-  if (stored) {
-    p.batchSize = stored.batchSize;
-    p.batches = toBatches(p.rows, p.batchSize);
-    p.saved = { rcPerTransfer: stored.rcPerTransfer, progress: stored.progress };
-  }
+  reloadSaved(p);
   setBusy(true);
   const controller = new AbortController();
   state.stop = controller;
@@ -629,9 +637,15 @@ async function runAirdrop() {
   }
 }
 
-$('recheck').addEventListener('click', async () => {
+$('recheck').addEventListener('click', () => {
+  if (state.plan && !state.busy) withAirdropLock(recheck);
+});
+
+async function recheck() {
   const p = state.plan;
-  if (!p?.saved.progress) return;
+  if (!p) return;
+  reloadSaved(p);
+  if (!p.saved.progress) return;
   setBusy(true);
   say('Asking the chain which transactions went through…');
   try {
@@ -646,7 +660,7 @@ $('recheck').addEventListener('click', async () => {
   } finally {
     setBusy(false);
   }
-});
+}
 
 $('report').addEventListener('click', () => {
   const p = state.plan;

@@ -211,10 +211,14 @@ export function batchSizeFor(rcPerTransfer, { compute }) {
  * made after it starts waiting, so it misses a transaction already in a block, which is common when
  * several were sent back to back. Read only.
  */
+// A batch's transaction is in a block soon after it is sent, or never (the mempool drops it after
+// about 2 minutes). So only this many blocks after it was sent are searched (about 100 minutes).
+export const SEARCH_BLOCKS = 2000;
+
 export async function findInBlocks(provider, txIds, fromHeight, head) {
   const ids = new Set(Array.isArray(txIds) ? txIds : [txIds]);
   const h = head ?? (await provider.call('chain.get_head_info', {}))?.head_topology;
-  const top = Number(h?.height ?? 0);
+  const top = Math.min(Number(h?.height ?? 0), (Number(fromHeight) || 1) + SEARCH_BLOCKS);
   for (let start = Math.max(1, Number(fromHeight) || 1); start <= top; start += 100) {
     const r = await provider.call('block_store.get_blocks_by_height', {
       head_block_id: h.id, ancestor_start_height: String(start), num_blocks: Math.min(100, top - start + 1), return_block: true, return_receipt: true,
@@ -282,7 +286,7 @@ export async function resolveUnknown({ provider, sender, progress }) {
     } else if (found.reverted === true) {
       if (found.blockNumber <= head.irreversible) progress[i] = { ...p, status: 'failed', blockNumber: found.blockNumber, error: FAILED_WORDS };
       else {
-        progress[i] = { ...p, blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` };
+        progress[i] = { ...p, status: 'sent', final: undefined, blockNumber: found.blockNumber, error: `${FAILED_WORDS}. It can be sent again once that block is final (about 3 minutes)` };
         waiting = true;
       }
     } else if (found.reverted === null) {
