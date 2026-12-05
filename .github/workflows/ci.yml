@@ -342,6 +342,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:wallet-scanner
 
+  wallet-history:
+    # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,
+    # the kit's grant), told in words, then its web page in a real browser pointed at the local
+    # chain (filter, CSV download). Linux only. Read only.
+    name: Wallet history end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:wallet-history
+
   mana-calculator:
     # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
     # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
