@@ -327,9 +327,9 @@
       "name": "Raffle and giveaway with provably fair winners",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
-      "page": null
+      "page": "raffle"
     },
     {
       "id": "airdrop-claims",

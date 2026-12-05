@@ -116,3 +116,28 @@ Written fresh around them; no file is copied whole.
   The creator can add liquidity to a pool after finishing, by hand.
 - Testing the end: sales last at least a day, so the end-to-end test also builds a TEST ONLY copy where an
   hour is one second.
+
+## Item 42: Raffle and giveaway with provably fair winners
+
+**What exists.** [WinFairly](https://github.com/bawcejawn/WinFairly) (Carl's repo, read access only, no license
+file) is a hosted giveaway app whose public draw spec (`docs/DRAW_SPEC.md`, "WinFairly v1") picks winners from
+an entry-list SHA-256 and five future Koinos block ids, with a SHA-256 number stream and rejection sampling. It
+also stamps each giveaway on chain from a server wallet. No free, self-run Koinos raffle page was found.
+
+**What we built and why.**
+- **The same draw as WinFairly v1**, written again from the spec (no code copied, since the repo has no license)
+  and checked against its published test vectors. A draw made here gives the same winner and alternates as
+  WinFairly for the same list and blocks, so the two can check each other.
+- **No contract and no wallet.** The fairness comes from publishing the list's fingerprint before the deciding
+  blocks exist, not from holding money, so nothing needs signing and there is nothing to steal. The page is
+  read only. The host posts the fingerprint, the start block and the list file in public; anyone checking
+  compares the post's time with the start block's time, which the result shows.
+- **More than one winner** (up to 100), announced at lock: the picks go on along the same number stream, so
+  the first pick is always the WinFairly v1 winner, and one winner is exactly WinFairly v1.
+- **Deciding blocks:** T = H + 200 (about 10 minutes after lock), blocks T to T+4. Koinos makes a block at
+  every height, so these are the spec's "first five blocks at T or higher". The draw waits until T+4 is
+  irreversible, so a short reorg can't change the result.
+- **What it does not do:** it can't stop a host who never publishes the fingerprint, or who locks several lists
+  in secret and publishes only one. Entrants should only trust a draw whose fingerprint was posted in public
+  before the start block. A host could also keep entrants out of the list; publishing the list lets people
+  check they are in it.

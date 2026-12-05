@@ -57,6 +57,7 @@ export const TOOL_SOURCES = [
   'tools/airdrop-claims/src',
   'tools/dao-voting/src',
   'tools/fair-sale/src',
+  'tools/raffle/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it

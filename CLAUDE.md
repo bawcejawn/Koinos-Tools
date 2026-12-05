@@ -145,6 +145,8 @@ npm run build:dao-contract # build the DAO voting contract (used by test:dao-vot
 npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
 npm run build:fair-sale-contract # build the fair sale contract (used by test:fair-sale and the fair sale page)
 npm run test:fair-sale # fair sale end to end: fund, buy, sell back, finish on a local chain, plus its page (needs Docker)
+npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
+npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
