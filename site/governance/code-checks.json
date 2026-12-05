@@ -1,0 +1,63 @@
+{
+  "$comment": "Proposal code checked against public source (koinos-governance-code-checks/1). Each entry: code saved for a governance proposal (by fingerprint) that the public source did NOT rebuild to. rebuilt = what that source builds to instead (koinos-contracts-as, yarn build:release in node:20.18.1, the same build as site/source-verification records); extraMessages = error texts found in the saved code but not in the rebuilt code. Code that does rebuild gets a record in site/source-verification/records instead.",
+  "standard": "koinos-governance-code-checks/1",
+  "checked": "2026-12-05",
+  "source": {
+    "repo": "https://github.com/koinos/koinos-contracts-as",
+    "commit": "4fc33bbe0520a77a89619da1e9e6efe98e7c423c"
+  },
+  "checks": {
+    "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45": {
+      "codeName": "koin2",
+      "result": "not-in-public-source",
+      "workdir": "contracts/koin",
+      "rebuilt": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
+      "extraMessages": [],
+      "note": "Same messages as the public source, but 59 bytes larger: the code differs in ways the public source does not explain."
+    },
+    "8167665f0be002d7a5f546d31b6b781e2f1875316e6d39e18326f591e6ec8100": {
+      "codeName": "pob3",
+      "result": "not-in-public-source",
+      "workdir": "contracts/pob",
+      "rebuilt": "dc9521d6bf4efb53c94eb9fd2037aafc5ba1c959388aed2b971c6db6c1a855da",
+      "extraMessages": [
+        "burn_address cannot be empty",
+        "vhp_address cannot be empty",
+        "signature does not match public key"
+      ]
+    },
+    "191ab72fb343e6f427c710506311bbda880932524bef893b88a370c3e094f0ec": {
+      "codeName": "governance2",
+      "result": "not-in-public-source",
+      "workdir": "contracts/governance",
+      "rebuilt": "1d64fc3fda66b9b38913ce989731c1923f3505cd524e5a5375ea8044e4f08343",
+      "extraMessages": [
+        "proposal record exceeds the system call buffer"
+      ]
+    },
+    "63e55ade5359ac55d8603e8efe592980bd224e72ad5fcfeb8c900eede457e69a": {
+      "codeName": "claim2",
+      "result": "not-in-public-source",
+      "workdir": "contracts/claim",
+      "rebuilt": "c27f31f0786acc8ad791468c32be05655e5a3b22092b7a58a9ad015e2e517784",
+      "extraMessages": [
+        "claim must be called directly by a transaction operation"
+      ]
+    },
+    "a5ce3ab26cf3685485980cc4d2fdec5ffcd207988d44b1609336468cebabd07d": {
+      "codeName": "fund3",
+      "result": "not-in-public-source",
+      "workdir": "contracts/fund",
+      "rebuilt": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
+      "extraMessages": [
+        "nested project submission is not allowed",
+        "not authorized by the creator",
+        "project date length must be 13",
+        "project duration must be at least one month",
+        "starting date must be greater than last year",
+        "title and description are too long",
+        "vote weight exceeds limit"
+      ]
+    }
+  }
+}

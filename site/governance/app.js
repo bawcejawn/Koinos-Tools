@@ -4,7 +4,8 @@
 // Nothing is signed or sent; no wallet is used.
 
 import { validateNodeList } from '../lib/tools/health-board/src/health.js';
-import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
+import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
+import { validateCodeChecks, verifiedFromIndex } from '../lib/tools/governance/src/code-checks.js';
 import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
 
@@ -38,7 +39,7 @@ async function loadJson(path) {
 
 const sourceLink = (s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label });
 
-function proposalCard(p, e, { names, known, codeHashes, votes, launched, currentMethods, twins, notes }) {
+function proposalCard(p, e, { names, known, codeHashes, votes, launched, currentMethods, twins, notes, sources }) {
   const card = el('article', { class: 'card proposal' });
   const note = p.id ? noteFor(notes, p.id) : null;
   card.append(
@@ -53,12 +54,15 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
 
   // In plain words: a reviewed note when there is one, else what the chain data says.
   if (note) {
-    const sources = el('p', { class: 'hint' }, `Written by Koinos Tools on ${note.written}. Sources: `);
-    note.sources.forEach((s, i) => sources.append(i ? ', ' : '', sourceLink(s)));
-    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), note.text), el('p', { class: 'hint', text: e.summary }), sources);
+    const noteSources = el('p', { class: 'hint' }, `Written by Koinos Tools on ${note.written}. Sources: `);
+    note.sources.forEach((s, i) => noteSources.append(i ? ', ' : '', sourceLink(s)));
+    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), note.text), el('p', { class: 'hint', text: e.summary }), noteSources);
   } else {
     card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), e.summary));
   }
+  const sum = sourceSummary(p, { launched, sources });
+  const src = sourceSentence(sum);
+  if (src) card.append(el('p', { class: 'notice' }, el('strong', { text: sum.notFound ? 'Warning, public source: ' : 'Public source: ' }), src));
   if (twins[p.id]?.length) {
     card.append(el('p', { class: 'notice', text: `Same changes as proposal ${twins[p.id].map(shortId).join(', ')}: if either one passes, the change happens.` }));
   }
@@ -93,7 +97,7 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
   card.append(el('p', {}, el('strong', { text: 'Dates' })), dates);
 
   // What it would do, step by step (left out when the one-line summary already says it all).
-  const described = p.operations.map((op, i) => describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[i] ?? null }));
+  const described = p.operations.map((op, i) => describeOperation(op, { names, known, launched, currentMethods, sources, codeHash: codeHashes[i] ?? null }));
   if (described.length > 1 || described[0].details.length) {
     const ops = el('ol');
     for (const d of described) {
@@ -166,6 +170,13 @@ async function check() {
       notes = {};
     }
     const currentMethods = await loadCurrentMethods();
+    let sources = null;
+    try {
+      const [checks, index] = await Promise.all([loadJson('code-checks.json'), loadJson('../source-verification/records/index.json')]);
+      if (!validateCodeChecks(checks).length) sources = { checks, verified: verifiedFromIndex(index) };
+    } catch {
+      sources = null;
+    }
 
     const r = await readFromAny(list.nodes.map((n) => n.url), { contract: GOVERNANCE_ADDRESS, chainId: list.chainId, voteBlocks: VOTE_BLOCKS });
     const skipped = r.errors.length ? ` (${r.errors.map((x) => new URL(x.url).hostname).join(', ')} did not answer)` : '';
@@ -189,7 +200,7 @@ async function check() {
     for (const [i, p] of proposals.entries()) {
       const codeHashes = {};
       for (const [j, op] of p.operations.entries()) if (op.type === 'upload_contract') codeHashes[j] = await fingerprint(op.bytecode);
-      box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes, launched: r.launched ?? {}, currentMethods, twins, notes }));
+      box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes, launched: r.launched ?? {}, currentMethods, twins, notes, sources }));
     }
   } catch (err) {
     $('status').textContent = err.message;
