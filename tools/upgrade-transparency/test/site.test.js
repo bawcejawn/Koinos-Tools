@@ -59,3 +59,15 @@ test('the hub lists this tool as live, pointing at this page', () => {
   assert.equal(entry.status, 'live');
   assert.equal(entry.page, 'upgrade-transparency');
 });
+
+test('the page explains each "who can change it" label once, and groups contracts', () => {
+  for (const label of ['Governance vote', 'Own rules', 'Owner key']) {
+    assert.match(page, new RegExp(`<span class="badge[^"]*">${label}</span>`), `legend: ${label}`);
+    assert.match(app, new RegExp(`text: '${label}'`), `badge: ${label}`);
+  }
+  assert.match(app, /key: 'app'[\s\S]*key: 'system'[\s\S]*key: 'token'.*folded: true/);
+  // Every watched contract falls into a shown group.
+  for (const c of watchlist.contracts) assert.ok(['app', 'system', 'token'].includes(c.group), c.name);
+  // Addresses are shortened on cards, with the full one in the Copy button and tooltip.
+  assert.match(app, /title: c\.address, text: shortAddr\(c\.address\)/);
+});
