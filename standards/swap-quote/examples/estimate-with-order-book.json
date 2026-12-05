@@ -1,0 +1,46 @@
+{
+  "standard": "koinos-swap-quote",
+  "version": 1,
+  "network": "demo",
+  "tokenIn": {
+    "address": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+    "decimals": 8,
+    "symbol": "KOIN"
+  },
+  "tokenOut": {
+    "address": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+    "decimals": 8,
+    "symbol": "USDT"
+  },
+  "amountIn": "2000000000000",
+  "amountOut": "29800000000",
+  "minAmountOut": "29651000000",
+  "slippageBps": 50,
+  "priceImpactBps": 0,
+  "exact": false,
+  "routes": [
+    {
+      "amountIn": "2000000000000",
+      "amountOut": "29800000000",
+      "minAmountOut": "29651000000",
+      "legs": [
+        {
+          "venue": "demo-book",
+          "kind": "orderbook",
+          "contract": "1MKRzuZnwGw72ig7RSH8uToVonwENfnGmd",
+          "tokenIn": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+          "tokenOut": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+          "amountIn": "2000000000000",
+          "amountOut": "29800000000",
+          "exact": false,
+          "market": "1"
+        }
+      ]
+    }
+  ],
+  "basis": {
+    "blockHeight": null,
+    "readAt": "2026-12-05T12:00:00.000Z"
+  },
+  "expiresAt": "2026-12-05T12:00:30.000Z"
+}

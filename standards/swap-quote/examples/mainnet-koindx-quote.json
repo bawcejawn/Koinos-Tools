@@ -1,0 +1,78 @@
+{
+  "standard": "koinos-swap-quote",
+  "version": 1,
+  "network": "mainnet",
+  "tokenIn": {
+    "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+    "decimals": 8,
+    "symbol": "KOIN"
+  },
+  "tokenOut": {
+    "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+    "decimals": 8,
+    "symbol": "vUSDT"
+  },
+  "amountIn": "10000000000",
+  "amountOut": "148858270",
+  "minAmountOut": "148113977",
+  "slippageBps": 50,
+  "priceImpactBps": 386,
+  "exact": true,
+  "routes": [
+    {
+      "amountIn": "9500000000",
+      "amountOut": "141395052",
+      "minAmountOut": "140688076",
+      "legs": [
+        {
+          "venue": "koindx",
+          "kind": "cpmm",
+          "contract": "1E8AjPZxKLJGFouXtNNkPcYxAgsTh4AUTN",
+          "tokenIn": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+          "tokenOut": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+          "amountIn": "9500000000",
+          "amountOut": "141395052",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        }
+      ]
+    },
+    {
+      "amountIn": "500000000",
+      "amountOut": "7463218",
+      "minAmountOut": "7425901",
+      "legs": [
+        {
+          "venue": "koindx",
+          "kind": "cpmm",
+          "contract": "19ygpmxRiM9zU7yiVc9wnbtHEK4Aa6s2gL",
+          "tokenIn": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+          "tokenOut": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+          "amountIn": "500000000",
+          "amountOut": "7690059",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        },
+        {
+          "venue": "koindx",
+          "kind": "cpmm",
+          "contract": "1PdbUNgKRZBzqGVco92RAKDJWXbWqjwA2Z",
+          "tokenIn": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+          "tokenOut": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+          "amountIn": "7690059",
+          "amountOut": "7463218",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        }
+      ]
+    }
+  ],
+  "basis": {
+    "blockHeight": "41648619",
+    "readAt": "2026-12-05T06:10:00.000Z"
+  },
+  "expiresAt": "2026-12-05T06:10:30.000Z"
+}
