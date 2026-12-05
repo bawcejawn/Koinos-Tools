@@ -90,6 +90,14 @@ export function bytesToBase64url(bytes) {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Call arguments as base64url WITH "=" padding, the way koilib sends them. The Koinos JSON-RPC
+// service refuses unpadded base64 whose length is not a multiple of 4 ("Unable to translate
+// request"): that hid every system name except "koin" and "governance" (6 and 12 bytes).
+export function argsBase64(bytes) {
+  const s = bytesToBase64url(bytes);
+  return s + '='.repeat((4 - (s.length % 4)) % 4);
+}
+
 export async function sha256Hex(bytes) {
   return toHex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)));
 }
@@ -234,7 +242,7 @@ export async function readChainId(url, options) {
 // What code an address runs now and who may replace it. Read only.
 export async function readContractState(url, address, options = {}) {
   const args = encodeField1(await addressBytes(address));
-  const result = await rpc(url, 'chain.invoke_system_call', { id: GET_CONTRACT_METADATA, args: bytesToBase64url(args) }, options);
+  const result = await rpc(url, 'chain.invoke_system_call', { id: GET_CONTRACT_METADATA, args: argsBase64(args) }, options);
   if (!result.value) return { exists: false };
   return decodeContractMetadata(base64ToBytes(result.value));
 }
@@ -243,7 +251,7 @@ export async function readContractState(url, address, options = {}) {
 export async function readSystemAddress(url, name, options = {}) {
   if (!SYSTEM_NAME.test(String(name))) throw new Error('not a system contract name');
   const args = encodeField1(new TextEncoder().encode(name));
-  const result = await rpc(url, 'chain.invoke_system_call', { name: GET_CONTRACT_ADDRESS, args: bytesToBase64url(args) }, options);
+  const result = await rpc(url, 'chain.invoke_system_call', { name: GET_CONTRACT_ADDRESS, args: argsBase64(args) }, options);
   if (!result.value) return null;
   const record = decodeFields(base64ToBytes(result.value))[1]?.[0];
   const address = record && decodeFields(record)[1]?.[0];

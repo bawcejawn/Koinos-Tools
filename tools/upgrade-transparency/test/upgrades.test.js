@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  FLAGS, NOTICE_STANDARD, WATCHLIST_STANDARD, MAINNET_CHAIN_ID, addressBytes, base58Decode, base58Encode, base64ToBytes,
+  FLAGS, NOTICE_STANDARD, SYSTEM_NAMES, argsBase64, WATCHLIST_STANDARD, MAINNET_CHAIN_ID, addressBytes, base58Decode, base58Encode, base64ToBytes,
   compareStates, decodeContractMetadata, fingerprintFromHash, flagWords, mapLimit, noticeHours, noticeStatus, readChainId,
   readContractState, readSystemAddress, readTxTime, readUploads, rpc, shortSha, upgradeRule, validateNotices, validateWatchlist,
 } from '../src/upgrades.js';
@@ -89,6 +89,17 @@ test('readContractState asks system call 112 with the address bytes and decodes 
   // The argument is field 1 = the 25 address bytes.
   assert.deepEqual([...base64ToBytes(node.calls[0].params.args)], [0x0a, 25, ...base58Decode(TOKEN)]);
   await assert.rejects(readContractState('https://n.example', 'nope', opts), /not a Koinos address/);
+});
+
+test('arguments are padded base64url, so every system name can be read (not only "koin" and "governance")', async () => {
+  assert.equal(argsBase64(Uint8Array.from([1])), 'AQ==');
+  assert.equal(argsBase64(Uint8Array.from([0xfb, 0xff])), '-_8=');
+  const node = fakeNode({ names: { vhp: VHP, pob: TOKEN } });
+  for (const name of SYSTEM_NAMES) {
+    const answer = await readSystemAddress('https://n.example', name, { fetchFn: node.fetchFn });
+    assert.equal(answer, { vhp: VHP, pob: TOKEN }[name] ?? null, name);
+  }
+  for (const c of node.calls) assert.equal(c.params.args.length % 4, 0, c.params.args);
 });
 
 test('readSystemAddress resolves names, null for unknown names, and refuses odd names', async () => {

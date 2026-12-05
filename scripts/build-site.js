@@ -36,6 +36,7 @@ export const TOOL_SOURCES = [
   'tools/twap-price/src',
   'tools/upgrade-transparency/src',
   'tools/health-board/src',
+  'tools/mana-calculator/src',
   'tools/token-holders/src',
   'tools/abi-registry/src',
   'tools/governance/src',

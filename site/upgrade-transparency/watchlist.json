@@ -34,7 +34,8 @@
           "upload": true
         },
         "checked": "2026-12-05"
-      }
+      },
+      "systemName": "vhp"
     },
     {
       "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
@@ -58,6 +59,55 @@
       "group": "system",
       "known": {
         "codeSha256": "18ca08156fb3e9bb951d4d362c4b4d0bb517b88fb14ab51f1e34c35c90ea403f",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      },
+      "systemName": "pob"
+    },
+    {
+      "address": "19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE",
+      "name": "Name service",
+      "group": "system",
+      "systemName": "name_service",
+      "known": {
+        "codeSha256": "cf7d97565d2ef58ee15e1e15b6d70ed65d11c5b5fd2dc51fadfc927bb891e896",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1HGN9h47CzoFwU2bQZwe6BYoX4TM6pXc4b",
+      "name": "Resources (Mana prices)",
+      "group": "system",
+      "systemName": "resources",
+      "known": {
+        "codeSha256": "d4ce891cbb0d61adc24697da162f047607099030f921615574f74e195297e869",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "18zw3ZokdfHtudzaWAUnU4tUvKzKiJeN76",
+      "name": "KOIN claim",
+      "group": "system",
+      "systemName": "claim",
+      "known": {
+        "codeSha256": "2578c67411fac982be0cda2d6170e0f4c04ed9369a3c09cc1b5c3e2d671471b7",
         "system": true,
         "flags": {
           "call": true,
