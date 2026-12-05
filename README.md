@@ -33,7 +33,7 @@ already has, and link to it or build on it rather than copy it.
 | 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools. [Page with demo](https://bawcejawn.github.io/Koinos-Tools/twap-price/), [standard](standards/twap-price/), [code](tools/twap-price/) | Trading | standard | live |
 | 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools, with a demo. [Page](https://bawcejawn.github.io/Koinos-Tools/swap-quote/), [standard](standards/swap-quote/), [code](tools/swap-quote/) | Trading | standard | live |
 | 8 | 5 | Upgrade transparency: a standard for announcing contract upgrades, plus a page showing what is coming, what changed and who can change it. [Page](https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/), [standard](standards/upgrade-transparency/), [code](tools/upgrade-transparency/) | Network | standard | live |
-| 9 | 16 | Block producer and node health board: a free browser page with alerts | Network | tool | planned |
+| 9 | 16 | Block producer and node health board: a free browser page with alerts, checked by GitHub every 30 minutes. [Page](https://bawcejawn.github.io/Koinos-Tools/health-board/), [code](tools/health-board/), [node list](site/health-board/nodes.json) | Network | tool | live |
 | 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | Developer | research | planned |
 | 11 | 20 | Contract ABI registry: an open list of contract ABIs (the names and inputs of each contract's functions), read from the chain where a contract publishes one | Developer | tool | planned |
 | 12 | 19 | Transaction explainer: read in plain words what a transaction will do before you sign it | Wallet | tool | planned |

@@ -3,6 +3,10 @@ name: Publish website
 on:
   push:
     branches: [main]
+  schedule:
+    # The node health board (site/health-board/): a fresh check is published with the site every
+    # 30 minutes. GitHub may run scheduled jobs late or skip one; the page shows the data's age.
+    - cron: '13,43 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,6 +18,8 @@ concurrency:
 
 jobs:
   test:
+    # Scheduled runs only refresh the health data: main's code was already tested when it was merged.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,8 +34,12 @@ jobs:
 
   build:
     needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,7 +50,34 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
-      - uses: actions/configure-pages@v6
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Is a health alert issue open?
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=health-alert&state=open&per_page=1" --jq '.[0].number // empty' || true)
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+      # READ ONLY: asks the public mainnet nodes for their newest blocks, adds to the history the
+      # site published last time, and decides what to do with the alert issue. If it fails, the
+      # site is still published (the page then checks from the browser only).
+      - name: Node health check (read only)
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+          ISSUE_OPEN: ${{ steps.issue.outputs.number != '' && '--issue-open' || '' }}
+        run: >-
+          npm run health-board -- --out site/health-board/data
+          --previous "$BASE/health-board/data/history.json"
+          --page-url "$BASE/health-board/"
+          --plan "$RUNNER_TEMP/health/issue-plan.json" $ISSUE_OPEN
+      - uses: actions/upload-artifact@v4
+        with:
+          name: health-issue-plan
+          path: ${{ runner.temp }}/health/issue-plan.json
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
@@ -58,3 +95,48 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  health-alert:
+    # Opens, updates or closes the health alert issue, as the check decided (tools/health-board/src/
+    # history.js planIssue). Runs no code from the repo: it reads the plan file and calls GitHub.
+    # The issue text is made only from the repo's own words and checked numbers and addresses.
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: health-issue-plan
+          path: ${{ runner.temp }}/health
+      - name: Update the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ runner.temp }}/health/issue-plan.json
+        run: |
+          if [ ! -f "$PLAN" ]; then echo "No plan: the health check did not finish."; exit 0; fi
+          action=$(jq -r '.action' "$PLAN")
+          jq -r '.body // ""' "$PLAN" > "$RUNNER_TEMP/body.md"
+          repo="$GITHUB_REPOSITORY"
+          open=$(gh api "repos/$repo/issues?labels=health-alert&state=open&per_page=1" --jq '.[0].number // empty')
+          echo "Plan: $action. Open alert issue: ${open:-none}."
+          case "$action" in
+            open)
+              if [ -n "$open" ]; then
+                gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+              else
+                gh api "repos/$repo/labels" -f name=health-alert -f color=d73a4a -f description='Opened by the node health check' > /dev/null 2>&1 || true
+                gh api "repos/$repo/issues" -f "title=$(jq -r '.title' "$PLAN")" -F "body=@$RUNNER_TEMP/body.md" -f 'labels[]=health-alert' > /dev/null
+              fi ;;
+            comment)
+              if [ -n "$open" ]; then gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null; fi ;;
+            close)
+              if [ -n "$open" ]; then
+                gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+                gh api -X PATCH "repos/$repo/issues/$open" -f state=closed -f state_reason=completed > /dev/null
+              fi ;;
+            *) ;;
+          esac

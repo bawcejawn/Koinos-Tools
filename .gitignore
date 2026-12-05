@@ -15,3 +15,4 @@ site/lib/
 tools/*/e2e-cache/
 tools/token-list/scan-data/
 tools/twap-price/contract/build/
+site/health-board/data/

@@ -1,0 +1,303 @@
+// Node and block producer health board. Your browser asks each node for its newest block (read
+// only), and the page also shows what the scheduled GitHub check found (data/latest.json and
+// data/history.json, published with the site). Everything from a node or a file is shown as text
+// (textContent), never as HTML. Nothing is signed or sent; no wallet is used.
+
+import { LIMITS, STATUS_TEXT, assess, checkNode, isAddress, normalizeNodeUrl, pickReadNode, producerStats, rateNodes, readRecentBlocks, validateNodeList } from '../lib/tools/health-board/src/health.js';
+import { LATEST_FORMAT, parseHistory, uptime } from '../lib/tools/health-board/src/history.js';
+
+const $ = (id) => document.getElementById(id);
+const STORE_NODES = 'health-board:my-nodes';
+const STORE_PRODUCERS = 'health-board:my-producers';
+const WATCH_EVERY_MS = 60_000;
+const OLD_GITHUB_MS = 2 * 3600_000;
+const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
+
+let list = null;
+let history = null;
+let watchTimer = null;
+let lastAlertKeys = null;
+let checking = false;
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+export function ago(ms) {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '–';
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 90) return `${s} s ago`;
+  if (s < 90 * 60) return `${Math.round(s / 60)} min ago`;
+  if (s < 48 * 3600) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+}
+
+const percent = (share) => (share === null ? '–' : `${(share * 100).toFixed(share >= 0.995 || share < 0.1 ? 0 : 1)}%`);
+const statusClass = (status) => (status === 'ok' ? 'ok' : status === 'slow' || status === 'behind' ? 'warn' : 'bad');
+
+function loadSaved(key, check) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(value) ? value.filter(check).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+const saveList = (key, items) => localStorage.setItem(key, JSON.stringify(items));
+const goodUrl = (u) => {
+  try {
+    return typeof u === 'string' && normalizeNodeUrl(u) === u;
+  } catch {
+    return false;
+  }
+};
+const myNodes = () => loadSaved(STORE_NODES, goodUrl);
+const myProducers = () => loadSaved(STORE_PRODUCERS, isAddress);
+
+function copyButton(text) {
+  const b = el('button', { type: 'button', class: 'copy', text: 'Copy' });
+  b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      b.textContent = 'Copied ✓';
+    } catch {
+      b.textContent = 'Select and press Ctrl+C';
+    }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2500);
+  });
+  return b;
+}
+
+function setStatus(text, cls = '') {
+  const s = $('status');
+  s.className = `result ${cls}`.trim();
+  s.textContent = text;
+}
+
+// --- The GitHub check (published with the site) -------------------------------------------------
+
+async function loadGithub() {
+  const box = $('github');
+  box.replaceChildren();
+  let latest = null;
+  try {
+    const [l, h] = await Promise.all([fetch('data/latest.json', { cache: 'no-cache' }), fetch('data/history.json', { cache: 'no-cache' })]);
+    if (l.ok) latest = await l.json();
+    history = h.ok ? parseHistory(await h.json(), { nodeUrls: list.nodes.map((n) => n.url) }) : null;
+  } catch {
+    latest = null;
+  }
+  if (!latest || latest.format !== LATEST_FORMAT || !Number.isSafeInteger(latest.checkedAt)) {
+    box.append(el('p', { class: 'hint', text: 'No GitHub check has been published yet. Press "Check now" to check from your browser.' }));
+    return;
+  }
+  const age = Date.now() - latest.checkedAt;
+  box.append(el('p', {}, 'GitHub last checked ', el('strong', { text: ago(age) }), ` (${new Date(latest.checkedAt).toLocaleString()}).`,
+    history ? ` ${history.entries.length} checks kept, back to ${history.entries.length ? new Date(history.entries[0].t).toLocaleDateString() : '–'}.` : ''));
+  if (age > OLD_GITHUB_MS) {
+    box.append(el('p', { class: 'notice', text: 'This check is old: GitHub sometimes runs scheduled checks late or skips them. Press "Check now" for a fresh answer.' }));
+  }
+  const alerts = Array.isArray(latest.alerts) ? latest.alerts.filter((a) => a && typeof a.text === 'string').slice(0, 20) : [];
+  if (alerts.length) {
+    box.append(el('p', { text: 'Problems GitHub found then:' }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+  } else {
+    box.append(el('p', { class: 'ok', text: 'GitHub found no problems then.' }));
+  }
+}
+
+// --- Checking from this browser --------------------------------------------------------------------
+
+function allNodes() {
+  return [
+    ...list.nodes.map((n) => ({ ...n, mine: false })),
+    ...myNodes().filter((u) => !list.nodes.some((n) => n.url === u)).map((url) => ({ name: url.replace(/^https?:\/\//, ''), url, operator: 'Added by you', mine: true })),
+  ];
+}
+
+function renderNodes(rated) {
+  const body = $('nodes');
+  body.replaceChildren();
+  for (const n of rated) {
+    const up = history && !n.mine ? uptime(history, n.url) : null;
+    const status = el('td', {}, el('span', { class: statusClass(n.status), text: STATUS_TEXT[n.status] }));
+    if (!n.ok) status.append(el('br'), el('small', { text: n.message }));
+    else if (n.status === 'behind') status.append(el('br'), el('small', { text: `${n.behind} blocks behind` }));
+    const remove = n.mine ? el('button', { type: 'button', class: 'secondary', text: 'Remove' }) : null;
+    remove?.addEventListener('click', () => {
+      saveList(STORE_NODES, myNodes().filter((u) => u !== n.url));
+      checkNow();
+    });
+    body.append(el('tr', {},
+      el('td', {}, el('strong', { text: n.name }), el('br'), el('small', { text: `${n.url} · ${n.operator}` })),
+      status,
+      el('td', { text: n.ok ? n.height.toLocaleString('en-US') : '–' }),
+      el('td', { text: n.ok ? ago(n.ageMs) : '–' }),
+      el('td', { text: `${(n.latencyMs / 1000).toFixed(1)} s` }),
+      el('td', { text: up && up.checks ? `${percent(up.share)} of ${up.checks} checks` : n.mine ? 'Only checked here' : '–' }),
+      el('td', {}, remove),
+    ));
+  }
+}
+
+function renderProducers(stats, watch) {
+  const body = $('producers');
+  body.replaceChildren();
+  const w = stats.window;
+  $('producers-note').textContent = w.blocks
+    ? `The last ${w.blocks.toLocaleString('en-US')} blocks (${w.fromHeight.toLocaleString('en-US')} to ${w.toHeight.toLocaleString('en-US')}, about ${Math.max(1, Math.round((w.toTime - w.fromTime) / 60_000))} minutes), read from ${stats.node}.`
+    : 'No blocks were read.';
+  const rows = [...stats.producers];
+  for (const address of watch) if (!rows.some((p) => p.address === address)) rows.push({ address, blocks: 0, share: 0, lastTime: null, missing: true });
+  for (const p of rows) {
+    const watched = watch.includes(p.address);
+    body.append(el('tr', { class: p.missing ? 'bad' : '' },
+      el('td', {}, el('a', { href: EXPLORER(p.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: p.address }), ' ', copyButton(p.address),
+        watched ? el('small', { text: p.missing ? ' Watched by you: made none of these blocks' : ' Watched by you' }) : null),
+      el('td', { text: p.blocks.toLocaleString('en-US') }),
+      el('td', { text: percent(p.share) }),
+      el('td', { text: p.lastTime ? ago(Date.now() - p.lastTime) : '–' }),
+    ));
+  }
+}
+
+function renderSummary(alerts) {
+  const box = $('summary');
+  box.replaceChildren();
+  if (!alerts.length) {
+    box.className = 'answer good';
+    box.append(el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
+    return;
+  }
+  box.className = `answer ${alerts.some((a) => a.level === 'critical') ? 'danger' : 'unsure'}`;
+  box.append(el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+}
+
+function notifyNew(alerts) {
+  const keys = new Set(alerts.map((a) => a.key));
+  const fresh = lastAlertKeys ? alerts.filter((a) => !lastAlertKeys.has(a.key)) : [];
+  lastAlertKeys = keys;
+  if (!fresh.length) return;
+  $('watch-note').textContent = `New problem found ${new Date().toLocaleTimeString()}: ${fresh.map((a) => a.text).join(' ')}`;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification('Koinos health alert', { body: fresh.map((a) => a.text).join('\n').slice(0, 300) });
+    } catch { /* some browsers only allow notifications from a service worker */ }
+  }
+}
+
+export async function checkNow() {
+  if (checking) return;
+  checking = true;
+  $('check').disabled = true;
+  setStatus('Asking each node for its newest block…');
+  try {
+    const nodes = allNodes();
+    const results = await Promise.all(nodes.map((n) => checkNode(n.url)));
+    const rated = rateNodes(results, { chainId: list.chainId }).map((r, i) => ({ ...nodes[i], ...r }));
+    renderNodes(rated);
+    const watch = myProducers();
+    let stats = null;
+    const reader = pickReadNode(rated);
+    if (reader) {
+      setStatus(`Reading the newest blocks from ${reader.url}…`);
+      try {
+        stats = { node: reader.url, ...producerStats(await readRecentBlocks(reader.url, { headId: reader.headId, headHeight: reader.height, count: Number($('blocks').value) })) };
+        renderProducers(stats, watch);
+      } catch (e) {
+        $('producers').replaceChildren();
+        $('producers-note').textContent = `Could not read the newest blocks: ${e.message}`;
+      }
+    } else {
+      $('producers').replaceChildren();
+      $('producers-note').textContent = 'No working node to read blocks from.';
+    }
+    const alerts = assess({ nodes: rated, producers: stats, watch });
+    renderSummary(alerts);
+    notifyNew(alerts);
+    setStatus(`Checked ${new Date().toLocaleTimeString()} from your browser.`, 'ok');
+  } catch (e) {
+    setStatus(`The check failed: ${e.message}`, 'bad');
+  } finally {
+    checking = false;
+    $('check').disabled = false;
+  }
+}
+
+function setupForms() {
+  $('check').addEventListener('click', checkNow);
+  $('watch').addEventListener('change', () => {
+    clearInterval(watchTimer);
+    watchTimer = null;
+    if ($('watch').checked) {
+      watchTimer = setInterval(checkNow, WATCH_EVERY_MS);
+      $('watch-note').textContent = 'Watching: checks again every minute while this page stays open.';
+      checkNow();
+    } else {
+      $('watch-note').textContent = '';
+    }
+  });
+  $('notify').addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      $('watch-note').textContent = 'This browser cannot show alerts on the desktop. The red box on this page still shows problems.';
+      return;
+    }
+    const answer = await Notification.requestPermission();
+    $('watch-note').textContent = answer === 'granted' ? 'Desktop alerts are on for this page.' : 'Desktop alerts were not allowed. The red box on this page still shows problems.';
+  });
+  $('add-node-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    try {
+      const url = normalizeNodeUrl($('my-node').value);
+      saveList(STORE_NODES, [...new Set([...myNodes(), url])]);
+      $('my-node').value = '';
+      $('add-node-note').textContent = `Added ${url}. Saved only in this browser.`;
+      checkNow();
+    } catch (err) {
+      $('add-node-note').textContent = err.message;
+    }
+  });
+  $('add-producer-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const address = $('my-producer').value.trim();
+    if (!isAddress(address)) {
+      $('add-producer-note').textContent = 'That is not a Koinos address. It starts with 1 and has about 34 letters and numbers.';
+      return;
+    }
+    saveList(STORE_PRODUCERS, [...new Set([...myProducers(), address])]);
+    $('my-producer').value = '';
+    $('add-producer-note').textContent = `Watching ${address}. Saved only in this browser.`;
+    checkNow();
+  });
+  $('clear-mine').addEventListener('click', () => {
+    localStorage.removeItem(STORE_NODES);
+    localStorage.removeItem(STORE_PRODUCERS);
+    $('add-producer-note').textContent = 'Your nodes and producers were removed from this browser.';
+    checkNow();
+  });
+}
+
+async function start() {
+  try {
+    const res = await fetch('nodes.json', { cache: 'no-cache' });
+    list = await res.json();
+    const problems = validateNodeList(list);
+    if (problems.length) throw new Error(problems[0]);
+  } catch (e) {
+    setStatus(`The node list has a problem: ${e.message}`, 'bad');
+    return;
+  }
+  $('blocks').value = String(Math.min(500, LIMITS.maxBlocks));
+  setupForms();
+  await loadGithub();
+  await checkNow();
+}
+
+if (typeof document !== 'undefined' && document.getElementById('check')) start();
+
