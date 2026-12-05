@@ -31,7 +31,10 @@
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
-    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js"
+    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
+    "abi-registry": "node tools/abi-registry/src/cli.js",
+    "abi-registry:recheck": "node tools/abi-registry/src/cli.js recheck",
+    "test:abi-registry": "node --test tools/abi-registry/e2e/abi-registry.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

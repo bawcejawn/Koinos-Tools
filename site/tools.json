@@ -107,9 +107,9 @@
       "name": "Contract ABI registry",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "An open list of contract ABIs (what each contract function is called and what it takes), read from the chain where the contract publishes one, so wallets and tools can show calls in words.",
-      "page": null
+      "status": "live",
+      "summary": "Look up what any Koinos contract's functions are called and what they take: an open list of checked ABIs from public source code, tested against mainnet weekly, plus the ABI a contract carries on chain, clearly marked as unchecked.",
+      "page": "abi-registry"
     },
     {
       "id": "tx-explainer",
