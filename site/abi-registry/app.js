@@ -7,6 +7,7 @@ import {
   KOINOS_ADDRESS, compareAbis, lookup, methodList, normalizeAbi, validateRegistry,
 } from '../lib/tools/abi-registry/src/abi.js';
 import { readChainAbi, readOnlyRpc } from '../lib/tools/abi-registry/src/chain.js';
+import { copyButton } from '../assets/copy.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -34,22 +35,6 @@ function sourceLink(source) {
   const host = (() => { try { return new URL(source.url).hostname; } catch { return ''; } })();
   return link(source.url, `${source.author} (${host})`);
 }
-
-function copyButton(text, label = 'Copy') {
-  return el('button', { type: 'button', class: 'secondary copy-small', 'data-copy-text': text, 'data-label': label, text: label });
-}
-
-document.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-copy-text]');
-  if (!button) return;
-  try {
-    await navigator.clipboard.writeText(button.dataset.copyText);
-    button.textContent = 'Copied ✓';
-  } catch {
-    button.textContent = 'Select and press Ctrl+C';
-  }
-  setTimeout(() => { button.textContent = button.dataset.label ?? 'Copy'; }, 2000);
-});
 
 async function getJson(path) {
   const res = await fetch(path, { cache: 'no-cache' });

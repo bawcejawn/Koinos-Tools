@@ -5,6 +5,7 @@
 
 import { LIMITS, STATUS_TEXT, assess, checkNode, isAddress, normalizeNodeUrl, pickReadNode, producerStats, rateNodes, readRecentBlocks, validateNodeList } from '../lib/tools/health-board/src/health.js';
 import { LATEST_FORMAT, parseHistory, uptime } from '../lib/tools/health-board/src/history.js';
+import { copyButton } from '../assets/copy.js';
 
 const $ = (id) => document.getElementById(id);
 const STORE_NODES = 'health-board:my-nodes';
@@ -60,20 +61,6 @@ const goodUrl = (u) => {
 };
 const myNodes = () => loadSaved(STORE_NODES, goodUrl);
 const myProducers = () => loadSaved(STORE_PRODUCERS, isAddress);
-
-function copyButton(text) {
-  const b = el('button', { type: 'button', class: 'copy', text: 'Copy' });
-  b.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      b.textContent = 'Copied ✓';
-    } catch {
-      b.textContent = 'Select and press Ctrl+C';
-    }
-    setTimeout(() => { b.textContent = 'Copy'; }, 2500);
-  });
-  return b;
-}
 
 function setStatus(text, cls = '') {
   const s = $('status');
@@ -158,7 +145,7 @@ function renderProducers(stats, watch) {
   for (const p of rows) {
     const watched = watch.includes(p.address);
     body.append(el('tr', { class: p.missing ? 'bad' : '' },
-      el('td', {}, el('a', { href: EXPLORER(p.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: p.address }), ' ', copyButton(p.address),
+      el('td', {}, el('a', { href: EXPLORER(p.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: p.address }), ' ', copyButton(p.address, 'Copy', 'copy'),
         watched ? el('small', { text: p.missing ? ' Watched by you: made none of these blocks' : ' Watched by you' }) : null),
       el('td', { text: p.blocks.toLocaleString('en-US') }),
       el('td', { text: percent(p.share) }),

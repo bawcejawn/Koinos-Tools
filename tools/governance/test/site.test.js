@@ -21,7 +21,7 @@ test('the page loads only its own code, needs no eval, and has no key or seed fi
 test('the page shows data only as text and imports only this repo\'s code', () => {
   const app = read('site/governance/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(governance|health-board)\/src\//);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/(governance|health-board)\/src\/|\.\.\/assets\/copy\.js$)/);
   // It uses the health board's checked node list, not a copy of its own.
   assert.match(app, /\.\.\/health-board\/nodes\.json/);
 });

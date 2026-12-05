@@ -6,6 +6,7 @@ import {
   KOINOS_ADDRESS, compareStates, flagWords, isWebLink, mapLimit, noticeHours, noticeStatus, readContractState,
   readTxTime, readUploads, shortSha, upgradeRule, validateNotices, validateWatchlist, RECOMMENDED_NOTICE_HOURS,
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { copyButton } from '../assets/copy.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -29,22 +30,6 @@ function link(url, text, { showHost = false } = {}) {
   const label = showHost ? `${text} (${new URL(url).hostname})` : text;
   return el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: label });
 }
-
-function copyButton(text) {
-  return el('button', { type: 'button', class: 'secondary copy-small', 'data-copy-text': text, text: 'Copy' });
-}
-
-document.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-copy-text]');
-  if (!button) return;
-  try {
-    await navigator.clipboard.writeText(button.dataset.copyText);
-    button.textContent = 'Copied ✓';
-  } catch {
-    button.textContent = 'Select and press Ctrl+C';
-  }
-  setTimeout(() => { button.textContent = 'Copy'; }, 2000);
-});
 
 async function getJson(path, optional = false) {
   try {

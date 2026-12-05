@@ -83,6 +83,8 @@ npm test              # all tests, including the secret scan
 npm run check-secrets # secret scan only
 npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
+npm run chain:fund    # send test coins to an address on the local test chain
+npm run chain:stop    # stop the local test chain
 npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
@@ -113,6 +115,14 @@ npm run test:token-holders # token holders end to end, plus its page in a browse
 npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
+npm run test:layout   # every page in a real browser at desktop and phone width (needs Playwright's Chromium)
+npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
+npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
+npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
+npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
+npm run token-list:discover # find token contracts on mainnet for the token list (read only)
+npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
+npm run build:governance-contract # build the governance test contract (used by test:governance)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
