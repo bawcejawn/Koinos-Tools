@@ -97,9 +97,9 @@
       "name": "Research: faster back-to-back transactions",
       "kind": "research",
       "category": "developer",
-      "status": "planned",
-      "summary": "Can a wallet send the next transaction before the last one is in a block? A design and a local chain test.",
-      "page": null
+      "status": "live",
+      "summary": "Can an app send the next transaction before the last one is in a block? Yes, up to 10 at once: what we measured, how apps should do it, and a test you can run.",
+      "page": "fast-tx-research"
     },
     {
       "id": "abi-registry",
@@ -107,9 +107,9 @@
       "name": "Contract ABI registry",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "An open list of contract ABIs (what each contract function is called and what it takes), read from the chain where the contract publishes one, so wallets and tools can show calls in words.",
-      "page": null
+      "status": "live",
+      "summary": "Look up what any Koinos contract's functions are called and what they take: an open list of checked ABIs from public source code, tested against mainnet weekly, plus the ABI a contract carries on chain, clearly marked as unchecked.",
+      "page": "abi-registry"
     },
     {
       "id": "tx-explainer",
@@ -147,9 +147,9 @@
       "name": "Governance tracker",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "Every Koinos governance proposal, its stage and its votes so far, in plain words.",
-      "page": null
+      "status": "live",
+      "summary": "Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when voting ends, in plain words. A GitHub issue for each new proposal, so you can get an email.",
+      "page": "governance"
     },
     {
       "id": "rpc-nodes",
@@ -157,9 +157,9 @@
       "name": "Public node list with health checks",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "A list of public Koinos API nodes, checked every few minutes, that apps can use to switch to a working node when one fails.",
-      "page": null
+      "status": "live",
+      "summary": "The public Koinos API nodes, checked by GitHub every 30 minutes and ranked best first, in one small file any app can read to switch to a working node when one fails. Run a public node? Check it and add it here.",
+      "page": "rpc-nodes"
     },
     {
       "id": "token-holders",

@@ -13,6 +13,7 @@ import {
   ensureDescriptors, ensureMetadataContract,
 } from './assets.js';
 import { buildGenesis } from './genesis.js';
+import { addVotes } from './block-header.js';
 import { assertAddress, isAddress } from './address.js';
 
 export { assertAddress, isAddress };
@@ -102,6 +103,10 @@ export class LocalChain {
     this.queue = Promise.resolve(); // blocks, one at a time
     this.txQueue = Promise.resolve(); // transactions sent by the kit, one at a time
     this.lastTimestamp = 0;
+    // Governance proposal ids (0x1220...) the kit's block producer votes yes on in every block it
+    // makes, as a mainnet block producer does. Empty: no votes. Tests set it.
+    this.approvedProposals = [];
+    this.paused = false; // true: no automatic blocks (advanceBlocks still makes them)
   }
 
   // Starts everything. Resolves once test tokens are deployed and blocks are being produced.
@@ -183,8 +188,10 @@ export class LocalChain {
   }
 
   // Produces one block holding every pending transaction. Calls are queued so blocks never overlap.
-  produceBlock() {
+  // auto: made by produceLoop, so skipped (resolves to null) while blocks are paused.
+  produceBlock({ auto = false } = {}) {
     const next = this.queue.then(async () => {
+      if (auto && this.paused) return null;
       const head = await this.provider.getHeadInfo();
       const { pending_transactions: pending = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '500' });
       const height = Number(head.head_topology.height ?? 0) + 1;
@@ -194,6 +201,7 @@ export class LocalChain {
         header: { height: String(height), timestamp: String(this.lastTimestamp) },
         transactions: pending.map((p) => p.transaction),
       });
+      addVotes(block, this.approvedProposals);
       await this.provider.submitBlock(await this.genesis.signBlock(block));
       return { height, transactions: pending.length };
     });
@@ -207,14 +215,34 @@ export class LocalChain {
     for (let i = 0; i < n; i++) await this.produceBlock();
   }
 
+  // Stops automatic blocks, so a test can put several transactions in the mempool before the
+  // next block (as happens on mainnet within one 3-second block). advanceBlocks() still works.
+  // Returns once any block that was already being made is done. While paused, the kit's own send(),
+  // mint(), fund() and deploy calls wait for a block that never comes (and fail after 60 seconds):
+  // call advanceBlocks() or resumeBlocks() first.
+  async pauseBlocks() {
+    this.paused = true;
+    await this.queue; // a block already being made finishes; queued automatic ones are skipped
+  }
+
+  resumeBlocks() {
+    this.paused = false;
+  }
+
   // A block as soon as a transaction arrives, and an empty one every blockMs when idle.
   async produceLoop() {
     let lastBlock = 0;
     while (this.running) {
+      if (this.paused) {
+        await sleep(this.options.pollMs);
+        continue;
+      }
       try {
         const { pending_transactions: pending = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '1' });
         if (pending.length > 0 || Date.now() - lastBlock >= this.options.blockMs) {
-          const { height, transactions } = await this.produceBlock();
+          const made = await this.produceBlock({ auto: true });
+          if (!made) continue; // paused meanwhile
+          const { height, transactions } = made;
           lastBlock = Date.now();
           if (transactions > 0) this.log(`Block ${height}: ${transactions} transaction(s)`);
         }

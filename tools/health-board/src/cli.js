@@ -1,6 +1,7 @@
 // The scheduled health check (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
 //   npm run health-board -- --out site/health-board/data [--previous <history.json URL or file>]
 //                           [--plan issue-plan.json] [--issue-open] [--blocks 1000] [--page-url <url>]
+//                           [--rpc-out site/rpc-nodes/data/rpc-nodes.json]
 // Checks every node in site/health-board/nodes.json, reads the newest blocks from the best one, and
 // writes latest.json and history.json into --out. With --plan it also writes what to do with the
 // alert issue (the workflow does it). READ ONLY: nothing is signed or sent to the chain.
@@ -10,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { LIMITS, assess, checkNode, pickReadNode, producerStats, rateNodes, readRecentBlocks, validateNodeList } from './health.js';
+import { buildRpcNodes } from '../../rpc-nodes/src/rpc-nodes.js';
 import { LATEST_FORMAT, appendHistory, confirmAlerts, emptyHistory, historyEntry, parseHistory, planIssue } from './history.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -73,6 +75,8 @@ async function main() {
       'issue-open': { type: 'boolean', default: false },
       blocks: { type: 'string', default: String(LIMITS.maxBlocks) },
       'page-url': { type: 'string', default: DEFAULT_PAGE },
+      // The public node list for apps, best first (tools/rpc-nodes, format koinos-rpc-nodes/1).
+      'rpc-out': { type: 'string' },
     },
   });
   const list = JSON.parse(readFileSync(values.nodes, 'utf8'));
@@ -93,6 +97,12 @@ async function main() {
     mkdirSync(values.out, { recursive: true });
     writeFileSync(join(values.out, 'latest.json'), `${JSON.stringify(latest, null, 1)}\n`);
     writeFileSync(join(values.out, 'history.json'), `${JSON.stringify(history)}\n`);
+  }
+  if (values['rpc-out']) {
+    const ranked = buildRpcNodes({ list, latest, history });
+    mkdirSync(dirname(values['rpc-out']), { recursive: true });
+    writeFileSync(values['rpc-out'], `${JSON.stringify(ranked, null, 1)}\n`);
+    console.log(`Node order for apps: ${ranked.order.join(', ')}.`);
   }
   if (values.plan) {
     mkdirSync(dirname(values.plan), { recursive: true });
