@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -16,7 +16,25 @@ const GENERATED = new Set([
   'site/mana-calculator/data/costs.json',
 ]);
 
-const files = execFileSync('git', ['ls-files', '*.md', '*.html'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+// The repo's own .md and .html files. A copy without git (the one-paste installer downloads a zip)
+// is walked instead, skipping installed packages, built files and local data.
+const SKIP = new Set(['.git', 'node_modules', 'lib', 'local-chain-data', 'abi-data']);
+function walk(dir, out = []) {
+  for (const d of readdirSync(dir, { withFileTypes: true })) {
+    if (d.isDirectory()) {
+      if (!SKIP.has(d.name) && !d.name.startsWith('.')) walk(join(dir, d.name), out);
+    } else if (/\.(md|html)$/.test(d.name)) out.push(relative(ROOT, join(dir, d.name)).replaceAll('\\', '/'));
+  }
+  return out;
+}
+function repoFiles() {
+  try {
+    return execFileSync('git', ['ls-files', '*.md', '*.html'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
+  } catch {
+    return walk(ROOT);
+  }
+}
+const files = repoFiles();
 
 test('there are files to check', () => {
   assert.ok(files.length > 30);
@@ -39,4 +57,9 @@ test('every relative link points to something that exists', () => {
     }
   }
   assert.deepEqual(dead, []);
+});
+
+test('without git, the same files are found by walking the folders', () => {
+  const walked = new Set(walk(ROOT));
+  for (const f of files) if (!f.startsWith('.')) assert.ok(walked.has(f), f);
 });
