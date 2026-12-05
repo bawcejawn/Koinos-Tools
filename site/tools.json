@@ -157,9 +157,9 @@
       "name": "Public node list with health checks",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "A list of public Koinos API nodes, checked every few minutes, that apps can use to switch to a working node when one fails.",
-      "page": null
+      "status": "live",
+      "summary": "The public Koinos API nodes, checked by GitHub every 30 minutes and ranked best first, in one small file any app can read to switch to a working node when one fails. Run a public node? Check it and add it here.",
+      "page": "rpc-nodes"
     },
     {
       "id": "token-holders",

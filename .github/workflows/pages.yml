@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # The node health board (site/health-board/) and the Mana costs (site/mana-calculator/): fresh
-    # data is published with the site every 30 minutes. GitHub may run scheduled jobs late or skip one; the page shows the data's age.
+    # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/) and
+    # the Mana costs (site/mana-calculator/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -72,6 +72,7 @@ jobs:
           --previous "$BASE/health-board/data/history.json"
           --page-url "$BASE/health-board/"
           --plan "$RUNNER_TEMP/health/issue-plan.json" $ISSUE_OPEN
+          --rpc-out site/rpc-nodes/data/rpc-nodes.json
       # READ ONLY: reads the receipts of the newest mainnet blocks and works out what common actions
       # cost in Mana (site/mana-calculator/), adding to the samples the site published last time.
       # If it fails, the site is still published (the page then measures from the browser).
