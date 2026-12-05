@@ -39,3 +39,45 @@ test('the Windows launcher uses CRLF and starts the kit from the repo root', () 
   assert.match(text, /cd \/d "%~dp0\.\.\\\.\."/);
   assert.match(text, /npm run chain/);
 });
+
+test('guide: the fund command only ever contains an address', async () => {
+  const { fundCommand } = await import('../../../site/local-chain/guide-logic.js');
+  const addr = '1D67i9HugpJmmpAxXWCky428Uv5KMXFwHb';
+  assert.equal(fundCommand(addr), `node $HOME\\Koinos-Tools\\tools\\local-chain\\src\\cli.js fund ${addr}`);
+  assert.equal(fundCommand(`  ${addr} `).endsWith(` fund ${addr}`), true);
+  for (const bad of ['', null, undefined, '1abc', `${addr}; Remove-Item C:\\ -Recurse`, `${addr}\nshutdown`, '0'.repeat(34), '$(evil)']) {
+    assert.match(fundCommand(bad), / fund YOUR_ADDRESS$/, String(bad));
+  }
+});
+
+test('guide: arrow keys move between tabs and wrap around', async () => {
+  const { nextTab } = await import('../../../site/local-chain/guide-logic.js');
+  assert.equal(nextTab(0, 3, 'ArrowRight'), 1);
+  assert.equal(nextTab(2, 3, 'ArrowRight'), 0);
+  assert.equal(nextTab(0, 3, 'ArrowLeft'), 2);
+  assert.equal(nextTab(1, 3, 'Home'), 0);
+  assert.equal(nextTab(1, 3, 'End'), 2);
+  assert.equal(nextTab(1, 3, 'a'), null);
+});
+
+test('guide: three tabs, each tab points at a real panel, and every copy button has its text', () => {
+  const page = read('site/local-chain/index.html');
+  const tabs = [...page.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
+  assert.deepEqual(tabs.map((m) => m[1]), ['tab-have', 'tab-need', 'tab-fix']);
+  for (const [, tab, panel] of tabs) {
+    assert.match(page, new RegExp(`role="tabpanel" id="${panel}" aria-labelledby="${tab}"`));
+  }
+  // Panels start visible, so the page still works without JavaScript.
+  assert.doesNotMatch(page, /role="tabpanel"[^>]*hidden/);
+  const copies = [...page.matchAll(/data-copy="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(copies.length >= 4);
+  for (const id of copies) assert.match(page, new RegExp(`<pre id="${id}">`), id);
+  // Both Docker tabs lead to the one-click installer.
+  for (const panel of ['panel-have', 'panel-need']) {
+    const start = page.indexOf(`id="${panel}"`);
+    const end = page.indexOf('</section>', start);
+    assert.match(page.slice(start, end), /href="\.\/install-koinos-test-chain\.cmd" download/, panel);
+  }
+  const js = read('site/local-chain/guide.js');
+  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
+});
