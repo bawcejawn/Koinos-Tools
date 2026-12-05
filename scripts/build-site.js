@@ -51,16 +51,18 @@ export const TOOL_SOURCES = [
   'tools/burn-rewards/src',
   'tools/portfolio/src',
   'tools/address-book/src',
+  'tools/escrow/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
   'tools/airdrop-claims/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract; the Pages workflow builds it first). The page checks its
-// SHA-256 against the fingerprint pinned in its code before using it.
+// was built (npm run build:token-contract, build:escrow-contract; the Pages workflow builds them first).
+// The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
+  ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
