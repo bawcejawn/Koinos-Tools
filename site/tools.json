@@ -267,9 +267,9 @@
       "name": "Contract diff",
       "kind": "tool",
       "category": "developer",
-      "status": "building",
+      "status": "live",
       "summary": "Compare two versions of a contract, or two contracts: same code or not, rights it gained, size, and functions added, removed or changed. Every version the chain kept, in plain words. Read only.",
-      "page": null
+      "page": "contract-diff"
     },
     {
       "id": "token-lock",

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract diff · Koinos Tools</title>
+  <meta name="description" content="Compare two versions of a Koinos contract, or two contracts: same code or not, rights, size, and functions added or removed.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Contract diff</h1>
+    <p>What changed between two versions of a contract, in plain words.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Many Koinos contracts can be upgraded: their owner uploads new code to the same address. This page lists every
+      version of a contract's code that the chain kept, and compares any two: is it the same code, did it gain new
+      rights, which functions were added or removed. It can also compare two different contracts, to see if one is a
+      copy of the other.</p>
+
+    <h2>Why it matters</h2>
+    <p>An upgrade can change what a contract does with your tokens, and nobody has to tell you. Seeing what changed,
+      and above all any new rights it gave itself, tells you whether to keep trusting it. Comparing two contracts
+      shows if a "new" token is really a copy of a known one.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste a contract address (it starts with <strong>1</strong>) and press <strong>Show versions</strong>.</li>
+      <li>The table lists each version, newest first. The newest one is compared with the one before it.</li>
+      <li>To compare other versions, pick them under <strong>Compare</strong> and press <strong>Compare these</strong>.</li>
+      <li>To compare two different contracts, also paste the second address before pressing <strong>Show versions</strong>.</li>
+    </ol>
+
+    <form id="lookup" class="form">
+      <label for="first">Contract address</label>
+      <input id="first" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+      <label for="second">Second contract (optional, to compare two contracts)</label>
+      <div class="row">
+        <input id="second" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+        <button type="submit">Show versions</button>
+      </div>
+    </form>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="versions-box" hidden>
+      <h3>Versions</h3>
+      <p id="versions-note" class="hint"></p>
+      <table>
+        <thead><tr><th>Version</th><th>Uploaded</th><th>Fingerprint</th><th>Size</th><th>Functions</th></tr></thead>
+        <tbody id="versions"></tbody>
+      </table>
+      <form id="pick" class="form">
+        <label for="pick-a">Compare</label>
+        <select id="pick-a"></select>
+        <label for="pick-b">with</label>
+        <div class="row">
+          <select id="pick-b"></select>
+          <button type="submit">Compare these</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="result-box" hidden>
+      <h3 id="result-title">What changed</h3>
+      <div id="summary"></div>
+      <div id="details"></div>
+      <h3>What you can do next</h3>
+      <ol>
+        <li><strong>See who can change it.</strong> <a href="../upgrade-transparency/">Upgrade transparency</a> shows
+          who may upload new code, and any announced upgrades.</li>
+        <li><strong>Check the source.</strong> <a href="../source-verification/">Source verification</a> shows if a
+          fingerprint was rebuilt from public code.</li>
+        <li><strong>Check your wallet.</strong> If a contract gained rights and you gave it an allowance, the
+          <a href="../wallet-scanner/">wallet safety scanner</a> and <a href="../allowances/">allowance checker</a>
+          show it and let you cancel.</li>
+        <li><strong>Get an email next time.</strong> The <a href="../event-recipes/">alert recipes</a> can tell you when
+          a contract's code changes.</li>
+      </ol>
+    </section>
+
+    <details>
+      <summary>For developers</summary>
+      <p>Each upload of new code is an <code>upload_contract</code> operation in the contract's own account history. It
+        carries the whole code (fingerprint = sha256 of the bytecode, the same value
+        <code>get_contract_metadata</code> reports), the three rights flags, and usually the ABI the uploader attached.
+        That ABI is not checked by anyone: it is compared only as data and never used to decode. Long histories are
+        read newest first (up to 500 entries) plus the first 100.</p>
+      <p>Use it in your own code (no dependencies, browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { compareVersions, readVersions } from './tools/contract-diff/src/diff.js';
+
+const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
+const [newest, before] = versions;
+console.log(compareVersions(before, newest).notes);</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

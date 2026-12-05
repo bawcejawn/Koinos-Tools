@@ -450,6 +450,23 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:burn-rewards
 
+  contract-diff:
+    # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
+    # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.
+    name: Contract diff end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:contract-diff
+
   names:
     # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
     # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page
