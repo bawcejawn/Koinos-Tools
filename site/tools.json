@@ -127,9 +127,9 @@
       "name": "Wallet safety scanner",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Enter any address to see risky allowances, calls to unknown or unverified contracts, and look-alike tokens it holds. Read only.",
-      "page": null
+      "page": "wallet-scanner"
     },
     {
       "id": "mana-calculator",
