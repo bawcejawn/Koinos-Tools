@@ -14,10 +14,10 @@ A Few Pools is **not** open source. Its `LICENSE` is "Source-Available, All Righ
 may read and audit it, but not copy it or make derived works. Koinos Tools is MIT. So:
 
 - Carl owns the copyright, so only Carl can let code move from there to here.
-- Until Carl says yes, Koinos Tools may use the **ideas, lessons and test cases** below, written
-  fresh, but must not paste A Few Pools code.
-- If Carl says yes, each pull request that brings code over must say which file and commit it came
-  from, and that Carl, as copyright holder, releases that part under MIT.
+- **Decided 2026-12-05:** Carl chose "Yes, piece by piece". Code may come over one piece at a time,
+  only in the pull request of the tool that needs it, cleaned up as this note says.
+- Each such pull request must say which file and commit it came from, and that Carl, as copyright
+  holder, releases that part under MIT. Nothing else in A Few Pools changes license.
 - Third-party parts keep their own licenses: `vendor/` (koilib, kondor-js, walletconnect: MIT),
   `bot/guard/` and `integration/fixtures/` (Koinos Box contracts by Julián González: MIT). Those
   can be used directly from their original projects, not from A Few Pools.
