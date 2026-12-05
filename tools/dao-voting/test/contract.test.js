@@ -1,0 +1,80 @@
+// The DAO voting contract's generated files, fingerprint and safety switches.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { filesFor } from '../../../scripts/contract-codegen.js';
+import * as messages from '../contract/messages.js';
+import { DAO_VOTING_ABI, ENTRY } from '../src/abi.js';
+import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/dao.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+const src = read('assembly/DaoVoting.ts');
+const body = (fn) => {
+  const at = src.indexOf(`  ${fn}(args:`);
+  assert.ok(at > 0, fn);
+  return src.slice(at, src.indexOf('\n  }\n', at));
+};
+
+test('generated files match messages.js (run: node scripts/contract-codegen.js tools/dao-voting/contract)', () => {
+  for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
+});
+
+test('entry points are the first 4 bytes of sha256(method name)', () => {
+  for (const [name, ep] of Object.entries(ENTRY)) {
+    assert.equal(ep, Number.parseInt(createHash('sha256').update(name).digest('hex').slice(0, 8), 16));
+    assert.equal(DAO_VOTING_ABI.methods[name].entry_point, ep);
+  }
+  assert.match(src, /const BALANCE_OF: u32 = 0x5c721497;/);
+  assert.match(src, /const TRANSFER: u32 = 0x27f576ca;/);
+});
+
+test('the page offers exactly the build CI makes', () => {
+  assert.equal(read('wasm.sha256').trim(), TEMPLATE_SHA256);
+  assert.equal(TEMPLATE_CODE[TEMPLATE_SHA256], TEMPLATE);
+  assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
+});
+
+test('read-only methods are marked as reads', () => {
+  for (const m of ['get_settings', 'get_proposal', 'get_proposals', 'get_ballot']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, true, m);
+  for (const m of ['initialize', 'propose', 'vote', 'withdraw']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, false, m);
+});
+
+test('authorize lets only the contract itself act for its address; no owner, no upgrade', () => {
+  const auth = src.slice(src.indexOf('authorize(args: authority.authorize_arguments)'));
+  assert.match(auth, /contract_call\) \{\s*const ok = args\.call != null && args\.call!\.caller\.length > 0 && Arrays\.equal\(args\.call!\.caller, this\.contractId\);/);
+  assert.match(auth, /return new authority\.authorize_result\(false\);\s*\}/);
+  assert.doesNotMatch(src, /announce_upgrade|set_owner|set_settings|pause\(|mint\(/);
+});
+
+test('initialize runs once and needs the DAO address\'s own signature', () => {
+  const b = body('initialize');
+  assert.match(b, /s\.token\.length == 0, "already set up"/);
+  assert.match(b, /this\._signedByContractKey\(\)/);
+});
+
+test('every change takes the reentrancy lock first and unlocks after the token calls', () => {
+  for (const fn of ['initialize', 'propose', 'vote', 'withdraw']) {
+    const b = body(fn);
+    const lock = b.indexOf('this._enter();');
+    assert.ok(lock > 0 && lock < b.indexOf('\n', b.indexOf('{')) + 30, `${fn}: lock is the first step`);
+    for (const call of ['this._pull(', 'this._push(', 'this._send(', 'this._balanceOf(', 'this._requireAuthority(']) {
+      const at = b.indexOf(call);
+      if (at >= 0) assert.ok(at > lock, `${fn}: ${call} before the lock`);
+    }
+    const lastCall = Math.max(b.lastIndexOf('this._pull('), b.lastIndexOf('this._push('), b.lastIndexOf('this._balanceOf('));
+    assert.ok(b.lastIndexOf('this._exit();') > lastCall, `${fn}: unlock after the token calls`);
+  }
+});
+
+test('a vote counts only after its tokens arrived; a withdraw clears the ballot before tokens leave', () => {
+  const v = body('vote');
+  assert.ok(v.indexOf('this._pull(') > 0 && v.indexOf('this._pull(') < v.indexOf('this._tally('), 'vote: pull before counting');
+  assert.ok(v.indexOf('this._requireAuthority(args.voter') < v.indexOf('this._pull('), 'vote: voter signed before tokens move');
+  const w = body('withdraw');
+  assert.ok(w.lastIndexOf('this.ballots.put(') > 0 && w.indexOf('this._push(') > w.lastIndexOf('this.ballots.put('), 'withdraw: ballot cleared before push');
+  // before the end only the voter may withdraw, and the vote goes too
+  assert.match(src, /if \(s\.pass_bps >= 10000\) p\.result = p\.yes > 0 && p\.no == 0 \? PASSED : REJECTED;/, '100% means nobody voted no');
+  assert.match(body('withdraw'), /if \(now < p\.end\) \{\s*\/\/[^\n]*\n\s*this\._requireAuthority\(args\.voter, "voter"\);\s*this\._untally/);
+});
