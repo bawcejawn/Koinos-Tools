@@ -1,0 +1,222 @@
+// Raffle page. Read only: reads block ids from a node, never asks for a wallet or key, and sends nothing.
+// The entry list stays in this browser. Everything from a file, the person or the chain is shown with
+// textContent, never as HTML.
+
+import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
+import { BLOCK_MS, NETWORKS, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { busy: false, canonical: '', hash: '', timer: null };
+const RETRY_MS = 15_000;
+const MAX_FILE = 50 * 1024 * 1024;
+
+function say(id, text, kind = '') {
+  const box = $(id);
+  box.className = `result${kind ? ` ${kind}` : ''}`;
+  box.textContent = text;
+}
+
+function pickNetwork() {
+  const choice = $('network').value;
+  if (choice === 'mainnet') return { ...NETWORKS.mainnet, key: 'mainnet' };
+  if (choice === 'local') return { ...NETWORKS.local, key: 'local' };
+  let url;
+  try {
+    url = new URL($('custom-url').value.trim());
+  } catch {
+    throw new Error('Type the node address, like http://127.0.0.1:8080.');
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
+  const rpc = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+  return { label: rpc, rpc, key: 'custom' };
+}
+
+function winners() {
+  const text = $('winners').value.trim();
+  const n = Number(text);
+  if (!/^\d{1,3}$/.test(text) || n < 1 || n > MAX_WINNERS) throw new Error(`How many winners: a whole number from 1 to ${MAX_WINNERS}.`);
+  return n;
+}
+
+const entries = () => parseEntries($('entries').value);
+
+function stopWaiting() {
+  clearTimeout(state.timer);
+  state.timer = null;
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  for (const id of ['lock', 'draw', 'network', 'custom-url', 'entries-file']) $(id).disabled = busy;
+}
+
+function nodeError(e) {
+  const text = String(e?.message ?? e);
+  if (/reach the node|did not answer|HTTP/.test(text)) return `${text} Check the network choice, or try again in a minute.`;
+  return text;
+}
+
+// ---------- the entries ----------
+
+function showCount() {
+  try {
+    const ids = entries();
+    $('entries-status').textContent = `${ids.length.toLocaleString('en-US')} ${ids.length === 1 ? 'entry' : 'entries'}.`;
+  } catch (e) {
+    $('entries-status').textContent = $('entries').value.trim() ? e.message : '';
+  }
+}
+
+function changed() {
+  stopWaiting();
+  $('announce-box').hidden = true;
+  $('result-box').hidden = true;
+  say('lock-status', '');
+  say('draw-status', '');
+}
+
+$('entries').addEventListener('input', () => { changed(); showCount(); });
+$('entries-file').addEventListener('change', async () => {
+  const file = $('entries-file').files?.[0];
+  if (!file) return;
+  if (file.size > MAX_FILE) {
+    $('entries-status').textContent = 'That file is too big (over 50 MB).';
+    return;
+  }
+  $('entries').value = await file.text();
+  changed();
+  showCount();
+});
+for (const id of ['winners', 'hash', 'start', 'custom-url']) $(id).addEventListener('input', changed);
+$('network').addEventListener('change', () => {
+  $('custom-row').hidden = $('network').value !== 'custom';
+  changed();
+});
+
+// ---------- lock ----------
+
+function shareLink(net, hash, start, n) {
+  const u = new URL(window.location.href);
+  u.search = '';
+  u.hash = '';
+  u.searchParams.set('hash', hash);
+  u.searchParams.set('start', String(start));
+  u.searchParams.set('winners', String(n));
+  if (net.key === 'local') u.searchParams.set('network', 'local');
+  if (net.key === 'custom') u.searchParams.set('rpc', net.rpc);
+  return u.toString();
+}
+
+$('lock').addEventListener('click', async () => {
+  if (state.busy) return;
+  changed();
+  setBusy(true);
+  say('lock-status', 'Reading the newest block…');
+  try {
+    const net = pickNetwork();
+    const ids = entries();
+    const n = winners();
+    const { canonical, hashHex } = await hashEntries(ids);
+    const head = await readHead(net.rpc);
+    const start = startHeight(head.height);
+    const startTime = head.time + (start - head.height) * BLOCK_MS;
+    state.canonical = canonical;
+    state.hash = hashHex;
+    $('announce').textContent = announcementText({ hash: hashHex, start, winners: n, entries: ids.length, networkLabel: net.label, link: shareLink(net, hashHex, start, n), startTime });
+    $('announce-box').hidden = false;
+    $('hash').value = hashHex;
+    $('start').value = String(start);
+    say('lock-status', `Locked: ${ids.length} entries. Post the text below now, before block ${start} (about ${new Date(startTime).toLocaleTimeString()}). Don't change the list after this: its fingerprint would change.`, 'ok');
+  } catch (e) {
+    say('lock-status', nodeError(e), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+
+$('download').addEventListener('click', () => {
+  if (!state.canonical) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([state.canonical], { type: 'text/plain' }));
+  a.download = `raffle-entries-${state.hash.slice(0, 12)}.txt`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+});
+
+// ---------- draw ----------
+
+function showResult(r, blocks, net, start) {
+  const body = $('picks');
+  body.replaceChildren();
+  const row = (label, id) => {
+    const tr = document.createElement('tr');
+    for (const text of [label, id]) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.append(td);
+    }
+    body.append(tr);
+  };
+  r.winners.forEach((w, i) => row(r.winners.length === 1 ? 'Winner' : `Winner ${i + 1}`, w));
+  r.alternates.forEach((a, i) => row(`Alternate ${i + 1}`, a));
+  const made = new Date(blocks[0].time).toUTCString();
+  $('result').textContent = `${resultText(r, { start, heights: blocks.map((b) => b.height), networkLabel: net.label })}\nBlock ${start} was made ${made}: the fingerprint must have been posted before that.`;
+  $('result-box').hidden = false;
+}
+
+async function tryDraw() {
+  stopWaiting();
+  const net = pickNetwork();
+  const ids = entries();
+  const a = checkAnnouncement({ hash: $('hash').value.trim().toLowerCase(), start: $('start').value.trim(), winners: winners() });
+  // The list is checked first, so a wrong list is caught without waiting for the blocks.
+  const { hashHex } = await hashEntries(ids);
+  if (hashHex !== a.hash) throw new Error('This entry list does not match the fingerprint: it is not the list that was locked. Check you have the right list file.');
+  const blocks = await readDecidingBlocks(net.rpc, a.start);
+  if (!blocks.ready) {
+    const minutes = Math.max(1, Math.ceil(blocks.msLeft / 60_000));
+    say('draw-status', `Waiting for the deciding blocks (${a.start} to ${blocks.last}) to be final: about ${blocks.blocksLeft} more blocks, ${minutes} min. This page checks again by itself; leave it open.`);
+    state.timer = setTimeout(() => run(), RETRY_MS);
+    return;
+  }
+  const r = await draw({ ids, blockIds: blocks.blocks.map((b) => b.id), publishedHash: a.hash, winners: a.winners });
+  showResult(r, blocks.blocks, net, a.start);
+  say('draw-status', `Done: picked from ${r.entries} entries with blocks ${a.start} to ${blocks.last}. Anyone with the same list gets the same result.`, 'ok');
+}
+
+async function run() {
+  if (state.busy) return;
+  setBusy(true);
+  try {
+    await tryDraw();
+  } catch (e) {
+    stopWaiting();
+    $('result-box').hidden = true;
+    say('draw-status', nodeError(e), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('draw').addEventListener('click', () => {
+  $('result-box').hidden = true;
+  say('draw-status', 'Reading the deciding blocks…');
+  run();
+});
+
+// ---------- a shared link ----------
+
+const params = new URLSearchParams(window.location.search);
+if (/^[0-9a-fA-F]{64}$/.test(params.get('hash') ?? '')) $('hash').value = params.get('hash').toLowerCase();
+if (/^\d{1,20}$/.test(params.get('start') ?? '')) $('start').value = params.get('start');
+if (/^\d{1,3}$/.test(params.get('winners') ?? '')) $('winners').value = params.get('winners');
+if (params.get('network') === 'local') $('network').value = 'local';
+const rpcParam = params.get('rpc');
+if (rpcParam && /^https?:\/\/[^\s@]{1,190}$/.test(rpcParam)) {
+  $('network').value = 'custom';
+  $('custom-row').hidden = false;
+  $('custom-url').value = rpcParam;
+}
+if (params.get('hash')) say('draw-status', 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.');
