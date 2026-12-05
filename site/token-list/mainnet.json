@@ -10,6 +10,20 @@
   "network": "mainnet",
   "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
   "about": "https://bawcejawn.github.io/Koinos-Tools/token-list/",
+  "codeTemplates": [
+    {
+      "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+      "name": "KoinCity token template",
+      "note": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Its owner can still make more tokens or upload new code.",
+      "sources": [
+        {
+          "name": "A Few Pools token code check",
+          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/token-safety.js"
+        }
+      ],
+      "checked": "2026-12-05"
+    }
+  ],
   "tokens": [
     {
       "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
