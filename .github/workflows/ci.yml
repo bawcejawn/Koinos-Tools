@@ -134,6 +134,23 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:allowances
 
+  token-list:
+    # The token list's chain reader on a real local chain in Docker, then its web page in a real
+    # browser (Chromium), with the page's mainnet calls answered by the local chain. Linux only.
+    name: Token list end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:token-list
+
   source-verification:
     # Contract source verification on a real local chain in Docker, then its web page in a real
     # browser (Chromium). Linux only.

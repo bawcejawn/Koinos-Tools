@@ -1,0 +1,32 @@
+name: Token list mainnet check
+
+# Reads every token in site/token-list/mainnet.json from Koinos mainnet and checks its symbol and
+# decimals. READ ONLY: no key, nothing is signed or sent. Kept apart from CI so a slow public node
+# never blocks unrelated pull requests.
+
+on:
+  pull_request:
+    paths:
+      - 'site/token-list/**'
+      - 'tools/token-list/**'
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    name: Token list matches mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # No npm install needed: the checker has no dependencies.
+      - run: npm run token-list:recheck
