@@ -115,8 +115,14 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
     assert.equal((await token.functions.allowance({ owner: owner.getAddress(), spender })).result?.value, '123');
     const { result } = await token.functions.getAllowances({ owner: owner.getAddress(), start: '', limit: 10, descending: false });
     assert.deepEqual(result.allowances, [{ spender, value: '123' }]);
-    const history = await chain.provider.call('account_history.get_account_history', { address: owner.getAddress(), limit: 10, ascending: false });
-    const names = history.values.flatMap((v) => v.trx?.receipt?.events?.map((e) => e.name) ?? []);
+    // account_history indexes blocks on its own, a moment after the chain accepts them, and
+    // omits `values` while it has nothing yet: wait for the approve to show up.
+    let names = [];
+    for (let i = 0; i < 20 && !names.includes('token.approve_event'); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 500));
+      const history = await chain.provider.call('account_history.get_account_history', { address: owner.getAddress(), limit: 10, ascending: false });
+      names = (history?.values ?? []).flatMap((v) => v.trx?.receipt?.events?.map((e) => e.name) ?? []);
+    }
     assert.ok(names.includes('token.approve_event'), `history events: ${names.join(', ')}`);
   });
 

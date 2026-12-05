@@ -26,6 +26,13 @@ containers) and [Node.js](https://nodejs.org) 22 or newer.
   ```powershell
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))
   ```
+- **Windows, start again later / stop:** after the first install, paste one of these into PowerShell
+  (Ctrl+C in the chain window also stops it):
+
+  ```powershell
+  node $HOME\Koinos-Tools\tools\local-chain\src\cli.js start
+  node $HOME\Koinos-Tools\tools\local-chain\src\cli.js stop
+  ```
 - **Windows, from a downloaded copy:** double-click `start-local-chain.cmd` in this folder.
 - **Any system:** from the repo root run `npm ci` once, then:
 
@@ -35,6 +42,10 @@ npm run chain:fund -- <address>        # send 1000 tKOIN and 1000 TKN to an addr
 npm run chain:fund -- <address> --koin 50 --token 5
 npm run chain:stop                     # clean up if a chain window was closed without Ctrl+C
 ```
+
+Test coins only work on this kit's chain. tKOIN and TKN are contracts that this kit deploys,
+with keys it makes fresh at each start, so other test chains (or mainnet) can't receive them.
+Changing `--port` only moves where this kit listens; it doesn't connect to another chain.
 
 Start options: `--port 8280` (JSON-RPC), `--faucet-port 8281`, `--block-time 3` (seconds
 between empty blocks when idle).
