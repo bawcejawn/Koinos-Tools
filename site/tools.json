@@ -187,9 +187,9 @@
       "name": "Wallet history in plain words",
       "kind": "tool",
       "category": "wallet",
-      "status": "building",
+      "status": "live",
       "summary": "What happened to any wallet, newest first, in plain sentences: sent, received, swapped, allowed, failed. Links to the explorers for details, and saves a spreadsheet.",
-      "page": null
+      "page": "wallet-history"
     },
     {
       "id": "portfolio",
