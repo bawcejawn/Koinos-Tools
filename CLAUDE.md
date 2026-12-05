@@ -88,6 +88,7 @@ npm run test:token-list # token list chain reader end to end, plus its page in a
 npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (read only)
 npm run contract-scan -- --node http://127.0.0.1:8080 # every contract on chain, from your own node (read only, resumable)
 npm run test:swap-quote # swap quotes end to end: real swaps on a local chain, plus its page (needs Docker)
+npm run test:twap-price # price feed reference contract end to end, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 

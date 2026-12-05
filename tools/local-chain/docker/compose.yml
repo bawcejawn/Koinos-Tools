@@ -9,6 +9,11 @@ x-koinos: &koinos
   volumes: [state:/koinos]
   command: --basedir=/koinos
 
+# Every node service mounts config.yml into the shared state volume. If several containers start at
+# the same moment, Docker can race to create that file in the volume and fail with
+# 'make mountpoint "/koinos/config.yml": file exists'. So chain starts first (it creates the file),
+# and the other node services wait for it (depends_on chain).
+
 services:
   amqp:
     image: rabbitmq:3.13.7-alpine
@@ -24,12 +29,14 @@ services:
 
   mempool:
     <<: *koinos
+    depends_on: [amqp, chain]
     image: koinos/koinos-mempool:v1.5.0
     configs:
       - { source: koinos, target: /koinos/config.yml }
 
   block_store:
     <<: *koinos
+    depends_on: [amqp, chain]
     image: koinos/koinos-block-store:v1.1.0
     configs:
       - { source: koinos, target: /koinos/config.yml }
@@ -38,12 +45,14 @@ services:
   # do. The allowance checker uses it to find the tokens a wallet has approved.
   account_history:
     <<: *koinos
+    depends_on: [amqp, chain]
     image: koinos/koinos-account-history:v1.1.0
     configs:
       - { source: koinos, target: /koinos/config.yml }
 
   jsonrpc:
     <<: *koinos
+    depends_on: [amqp, chain]
     image: koinos/koinos-jsonrpc:v1.2.0
     configs:
       - { source: koinos, target: /koinos/config.yml }
