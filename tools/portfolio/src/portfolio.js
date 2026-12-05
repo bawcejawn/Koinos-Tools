@@ -183,6 +183,7 @@ export function valueHoldings(holdings, prices = null) {
   let sellTotal = 0n;
   let usdTotal = 0;
   let uncounted = 0;
+  let usdMissing = false; // a counted token with no dollar value: a dollar total would be too low
   const koinUsd = prices?.koinUsd?.price ?? null;
   for (const h of holdings) {
     const row = { ...h, koinValue: null, sellKoin: null, impactPct: null, usd: null, counted: false, notes: [] };
@@ -220,10 +221,10 @@ export function valueHoldings(holdings, prices = null) {
         }
       }
       if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its KoinDX pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
-    } else {
+    } else if (!(prices && MAINNET.dollarTokens.includes(h.address))) {
       row.notes.push({ level: 'info', text: prices ? 'No KoinDX pool with KOIN, so no price.' : 'No prices on this network.' });
     }
-    if (MAINNET.dollarTokens.includes(h.address) && h.decimals !== null) {
+    if (prices && MAINNET.dollarTokens.includes(h.address) && h.decimals !== null) {
       row.usd = Number(h.total) / 10 ** h.decimals;
     } else if (row.koinValue !== null && koinUsd !== null) {
       row.usd = (Number(row.koinValue) / 1e8) * koinUsd;
@@ -233,14 +234,20 @@ export function valueHoldings(holdings, prices = null) {
       koinTotal += row.koinValue;
       sellTotal += row.sellKoin ?? 0n;
       if (row.usd !== null) usdTotal += row.usd;
+      else if (row.koinValue > 0n) usdMissing = true;
       if (h.check && h.check.status !== 'verified' && h.address !== KOIN) row.notes.push({ level: 'info', text: 'Not a verified token: its price comes from a pool anyone can make.' });
+    } else if (row.usd !== null) {
+      // A dollar coin with no KOIN pool: it still counts in the dollar total.
+      row.counted = true;
+      usdTotal += row.usd;
+      row.notes.push({ level: 'info', text: 'Counted in dollars only (no KoinDX pool with KOIN).' });
     } else {
       uncounted += 1;
     }
     rows.push(row);
   }
   rows.sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1) || Number((b.koinValue ?? -1n) - (a.koinValue ?? -1n)));
-  return { rows, totals: { koin: koinTotal, sellKoin: sellTotal, usd: koinUsd !== null || rows.some((r) => r.usd !== null) ? usdTotal : null, uncounted } };
+  return { rows, totals: { koin: koinTotal, sellKoin: sellTotal, usd: !usdMissing && rows.some((r) => r.counted) ? usdTotal : null, uncounted } };
 }
 
 /**

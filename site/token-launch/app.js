@@ -389,9 +389,12 @@ async function loadCode() {
 // ?network=local, or ?rpc=http://127.0.0.1:port for another test node; ?token=1... opens a token.
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
-if (params.get('rpc')) {
+// Only a node on this computer can be picked from a link: a link must never switch the page to
+// someone else's node, which could describe a real token falsely.
+const LOCAL_NODE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?(?:\/[\w./-]*)?$/;
+if (LOCAL_NODE.test(params.get('rpc') ?? '')) {
   $('network').value = 'custom';
-  $('custom-url').value = params.get('rpc').slice(0, 200);
+  $('custom-url').value = params.get('rpc');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
 updateTaxExample();

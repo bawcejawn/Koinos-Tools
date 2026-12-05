@@ -6,7 +6,7 @@ import { addr, fakeNode, hex } from '../../wallet-scanner/test/fake-node.js';
 import { ENTRY as NAME_ENTRY, NICKNAMES_MAINNET, decodeMessage, encodeMessage, fromBase64Url, toBase64Url } from '../../names/src/names.js';
 import { addressBytes } from '../../mana-calculator/src/chain.js';
 import {
-  LIMITS, MAINNET_CHAIN_ID, STANDARD, STORAGE_KEY, bookFile, checkAddress, cleanText, emptyBook, loadBook, lookAlikes, looksAlike,
+  BACKUP_KEY, LIMITS, MAINNET_CHAIN_ID, STANDARD, STORAGE_KEY, bookFile, checkAddress, cleanText, emptyBook, loadBook, lookAlikes, looksAlike,
   makeKnowledge, mergeBooks, readBook, removeEntry, resolveInput, saveEntry, storeBook, verdictOf,
 } from '../src/address-book.js';
 
@@ -87,9 +87,33 @@ test('storage: kept under one key; damaged or blocked storage gives an empty boo
   assert.deepEqual(JSON.parse(s.map.get(STORAGE_KEY)).entries.map((e) => e.label), ['Mom']);
   assert.deepEqual((await loadBook(s)).book.entries.map((e) => e.address), [MOM]);
   assert.deepEqual(await loadBook(memoryStorage()), { book: emptyBook(), problem: null });
-  assert.match((await loadBook(memoryStorage({ [STORAGE_KEY]: '{broken' }))).problem, /damaged/);
-  assert.match((await loadBook(memoryStorage({ [STORAGE_KEY]: '{"standard":"x"}' }))).problem, /damaged/);
+  assert.match((await loadBook(memoryStorage({ [STORAGE_KEY]: '{broken' }))).problem, /could not be read/);
+  assert.match((await loadBook(memoryStorage({ [STORAGE_KEY]: '{"standard":"x"}' }))).problem, /could not be read/);
   assert.match((await loadBook({ getItem: () => { throw new Error('SecurityError'); } })).problem, /does not let the page keep data/);
+});
+
+test('storage: a saved book that cannot be read in full is copied aside before the next save writes over it', async () => {
+  // A book from a newer page version: the whole book is refused.
+  const newer = JSON.stringify({ standard: 'koinos-address-book/2', entries: [{ address: MOM, label: 'Mom' }] });
+  const s = memoryStorage({ [STORAGE_KEY]: newer });
+  const loaded = await loadBook(s);
+  assert.equal(loaded.backup, newer);
+  assert.equal(s.map.get(BACKUP_KEY), newer);
+  storeBook(s, await saveEntry(loaded.book, { address: MOM, label: 'New' }));
+  assert.equal(s.map.get(BACKUP_KEY), newer, 'the original is still there after a save');
+
+  // One bad entry: the good ones load, the count is told, and the original is kept.
+  const mixed = JSON.stringify({ standard: STANDARD, entries: [{ address: MOM, label: 'Mom' }, { address: '1bad', label: 'Typo' }] });
+  const s2 = memoryStorage({ [STORAGE_KEY]: mixed });
+  const r = await loadBook(s2);
+  assert.deepEqual(r.book.entries.map((e) => e.label), ['Mom']);
+  assert.match(r.problem, /1 saved address could not be read/);
+  assert.equal(s2.map.get(BACKUP_KEY), mixed);
+
+  // An older backup is never replaced by a newer damaged copy.
+  const s3 = memoryStorage({ [STORAGE_KEY]: '{broken', [BACKUP_KEY]: 'older' });
+  assert.equal((await loadBook(s3)).backup, '{broken');
+  assert.equal(s3.map.get(BACKUP_KEY), 'older');
 });
 
 test('look-alike addresses: same start and end, different middle', () => {

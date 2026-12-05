@@ -180,6 +180,15 @@ test('history: approvals given TO the wallet, reverted and other people\'s trans
   assert.equal(a.scanned, 3);
 });
 
+test('activity: only a "no such method" answer means the node keeps no history; other errors are reported', async () => {
+  const none = await readActivity(URL_, W, { fetchFn: fakeNode({ history: null }) });
+  assert.equal(none.available, false);
+  const limited = async () => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: 'rate limit reached' } }) });
+  const busy = await readActivity(URL_, W, { fetchFn: limited });
+  assert.equal(busy.available, true);
+  assert.match(busy.error, /rate limit/);
+});
+
 test('allowances: paging reads every spender, and odd tokens are handled', async () => {
   const TKN = addr('tkn');
   const spenders = Array.from({ length: 123 }, (_, i) => addr(`s${i}`));

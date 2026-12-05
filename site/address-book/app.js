@@ -179,14 +179,18 @@ async function connect() {
   return { choice, url, chainId };
 }
 
+let networkRound = 0; // goes up when the network changes, so a running refresh drops its answers
+
 ui.refresh.addEventListener('click', async () => {
   ui.refresh.disabled = true;
+  const round = networkRound;
   try {
     say(ui.bookStatus, 'Reading the latest activity of each watched address…');
     const node = await connect();
     const { files, notes } = await siteFiles();
     const ctx = historyContext({ chainId: node.chainId, files, notes, book: book.entries, chain: { url: node.url } });
     for (const e of book.entries.filter((x) => x.watch)) {
+      if (round !== networkRound) break;
       try {
         const page = await readHistoryPage(node.url, e.address, { limit: 1 });
         await addTimes(node.url, page.items);
@@ -198,8 +202,14 @@ ui.refresh.addEventListener('click', async () => {
         const w = await describe(item, e.address, ctx);
         activity.set(e.address, { text: `${item.time ? `${new Date(item.time).toLocaleString()}: ` : ''}${w.title}` });
       } catch (error) {
-        activity.set(e.address, { text: `Could not read (${String(error?.message ?? error).slice(0, 80)})` });
+        if (round === networkRound) activity.set(e.address, { text: `Could not read (${String(error?.message ?? error).slice(0, 80)})` });
       }
+    }
+    if (round !== networkRound) {
+      activity.clear();
+      renderBook();
+      say(ui.bookStatus, 'The network changed, so the watch list was not read. Click Refresh again.');
+      return;
     }
     renderBook();
     say(ui.bookStatus, `Watch list read: ${new Date().toLocaleString()}.`, 'ok');
@@ -214,6 +224,7 @@ ui.refresh.addEventListener('click', async () => {
 
 ui.network.addEventListener('change', () => {
   ui.customRow.hidden = ui.network.value !== 'custom';
+  networkRound += 1;
   activity.clear();
   renderBook();
 });
@@ -272,6 +283,10 @@ function render(r, choice) {
   const loaded = await loadBook(storage);
   book = loaded.book;
   if (loaded.problem) say(ui.bookStatus, loaded.problem, 'bad');
+  if (loaded.backup) {
+    const blob = new Blob([loaded.backup], { type: 'application/json' });
+    ui.bookStatus.append(' ', el('a', { href: URL.createObjectURL(blob), download: 'koinos-address-book-damaged-copy.json', text: 'Download the copy' }));
+  }
   else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
   renderBook();
   // ?address=1... (from another page) fills in the check box; nothing is read until Check is clicked.

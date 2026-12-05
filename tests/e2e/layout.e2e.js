@@ -131,3 +131,71 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     await context.close();
   }
 });
+
+// Fixes from the second whole-repo audit, checked in the real pages.
+async function offlinePage() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  return { context, page: await context.newPage() };
+}
+
+test('address book: a saved book that cannot be read is kept, offered as a download, and survives the next save', async () => {
+  const { context, page } = await offlinePage();
+  try {
+    const newer = JSON.stringify({ standard: 'koinos-address-book/2', entries: [] });
+    await page.addInitScript((text) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem('koinos-tools.address-book.v1', text);
+        sessionStorage.setItem('seeded', '1');
+      }
+    }, newer);
+    await page.goto(`${base}address-book/`);
+    await page.waitForSelector('#book-status a[download]');
+    assert.match(await page.textContent('#book-status'), /could not be read/);
+    await page.fill('#entry-address', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL');
+    await page.fill('#entry-label', 'x');
+    await page.click('#save');
+    await page.waitForFunction(() => /Saved/.test(document.getElementById('book-status').textContent));
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.address-book.v1.backup')), newer);
+  } finally {
+    await context.close();
+  }
+});
+
+test('health board: a 21st saved node is refused with a plain message, not silently dropped', async () => {
+  const { context, page } = await offlinePage();
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('health-board:my-nodes', JSON.stringify(Array.from({ length: 20 }, (_, i) => `https://node${i}.example`)));
+    });
+    await page.goto(`${base}health-board/`);
+    await page.waitForFunction(() => !document.getElementById('check').disabled);
+    await page.fill('#my-node', 'https://one-more.example');
+    await page.press('#my-node', 'Enter');
+    await page.waitForFunction(() => document.getElementById('add-node-note').textContent.length > 0);
+    assert.match(await page.textContent('#add-node-note'), /up to 20/);
+    assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('health-board:my-nodes')))).length, 20);
+  } finally {
+    await context.close();
+  }
+});
+
+test('contract diff: one lookup at a time, so an older answer cannot replace a newer one', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', async (route) => {
+    if (route.request().url().startsWith(base)) return route.continue();
+    await new Promise((r) => setTimeout(r, 600));
+    return route.abort('internetdisconnected');
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}contract-diff/`);
+    await page.fill('#first', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL');
+    await page.click('#lookup button[type=submit]');
+    assert.equal(await page.isDisabled('#lookup button[type=submit]'), true, 'the button waits for the answer');
+    await page.waitForFunction(() => !document.querySelector('#lookup button[type=submit]').disabled, null, { timeout: 15_000 });
+    assert.match(await page.textContent('#status'), /\S/);
+  } finally {
+    await context.close();
+  }
+});

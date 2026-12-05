@@ -28,6 +28,12 @@ test('percent and amounts', () => {
   assert.equal(bpsToPercent(0), '0%');
   assert.equal(parseAmount('1,000.5', 2), 100050n);
   assert.throws(() => parseAmount('1.234', 2), /At most 2 decimals/);
+  // A comma as the decimal mark is refused, never read as a different number.
+  assert.throws(() => parseAmount('1,5', 8), /Use a dot for decimals/);
+  assert.throws(() => parseAmount('1.000,5', 8), /Use a dot for decimals/);
+  assert.throws(() => parseAmount('10,00', 8), /Use a dot for decimals/);
+  assert.equal(parseAmount('1,000,000', 0), 1000000n);
+  assert.equal(parseAmount('1 000 000', 0), 1000000n);
   assert.equal(formatAmount(100050n, 2), '1,000.5');
   assert.equal(formatAmount(7n, 0), '7');
   assert.equal(MAX_TAX_BPS, 1000);

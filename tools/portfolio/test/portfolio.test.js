@@ -107,6 +107,18 @@ test('values: with no prices (a test chain) amounts still show and nothing is co
   assert.equal(totals.uncounted, 1);
 });
 
+test('values: with no KOIN price the dollar total is unknown, not $0; dollar coins without a pool still count', () => {
+  const koin = { address: KOIN, symbol: 'KOIN', decimals: 8, total: 10_000n * E8, check: { status: 'verified' } };
+  const usdt = { address: VUSDT, symbol: 'vUSDT', decimals: 8, total: 5n * E8, check: { status: 'verified' } };
+  const noKoinPrice = valueHoldings([koin, usdt], { pools: {}, koinUsd: null });
+  assert.equal(noKoinPrice.totals.usd, null, 'KOIN has no dollar value, so the total is not known');
+  assert.equal(noKoinPrice.totals.koin, 10_000n * E8);
+  const onlyDollars = valueHoldings([usdt], { pools: {}, koinUsd: null });
+  assert.equal(onlyDollars.totals.usd, 5);
+  assert.equal(onlyDollars.totals.uncounted, 0);
+  assert.match(onlyDollars.rows[0].notes[0].text, /Counted in dollars only/);
+});
+
 test('input: wallets and tokens are checked, de-duplicated and limited', async () => {
   assert.deepEqual(await checkInput(`${ME}\n${TWO}, ${ME}`, `${ODD};${ODD}`), { owners: [ME, TWO], tokens: [ODD] });
   await assert.rejects(checkInput(''), /at least one wallet/);

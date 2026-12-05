@@ -257,6 +257,9 @@ const TOKEN_EVENTS = ['transfer_event', 'mint_event', 'burn_event'];
  * Also { scanned, complete, available, error? }. available is false when the node has no
  * account history service.
  */
+// What a Koinos node answers for a method it does not serve (no account history service).
+const NO_HISTORY = /unknown method|method not found|-32601|unable to translate|not (?:available|supported|enabled)/i;
+
 export async function readActivity(url, owner, { maxEntries = LIMITS.historyEntries, pageSize = LIMITS.historyPage, ...options } = {}) {
   const ownerBytes = await addressBytes(owner);
   const out = { approved: new Set(), tokens: new Set(), called: new Map(), scanned: 0, complete: false, available: true };
@@ -268,7 +271,8 @@ export async function readActivity(url, owner, { maxEntries = LIMITS.historyEntr
     try {
       answer = await rpc(url, 'account_history.get_account_history', params, options);
     } catch (error) {
-      if (out.scanned === 0 && error instanceof NodeSaid) return { ...out, available: false };
+      // Only a "no such method" answer on the first page means the node keeps no account history.
+      if (out.scanned === 0 && error instanceof NodeSaid && NO_HISTORY.test(String(error.message))) return { ...out, available: false };
       out.error = String(error?.message ?? error).slice(0, 200);
       return out;
     }

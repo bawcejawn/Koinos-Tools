@@ -144,6 +144,9 @@ export function readEntry(entry) {
  * previous page's next), or null for the newest. Returns { items, next } where next is null when
  * there is nothing older. Throws a plain message when the node has no account history.
  */
+// What a Koinos node answers for a method it does not serve (no account history service).
+export const NO_HISTORY = /unknown method|method not found|-32601|unable to translate|not (?:available|supported|enabled)/i;
+
 export async function readHistoryPage(url, address, { before = null, limit = LIMITS.pageSize, ...options } = {}) {
   await addressBytes(address);
   const size = Math.max(1, Math.min(LIMITS.maxPageSize, Number(limit) || LIMITS.pageSize));
@@ -154,7 +157,12 @@ export async function readHistoryPage(url, address, { before = null, limit = LIM
   try {
     answer = await rpc(url, 'account_history.get_account_history', params, options);
   } catch (error) {
-    if (/the node said/.test(String(error?.message))) throw new Error('This node does not keep account history, so it cannot show activity. Pick another node.');
+    const message = String(error?.message ?? error);
+    // Only the first page, and only the node's "no such method" answers, mean it keeps no history.
+    // Any other node error (a bad page number, a rate limit) is shown in the node's own words.
+    if (before === null && /the node said/.test(message) && NO_HISTORY.test(message)) {
+      throw new Error('This node does not keep account history, so it cannot show activity. Pick another node.');
+    }
     throw error;
   }
   const values = Array.isArray(answer?.values) ? answer.values : [];
