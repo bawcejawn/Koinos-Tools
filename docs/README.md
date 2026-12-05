@@ -13,6 +13,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   how apps should send without waiting for blocks (item 18).
 - [Everyday wallet tools](research/everyday-wallet-tools.md): what exists for wallet history, a
   portfolio and an address book on Koinos, and what we learned from real mainnet history (items 28 to 30).
+- [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
+  community already has for the burn reward calculator (item 35) and the contract diff (item 36).
 
 ## Upstream proposals
 

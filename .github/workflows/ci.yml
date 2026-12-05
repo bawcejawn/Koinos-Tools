@@ -306,6 +306,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:tx-explainer
 
+  sign-preview:
+    # Preview before signing: a test app on another origin loads the add-on with its integrity hash
+    # and sends real transactions on a local chain in Docker. Continue sends; Cancel, Esc and a box
+    # that cannot load stop the transaction before the wallet is asked. Linux only.
+    name: Preview before signing end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:sign-preview
+
   wallet-scanner:
     # The wallet safety scanner on a real local chain in Docker (an unknown contract and a plain
     # wallet with allowances, a look-alike token), then its web page in a real browser pointed at
@@ -361,6 +379,25 @@ jobs:
       - run: npm run test:portfolio
 
 
+  address-book:
+    # Address book and address check on a real local chain in Docker (a used wallet, an unused
+    # address, a token), then its page in a real browser: save, reload, watch list, file round trip.
+    # Linux only. Never touches mainnet.
+    name: Address book end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:address-book
+
+
   mana-calculator:
     # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
     # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
@@ -378,6 +415,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:mana-calculator
+
+  burn-rewards:
+    # The burn and block reward page in a real browser, against a fake node (no chain needed).
+    name: Burn and block reward page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:burn-rewards
 
   names:
     # Name lookup and @name creation on a real local chain in Docker running the published Nicknames

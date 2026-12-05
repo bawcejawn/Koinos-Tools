@@ -122,7 +122,7 @@ Knode Games.
 - New work: read proposals from the governance system contract, show stage, votes so far against the
   threshold, and dates, all as escaped text. Tested against a proposal made on the local chain.
 
-## Item 24: Public node list with health checks
+## Public node list with health checks (was item 24; since PR 41 part of item 16, the network health page)
 
 **In Carl's repos**
 - AFP `js/rpc-failover.js`: time limits per call, failover only when a node fails (never when the chain
@@ -180,3 +180,22 @@ Knode Games.
 - Lookup both ways (name to address, address to name) with look-alike warnings, then "create your own
   @name": check it with `verify_valid_name`, mint it in the user's own wallet. Minting builds a
   transaction, so it needs the independent review and a local chain test with the nicknames contract.
+
+## Item 33: Preview before signing, for apps
+
+**In Carl's repos**
+- AFP `js/pools.js` `review()` shows a review box before the wallet opens. Item 33 makes that idea a
+  drop-in any app can add, built on the transaction explainer (item 19).
+
+**Community**
+- [Kondor](https://github.com/joticajulian/kondor) shows the operations it is asked to sign, decoded
+  when the app passes its ABIs, but not in plain sentences and with no risk warnings. Nothing found
+  for Koinos apps that explains a transaction before signing.
+- Other chains: wallets like Rabby and Coinbase Wallet preview transactions before signing, and paid
+  services (Blocknative, Tenderly) sell previews to apps. Item 33 is free and needs no server.
+
+**Plan**
+- One script tag (pinned with an integrity hash) that wraps the app's signer: `signTransaction` and
+  `sendTransaction` first open a box with the explanation and Continue / Cancel. Cancel throws before
+  the wallet is asked. The explanation runs in a sandboxed frame from this site, so nothing it loads
+  runs in the app's page. Tested with real transactions on the local chain.

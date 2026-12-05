@@ -84,11 +84,11 @@
     {
       "id": "health-board",
       "number": 16,
-      "name": "Block producer and node health board",
+      "name": "Network health: nodes, block producers and the public node list",
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, in plain words. GitHub checks every 30 minutes, keeps two weeks of history and opens an alert issue you can get by email.",
+      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, in plain words, with alerts by email. Also keeps the public node list: the nodes ranked best first, in one small file any app reads to switch to a working node.",
       "page": "health-board"
     },
     {
@@ -108,7 +108,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "Look up what any Koinos contract's functions are called and what they take: an open list of checked ABIs from public source code, tested against mainnet weekly, plus the ABI a contract carries on chain, clearly marked as unchecked.",
+      "summary": "Look up what any Koinos contract's functions are called and what they take: an open list of checked ABIs (system contracts from public source code; A Few Pools, Knode Games and Nicknames from the ABI on chain), tested against mainnet weekly, plus the ABI any other contract carries on chain, clearly marked as unchecked.",
       "page": "abi-registry"
     },
     {
@@ -150,16 +150,6 @@
       "status": "live",
       "summary": "Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when voting ends, in plain words. A GitHub issue for each new proposal, so you can get an email.",
       "page": "governance"
-    },
-    {
-      "id": "rpc-nodes",
-      "number": 24,
-      "name": "Public node list with health checks",
-      "kind": "tool",
-      "category": "network",
-      "status": "live",
-      "summary": "The public Koinos API nodes, checked by GitHub every 30 minutes and ranked best first, in one small file any app can read to switch to a working node when one fails. Run a public node? Check it and add it here.",
-      "page": "rpc-nodes"
     },
     {
       "id": "token-holders",
@@ -217,9 +207,9 @@
       "name": "Address book and address safety check",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Save addresses with your own labels, kept only in your browser. Check any address or @name before you send: wallet or contract, known app or token, a copy of one, or a look-alike of an address you saved.",
-      "page": null
+      "page": "address-book"
     },
     {
       "id": "airdrop",
@@ -247,9 +237,9 @@
       "name": "Preview before signing, for apps",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before they sign it. Uses the transaction explainer.",
-      "page": null
+      "status": "live",
+      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before their wallet signs it, with Continue and Cancel. Uses the transaction explainer.",
+      "page": "sign-preview"
     },
     {
       "id": "chain-memory",
@@ -267,9 +257,9 @@
       "name": "Burn and block reward calculator",
       "kind": "tool",
       "category": "network",
-      "status": "building",
+      "status": "live",
       "summary": "What burning KOIN for VHP and producing blocks (yourself or in a pool) would earn, how often you would make a block, and how fast VHP turns back into KOIN. Live chain numbers, checked against real blocks. Read only.",
-      "page": null
+      "page": "burn-rewards"
     },
     {
       "id": "contract-diff",

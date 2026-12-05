@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Burn and block reward calculator · Koinos Tools</title>
+  <meta name="description" content="What burning KOIN for VHP and producing Koinos blocks earns, from live chain numbers.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Burn and block reward calculator</h1>
+    <p>What burning KOIN and producing blocks earns, from the chain's live numbers.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Koinos blocks are made by people who burn KOIN. Burning turns KOIN into VHP (Virtual Hash Power). The more
+      VHP you hold, the more blocks you make, and every block pays new KOIN. This page works out what you would earn,
+      using the numbers the chain uses right now, and checks its math against what real blocks just paid.</p>
+
+    <h2>Why it matters</h2>
+    <p>Burning is a big step: burned KOIN no longer gives you Mana, and it only comes back slowly, as you make blocks.
+      Knowing the real reward, how often you would make a block, and how fast your VHP turns back into KOIN helps you
+      decide how much to burn, if any.</p>
+    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Type how much KOIN you are thinking of burning. Or paste your address (it starts with <strong>1</strong>)
+        to use the VHP you already hold.</li>
+      <li>Pick how you would make blocks: your own node, or a burn pool (type the pool's fee).</li>
+      <li>Press <strong>Work it out</strong> and read the box: what you would earn a day and a year, and how often
+        you would make a block.</li>
+      <li>Read <strong>What you can do next</strong> for the steps to actually start.</li>
+    </ol>
+
+    <h3>Your numbers</h3>
+    <form id="calc" class="form">
+      <label for="burn">KOIN to burn</label>
+      <input id="burn" type="text" placeholder="10000" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
+      <label for="who">Your address (optional: adds the VHP you already have)</label>
+      <input id="who" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+      <label for="how">How you would make blocks</label>
+      <select id="how">
+        <option value="node">My own node</option>
+        <option value="pool">A burn pool</option>
+      </select>
+      <label for="fee">Pool fee, in % (only for a pool)</label>
+      <div class="row">
+        <input id="fee" type="text" value="0" inputmode="decimal" autocomplete="off" maxlength="6">
+        <button type="submit">Work it out</button>
+      </div>
+    </form>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="mine"></div>
+
+    <h3>What you can do next</h3>
+    <ol id="next">
+      <li><strong>Make blocks yourself.</strong> Run a Koinos node, register its block key, then burn. Follow the
+        official <a href="https://docs.koinos.io/quickstart/block-production/">block production guide</a>.
+        Keep some KOIN unburned: your node pays Mana for every block.</li>
+      <li><strong>No node? Use a burn pool.</strong> A pool burns for many people together and pays out a share,
+        minus its fee. <a href="https://hive.blog/koinos/@jga/fogata">Fogata</a> is the best-known pool system.
+        A pool is a contract that holds your KOIN: check it first with the
+        <a href="../wallet-scanner/">wallet safety scanner</a> and <a href="../upgrade-transparency/">upgrade
+        transparency</a> (who can change its code).</li>
+      <li><strong>Check your Mana first.</strong> Burned KOIN gives no Mana. Use the
+        <a id="mana-link" href="../mana-calculator/">Mana calculator</a> to see what you have left to send transactions.</li>
+      <li><strong>Watch the producers.</strong> The <a href="../health-board/">health board</a> shows which producers
+        are making blocks now.</li>
+    </ol>
+
+    <h3>The network right now</h3>
+    <div id="network"><p class="hint">Reading the chain...</p></div>
+    <p id="check" class="hint" aria-live="polite"></p>
+    <table>
+      <thead><tr><th>Producer</th><th>Blocks</th><th>VHP</th></tr></thead>
+      <tbody id="producers"></tbody>
+    </table>
+    <p><button type="button" id="refresh" class="secondary">Read the chain again</button></p>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The math is the Proof-of-Burn contract's own, for each block
+        (<a href="https://github.com/koinos/koinos-contracts-as/blob/master/contracts/pob/assembly/Pob.ts">Pob.ts</a>):
+        virtual supply = KOIN supply + VHP supply; new KOIN = virtual supply × inflation rate ÷ blocks per year;
+        with the Koinos Fund, half goes to the producer and half to the fund. The producer also gets
+        virtual supply × target burn percent ÷ blocks per year of its VHP turned back into KOIN. Rates come from
+        <code>get_consensus_parameters</code> (parts per million). Blocks per year = 31,536,000,000 ms ÷ block interval.</p>
+      <p>"Producing VHP" is the VHP held by the producers of the newest 600 blocks, so your share is your VHP ÷ that.
+        Whether the fund is paid is read from those blocks' KOIN mint events, and the page checks that each block paid
+        its producer what the math says (within 1%). Real results vary: block making is random, and the numbers move
+        as others burn.</p>
+      <p>Print the same numbers (Node.js 22 or newer, in the Koinos Tools folder; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="run">Copy</button><pre id="run">npm run burn-rewards -- --vhp 10000</pre></div>
+      <p>Use it in your own code (no dependencies, browser or Node.js):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { readNetwork } from './tools/burn-rewards/src/chain.js';
+import { estimate, fundFromBlocks, networkNumbers } from './tools/burn-rewards/src/rewards.js';
+
+const data = await readNetwork('https://api.koinos.io');
+const net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
+const mine = estimate(net, { burn: 1_000_000_000_000n }); // 10,000 KOIN in satoshi
+console.log(mine.rewardPerYear, mine.blocksPerDay, mine.msBetweenBlocks);</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/burn-rewards">Code and tests</a></p>
+    </details>
+  </main>
+</body>
+</html>

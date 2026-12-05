@@ -4,7 +4,8 @@
 // Nothing is signed or sent; no wallet is used.
 
 import { validateNodeList } from '../lib/tools/health-board/src/health.js';
-import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId } from '../lib/tools/governance/src/governance.js';
+import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
+import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,16 +36,31 @@ async function loadJson(path) {
   return res.json();
 }
 
-function proposalCard(p, e, { names, known, codeHashes, votes }) {
+const sourceLink = (s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label });
+
+function proposalCard(p, e, { names, known, codeHashes, votes, launched, currentMethods, twins, notes }) {
   const card = el('article', { class: 'card proposal' });
+  const note = p.id ? noteFor(notes, p.id) : null;
   card.append(
     el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id, 'Copy', 'copy') : null),
-    el('p', { class: 'lead', text: e.summary }),
+    el('p', { class: 'lead', text: note ? note.title : e.summary }),
   );
 
   if (p.broken) {
     card.append(el('p', { class: 'hint' }, 'Id: ', el('span', { class: 'addr', text: p.id ?? 'unreadable' })));
     return card;
+  }
+
+  // In plain words: a reviewed note when there is one, else what the chain data says.
+  if (note) {
+    const sources = el('p', { class: 'hint' }, `Written by Koinos Tools on ${note.written}. Sources: `);
+    note.sources.forEach((s, i) => sources.append(i ? ', ' : '', sourceLink(s)));
+    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), note.text), el('p', { class: 'hint', text: e.summary }), sources);
+  } else {
+    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), e.summary));
+  }
+  if (twins[p.id]?.length) {
+    card.append(el('p', { class: 'notice', text: `Same changes as proposal ${twins[p.id].map(shortId).join(', ')}: if either one passes, the change happens.` }));
   }
 
   // Votes.
@@ -77,7 +93,7 @@ function proposalCard(p, e, { names, known, codeHashes, votes }) {
   card.append(el('p', {}, el('strong', { text: 'Dates' })), dates);
 
   // What it would do, step by step (left out when the one-line summary already says it all).
-  const described = p.operations.map((op, i) => describeOperation(op, { names, known, codeHash: codeHashes[i] ?? null }));
+  const described = p.operations.map((op, i) => describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[i] ?? null }));
   if (described.length > 1 || described[0].details.length) {
     const ops = el('ol');
     for (const d of described) {
@@ -87,8 +103,35 @@ function proposalCard(p, e, { names, known, codeHashes, votes }) {
     }
     card.append(el('p', {}, el('strong', { text: 'What it would do' })), ops);
   }
+  // What a block producer adds to vote yes (only while it can still count).
+  if (['pending', 'active'].includes(p.status)) {
+    const lines = voteConfig([p.id]);
+    card.append(
+      el('p', {}, el('strong', { text: 'Block producers, to vote yes: ' }), 'add these lines inside the ', el('code', { text: 'block_producer:' }), ' section of your config.yml, then restart the block producer. To vote no, leave them out.'),
+      el('div', { class: 'code' }, copyButton(lines, 'Copy', 'copy'), el('pre', { text: lines })),
+    );
+  }
   card.append(el('p', { class: 'hint' }, `Fee burned: ${e.fee} KOIN. Id: `, el('span', { class: 'addr', text: p.id })));
   return card;
+}
+
+// { address: [function names] } of the contracts in the ABI registry (what each runs today). Only
+// the method names are read from the files, as plain JSON.
+async function loadCurrentMethods() {
+  const out = {};
+  try {
+    const registry = await loadJson('../abi-registry/registry.json');
+    // System contracts: the ones whose ABI comes from public source code.
+    await Promise.all(registry.contracts.map(async (c) => {
+      const abi = registry.abis.find((a) => a.id === c.abi);
+      if (!abi?.source?.url || !/^abis\/[a-z0-9-]+\.json$/.test(abi.file)) return;
+      const file = await loadJson(`../abi-registry/${abi.file}`);
+      out[c.address] = Object.keys(file.methods ?? {}).sort();
+    }));
+  } catch {
+    // Without it the page lists the new functions instead of comparing them.
+  }
+  return out;
 }
 
 async function check() {
@@ -115,6 +158,15 @@ async function check() {
       names = namesFromWatchlist({});
     }
 
+    let notes = {};
+    try {
+      const n = await loadJson('notes.json');
+      if (!validateNotes(n).length) notes = n;
+    } catch {
+      notes = {};
+    }
+    const currentMethods = await loadCurrentMethods();
+
     const r = await readFromAny(list.nodes.map((n) => n.url), { contract: GOVERNANCE_ADDRESS, chainId: list.chainId, voteBlocks: VOTE_BLOCKS });
     const skipped = r.errors.length ? ` (${r.errors.map((x) => new URL(x.url).hostname).join(', ')} did not answer)` : '';
     $('status').textContent = `Read from ${new URL(r.url).hostname} at block ${r.head.height.toLocaleString('en-US')}, ${new Date().toLocaleTimeString()}${skipped}.`;
@@ -131,12 +183,13 @@ async function check() {
       const parts = Object.entries(counts).map(([stage, n]) => `${n} ${stage.toLowerCase()}`);
       summary.append(el('div', { class: 'answer unsure' }, el('p', { text: `${proposals.length} proposal${proposals.length === 1 ? '' : 's'} right now: ${parts.join(', ')}.` })));
     }
+    const twins = twinsOf(proposals);
     const box = $('proposals');
     box.replaceChildren();
     for (const [i, p] of proposals.entries()) {
       const codeHashes = {};
       for (const [j, op] of p.operations.entries()) if (op.type === 'upload_contract') codeHashes[j] = await fingerprint(op.bytecode);
-      box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes }));
+      box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes, launched: r.launched ?? {}, currentMethods, twins, notes }));
     }
   } catch (err) {
     $('status').textContent = err.message;

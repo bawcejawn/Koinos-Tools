@@ -1,5 +1,5 @@
 {
- "$comment": "Contract ABI registry (koinos-abi-registry/1, see standards/abi-registry). abis = reviewed ABI files with a pinned source; contracts = mainnet contracts and the ABI that fits each one. Tokens on site/token-list/mainnet.json use the kcs4 ABI. probe = read-only methods the weekly mainnet check calls to confirm the ABI fits the code.",
+ "$comment": "Contract ABI registry (koinos-abi-registry/1, see standards/abi-registry). abis = reviewed ABI files with a pinned source (public code at a fixed commit, or the ABI attached on chain, pinned to the code fingerprint it was read with); contracts = mainnet contracts and the ABI that fits each one. Tokens on site/token-list/mainnet.json use the kcs4 ABI. probe = read-only methods the weekly mainnet check calls to confirm the ABI fits the code.",
  "standard": "koinos-abi-registry/1",
  "network": "mainnet",
  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
@@ -72,6 +72,118 @@
     "author": "Koinos Tools"
    },
    "note": "The price feed standard's read function (standards/twap-price). Any pool or oracle contract that follows the standard fits it."
+  },
+  {
+   "id": "afp-pool",
+   "name": "A Few Pools pool contract",
+   "kind": "contract",
+   "file": "abis/afp-pool.json",
+   "source": {
+    "onChain": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+    "codeSha256": "5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is under the A Few Pools source-available license; calling it is allowed",
+    "author": "A Few Pools (Carl, bawcejawn)"
+   },
+   "note": "Swaps, liquidity and the TWAP price oracle behind afewpools.com."
+  },
+  {
+   "id": "afp-baskets",
+   "name": "A Few Pools baskets contract",
+   "kind": "contract",
+   "file": "abis/afp-baskets.json",
+   "source": {
+    "onChain": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+    "codeSha256": "5121b684db73062a841feb4b88a42e08cce2350a9b7023d84686ba5166f8cc73",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is under the A Few Pools source-available license; calling it is allowed",
+    "author": "A Few Pools (Carl, bawcejawn)"
+   },
+   "note": "Saved and sponsored token Baskets on afewpools.com."
+  },
+  {
+   "id": "knode-vault",
+   "name": "Knode Games vault",
+   "kind": "contract",
+   "file": "abis/knode-vault.json",
+   "source": {
+    "onChain": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+    "codeSha256": "11043e1fde1d8d7dbac75e9e5e788d058a7116b0dab6149fc09ecdc7b1c4258b",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is Knode Games' own (all rights reserved); calling it is allowed",
+    "author": "Knode Games (Carl, bawcejawn)"
+   },
+   "note": "Games, players and weekly prizes on knodegames.com."
+  },
+  {
+   "id": "knode-swap-desk",
+   "name": "Knode Swap desk",
+   "kind": "contract",
+   "file": "abis/knode-swap-desk.json",
+   "source": {
+    "onChain": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
+    "codeSha256": "309506ccfaadd3427e937aa88cd34c9ea2a9e6088e49e51f014d546489dd5f35",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is Knode Games' own (all rights reserved); calling it is allowed",
+    "author": "Knode Games (Carl, bawcejawn)"
+   },
+   "note": "The Knode Swap desk on knodegames.com."
+  },
+  {
+   "id": "knode-picks",
+   "name": "Knode Games picks",
+   "kind": "contract",
+   "file": "abis/knode-picks.json",
+   "source": {
+    "onChain": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
+    "codeSha256": "92d555d0680157854452e35162c1b1c5c100904996194b8c1c848df50e5e1c3d",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is Knode Games' own (all rights reserved); calling it is allowed",
+    "author": "Knode Games (Carl, bawcejawn)"
+   },
+   "note": "Game picks on knodegames.com."
+  },
+  {
+   "id": "knode-race-picks",
+   "name": "Knode Games race picks",
+   "kind": "contract",
+   "file": "abis/knode-race-picks.json",
+   "source": {
+    "onChain": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
+    "codeSha256": "9993581baf822cd070331008441c5ad974f5c0b134520dfb7422b9efd1873864",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is Knode Games' own (all rights reserved); calling it is allowed",
+    "author": "Knode Games (Carl, bawcejawn)"
+   },
+   "note": "Horse race picks on knodegames.com."
+  },
+  {
+   "id": "knode-mana-sponsor",
+   "name": "Knode Games Mana sponsor",
+   "kind": "contract",
+   "file": "abis/knode-mana-sponsor.json",
+   "source": {
+    "onChain": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
+    "codeSha256": "b84e1add3ffa14a7d1933d5ce5a4ad33caa4bca887a489f87f710b3c121c83a6",
+    "copied": "2026-12-05",
+    "license": "Public chain data. The contract's code is Knode Games' own (all rights reserved); calling it is allowed",
+    "author": "Knode Games (Carl, bawcejawn)"
+   },
+   "note": "Pays the Mana for players’ game moves on knodegames.com."
+  },
+  {
+   "id": "nicknames",
+   "name": "Koinos Nicknames",
+   "kind": "contract",
+   "file": "abis/nicknames.json",
+   "source": {
+    "onChain": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
+    "codeSha256": "7b0217ee9cf41f3aef0c0c3c2dc82953733099667287a923355a0a599c1f056b",
+    "copied": "2026-12-05",
+    "license": "Public chain data",
+    "author": "Koinos Nicknames (uploader)"
+   },
+   "note": "The @name contract the Names page and Knode Games use."
   }
  ],
  "contracts": [
@@ -79,29 +191,121 @@
    "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
    "name": "KOIN token",
    "abi": "koin",
-   "probe": ["name", "symbol", "decimals", "total_supply"],
+   "probe": [
+    "name",
+    "symbol",
+    "decimals",
+    "total_supply"
+   ],
    "checked": "2026-12-05"
   },
   {
    "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
    "name": "VHP token",
    "abi": "vhp",
-   "probe": ["name", "symbol", "decimals", "total_supply"],
+   "probe": [
+    "name",
+    "symbol",
+    "decimals",
+    "total_supply"
+   ],
    "checked": "2026-12-05"
   },
   {
    "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
    "name": "Governance",
    "abi": "governance",
-   "probe": ["get_proposals"],
+   "probe": [
+    "get_proposals"
+   ],
    "checked": "2026-12-05"
   },
   {
    "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
    "name": "Proof of Burn (block production)",
    "abi": "pob",
-   "probe": ["get_metadata", "get_consensus_parameters"],
+   "probe": [
+    "get_metadata",
+    "get_consensus_parameters"
+   ],
    "checked": "2026-12-05"
+  },
+  {
+   "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+   "name": "A Few Pools pool contract",
+   "abi": "afp-pool",
+   "probe": [
+    "get_owner",
+    "get_paused",
+    "get_fee_settings"
+   ],
+   "checked": null
+  },
+  {
+   "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+   "name": "A Few Pools baskets contract",
+   "abi": "afp-baskets",
+   "probe": [
+    "get_settings",
+    "get_upgrade"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+   "name": "Knode Games vault",
+   "abi": "knode-vault",
+   "probe": [
+    "get_state"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
+   "name": "Knode Swap desk",
+   "abi": "knode-swap-desk",
+   "probe": [
+    "get_state"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
+   "name": "Knode Games picks",
+   "abi": "knode-picks",
+   "probe": [
+    "get_config"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
+   "name": "Knode Games race picks",
+   "abi": "knode-race-picks",
+   "probe": [
+    "get_config"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
+   "name": "Knode Games Mana sponsor",
+   "abi": "knode-mana-sponsor",
+   "probe": [
+    "get_config"
+   ],
+   "checked": null
+  },
+  {
+   "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
+   "name": "Koinos Nicknames",
+   "abi": "nicknames",
+   "probe": [
+    "name",
+    "symbol",
+    "total_supply"
+   ],
+   "checked": null
   }
  ]
 }

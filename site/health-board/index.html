@@ -4,23 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Node health board · Koinos Tools</title>
-  <meta name="description" content="Is Koinos running well right now? A free page that checks the public Koinos nodes and shows who is producing blocks, with alerts.">
+  <title>Network health: nodes and block producers · Koinos Tools</title>
+  <meta name="description" content="Is Koinos running well right now? Checks the public Koinos nodes and block producers, with alerts, and keeps the ranked public node list apps use to switch nodes.">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="public-list.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Node health board</h1>
+    <h1>Network health: nodes and block producers</h1>
     <p>Is Koinos running well right now?</p>
   </header>
   <main class="guide">
     <h2>What it is</h2>
-    <p>A free page that checks the public Koinos nodes (the servers wallets and apps talk to) and shows which
-      block producers made the newest blocks. Your browser does the checks, and GitHub also checks every 30 minutes
-      and keeps two weeks of history.</p>
+    <p>One page for the health of the Koinos network. It checks the public Koinos nodes (the servers wallets and
+      apps talk to) and shows which block producers made the newest blocks. GitHub also checks every 30 minutes,
+      keeps two weeks of history, and publishes the <strong>public node list</strong>: the nodes in order, best first,
+      in one small file apps read to switch to a working node when one fails.</p>
 
     <h2>Why it matters</h2>
     <p>When a node is down, stuck or behind, the wallets and apps that use it show old balances or fail. When one
@@ -39,8 +41,9 @@
         <strong>Watch</strong> at the top right, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click
         <strong>Apply</strong>. When GitHub's check sees a problem twice in a row, it opens an
         <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">alert issue</a> and GitHub emails you.</li>
-      <li>Run your own node, or produce blocks? Add it under <strong>Your node and producer</strong> below. It is saved
-        only in this browser.</li>
+      <li>Run your own node, or produce blocks? Add it under <strong>Watch your own node or producer</strong> below. It
+        is saved only in this browser.</li>
+      <li>Building an app, or running a public node for everyone? See <strong>Public node list</strong> below.</li>
     </ol>
 
     <h3>Right now</h3>
@@ -80,7 +83,9 @@
     <div id="github"></div>
     <p><a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">All alert issues</a></p>
 
-    <h3>Your node and producer</h3>
+    <h3>Watch your own node or producer</h3>
+    <p class="hint">Only in this browser: nothing is sent anywhere. To add a node to the public list for everyone, use
+      <strong>Add your public node</strong> below.</p>
     <form id="add-node-form" class="form">
       <label for="my-node">Your node's address</label>
       <input id="my-node" type="url" placeholder="https://your-node.example" autocomplete="off" spellcheck="false" maxlength="200">
@@ -97,6 +102,51 @@
       <p id="add-producer-note" class="hint" aria-live="polite"></p>
     </form>
     <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
+
+    <h2 id="public-list">Public node list</h2>
+    <p>The order apps should use, best first, from GitHub's checks: working now, then most time up over the last day,
+      then fastest. Apps read it from one small file and move to the next node when one fails.</p>
+    <table>
+      <thead><tr><th>#</th><th>Node</th><th>Run by</th><th>Up, last day</th><th>Up, 2 weeks</th></tr></thead>
+      <tbody id="app-order"><tr><td colspan="5">Loading…</td></tr></tbody>
+    </table>
+    <p id="published" class="hint" aria-live="polite"></p>
+
+    <h3>For app builders</h3>
+    <ol>
+      <li>Read this file when your app starts. Its <code>order</code> lists the nodes, best first:
+        <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json</pre></div></li>
+      <li>Give that order to koilib through <a href="../koilib-fixes/">koilib fixes</a>' <code>TimeoutProvider</code>. When a
+        node fails or is too slow, it moves on to the next one, and it never sends a transaction twice. (koilib's own
+        <code>Provider</code> stops at the first failing node.)
+        <div class="code"><button type="button" class="copy" data-copy="koilib">Copy</button><pre id="koilib">import { TimeoutProvider } from './tools/koilib-fixes/src/index.js';
+import { loadNodes } from './tools/rpc-nodes/src/rpc-nodes.js';
+
+const { urls } = await loadNodes(); // never empty: falls back to the known nodes
+const provider = new TimeoutProvider(urls);</pre></div></li>
+    </ol>
+    <p class="hint">Never send the same transaction to a second node because the first one was slow: it may already be
+      on its way. <code>TimeoutProvider</code> and the read-only client below never do.</p>
+
+    <h3>Add your public node</h3>
+    <p>Running a node anyone may use? Fill this in. The page checks it from your browser and gives you the lines to
+      send in, so every app can use it.</p>
+    <form id="add-form" class="form">
+      <label for="add-url">Node address</label>
+      <input id="add-url" type="url" placeholder="https://your-node.example" autocomplete="off" spellcheck="false" maxlength="200" required>
+      <label for="add-operator">Run by (your name or project)</label>
+      <input id="add-operator" type="text" autocomplete="off" maxlength="60" required>
+      <label for="add-source">A page where you say the node is public</label>
+      <input id="add-source" type="url" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200" required>
+      <button type="submit">Check my node</button>
+    </form>
+    <p id="add-note" class="result" aria-live="polite"></p>
+    <div id="add-result" hidden>
+      <p>It works. Send these lines in: open <a href="https://github.com/bawcejawn/Koinos-Tools/edit/main/site/health-board/nodes.json">the
+        node list on GitHub</a> (free account), add them inside <code>"nodes": [ ... ]</code> after the last node (with a
+        comma before), then click <strong>Commit changes</strong> and <strong>Propose changes</strong>.</p>
+      <div class="code"><button type="button" class="copy" data-copy="entry">Copy</button><pre id="entry"></pre></div>
+    </div>
 
     <details>
       <summary>For developers</summary>
@@ -117,7 +167,21 @@ console.log(rateNodes(results)); // status: ok, slow, behind, stale, wrong-chain
         more than 90 seconds old, <em>behind</em> if it is more than 20 blocks behind the best node, and <em>slow</em> if it
         takes more than 3 seconds. The alert issue opens only after a problem is seen in two checks in a row (at most
         3 new issues a day), and closes after two clear checks.</p>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Code and tests</a></p>
+      <p>The public node list file (format <code>koinos-rpc-nodes/1</code>) has <code>chainId</code>, <code>checkedAt</code> (ms),
+        <code>order</code> (node addresses, best first) and <code>nodes</code>, each with <code>status</code>
+        (ok, slow, behind, stale, wrong-chain or down), <code>usable</code>, <code>latencyMs</code>, <code>height</code>,
+        <code>uptimeDay</code> and <code>uptimeTwoWeeks</code> (0 to 1). The same scheduled check writes it.</p>
+      <p>A small read-only client with failover (no dependencies, browser or Node.js). It moves to the next node only
+        when a node fails, never when the chain refuses a request, and it refuses to send transactions:</p>
+      <div class="code"><button type="button" class="copy" data-copy="client">Copy</button><pre id="client">import { loadNodes, createReadClient } from './tools/rpc-nodes/src/rpc-nodes.js';
+
+const { urls } = await loadNodes();
+const client = createReadClient(urls);
+const head = await client.call('chain.get_head_info');</pre></div>
+      <p>See the public node order from the command line:</p>
+      <div class="code"><button type="button" class="copy" data-copy="run-order">Copy</button><pre id="run-order">npm run rpc-nodes</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Health check code and tests</a>,
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
     </details>
   </main>
 </body>
