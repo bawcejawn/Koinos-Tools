@@ -132,6 +132,8 @@ npm run test:mana-calculator # Mana calculator end to end, plus its page in a br
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
 npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)
+npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)
+npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
@@ -141,6 +143,12 @@ npm run build:token-contract # build the launch token template (used by test:tok
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
 npm run build:dao-contract # build the DAO voting contract (used by test:dao-voting and the DAO voting page)
 npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
+npm run build:fair-sale-contract # build the fair sale contract (used by test:fair-sale and the fair sale page)
+npm run test:fair-sale # fair sale end to end: fund, buy, sell back, finish on a local chain, plus its page (needs Docker)
+npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
+npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
+npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
+npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

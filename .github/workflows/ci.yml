@@ -328,6 +328,61 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:dao-voting
 
+  fair-sale:
+    # The fair sale contract: built with the pinned compiler (the build must match
+    # tools/fair-sale/contract/wasm.sha256), made and used on a real local chain in Docker (fund, buy, sell back,
+    # the curve checked against the contract, the end with a fast-clock TEST ONLY build, every refusal, attacks),
+    # then its web page in a real browser. Linux only.
+    name: Fair sale end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:fair-sale
+
+  raffle:
+    # The raffle draw with real blocks of a local chain in Docker: lock, wait for the deciding blocks to be
+    # final, draw, check on the command line and in its web page in a real browser. Linux only.
+    name: Raffle end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:raffle
+
+  token-lock:
+    # The token lock template: built with the pinned compiler (the build must match
+    # tools/token-lock/contract/wasm.sha256), set up on a real local chain in Docker, real locks, vesting
+    # and staking pools with rewards in two tokens, every rule and a pre-load attack, then its web page in
+    # a real browser. Linux only.
+    name: Token lock end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:token-lock
+
   upgrades:
     # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
     # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the
@@ -416,6 +471,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:airdrop
+
+  airdrop-claims:
+    # The shared claims contract built from source (pinned compiler) and checked against its fingerprint,
+    # then on a real local chain in Docker: code lock, airdrops set up with the page's code, claims, end
+    # dates (chain time moved forward), burn, and the claim page in a real browser. Never touches mainnet.
+    name: Airdrop claims end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:airdrop-claims
 
   wallet-history:
     # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,

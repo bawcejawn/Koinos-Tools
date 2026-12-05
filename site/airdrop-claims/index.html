@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Airdrop claims · Koinos Tools</title>
+  <meta name="description" content="Type a Koinos address to see every airdrop waiting for it, and claim the tokens with your own wallet. Each airdrop shows when it ends.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math (large token amounts). -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Airdrop claims</h1>
+    <p>See every airdrop waiting for an address, and claim it.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Some airdrops are not sent: the tokens wait in a shared claims contract, and each person claims their own share.
+      Type any address to see every airdrop waiting for it, how much, and when it ends. Then claim with your own Kondor
+      wallet. To make one, use the <a href="../airdrop/">airdrop tool</a> and pick "Let people claim them".</p>
+
+    <h2>Why it matters</h2>
+    <p>The sender pays far less Mana, and you decide when to take the tokens. Each airdrop says plainly whether it ever
+      ends: after its end date, the claims contract keeps the unclaimed tokens locked for good or burns them, so they
+      never go back to the sender. The claims contract's code can never change: nobody, not even whoever uploaded it,
+      can make it move tokens another way.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Type your Koinos address (or click <strong>Use my Kondor address</strong>) and click
+        <strong>Find claims</strong>.</li>
+      <li>Read each airdrop: the token, the amount, whether the token passed our checks, and when it ends.</li>
+      <li>Click <strong>Claim</strong> (or <strong>Claim all</strong>). Kondor opens: check it says <code>claim</code>,
+        then accept. You pay a little Mana, so the wallet needs a little KOIN. No KOIN? Anyone can claim for your
+        address with their wallet: the tokens still only go to you.</li>
+    </ol>
+
+    <p class="notice">
+      This page never asks for a private key or seed phrase. Claims are signed in your own
+      <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet. The
+      page only claims tokens that pass our checks, because a claim runs the token's own code.
+    </p>
+
+    <h2>Find claims</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <div id="contract-row" hidden>
+        <label for="contract">Claims contract address (test chains only)</label>
+        <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <label for="address">Address</label>
+      <div class="row">
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="connect" type="button" class="secondary">Use my Kondor address</button>
+      </div>
+      <button id="find" type="button">Find claims</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="campaign-box" class="answer" hidden>
+      <h3 id="campaign-title"></h3>
+      <ul id="campaign-facts"></ul>
+      <button id="burn" type="button" class="secondary" hidden>Burn the unclaimed tokens</button>
+      <button id="cancel" type="button" class="secondary" hidden>Cancel this airdrop and get the tokens back (sender only)</button>
+    </section>
+
+    <section id="claims-box" hidden>
+      <table>
+        <thead><tr><th>Airdrop</th><th>Amount</th><th>Ends</th><th>Status</th></tr></thead>
+        <tbody id="claims-rows"></tbody>
+      </table>
+      <button id="claim-all" type="button" hidden>Claim all</button>
+      <button id="more" type="button" class="secondary" hidden>Show more</button>
+    </section>
+
+    <details>
+      <summary>More details: how claims work, what is safe, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The sender locks the tokens and the list in one shared claims contract, using the
+          <a href="../airdrop/">airdrop tool</a> (only tokens that pass our checks). Once it opens, the list can never
+          change and the sender can never take the tokens back.</li>
+        <li>Anyone can claim for an address (and pay the Mana for it), but the tokens only ever go to that address.</li>
+        <li><strong>End date.</strong> "Never ends" means the tokens stay claimable forever. With an end date, claims stop
+          at that time. What nobody claimed can then only be burned with the token's own burn (anyone can do it here,
+          the supply goes down), or stays in the claims contract for good if the token has no burn: the claims contract
+          can never send it anywhere. One exception: if the token's own owner can replace the token's code, that owner
+          could change the token itself. The page shows this next to each claim.</li>
+        <li>A claim runs the token's own code in a transaction you sign, so the page only claims tokens that pass our
+          checks. To be extra careful, claim with a wallet that holds little KOIN.</li>
+        <li>Tokens sent to the claims contract without setting up an airdrop are owed to nobody, and the next airdrop of
+          that token can use them. Always use the airdrop tool, which sends and sets up in one transaction.</li>
+        <li>The contract was uploaded with its code locked: it refuses any new code, any transaction made as itself, and
+          any token move it did not start itself. The page reads this from the contract before using it.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>The contract, its tests and the upload steps are in the
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/airdrop-claims">tool's README</a>. It is
+        tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -277,9 +277,9 @@
       "name": "Token lock: vesting, staking rewards and liquidity lock",
       "kind": "tool",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "Lock tokens until a date or release them bit by bit (vesting), pay holders staking rewards, or lock pool shares so liquidity cannot be pulled. A checked template, tried on the local test chain first.",
-      "page": null
+      "page": "token-lock"
     },
     {
       "id": "multisig",
@@ -317,9 +317,9 @@
       "name": "Fair sale with a bonding curve",
       "kind": "tool",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "Sell a token at a price that rises as more is sold, by a fixed public formula, so early and late buyers know the rules. Buyers can sell back to the curve. A simple template, not a launchpad.",
-      "page": null
+      "page": "fair-sale"
     },
     {
       "id": "raffle",
@@ -327,9 +327,19 @@
       "name": "Raffle and giveaway with provably fair winners",
       "kind": "tool",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
-      "page": null
+      "page": "raffle"
+    },
+    {
+      "id": "airdrop-claims",
+      "number": 43,
+      "name": "Airdrop claims",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "Find every airdrop waiting for an address and claim it with your own wallet. Each airdrop shows if and when it ends; after that, unclaimed tokens are locked forever or burned.",
+      "page": "airdrop-claims"
     }
   ]
 }

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Fair sale with a bonding curve · Koinos Tools</title>
+  <meta name="description" content="Sell a token at a price that rises in public steps. Buyers can sell back until the end; the creator is paid only after the end. Signed in your own Kondor wallet.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Fair sale with a bonding curve</h1>
+    <p>Sell a token at a price everyone can see in advance.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A sale contract for one token, and a page to use it. The tokens for sale are split into steps. The first step
+      is the cheapest, and each next step costs a bit more, by a formula fixed at the start. Buyers can sell their
+      tokens back to the sale until it ends (only tokens bought here). After the end, the creator gets the money raised and any tokens nobody
+      bought.</p>
+
+    <h2>Why it matters</h2>
+    <p>Everyone sees the same prices before buying, so nobody gets a secret deal. The creator can't take the money
+      until the sale is over, and until then buyers can change their mind and sell back. The sale always holds
+      exactly enough to pay everyone who sells back. It has no owner and no fee, and its rules can never change. It is
+      a simple template you run yourself, not a launchpad.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet and press <strong>Connect Kondor</strong> below.</li>
+      <li>Paste the sale address (or open the link someone shared) and press <strong>Open</strong>. The page shows
+        the price steps and what is sold so far.</li>
+      <li><strong>To buy:</strong> type how many tokens and press <strong>Buy</strong>. The page shows the most you
+        will pay. Press <strong>Buy</strong> again to open Kondor.</li>
+      <li><strong>To sell back</strong> before the end: type how many and press <strong>Sell back</strong> twice.</li>
+      <li>After the end, anyone can press <strong>Finish</strong>: the money and unsold tokens go to the creator.</li>
+      <li>Selling your own token? Open <em>Start a sale</em> at the bottom.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
+      wallet. The price of a token can still go up or down: selling back pays the price of the top step at that
+      moment, which can be less than you paid. Early buyers, the creator too if they buy, can sell back at a higher price than they paid, and that lowers what later buyers get back. Only use tokens you trust: a token's own code runs in every trade,
+      and a bad token could block sell-backs or take the money the sale holds. Try it first on the <a href="../local-chain/">local test chain</a>: it
+      is free and nothing is real.</p>
+
+    <h3>1. Network, sale and wallet</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+      </div>
+      <label for="sale">Sale address</label>
+      <div class="row">
+        <input id="sale" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="open-sale" class="secondary">Open</button>
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="wallet">Your wallet</label>
+      <select id="wallet"><option value="">Connect Kondor first</option></select>
+    </div>
+    <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    <div id="sale-box"></div>
+    <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
+    <div id="steps"></div>
+
+    <h3>2. Buy or sell back</h3>
+    <div class="form">
+      <label for="amount">How many tokens</label>
+      <input id="amount" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
+      <div class="row">
+        <button type="button" id="buy">Buy</button>
+        <button type="button" id="sell" class="secondary">Sell back</button>
+      </div>
+    </div>
+    <p id="trade-status" class="result" role="status" aria-live="polite"></p>
+    <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+
+    <details>
+      <summary>Start a sale</summary>
+      <p>Each sale gets its own contract with its own rules. They can never be changed, so try them on the local test
+        chain first.</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>: its address becomes the sale's address.</li>
+        <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the sale account for good</strong> (nobody can
+          move it, by design).</li>
+        <li>Pick your own wallet in section 1: it puts the tokens in and gets the money after the end.</li>
+        <li>Fill in the rules, share the new account with the page, pick it below and press <strong>Review</strong>,
+          then <strong>Make the sale</strong>. Then press <strong>Put the tokens in</strong> on the sale.</li>
+      </ol>
+      <div class="form">
+        <label for="new-name">Name</label>
+        <input id="new-name" type="text" placeholder="My token sale" autocomplete="off" maxlength="40">
+        <label for="new-token">Token for sale (its contract address)</label>
+        <input id="new-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+        <p class="hint" id="new-token-note"></p>
+        <label for="new-pay">Paid in (token contract address; KOIN is usual)</label>
+        <input id="new-pay" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+        <p class="hint" id="new-pay-note"></p>
+        <label for="new-amount">How many tokens to sell</label>
+        <input id="new-amount" type="text" inputmode="decimal" placeholder="1000000" autocomplete="off" maxlength="30">
+        <label for="new-steps">Price steps (1 to 100; 1 = one fixed price)</label>
+        <input id="new-steps" type="text" inputmode="numeric" value="10" autocomplete="off" maxlength="3">
+        <label for="new-start-price">Price of one token in the first step</label>
+        <input id="new-start-price" type="text" inputmode="decimal" placeholder="0.001" autocomplete="off" maxlength="30">
+        <label for="new-end-price">Price of one token in the last step</label>
+        <input id="new-end-price" type="text" inputmode="decimal" placeholder="0.01" autocomplete="off" maxlength="30">
+        <label for="new-days">Sale lasts (days, 1 to 90)</label>
+        <input id="new-days" type="text" inputmode="numeric" value="7" autocomplete="off" maxlength="2">
+        <label for="new-delay">Sale opens in (hours, 0 = as soon as the tokens are in)</label>
+        <input id="new-delay" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
+        <datalist id="known-tokens"></datalist>
+        <label for="deploy-account">New account (becomes the sale)</label>
+        <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label><input id="deploy-unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
+        <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else, and the rules can never change</label>
+        <div id="deploy-review"></div>
+        <div class="row"><button type="button" id="deploy">Review</button></div>
+      </div>
+      <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The sale is an AssemblyScript contract (<code>koinos-tools-fair-sale/1</code>), MIT licensed, one per sale.
+        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build
+        is reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
+      <p>The curve: <code>supply</code> is split into <code>steps</code> equal parts; part k costs
+        <code>start_price + (end_price - start_price) &times; k / (steps - 1)</code> pay-token base units per whole
+        sale token. V(x), the value of the curve up to x sold, adds each full part and the part of x's step, each
+        rounded down. A buy of n pays V(sold + n) - V(sold); a sell-back of n gets V(sold) - V(sold - n). So the sale
+        always holds exactly V(sold), and splitting trades can't gain or lose a base unit. <code>initialize</code>
+        (once, in the deploy transaction, signed by the sale address) checks that V(supply) fits in a token amount.
+        <code>fund</code> (the creator, once) pulls exactly <code>supply</code>. <code>buy</code> and
+        <code>sell</code> work between start and end, with a most-to-pay / least-to-get limit; a wallet can sell
+        back only what it bought here (<code>get_bought</code>), so outside tokens can't take buyers' money. <code>finish</code>
+        (anyone, after the end) sends the money and unsold tokens to the creator. It is uploaded with all three
+        <code>authorizes_*</code> switches on, every change takes a reentrancy lock first, and tokens that keep a fee
+        on transfers are refused.</p>
+      <p>Read a sale from your own code (browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
+import { readInfo, quoteBuy } from './tools/fair-sale/src/sale.js';
+
+const provider = new Provider(['https://api.koinos.io']);
+const info = await readInfo({ provider, address: '1Sale...' });
+console.log(info.sold, info.reserve, await quoteBuy({ provider, address: '1Sale...', amount: 100000000n }));</pre></div>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:fair-sale-contract</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/fair-sale">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

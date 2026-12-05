@@ -1,0 +1,16 @@
+{
+  "name": "koinos-tools-airdrop-claims-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Koinos Tools airdrop claims: lock tokens for a list of addresses, each claims their own share.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release",
+    "build:test-relay": "asc test-relay/index.ts --config asconfig.json --target release --outFile build-test/test-relay.wasm"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}
