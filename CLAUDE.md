@@ -139,6 +139,8 @@ npm run build:escrow-contract # build the escrow contract (used by test:escrow a
 npm run test:escrow   # escrow end to end: deploy, make, take, cancel on a local chain, plus its page (needs Docker)
 npm run build:token-contract # build the launch token template (used by test:token-launch and the Pages build)
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
+npm run build:dao-contract # build the DAO voting contract (used by test:dao-voting and the DAO voting page)
+npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
 npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 ```

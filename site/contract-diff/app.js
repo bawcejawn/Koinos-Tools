@@ -116,7 +116,10 @@ async function twoContracts(first, second) {
   showResult({ ...a, label: short(first) }, { ...b, label: short(second) }, `${short(first)} compared with ${short(second)}`);
 }
 
+let busy = false; // one lookup at a time, so an older answer never replaces a newer one
+
 async function run(first, second) {
+  if (busy) return;
   const status = $('status');
   status.className = 'result';
   $('result-box').hidden = true;
@@ -132,6 +135,9 @@ async function run(first, second) {
     return;
   }
   status.textContent = 'Reading the chain...';
+  busy = true;
+  const button = $('lookup').querySelector('button');
+  if (button) button.disabled = true;
   try {
     if (second) await twoContracts(first, second);
     else await oneContract(first);
@@ -144,6 +150,9 @@ async function run(first, second) {
   } catch (e) {
     status.className = 'result bad';
     status.textContent = /typo|not a Koinos address|No contract/.test(e.message) ? e.message : `Could not read the chain: ${e.message}. Try again in a minute.`;
+  } finally {
+    busy = false;
+    if (button) button.disabled = false;
   }
 }
 
@@ -157,9 +166,11 @@ $('pick').addEventListener('submit', (e) => {
   const b = versions[Number($('pick-b').value)];
   if (!a || !b) return;
   if (a === b) {
+    $('status').className = 'result bad';
     $('status').textContent = 'Pick two different versions.';
     return;
   }
+  $('status').className = 'result';
   $('status').textContent = '';
   showResult(a, b, `${a.label} → ${b.label}`);
 });

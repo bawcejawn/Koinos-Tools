@@ -31,6 +31,15 @@ test('the page shows data only as text and imports only this repo\'s code', () =
   assert.match(app, /ONE_WAY\.includes\(action\) && !\$\('action-confirm'\)\.checked/);
 });
 
+test('a link can only point the page at a node on this computer, never at someone else\'s node', () => {
+  const app = read('site/token-launch/app.js');
+  const source = app.match(/const LOCAL_NODE = (\/.+\/);/)[1];
+  const LOCAL_NODE = new Function(`return ${source}`)();
+  for (const ok of ['http://127.0.0.1:8460', 'http://localhost:8080/', 'http://127.0.0.1']) assert.ok(LOCAL_NODE.test(ok), ok);
+  for (const bad of ['https://attacker.example', 'http://127.0.0.1.attacker.example', 'http://localhost@attacker.example', 'http://localhost:80evil', 'javascript:alert(1)']) assert.ok(!LOCAL_NODE.test(bad), bad);
+  assert.match(app, /if \(LOCAL_NODE\.test\(params\.get\('rpc'\)/);
+});
+
 test('the site build copies the tool code and the built template', () => {
   assert.ok(TOOL_SOURCES.includes('tools/token-launch/src'));
   assert.deepEqual(BUILT_CODE.find(([from]) => from.startsWith('tools/token-launch/')), ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm']);

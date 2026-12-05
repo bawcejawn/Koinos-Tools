@@ -23,4 +23,5 @@ tools/abi-registry/abi-data/
 site/rpc-nodes/data/
 tools/escrow/contract/build/
 tools/token-launch/contract/build/
+tools/dao-voting/contract/build/
 tools/token-lock/contract/build/

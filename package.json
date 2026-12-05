@@ -51,6 +51,8 @@
     "governance": "node tools/governance/src/cli.js",
     "build:escrow-contract": "npm ci --prefix tools/escrow/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/escrow/contract",
     "test:escrow": "npm run build:escrow-contract && node --test tools/escrow/e2e/escrow.e2e.js",
+    "build:dao-contract": "npm ci --prefix tools/dao-voting/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/dao-voting/contract",
+    "test:dao-voting": "npm run build:dao-contract && node --test tools/dao-voting/e2e/dao-voting.e2e.js",
     "build:governance-contract": "npm ci --prefix tools/governance/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/governance/contract",
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
