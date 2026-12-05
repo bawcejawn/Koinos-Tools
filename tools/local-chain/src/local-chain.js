@@ -187,13 +187,16 @@ export class LocalChain {
     }
   }
 
-  // Produces one block holding every pending transaction. Calls are queued so blocks never overlap.
+  // Produces one block holding the pending transactions, oldest first, as many as fit in the chain's
+  // limits per block (like a real block producer: the rest wait for the next block). Calls are queued
+  // so blocks never overlap.
   // auto: made by produceLoop, so skipped (resolves to null) while blocks are paused.
   produceBlock({ auto = false } = {}) {
     const next = this.queue.then(async () => {
       if (auto && this.paused) return null;
       const head = await this.provider.getHeadInfo();
-      const { pending_transactions: pending = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '500' });
+      const { pending_transactions: all = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '500' });
+      const pending = await this.fitInBlock(all);
       const height = Number(head.head_topology.height ?? 0) + 1;
       // Timestamps must go up from block to block, even when two blocks are made in the same millisecond.
       this.lastTimestamp = Math.max(Date.now(), this.lastTimestamp + 1, Number(head.head_block_time ?? 0) + 1);
@@ -207,6 +210,32 @@ export class LocalChain {
     });
     this.queue = next.catch(() => {});
     return next;
+  }
+
+  // The pending transactions, oldest first, that fit together in one block: the chain refuses a whole
+  // block whose transactions use more compute, disk or network than its limits. Always at least one,
+  // so a transaction too big for any block still gets its answer from the chain.
+  async fitInBlock(pending) {
+    if (pending.length <= 1) return pending;
+    let limits;
+    try {
+      limits = (await this.provider.call('chain.get_resource_limits', {}))?.resource_limit_data;
+    } catch {
+      return pending;
+    }
+    const kinds = ['compute_bandwidth', 'disk_storage', 'network_bandwidth'];
+    const used = Object.fromEntries(kinds.map((k) => [k, 0n]));
+    const out = [];
+    for (const p of pending) {
+      const fits = kinds.every((k) => {
+        const limit = BigInt(limits?.[`${k}_limit`] ?? 0);
+        return limit === 0n || used[k] + BigInt(p[`${k}_used`] ?? 0) <= limit;
+      });
+      if (!fits && out.length > 0) break;
+      for (const k of kinds) used[k] += BigInt(p[`${k}_used`] ?? 0);
+      out.push(p);
+    }
+    return out;
   }
 
   // Makes n empty blocks right away. Useful in tests: after 60 blocks, Mana the mempool

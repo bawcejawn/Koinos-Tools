@@ -217,9 +217,9 @@
       "name": "Airdrop tool",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Send a token to many wallets at once: upload a list or pick a token's holders. The token must pass our contract checks first, and every transfer is signed in your own wallet.",
-      "page": null
+      "page": "airdrop"
     },
     {
       "id": "token-launch",
@@ -227,9 +227,9 @@
       "name": "Token launch templates",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Start your own token from a checked template, with an optional buy and sell tax. A simple tool to launch a real token, tried on the local test chain first. Not a launchpad.",
-      "page": null
+      "status": "live",
+      "summary": "Start a real token from a checked template, with an optional buy and sell tax (at most 10%, can only go down), a fixed supply and a code you can lock forever. Try it on the local test chain first. Not a launchpad.",
+      "page": "token-launch"
     },
     {
       "id": "sign-preview",

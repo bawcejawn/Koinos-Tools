@@ -24,6 +24,8 @@ const REVIEWED = {
   'site/twap-price/app.js': "koilib's built-in utils.tokenAbi",
   'tools/abi-registry/src/decode.js': 'a library: callers pass the ABI; see the callers below',
   'tools/escrow/src/escrow.js': 'ESCROW_ABI (generated from tools/escrow/contract/messages.js) and TOKEN_APPROVE_ABI, both in the code',
+  'tools/airdrop/src/send.js': "koilib's built-in utils.tokenAbi (transfer events are decoded by hand, no ABI)",
+  'tools/token-launch/src/launch.js': 'LAUNCH_TOKEN_ABI only, generated in this repo (tools/token-launch/src/abi.js, checked by its tests)',
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
 };
 

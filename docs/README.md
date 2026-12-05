@@ -11,8 +11,12 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Faster back-to-back transactions](research/fast-back-to-back-transactions.md): what Koinos already
   shipped (up to 10 waiting transactions per account), what we measured on the local chain, and
   how apps should send without waiting for blocks (item 18).
+- [Sources for the token airdrop](research/airdrop-sources.md): what the Koinos community already
+  has for airdrops (item 31), what the airdrop reuses from this site, and what we measured.
 - [Everyday wallet tools](research/everyday-wallet-tools.md): what exists for wallet history, a
   portfolio and an address book on Koinos, and what we learned from real mainnet history (items 28 to 30).
+- [Token launch templates](research/token-launch.md): what exists for launching a Koinos token, how
+  the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
 - [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
   community already has for the burn reward calculator (item 35) and the contract diff (item 36).
 - [Contract templates](research/contract-templates.md): what exists for escrow, DAO voting, a fair sale

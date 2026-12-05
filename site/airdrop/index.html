@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Token airdrop · Koinos Tools</title>
+  <meta name="description" content="Send a Koinos token to a list of addresses, or to every holder of a token, signing in your own wallet. Only tokens that pass our contract checks can be sent.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math (large token amounts). -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Token airdrop</h1>
+    <p>Send a token to many addresses at once, or to everyone who holds a token.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that sends one token to a list of wallets. Paste or upload your list of addresses and amounts, or pick a
+      token and send to all of its holders. It packs up to 40 transfers into each transaction, and you sign each one in
+      your own Kondor wallet.</p>
+
+    <h2>Why it matters</h2>
+    <p>Sending to hundreds of people one by one is slow and easy to get wrong. Airdrops are also a favourite trick of
+      scammers, who push fake tokens into many wallets. So this page only sends tokens that pass our checks: their code
+      was checked, they are not a copy of another token, and you see who can change them.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet in Chrome, Brave or Edge, and have the tokens and some Mana in it.</li>
+      <li>In <strong>1. Your wallet</strong>, leave the network on <strong>Koinos mainnet</strong> and click
+        <strong>Connect Kondor</strong>.</li>
+      <li>In <strong>2. The token</strong>, paste the token's address and click <strong>Check the token</strong>. Every
+        line must show ✓. If one shows ✗, the page will not send it, and says how to fix it.</li>
+      <li>In <strong>3. Who gets it</strong>, paste your list (one <code>address, amount</code> per line) or upload a
+        .csv file. Or pick <strong>Holders of a token</strong> and click <strong>Read the holders</strong>.</li>
+      <li>Click <strong>Check the list</strong>. Read the total, the number of transactions and the Mana it needs. Fix
+        any line marked as a problem.</li>
+      <li>In <strong>4. Send</strong>, tick the box and click <strong>Start the airdrop</strong>. Kondor opens once for a
+        free test run, then once per transaction. Check each one says <code>transfer</code>, then accept.</li>
+      <li>When it is done, click <strong>Download the report</strong> to keep a list of who got what.</li>
+    </ol>
+
+    <p class="notice">
+      This page never asks for a private key or seed phrase. Every transaction is signed in your own
+      <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet,
+      and you see it there before anything is sent. Sent tokens cannot be taken back: check the list first.
+    </p>
+
+    <h2>1. Your wallet</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="sender">Sending wallet</label>
+      <div class="row">
+        <input id="sender" type="text" placeholder="Click Connect Kondor" autocomplete="off" spellcheck="false" maxlength="40" readonly>
+        <button id="connect" type="button" class="secondary">Connect Kondor</button>
+      </div>
+    </div>
+
+    <h2>2. The token</h2>
+    <div class="form">
+      <label for="token">Token address</label>
+      <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <button id="audit" type="button">Check the token</button>
+    </div>
+    <div id="audit-box" class="answer" hidden>
+      <p id="audit-verdict"></p>
+      <ul id="audit-checks" class="checks"></ul>
+      <p id="audit-balance"></p>
+    </div>
+
+    <h2>3. Who gets it</h2>
+    <div class="form">
+      <fieldset class="choice">
+        <legend>Send to</legend>
+        <label><input type="radio" name="source" value="list" checked> My list of addresses</label>
+        <label><input type="radio" name="source" value="holders"> Holders of a token</label>
+      </fieldset>
+
+      <div id="list-box">
+        <label for="list">Addresses and amounts, one per line: <code>address, amount</code></label>
+        <textarea id="list" rows="8" spellcheck="false" autocomplete="off" placeholder="1ABC..., 25&#10;1DEF..., 10.5"></textarea>
+        <label for="list-file">Or upload a .csv or .txt file</label>
+        <input id="list-file" type="file" accept=".csv,.txt,text/csv,text/plain">
+        <label for="same-amount">Same amount for everyone (optional, for lines with only an address)</label>
+        <input id="same-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 10">
+      </div>
+
+      <div id="holders-box" hidden>
+        <label for="holders-token">Holders of which token? (leave empty for the token above)</label>
+        <input id="holders-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="read-holders" type="button" class="secondary">Read the holders</button>
+        <label for="holders-file">Or open a holders file saved by the <a href="../token-holders/">token holders</a> page</label>
+        <input id="holders-file" type="file" accept=".json,application/json">
+        <p id="holders-status" class="notes" role="status" aria-live="polite"></p>
+        <label for="split">How much each holder gets</label>
+        <select id="split">
+          <option value="same">The same amount each</option>
+          <option value="share">Split a total by how much they hold</option>
+        </select>
+        <label for="holders-amount" id="holders-amount-label">Amount each</label>
+        <input id="holders-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 10">
+        <label for="min-held">Leave out holders with less than (optional, in the held token)</label>
+        <input id="min-held" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 1">
+        <label><input id="skip-contracts" type="checkbox" checked> Leave out contracts (pools, exchanges and apps)</label>
+      </div>
+
+      <button id="plan" type="button">Check the list</button>
+    </div>
+    <section id="plan-box" hidden>
+      <p id="plan-summary"></p>
+      <ul id="plan-errors" class="notes"></ul>
+      <table>
+        <thead><tr><th>#</th><th>Address</th><th>Amount</th></tr></thead>
+        <tbody id="plan-rows"></tbody>
+      </table>
+      <p id="plan-more" class="notes"></p>
+    </section>
+
+    <h2>4. Send</h2>
+    <div class="form">
+      <label><input id="confirm" type="checkbox"> I checked the token, the list and the total. Sent tokens cannot be taken back.</label>
+      <div class="row">
+        <button id="start" type="button" disabled>Start the airdrop</button>
+        <button id="stop" type="button" class="secondary" hidden>Stop after this transaction</button>
+      </div>
+      <div class="row">
+        <button id="recheck" type="button" class="secondary" hidden>Check what was sent</button>
+        <button id="report" type="button" class="secondary" hidden>Download the report</button>
+      </div>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <section id="send-box" hidden>
+      <progress id="send-progress" max="1" value="0"></progress>
+      <table>
+        <thead><tr><th>Transaction</th><th>Recipients</th><th>Status</th></tr></thead>
+        <tbody id="send-rows"></tbody>
+      </table>
+    </section>
+
+    <details>
+      <summary>More details: the checks, Mana, what already exists, code</summary>
+      <h3>The token checks</h3>
+      <ul>
+        <li><strong>Its code was checked:</strong> its source is verified on the <a href="../source-verification/">source
+          verification</a> page, or it runs a token code someone checked (listed in the <a href="../token-list/">token list</a>),
+          or it is a verified token whose code has not changed since. KOIN and VHP are system contracts.</li>
+        <li><strong>Not a copy:</strong> it is not a known look-alike, its symbol does not read like a verified token's,
+          and its name has no hidden letters.</li>
+        <li><strong>Who can change it</strong> is shown from the <a href="../upgrade-transparency/">upgrade</a> page's
+          reader. It does not block the send, because most tokens can be upgraded by their owner.</li>
+        <li>Before every transaction the page checks again that the token still runs the code that passed.</li>
+      </ul>
+      <h3>Mana and speed</h3>
+      <ul>
+        <li>On the local test chain one transfer uses about 0.013 Mana, and at most 76 fit in one transaction. The page
+          sends 40 per transaction and makes it smaller if a token's transfer costs more.</li>
+        <li>The free test run measures the Mana for this token, so each real transaction is limited to what it needs.</li>
+        <li>Transactions go out back to back without waiting for blocks (up to 10 waiting at once), as found in the
+          <a href="../fast-tx-research/">back-to-back transactions</a> research. If your Mana is held by the ones just
+          sent, the page waits for it.</li>
+        <li>If a token takes a tax on transfers, the page reads the token's own events and tells you who got less.</li>
+        <li>If the page closes or the node stops answering, open it again <strong>in the same browser</strong> with the
+          same token and list, and click <strong>Check what was sent</strong>: it asks the chain which transactions went
+          through. A transaction that is tried again always keeps its own transaction number, and the chain never
+          accepts two transactions with the same number, so nobody is paid twice.</li>
+        <li>The page remembers what was sent in this browser only. In another browser, or after clearing it, the same
+          list would be sent again: finish an airdrop where you started it, and keep the report.</li>
+        <li>Do not send anything else from the wallet until the airdrop is done.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Koin Crew built an airdrop tool for Koinos some time ago; we could not find its code or page online.</li>
+        <li><a href="https://github.com/koinos/koinos-airdrop-tool">koinos/koinos-airdrop-tool</a> (2022) made the
+          ERC-20 KOIN snapshot for Koinos mainnet's start. It reads balances; it does not send tokens.</li>
+        <li>Other chains have multisenders (Bitbond Token Tool and others). Koinos needs no special contract: one
+          transaction can hold many transfers.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>The code and its tests are in the
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/airdrop">tool's README</a>. It is tested end to
+        end on the <a href="../local-chain/">local test chain kit</a>, including the page in a real browser.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
