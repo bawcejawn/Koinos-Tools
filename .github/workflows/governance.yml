@@ -31,10 +31,10 @@ jobs:
       contents: read
       issues: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # No npm install needed: the check has no dependencies.
@@ -51,7 +51,7 @@ jobs:
           --issues "$RUNNER_TEMP/governance/open-issues.json"
           --plan "$RUNNER_TEMP/governance/plan.json"
           --page-url "https://bawcejawn.github.io/Koinos-Tools/governance/"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: governance-issue-plan
           path: ${{ runner.temp }}/governance/plan.json
@@ -68,7 +68,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: governance-issue-plan
           path: ${{ runner.temp }}/governance

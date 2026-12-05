@@ -330,7 +330,11 @@ export function decodeField1(bytes, type) {
   return found;
 }
 
+// The only node methods this file sends: it reads, and never changes the chain.
+export const READ_METHODS = Object.freeze(['chain.get_chain_id', 'chain.read_contract']);
+
 async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = 10_000 } = {}) {
+  if (!READ_METHODS.includes(method)) throw new Error(`not a read call: ${method}`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
