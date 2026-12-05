@@ -53,6 +53,7 @@
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
+    "test:contract-diff": "node --test tools/contract-diff/e2e/contract-diff.e2e.js",
     "burn-rewards": "node tools/burn-rewards/src/cli.js",
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",

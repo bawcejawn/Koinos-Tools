@@ -49,6 +49,7 @@ export const TOOL_SOURCES = [
   'tools/burn-rewards/src',
   'tools/portfolio/src',
   'tools/address-book/src',
+  'tools/contract-diff/src',
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
