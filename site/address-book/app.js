@@ -1,0 +1,282 @@
+// Address book and address check page. READ ONLY on the chain: no wallet, no key; nothing is signed
+// or sent. The book (public addresses and the person's own names for them) is kept in this
+// browser's localStorage and in files the person saves; nothing is uploaded. Everything from the
+// chain, the book or a loaded file is shown with textContent, never as HTML.
+
+import {
+  LIMITS, MAINNET_CHAIN_ID, bookFile, checkAddress, loadBook, makeKnowledge, mergeBooks, removeEntry, resolveInput, saveEntry, storeBook,
+} from '../lib/tools/address-book/src/address-book.js';
+import { describe, makeContext as historyContext, readHistoryPage, addTimes } from '../lib/tools/wallet-history/src/history.js';
+import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { copyButton } from '../assets/copy.js';
+
+const NODES = {
+  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
+  local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
+};
+const LEVEL_WORDS = { danger: 'Stop', warning: 'Look closer', info: 'Good to know', ok: 'Fine' };
+const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', ok: 'good' };
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), target: $('target'), check: $('check'),
+  status: $('status'), result: $('result'), verdict: $('verdict'), findings: $('findings'), resultLinks: $('result-links'),
+  entryAddress: $('entry-address'), entryLabel: $('entry-label'), entryNote: $('entry-note'), entryWatch: $('entry-watch'), save: $('save'),
+  bookStatus: $('book-status'), refresh: $('refresh'), exportBook: $('export'), importButton: $('import-button'), importFile: $('import'),
+  entries: $('entries'), bookHint: $('book-hint'),
+};
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+const say = (where, text, kind = '') => where.replaceChildren(el('span', { class: kind, text }));
+
+function nodeChoice() {
+  const choice = ui.network.value;
+  if (choice !== 'custom') return { choice, url: NODES[choice].url };
+  let url;
+  try {
+    url = new URL(ui.customUrl.value.trim());
+  } catch {
+    throw new Error('The node address must be a full web address, like https://api.example.com');
+  }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
+  return { choice, url: url.href };
+}
+
+// ---- the book ----
+
+let storage = null;
+try {
+  storage = window.localStorage;
+} catch {
+  storage = null;
+}
+let book = { standard: 'koinos-address-book/1', entries: [] };
+const activity = new Map(); // address -> { text, time } from the last refresh
+
+function keep(next) {
+  book = next;
+  try {
+    if (storage) storeBook(storage, book);
+  } catch {
+    say(ui.bookStatus, 'This browser would not keep the book (it may be full or in private mode). Save it to a file.', 'bad');
+  }
+  renderBook();
+}
+
+const pageLink = (folder, address, choice) => {
+  const u = new URL(`../${folder}/`, location.href);
+  u.searchParams.set('address', address);
+  if (choice === 'local') u.searchParams.set('network', 'local');
+  return u.href;
+};
+
+function renderBook() {
+  ui.entries.replaceChildren();
+  const choice = ui.network.value;
+  for (const e of book.entries) {
+    const name = el('td', {}, el('strong', { text: e.label }));
+    if (e.watch) name.append(' ', el('span', { class: 'pill', text: 'Watch' }));
+    if (e.note) name.append(el('br'), el('span', { class: 'hint', text: e.note }));
+    const addr = el('td', {}, el('span', { class: 'addr', text: e.address }), ' ', copyButton(e.address));
+    const seen = activity.get(e.address);
+    const act = el('td', { class: 'hint', text: e.watch ? (seen ? seen.text : 'Click Refresh watch list') : '–' });
+    const actions = el('div', { class: 'entry-actions' },
+      el('a', { href: pageLink('wallet-history', e.address, choice), text: 'History' }),
+      el('a', { href: pageLink('portfolio', e.address, choice), text: 'Portfolio' }),
+      el('a', { href: pageLink('wallet-scanner', e.address, choice), text: 'Safety scan' }));
+    const checkIt = el('button', { type: 'button', class: 'secondary', text: 'Check' });
+    checkIt.addEventListener('click', () => {
+      ui.target.value = e.address;
+      check();
+    });
+    const edit = el('button', { type: 'button', class: 'secondary', text: 'Edit' });
+    edit.addEventListener('click', () => {
+      ui.entryAddress.value = e.address;
+      ui.entryLabel.value = e.label;
+      ui.entryNote.value = e.note ?? '';
+      ui.entryWatch.checked = Boolean(e.watch);
+      ui.entryLabel.focus();
+    });
+    const remove = el('button', { type: 'button', class: 'secondary', text: 'Remove' });
+    remove.addEventListener('click', () => {
+      keep(removeEntry(book, e.address));
+      say(ui.bookStatus, `Removed "${e.label}".`, 'ok');
+    });
+    actions.append(checkIt, edit, remove);
+    ui.entries.append(el('tr', {}, name, addr, act, el('td', {}, actions)));
+  }
+  if (!book.entries.length) ui.entries.append(el('tr', {}, el('td', { colspan: '4', text: 'No addresses saved yet.' })));
+  const watched = book.entries.filter((e) => e.watch).length;
+  ui.bookHint.textContent = `${book.entries.length} of ${LIMITS.entries} addresses, ${watched} of ${LIMITS.watch} watched. Kept only in this browser.`;
+  ui.refresh.disabled = watched === 0;
+}
+
+ui.save.addEventListener('click', async () => {
+  try {
+    const next = await saveEntry(book, { address: ui.entryAddress.value, label: ui.entryLabel.value, note: ui.entryNote.value, watch: ui.entryWatch.checked });
+    const saved = next.entries.find((x) => x.address === ui.entryAddress.value.trim());
+    keep(next);
+    say(ui.bookStatus, `Saved "${saved.label}".`, 'ok');
+    ui.entryAddress.value = '';
+    ui.entryLabel.value = '';
+    ui.entryNote.value = '';
+    ui.entryWatch.checked = false;
+  } catch (error) {
+    say(ui.bookStatus, error.message, 'bad');
+  }
+});
+
+ui.exportBook.addEventListener('click', () => {
+  const blob = new Blob([bookFile(book)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `koinos-address-book-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+});
+
+ui.importButton.addEventListener('click', () => ui.importFile.click());
+ui.importFile.addEventListener('change', async () => {
+  const file = ui.importFile.files?.[0];
+  ui.importFile.value = '';
+  if (!file) return;
+  if (file.size > LIMITS.fileBytes) {
+    say(ui.bookStatus, 'That file is too big to be an address book.', 'bad');
+    return;
+  }
+  const r = await mergeBooks(book, await file.text());
+  if (r.problem) {
+    say(ui.bookStatus, r.problem, 'bad');
+    return;
+  }
+  keep(r.book);
+  say(ui.bookStatus, `Added ${r.added} address${r.added === 1 ? '' : 'es'}${r.skipped ? `, skipped ${r.skipped} (already in the book, or not valid)` : ''}.`, 'ok');
+});
+
+// ---- watch list: the latest thing that happened to each watched address ----
+
+let lists = null;
+async function siteFiles() {
+  lists ??= await loadSiteFiles(new URL('../', location.href).href);
+  return lists;
+}
+
+async function connect() {
+  const { choice, url } = nodeChoice();
+  const chainId = await readChainId(url);
+  if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+  if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+  return { choice, url, chainId };
+}
+
+ui.refresh.addEventListener('click', async () => {
+  ui.refresh.disabled = true;
+  try {
+    say(ui.bookStatus, 'Reading the latest activity of each watched address…');
+    const node = await connect();
+    const { files, notes } = await siteFiles();
+    const ctx = historyContext({ chainId: node.chainId, files, notes, book: book.entries, chain: { url: node.url } });
+    for (const e of book.entries.filter((x) => x.watch)) {
+      try {
+        const page = await readHistoryPage(node.url, e.address, { limit: 1 });
+        await addTimes(node.url, page.items);
+        const item = page.items[0];
+        if (!item) {
+          activity.set(e.address, { text: 'No activity yet' });
+          continue;
+        }
+        const w = await describe(item, e.address, ctx);
+        activity.set(e.address, { text: `${item.time ? `${new Date(item.time).toLocaleString()}: ` : ''}${w.title}` });
+      } catch (error) {
+        activity.set(e.address, { text: `Could not read (${String(error?.message ?? error).slice(0, 80)})` });
+      }
+    }
+    renderBook();
+    say(ui.bookStatus, `Watch list read: ${new Date().toLocaleString()}.`, 'ok');
+  } catch (error) {
+    say(ui.bookStatus, `Could not read the watch list: ${String(error?.message ?? error).slice(0, 200)}`, 'bad');
+  } finally {
+    ui.refresh.disabled = !book.entries.some((e) => e.watch);
+  }
+});
+
+// ---- the check ----
+
+ui.network.addEventListener('change', () => {
+  ui.customRow.hidden = ui.network.value !== 'custom';
+  activity.clear();
+  renderBook();
+});
+ui.check.addEventListener('click', () => check());
+ui.target.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') check();
+});
+
+let busy = false;
+async function check() {
+  if (busy) return;
+  busy = true;
+  ui.check.disabled = true;
+  ui.result.hidden = true;
+  try {
+    say(ui.status, 'Connecting to the node…');
+    const node = await connect();
+    const { files, notes } = await siteFiles();
+    const target = await resolveInput(ui.target.value, { url: node.url, chainId: node.chainId });
+    say(ui.status, 'Checking…');
+    const knowledge = makeKnowledge({ chainId: node.chainId, files, notes });
+    const r = await checkAddress(target.address, { url: node.url, chainId: node.chainId, book, knowledge, name: target.name ?? null, nameWarnings: target.nameWarnings ?? [] });
+    render(r, node.choice);
+    say(ui.status, `Checked: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
+  } catch (error) {
+    say(ui.status, String(error?.message ?? error).slice(0, 300), 'bad');
+  } finally {
+    busy = false;
+    ui.check.disabled = false;
+  }
+}
+
+function render(r, choice) {
+  ui.verdict.className = `answer ${VERDICT_CLASS[r.verdict.level]}`;
+  ui.verdict.replaceChildren(
+    el('p', {}, el('strong', { text: r.verdict.text })),
+    el('p', {}, el('span', { class: 'addr', text: r.address }), ' ', copyButton(r.address)),
+  );
+  ui.findings.replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level}` },
+    el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ', el('span', { text: f.text }))));
+  ui.resultLinks.replaceChildren(
+    el('a', { href: pageLink('wallet-history', r.address, choice), text: 'Its history' }),
+    el('a', { href: pageLink('portfolio', r.address, choice), text: 'What it holds' }),
+    el('a', { href: pageLink('wallet-scanner', r.address, choice), text: 'Full safety scan' }),
+  );
+  if (!r.label) {
+    ui.entryAddress.value = r.address;
+    ui.entryLabel.value = '';
+  }
+  ui.result.hidden = false;
+}
+
+// ---- start ----
+
+(async () => {
+  const loaded = await loadBook(storage);
+  book = loaded.book;
+  if (loaded.problem) say(ui.bookStatus, loaded.problem, 'bad');
+  else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
+  renderBook();
+  // ?address=1... (from another page) fills in the check box; nothing is read until Check is clicked.
+  const params = new URLSearchParams(location.search);
+  const fromLink = params.get('address');
+  if (fromLink && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.target.value = fromLink;
+  if (params.get('network') === 'local') ui.network.value = 'local';
+})();

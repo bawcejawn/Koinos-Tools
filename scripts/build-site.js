@@ -48,7 +48,9 @@ export const TOOL_SOURCES = [
   'tools/airdrop/src',
   'tools/fast-tx-research/src',
   'tools/wallet-history/src',
+  'tools/burn-rewards/src',
   'tools/portfolio/src',
+  'tools/address-book/src',
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

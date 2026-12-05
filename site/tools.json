@@ -217,9 +217,9 @@
       "name": "Address book and address safety check",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Save addresses with your own labels, kept only in your browser. Check any address or @name before you send: wallet or contract, known app or token, a copy of one, or a look-alike of an address you saved.",
-      "page": null
+      "page": "address-book"
     },
     {
       "id": "airdrop",
@@ -247,9 +247,9 @@
       "name": "Preview before signing, for apps",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before they sign it. Uses the transaction explainer.",
-      "page": null
+      "status": "live",
+      "summary": "One line an app adds so its users see, in plain words, what a transaction will do before their wallet signs it, with Continue and Cancel. Uses the transaction explainer.",
+      "page": "sign-preview"
     },
     {
       "id": "chain-memory",
@@ -267,9 +267,9 @@
       "name": "Burn and block reward calculator",
       "kind": "tool",
       "category": "network",
-      "status": "building",
+      "status": "live",
       "summary": "What burning KOIN for VHP and producing blocks (yourself or in a pool) would earn, how often you would make a block, and how fast VHP turns back into KOIN. Live chain numbers, checked against real blocks. Read only.",
-      "page": null
+      "page": "burn-rewards"
     },
     {
       "id": "contract-diff",

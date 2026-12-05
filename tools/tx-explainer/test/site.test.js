@@ -49,5 +49,5 @@ test('the site build copies the explainer and everything it imports', () => {
     assert.ok(TOOL_SOURCES.includes(dir), dir);
   }
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  for (const i of imports) assert.match(i, /^\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency)\/src\/[a-z-]+\.js$/);
+  for (const i of imports) assert.match(i, /^(koilib|\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency)\/src\/[a-z-]+\.js)$/);
 });

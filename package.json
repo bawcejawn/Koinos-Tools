@@ -34,6 +34,7 @@
     "health-board": "node tools/health-board/src/cli.js",
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
     "test:tx-explainer": "node --test tools/tx-explainer/e2e/tx-explainer.e2e.js",
+    "test:sign-preview": "node --test tools/sign-preview/e2e/sign-preview.e2e.js",
     "mana-costs": "node tools/mana-calculator/src/cli.js",
     "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js",
     "names:recheck": "node tools/names/src/recheck.js",
@@ -52,7 +53,10 @@
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
+    "burn-rewards": "node tools/burn-rewards/src/cli.js",
+    "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
+    "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
     "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
