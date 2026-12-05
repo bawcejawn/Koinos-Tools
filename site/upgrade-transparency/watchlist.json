@@ -53,6 +53,97 @@
       }
     },
     {
+      "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
+      "name": "Proof of Burn (block production)",
+      "group": "system",
+      "known": null
+    },
+    {
+      "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
+      "name": "Koinos Nicknames",
+      "group": "app",
+      "known": null
+    },
+    {
+      "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+      "name": "A Few Pools pool contract",
+      "group": "app",
+      "app": {
+        "url": "https://afewpools.com/pools.html",
+        "site": "https://afewpools.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
+      "known": null
+    },
+    {
+      "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+      "name": "A Few Pools baskets contract",
+      "group": "app",
+      "app": {
+        "url": "https://afewpools.com/baskets.html",
+        "site": "https://afewpools.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/baskets",
+      "known": null
+    },
+    {
+      "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+      "name": "Knode Games vault",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/vault",
+      "known": null
+    },
+    {
+      "address": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
+      "name": "Knode Swap desk",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/desk",
+      "known": null
+    },
+    {
+      "address": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
+      "name": "Knode Games picks",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/picks",
+      "known": null
+    },
+    {
+      "address": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
+      "name": "Knode Games race picks",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/race",
+      "known": null
+    },
+    {
+      "address": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
+      "name": "Knode Games Mana sponsor",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/sponsor",
+      "known": null
+    },
+    {
       "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
       "name": "KOINDX token",
       "group": "token",

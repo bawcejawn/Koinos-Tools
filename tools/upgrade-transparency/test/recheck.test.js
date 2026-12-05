@@ -65,3 +65,17 @@ test('recheck: nothing recorded, a node that fails, a bad file and a wrong chain
   const other = fakeNode({ chainId: 'other' });
   await assert.rejects(recheck({ list: list(), nodes: ['https://n.example'], options: { fetchFn: other.fetchFn }, log: quiet }), /no node/);
 });
+
+test('recheck: a contract that updates often reports new code as a note, but a permission change as a problem', async () => {
+  const often = list();
+  often.contracts[1] = { ...often.contracts[1], group: 'app', updatesOften: true, changes: 'https://github.com/example/app/commits/main' };
+  const newCode = chain({ contracts: { [KOIN]: { codeSha256: SHA_A, system: true, flags: ON }, [TOKEN]: { codeSha256: 'c'.repeat(64), flags: OFF } } });
+  const a = await recheck({ list: often, nodes: ['https://n.example'], options: { fetchFn: newCode.fetchFn }, log: quiet });
+  assert.deepEqual(a.problems, []);
+  assert.ok(a.notes.some((n) => /code changed.*\(it updates often\)/.test(n)), a.notes.join('\n'));
+  assert.equal(a.updates.length, 1);
+  const newRule = chain({ contracts: { [KOIN]: { codeSha256: SHA_A, system: true, flags: ON }, [TOKEN]: { codeSha256: 'c'.repeat(64), flags: { ...OFF, upload: true } } } });
+  const b = await recheck({ list: often, nodes: ['https://n.example'], options: { fetchFn: newRule.fetchFn }, log: quiet });
+  assert.deepEqual(b.problems.length, 1);
+  assert.match(b.problems[0], /authorizes_upload_contract turned on/);
+});

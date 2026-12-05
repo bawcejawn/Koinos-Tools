@@ -151,7 +151,16 @@ when a person last checked it. This repository's copy is
       "name": "KOIN token",
       "group": "system",
       "systemName": "koin",
-      "known": { "codeSha256": "<64 hex>", "system": true, "flags": { "call": false, "transaction": false, "upload": false }, "checked": "2026-12-05" }
+      "known": { "codeSha256": "<64 hex>", "system": true, "flags": { "call": true, "transaction": true, "upload": true }, "checked": "2026-12-05" }
+    },
+    {
+      "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+      "name": "A Few Pools pool contract",
+      "group": "app",
+      "app": { "url": "https://afewpools.com/pools.html", "site": "https://afewpools.com/" },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
+      "known": null
     }
   ]
 }
@@ -161,6 +170,12 @@ when a person last checked it. This repository's copy is
 system contract (`get_contract_address`): a watcher checks that the name still points to this
 address, since moving a name is another way to replace a contract. `known` is `null` until the first
 check. `app` (optional) is as in notices. Checker: `validateWatchlist`.
+
+Some projects ship new versions all the time. For them, an entry can say `"updatesOften": true`
+and give `changes`, an `https://` link to the project's public list of changes (for example the
+commit history of its contract folder). A watcher then shows new code as news, with the date of the
+upload, rather than as an alarm, but still treats any change of the permission flags as a problem:
+the rule for who may change a contract matters more than any one version of it.
 
 This repository runs the check every day, read only, from a GitHub Action
 ([`upgrades.yml`](../../.github/workflows/upgrades.yml), `npm run upgrades:recheck`). It fails, and

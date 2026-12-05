@@ -84,7 +84,12 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
         return;
       }
       const changes = compareStates(c.known, state);
-      for (const ch of changes) problems.push(`${label}: ${ch}`);
+      // A project that ships updates often: a new upload is news, not an alarm. Losing the
+      // permission rule (or any flag change) is still a problem.
+      const flagChanges = changes.filter((ch) => !ch.startsWith('code changed'));
+      const report = c.updatesOften ? flagChanges : changes;
+      for (const ch of report) problems.push(`${label}: ${ch}`);
+      for (const ch of changes.filter((x) => !report.includes(x))) notes.push(`${label}: ${ch} (it updates often)`);
       if (changes.length) updates.push({ address: c.address, known: fresh });
       log(`  ${changes.length ? 'CHANGED ' : 'ok      '} ${label} code ${shortSha(state.codeSha256)}`);
     } catch (e) {

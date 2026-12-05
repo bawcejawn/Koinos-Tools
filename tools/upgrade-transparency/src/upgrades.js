@@ -463,7 +463,9 @@ export function validateWatchlist(list) {
       errors.push(`${where}: must be an object`);
       return;
     }
-    onlyKeys(c, ['address', 'name', 'group', 'systemName', 'app', 'known'], where, errors);
+    onlyKeys(c, ['address', 'name', 'group', 'systemName', 'app', 'updatesOften', 'changes', 'known'], where, errors);
+    if (c.updatesOften !== undefined && typeof c.updatesOften !== 'boolean') errors.push(`${where}: updatesOften must be true or false`);
+    if (c.changes !== undefined && !isWebLink(c.changes)) errors.push(`${where}: changes must be an https:// link`);
     if (!KOINOS_ADDRESS.test(String(c.address))) errors.push(`${where}: address is not a Koinos address`);
     if (seen.has(c.address)) errors.push(`${where}: ${c.address} is listed twice`);
     seen.add(c.address);

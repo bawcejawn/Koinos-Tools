@@ -152,6 +152,7 @@ function watchedRow(c) {
   const links = el('div', { class: 'links' });
   for (const a of tokenLinks.get(c.address) ?? []) links.append(link(a.url, a.name));
   if (c.app) links.append(appLinks(c.app));
+  if (c.changes) links.append(link(c.changes, 'What changed'));
   links.append(link(EXPLORER(c.address), 'KoinosScan'));
   const history = el('button', { type: 'button', class: 'secondary copy-small', 'data-check': c.address, text: 'History' });
   return el('tr', { 'data-address': c.address },
@@ -166,18 +167,34 @@ async function fillWatchedRow(row, c) {
     const state = await stateOf(c.address);
     const changes = compareStates(c.known, state);
     const code = el('td', { class: 'code-now' });
+    const codeOnly = changes.length > 0 && changes.every((ch) => ch.startsWith('code changed'));
     if (!c.known) code.append(el('span', { text: `${shortSha(state.codeSha256)} (not recorded yet)` }));
-    else if (changes.length) {
+    else if (c.updatesOften && codeOnly) {
+      // Its project ships updates often: a new version is news, shown with its date.
+      code.append(el('span', { class: 'ok', text: 'Updated since ' + c.known.checked }), el('div', { class: 'hint', text: `Now ${shortSha(state.codeSha256)}` }));
+    } else if (changes.length) {
       code.append(el('span', { class: 'bad', text: 'Changed since ' + c.known.checked }));
       for (const ch of changes) code.append(el('div', { class: 'hint', text: ch }));
     } else code.append(el('span', { class: 'ok', text: 'Same as on ' + c.known.checked }), el('div', { class: 'hint', text: shortSha(state.codeSha256) }));
     const v = verifiedNote(state.codeSha256);
     if (v) code.append(el('div', {}, v));
+    if (c.updatesOften) code.append(el('div', { class: 'hint', text: 'Its project updates it often.' }));
     row.children[1].replaceWith(code);
     row.children[2].replaceWith(ruleCell(state));
+    if (c.updatesOften) lastUpdate(code, c.address);
   } catch (e) {
     row.children[1].replaceWith(el('td', { class: 'code-now', text: `Could not read it: ${e.message}` }));
   }
+}
+
+// The date of the newest code upload (for contracts that are updated often).
+async function lastUpdate(cell, address) {
+  try {
+    const { uploads } = await readUploads(MAINNET_NODE, address, { pages: 1, pageSize: 50 });
+    if (!uploads.length) return;
+    const t = await readTxTime(MAINNET_NODE, uploads[0].tx);
+    if (t?.time) cell.append(el('div', { class: 'hint', text: `Last code update: ${when(t.time)}` }));
+  } catch { /* the date is extra: leave it out */ }
 }
 
 async function showWatched(list) {

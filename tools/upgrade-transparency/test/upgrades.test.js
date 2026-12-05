@@ -231,6 +231,9 @@ test('validateWatchlist accepts a good list and explains each problem', () => {
   assert.match(bad({ known: { codeSha256: SHA_A.toUpperCase(), system: false, flags: ALL_OFF, checked: '2026-12-05' } }), /64 lowercase hex/);
   assert.match(bad({ known: 'yes' }), /known must be an object/);
   assert.match(bad({ app: { demo: 'ftp://x.example' } }), /app.demo/);
+  assert.deepEqual(validateWatchlist(watchFile([entry({ updatesOften: true, changes: 'https://github.com/x/y/commits/main' })])), []);
+  assert.match(bad({ updatesOften: 'yes' }), /updatesOften must be true or false/);
+  assert.match(bad({ changes: 'javascript:alert(1)' }), /changes must be an https/);
   assert.match(validateWatchlist(watchFile([entry(), entry()])).join(), /listed twice/);
   assert.match(validateWatchlist(watchFile([])).join(), /non-empty/);
 });
