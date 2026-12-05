@@ -27,7 +27,9 @@
     "test:swap-quote": "node --test tools/swap-quote/e2e/swap-quote.e2e.js tools/swap-quote/e2e/page.e2e.js",
     "contract-scan": "node tools/token-list/src/chain-scan.js",
     "build:twap-contract": "npm ci --prefix tools/twap-price/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/twap-price/contract",
-    "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js"
+    "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js",
+    "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
+    "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

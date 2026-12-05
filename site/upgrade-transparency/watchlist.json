@@ -1,0 +1,693 @@
+{
+  "$comment": "Contracts whose code and permission flags are watched (koinos-upgrade-watchlist/1, see standards/upgrade-transparency). known is what a person last checked and recorded; npm run upgrades:recheck compares it with mainnet. Token links come from site/token-list/mainnet.json.",
+  "standard": "koinos-upgrade-watchlist/1",
+  "network": "mainnet",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "updated": "2026-12-05",
+  "contracts": [
+    {
+      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+      "name": "KOIN token",
+      "group": "system",
+      "systemName": "koin",
+      "known": {
+        "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "name": "VHP token",
+      "group": "system",
+      "known": {
+        "codeSha256": "648eeeedc7929c84fba3c8028fc88df830c903d7731017f80e75ed896d1e6f03",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
+      "name": "Governance",
+      "group": "system",
+      "systemName": "governance",
+      "known": {
+        "codeSha256": "833f9937a326562966987cbbcb7e4a15974773e3323f578cd0b71849654bd370",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
+      "name": "Proof of Burn (block production)",
+      "group": "system",
+      "known": {
+        "codeSha256": "18ca08156fb3e9bb951d4d362c4b4d0bb517b88fb14ab51f1e34c35c90ea403f",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
+      "name": "Koinos Nicknames",
+      "group": "app",
+      "known": {
+        "codeSha256": "7b0217ee9cf41f3aef0c0c3c2dc82953733099667287a923355a0a599c1f056b",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+      "name": "A Few Pools pool contract",
+      "group": "app",
+      "app": {
+        "url": "https://afewpools.com/pools.html",
+        "site": "https://afewpools.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
+      "known": {
+        "codeSha256": "5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+      "name": "A Few Pools baskets contract",
+      "group": "app",
+      "app": {
+        "url": "https://afewpools.com/baskets.html",
+        "site": "https://afewpools.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/baskets",
+      "known": {
+        "codeSha256": "5121b684db73062a841feb4b88a42e08cce2350a9b7023d84686ba5166f8cc73",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": false,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+      "name": "Knode Games vault",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/vault",
+      "known": {
+        "codeSha256": "11043e1fde1d8d7dbac75e9e5e788d058a7116b0dab6149fc09ecdc7b1c4258b",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
+      "name": "Knode Swap desk",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/desk",
+      "known": {
+        "codeSha256": "309506ccfaadd3427e937aa88cd34c9ea2a9e6088e49e51f014d546489dd5f35",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
+      "name": "Knode Games picks",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/picks",
+      "known": {
+        "codeSha256": "92d555d0680157854452e35162c1b1c5c100904996194b8c1c848df50e5e1c3d",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
+      "name": "Knode Games race picks",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/race",
+      "known": {
+        "codeSha256": "9993581baf822cd070331008441c5ad974f5c0b134520dfb7422b9efd1873864",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
+      "name": "Knode Games Mana sponsor",
+      "group": "app",
+      "app": {
+        "site": "https://knodegames.com/"
+      },
+      "updatesOften": true,
+      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/sponsor",
+      "known": {
+        "codeSha256": "b84e1add3ffa14a7d1933d5ce5a4ad33caa4bca887a489f87f710b3c121c83a6",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": true,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+      "name": "KOINDX token",
+      "group": "token",
+      "known": {
+        "codeSha256": "9959078247cb816a6aa318af6eedf951152697db8d40c38698d900566d9e30a2",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG",
+      "name": "vETH token",
+      "group": "token",
+      "known": {
+        "codeSha256": "51a5dd3628dd1e6f37a361f9e3bb7b2c4d0aa1d588c59922c282c63bd6dc73e7",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+      "name": "vUSDT token",
+      "group": "token",
+      "known": {
+        "codeSha256": "e7015d50bdf5cf1efc1e515084c55d9d1b2d888080b55e8480afea156375657b",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+      "name": "vUSDC token",
+      "group": "token",
+      "known": {
+        "codeSha256": "525de7bfde894132d20859c6ab0dbf8b6f5c9823f8f627f7624b710dce6fd14d",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1NHReq2apWsQ6UPBjNqcV3ABsj88Ncimiy",
+      "name": "pVHP token",
+      "group": "token",
+      "known": {
+        "codeSha256": "39736fb7b0efac78bad4d88a15067223f1e4bf305f02dcfb3765d6e854480606",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1LeWGhDVD8g5rGCL4aDegEf9fKyTL1KhsS",
+      "name": "KAN token",
+      "group": "token",
+      "known": {
+        "codeSha256": "7d53e45b4bf3e1e29f335ebccfa9123226375c73606b16ef3e56d0eaf36a4bfb",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": true,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+      "name": "BTK token",
+      "group": "token",
+      "known": {
+        "codeSha256": "3f38f3d70c6e35068e2e44de90248092fe4e4df67745d5e0203128b6072ab71e",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD",
+      "name": "KCT token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1A7ix1dr77wUVD3XtCwbthbysT5LeB1CeG",
+      "name": "DRUGS token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "17t977jJZ7DYKPQsjqtStbpvmde1DditXW",
+      "name": "UP token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1Q9o3uTa6L9XMFeUM5yfZyYuyGxn1ai2gx",
+      "name": "PUNKSK token",
+      "group": "token",
+      "known": {
+        "codeSha256": "c2b4cbd9e2310dd76c600f9cdfe5f299a8ec83ad49993e3b1684e73409717432",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "143CLkKmfqa6trCbjxDMKojjeLq2q4RGD8",
+      "name": "OGAS token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC",
+      "name": "EGG token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1KU6cUY3TwYQzTRHakUcviiYmxNepRKkhQ",
+      "name": "DGK token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1KroK111wVj8QU3ydFHqPpNyVtfgV8n755",
+      "name": "KROK token",
+      "group": "token",
+      "known": {
+        "codeSha256": "3acda8081dccef19913daa7c0ca4d1d311d202442c50172cf2a4f95d4aa21f72",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1GNkfsZp9ySg314QFVZAAew1VDbjGNZrZP",
+      "name": "KG token",
+      "group": "token",
+      "known": {
+        "codeSha256": "3927341e32c97db76ec8e9e8f91803c5dd64c4c43768a7a6b48cf6b646027b4d",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1EoGf6wPB632JudW1P12aSByLJdeNajWoU",
+      "name": "MEOW token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1LntV8aVpngLCYLTZuHuuevvUZcBhVPegf",
+      "name": "GAS token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1H1tWd95HvL2wT25qpXrVMosGdGUNPRFiA",
+      "name": "RWA token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "18JRrBdnNqQ99faV6sn6Un1MbvU5sZWgzf",
+      "name": "RUN token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "16aD3Ax1kC8WKAsNevAfwyEAzoYL9T7AYs",
+      "name": "BALD token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1KqhJUNdv3pTwVomjkCPh95Bx1w7WaUHU7",
+      "name": "KINU token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1CXt6cUVQ26gRWdXLFPDhL1TvUNR5vp2JB",
+      "name": "TITCOIN token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q",
+      "name": "QUACK token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "169UynEtFWxuvk2EX6mPphZutYDxy1NAjV",
+      "name": "52KPH token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+      "name": "FAITH token",
+      "group": "token",
+      "known": {
+        "codeSha256": "43dfcd3a3584bd66f5295d9f88d7ae7dad6d9d2430ce01e74b22ad317f00d4c7",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1A4Nv58odXgVK91bFHgCFWPgiu7kfsxdVY",
+      "name": "PACKS token",
+      "group": "token",
+      "known": {
+        "codeSha256": "90c317c730cf01ddcfe730a7f4795a604108ceb6e32b7e2c0410ae549933629a",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1HpqHhCQPqeJf15MwAGF6RmhJ9aet8Hd5k",
+      "name": "Kat token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1MKWW9dJXVUcJU9PHF1zDnzRTFQJ6q4NKy",
+      "name": "snake token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1C4pGZS9oBBLs4vCTehGNBa7StXqYFRc16",
+      "name": "FR token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
+      "address": "1Ee4FLRyLWEhmhGZzwiRe82yXtJmq5J7yJ",
+      "name": "RLE token",
+      "group": "token",
+      "known": {
+        "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    }
+  ]
+}

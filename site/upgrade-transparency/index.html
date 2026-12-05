@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract upgrades · Koinos Tools</title>
+  <meta name="description" content="Which Koinos contracts are about to change, which changed lately, and who is allowed to change them.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Contract upgrades</h1>
+    <p>See what is coming on Koinos, what changed, and who can change it.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A page that shows new and upgraded Koinos contracts: the ones projects have announced, and the ones whose code
+      really changed on the chain. It reads each contract's <strong>code fingerprint</strong> (a short code that changes
+      whenever the program changes) and its <strong>permissions</strong> (who may replace the code) straight from
+      Koinos, live, every time you open it.</p>
+
+    <h2>Why it matters</h2>
+    <p>Most Koinos contracts can be replaced by their owner. A token or an app you use today can run different code
+      tomorrow. Good projects say so in advance and give people time to look. This page lets everyone see what is
+      coming, try the app first, and spot a change nobody announced.</p>
+    <p class="notice">A change is not bad by itself: most upgrades fix or add things. What matters is that it was
+      announced, and that you know who can make the next one.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Read <strong>Coming up</strong> below to see new contracts and announced upgrades, with links to each app
+        or its demo.</li>
+      <li>Look at <strong>Watched contracts</strong>: green means the code is the same as when we last checked, or
+        that a project which updates often has shipped a new version; red means something changed that nobody
+        announced.</li>
+      <li>To check any contract, paste its address in the box and click <strong>Check</strong>. Or try:
+        <span class="demos" id="demos">
+          <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN (system contract)</button>
+          <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
+        </span>
+      </li>
+    </ol>
+
+    <h2>Coming up</h2>
+    <p class="hint">New contracts and upgrades their projects have announced. Each links to the project's own post.</p>
+    <div id="notices" class="cards"><p>Loading…</p></div>
+
+    <h2>Check a contract</h2>
+    <div class="form">
+      <label for="address">Contract address</label>
+      <div class="row">
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="check" type="button">Check</button>
+      </div>
+    </div>
+    <div id="answer" class="result" role="status" aria-live="polite"></div>
+
+    <h2>Watched contracts <span id="count" class="hint"></span></h2>
+    <p class="hint">Read live from Koinos. “Who can change it” comes from the contract's permissions.</p>
+    <table>
+      <thead><tr><th>Contract</th><th>Code now</th><th>Who can change it</th><th>Links</th></tr></thead>
+      <tbody id="watched"><tr><td colspan="4">Loading…</td></tr></tbody>
+    </table>
+
+    <h2>For projects: announce an upgrade</h2>
+    <ol>
+      <li>Post it on your own site or channel at least 48 hours before you upload: what changes, when, the new code's
+        fingerprint, and a link to the source.</li>
+      <li>Open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with that link, and we
+        add it to this page. If your app has a demo mode, include its link.</li>
+      <li>Upload on or after the date you gave. This page then shows it as done.</li>
+    </ol>
+    <p>The full rules, and a checklist to go through before you sign an upgrade, are in the open
+      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/upgrade-transparency">upgrade transparency standard</a>.</p>
+
+    <details>
+      <summary>For developers: the data files</summary>
+      <p>Announcements (free to read from any site):</p>
+      <div class="code"><button type="button" class="copy" data-copy="notices-url">Copy</button><pre id="notices-url">https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/notices.json</pre></div>
+      <p>Watched contracts, with the fingerprint and permissions last recorded:</p>
+      <div class="code"><button type="button" class="copy" data-copy="watchlist-url">Copy</button><pre id="watchlist-url">https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/watchlist.json</pre></div>
+      <p>Check every watched contract against mainnet yourself (read only, in the repo folder):</p>
+      <div class="code"><button type="button" class="copy" data-copy="recheck-cmd">Copy</button><pre id="recheck-cmd">npm run upgrades:recheck</pre></div>
+    </details>
+    <p class="hint" id="updated"></p>
+  </main>
+</body>
+</html>
