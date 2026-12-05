@@ -49,12 +49,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, options = {}, log = console.log, now = Date.now() } = {}) {
   const errors = validateWatchlist(list).map((e) => `watch list: ${e}`);
-  if (notices) errors.push(...validateNotices(notices).errors.map((e) => `notices: ${e}`));
+  const checked = notices ? validateNotices(notices) : { errors: [], warnings: [] };
+  errors.push(...checked.errors.map((e) => `notices: ${e}`));
   if (errors.length) return { ok: false, problems: errors, updates: [], notes: [] };
   const url = await pickNode(nodes, list.chainId, options, log);
   log(`Reading from ${url}`);
   const problems = [];
-  const notes = [];
+  const notes = checked.warnings.map((w) => `notices: ${w}`);
   const updates = []; // { address, known } to record after a person has looked at the change
   const states = new Map();
 
