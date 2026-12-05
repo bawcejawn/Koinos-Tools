@@ -1,0 +1,209 @@
+{
+  "$comment": "Contracts whose code and permission flags are watched (koinos-upgrade-watchlist/1, see standards/upgrade-transparency). known is what a person last checked and recorded; npm run upgrades:recheck compares it with mainnet. Token links come from site/token-list/mainnet.json.",
+  "standard": "koinos-upgrade-watchlist/1",
+  "network": "mainnet",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "updated": "2026-12-05",
+  "contracts": [
+    {
+      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+      "name": "KOIN token",
+      "group": "system",
+      "systemName": "koin",
+      "known": null
+    },
+    {
+      "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "name": "VHP token",
+      "group": "system",
+      "systemName": "vhp",
+      "known": null
+    },
+    {
+      "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+      "name": "KOINDX token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG",
+      "name": "vETH token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+      "name": "vUSDT token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+      "name": "vUSDC token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1NHReq2apWsQ6UPBjNqcV3ABsj88Ncimiy",
+      "name": "pVHP token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1LeWGhDVD8g5rGCL4aDegEf9fKyTL1KhsS",
+      "name": "KAN token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+      "name": "BTK token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD",
+      "name": "KCT token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1A7ix1dr77wUVD3XtCwbthbysT5LeB1CeG",
+      "name": "DRUGS token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "17t977jJZ7DYKPQsjqtStbpvmde1DditXW",
+      "name": "UP token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1Q9o3uTa6L9XMFeUM5yfZyYuyGxn1ai2gx",
+      "name": "PUNKSK token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "143CLkKmfqa6trCbjxDMKojjeLq2q4RGD8",
+      "name": "OGAS token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC",
+      "name": "EGG token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1KU6cUY3TwYQzTRHakUcviiYmxNepRKkhQ",
+      "name": "DGK token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1KroK111wVj8QU3ydFHqPpNyVtfgV8n755",
+      "name": "KROK token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1GNkfsZp9ySg314QFVZAAew1VDbjGNZrZP",
+      "name": "KG token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1EoGf6wPB632JudW1P12aSByLJdeNajWoU",
+      "name": "MEOW token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1LntV8aVpngLCYLTZuHuuevvUZcBhVPegf",
+      "name": "GAS token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1H1tWd95HvL2wT25qpXrVMosGdGUNPRFiA",
+      "name": "RWA token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "18JRrBdnNqQ99faV6sn6Un1MbvU5sZWgzf",
+      "name": "RUN token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "16aD3Ax1kC8WKAsNevAfwyEAzoYL9T7AYs",
+      "name": "BALD token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1KqhJUNdv3pTwVomjkCPh95Bx1w7WaUHU7",
+      "name": "KINU token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1CXt6cUVQ26gRWdXLFPDhL1TvUNR5vp2JB",
+      "name": "TITCOIN token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q",
+      "name": "QUACK token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "169UynEtFWxuvk2EX6mPphZutYDxy1NAjV",
+      "name": "52KPH token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+      "name": "FAITH token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1A4Nv58odXgVK91bFHgCFWPgiu7kfsxdVY",
+      "name": "PACKS token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1HpqHhCQPqeJf15MwAGF6RmhJ9aet8Hd5k",
+      "name": "Kat token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1MKWW9dJXVUcJU9PHF1zDnzRTFQJ6q4NKy",
+      "name": "snake token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1C4pGZS9oBBLs4vCTehGNBa7StXqYFRc16",
+      "name": "FR token",
+      "group": "token",
+      "known": null
+    },
+    {
+      "address": "1Ee4FLRyLWEhmhGZzwiRe82yXtJmq5J7yJ",
+      "name": "RLE token",
+      "group": "token",
+      "known": null
+    }
+  ]
+}

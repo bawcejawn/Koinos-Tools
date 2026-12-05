@@ -20,7 +20,9 @@
     "build:site": "node scripts/build-site.js",
     "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
     "test:token-list": "node --test tools/token-list/e2e/token-list.e2e.js",
-    "token-list:recheck": "node tools/token-list/src/recheck.js"
+    "token-list:recheck": "node tools/token-list/src/recheck.js",
+    "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
+    "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

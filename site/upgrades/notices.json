@@ -1,0 +1,29 @@
+{
+  "$comment": "Announced new contracts and upgrades on Koinos mainnet (koinos-upgrade-notice/1, see standards/upgrade-transparency). Added by pull request from a project's own public post.",
+  "standard": "koinos-upgrade-notice/1",
+  "network": "mainnet",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "updated": "2026-12-05",
+  "notices": [
+    {
+      "id": "afp-roadmap-votes",
+      "kind": "new-contract",
+      "name": "A Few Pools roadmap votes contract",
+      "project": "A Few Pools",
+      "summary": "A small contract for voting on the A Few Pools roadmap: one thumbs up or down per wallet per roadmap item, changeable at any time, with totals anyone can read.",
+      "status": "planned",
+      "announced": "2026-12-05",
+      "to": {
+        "codeSha256": "c665d3ec2d9a30de4237e302a4fd7a60ca73b9ef20055c394a63b3fa466d2cbe"
+      },
+      "links": {
+        "announcement": "https://afewpools.com/roadmap.html",
+        "source": "https://github.com/bawcejawn/A-Few-Pools/tree/d51d18c8e519954113c8756def383c70dd1659f0/contracts/votes"
+      },
+      "app": {
+        "url": "https://afewpools.com/roadmap.html",
+        "site": "https://afewpools.com/"
+      }
+    }
+  ]
+}

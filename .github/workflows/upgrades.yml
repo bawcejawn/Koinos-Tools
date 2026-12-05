@@ -1,0 +1,34 @@
+name: Contract upgrades mainnet check
+
+# Reads every contract on site/upgrades/watchlist.json from Koinos mainnet and checks that its code
+# fingerprint and permission flags are still the ones recorded, and where each upgrade notice in
+# site/upgrades/notices.json stands. READ ONLY: no key, nothing is signed or sent. A failed scheduled
+# run means a watched contract changed (or no node answered): GitHub emails the repo owner.
+
+on:
+  pull_request:
+    paths:
+      - 'site/upgrades/**'
+      - 'tools/upgrade-transparency/**'
+      - '.github/workflows/upgrades.yml'
+  schedule:
+    - cron: '41 7 * * *' # every day, 07:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    name: Watched contracts match mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # No npm install needed: the checker has no dependencies.
+      - run: npm run upgrades:recheck
