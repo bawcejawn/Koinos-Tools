@@ -119,7 +119,7 @@ export class TimeoutProvider extends Provider {
     };
     this.fetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
     this.now = options.now ?? (() => Date.now());
-    this.failedOverAt = 0;
+    this.failedOverAt = null; // when the last failover happened, or null
     this.nextId = 1;
     // koilib's default onError gives up after the first failure. Here the default is to try each
     // node once; set onError to return true to give up sooner.
@@ -127,6 +127,7 @@ export class TimeoutProvider extends Provider {
   }
 
   timeoutFor(method) {
+    // Submits, including dry runs, get the longer limit: the node runs the whole transaction.
     if (WRITE_METHODS.has(method)) return this.timeouts.submitMs;
     if (SLOW_METHODS.has(method)) return this.timeouts.slowMs;
     return this.timeouts.readMs;
@@ -135,14 +136,26 @@ export class TimeoutProvider extends Provider {
   // One POST with a time limit. Returns the parsed JSON-RPC answer or throws a NodeError.
   async post(url, body, ms) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
+    let timer;
+    // Rejects when time is up, even if a custom fetch ignores the abort signal.
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new DOMException('time limit reached', 'AbortError'));
+      }, ms);
+    });
     try {
       let response;
       let text;
       try {
         // A plain POST with no custom headers, like koilib's, so browsers need no extra CORS request.
-        response = await this.fetch(url, { method: 'POST', body, signal: controller.signal });
-        text = await response.text();
+        // The time limit covers both the answer and reading its body.
+        const request = (async () => {
+          const r = await this.fetch(url, { method: 'POST', body, signal: controller.signal });
+          return [r, await r.text()];
+        })();
+        request.catch(() => {}); // a late failure after the deadline is not an unhandled rejection
+        [response, text] = await Promise.race([request, deadline]);
       } catch (cause) {
         if (controller.signal.aborted) {
           throw new NodeError(`The Koinos node ${nodeName(url)} did not answer within ${ms / 1000} seconds.`, { node: url, kind: 'timeout', cause });
@@ -168,11 +181,13 @@ export class TimeoutProvider extends Provider {
   }
 
   async call(method, params) {
-    if (this.failedOverAt && this.now() - this.failedOverAt >= this.timeouts.returnToFirstMs) {
+    if (this.failedOverAt !== null && this.now() - this.failedOverAt >= this.timeouts.returnToFirstMs) {
       this.currentNodeId = 0;
-      this.failedOverAt = 0;
+      this.failedOverAt = null;
     }
-    const write = WRITE_METHODS.has(method);
+    // A dry run (submit with broadcast: false) is never shared or kept, so it is safe to retry like a read.
+    const dryRun = method === 'chain.submit_transaction' && params?.broadcast === false;
+    const write = WRITE_METHODS.has(method) && !dryRun;
     const ms = this.timeoutFor(method);
     const body = JSON.stringify({ id: this.nextId++, jsonrpc: '2.0', method, params });
     const tries = write ? 1 : this.rpcNodes.length;

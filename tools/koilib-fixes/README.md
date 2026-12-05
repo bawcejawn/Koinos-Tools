@@ -73,7 +73,7 @@ const { mana, reserved, available } = await getMana(provider, address); // BigIn
 | `NodeError` | A node failed. `kind` is `timeout`, `network`, `http` or `not-json-rpc`; `failures` lists each node when all failed. |
 | `SubmitUnknownError` | A submit was not confirmed. `txId` is the transaction to look for before trying again. |
 | `getMana(provider, address)` | `{ mana, reserved, available }` in rc (BigInt). |
-| `estimateMana(tx, { marginPercent = 10, extraRc = 50000n })` | Dry run, then sets `tx`'s limit. Leaves `tx` unsigned. Returns `{ rcUsed, rcLimit, mana, reserved, available, tight }`. Throws `ManaError` (`out_of_mana`, `mana_reserved`), or the node's error with `.explained` (for example a revert). |
+| `estimateMana(tx, { marginPercent = 10, extraRc = 50000n })` | Dry run, then sets `tx`'s limit. Leaves `tx` unsigned. Returns `{ rcUsed, rcLimit, mana, reserved, available, tight }` (`tight`: the limit was cut to the free Mana). Throws `ManaError` (`out_of_mana`, `mana_reserved`) when less than `rcUsed + extraRc` is free, or the node's error with `.explained` (for example a revert). Refuses a transaction that is already signed. |
 | `sendWithManaEstimate(tx, options)` | `estimateMana`, then sign and broadcast. Returns `{ receipt, estimate }`. |
 | `suggestRcLimit(rcUsed, options)` | The limit for a given use: `rcUsed` + 10% (rounded up) + 50,000 rc. |
 | `formatMana(rc)` | `352385n` → `"0.00352385"`. Mana has 8 decimals, like KOIN. |
@@ -82,7 +82,10 @@ const { mana, reserved, available } = await getMana(provider, address); // BigIn
 ### Things to know
 
 - **Two signatures.** The dry run must be signed, so a browser wallet shows two approval windows.
-  The dry-run signature is removed right after, so the full-limit copy can never be sent by mistake.
+  The dry-run copy goes straight to the node with `broadcast: false` (never through a wallet's own
+  send path), and its signature is removed right after, so the full-limit copy can never be sent.
+- **Never a tiny limit.** If the dry run gives no Mana figure (for example the node timed out),
+  it stops with an error instead of guessing. It always leaves at least `extraRc` of room.
 - **One signer.** `estimateMana` signs with `tx.signer` only. For transactions with several
   signers, do the dry run yourself (`tx.send({ broadcast: false })`) and use `suggestRcLimit`.
 - **Show messages as text.** A revert reason comes from the contract. Put it in a page with

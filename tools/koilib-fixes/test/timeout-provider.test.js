@@ -142,6 +142,30 @@ test('a submit is never sent twice, and the error carries the transaction id', a
   await assert.rejects(p.call('chain.submit_block', { block: {} }), (e) => e instanceof SubmitUnknownError && /the block/.test(e.message) && e.txId === undefined);
 });
 
+test('a dry run (broadcast false) may fail over like a read, since it is never kept', async () => {
+  const { fetch, calls } = fakeFetch({ [A]: hang, [B]: () => jsonResponse({ result: { receipt: { rc_used: '1' } } }) });
+  const p = new TimeoutProvider([A, B], { ...fast, fetch });
+  assert.deepEqual(await p.call('chain.submit_transaction', { transaction: { id: 'x' }, broadcast: false }), { receipt: { rc_used: '1' } });
+  assert.equal(calls.length, 2);
+  // but broadcast true, or broadcast left out (the node's default is to broadcast), is never retried
+  for (const params of [{ transaction: { id: 'x' }, broadcast: true }, { transaction: { id: 'x' } }]) {
+    const f = fakeFetch({ [A]: hang, [B]: () => jsonResponse({ result: {} }) });
+    const q = new TimeoutProvider([A, B], { ...fast, fetch: f.fetch });
+    await assert.rejects(q.call('chain.submit_transaction', params), SubmitUnknownError);
+    assert.equal(f.calls.length, 1);
+  }
+});
+
+test('a fetch that ignores the abort signal still cannot hang the call', async () => {
+  const fetch = () => new Promise(() => {}); // never settles, ignores the signal
+  const p = new TimeoutProvider(A, { ...fast, fetch });
+  await assert.rejects(p.call('m', {}), { name: 'NodeError', kind: 'timeout' });
+  // a body that never finishes reading
+  const slowBody = async () => ({ ok: true, status: 200, text: () => new Promise(() => {}) });
+  const q = new TimeoutProvider(A, { ...fast, fetch: slowBody });
+  await assert.rejects(q.call('m', {}), { name: 'NodeError', kind: 'timeout' });
+});
+
 test('a submit gets the longer time limit', async () => {
   let aborted = 0;
   const slow = (ms) => (init) => new Promise((resolve, reject) => {
@@ -157,7 +181,7 @@ test('a submit gets the longer time limit', async () => {
 });
 
 test('after a failover it goes back to the first node once returnToFirstMs has passed', async () => {
-  let clock = 1_000;
+  let clock = 0; // a clock that starts at 0 must work too
   let aDown = true;
   const { fetch, calls } = fakeFetch({
     [A]: (init) => (aDown ? hang(init) : jsonResponse({ result: 'A' })),

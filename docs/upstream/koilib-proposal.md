@@ -32,6 +32,14 @@ Checked in a copy of koilib: its unit tests (`wallet.spec.ts`, `utilsNode.spec.t
 tests pass (133 of 133), `tsc` passes, Prettier passes, and ESLint shows no errors (only the 21
 warnings koilib already has).
 
+Behaviour changes a koilib user could notice (also listed in the issue):
+
+- Errors returned by the chain no longer call `onError` and no longer switch nodes. An app that
+  used `onError` to log every error stops seeing chain errors there (they are still thrown).
+- A failed submit is thrown at once, without `onError` and without moving to the next node.
+- A node failure is now a `NodeError` (same message for network errors, a new message for a
+  timeout or a non-JSON-RPC answer).
+
 ## Issue text (copy everything inside the box)
 
 Title: `Provider: optional timeout, no failover on chain errors, and reading reserved mana`
@@ -61,6 +69,9 @@ account's mana) the next transaction fails with code 104 for about 3 minutes. Th
   errors returned by the chain are thrown right away, same message format as today.
 - Submits (`chain.submit_transaction`, `chain.submit_block`) are never repeated on another node.
 - `NodeError` class, and `Provider.getReservedAccountRc(account)`.
+
+What existing users could notice: chain errors no longer reach `onError` (they are still thrown),
+a failed submit is thrown without `onError`, and node failures are `NodeError`s.
 
 I have it ready with tests in your Jest style (all existing unit tests still pass, tsc, prettier
 and eslint clean):

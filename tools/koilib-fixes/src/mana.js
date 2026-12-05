@@ -81,11 +81,15 @@ function assertTransaction(transaction) {
     throw new TypeError('pass a koilib Transaction (new Transaction({ signer, provider }))');
   }
   if (!transaction.signer) throw new TypeError('the transaction needs a signer: the dry run must be signed');
+  if (transaction.transaction.signatures?.length) {
+    throw new TypeError('the transaction is already signed: estimate the Mana before anyone signs it');
+  }
 }
 
 // Removes signatures so the dry-run copy (signed with the full Mana limit) can never be sent by mistake.
-function forgetSignatures(transaction) {
+function forgetSignatures(transaction, signed) {
   transaction.transaction.signatures = [];
+  if (signed && typeof signed === 'object') signed.signatures = [];
 }
 
 /**
@@ -96,8 +100,9 @@ function forgetSignatures(transaction) {
  * Only for transactions signed by one signer (transaction.signer).
  * Returns { rcUsed, rcLimit, mana, reserved, available, tight } (BigInt rc). tight is true when
  * the limit had to be cut down to the Mana that is available now.
- * Throws a ManaError (kind out_of_mana or mana_reserved) when the Mana is not there, and the
- * node's own error (with .explained) when the transaction would fail, for example a revert.
+ * Throws a ManaError (kind out_of_mana or mana_reserved) when the Mana is not there (the free Mana
+ * must be at least rcUsed + extraRc), and the node's own error (with .explained) when the
+ * transaction would fail, for example a revert. Refuses a transaction that is already signed.
  */
 export async function estimateMana(transaction, options = {}) {
   assertTransaction(transaction);
@@ -111,20 +116,28 @@ export async function estimateMana(transaction, options = {}) {
   if (!transaction.transaction.id) await transaction.prepare({ rcLimit: status.mana.toString() });
   else transaction.adjustRcLimit(status.mana.toString());
 
+  // Sign a copy for the dry run and hand it straight to the node with broadcast: false. It never goes
+  // through a wallet's own send path, so it cannot be broadcast with the full Mana as its limit.
+  let signed;
   let receipt;
   try {
-    await transaction.sign();
-    receipt = await transaction.send({ broadcast: false });
+    signed = await transaction.signer.signTransaction(transaction.transaction);
+    if (!signed?.signatures?.length) throw new Error('the signer did not sign the dry run');
+    ({ receipt } = await provider.sendTransaction(signed, false));
   } catch (error) {
-    forgetSignatures(transaction);
+    forgetSignatures(transaction, signed);
     const explained = explainError(error);
     // With the whole Mana as the limit, "limit too low" means the account does not have enough.
     if (explained?.kind === 'rc_limit_too_low') throw new ManaError('out_of_mana', { ...status, payer, cause: error });
     if (explained) error.explained = explained;
     throw error;
   }
-  forgetSignatures(transaction);
+  forgetSignatures(transaction, signed);
 
+  // koilib turns some node timeouts into a receipt with rpc_error and an empty rc_used.
+  if (receipt?.rpc_error) {
+    throw new Error(`the dry run did not finish: ${String(receipt.rpc_error.message ?? receipt.rpc_error)}`);
+  }
   if (receipt?.reverted) {
     const reason = (receipt.logs ?? []).join('; ') || 'reverted';
     const error = new Error(`transaction reverted: ${reason}`);
@@ -132,9 +145,20 @@ export async function estimateMana(transaction, options = {}) {
     error.receipt = receipt;
     throw error;
   }
-  const rcUsed = toBigInt('rc_used', receipt?.rc_used ?? 0);
+  if (receipt?.rc_used === undefined || receipt.rc_used === null || String(receipt.rc_used).trim() === '') {
+    throw new Error('the dry run gave no Mana figure (rc_used), so no safe limit can be set');
+  }
+  const rcUsed = toBigInt('rc_used', receipt.rc_used);
+  if (rcUsed === 0n) throw new Error('the dry run reported 0 Mana used, so no safe limit can be set');
   if (rcUsed > status.mana) throw new ManaError('out_of_mana', { ...status, payer, rcUsed });
-  if (rcUsed > status.available) throw new ManaError('mana_reserved', { ...status, payer, rcUsed });
+
+  // Never leave less room than extraRc above the dry run: a transaction that runs out of Mana is
+  // still charged. If that much is not free now, say why instead of sending.
+  const minHeadroom = toBigInt('extraRc', options.extraRc ?? DEFAULT_EXTRA_RC);
+  if (rcUsed + minHeadroom > status.available) {
+    const kind = rcUsed + minHeadroom > status.mana ? 'out_of_mana' : 'mana_reserved';
+    throw new ManaError(kind, { ...status, payer, rcUsed });
+  }
 
   let rcLimit = suggestRcLimit(rcUsed, options);
   let tight = false;
@@ -152,7 +176,10 @@ export async function estimateMana(transaction, options = {}) {
  */
 export async function sendWithManaEstimate(transaction, options = {}) {
   const estimate = await estimateMana(transaction, options);
-  await transaction.sign();
+  // Some wallets return a new signed object instead of changing the transaction: keep what they return.
+  const signed = await transaction.sign();
+  if (signed && signed !== transaction.transaction) transaction.transaction = signed;
+  if (!transaction.transaction.signatures?.length) throw new Error('the signer did not sign the transaction');
   const receipt = await transaction.send({ broadcast: true });
   return { receipt, estimate };
 }
