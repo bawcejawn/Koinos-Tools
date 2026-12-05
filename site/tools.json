@@ -267,9 +267,9 @@
       "name": "Burn and block reward calculator",
       "kind": "tool",
       "category": "network",
-      "status": "building",
+      "status": "live",
       "summary": "What burning KOIN for VHP and producing blocks (yourself or in a pool) would earn, how often you would make a block, and how fast VHP turns back into KOIN. Live chain numbers, checked against real blocks. Read only.",
-      "page": null
+      "page": "burn-rewards"
     },
     {
       "id": "contract-diff",

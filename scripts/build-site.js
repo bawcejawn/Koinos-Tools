@@ -46,6 +46,7 @@ export const TOOL_SOURCES = [
   'tools/rpc-nodes/src',
   'tools/event-recipes/src',
   'tools/wallet-history/src',
+  'tools/burn-rewards/src',
   'tools/portfolio/src',
 ];
 

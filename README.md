@@ -51,7 +51,7 @@ already has, and link to it or build on it rather than copy it.
 | 24 | 32 | Token launch templates: start a real token from a checked template, with an optional buy and sell tax, tried on the local test chain first (not a launchpad). | Developer | tool | planned |
 | 25 | 33 | Preview before signing, for apps: one line an app adds so users see what a transaction does, in plain words, before their wallet signs it, with Continue and Cancel. [Page](https://bawcejawn.github.io/Koinos-Tools/sign-preview/), [code](tools/sign-preview/) | Developer | tool | live |
 | 26 | 34 | Chain memory: every contract ever uploaded, its code family, tokens and upgrade history, as open files; starts when the whole-chain scan is in. | Developer | tool | planned |
-| 27 | 35 | Burn and block reward calculator: what burning KOIN and producing blocks (yourself or in a pool) earns, from live chain numbers. | Network | tool | building |
+| 27 | 35 | Burn and block reward calculator: what burning KOIN and producing blocks (yourself or in a pool) earns, from live chain numbers checked against real blocks. [Page](https://bawcejawn.github.io/Koinos-Tools/burn-rewards/), [code](tools/burn-rewards/) | Network | tool | live |
 | 28 | 36 | Contract diff: compare two versions of a contract (or two contracts): code, upgrade rights, size and functions added or removed. | Developer | tool | building |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test

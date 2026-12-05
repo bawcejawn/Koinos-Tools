@@ -119,6 +119,8 @@ npm run token-holders -- <token> # holders and supply of a token, saved to a fil
 npm run test:token-holders # token holders end to end, plus its page in a browser (needs Docker)
 npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
+npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
+npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
