@@ -402,7 +402,7 @@ async function openSwap(text) {
   }
   const secret = isMaker ? made.secret : '';
   state.swap = {
-    offer, give, want, makerLock, takerLock: takerLockRead, role: isMaker ? 'maker' : 'taker', secret: isMaker ? secret : '',
+    offer, give, want, makerLock, takerLock: takerLockRead, role: isMaker ? 'maker' : 'taker', secret: isMaker ? secret : '', claimTried: isMaker && made.claimTried === true,
     giveMeta: await tokenMeta(give, offer.give.token), wantMeta: await tokenMeta(want, offer.want.token),
     giveNow: await nowOn(give), wantNow: await nowOn(want),
   };
@@ -539,14 +539,18 @@ function showActions() {
     }
   } else {
     if (s.takerLock && takerOpen) {
-      const p = checkTakerLock(offer, s.takerLock, s.wantNow);
+      const p = checkTakerLock(offer, s.takerLock, s.wantNow, { retry: s.claimTried });
       if (p.length) $('swap-box').append(el('p', { class: 'warn', text: `Don't claim: ${p.join(' ')}` }));
       else {
         out.push(actionButton('Claim', 'claim-want', async () => {
           riskAccepted();
           const fresh = await readLock(s.want, offer.want.contract, s.takerLock.id);
-          const q = checkTakerLock(offer, fresh, await nowOn(s.want));
+          const q = checkTakerLock(offer, fresh, await nowOn(s.want), { retry: s.claimTried });
           if (q.length) throw new Error(`${q.join(' ')} Nothing was sent.`);
+          // From here the secret may become public even if the claim fails, so a retry is allowed until the deadline.
+          const saved = loadMade(offer.hashlock);
+          if (saved) saveMade(offer.hashlock, { ...saved, claimTried: true });
+          s.claimTried = true;
           try {
             await claimOrRefund(s.want, offer.want.contract, s.takerLock.id, s.secret, stepper('action-status'));
           } catch (e) {

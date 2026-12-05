@@ -172,3 +172,11 @@ test('known tokens: the chain\'s own coin and listed test USDC; anything else ge
   assert.equal(knownToken('koinos-local', KOIN_TOKEN), false);
   assert.equal(knownToken('evm-1', NATIVE), false);
 });
+
+test('after a claim was tried (the secret may be public), the maker may claim again until the very deadline', () => {
+  const o = checkOffer(offer());
+  const late = takerLock(o, { deadline: NOW + 5 * 60_000 });
+  assert.match(checkTakerLock(o, late, NOW).join(' '), /too soon/);
+  assert.deepEqual(checkTakerLock(o, late, NOW, { retry: true }), []);
+  assert.match(checkTakerLock(o, late, NOW + 5 * 60_000, { retry: true }).join(' '), /too soon/);
+});

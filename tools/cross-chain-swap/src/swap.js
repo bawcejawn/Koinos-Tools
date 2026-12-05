@@ -162,8 +162,11 @@ export function checkMakerLock(offer, lock, now) {
   return p;
 }
 
-/** The maker, before claiming: the taker's lock on chain B must pay the maker what the offer asks. */
-export function checkTakerLock(offer, lock, now) {
+/**
+ * The maker, before claiming: the taker's lock on chain B must pay the maker what the offer asks.
+ * retry: the maker already tried to claim (the secret may be public now), so any time before the deadline will do.
+ */
+export function checkTakerLock(offer, lock, now, { retry = false } = {}) {
   const p = [];
   const c = offer.want.chain;
   if (!lock || lock.id === 0n) return ['The taker\'s lock was not found on the chain.'];
@@ -172,7 +175,7 @@ export function checkTakerLock(offer, lock, now) {
   if (!same(c, lock.token, offer.want.token)) p.push('The taker locked another token than you asked for.');
   if (String(lock.amount) !== offer.want.amount) p.push('The taker locked another amount than you asked for.');
   if (lock.hashlock !== offer.hashlock) p.push('The taker\'s lock has another hashlock: your secret can\'t open it.');
-  if (lock.deadline < now + CLAIM_SAFETY_MIN * 60_000) p.push('The taker\'s lock ends too soon to claim safely.');
+  if (retry ? lock.deadline <= now : lock.deadline < now + CLAIM_SAFETY_MIN * 60_000) p.push('The taker\'s lock ends too soon to claim safely.');
   return p;
 }
 

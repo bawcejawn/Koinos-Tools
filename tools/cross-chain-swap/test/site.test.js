@@ -98,3 +98,9 @@ test('deploy: the published builds come from this site; the Koinos one is checke
   assert.ok(pages.indexOf('npm run build:htlc-contract') < pages.indexOf('npm run build:site'));
   assert.ok(pages.indexOf('npm run build:htlc-evm') < pages.indexOf('npm run build:site'));
 });
+
+test('the maker records a claim attempt before sending, so a failed claim can be retried', () => {
+  const at = app.indexOf("saveMade(offer.hashlock, { ...saved, claimTried: true })");
+  assert.ok(at > 0 && at < app.indexOf('await claimOrRefund(s.want, offer.want.contract, s.takerLock.id, s.secret'));
+  assert.match(app, /checkTakerLock\(offer, s\.takerLock, s\.wantNow, \{ retry: s\.claimTried \}\)/);
+});
