@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract source verification · Koinos Tools</title>
+  <meta name="description" content="See whether the code a Koinos contract runs was built from public source code, and check a .wasm file against it.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Contract source verification</h1>
+    <p>Is this contract's code really the code you can read on GitHub?</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>Every Koinos contract runs one exact program. The chain keeps its <strong>fingerprint</strong>, a 64-character
+      code that changes if even one byte of the program changes. This page reads that fingerprint and looks for a
+      public record that says which source code, at which exact version, builds that same program.</p>
+
+    <h2>Why it matters</h2>
+    <p>Anyone can show you nice source code. What counts is the code the contract really runs. If the fingerprints
+      match, you can read, audit and trust exactly what you are using. If they don't, or the contract was changed
+      since, be careful: nobody can see what it does.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Paste a contract address below and click <strong>Check</strong>.</li>
+      <li><strong>Verified</strong> (green) shows the source and how it was built. <strong>Not verified</strong> means
+        there is no public record for this code yet.</li>
+      <li>Built a contract yourself? Pick its <code>.wasm</code> file under <strong>Check a file</strong> to see if it
+        is the same code.</li>
+    </ol>
+    <p class="notice">Read only: this page never asks for a key or seed phrase, and never sends a transaction.</p>
+
+    <h2>Check a contract</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+      <label for="address">Contract address</label>
+      <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <button id="check" type="button">Check</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="result" hidden>
+      <p id="verdict"></p>
+      <p>Code fingerprint (SHA-256):</p>
+      <div class="code"><button type="button" class="copy" data-copy="fingerprint">Copy</button><pre id="fingerprint"></pre></div>
+      <div id="details"></div>
+    </section>
+
+    <h2>Check a file</h2>
+    <div class="form">
+      <label for="wasm">A contract file (.wasm)</label>
+      <input id="wasm" type="file" accept=".wasm,application/wasm">
+    </div>
+    <p id="file-status" class="result" role="status" aria-live="polite"></p>
+    <div id="file-box" hidden>
+      <div class="code"><button type="button" class="copy" data-copy="file-fingerprint">Copy</button><pre id="file-fingerprint"></pre></div>
+    </div>
+
+    <h2>Verified contracts</h2>
+    <p>Every contract on our list, with its app and website. A demo lets you look around without a wallet.</p>
+    <ul id="verified-list" class="notes"><li>Loading…</li></ul>
+
+    <details>
+      <summary>Get your contract verified</summary>
+      <ol>
+        <li>Put your contract's source on GitHub. Pin every tool version (commit your lock file).</li>
+        <li>Write a record: the commit, a Docker image pinned by its digest, the install and build commands, and the
+          path of the <code>.wasm</code> they make. Add your app's address, your live website, and a demo link if it has a demo mode,
+          so people can see what it does. The format is in the
+          <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/source-verification">open standard</a>.</li>
+        <li>Open a pull request that adds it. Our CI rebuilds your contract from scratch; the record is added only if the
+          fingerprint is exactly the same.</li>
+      </ol>
+      <p>Anyone can rebuild a record on their own computer too (needs Docker and Node.js, in the Koinos-Tools folder):</p>
+      <div class="code"><button type="button" class="copy" data-copy="rebuild-example">Copy</button><pre id="rebuild-example">npm run verify-source -- rebuild-all</pre></div>
+    </details>
+
+    <details>
+      <summary>More details: what "verified" means, what already exists</summary>
+      <ul>
+        <li>Verified means only this: the public source, built the way the record says, makes a program with exactly
+          this fingerprint. It does not mean the code is safe or audited. Read it, or ask someone who can.</li>
+        <li>A contract's owner can usually replace its code. The check is for the code it runs right now.
+          <strong>Code changed</strong> means it was verified before, but runs different code now.</li>
+        <li>The fingerprint comes from the chain itself (system call <code>get_contract_metadata</code>).</li>
+        <li>What exists: Etherscan and Sourcify do this for Ethereum. On Koinos, Koinos Box has scripts that print a
+          build's fingerprint, but we found no shared list of verified contracts and no page like this.</li>
+        <li>Code and tests: the <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/source-verification">tool's README</a>.</li>
+      </ul>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

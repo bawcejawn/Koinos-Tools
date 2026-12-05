@@ -37,9 +37,9 @@
       "name": "Contract source verification",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Link a contract's code fingerprint to its public source and build settings, and show verified or not.",
-      "page": null
+      "status": "live",
+      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch by our CI.",
+      "page": "source-verification"
     },
     {
       "id": "token-list",

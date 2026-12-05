@@ -133,3 +133,38 @@ jobs:
       # Downloads the Chromium build that matches the pinned playwright version.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:allowances
+
+  source-verification:
+    # Contract source verification on a real local chain in Docker, then its web page in a real
+    # browser (Chromium). Linux only.
+    name: Source verification end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:source-verification
+
+  source-rebuild:
+    # Rebuilds every published verification record from its public source, from scratch, in
+    # Docker (site/source-verification/records/). Fails if any fingerprint differs.
+    # The builds run other people's code, so they run only inside containers, and this job has
+    # no secrets and a read-only token.
+    name: Rebuild verified contracts (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run verify-source -- rebuild-all

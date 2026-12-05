@@ -52,6 +52,7 @@ them (public information only) in `tools/local-chain/local-chain-data/chain-info
 | Faucet | `http://127.0.0.1:8281` | `GET /info`, `POST /fund {"address", "koin"?, "token"?}`. Only pages served from this computer may call it. At most 1,000,000 of each token per request. |
 | tKOIN | random address each start | The KOIN contract build from [local-koinos](https://github.com/roaminro/local-koinos), 8 decimals, set as a system contract. Mana comes from tKOIN balances, as on mainnet. |
 | TKN | random address each start | The [Koinos Box](https://www.npmjs.com/package/@koinosbox/contracts) KCS-4 token (MIT, `@koinosbox/contracts` 3.0.0, used unchanged and SHA-256 pinned), 8 decimals. It has `approve`, `allowance` and `get_allowances`, so allowances can be tested. |
+| `get_contract_metadata` | random address each start | System call 112, which tells anyone a contract's code fingerprint. A fresh chain does not have it; mainnet added it by a governance vote (applied January 2024) as a system contract. The kit deploys that same contract (fingerprint `7e4192b4…`, from [Koinos Box](https://github.com/joticajulian/koinos-contracts-as), downloaded from a pinned commit and SHA-256 checked) the same way, so `provider.invokeGetContractMetadata(address)` works as on mainnet. `chain-info.json` lists its address as `metadataContract`. |
 
 Every start is a brand-new chain. Stopping removes the containers and their data volume.
 

@@ -15,22 +15,31 @@
       for Koinos. For developers of wallets, dapps and bots.</p>
   </header>
   <main class="guide">
+    <h2>What it is</h2>
+    <p>Small add-ons for koilib, the JavaScript library most Koinos apps use to talk to the chain. This is code
+      for developers of wallets, dapps and bots, not an app you open.</p>
     <p class="notice">
-      This is code for developers, not an app. It never asks for a private key: signing stays in the
-      wallet or koilib signer you already use. Every test runs on a local test chain, never on mainnet.
+      It never asks for a private key: signing stays in the wallet or koilib signer you already use.
+      Every test runs on a local test chain, never on mainnet.
     </p>
 
-    <h2>The three problems it fixes</h2>
-    <ol>
-      <li><strong>Apps that hang.</strong> koilib waits forever for a Koinos node that stops answering.
-        Now every call has a time limit (10 seconds for reads, 30 for sending) and moves on to the next node.
-        A transaction is never sent twice: if a node does not confirm it, you get its id to check first.</li>
-      <li><strong>“insufficient pending account resources” (error 104).</strong> koilib lets a transaction use
-        all your Mana. Koinos holds that Mana for about 3 minutes, so your next transaction fails.
-        Now the transaction is tried on the node first, without sending it, and its Mana limit is set just above
-        what it really uses. On our test chain a token transfer needed 0.0044 Mana instead of all 100.</li>
-      <li><strong>Errors nobody understands.</strong> Node errors become plain sentences, such as
+    <h2>Why it matters</h2>
+    <ul>
+      <li><strong>Apps that hang:</strong> koilib waits forever for a node that stops answering. Now every call has a
+        time limit and moves on to the next node, and a transaction is never sent twice.</li>
+      <li><strong>Error 104</strong> (“insufficient pending account resources”): koilib lets one transaction hold all
+        your Mana for about 3 minutes. Now the Mana limit is measured first, so the next one goes through.</li>
+      <li><strong>Errors nobody understands</strong> become plain sentences, such as
         “Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</li>
+    </ul>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Copy the <code>tools/koilib-fixes/src</code> folder from this project into your app (it needs koilib 10).</li>
+      <li>Use <code>TimeoutProvider</code> where you used koilib's <code>Provider</code>, and <code>estimateMana</code>
+        before you send a transaction.</li>
+      <li>Full examples and every function are in the
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">tool's README</a>.</li>
     </ol>
 
     <h2>What we found already exists</h2>
@@ -41,7 +50,7 @@
     </ul>
 
     <h2>For developers</h2>
-    <p>How to use it, the full list of functions, and what we measured are in the
+    <p>What we measured (a token transfer needed 0.0044 Mana instead of all 100) and every function are in the
       <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">tool's README</a>.
       It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
   </main>

@@ -1,0 +1,51 @@
+// Carl's rule for every tool page (CLAUDE.md, "Tool pages"): it opens with three short sections,
+// in this order: What it is, Why it matters, How to use it. And every command box has a Copy button.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const { tools } = JSON.parse(read('site/tools.json'));
+const pages = tools.filter((t) => t.page);
+
+const SECTIONS = ['What it is', 'Why it matters', 'How to use it'];
+
+// The text of an HTML fragment, without tags.
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+test('there are tool pages to check', () => {
+  assert.ok(pages.length >= 4);
+});
+
+for (const tool of pages) {
+  test(`${tool.page}: opens with What it is, Why it matters, How to use it`, () => {
+    const file = `site/${tool.page}/index.html`;
+    assert.ok(existsSync(new URL(file, root)), file);
+    const html = read(file);
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    const headings = [...main.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)];
+    assert.deepEqual(headings.slice(0, 3).map((m) => text(m[1])), SECTIONS, `${file}: the first three headings`);
+    // Nothing but a short intro may come before the first section.
+    assert.ok(text(main.slice(0, headings[0].index)).length < 400, `${file}: too much before "What it is"`);
+    // Each section says something, and stays short (Carl: plain and short).
+    for (let i = 0; i < 3; i += 1) {
+      const body = text(main.slice(headings[i].index + headings[i][0].length, headings[i + 1]?.index ?? main.length));
+      assert.ok(body.length >= 40, `${file}: "${SECTIONS[i]}" is empty`);
+      if (i < 2) assert.ok(body.length <= 700, `${file}: "${SECTIONS[i]}" is too long (${body.length} characters)`);
+    }
+  });
+
+  test(`${tool.page}: every command box has a Copy button`, () => {
+    const html = read(`site/${tool.page}/index.html`);
+    assert.doesNotMatch(html, /<pre>/, 'a <pre> without an id cannot be copied');
+    for (const m of html.matchAll(/<pre id="([^"]+)">/g)) {
+      assert.match(html, new RegExp(`data-copy="${m[1]}">Copy</button><pre id="${m[1]}">`), m[1]);
+    }
+  });
+}
+
+test('CLAUDE.md has the rule', () => {
+  const rules = read('CLAUDE.md');
+  assert.match(rules, /What it is, Why it matters, How to use it/);
+});

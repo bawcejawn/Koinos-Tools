@@ -26,7 +26,7 @@ already has, and link to it or build on it rather than copy it.
 | 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://bawcejawn.github.io/Koinos-Tools/local-chain/), [code](tools/local-chain/) | Developer | tool | live |
 | 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://bawcejawn.github.io/Koinos-Tools/koilib-fixes/), [code](tools/koilib-fixes/) | Developer | tool | live |
 | 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given, signing in your own wallet. [Page](https://bawcejawn.github.io/Koinos-Tools/allowances/), [code](tools/allowances/) | Wallet | tool | live |
-| 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | Developer | tool | planned |
+| 4 | 1 | Contract source verification: see whether a contract's code fingerprint matches its public source, rebuilt from scratch. [Page](https://bawcejawn.github.io/Koinos-Tools/source-verification/), [code](tools/source-verification/), [standard](standards/source-verification/) | Developer | tool | live |
 | 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | Wallet | standard | planned |
 | 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | Trading | standard | planned |
 | 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | Trading | standard | planned |
@@ -86,6 +86,8 @@ npm run serve         # preview the website at http://localhost:8080
 npm run chain         # start the local test chain (see tools/local-chain/)
 npm run test:chain    # end-to-end test of the local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, with a browser test (needs Docker)
+npm run test:source-verification # source verification end to end, with a browser test (needs Docker)
+npm run verify-source -- rebuild-all # rebuild every verified contract from its source (needs Docker)
 npm run build:site    # copy koilib, kondor-js and tool code into site/lib/ (serve does this too)
 ```
 
