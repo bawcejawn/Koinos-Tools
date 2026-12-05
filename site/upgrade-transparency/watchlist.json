@@ -56,13 +56,31 @@
       "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
       "name": "Proof of Burn (block production)",
       "group": "system",
-      "known": null
+      "known": {
+        "codeSha256": "18ca08156fb3e9bb951d4d362c4b4d0bb517b88fb14ab51f1e34c35c90ea403f",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz",
       "name": "Koinos Nicknames",
       "group": "app",
-      "known": null
+      "known": {
+        "codeSha256": "7b0217ee9cf41f3aef0c0c3c2dc82953733099667287a923355a0a599c1f056b",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
@@ -74,7 +92,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
-      "known": null
+      "known": {
+        "codeSha256": "5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
@@ -86,7 +113,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/baskets",
-      "known": null
+      "known": {
+        "codeSha256": "5121b684db73062a841feb4b88a42e08cce2350a9b7023d84686ba5166f8cc73",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": false,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
@@ -97,7 +133,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/vault",
-      "known": null
+      "known": {
+        "codeSha256": "11043e1fde1d8d7dbac75e9e5e788d058a7116b0dab6149fc09ecdc7b1c4258b",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
@@ -108,7 +153,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/desk",
-      "known": null
+      "known": {
+        "codeSha256": "309506ccfaadd3427e937aa88cd34c9ea2a9e6088e49e51f014d546489dd5f35",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
@@ -119,7 +173,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/picks",
-      "known": null
+      "known": {
+        "codeSha256": "92d555d0680157854452e35162c1b1c5c100904996194b8c1c848df50e5e1c3d",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
@@ -130,7 +193,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/race",
-      "known": null
+      "known": {
+        "codeSha256": "9993581baf822cd070331008441c5ad974f5c0b134520dfb7422b9efd1873864",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": false,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
@@ -141,7 +213,16 @@
       },
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/sponsor",
-      "known": null
+      "known": {
+        "codeSha256": "b84e1add3ffa14a7d1933d5ce5a4ad33caa4bca887a489f87f710b3c121c83a6",
+        "system": false,
+        "flags": {
+          "call": false,
+          "transaction": true,
+          "upload": false
+        },
+        "checked": "2026-12-05"
+      }
     },
     {
       "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
