@@ -1,0 +1,98 @@
+// Tests for install.ps1, the one-paste Windows setup.
+// The static checks always run. The real runs need PowerShell: Windows PowerShell 5.1 on Windows
+// (what a fresh Windows PC has), or pwsh elsewhere; they are skipped where neither exists.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = fileURLToPath(new URL('../install.ps1', import.meta.url));
+const REPO = fileURLToPath(new URL('../../../', import.meta.url));
+const text = readFileSync(SCRIPT, 'utf8');
+
+const SHELL = process.platform === 'win32' ? 'powershell.exe' : 'pwsh';
+const hasShell = spawnSync(SHELL, ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore' }).status === 0;
+const skip = hasShell ? false : `${SHELL} is not installed`;
+
+function ps(...args) {
+  const r = spawnSync(SHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, ...args], {
+    encoding: 'utf8', timeout: 10 * 60_000,
+  });
+  return { code: r.status, out: `${r.stdout}\n${r.stderr}` };
+}
+
+function tempDir(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'kt-install-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('the script is plain ASCII (Windows PowerShell 5.1 misreads other characters)', () => {
+  assert.doesNotMatch(text, /[^\x00-\x7F]/);
+});
+
+test('it downloads only this repo, installs only the two known apps, and never changes policy', () => {
+  const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
+  for (const url of urls) {
+    assert.match(url, /^https:\/\/(github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\//, url);
+  }
+  const ids = [...text.matchAll(/Winget-Install '([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(ids, ['Docker.DockerDesktop', 'OpenJS.NodeJS.LTS']);
+  assert.doesNotMatch(text, /Set-ExecutionPolicy/i);
+  assert.doesNotMatch(text, /docker\s+(rm|stop|kill|system|volume|compose\s+down)/i);
+  assert.match(text, /\$Npm = 'npm\.cmd'/, 'calls npm.cmd so the default execution policy cannot block it');
+  assert.match(text, /--ignore-scripts/);
+});
+
+test('the guide page and README show the same one line, pointing at this script on main', () => {
+  const line = '& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))';
+  assert.ok(text.includes(line), 'install.ps1 header');
+  const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');
+  assert.ok(page.includes(line.replaceAll('&', '&amp;')), 'guide page');
+  assert.ok(readFileSync(join(REPO, 'tools/local-chain/README.md'), 'utf8').includes(line), 'tool README');
+});
+
+test('CheckOnly reports and changes nothing', { skip }, (t) => {
+  const dir = join(tempDir(t), 'Koinos-Tools');
+  const r = ps('-CheckOnly', '-InstallDir', dir);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /would create/);
+  assert.match(r.out, /Nothing was changed/);
+  assert.equal(existsSync(dir), false);
+});
+
+test('it never touches a folder it did not make', { skip }, (t) => {
+  const dir = join(tempDir(t), 'Koinos-Tools');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'my-file.txt'), 'keep me');
+  const check = ps('-CheckOnly', '-InstallDir', dir);
+  assert.match(check.out, /is not ours/);
+  const r = ps('-SkipPrereqs', '-NoStart', '-SourceDir', REPO, '-InstallDir', dir);
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /was not made by this setup/);
+  assert.equal(readFileSync(join(dir, 'my-file.txt'), 'utf8'), 'keep me');
+});
+
+test('it sets up a working copy, and running it again replaces its own copy', { skip, timeout: 10 * 60_000 }, (t) => {
+  const dir = join(tempDir(t), 'Koinos Tools copy'); // a space in the path, like many Windows user folders
+  const first = ps('-SkipPrereqs', '-NoStart', '-SourceDir', REPO, '-InstallDir', dir);
+  assert.equal(first.code, 0, first.out);
+  for (const f of ['.koinos-tools-install', 'package.json', 'tools/local-chain/src/cli.js', 'node_modules/koilib/package.json']) {
+    assert.ok(existsSync(join(dir, f)), `missing ${f}`);
+  }
+  assert.equal(existsSync(join(dir, '.git')), false);
+  assert.equal(existsSync(join(dir, 'tools/local-chain/local-chain-data')), false);
+  const help = spawnSync(process.execPath, ['tools/local-chain/src/cli.js', '--help'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /npm run chain/);
+
+  writeFileSync(join(dir, 'old-file.txt'), 'from the last install');
+  const again = ps('-SkipPrereqs', '-NoStart', '-SourceDir', REPO, '-InstallDir', dir);
+  assert.equal(again.code, 0, again.out);
+  assert.equal(existsSync(join(dir, 'old-file.txt')), false);
+  assert.ok(existsSync(join(dir, '.koinos-tools-install')));
+});

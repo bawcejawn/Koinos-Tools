@@ -11,7 +11,15 @@ https://bawcejawn.github.io/Koinos-Tools/local-chain/
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running, Linux
 containers) and [Node.js](https://nodejs.org) 22 or newer.
 
-- **Windows:** double-click `start-local-chain.cmd` in this folder.
+- **Windows, one paste:** open Windows PowerShell and paste this line. It installs Node.js and
+  Docker Desktop with winget if they are missing, downloads this repo into
+  `%USERPROFILE%\Koinos-Tools`, installs the libraries and starts the chain
+  ([install.ps1](install.ps1); add ` -CheckOnly` at the end of the line to preview):
+
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))
+  ```
+- **Windows, from a downloaded copy:** double-click `start-local-chain.cmd` in this folder.
 - **Any system:** from the repo root run `npm ci` once, then:
 
 ```sh
