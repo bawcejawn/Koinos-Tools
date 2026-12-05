@@ -23,8 +23,9 @@
   <main class="guide">
     <h2>What it is</h2>
     <p>A page that sends one token to a list of wallets. Paste or upload your list of addresses and amounts, or pick a
-      token and send to all of its holders. It packs up to 40 transfers into each transaction, and you sign each one in
-      your own Kondor wallet.</p>
+      token and send to all of its holders. You can send to everyone now (up to 40 transfers in each transaction), or
+      lock the tokens for people to claim themselves on the <a href="../airdrop-claims/">claim page</a>, which costs you
+      about 18 times less Mana. You sign everything in your own Kondor wallet.</p>
 
     <h2>Why it matters</h2>
     <p>Sending to hundreds of people one by one is slow and easy to get wrong. Airdrops are also a favourite trick of
@@ -43,8 +44,10 @@
         .csv file. Or pick <strong>Holders of a token</strong> and click <strong>Read the holders</strong>.</li>
       <li>Click <strong>Check the list</strong>. Read the total, the number of transactions and the Mana it needs. Fix
         any line marked as a problem.</li>
-      <li>In <strong>4. Send</strong>, tick the box and click <strong>Start the airdrop</strong>. Kondor opens once for a
-        free test run, then once per transaction. Check each one says <code>transfer</code>, then accept.</li>
+      <li>In <strong>4. Send or let people claim</strong>, pick how people get the tokens. <strong>Send to everyone
+        now</strong>: Kondor opens once for a free test run, then once per transaction; check each one says
+        <code>transfer</code>, then accept. <strong>Let people claim them</strong>: pick an end date (or never), and
+        Kondor opens once per transaction (one for every 200 addresses or so); then share the claim page link.</li>
       <li>When it is done, click <strong>Download the report</strong> to keep a list of who got what.</li>
     </ol>
 
@@ -133,9 +136,39 @@
       <p id="plan-more" class="notes"></p>
     </section>
 
-    <h2>4. Send</h2>
+    <h2>4. Send or let people claim</h2>
     <div class="form">
-      <label><input id="confirm" type="checkbox"> I checked the token, the list and the total. Sent tokens cannot be taken back.</label>
+      <fieldset class="choice">
+        <legend>How people get the tokens</legend>
+        <label><input type="radio" name="deliver" value="send" checked> Send to everyone now (you pay all the Mana)</label>
+        <label><input type="radio" name="deliver" value="claim"> Let people claim them (each person pays for their own claim)</label>
+      </fieldset>
+      <div id="claim-box" hidden>
+        <p>Your tokens are locked in the shared <a href="../airdrop-claims/">claims contract</a> with your list. Each person
+          finds their claim on the <a href="../airdrop-claims/">claim page</a> by typing their address, and claims it with
+          their own wallet. Once it opens, nobody can change the list or take the tokens back, not even you. Until it
+          opens (if setting it up stops half way), you can cancel it on the claim page and get every token back.</p>
+        <fieldset class="choice">
+          <legend>End date</legend>
+          <label><input type="radio" name="expiry" value="never" checked> Never ends: tokens stay claimable forever</label>
+          <label><input type="radio" name="expiry" value="date"> Ends on a date</label>
+        </fieldset>
+        <div id="expiry-row" hidden>
+          <label for="expiry-date">End date and time (your time zone)</label>
+          <input id="expiry-date" type="datetime-local">
+          <p class="hint">After the end date, the claims contract never lets the unclaimed tokens out again, only burns
+            them (if the token can burn). They never come back to you. Pick a date at least a day and a few hours away: people get at least 1
+            day after it opens, and a long list takes a while to set up.</p>
+        </div>
+        <label for="claim-title">Name people see (optional, plain letters, up to 60)</label>
+        <input id="claim-title" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+        <div id="claims-contract-row" hidden>
+          <label for="claims-contract">Claims contract address (test chains only)</label>
+          <input id="claims-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        </div>
+        <p id="claim-cost"></p>
+      </div>
+      <label><input id="confirm" type="checkbox"> I checked the token, the list and the total. Sent or locked tokens cannot be taken back.</label>
       <div class="row">
         <button id="start" type="button" disabled>Start the airdrop</button>
         <button id="stop" type="button" class="secondary" hidden>Stop after this transaction</button>

@@ -1,0 +1,537 @@
+// Airdrop claims on a real local chain in Docker: the shared claims contract uploaded with its code
+// locked, airdrops made with the same code the page uses, claims, cancel, the end date (chain time is
+// moved forward), burn, and every way someone might try to take the tokens. Never touches mainnet.
+// Not part of "npm test". Run it with:  npm run test:airdrop-claims  (needs Docker)
+//
+// Keys: every account (the contract address, creators, claimers) is made at random when the test runs,
+// memory only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Contract, Signer, Transaction, utils } from 'koilib';
+import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { CLAIMS_ABI } from '../src/abi.js';
+import { SetupError, setupClaims } from '../src/setup.js';
+import { auditToken } from '../../airdrop/src/audit.js';
+import {
+  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
+  planClaimTransactions, readCampaign, readClaims, readInfo,
+} from '../src/claims.js';
+
+const PROJECT = 'koinos-tools-airdrop-claims-test';
+const RPC_PORT = 8470;
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const WASM = new URL('../contract/build/airdrop-claims.wasm', import.meta.url);
+
+test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
+  assert.ok(existsSync(WASM), 'build the contract first: npm run build:claims-contract');
+  const bytecode = readFileSync(WASM);
+
+  await t.test('the contract build is reproducible and is the one the page offers', () => {
+    const got = createHash('sha256').update(bytecode).digest('hex');
+    assert.equal(got, readFileSync(new URL('../contract/wasm.sha256', import.meta.url), 'utf8').trim());
+    assert.equal(got, CLAIMS_SHA256);
+  });
+
+  const runDir = mkdtempSync(join(tmpdir(), 'airdrop-claims-test-'));
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -3 * 86400000, log: (m) => t.diagnostic(m) });
+  t.after(async () => {
+    await chain.stop().catch(() => {});
+    rmSync(runDir, { recursive: true, force: true });
+  });
+  const info = await chain.start();
+  assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  const { provider } = chain;
+  const TKN = info.testToken.address;
+  const KOIN = info.koin.address;
+  const tkn = new Contract({ id: TKN, abi: utils.tokenAbi, provider });
+  const bal = async (owner, c = tkn) => BigInt((await c.functions.balanceOf({ owner })).result?.value ?? '0');
+  const fresh = (n) => Array.from({ length: n }, () => new Signer({ privateKey: randomBytes(32) }).getAddress());
+  const head = async () => Number((await provider.getHeadInfo()).head_block_time);
+
+  // Sends operations signed and paid by `who`; returns the receipt, or throws with the chain's words.
+  const send = async (who, ops, rcLimit = '900000000') => {
+    who.provider = provider;
+    const tx = new Transaction({ signer: who, provider, options: { rcLimit } });
+    for (const o of ops) await tx.pushOperation(o);
+    const receipt = await tx.send();
+    if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+    await tx.wait('byBlock', 60_000);
+    return receipt;
+  };
+
+  // The shared contract: its own random key uploads it once (Carl does this on mainnet).
+  const claimsKey = new Signer({ privateKey: randomBytes(32), provider });
+  const CLAIMS = claimsKey.getAddress();
+  await chain.fund(CLAIMS, { koin: '100', token: '0' });
+
+  const alice = await chain.newAccount({ koin: '1000', token: '1000' });
+  const A = alice.getAddress();
+  const bob = await chain.newAccount({ koin: '100', token: '0' });
+  const B = bob.getAddress();
+  const E8 = 10n ** 8n;
+
+  await t.test('upload: all three switches on, and a contract uploaded without them refuses to work', async () => {
+    // A copy uploaded the default way (no switches) must refuse create.
+    const plainKey = new Signer({ privateKey: randomBytes(32), provider });
+    await chain.fund(plainKey.getAddress(), { koin: '50', token: '0' });
+    const plain = { upload_contract: { contract_id: plainKey.getAddress(), bytecode: utils.encodeBase64url(bytecode), abi: JSON.stringify(CLAIMS_ABI) } };
+    await send(plainKey, [plain]);
+    const pi = await readInfo(provider, plainKey.getAddress());
+    assert.equal(pi.codeLocked, false);
+    const plan = await planClaimTransactions({ contract: plainKey.getAddress(), token: TKN, creator: A, rows: [{ address: B, amount: 1n }], nextId: pi.nextId });
+    await assert.rejects(send(alice, plan.transactions[0]), /not uploaded with its code locked/);
+
+    await send(claimsKey, [deployOperation(CLAIMS, bytecode)]);
+    const i = await readInfo(provider, CLAIMS);
+    assert.equal(i.template, TEMPLATE);
+    assert.equal(i.codeLocked, true);
+    assert.equal(i.nextId, 1n);
+  });
+
+  await t.test('the code can never change, and the contract key cannot move anything', async () => {
+    await assert.rejects(send(claimsKey, [deployOperation(CLAIMS, bytecode)]));
+    // Give the contract some TKN (as an airdrop would), then try to take it with the contract's own key.
+    const op = (await tkn.functions.transfer({ from: A, to: CLAIMS, value: String(5n * E8) }, { onlyOperation: true })).operation;
+    await send(alice, [op]);
+    const steal = (await tkn.functions.transfer({ from: CLAIMS, to: A, value: '1' }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [steal]));
+    await assert.rejects(send(claimsKey, [steal], '50000000'));
+    assert.equal(await bal(CLAIMS), 5n * E8);
+  });
+
+  let small;
+  await t.test('create needs the tokens in the same transaction; a promise is not enough', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    // The 5 TKN stray tokens sit there. A create for more than that, with no transfer, is refused.
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const createOnly = (await c.functions.create({ creator: A, token: TKN, total: String(6n * E8), expires: '0', title: 'x', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [createOnly]), /has not received the tokens/);
+    // A wrong number is refused before anything else.
+    const wrongId = (await c.functions.create({ creator: A, token: TKN, total: '1', expires: '0', title: 'x', expected_id: String(i.nextId + 1n) }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [wrongId]), /took this number first/);
+    // Someone else can't create in Alice's name.
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: [{ address: B, amount: E8 }], nextId: i.nextId });
+    await assert.rejects(send(bob, plan.transactions[0]));
+    // Bad end date (an hour away) is refused by the contract too.
+    const soon = (await head()) + 3600_000;
+    const bad = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: [{ address: B, amount: E8 }], nextId: i.nextId, expires: soon });
+    await assert.rejects(send(alice, bad.transactions[0]), /at least 1 day away/);
+  });
+
+  await t.test('a small airdrop is one transaction: create, list, open; Bob finds and claims it', async () => {
+    const before = await bal(A);
+    const i = await readInfo(provider, CLAIMS);
+    const rows = [{ address: B, amount: 3n * E8 }, ...fresh(3).map((address) => ({ address, amount: E8 }))];
+    small = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, title: 'Test drop' });
+    assert.equal(small.transactions.length, 1);
+    await send(alice, small.transactions[0]);
+    assert.equal(await bal(A), before - 6n * E8);
+    const c = await readCampaign(provider, CLAIMS, small.id);
+    assert.equal(c.status, 'open');
+    assert.equal(c.total, 6n * E8);
+    assert.equal(c.recipients, 4);
+    assert.equal(c.expires, 0);
+    assert.equal(c.creator, A);
+    const { claims: list } = await readClaims(provider, CLAIMS, B);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].amount, 3n * E8);
+    assert.equal(describeClaim(list[0], await head()).state, 'ready');
+    assert.equal(describeClaim(list[0], await head()).expiry.kind, 'never');
+
+    await send(bob, [await claimOperation(CLAIMS, small.id, B)]);
+    assert.equal(await bal(B), 3n * E8);
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, small.id, B)]), /already claimed/);
+    const { claims: after } = await readClaims(provider, CLAIMS, B);
+    assert.equal(after[0].claimed, true);
+    assert.equal(describeClaim(after[0], await head()).state, 'claimed');
+    // Not on the list: refused.
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, small.id, fresh(1)[0])]), /nothing to claim/);
+    // Anyone may pay to deliver someone's claim; it only ever goes to that address.
+    const carol = rows[1].address;
+    await send(bob, [await claimOperation(CLAIMS, small.id, carol)]);
+    assert.equal(await bal(carol), E8);
+    // The 5 stray TKN are still there and still not owed to anyone.
+    assert.equal(await bal(CLAIMS), 5n * E8 + 2n * E8);
+  });
+
+  let measured;
+  await t.test('a bigger list: several transactions, Mana per address measured, then it opens', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const rows = fresh(250).map((address, k) => ({ address, amount: BigInt(k + 1) }));
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, expires: (await head()) + 2 * DAY_MS });
+    assert.equal(plan.transactions.length, 2); // create + 100, then 2 x (100/50) + open
+    const r1 = await send(alice, plan.transactions[0]);
+    const draft = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(draft.status, 'draft');
+    assert.equal((await readClaims(provider, CLAIMS, rows[0].address)).claims.length, 0, 'drafts are not shown');
+    const r2 = await send(alice, plan.transactions[1]);
+    const c = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(c.status, 'open');
+    assert.equal(c.recipients, 250);
+    measured = { first: BigInt(r1.rc_used), second: BigInt(r2.rc_used), perAddress: BigInt(r2.rc_used) / 150n };
+    t.diagnostic(`Mana: create + 100 addresses ${r1.rc_used} rc; 150 addresses + open ${r2.rc_used} rc (about ${measured.perAddress} rc per address)`);
+    assert.ok(measured.perAddress < 1_315_563n, 'storing a claim costs less than a transfer');
+  });
+
+  await t.test('stray tokens (sent without create) are owed to nobody: any create can use them, as the page says', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const held = await bal(CLAIMS);
+    const strayCreate = (await c.functions.create({ creator: B, token: TKN, total: String(5n * E8), expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
+    await send(bob, [strayCreate]);
+    assert.equal(await bal(CLAIMS), held, 'nothing new came in');
+    // Bob can cancel the draft and keep them: documented in the README and on the claim page.
+    await send(bob, [await cancelOperation(CLAIMS, i.nextId)]);
+    assert.equal(await bal(B), 3n * E8 + 5n * E8);
+    // Now nothing is spare: the same create is refused.
+    const again = (await c.functions.create({ creator: B, token: TKN, total: '1', expires: '0', title: '', expected_id: String(i.nextId + 1n) }, { onlyOperation: true })).operation;
+    await assert.rejects(send(bob, [again]), /has not received the tokens/);
+  });
+
+  await t.test('a fake token cannot use the claims contract to move a real token (authorize checks the direct caller)', async () => {
+    const relayKey = new Signer({ privateKey: randomBytes(32), provider });
+    const RELAY = relayKey.getAddress();
+    await chain.fund(RELAY, { koin: '50', token: '0' });
+    const relayWasm = readFileSync(new URL('../contract/build-test/test-relay.wasm', import.meta.url));
+    await send(relayKey, [{ upload_contract: { contract_id: RELAY, bytecode: utils.encodeBase64url(relayWasm), abi: '' } }]);
+    const thief = fresh(1)[0];
+    const recipientsType = { koilib_types: CLAIMS_ABI.koilib_types, methods: { setup: { entry_point: 1, argument: 'claims.recipients_event', return: 'claims.empty_object', read_only: false } } };
+    const relay = new Contract({ id: RELAY, abi: recipientsType, provider });
+    const setup = (await relay.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: CLAIMS, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation;
+    await send(relayKey, [setup]);
+    // An airdrop of the fake token (it says it holds plenty), then a claim: the fake token's transfer tries
+    // TKN.transfer(from = claims contract). The chain asks the claims contract, which says no.
+    const i = await readInfo(provider, CLAIMS);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const ops = [
+      (await c.functions.create({ creator: B, token: RELAY, total: '10', expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation,
+      (await c.functions.add_recipients({ id: String(i.nextId), recipients: [{ address: B, amount: '10' }] }, { onlyOperation: true })).operation,
+      (await c.functions.open({ id: String(i.nextId) }, { onlyOperation: true })).operation,
+    ];
+    await send(bob, ops);
+    const held = await bal(CLAIMS);
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, i.nextId, B)]), /refused the stolen transfer|authoriz/);
+    assert.equal(await bal(CLAIMS), held);
+    assert.equal(await bal(thief), 0n);
+    // Control: the same path DOES move tokens the fake token is allowed to move (its own), so the
+    // refusal above came from the claims contract's authorize(), not from a broken test contract.
+    await chain.fund(RELAY, { koin: '0', token: '1' });
+    const own = (await relay.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: RELAY, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation;
+    await send(relayKey, [own]);
+    await send(bob, [await claimOperation(CLAIMS, i.nextId, B)]);
+    assert.equal(await bal(thief), 1n);
+    assert.equal(await bal(CLAIMS), held);
+  });
+
+  await t.test('reads go page by page, and an airdrop can not open with less than a day left', async () => {
+    // get_claims with limit 1 gives a place to go on from.
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const first = (await c.functions.get_claims({ address: B, after_id: '0', limit: 1 })).result;
+    assert.equal(first.claims.length, 1);
+    assert.ok(BigInt(first.next_after_id) > 0n);
+    const second = (await c.functions.get_claims({ address: B, after_id: first.next_after_id, limit: 1 })).result;
+    assert.notEqual(second.claims[0].campaign.id, first.claims[0].campaign.id);
+    // A draft whose end date comes close is refused at open.
+    const i = await readInfo(provider, CLAIMS);
+    const rows = fresh(150).map((address) => ({ address, amount: 1n }));
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, expires: (await head()) + DAY_MS + 3600_000 });
+    await send(alice, plan.transactions[0]);
+    await chain.skipTime(2 * 3600_000);
+    await assert.rejects(send(alice, plan.transactions[1]), /less than 1 day away/);
+    await send(alice, [await cancelOperation(CLAIMS, plan.id)]);
+  });
+
+  await t.test('the page\'s setup code: 330 addresses in 3 signed transactions; a lost answer never locks tokens twice', async () => {
+    const { codeSha256 } = await auditToken({ url: chain.rpcUrl, token: TKN, files: {}, network: 'test' });
+    const rows = fresh(330).map((address) => ({ address, amount: 3n }));
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, expires: 0, title: 'Setup test' });
+    assert.equal(plan.transactions.length, 3);
+    const before = await bal(A);
+    // The node takes the first transaction but the answer is lost.
+    let lose = true;
+    const flaky = Object.create(provider);
+    flaky.sendTransaction = async (...args) => {
+      const r = await provider.sendTransaction(...args);
+      if (lose) {
+        lose = false;
+        throw new Error('socket hang up');
+      }
+      return r;
+    };
+    alice.provider = flaky;
+    const progress = plan.transactions.map(() => null);
+    const saved = [];
+    const opts = { provider: flaky, signer: alice, network: 'test', creator: A, plan, rows, claimsId: CLAIMS, token: TKN, codeSha256, readUrl: chain.rpcUrl, progress, onProgress: (p) => saved.push(JSON.stringify(p)), pollMs: 500, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+    await assert.rejects(setupClaims(opts), (e) => e instanceof SetupError && e.kind === 'unknown');
+    assert.equal(progress[0].status, 'unknown');
+    assert.ok(saved.some((s) => JSON.parse(s)[0]?.nonce), 'its number was saved before it went out');
+    await chain.advanceBlocks(2);
+    const c = await setupClaims(opts);
+    assert.equal(c.status, 'open');
+    assert.equal(c.recipients, 330);
+    assert.equal(await bal(A), before - 990n, 'the tokens were locked once');
+    assert.deepEqual(progress.map((p) => p.status), ['confirmed', 'confirmed', 'confirmed']);
+    // Running it again does nothing more.
+    await setupClaims(opts);
+    assert.equal(await bal(A), before - 990n);
+    alice.provider = provider;
+  });
+
+  await t.test('setup stops safely: an end date too close, and a draft cancelled half way', async () => {
+    const { codeSha256 } = await auditToken({ url: chain.rpcUrl, token: TKN, files: {}, network: 'test' });
+    const rows = fresh(150).map((address) => ({ address, amount: 2n }));
+    const base = { provider, signer: alice, network: 'test', creator: A, rows, claimsId: CLAIMS, token: TKN, codeSha256, readUrl: chain.rpcUrl, pollMs: 500, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+    alice.provider = provider;
+    // Valid for the contract, but too close to finish 2 transactions and still leave a day: refused, nothing sent.
+    let i = await readInfo(provider, CLAIMS);
+    const close = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, expires: (await head()) + DAY_MS + 60_000 });
+    const before = await bal(A);
+    await assert.rejects(setupClaims({ ...base, plan: close, progress: close.transactions.map(() => null) }), (e) => e.kind === 'too_late');
+    assert.equal(await bal(A), before);
+    // Stopped after the first transaction, then cancelled on the claim page: Continue says so and sends nothing.
+    i = await readInfo(provider, CLAIMS);
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId });
+    const progress = plan.transactions.map(() => null);
+    const stop = new AbortController();
+    await assert.rejects(setupClaims({ ...base, plan, progress, signal: stop.signal, onStep: ({ step }) => { if (step === 'wait') stop.abort(); } }), (e) => e.kind === 'stopped');
+    assert.equal(progress[0].status, 'confirmed');
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'draft');
+    await send(alice, [await cancelOperation(CLAIMS, plan.id)]);
+    assert.equal(await bal(A), before);
+    await assert.rejects(setupClaims({ ...base, plan, progress }), (e) => e.kind === 'cancelled');
+    assert.equal(progress[1], null, 'nothing more was sent');
+  });
+
+  await t.test('the pages only use the published, locked claims contract', async () => {
+    const info = await checkClaimsContract(chain.rpcUrl, CLAIMS, provider);
+    assert.equal(info.template, TEMPLATE);
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, TKN, provider), /does not run the claims contract/);
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, fresh(1)[0], provider), /no contract/);
+  });
+
+  await t.test('junk drafts can not hide a real claim: each read looks at 50 entries and says where to go on', async () => {
+    const victim = fresh(1)[0];
+    const junk = await chain.newAccount({ koin: '1000', token: '10' });
+    junk.provider = provider;
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    // 100 drafts, then 60 opened junk airdrops (worthless amounts), all listing the victim.
+    const batch = async (count, open) => {
+      let { nextId } = await readInfo(provider, CLAIMS);
+      const ops = [(await tkn.functions.transfer({ from: junk.getAddress(), to: CLAIMS, value: String(count) }, { onlyOperation: true })).operation];
+      for (let j = 0; j < count; j += 1, nextId += 1n) {
+        ops.push((await c.functions.create({ creator: junk.getAddress(), token: TKN, total: '1', expires: '0', title: '', expected_id: String(nextId) }, { onlyOperation: true })).operation);
+        ops.push((await c.functions.add_recipients({ id: String(nextId), recipients: [{ address: victim, amount: '1' }] }, { onlyOperation: true })).operation);
+        if (open) ops.push((await c.functions.open({ id: String(nextId) }, { onlyOperation: true })).operation);
+      }
+      await send(junk, ops, '95000000');
+    };
+    for (let k = 0; k < 4; k += 1) await batch(25, false);
+    for (let k = 0; k < 3; k += 1) await batch(20, true);
+    const i = await readInfo(provider, CLAIMS);
+    const real = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: [{ address: victim, amount: 4n }], nextId: i.nextId });
+    await send(alice, real.transactions[0]);
+    // Each read looks at no more than 50 entries, well inside the node's read limit (about 80 measured).
+    const read = async (after) => (await c.functions.get_claims({ address: victim, after_id: after, limit: 50 })).result;
+    const first = await read('0');
+    assert.equal((first.claims ?? []).length, 0, '50 drafts looked at, none shown');
+    const second = await read(first.next_after_id);
+    assert.equal((second.claims ?? []).length, 0, 'the next 50 drafts, none shown');
+    // The biggest answer: 50 airdrops in one read, still inside the limit.
+    const third = await read(second.next_after_id);
+    assert.equal(third.claims.length, 50);
+    const r = await readClaims(provider, CLAIMS, victim);
+    assert.equal(r.claims.length, 61);
+    assert.equal(r.claims[60].campaign.id, real.id);
+    assert.equal(r.more, false);
+  });
+
+  await t.test('the end date: claims stop, tokens never go back to the creator; without a token burn they stay locked', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const rows = [{ address: B, amount: 2n * E8 }, { address: fresh(1)[0], amount: E8 }];
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId, expires: (await head()) + DAY_MS + 3600_000 });
+    await send(alice, plan.transactions[0]);
+    await assert.rejects(send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]), /not ended yet/);
+    await assert.rejects(send(alice, [await cancelOperation(CLAIMS, plan.id)]), /has not opened yet/);
+    await send(bob, [await claimOperation(CLAIMS, plan.id, B)]);
+    await chain.skipTime(DAY_MS + 2 * 3600_000);
+    const mine = (await readClaims(provider, CLAIMS, B)).claims.find((x) => x.campaign.id === plan.id);
+    assert.equal(describeClaim(mine, await head()).state, 'claimed');
+    assert.equal(describeClaim(mine, await head()).expiry.kind, 'ended');
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, plan.id, rows[1].address)]), /has ended/);
+    // TKN (Koinos Box token 3.0.0) has no public burn, so the 1 unclaimed TKN stays locked in the contract.
+    const held = await bal(CLAIMS);
+    await assert.rejects(send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]));
+    assert.equal(await bal(CLAIMS), held);
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).burned, 0n);
+  });
+
+  await t.test('KOIN: claims, then after the end date anyone burns the rest (the supply goes down)', async () => {
+    const koin = new Contract({ id: KOIN, abi: utils.tokenAbi, provider });
+    const i = await readInfo(provider, CLAIMS);
+    const rows = [{ address: B, amount: E8 }, { address: fresh(1)[0], amount: 2n * E8 }];
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: KOIN, creator: A, rows, nextId: i.nextId, expires: (await head()) + DAY_MS + 3600_000 });
+    await send(alice, plan.transactions[0]);
+    const b = await bal(B, koin);
+    await send(bob, [await claimOperation(CLAIMS, plan.id, B)]);
+    assert.equal(await bal(B, koin), b + E8);
+    await chain.skipTime(DAY_MS + 2 * 3600_000);
+    const supply = BigInt((await koin.functions.totalSupply()).result?.value ?? '0');
+    const held = await bal(CLAIMS, koin);
+    await send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]);
+    assert.equal(BigInt((await koin.functions.totalSupply()).result?.value ?? '0'), supply - 2n * E8);
+    assert.equal(await bal(CLAIMS, koin), held - 2n * E8);
+    const c = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(c.burned, 2n * E8);
+    assert.equal(describeExpiry(c, await head()).kind, 'burned');
+    await assert.rejects(send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]), /nothing is left/);
+  });
+
+  await t.test('cancel before it opens gives every token back; after that nothing works on it', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const rows = fresh(150).map((address) => ({ address, amount: 2n }));
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows, nextId: i.nextId });
+    const before = await bal(A);
+    await send(alice, plan.transactions[0]);
+    assert.equal(await bal(A), before - 300n);
+    await assert.rejects(send(bob, [await cancelOperation(CLAIMS, plan.id)]));
+    await send(alice, [await cancelOperation(CLAIMS, plan.id)]);
+    assert.equal(await bal(A), before);
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'cancelled');
+    await assert.rejects(send(alice, plan.transactions[1]), /already open or cancelled/);
+  });
+
+  await t.test('an id taken by someone else first: the whole first transaction is refused', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const late = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: [{ address: B, amount: 1n }], nextId: i.nextId });
+    await chain.fund(B, { koin: '0', token: '10' });
+    const first = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: B, rows: [{ address: A, amount: 1n }], nextId: i.nextId });
+    await send(bob, first.transactions[0]);
+    const before = await bal(A);
+    await assert.rejects(send(alice, late.transactions[0]), /took this number first/);
+    assert.equal(await bal(A), before);
+  });
+
+  await t.test('the pages: set up a claim airdrop on the airdrop page, find and claim it on the claim page', async (tt) => {
+    let chromium;
+    try {
+      ({ chromium } = await import('playwright'));
+    } catch {
+      tt.skip('playwright is not installed');
+      return;
+    }
+    // TKN has no verified source; the page is given a source list with a test-only record for its code.
+    const { codeSha256 } = await auditToken({ url: chain.rpcUrl, token: TKN, files: {}, network: 'test' });
+    const realIndex = JSON.parse(readFileSync(join(SITE, 'source-verification/records/index.json'), 'utf8'));
+    const testIndex = { ...realIndex, records: [...realIndex.records, { codeSha256, name: 'TEST ONLY: Koinos Box token', deployments: [] }] };
+    const dave = await chain.newAccount({ koin: '1000', token: '500' });
+    const erin = await chain.newAccount({ koin: '100', token: '0' });
+    for (const s of [dave, erin]) s.provider = provider;
+    const D = dave.getAddress();
+    const ER = erin.getAddress();
+    const others = fresh(120);
+
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const browser = await chromium.launch();
+    tt.after(async () => {
+      await browser.close();
+      server.close();
+    });
+    const page = await browser.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (!['127.0.0.1', 'localhost'].includes(u.hostname)) problems.push(`left this computer: ${r.url()}`);
+    });
+    await page.route('**/source-verification/records/index.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(testIndex) }));
+    let wallet = dave;
+    let signRequests = 0;
+    await page.exposeFunction('testWalletSign', async (txJson) => {
+      signRequests += 1;
+      return JSON.stringify(await wallet.signTransaction(JSON.parse(txJson)));
+    });
+    await page.exposeFunction('testWalletAddress', async () => wallet.getAddress());
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => [{ name: 'test', address: await window.testWalletAddress() }],
+        getSigner: (address) => ({
+          getAddress: () => address,
+          signTransaction: async (tx, abis) => {
+            if (!abis || !Object.keys(abis).length) throw new Error('no ABI given to the wallet');
+            return JSON.parse(await window.testWalletSign(JSON.stringify(tx)));
+          },
+        }),
+      };`,
+    }));
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    // 1. The airdrop page, "Let people claim them".
+    await page.goto(`${base}/airdrop/`);
+    await page.selectOption('#network', 'custom');
+    await page.fill('#custom-url', chain.rpcUrl);
+    await page.click('#connect');
+    await page.waitForFunction(() => document.querySelector('#sender').value.length > 20);
+    await page.fill('#token', TKN);
+    await page.click('#audit');
+    await page.waitForFunction(() => /passed the checks/.test(document.querySelector('#audit-verdict').textContent), null, { timeout: 60_000 });
+    await page.fill('#list', [`${ER}, 7`, ...others.map((a) => `${a}, 1`)].join('\n'));
+    await page.click('#plan');
+    await page.waitForFunction(() => /ready/.test(document.querySelector('#status').textContent), null, { timeout: 30_000 });
+    await page.check('input[name="deliver"][value="claim"]');
+    assert.equal(await page.isVisible('#claims-contract'), true);
+    assert.match(await page.textContent('#claim-cost'), /sending to everyone now would use about/);
+    await page.check('input[name="expiry"][value="date"]');
+    const end = new Date(Number((await provider.getHeadInfo()).head_block_time) + 3 * DAY_MS);
+    const local = new Date(end.getTime() - end.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    await page.fill('#expiry-date', local);
+    await page.fill('#claim-title', 'Page test');
+    await page.fill('#claims-contract', CLAIMS);
+    await page.check('#confirm');
+    assert.equal(await page.textContent('#start'), 'Set up the claim airdrop');
+    const before = await bal(D);
+    await page.click('#start');
+    await page.waitForFunction(() => /^Done: airdrop number/.test(document.querySelector('#status').textContent), null, { timeout: 5 * 60_000 });
+    assert.equal(signRequests, 2, 'create + 100 addresses, then 21 addresses + open');
+    assert.equal(await bal(D), before - 127n * E8);
+    const link = await page.getAttribute('#status a', 'href');
+    const id = new URL(link).searchParams.get('id');
+    const c = await readCampaign(provider, CLAIMS, id);
+    assert.equal(c.recipients, 121);
+    assert.equal(c.title, 'Page test');
+    assert.ok(Math.abs(c.expires - end.getTime()) < 60_000);
+    // Started again with the same list: nothing more is sent.
+    await page.click('#start');
+    await page.waitForFunction(() => /^Done: airdrop number/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.equal(signRequests, 2);
+    assert.equal(await bal(D), before - 127n * E8);
+
+    // 2. The claim page: Erin finds it from the link and claims it.
+    wallet = erin;
+    await page.goto(`${link}&address=${ER}`);
+    assert.equal((await page.inputValue('#custom-url')).replace(/\/$/, ''), chain.rpcUrl);
+    await page.click('#find');
+    await page.waitForFunction(() => /ready to claim/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#campaign-title'), new RegExp(`Airdrop #${id}: "Page test" \\(name chosen by the sender\\)`));
+    assert.match(await page.textContent('#campaign-facts'), /121 addresses, 0 claimed/);
+    assert.match(await page.textContent('#claims-rows'), /7 TKN/);
+    assert.match(await page.textContent('#claims-rows'), /passed our checks/);
+    assert.match(await page.textContent('#claims-rows'), /Ends .* never go back to the sender/);
+    await page.click('button.claim');
+    await page.waitForFunction(() => /^Claimed 1 airdrop/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
+    assert.equal(await bal(ER), 7n * E8);
+    assert.match(await page.textContent('#claims-rows'), /Claimed/);
+    assert.deepEqual(problems, []);
+  });
+});

@@ -332,8 +332,18 @@
       "page": "raffle"
     },
     {
-      "id": "cross-chain-swap",
+      "id": "airdrop-claims",
       "number": 43,
+      "name": "Airdrop claims",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "Find every airdrop waiting for an address and claim it with your own wallet. Each airdrop shows if and when it ends; after that, unclaimed tokens are locked forever or burned.",
+      "page": "airdrop-claims"
+    },
+    {
+      "id": "cross-chain-swap",
+      "number": 44,
       "name": "Cross-chain swaps",
       "kind": "tool",
       "category": "trading",
