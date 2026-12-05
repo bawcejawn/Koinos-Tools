@@ -241,20 +241,14 @@ export async function readSystemAddress(url, name, options = {}) {
   return base58Encode(address);
 }
 
-// Upload operations in the newest part of an address's history (newest first). Each upload says
-// the fingerprint of the new code and its flags. Reverted uploads are left out: they changed nothing.
-// pages x pageSize history entries are read at most (each page is one call).
-export async function readUploads(url, address, { pages = 2, pageSize = 100, ...options } = {}) {
+// Upload operations in an address's history (newest first). Each upload says the fingerprint of the
+// new code and its flags. Reverted uploads are left out: they changed nothing.
+// Busy contracts have long histories, so this reads the newest pages x pageSize entries (most recent
+// upgrades) plus, with oldest: true, the first pageSize entries (where the contract was created).
+export async function readUploads(url, address, { pages = 2, pageSize = 100, oldest = false, ...options } = {}) {
   await addressBytes(address);
-  const uploads = [];
-  let seq = null;
-  let read = 0;
-  for (let page = 0; page < pages; page += 1) {
-    const params = { address, limit: pageSize, ascending: false, irreversible: false };
-    if (seq !== null) params.seq_num = String(seq);
-    const result = await rpc(url, 'account_history.get_account_history', params, options);
-    const values = Array.isArray(result.values) ? result.values : [];
-    read += values.length;
+  const found = new Map(); // seq -> upload
+  const scan = async (values) => {
     for (const v of values) {
       const trx = v?.trx;
       if (!trx?.transaction || trx.receipt?.reverted) continue;
@@ -265,20 +259,44 @@ export async function readUploads(url, address, { pages = 2, pageSize = 100, ...
         try {
           if (up.bytecode) codeSha256 = await sha256Hex(base64ToBytes(up.bytecode));
         } catch { codeSha256 = null; }
-        uploads.push({
+        const seq = Number(v.seq_num ?? 0);
+        found.set(seq, {
           tx: String(trx.transaction.id ?? ''),
-          seq: Number(v.seq_num ?? 0),
+          seq,
           codeSha256,
           flags: Object.fromEntries(Object.entries(FLAGS).map(([k, chainName]) => [k, up[chainName] === true])),
         });
       }
     }
-    const last = values[values.length - 1];
-    const lastSeq = Number(last?.seq_num ?? 0);
-    if (values.length < pageSize || lastSeq <= 0) return { uploads, read, complete: true };
+  };
+  const done = () => ({ uploads: [...found.values()].sort((a, b) => b.seq - a.seq), read, complete });
+  let seq = null;
+  let read = 0;
+  let complete = false;
+  let lowest = Infinity;
+  for (let page = 0; page < pages; page += 1) {
+    const params = { address, limit: pageSize, ascending: false, irreversible: false };
+    if (seq !== null) params.seq_num = String(seq);
+    const result = await rpc(url, 'account_history.get_account_history', params, options);
+    const values = Array.isArray(result.values) ? result.values : [];
+    read += values.length;
+    await scan(values);
+    for (const v of values) lowest = Math.min(lowest, Number(v?.seq_num ?? 0));
+    const lastSeq = Number(values[values.length - 1]?.seq_num ?? 0);
+    if (values.length < pageSize || lastSeq <= 0) {
+      complete = true;
+      return done();
+    }
     seq = lastSeq - 1;
   }
-  return { uploads, read, complete: false };
+  if (oldest) {
+    const result = await rpc(url, 'account_history.get_account_history', { address, seq_num: '0', limit: pageSize, ascending: true, irreversible: false }, options);
+    const values = (Array.isArray(result.values) ? result.values : []).filter((v) => Number(v?.seq_num ?? 0) < lowest);
+    read += values.length;
+    await scan(values);
+    if (values.length && Number(values[values.length - 1]?.seq_num ?? 0) >= lowest - 1) complete = true;
+  }
+  return done();
 }
 
 // When a transaction got into a block: { height, time } (time in ms), or null when the node can't say.

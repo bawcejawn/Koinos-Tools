@@ -64,9 +64,11 @@ export function fakeNode({ chainId = CHAIN_ID, contracts = {}, names = {}, histo
       throw new Error('unexpected system call');
     }
     if (method === 'account_history.get_account_history') {
-      const all = (history[params.address] ?? []).slice().sort((a, b) => b.seq_num - a.seq_num);
-      const start = params.seq_num === undefined ? Infinity : Number(params.seq_num);
-      return answer({ values: all.filter((v) => v.seq_num <= start).slice(0, params.limit).map((v) => ({ ...v, seq_num: String(v.seq_num) })) });
+      const up = params.ascending === true;
+      const all = (history[params.address] ?? []).slice().sort((a, b) => (up ? a.seq_num - b.seq_num : b.seq_num - a.seq_num));
+      const start = params.seq_num === undefined ? (up ? 0 : Infinity) : Number(params.seq_num);
+      const values = all.filter((v) => (up ? v.seq_num >= start : v.seq_num <= start)).slice(0, params.limit);
+      return answer({ values: values.map((v) => ({ ...v, seq_num: String(v.seq_num) })) });
     }
     if (method === 'transaction_store.get_transactions_by_id') {
       const t = txs[params.transaction_ids[0]];

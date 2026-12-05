@@ -184,7 +184,7 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
 
     // Check a contract via its History button: fingerprint, rule in words, and its three uploads.
     await page.click(`[data-check="${address}"]`);
-    await page.waitForFunction(() => /Recent code uploads/.test(document.querySelector('#answer')?.textContent ?? ''));
+    await page.waitForFunction(() => /Code uploads/.test(document.querySelector('#answer')?.textContent ?? ''));
     const answer = await page.textContent('#answer');
     assert.match(answer, /Whoever holds the key of this address can replace its code at any time/);
     assert.equal(await page.locator('#answer li a[href*="koinosscan.com/tx/"]').count(), 3);

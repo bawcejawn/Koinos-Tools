@@ -242,12 +242,11 @@ async function check(address) {
   show(rule.level === 'one-key' ? 'unsure' : 'good', ...parts);
 
   try {
-    const found = await readUploads(MAINNET_NODE, address, { pages: 2, pageSize: 100 });
+    const found = await readUploads(MAINNET_NODE, address, { pages: 2, pageSize: 100, oldest: true });
     if (run !== checking) return;
+    const partly = found.complete ? '' : ' Its history is long, so only its newest and oldest parts were read: an upgrade in between would not be listed.';
     if (!found.uploads.length) {
-      uploads.replaceChildren(el('p', { class: 'hint', text: found.complete
-        ? 'No code upload in its history.'
-        : `No code upload in its latest ${found.read} history entries (older ones were not read).` }));
+      uploads.replaceChildren(el('p', { class: 'hint', text: `No code upload found in its history.${partly}` }));
       return;
     }
     const list = el('ul', {});
@@ -257,7 +256,8 @@ async function check(address) {
       list.append(item);
       readTxTime(MAINNET_NODE, u.tx).then((t) => { if (t?.time) item.prepend(`${when(t.time)}: `); }).catch(() => {});
     }
-    uploads.replaceChildren(el('p', {}, el('strong', { text: 'Recent code uploads (newest first):' })), list);
+    uploads.replaceChildren(el('p', {}, el('strong', { text: 'Code uploads (newest first):' })), list);
+    if (partly) uploads.append(el('p', { class: 'hint', text: partly.trim() }));
   } catch (e) {
     if (run === checking) uploads.replaceChildren(el('p', { class: 'hint', text: `Could not read its history: ${e.message}` }));
   }

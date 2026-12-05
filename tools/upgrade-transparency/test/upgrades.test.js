@@ -104,6 +104,18 @@ test('readUploads finds uploads to this contract, skips reverted ones and other 
   assert.equal(some.complete, false);
   assert.equal(some.read, 3);
   assert.deepEqual(some.uploads.map((u) => u.seq), [9]);
+  // With oldest: the first page from the start too, so the upload that created it is found.
+  const node2 = fakeNode({ history });
+  const ends = await readUploads('https://n.example', TOKEN, { pages: 1, pageSize: 3, oldest: true, fetchFn: node2.fetchFn });
+  assert.deepEqual(ends.uploads.map((u) => u.seq), [9, 1]);
+  assert.equal(ends.complete, false);
+  assert.deepEqual(node2.calls[1].params, { address: TOKEN, seq_num: '0', limit: 3, ascending: true, irreversible: false });
+  // When the two ends meet, nothing is counted twice and the history is complete.
+  const node3 = fakeNode({ history });
+  const met = await readUploads('https://n.example', TOKEN, { pages: 1, pageSize: 7, oldest: true, fetchFn: node3.fetchFn });
+  assert.deepEqual(met.uploads.map((u) => u.seq), [9, 1]);
+  assert.equal(met.read, 10);
+  assert.equal(met.complete, true);
 });
 
 test('readTxTime finds the block time of a transaction, or null', async () => {
