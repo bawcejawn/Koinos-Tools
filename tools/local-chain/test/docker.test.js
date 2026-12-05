@@ -29,8 +29,8 @@ test('compose always names our own project and compose file', async () => {
   assert.deepEqual(composeEnv({ project: 'koinos-tools-p', runDir: '/x/', rpcPort: 9 }), {
     LOCAL_CHAIN_PROJECT: 'koinos-tools-p', LOCAL_CHAIN_RUN_DIR: '/x', LOCAL_CHAIN_RPC_PORT: '9',
   });
-  assert.equal(composeEnv({ project: 'koinos-tools-x', runDir: 'C:\\Users\\Carl\\My Code\\local-chain-data\\', rpcPort: 1 }).LOCAL_CHAIN_RUN_DIR,
-    'C:/Users/Carl/My Code/local-chain-data');
+  assert.equal(composeEnv({ project: 'koinos-tools-x', runDir: 'C:\\Users\\Me\\My Code\\local-chain-data\\', rpcPort: 1 }).LOCAL_CHAIN_RUN_DIR,
+    'C:/Users/Me/My Code/local-chain-data');
   const calls = [];
   await composeUp({ project: 'koinos-tools-p', runDir: '/x', rpcPort: 9 }, fakeRun({}, calls));
   assert.deepEqual(calls.map((c) => c.args.slice(5)), [['down', '-v', '--remove-orphans'], ['up', '-d', '--quiet-pull']]);
@@ -38,11 +38,11 @@ test('compose always names our own project and compose file', async () => {
 });
 
 test('it refuses to touch any Docker project that is not its own', async () => {
-  for (const bad of ['kg-testchain', 'koinos', 'kpred-node', 'koinos-tools-', 'koinos-tools-A', 'koinos-tools-x y', '', undefined, 'koinos-tools-x;rm']) {
+  for (const bad of ['other-testchain', 'koinos', 'my-node', 'koinos-tools-', 'koinos-tools-A', 'koinos-tools-x y', '', undefined, 'koinos-tools-x;rm']) {
     assert.throws(() => assertProject(bad), /koinos-tools-<name>/, String(bad));
   }
   const calls = [];
-  await assert.rejects(composeDown({ project: 'kg-testchain' }, fakeRun({}, calls)), /koinos-tools-<name>/);
+  await assert.rejects(composeDown({ project: 'other-testchain' }, fakeRun({}, calls)), /koinos-tools-<name>/);
   assert.equal(calls.length, 0);
   assert.equal(assertProject('koinos-tools-local'), 'koinos-tools-local');
 });
