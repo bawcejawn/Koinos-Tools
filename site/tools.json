@@ -280,6 +280,66 @@
       "status": "building",
       "summary": "Compare two versions of a contract, or two contracts: same code or not, rights it gained, size, and functions added, removed or changed. Every version the chain kept, in plain words. Read only.",
       "page": null
+    },
+    {
+      "id": "token-lock",
+      "number": 37,
+      "name": "Token lock: vesting, staking rewards and liquidity lock",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Lock tokens until a date or release them bit by bit (vesting), pay holders staking rewards, or lock pool shares so liquidity cannot be pulled. A checked template, tried on the local test chain first.",
+      "page": null
+    },
+    {
+      "id": "multisig",
+      "number": 38,
+      "name": "2-of-3 multisig wallet",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "A shared wallet where any 2 of 3 keys must agree before tokens move, so one lost or stolen key cannot empty it. A checked template, tried on the local test chain first.",
+      "page": null
+    },
+    {
+      "id": "escrow",
+      "number": 39,
+      "name": "Escrow for OTC and P2P deals",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Two people trade tokens without trusting each other: both deposit, the swap happens only when both sides are in, and anyone gets their tokens back after a deadline. A checked template, tried on the local test chain first.",
+      "page": null
+    },
+    {
+      "id": "dao-voting",
+      "number": 40,
+      "name": "DAO voting",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Proposals that token holders vote on, with a start, an end and a minimum turnout. Votes count locked tokens, so nobody can vote twice by moving tokens. Built from the A Few Pools votes contract.",
+      "page": null
+    },
+    {
+      "id": "fair-sale",
+      "number": 41,
+      "name": "Fair sale with a bonding curve",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Sell a token at a price that rises as more is sold, by a fixed public formula, so early and late buyers know the rules. Buyers can sell back to the curve. A simple template, not a launchpad.",
+      "page": null
+    },
+    {
+      "id": "raffle",
+      "number": 42,
+      "name": "Raffle and giveaway with provably fair winners",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
+      "page": null
     }
   ]
 }
