@@ -31,6 +31,7 @@ export const TOOL_SOURCES = [
   'tools/koilib-fixes/src',
   'tools/allowances/src',
   'tools/wallet-scanner/src',
+  'tools/tx-explainer/src',
   'tools/source-verification/src',
   'tools/token-list/src',
   'tools/swap-quote/src',

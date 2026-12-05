@@ -33,6 +33,7 @@
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
+    "test:tx-explainer": "node --test tools/tx-explainer/e2e/tx-explainer.e2e.js",
     "mana-costs": "node tools/mana-calculator/src/cli.js",
     "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js",
     "names:recheck": "node tools/names/src/recheck.js",

@@ -132,3 +132,33 @@ encoding `"18446744073709551615"` writes **0**. Any amount above 2^53 is affecte
 Possible fixes: bundle `long` into the browser build, or document that pages must load it first.
 Our page loads `long` 5.3.2 before koilib and checks the round trip before doing anything
 (`assertExact64` in `tools/allowances/src/allowances.js`).
+
+## A third finding: the browser bundle's protobufjs needs updating (security)
+
+Found while building the [transaction explainer](../../tools/tx-explainer/README.md). Worth its own
+short issue, and more urgent than the second one.
+
+koilib's browser file `dist/koinos.min.js` (v10.0.0) bundles a protobufjs **older than 7.5.5**: its
+`Type` constructor lacks the type-name check that 7.5.5 added (`name = name.replace(/\W/g, "")`).
+That is [CVE-2026-41242](https://github.com/advisories/GHSA-xq3m-2v4x-88gg) (critical): a crafted
+protobuf type name in an ABI can run code in the page when koilib builds a decoder for it. Any dapp
+that decodes with an ABI read from the chain (`contract_meta_store`) or pasted by a user is exposed.
+Node installs are fine when npm resolves protobufjs 7.5.5 or newer (`^7.4.0` allows it).
+
+Ask: rebuild and publish the browser bundle with protobufjs 7.5.5 or newer (a patch release is
+enough). Until then, this repo never gives chain or user ABIs to koilib in the browser
+(`tests/browser-abi-safety.test.js`).
+
+Issue text (copy everything inside the box):
+
+```text
+Title: Browser bundle (dist/koinos.min.js) includes protobufjs < 7.5.5 (CVE-2026-41242)
+
+Hi Julian, koilib 10.0.0's dist/koinos.min.js bundles a protobufjs older than 7.5.5 (the Type
+constructor has no name.replace(/\W/g, "") check). That version is affected by CVE-2026-41242
+(GHSA-xq3m-2v4x-88gg, critical): crafted type names in a protobuf JSON descriptor can reach code
+generation. Dapps that build a Contract or Serializer from an ABI read from the chain or supplied by
+a user could run attacker code in the page. Could you rebuild the browser bundle with protobufjs
+7.5.5 or newer and publish a patch release? Thanks!
+```
+

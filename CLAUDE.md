@@ -65,6 +65,10 @@ Check, and fix anything found, before merging:
 
 - The diff contains only what the pull request says, and nothing private.
 - Tests cover the new behaviour, including failure cases, and pass on Windows and Linux in CI.
+- Web pages: never give an ABI or protobuf types read from the chain or typed by a person to koilib's
+  `Serializer` or `Contract` in the browser: koilib 10.0.0's browser bundle has a protobufjs open to
+  code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
+  files on this site. `tests/browser-abi-safety.test.js` lists every file allowed to decode.
 - Web pages: all text shown from chain or user data is escaped; no key or seed input fields;
   transactions are signed only in the user's wallet; no third-party scripts beyond what the tool
   needs, pinned to an exact version.
@@ -82,6 +86,7 @@ npm run chain         # start the local test chain (tools/local-chain/)
 npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
+npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
 npm run test:wallet-scanner # wallet safety scanner end to end, plus its page in a browser (needs Docker)
 npm run test:source-verification # source verification end to end, plus its page (needs Docker and git)
 npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
