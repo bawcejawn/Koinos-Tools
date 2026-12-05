@@ -187,9 +187,9 @@
       "name": "Name lookup and nicknames",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own @name, signed in your own wallet.",
-      "page": null
+      "status": "live",
+      "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
+      "page": "names"
     }
   ]
 }

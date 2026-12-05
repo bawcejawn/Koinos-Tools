@@ -20,10 +20,12 @@ export const BUNDLES = [
   ['long', '5.3.2', ['umd/index.js', 'LICENSE']],
   ['koilib', '10.0.0', ['dist/koinos.min.js', 'dist/koinos.min.js.LICENSE.txt', 'LICENSE']],
   ['kondor-js', '1.3.0', ['dist/kondor.min.js', 'dist/kondor.min.js.LICENSE.txt', 'LICENSE']],
+  // The Koinos Nicknames contract's ABI (MIT), handed to Kondor so it shows a name's mint in words.
+  ['@koinosbox/contracts', '3.0.0', ['assembly/nicknames/nicknames-abi.json', 'LICENSE']],
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
-export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/token-holders/src', 'tools/mana-calculator/src'];
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/token-holders/src', 'tools/mana-calculator/src', 'tools/names/src'];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });

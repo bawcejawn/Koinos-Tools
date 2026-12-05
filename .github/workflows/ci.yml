@@ -325,3 +325,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:mana-calculator
+
+  names:
+    # Name lookup and @name creation on a real local chain in Docker running the same Nicknames
+    # contract code as mainnet: names minted with a test wallet, read back both ways, then the page
+    # in a real browser with a stand-in Kondor. Linux only. Never touches mainnet.
+    name: Names end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:names
