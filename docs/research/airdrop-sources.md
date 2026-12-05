@@ -1,11 +1,11 @@
 # Sources for the token airdrop
 
-Research note, 2026-12-05, for the token airdrop (roadmap item 28). Carl asked for "an actual airdrop
+Research note, 2026-12-05, for the token airdrop (roadmap item 31). Carl asked for "an actual airdrop
 tool, similar to what Koin Crew built some time ago": pick a token, upload a list of addresses and
 send, or send to a token's whole holder list, and only for tokens that pass a full contract audit
 from this site's tools.
 
-## Item 28: Token airdrop
+## Item 31: Token airdrop
 
 **What exists in the Koinos community**
 
