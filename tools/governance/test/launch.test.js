@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Writer, fromBase58, fromBase64, toBase64url, toHex } from '../src/proto.js';
 import {
-  CODE_LAUNCHER, CODE_STORE, decodeStoredCode, describeOperation, encodeGetBytecode, launchOf, readLaunchedCode, sameChanges, summarize,
+  CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, launchOf, readLaunchedCode, sameChanges, summarize,
   twinsOf, voteConfig,
 } from '../src/governance.js';
 import { issueBody, report } from '../src/cli.js';
@@ -82,6 +82,10 @@ test('readLaunchedCode reads each saved code once, read only, from the code stor
   assert.equal(got.koin2.size, 4);
   assert.match(got.missing.error, /does not exist/);
   assert.deepEqual(await readLaunchedCode('https://n.example', [proposal(3, [])], { fetchImpl }), {});
+  calls.length = 0;
+  const many = proposal(4, Array.from({ length: 50 }, (_, i) => launch(`code${i}`, KOIN)));
+  assert.equal(Object.keys(await readLaunchedCode('https://n.example', [many], { fetchImpl })).length, MAX_CODE_READS);
+  assert.equal(calls.length, MAX_CODE_READS, 'a proposal naming many codes cannot make the page read them all');
 });
 
 test('plain words for a system upgrade: what is replaced, by which saved code, and what differs', () => {

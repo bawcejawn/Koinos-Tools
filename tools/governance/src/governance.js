@@ -518,6 +518,7 @@ export function namesFromWatchlist(watchlist) {
 // The saved code's name and the system contract it would go onto, when an operation is a call to
 // the code launcher; otherwise null. Names are checked so only plain text is ever shown.
 const CODE_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+export const MAX_CODE_READS = 20;
 export function launchOf(op) {
   if (op?.type !== 'call_contract' || op.contractId !== CODE_LAUNCHER.address || op.entryPoint !== CODE_LAUNCHER.uploadContract) return null;
   const out = { codeName: null, target: null };
@@ -567,7 +568,9 @@ export async function readLaunchedCode(url, proposals, { store = CODE_STORE.addr
   const names = new Set();
   for (const p of proposals) for (const op of p.operations ?? []) { const l = launchOf(op); if (l) names.add(l.codeName); }
   const out = {};
-  for (const name of names) {
+  // At most MAX_CODE_READS saved codes per look (a proposal could name thousands); the rest show
+  // their name only.
+  for (const name of [...names].slice(0, MAX_CODE_READS)) {
     try {
       const stored = decodeStoredCode(await readContract(url, store, CODE_STORE.getBytecode, encodeGetBytecode(name), opts));
       out[name] = { size: stored.size, sha256: await fingerprint(stored.bytecode), methods: stored.methods };
