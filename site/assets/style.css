@@ -144,6 +144,14 @@ td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 .warn { color: #b26a00; font-weight: 600; }
 /* Price feed demo chart (site/twap-price/) */
 #demo-chart { display: block; width: 100%; height: auto; margin: .5rem 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+
+/* Governance tracker: one card per proposal. */
+.proposal { margin: .75rem 0; }
+.proposal h4 { margin: 0 0 .5rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.proposal p { margin: .5rem 0; }
+.proposal ul, .proposal ol { margin: .25rem 0 .5rem; }
+.proposal progress { width: 100%; max-width: 420px; height: .8rem; accent-color: #1f8a4c; }
+.proposal .lead { font-size: 1.05rem; }
 /* Contract upgrades page (site/upgrade-transparency/) */
 .badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; border: 1px solid var(--border); color: var(--text); background: var(--bg); }
 .badge-good { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }

@@ -147,9 +147,9 @@
       "name": "Governance tracker",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "Every Koinos governance proposal, its stage and its votes so far, in plain words.",
-      "page": null
+      "status": "live",
+      "summary": "Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when voting ends, in plain words. A GitHub issue for each new proposal, so you can get an email.",
+      "page": "governance"
     },
     {
       "id": "rpc-nodes",
