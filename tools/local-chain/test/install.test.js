@@ -116,3 +116,29 @@ test('the guide and README say what to do with or without Docker, with the downl
   }
   assert.match(text, /Install \$Name yourself from/, 'the no-winget message names where to get it');
 });
+
+test('the script changes nothing outside its own folder: no registry, profile, settings or policy', () => {
+  for (const bad of [/Set-ItemProperty|New-ItemProperty|Remove-ItemProperty/i, /\breg(\.exe)?\s+(add|delete|import)/i,
+    /\bsetx\b/i, /SetEnvironmentVariable/i, /\$PROFILE/i, /machine\.config/i, /Set-ExecutionPolicy/i,
+    /HKLM:|HKCU:|Registry::/i, /Out-File/i]) {
+    assert.doesNotMatch(text, bad);
+  }
+  // The only file it writes itself is the marker in its own folder.
+  assert.deepEqual([...text.matchAll(/Set-Content -LiteralPath (\S+)/g)].map((m) => m[1]), ['(Join-Path']);
+  assert.match(text, /Set-Content -LiteralPath \(Join-Path \$InstallDir \$Marker\)/);
+});
+
+test('the one-click file runs exactly the documented line, and nothing else', () => {
+  const raw = readFileSync(join(REPO, 'site/local-chain/install-koinos-test-chain.cmd'));
+  const cmd = raw.toString('utf8');
+  assert.match(cmd, /\r\n/, 'cmd files need Windows line endings');
+  assert.doesNotMatch(cmd, /[^\r]\n/, 'every line ends in CRLF');
+  assert.doesNotMatch(cmd, /[^\x00-\x7F]/);
+  const commands = cmd.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^(@echo off|rem\b|title\b|echo\b|pause$)/i.test(l));
+  assert.deepEqual(commands, [
+    'powershell.exe -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))"',
+  ]);
+  assert.doesNotMatch(cmd, /ExecutionPolicy/i);
+  const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');
+  assert.match(page, /href="\.\/install-koinos-test-chain\.cmd" download/);
+});

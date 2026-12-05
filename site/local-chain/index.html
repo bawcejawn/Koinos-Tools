@@ -3,123 +3,114 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Local test chain kit · Koinos Tools</title>
-  <meta name="description" content="One command starts a private Koinos test chain on your own computer, with test tokens.">
+  <title>Local test chain · Koinos Tools</title>
+  <meta name="description" content="A free, private Koinos test chain on your own computer. Try everything safely before mainnet.">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="./check.js"></script>
+  <script type="module" src="./guide.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Local test chain kit</h1>
-    <p>A private Koinos chain on your own computer, with test KOIN and a test token. Nothing here touches mainnet.</p>
+    <h1>Local test chain</h1>
+    <p>Practice on Koinos for free, before you touch real money.</p>
   </header>
   <main class="guide">
-    <p class="notice">
-      The chain runs only on your computer. Its keys are made fresh each time it starts, stay in
-      memory, and are thrown away when it stops. You never type or see a private key.
-    </p>
+    <h2>What is it?</h2>
+    <p>A test chain is your own private copy of Koinos, running on your computer. The coins are fake, so
+      mistakes cost nothing.</p>
+    <p>Use it to try contracts, wallets and apps before mainnet. This one runs the same node versions as
+      mainnet, and Mana works the same way, so what works here works there.</p>
+    <p class="notice">Safe: it only runs on your computer, never asks for a private key, and leaves your
+      other apps and nodes alone.</p>
 
-    <h2>What you get</h2>
-    <ul>
-      <li>The official Koinos node (the same versions mainnet nodes run), started in Docker.</li>
-      <li>A new block as soon as you send a transaction, and an empty block every 3 seconds.</li>
-      <li><strong>tKOIN</strong> (test KOIN) and <strong>TKN</strong> (a test token with allowances, for the <a href="../allowances/">allowance checker</a>), both with 8 decimals.
-        Mana comes from tKOIN, just like Mana comes from KOIN on mainnet.</li>
-      <li>A faucet: one command sends test tokens to any address.</li>
-    </ul>
+    <h2>Start it</h2>
+    <div class="tabs" data-tabs>
+      <div class="tablist" role="tablist" aria-label="How to start">
+        <button type="button" role="tab" id="tab-have" aria-controls="panel-have" aria-selected="true">I have Docker</button>
+        <button type="button" role="tab" id="tab-need" aria-controls="panel-need" aria-selected="false">I don't have Docker</button>
+        <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" aria-selected="false">PowerShell won't open</button>
+      </div>
 
-    <h2>Start it on Windows: one paste</h2>
-    <div class="notice" id="docker">
-      <p><strong>Already have Docker Desktop?</strong> Just make sure it is open and says <strong>Engine running</strong>,
-        then paste the line below. The chain gets its own Docker project (<code>koinos-tools-local</code>) next to
-        whatever you already run, and nothing else is touched.</p>
-      <p><strong>Don't have Docker?</strong> The line below installs it for you. If you prefer to install it yourself
-        first: go to <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a>,
-        click <strong>Download for Windows</strong>, open the file, keep the default choices, and restart when it asks.
-        Then open <strong>Docker Desktop</strong>, accept the terms (you can skip the sign-in) and wait for
-        <strong>Engine running</strong>. Docker Desktop is free for personal use and small businesses.</p>
+      <section class="panel" role="tabpanel" id="panel-have" aria-labelledby="tab-have">
+        <h3>Already have Docker Desktop?</h3>
+        <ol class="clicks">
+          <li>Open <strong>Docker Desktop</strong>. Wait for <strong>Engine running</strong>.</li>
+          <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
+          <li>Open the file. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
+        </ol>
+      </section>
+
+      <section class="panel" role="tabpanel" id="panel-need" aria-labelledby="tab-need">
+        <h3>Don't have Docker? The installer gets it.</h3>
+        <ol class="clicks">
+          <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
+          <li>Open the file. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Click <strong>Yes</strong> when asked.</li>
+          <li>Restart your PC when it tells you to.</li>
+          <li>Open <strong>Docker Desktop</strong>. Click <strong>Accept</strong>, skip the sign-in, wait for <strong>Engine running</strong>.</li>
+          <li>Open the installer again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
+        </ol>
+        <p>Or get Docker yourself: <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free).</p>
+      </section>
+
+      <section class="panel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix">
+        <h3>PowerShell closes right away?</h3>
+        <ol class="clicks">
+          <li>Click <strong>Start</strong>, type <code>cmd</code>. Right-click <strong>Command Prompt</strong>, choose
+            <strong>Run as administrator</strong>.</li>
+          <li>Copy this, right-click in the window to paste, press <kbd>Enter</kbd>:
+            <div class="code"><button type="button" class="copy" data-copy="fix-machine-config">Copy</button><pre id="fix-machine-config">cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
+copy machine.config machine.config.broken-backup
+copy /y machine.config.default machine.config</pre></div></li>
+          <li>Open PowerShell again. Still broken? Paste this the same way, then restart:
+            <div class="code"><button type="button" class="copy" data-copy="fix-sfc">Copy</button><pre id="fix-sfc">sfc /scannow</pre></div></li>
+        </ol>
+      </section>
     </div>
-    <ol>
-      <li>Click <strong>Start</strong>, type <code>PowerShell</code>, and open <strong>Windows PowerShell</strong>
-        (a normal window is fine; no need for “Run as administrator”).</li>
-      <li>Copy this whole line, right-click inside the PowerShell window to paste it, and press <kbd>Enter</kbd>:
-        <pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></li>
-      <li>It checks for Node.js and Docker Desktop and installs whichever is missing. If Windows asks
-        “Do you want to allow this app to make changes?”, click <strong>Yes</strong>.</li>
-      <li>If it had to install Docker Desktop, it stops and asks for one restart. Restart your PC, open
-        <strong>Docker Desktop</strong> from the Start menu, accept its terms (you can skip the sign-in) and wait for
-        <strong>Engine running</strong> (if it asks to update WSL or restart once more, allow it). Then open PowerShell
-        and paste the same line again.</li>
-      <li>Wait for <strong>Ready.</strong> The first start downloads about 300 MB. Keep the window open while you
-        use the chain; press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop it.</li>
-    </ol>
-    <p>The code goes into a <code>Koinos-Tools</code> folder in your user folder. To update, stop the chain
-      (<kbd>Ctrl</kbd>+<kbd>C</kbd>) and paste the line again: it replaces that folder with the newest version and starts a
-      fresh chain, so do not keep your own files in it. It is safe next to other Docker apps and Koinos nodes: it uses only its own Docker
-      project and ports 8280 and 8281, and stops if those are taken. To see what it would do without changing
-      anything, add a space and <code>-CheckOnly</code> at the end of the line, or read the
-      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">script</a> first.</p>
 
-    <h2>Or step by step</h2>
-    <p>You need two free programs. You only install them once.</p>
-    <ol>
-      <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>: click
-        <strong>Download for Windows</strong>, open the downloaded file, keep the default choices and click
-        <strong>OK</strong> / <strong>Close</strong>. Restart your computer if it asks.</li>
-      <li>Open <strong>Docker Desktop</strong> from the Start menu. Accept the terms, skip the sign-in, and wait
-        until the bottom-left corner says <strong>Engine running</strong>.</li>
-      <li>Install <a href="https://nodejs.org">Node.js</a>: click the <strong>LTS</strong> download button,
-        open the file and click <strong>Next</strong> until it finishes.</li>
-      <li>Get the code: on the <a href="https://github.com/bawcejawn/Koinos-Tools">GitHub page</a> click the green
-        <strong>Code</strong> button, then <strong>Download ZIP</strong>. Right-click the ZIP in your Downloads folder,
-        choose <strong>Extract All…</strong>, then <strong>Extract</strong>.</li>
-      <li>In the extracted folder, open <code>tools</code>, then <code>local-chain</code>, and double-click
-        <strong>start-local-chain.cmd</strong>. If Windows shows “Windows protected your PC”, click
-        <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
-      <li>Wait. The first start downloads about 300 MB and can take a few minutes. When the window says
-        <strong>Ready.</strong>, the chain is running.</li>
-      <li>Keep that window open while you use the chain. To stop it, click the window and press
-        <kbd>Ctrl</kbd>+<kbd>C</kbd>. Stopping deletes the chain; the next start is a fresh one.</li>
-    </ol>
+    <details>
+      <summary>Other way: paste one line into PowerShell</summary>
+      <p>Open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
+      <div class="code"><button type="button" class="copy" data-copy="one-line">Copy</button><pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
+      <p>Add <code> -CheckOnly</code> at the end to only see what it would do.
+        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">Read the script</a>.</p>
+    </details>
 
-    <h2>Is my chain running?</h2>
-    <p>This button asks your own computer (it reads only; it sends nothing anywhere else).</p>
-    <button id="check" type="button">Check my local chain</button>
+    <h2>Is it running?</h2>
+    <button id="check" type="button">Check</button>
     <div id="result" class="result" aria-live="polite"></div>
 
-    <h2>Get test tokens</h2>
-    <p>Open a second PowerShell window and type, with your own test address:</p>
-    <pre>node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund 1YourAddressHere</pre>
-    <p>(If you used the step-by-step way, open a command window in the folder you extracted and type
-      <code>npm run chain:fund -- 1YourAddressHere</code>.)</p>
-    <p>It sends 1000 tKOIN and 1000 TKN. Add <code>--koin 50 --token 5</code> to choose amounts.</p>
+    <h2>Get test coins</h2>
+    <ol class="clicks">
+      <li><label for="fund-address">Paste your wallet address:</label>
+        <input id="fund-address" type="text" autocomplete="off" spellcheck="false" placeholder="1..." size="40"></li>
+      <li>Copy this, paste it into a new PowerShell window, press <kbd>Enter</kbd>:
+        <div class="code"><button type="button" class="copy" data-copy="fund-command">Copy</button><pre id="fund-command">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund YOUR_ADDRESS</pre></div></li>
+    </ol>
+    <p>You get 1000 tKOIN (test KOIN) and 1000 TKN (a test token).</p>
 
-    <h2>Addresses</h2>
-    <table>
-      <tr><th>Node (JSON-RPC)</th><td><code>http://127.0.0.1:8280</code></td></tr>
-      <tr><th>Faucet</th><td><code>http://127.0.0.1:8281</code></td></tr>
-      <tr><th>Token addresses</th><td>Shown when the chain starts. They change every start.</td></tr>
-    </table>
-
-    <h2>If something goes wrong</h2>
+    <h2>Problems?</h2>
     <ul>
-      <li><strong>“Docker is not installed / not running”</strong>: do steps 1 and 2 again, and wait for
-        <strong>Engine running</strong>.</li>
-      <li><strong>“Windows containers”</strong>: right-click the whale icon near the clock and choose
-        <strong>Switch to Linux containers…</strong></li>
-      <li><strong>“Port 8280 is already in use”</strong>: a chain is probably still running. Close its window, or run
-        <code>npm run chain:stop</code>.</li>
-      <li><strong>“insufficient pending account resources”</strong> when sending two transactions quickly: Koinos
-        holds back the Mana of a transaction until its block is final (60 blocks, about 3 minutes). Mainnet does the same.
-        Wait a little, or send transactions with a smaller Mana limit.</li>
+      <li><strong>Docker not running</strong>: open Docker Desktop, wait for <strong>Engine running</strong>, run the installer again.</li>
+      <li><strong>Windows containers</strong>: right-click the whale icon by the clock, choose <strong>Switch to Linux containers</strong>.</li>
+      <li><strong>Port 8280 in use</strong>: a chain is already running. Close its window first.</li>
+      <li><strong>PowerShell closes right away</strong>: see the <strong>PowerShell won't open</strong> tab.</li>
+      <li><strong>“insufficient pending account resources”</strong>: you sent two transactions too fast. Wait 3 minutes.
+        Mainnet does this too.</li>
     </ul>
 
-    <h2>For developers</h2>
-    <p>Commands, the JavaScript API for tests, and how it works are in the
-      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/local-chain">tool's README</a>.
-      Built on <a href="https://github.com/roaminro/local-koinos">local-koinos</a> by Roamin and the official
-      <a href="https://github.com/koinos/koinos">koinos/koinos</a> node setup.</p>
+    <details>
+      <summary>Details for developers</summary>
+      <ul>
+        <li>Node: <code>http://127.0.0.1:8280</code>. Faucet: <code>http://127.0.0.1:8281</code>. Token addresses change every start.</li>
+        <li>Official Koinos node v1.5.2 in Docker. A block per transaction, plus one every 3 seconds.</li>
+        <li>Keys are made fresh each start, kept in memory only, never shown or saved.</li>
+        <li>More: the <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/local-chain">tool's README</a>.
+          Built on <a href="https://github.com/roaminro/local-koinos">local-koinos</a> by Roamin and
+          <a href="https://github.com/koinos/koinos">koinos/koinos</a>.</li>
+      </ul>
+    </details>
   </main>
   <footer>
     <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>

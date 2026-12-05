@@ -95,7 +95,9 @@
       <li>Wait a few seconds. The page reads the allowance again from the chain and shows <strong>Cancelled</strong>.</li>
     </ol>
 
-    <h2>How it finds your allowances</h2>
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+    <h3>How it finds your allowances</h3>
     <ul>
       <li>It always checks KOIN and VHP on mainnet.</li>
       <li>It reads your wallet's recent history (the newest 2,000 entries) from the node and checks every token you
@@ -107,7 +109,7 @@
         Older tokens without that function are listed as “cannot list allowances”.</li>
     </ul>
 
-    <h2>What we found already exists</h2>
+    <h3>What we found already exists</h3>
     <ul>
       <li>Ethereum has tools like this (revoke.cash, Etherscan's approval checker). We found none for Koinos.</li>
       <li>The KCS-4 standard, and the KOIN and VHP contracts, already have <code>get_allowances</code>, so this page
@@ -115,11 +117,12 @@
       <li>Apps can avoid leaving allowances behind by approving only the exact amount each trade needs.</li>
     </ul>
 
-    <h2>For developers</h2>
+    <h3>For developers</h3>
     <p>The code, its tests and how to use it from your own app are in the
       <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/allowances">tool's README</a>.
       It is tested end to end on the <a href="../local-chain/">local test chain kit</a>, whose test token TKN has
       allowances. Mana limits come from the <a href="../koilib-fixes/">koilib fixes</a>.</p>
+    </details>
   </main>
   <footer>
     <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
