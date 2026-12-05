@@ -44,3 +44,9 @@ console.log(info.sold, info.reserve, await quoteBuy({ provider, address: '1Sale.
 
 The one-time set up signed by the contract key, the reentrancy lock and `authorize` follow Carl's A Few Pools
 votes and pool contracts, released by him under MIT for Koinos Tools.
+
+Security (multisig review, 2026-12-05): the account that becomes the sale must never have sent a transaction (a
+token allowance its key gave before set-up would survive sealing), and the page refuses to put tokens into a sale
+whose address has an allowance on either token (`tools/allowances/src/sealed.js`). The contract accepts fund, buy
+and sell only as a direct call or from the person's own smart wallet, never from another contract running in a
+transaction the person signed.

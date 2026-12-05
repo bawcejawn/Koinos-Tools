@@ -11,6 +11,7 @@
 
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
   parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
@@ -20,7 +21,7 @@ import { ENTRY, FAIR_SALE_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-fair-sale/1';
 // SHA-256 of every fair sale build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '380cb9c7c6db4b76bbd3daaa1449958599ee02799ceaff3e1b98b2bd975ff5b7': TEMPLATE,
+  '825089a6a3e5ccd8be838b15c4c27a37886b0fc9ef6ee7d0609300cf1e7f6a45': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -341,6 +342,7 @@ export async function sendSaleAction({ provider, nodeUrl, signer, sale, network,
   const now = await chainNow(provider);
   const base = { action, network, verified, allowUnverified, info, sale, now, me, expect };
   let operations;
+  let deposit = null; // the token this action puts into the sale
   if (action === 'finish') {
     checkSaleAction(base);
     operations = await buildFinishOperations(sale);
@@ -348,6 +350,7 @@ export async function sendSaleAction({ provider, nodeUrl, signer, sale, network,
     checkSaleAction(base);
     const meta = await readTokenMeta(nodeUrl, provider, info.saleToken);
     operations = await buildFundOperations(sale, { creator: me, saleToken: info.saleToken, supply: info.supply, approve: meta.approve });
+    deposit = info.saleToken;
   } else {
     const saleMeta = await readTokenMeta(nodeUrl, provider, info.saleToken);
     checkDecimals(saleMeta, info);
@@ -359,10 +362,15 @@ export async function sendSaleAction({ provider, nodeUrl, signer, sale, network,
     if (action === 'buy') {
       const payMeta = await readTokenMeta(nodeUrl, provider, info.payToken);
       operations = await buildBuyOperations(sale, { buyer: me, amount: units, maxCost: BigInt(limit), payToken: info.payToken, approve: payMeta.approve });
+      deposit = info.payToken;
     } else {
       operations = await buildSellOperations(sale, { seller: me, amount: units, minRefund: BigInt(limit), saleToken: info.saleToken, approve: saleMeta.approve });
+      deposit = info.saleToken;
     }
   }
+  // tokens going in must not be movable by an allowance the sale's address gave before it was sealed
+  // (both tokens: what goes in now, and what the sale holds to pay out)
+  if (deposit) await assertNoAllowances(provider, sale, [deposit, deposit === info.saleToken ? info.payToken : info.saleToken], { network });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   return { ...sent, info: await readInfo({ provider, address: sale }) };
@@ -389,6 +397,7 @@ export async function deploySale({ provider, nodeUrl, signer, bytecode, network,
   if (problems.length) throw new Error(problems.join(' '));
   const risky = unverifiedTokens([args.sale_token, args.pay_token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  await checkSetupAccount(provider, sale, { network, tokens: [args.sale_token, args.pay_token] });
   const operations = await buildDeployOperations(sale, bytecode, args);
   const sent = await signAndSend({ provider, signer, chainId, network, payer: sale, operations, waitMs, onStep });
   onStep('confirm');
