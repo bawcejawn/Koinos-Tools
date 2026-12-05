@@ -619,9 +619,9 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {},
             const added = code.methods.filter((m) => !now.includes(m));
             const gone = now.filter((m) => !code.methods.includes(m));
             details.push(added.length || gone.length
-              ? `Functions listed with it: new ${added.join(', ') || 'none'}; no longer listed ${gone.join(', ') || 'none'}.`
-              : 'It lists the same functions as today.');
-          } else if (code.methods) details.push(`Functions listed with it: ${code.methods.join(', ')}.`);
+              ? `The ABI saved with it (a description of its functions, not checked against the code) adds ${added.join(', ') || 'nothing'} and leaves out ${gone.join(', ') || 'nothing'}, compared with today's.`
+              : 'The ABI saved with it lists the same functions as today.');
+          } else if (code.methods) details.push(`Functions in the ABI saved with it: ${code.methods.join(', ')}.`);
         } else if (code?.error) details.push(`The saved code could not be read just now (${code.error}).`);
         return { title: `Replace the code of ${contractText(launch.target, names)}`, details, launch };
       }

@@ -97,10 +97,10 @@ test('plain words for a system upgrade: what is replaced, by which saved code, a
   assert.match(d.details.join(' '), /saved as "koin2"/);
   assert.match(d.details.join(' '), new RegExp(`65,250 bytes, fingerprint \\(sha256\\) ${sha}`));
   assert.match(d.details.join(' '), /different from the code the contract runs now \(cdcdcdcdcdcd…\)/);
-  assert.match(d.details.join(' '), /new mint; no longer listed burn/);
+  assert.match(d.details.join(' '), /adds mint and leaves out burn, compared with today's/);
   const same = describeOperation(op, { known: { [KOIN]: sha }, launched: { koin2: { size: 1, sha256: sha, methods: ['name'] } }, currentMethods: { [KOIN]: ['name'] } });
   assert.match(same.details.join(' '), /same code the contract runs now/);
-  assert.match(same.details.join(' '), /same functions as today/);
+  assert.match(same.details.join(' '), /ABI saved with it lists the same functions as today/);
   assert.match(describeOperation(op, { launched: { koin2: { error: 'timeout' } } }).details.join(' '), /could not be read just now \(timeout\)/);
   assert.match(summarize(proposal(1, [launch('koin2', KOIN), launch('pob3', POB)]), { names }), /^Upgrade 2 system contracts: install new code for KOIN token and Proof of Burn\.$/);
   assert.match(summarize(proposal(1, [launch('koin2', KOIN)]), { names }), /^Upgrade one system contract: install new code for KOIN token\./);
