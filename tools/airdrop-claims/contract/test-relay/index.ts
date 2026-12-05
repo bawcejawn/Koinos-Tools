@@ -1,0 +1,42 @@
+// TEST ONLY (never uploaded anywhere but the local test chain): a fake "token" that tries to steal from the
+// claims contract. When the claims contract calls its transfer (in claim), it calls a REAL token's
+// transfer with from = the claims contract. The test checks the chain refuses it: the claims contract's
+// authorize() only allows calls the claims contract itself makes.
+// Built by `npm run build:test-relay --prefix tools/airdrop-claims/contract` into build-test/ (never shipped).
+import { System, Storage, Protobuf, authority } from "@koinos/sdk-as";
+import { claims } from "../assembly/proto";
+
+const contractId = System.getContractId();
+// [0] = the real token, [1] = the victim (the claims contract), [2] = the thief
+const config: Storage.Obj<claims.recipients_event> = new Storage.Obj(
+  contractId, 0, claims.recipients_event.decode, claims.recipients_event.encode, () => new claims.recipients_event()
+);
+
+const call = System.getArguments();
+let out = new Uint8Array(0);
+switch (call.entry_point) {
+  case 0x5c721497: { // balance_of: says it holds a lot, so create accepts it
+    const r = new claims.uint64();
+    r.value = 1000000000000;
+    out = Protobuf.encode(r, claims.uint64.encode);
+    break;
+  }
+  case 0x27f576ca: { // transfer: the attack
+    const c = config.get()!;
+    const a = new claims.transfer_args();
+    a.from = c.recipients[1].address;
+    a.to = c.recipients[2].address;
+    a.value = 1;
+    const r = System.call(c.recipients[0].address, 0x27f576ca, Protobuf.encode(a, claims.transfer_args.encode));
+    System.require(r.code == 0, "the real token refused the stolen transfer");
+    break;
+  }
+  case 0x00000001: { // setup: [token, victim, thief] as recipients (signed by this contract's key)
+    System.requireAuthority(authority.authorization_type.contract_call, contractId);
+    config.put(Protobuf.decode<claims.recipients_event>(call.args, claims.recipients_event.decode));
+    break;
+  }
+  default:
+    System.exit(1);
+}
+System.exit(0, out);

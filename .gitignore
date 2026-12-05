@@ -23,6 +23,9 @@ tools/abi-registry/abi-data/
 site/rpc-nodes/data/
 tools/escrow/contract/build/
 tools/token-launch/contract/build/
+tools/airdrop-claims/contract/build/
+tools/airdrop-claims/contract/node_modules/
+tools/airdrop-claims/contract/build-test/
 tools/dao-voting/contract/build/
 tools/fair-sale/contract/build/
 tools/token-lock/contract/build/

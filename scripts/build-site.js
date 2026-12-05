@@ -54,6 +54,7 @@ export const TOOL_SOURCES = [
   'tools/escrow/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
+  'tools/airdrop-claims/src',
   'tools/dao-voting/src',
   'tools/fair-sale/src',
   'tools/raffle/src',

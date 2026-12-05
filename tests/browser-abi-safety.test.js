@@ -23,6 +23,7 @@ const REVIEWED = {
   'tools/twap-price/src/read.js': 'PRICE_FEED_ABI and AFP_POOL_ABI, both in the code',
   'site/twap-price/app.js': "koilib's built-in utils.tokenAbi",
   'tools/abi-registry/src/decode.js': 'a library: callers pass the ABI; see the callers below',
+  'tools/airdrop-claims/src/claims.js': "CLAIMS_ABI (generated in this repo from contract/messages.js) and koilib's built-in utils.tokenAbi",
   'tools/escrow/src/escrow.js': 'ESCROW_ABI (generated from tools/escrow/contract/messages.js) and TOKEN_APPROVE_ABI, both in the code',
   'tools/airdrop/src/send.js': "koilib's built-in utils.tokenAbi (transfer events are decoded by hand, no ABI)",
   'tools/token-launch/src/launch.js': 'LAUNCH_TOKEN_ABI only, generated in this repo (tools/token-launch/src/abi.js, checked by its tests)',
