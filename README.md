@@ -31,7 +31,7 @@ already has, and link to it or build on it rather than copy it.
 | 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | Developer | tool | planned |
 | 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | Wallet | standard | planned |
 | 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | Trading | standard | planned |
-| 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | Trading | standard | planned |
+| 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools, with a demo. [Page](https://bawcejawn.github.io/Koinos-Tools/swap-quote/), [standard](standards/swap-quote/), [code](tools/swap-quote/) | Trading | standard | live |
 | 8 | 5 | Upgrade transparency: a standard plus a page listing pending contract upgrades | Network | standard | planned |
 | 9 | 16 | Block producer and node health board: a free browser page with alerts | Network | tool | planned |
 | 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | Developer | research | planned |
@@ -88,6 +88,7 @@ npm run serve         # preview the website at http://localhost:8080
 npm run chain         # start the local test chain (see tools/local-chain/)
 npm run test:chain    # end-to-end test of the local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, with a browser test (needs Docker)
+npm run test:swap-quote # swap quotes end to end with real swaps, plus its page in a browser (needs Docker)
 npm run build:site    # copy koilib, kondor-js and tool code into site/lib/ (serve does this too)
 ```
 

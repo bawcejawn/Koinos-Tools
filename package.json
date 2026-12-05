@@ -18,7 +18,8 @@
     "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js",
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
-    "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js"
+    "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
+    "test:swap-quote": "node --test tools/swap-quote/e2e/swap-quote.e2e.js tools/swap-quote/e2e/page.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

@@ -1,0 +1,97 @@
+{
+  "standard": "koinos-swap-quote",
+  "version": 1,
+  "network": "demo",
+  "tokenIn": {
+    "address": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+    "decimals": 8,
+    "symbol": "KOIN"
+  },
+  "tokenOut": {
+    "address": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+    "decimals": 8,
+    "symbol": "USDT"
+  },
+  "amountIn": "10000000000000",
+  "amountOut": "132830910452",
+  "minAmountOut": "131502601346",
+  "slippageBps": 100,
+  "priceImpactBps": 1177,
+  "exact": true,
+  "routes": [
+    {
+      "amountIn": "6500000000000",
+      "amountOut": "86092238918",
+      "minAmountOut": "85231316528",
+      "legs": [
+        {
+          "venue": "demo-dex-a",
+          "kind": "cpmm",
+          "contract": "1MKRzuZnwGw72ig7RSH8uToVonwDox884F",
+          "tokenIn": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+          "tokenOut": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+          "amountIn": "6500000000000",
+          "amountOut": "86092238918",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        }
+      ]
+    },
+    {
+      "amountIn": "2000000000000",
+      "amountOut": "26964325051",
+      "minAmountOut": "26694681800",
+      "legs": [
+        {
+          "venue": "demo-dex-a",
+          "kind": "cpmm",
+          "contract": "1MKRzuZnwGw72ig7RSH8uToVonwE33BnLo",
+          "tokenIn": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+          "tokenOut": "1MKRzuZnwGw72ig7RSH8uToVonwCubsUv3",
+          "amountIn": "2000000000000",
+          "amountOut": "9353023",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        },
+        {
+          "venue": "demo-dex-a",
+          "kind": "cpmm",
+          "contract": "1MKRzuZnwGw72ig7RSH8uToVonwE9aicV5",
+          "tokenIn": "1MKRzuZnwGw72ig7RSH8uToVonwCubsUv3",
+          "tokenOut": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+          "amountIn": "9353023",
+          "amountOut": "26964325051",
+          "exact": true,
+          "model": "uniswap-v2",
+          "feeBps": 25
+        }
+      ]
+    },
+    {
+      "amountIn": "1500000000000",
+      "amountOut": "19774346483",
+      "minAmountOut": "19576603018",
+      "legs": [
+        {
+          "venue": "demo-dex-b",
+          "kind": "cpmm",
+          "contract": "1MKRzuZnwGw72ig7RSH8uToVonwDvVexCX",
+          "tokenIn": "1MKRzuZnwGw72ig7RSH8uToVonwCgWopdV",
+          "tokenOut": "1MKRzuZnwGw72ig7RSH8uToVonwCo4Lemm",
+          "amountIn": "1500000000000",
+          "amountOut": "19774346483",
+          "exact": true,
+          "model": "fee-first",
+          "feeBps": 30
+        }
+      ]
+    }
+  ],
+  "basis": {
+    "blockHeight": null,
+    "readAt": "2026-12-05T12:00:00.000Z"
+  },
+  "expiresAt": "2026-12-05T12:00:30.000Z"
+}
