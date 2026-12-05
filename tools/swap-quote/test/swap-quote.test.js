@@ -267,13 +267,21 @@ test('rpc: a slow or broken node fails over; a chain refusal does not', async ()
     return { ok: true, json: async () => ({ result: { ok: url } }) };
   };
   const call = rpc(['https://slow', 'https://http500', 'https://html', 'https://good'], { timeoutMs: 50, fetchFn });
-  assert.deepEqual(await call('x', {}), { ok: 'https://good' });
+  assert.deepEqual(await call('chain.get_head_info', {}), { ok: 'https://good' });
   assert.deepEqual(seen, ['https://slow', 'https://http500', 'https://html', 'https://good']);
   const refuse = rpc(['https://refuses', 'https://good'], { fetchFn });
-  await assert.rejects(refuse('x', {}), (e) => e.chain === true && /unknown entry point/.test(e.message));
+  await assert.rejects(refuse('chain.read_contract', {}), (e) => e.chain === true && /unknown entry point/.test(e.message));
   const none = rpc(['https://slow'], { timeoutMs: 20, fetchFn });
-  await assert.rejects(none('x', {}), /did not answer within/);
+  await assert.rejects(none('chain.get_head_info', {}), /did not answer within/);
   assert.throws(() => rpc([]), /no node/);
+});
+
+test('rpc: sends read calls only, and never a transaction', async () => {
+  let sent = 0;
+  const call = rpc(['https://good'], { fetchFn: async () => { sent += 1; return { ok: true, json: async () => ({ result: {} }) }; } });
+  await assert.rejects(call('chain.submit_transaction', {}), /not a read call/);
+  await assert.rejects(call('chain.submit_block', {}), /not a read call/);
+  assert.equal(sent, 0);
 });
 
 // ---------- router ----------

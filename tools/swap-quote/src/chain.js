@@ -32,12 +32,16 @@ export class NodeError extends Error {
   }
 }
 
+// The only node methods this library sends: it reads, and never changes the chain.
+export const READ_METHODS = Object.freeze(['chain.read_contract', 'chain.get_head_info']);
+
 // A JSON-RPC caller with a time limit per call, trying the next node only when a node fails
-// (never when the chain refuses). Returns call(method, params) -> result.
+// (never when the chain refuses). Returns call(method, params) -> result. Read calls only.
 export function rpc(nodes, { timeoutMs = 10000, fetchFn = (...a) => globalThis.fetch(...a) } = {}) {
   const list = [].concat(nodes);
   if (!list.length) throw new TypeError('no node address');
   return async function call(method, params) {
+    if (!READ_METHODS.includes(method)) throw new TypeError(`not a read call: ${method}`);
     let last;
     for (const node of list) {
       const ctrl = new AbortController();

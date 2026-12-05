@@ -1,0 +1,94 @@
+// Security rules for every page the website ships (CLAUDE.md, "Audit before every merge"):
+// a strict Content-Security-Policy on every page, scripts only from this site, no inline code or
+// styles except hashed import maps, and no key or seed input fields.
+//
+// Each tool also tests its own page; this test makes sure no page (the hub, the roadmap, research
+// pages, pages added later) is missed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const SITE = join(ROOT, 'site');
+
+// Every .html file under site/, except site/lib/ (built, git-ignored copies of pinned bundles).
+function htmlFiles(dir = SITE, out = []) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      if (path !== join(SITE, 'lib')) htmlFiles(path, out);
+    } else if (name.endsWith('.html')) out.push(path);
+  }
+  return out;
+}
+
+export function parseCsp(text) {
+  const policy = new Map();
+  for (const part of text.split(';')) {
+    const [name, ...values] = part.trim().split(/\s+/);
+    if (name) policy.set(name, values);
+  }
+  return policy;
+}
+
+const pages = htmlFiles();
+
+test('there are pages to check, the hub included', () => {
+  assert.ok(pages.length >= 20);
+  assert.ok(pages.includes(join(SITE, 'index.html')));
+});
+
+for (const file of pages) {
+  const name = relative(ROOT, file).replaceAll('\\', '/');
+  const html = readFileSync(file, 'utf8');
+
+  test(`${name}: has a strict Content-Security-Policy before any script or style`, () => {
+    const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(m, 'no Content-Security-Policy meta tag');
+    const head = html.slice(0, html.indexOf('</head>'));
+    const firstLoad = head.search(/<script|<link|<style/);
+    assert.ok(firstLoad === -1 || m.index < firstLoad, 'the policy must come before the first script or stylesheet');
+
+    const csp = parseCsp(m[1]);
+    assert.deepEqual(csp.get('default-src'), ["'none'"]);
+    assert.deepEqual(csp.get('base-uri'), ["'none'"]);
+    assert.deepEqual(csp.get('form-action'), ["'none'"]);
+    assert.deepEqual(csp.get('style-src'), ["'self'"]);
+    assert.doesNotMatch(m[1], /unsafe-inline|unsafe-hashes|data:|blob:|wasm-unsafe/, 'nothing loose');
+    for (const values of csp.values()) for (const v of values) assert.doesNotMatch(v, /^(\*|https?:\/\/\*|http:)$/, `wildcard source: ${v}`);
+
+    const scriptSrc = csp.get('script-src') ?? [];
+    for (const source of scriptSrc) assert.match(source, /^('self'|'unsafe-eval'|'sha256-[A-Za-z0-9+/]+=*')$/, `script-src may only allow this site: ${source}`);
+    // 'unsafe-eval' only where koilib's browser bundle runs (its protobuf code needs it).
+    if (scriptSrc.includes("'unsafe-eval'")) assert.match(html, /src="[./]*lib\/koilib\/koinos\.min\.js"/, "'unsafe-eval' without koilib");
+
+    // Nodes may only be reached over https, or on this computer.
+    for (const source of csp.get('connect-src') ?? []) {
+      assert.match(source, /^('self'|'none'|https:|https:\/\/[a-z0-9.-]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+|:\*)?)$/, `connect-src: ${source}`);
+    }
+
+    // Every inline script is an import map, and its exact hash is in the policy.
+    for (const s of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
+      assert.match(s[1], /type="importmap"/, 'inline scripts other than import maps are not allowed');
+      const hash = createHash('sha256').update(s[2]).digest('base64');
+      assert.ok(scriptSrc.includes(`'sha256-${hash}'`), 'the import map hash is not in script-src');
+    }
+  });
+
+  test(`${name}: scripts and styles come from this site only`, () => {
+    for (const s of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) assert.doesNotMatch(s[1], /^([a-z]+:|\/\/)/i, `script from another site: ${s[1]}`);
+    for (const l of html.matchAll(/<link[^>]*\bhref="([^"]+)"/g)) assert.doesNotMatch(l[1], /^([a-z]+:|\/\/)/i, `link to load from another site: ${l[1]}`);
+    assert.doesNotMatch(html, /<style|\sstyle="/, 'inline styles are blocked by the policy');
+    assert.doesNotMatch(html, /\son[a-z]+="/, 'inline event handlers are blocked by the policy');
+    assert.doesNotMatch(html, /<iframe|<object|<embed/);
+  });
+
+  test(`${name}: never asks for a private key, seed phrase or password`, () => {
+    for (const input of html.matchAll(/<(input|textarea)\b[^>]*>/g)) {
+      assert.doesNotMatch(input[0], /type="password"|private.?key|seed|mnemonic|wif/i, input[0]);
+    }
+  });
+}
