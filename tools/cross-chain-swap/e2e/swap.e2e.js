@@ -1,0 +1,567 @@
+// Cross-chain swaps end to end, on two real local test chains: a Koinos chain in Docker and a local EVM chain
+// (Hardhat's node). Whole swaps both ways through the same code the page uses, every refusal the contracts
+// promise, refunds after the deadline, attacks, and the page in a real browser.
+// Never touches mainnet or a public test network. Not part of "npm test". Run it with:
+//   npm run test:cross-chain-swap   (needs Docker; builds both contracts first)
+// Keys: Koinos accounts are made at random when the test runs (memory only); EVM accounts are Hardhat's public
+// development accounts, unlocked inside the local node, so no EVM key is ever handled.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Contract, Transaction, utils } from 'koilib';
+import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
+import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
+import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { HTLC_ABI } from '../src/abi.js';
+import { EVM } from '../src/chains.js';
+import {
+  NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmRefund, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
+  readEvmLock, readEvmToken, sendEvmTx,
+} from '../src/evm.js';
+import {
+  TEMPLATE_SHA256, buildKoinosDeployOperations, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, sendKoinosAction,
+} from '../src/koinos.js';
+import {
+  checkMakerLock, checkOffer, checkTakerLock, decodeOffer, encodeOffer, hashOf, newSecret, secretFromTakerLock, takerDeadline,
+} from '../src/swap.js';
+import { buildAttackContract, buildEvmTestContracts, buildFastHtlc } from './build-test-contracts.js';
+import { reverted, startEvmChain } from './evm-chain.js';
+
+const PROJECT = 'koinos-tools-cross-chain-swap-test';
+const RPC_PORT = 8530;
+const EVM_PORT = 8545; // the page's built-in "EVM local test chain"
+const WASM = new URL('../contract/build/htlc.wasm', import.meta.url);
+const EVM_BUILD = new URL('../evm/build/HtlcSwap.json', import.meta.url);
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const E8 = 10n ** 8n;
+const E18 = 10n ** 18n;
+const HOUR = 3600_000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeout: 30 * 60_000 }, async (t) => {
+  assert.ok(existsSync(WASM) && existsSync(EVM_BUILD), 'build both contracts first: npm run build:htlc-contract && npm run build:htlc-evm');
+  const bytecode = readFileSync(WASM);
+  const evmBuild = JSON.parse(readFileSync(EVM_BUILD, 'utf8'));
+
+  await t.test('both builds are reproducible and are the ones the page accepts', () => {
+    const want = readFileSync(new URL('../contract/wasm.sha256', import.meta.url), 'utf8').trim();
+    assert.equal(createHash('sha256').update(bytecode).digest('hex'), want);
+    assert.equal(want, TEMPLATE_SHA256);
+    const runtime = createHash('sha256').update(Buffer.from(evmBuild.runtime.slice(2), 'hex')).digest('hex');
+    assert.equal(runtime, readFileSync(new URL('../evm/runtime.sha256', import.meta.url), 'utf8').trim());
+    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/1');
+  });
+
+  // ---------- the two chains ----------
+  const runDir = mkdtempSync(join(tmpdir(), 'cross-chain-swap-test-'));
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  const evm = await startEvmChain({ port: EVM_PORT, log: (m) => t.diagnostic(`evm: ${m}`) });
+  t.after(async () => {
+    evm.stop();
+    await chain.stop().catch(() => {});
+    rmSync(runDir, { recursive: true, force: true });
+  });
+  const info = await chain.start();
+  assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  const { provider } = chain;
+  const nodeUrl = chain.rpcUrl;
+  const KOIN = info.koin.address;
+  const TKN = info.testToken.address;
+  const evmChain = { ...EVM['evm-31337'], rpc: evm.url };
+  assert.equal(Number(BigInt(await evm.raw('eth_chainId'))), 31337);
+
+  const deployer = await chain.newAccount({ koin: '500', token: '0' });
+  const alice = await chain.newAccount({ koin: '1000', token: '1000' });
+  const bob = await chain.newAccount({ koin: '1000', token: '1000' });
+  const carol = await chain.newAccount({ koin: '1000', token: '1000' });
+  for (const s of [deployer, alice, bob, carol]) s.provider = provider;
+  const [A, B, C] = [alice, bob, carol].map((s) => s.getAddress());
+  const [EVM_DEPLOYER, EA, EB, EC] = evm.accounts.map((a) => a.toLowerCase());
+
+  const balance = async (token, who) => BigInt((await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: who })).result?.value ?? '0');
+  const htlc = (address) => new Contract({ id: address, abi: HTLC_ABI, provider });
+  const op = async (address, fn, args) => (await htlc(address).functions[fn](args, { onlyOperation: true })).operation;
+  const raw = async (signer, ops) => {
+    const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000' } });
+    for (const o of ops) await tx.pushOperation(o);
+    try {
+      const r = await tx.send();
+      if (r?.reverted) return `reverted: ${(r.logs ?? []).join('; ')}`;
+      await tx.wait('byBlock', 60_000);
+      return 'ok';
+    } catch (e) {
+      return String(e.message);
+    }
+  };
+  const kNow = async () => Number((await provider.getHeadInfo()).head_block_time);
+  // An EIP-1193 wallet for one development account, as a page would get from MetaMask.
+  const walletFor = (account) => ({
+    request: async ({ method, params }) => {
+      if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account];
+      if (method === 'wallet_switchEthereumChain') return null;
+      return evm.raw(method, params);
+    },
+  });
+  const sendEvm = (account, tx) => sendEvmTx({ wallet: walletFor(account), url: evm.url, chain: evmChain, from: account, tx });
+
+  // ---------- deploy ----------
+  let H; // the Koinos lock contract
+  let E; // the EVM swap contract
+  const T = buildEvmTestContracts();
+  let USDC;
+  let USDT;
+  await t.test('deploy: Koinos from a new account (the safe way), EVM from a development account', async () => {
+    const r = await deployKoinosHtlc({ provider, nodeUrl, signer: deployer, bytecode });
+    H = r.htlc;
+    assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: H })).ok, true);
+    E = await evm.deploy(EVM_DEPLOYER, evmBuild.bytecode);
+    const check = await readEvmHtlc(evm.url, E);
+    assert.equal(check.ok, true, check.reason);
+    // test tokens: constructor args are ABI-encoded after the code
+    const enc = (s, d) => {
+      const hex = Buffer.from(s).toString('hex');
+      return `${'40'.padStart(64, '0')}${d.toString(16).padStart(64, '0')}${s.length.toString(16).padStart(64, '0')}${hex.padEnd(64, '0')}`;
+    };
+    USDC = await evm.deploy(EVM_DEPLOYER, `${T.TestToken}${enc('USDC', 6)}`);
+    USDT = await evm.deploy(EVM_DEPLOYER, T.NoReturnToken);
+    const mint = (tok, to, v) => evm.send(EVM_DEPLOYER, { to: tok, data: `0x40c10f19${to.slice(2).padStart(64, '0')}${v.toString(16).padStart(64, '0')}` });
+    for (const who of [EA, EB, EC]) {
+      await mint(USDC, who, 1_000_000n * 10n ** 6n);
+      await mint(USDT, who, 1_000_000n * 10n ** 6n);
+    }
+    assert.deepEqual(await readEvmToken(evm.url, evmChain, USDC), { address: (await readEvmToken(evm.url, evmChain, USDC)).address, symbol: 'USDC', decimals: 6, native: false });
+    // a contract with other code is refused
+    assert.match((await readEvmHtlc(evm.url, USDC)).reason, /not a swap contract/);
+    assert.match((await readEvmHtlc(evm.url, EA)).reason, /No contract/);
+  });
+
+  await t.test('a whole swap: Alice gives 25 TKN on Koinos, Bob gives 0.5 ETH on the EVM chain', async () => {
+    // 1. Alice (maker) makes the secret and locks on Koinos for Bob's Koinos address
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const makerDeadline = (await kNow()) + 48 * HOUR;
+    const lockA = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'lock', args: { sender: A, receiver: B, token: TKN, amount: 25n * E8, hashlock, deadline: makerDeadline } });
+    t.diagnostic(`Koinos lock (approve + lock) used ${lockA.rcUsed} rc`);
+    assert.equal(lockA.lock.state, 1);
+    assert.equal(await balance(TKN, H), 25n * E8);
+    const offer = checkOffer({
+      v: 1, give: { chain: 'koinos-local', contract: H, token: TKN, amount: String(25n * E8) }, want: { chain: 'evm-31337', contract: E, token: NATIVE, amount: String(E18 / 2n) },
+      makerReceive: EA, takerReceive: B, hashlock, makerLock: String(lockA.lock.id), makerDeadline,
+    });
+    const link = encodeOffer(offer);
+    assert.deepEqual(decodeOffer(link), offer);
+
+    // 2. Bob (taker) checks Alice's lock against the offer, then locks 0.5 ETH for Alice's EVM address
+    const got = decodeOffer(link);
+    const seen = await readKoinosLock({ provider, address: H, id: got.makerLock });
+    assert.deepEqual(checkMakerLock(got, seen, await kNow()), []);
+    const deadlineB = takerDeadline(seen.deadline, await evmNow(evm.url));
+    const ethA = await readEvmBalance(evm.url, NATIVE, EA);
+    const r = await sendEvm(EB, buildEvmLock(E, { receiver: EA, token: NATIVE, amount: E18 / 2n, hashlock, deadlineMs: deadlineB }));
+    const idB = lockIdFromReceipt(r.receipt, E);
+    const lockB = await readEvmLock(evm.url, E, idB);
+    assert.equal(lockB.amount, E18 / 2n);
+    assert.equal(lockB.deadline, Math.floor(deadlineB / 1000) * 1000);
+
+    // 3. Alice checks Bob's lock and claims it with the secret (anyone may send the claim; Alice is paid)
+    assert.deepEqual(checkTakerLock(got, lockB, await evmNow(evm.url)), []);
+    assert.equal(await secretFromTakerLock(got, lockB), null, 'not public yet');
+    await sendEvm(EC, buildEvmClaim(E, idB, secret));
+    assert.equal(await readEvmBalance(evm.url, NATIVE, EA), ethA + E18 / 2n);
+
+    // 4. Bob reads the now-public secret from the EVM chain and claims Alice's Koinos lock
+    const claimed = await readEvmLock(evm.url, E, idB);
+    const revealed = await secretFromTakerLock(got, claimed);
+    assert.equal(revealed, secret);
+    const tknB = await balance(TKN, B);
+    const done = await sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'claim', id: got.makerLock, secret: revealed });
+    assert.equal(done.lock.state, 2);
+    assert.equal(done.lock.secret, secret);
+    assert.equal(await balance(TKN, B), tknB + 25n * E8);
+    assert.equal(await balance(TKN, H), 0n);
+    assert.deepEqual(checkMakerLock(got, done.lock, await kNow()), ['The maker\'s lock was already claimed.']);
+  });
+
+  await t.test('the other way: Bob gives 100 USDT (a token that returns nothing) on EVM, Alice gives 3 tKOIN', async () => {
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const evmT = await evmNow(evm.url);
+    await sendEvm(EB, buildEvmApprove(USDT, E, 100n * 10n ** 6n));
+    const r = await sendEvm(EB, buildEvmLock(E, { receiver: EA, token: USDT, amount: 100n * 10n ** 6n, hashlock, deadlineMs: evmT + 48 * HOUR }));
+    const idA = lockIdFromReceipt(r.receipt, E);
+    assert.equal(await readEvmBalance(evm.url, USDT, E), 100n * 10n ** 6n);
+    const offer = checkOffer({
+      v: 1, give: { chain: 'evm-31337', contract: E, token: USDT, amount: String(100n * 10n ** 6n) }, want: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(3n * E8) },
+      makerReceive: B, takerReceive: EA, hashlock, makerLock: String(idA), makerDeadline: (await readEvmLock(evm.url, E, idA)).deadline,
+    });
+    assert.deepEqual(checkMakerLock(offer, await readEvmLock(evm.url, E, idA), evmT), []);
+    const lockB = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'lock', args: { sender: A, receiver: B, token: KOIN, amount: 3n * E8, hashlock, deadline: takerDeadline(offer.makerDeadline, await kNow()) } });
+    assert.deepEqual(checkTakerLock(offer, lockB.lock, await kNow()), []);
+    const koinB = await balance(KOIN, B);
+    await sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'claim', id: lockB.lock.id, secret });
+    assert.ok((await balance(KOIN, B)) > koinB + 3n * E8 - E8 / 10n, 'Bob got the tKOIN (less the Mana his claim used)');
+    const revealed = await secretFromTakerLock(offer, await readKoinosLock({ provider, address: H, id: lockB.lock.id }));
+    assert.equal(revealed, secret);
+    const usdtA = await readEvmBalance(evm.url, USDT, EA);
+    await sendEvm(EA, buildEvmClaim(E, idA, revealed));
+    assert.equal(await readEvmBalance(evm.url, USDT, EA), usdtA + 100n * 10n ** 6n);
+    assert.equal(await readEvmBalance(evm.url, USDT, E), 0n);
+  });
+
+  await t.test('Koinos refusals: wrong secret, bad deadlines, wrong signer, refund too early, twice', async () => {
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const now = await kNow();
+    const base = { sender: A, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${hashlock}`, deadline: String(now + 2 * HOUR) };
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, deadline: String(now + 10 * 60_000) })]), /at least 1 hour/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, deadline: String(now + 31 * 24 * HOUR) })]), /at most 30 days/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, hashlock: '0x1234' })]), /32 bytes/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, amount: '0' })]), /more than 0/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, receiver: A })]), /someone else/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, receiver: H })]), /itself/);
+    assert.match(await raw(bob, [await op(H, 'lock', base)]), /not signed by the sender/);
+    assert.equal(await raw(alice, [await op(H, 'lock', base)]), 'ok');
+    const id = (await htlc(H).functions.get_info({})).result.lock_count;
+    assert.match(await raw(bob, [await op(H, 'claim', { id, secret: `0x${newSecret()}` })]), /wrong secret/);
+    assert.match(await raw(bob, [await op(H, 'claim', { id, secret: '0x1234' })]), /32 bytes/);
+    assert.match(await raw(bob, [await op(H, 'refund', { id })]), /not yet/);
+    assert.match(await raw(bob, [await op(H, 'claim', { id: '999', secret: `0x${secret}` })]), /no lock/);
+    assert.equal(await raw(carol, [await op(H, 'claim', { id, secret: `0x${secret}` })]), 'ok', 'anyone may claim for the receiver');
+    assert.match(await raw(bob, [await op(H, 'claim', { id, secret: `0x${secret}` })]), /already closed/);
+    assert.match(await raw(bob, [await op(H, 'refund', { id })]), /already closed/);
+    // the library refuses before the wallet opens: a lock that was already claimed
+    await assert.rejects(sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'refund', id, check: (l) => { if (l.state !== 1) throw new Error('closed. Nothing was sent.'); } }), /closed/);
+  });
+
+  await t.test('Koinos: the deploy key can\'t move what the contract holds or change its code', async () => {
+    // put something in it first
+    const now = await kNow();
+    assert.equal(await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })]), 'ok');
+    const steal = (await new Contract({ id: KOIN, abi: utils.tokenAbi }).functions.transfer({ from: H, to: deployer.getAddress(), value: '1' }, { onlyOperation: true })).operation;
+    assert.notEqual(await raw(deployer, [steal]), 'ok');
+    const upload = buildKoinosDeployOperations(H, bytecode);
+    assert.notEqual(await raw(deployer, upload), 'ok');
+  });
+
+  await t.test('Koinos refund after the deadline (TEST ONLY build with a 1-second minimum): anyone, back to the sender', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const F = key.getAddress();
+    const upload = { upload_contract: { contract_id: F, bytecode: utils.encodeBase64url(buildFastHtlc()), abi: JSON.stringify(HTLC_ABI), authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } };
+    assert.equal(await raw(key, [upload]), 'ok');
+    assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: F })).ok, false, 'the page code never accepts the test build');
+    const now = await kNow();
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: A, spender: F, value: String(5n * E8) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [ap, await op(F, 'lock', { sender: A, receiver: B, token: TKN, amount: String(5n * E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 4000) })]), 'ok');
+    const tknA = await balance(TKN, A);
+    for (let i = 0; i < 30 && (await kNow()) < now + 4000; i += 1) await chain.advanceBlocks(1).then(() => sleep(500));
+    assert.equal(await raw(carol, [await op(F, 'refund', { id: '1' })]), 'ok');
+    assert.equal(await balance(TKN, A), tknA + 5n * E8);
+    assert.equal(await balance(TKN, F), 0n);
+    assert.match(await raw(bob, [await op(F, 'claim', { id: '1', secret: `0x${newSecret()}` })]), /already closed/);
+  });
+
+  await t.test('Koinos attacks: a fee-keeping token is refused; a smart wallet calling back in is stopped', async () => {
+    const deployTest = async (name, abi, flags = {}) => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      key.provider = provider;
+      const up = { upload_contract: { contract_id: key.getAddress(), bytecode: utils.encodeBase64url(buildAttackContract(name)), abi: JSON.stringify(abi), ...flags } };
+      assert.equal(await raw(key, [up]), 'ok');
+      return key.getAddress();
+    };
+    const FEE = await deployTest('fee-token', FEE_TOKEN_ABI);
+    const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider });
+    assert.equal(await raw(alice, [(await fee.functions.mint({ to: A, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
+    const now = await kNow();
+    const hl = `0x${await hashOf(newSecret())}`;
+    assert.match(await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: FEE, amount: String(10n * E8), hashlock: hl, deadline: String(now + 2 * HOUR) })]), /did not deliver the full amount/);
+
+    // a smart wallet as the sender whose authorize() calls refund on another lock while the sender check runs
+    const W = await deployTest('reenter-wallet', REENTER_WALLET_ABI, { authorizes_call_contract: true });
+    await chain.fund(W, { koin: '10', token: '0' });
+    const wallet = new Contract({ id: W, abi: REENTER_WALLET_ABI, provider });
+    const inner = (await htlc(H).functions.refund({ id: '1' }, { onlyOperation: true })).operation.call_contract;
+    const arm = (await wallet.functions.arm({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const held = await balance(KOIN, H);
+    const result = await raw(carol, [arm, await op(H, 'lock', { sender: W, receiver: B, token: KOIN, amount: String(E8), hashlock: hl, deadline: String(now + 2 * HOUR) })]);
+    t.diagnostic(`reentering lock: ${result}`);
+    if (result === 'ok') {
+      assert.notEqual(Number((await wallet.functions.get_last_code({})).result?.value ?? 0), 0, 'the call back in was refused');
+      assert.equal(await balance(KOIN, H), held + E8);
+    } else {
+      assert.match(result, /busy|already closed/);
+      assert.equal(await balance(KOIN, H), held);
+    }
+  });
+
+  await t.test('EVM refusals, refund after the deadline, a fee token, and a receiver that calls back in', async () => {
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const now = await evmNow(evm.url);
+    const lockTx = (over = {}) => buildEvmLock(E, { receiver: EA, token: NATIVE, amount: E18, hashlock, deadlineMs: now + 2 * HOUR, ...over });
+    assert.match(await reverted(evm.send(EB, { ...lockTx(), value: '0x1' })), /exactly the amount/);
+    assert.match(await reverted(evm.send(EB, lockTx({ deadlineMs: now + 10 * 60_000 }))), /at least 1 hour/);
+    assert.match(await reverted(evm.send(EB, lockTx({ deadlineMs: now + 31 * 24 * HOUR }))), /at most 30 days/);
+    assert.match(await reverted(evm.send(EB, lockTx({ receiver: EB }))), /bad receiver/);
+    assert.match(await reverted(evm.send(EB, lockTx({ amount: 0n }))), /more than 0/);
+    assert.match(await reverted(evm.send(EB, { ...buildEvmLock(E, { receiver: EA, token: USDC, amount: 5n, hashlock, deadlineMs: now + 2 * HOUR }), value: '0x5' })), /no coins with a token/);
+    const r = await evm.send(EB, lockTx());
+    const id = lockIdFromReceipt(r, E);
+    assert.match(await reverted(evm.send(EC, buildEvmClaim(E, id, newSecret()))), /wrong secret/);
+    assert.match(await reverted(evm.send(EC, buildEvmRefund(E, id))), /not yet/);
+    await evm.later(2 * 3600 + 5);
+    assert.match(await reverted(evm.send(EC, buildEvmClaim(E, id, secret))), /deadline has passed/);
+    const before = await readEvmBalance(evm.url, NATIVE, EB);
+    assert.equal(await reverted(evm.send(EC, buildEvmRefund(E, id))), 'ok', 'anyone may refund to the sender');
+    assert.equal(await readEvmBalance(evm.url, NATIVE, EB), before + E18);
+    assert.match(await reverted(evm.send(EC, buildEvmRefund(E, id))), /no open lock/);
+    assert.equal((await readEvmLock(evm.url, E, id)).state, 3);
+
+    // fee token refused
+    const FEE = await evm.deploy(EVM_DEPLOYER, T.FeeToken);
+    await evm.send(EVM_DEPLOYER, { to: FEE, data: `0x40c10f19${EB.slice(2).padStart(64, '0')}${(10n ** 20n).toString(16).padStart(64, '0')}` });
+    const t2 = await evmNow(evm.url);
+    await evm.send(EB, buildEvmApprove(FEE, E, 10n ** 19n));
+    assert.match(await reverted(evm.send(EB, buildEvmLock(E, { receiver: EA, token: FEE, amount: 10n ** 19n, hashlock, deadlineMs: t2 + 2 * HOUR }))), /full amount/);
+
+    // a receiver contract that tries to claim or refund another lock when it is paid: the lock guard stops it
+    const R = await evm.deploy(EVM_DEPLOYER, T.ReenterReceiver);
+    const s2 = newSecret();
+    const h2 = await hashOf(s2);
+    const other = lockIdFromReceipt(await evm.send(EC, buildEvmLock(E, { receiver: EA, token: NATIVE, amount: E18, hashlock: h2, deadlineMs: t2 + 2 * HOUR })), E);
+    const mine = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: R, token: NATIVE, amount: E18, hashlock: h2, deadlineMs: t2 + 2 * HOUR })), E);
+    const sel = (await import('../src/evm.js')).selector('arm(address,uint256,bytes32)');
+    await evm.send(EVM_DEPLOYER, { to: R, data: `${sel}${E.slice(2).toLowerCase().padStart(64, '0')}${other.toString(16).padStart(64, '0')}${s2}` });
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, mine, s2))), 'ok');
+    assert.equal(await readEvmBalance(evm.url, NATIVE, R), E18, 'paid once');
+    const triedSel = (await import('../src/evm.js')).selector('tried()');
+    const reenteredSel = (await import('../src/evm.js')).selector('reentered()');
+    assert.equal(BigInt(await evm.raw('eth_call', [{ to: R, data: triedSel }, 'latest'])), 1n, 'it really tried');
+    assert.equal(BigInt(await evm.raw('eth_call', [{ to: R, data: reenteredSel }, 'latest'])), 0n, 'and was refused');
+    assert.equal((await readEvmLock(evm.url, E, other)).state, 1, 'the other lock is untouched');
+  });
+
+  await t.test('the library refuses a mainnet EVM node and a wallet on the wrong chain', async () => {
+    const fakeMainnet = { ...evmChain, chainId: 1 };
+    await assert.rejects(sendEvmTx({ wallet: walletFor(EA), url: evm.url, chain: fakeMainnet, from: EA, tx: buildEvmRefund(E, 1n) }), /not .*\(1\)/);
+    const wrongWallet = { request: async ({ method }) => (method === 'eth_chainId' ? '0x1' : method === 'eth_accounts' ? [EA] : null) };
+    await assert.rejects(sendEvmTx({ wallet: wrongWallet, url: evm.url, chain: evmChain, from: EA, tx: buildEvmRefund(E, 1n) }), /not on/);
+    const otherAccount = { request: async ({ method }) => (method === 'eth_chainId' ? '0x7a69' : method === 'eth_accounts' ? [EB] : null) };
+    await assert.rejects(sendEvmTx({ wallet: otherAccount, url: evm.url, chain: evmChain, from: EA, tx: buildEvmRefund(E, 1n) }), /account changed/);
+  });
+
+  await t.test('the web page: make an offer (Koinos TKN for EVM ETH), accept it, claim both sides', async (tt) => {
+    let chromium;
+    try {
+      ({ chromium } = await import('playwright'));
+    } catch {
+      tt.skip('playwright is not installed');
+      return;
+    }
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const browser = await chromium.launch();
+    tt.after(async () => {
+      await browser.close();
+      server.close();
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const keys = { [A]: alice, [B]: bob };
+
+    // Stand-ins for the wallets: Kondor signs in Node.js with the test keys (memory only); the EVM wallet sends
+    // from one unlocked development account of the local EVM node, as MetaMask would from its account.
+    const openPage = async (koinosAccount, evmAccount) => {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+      await page.exposeFunction('__testSign', async (address, txJson) => {
+        const signer = keys[address];
+        signer.provider = provider;
+        return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+      });
+      await page.exposeFunction('__evm', async (method, paramsJson) => {
+        const params = JSON.parse(paramsJson);
+        if (method === 'eth_sendTransaction' && params[0].from.toLowerCase() !== evmAccount) throw new Error('wrong account');
+        return JSON.stringify(await evm.raw(method, params));
+      });
+      await page.addInitScript((account) => {
+        window.ethereum = {
+          request: async ({ method, params }) => {
+            if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+            if (method === 'wallet_switchEthereumChain') return null;
+            return JSON.parse(await window.__evm(method, JSON.stringify(params ?? [])));
+          },
+          on: () => {},
+        };
+      }, evmAccount);
+      await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.kondor = {
+          getAccounts: async () => ${JSON.stringify([koinosAccount].flat().map((address) => ({ name: 'Test', address })))},
+          getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }),
+        };`,
+      }));
+      // nothing on the internet: only this site and the two local chains
+      await page.route(/^https:\/\//, (route) => route.abort('internetdisconnected'));
+      return { page, errors };
+    };
+    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
+    const setNodes = async (page, contracts = true) => {
+      await page.click('summary:has-text("Nodes and contracts")');
+      await page.fill('#koinos-rpc', nodeUrl);
+      await page.fill('#evm-rpc', evm.url);
+      if (contracts) {
+        await page.fill('#koinos-contract', H);
+        await page.fill('#evm-contract', E);
+      }
+    };
+    const connect = async (page) => {
+      await page.click('#connect-kondor');
+      await page.waitForFunction(() => document.querySelector('#koinos-wallet').value !== '');
+      await page.click('#connect-evm');
+      await waitFor(page, 'evm-status', /Connected/);
+    };
+
+    // 1. the maker (Alice) locks 7 TKN on Koinos for Bob and asks 0.25 ETH on the EVM chain
+    const maker = await openPage(A, EA);
+    await maker.page.goto(`${base}/cross-chain-swap/`);
+    assert.equal(await maker.page.locator('h2').first().textContent(), 'What it is');
+    await setNodes(maker.page);
+    await connect(maker.page);
+    await maker.page.selectOption('#give-chain', 'koinos-local');
+    await maker.page.fill('#give-token', TKN);
+    await maker.page.fill('#give-amount', '7');
+    await maker.page.selectOption('#want-chain', 'evm-31337');
+    await maker.page.fill('#want-token', '');
+    await maker.page.fill('#want-amount', '0.25');
+    await maker.page.fill('#maker-receive', EA);
+    await maker.page.fill('#taker-receive', B);
+    await maker.page.click('#make');
+    await waitFor(maker.page, 'make-status', /Read the summary/);
+    assert.match(await maker.page.textContent('#make-review'), /You lock 7 TKN on Koinos local test chain now/);
+    assert.match(await maker.page.textContent('#make-review'), /You get 0\.25 ETH/);
+    const tknB = await balance(TKN, B);
+    await maker.page.click('#make');
+    await waitFor(maker.page, 'make-status', /Done: your coins are locked/);
+    const offerLink = await maker.page.textContent('#share-link');
+    assert.match(offerLink, /offer=/);
+    assert.doesNotMatch(offerLink, /rpc/, 'links never carry nodes');
+    assert.match(await maker.page.textContent('#secret'), /^[0-9a-f]{64}$/);
+    assert.match(await maker.page.textContent('#swap-box'), /You are the maker/);
+    assert.deepEqual(maker.errors, []);
+
+    // someone else (Carol) who got the link forwarded can't lock: the maker's coins go to Bob, not to her
+    const other = await openPage(C, EC);
+    await other.page.goto(offerLink);
+    await setNodes(other.page, false);
+    await connect(other.page);
+    await other.page.click('#open');
+    await waitFor(other.page, 'swap-box', /not one of your connected wallets/);
+    assert.equal(await other.page.locator('#actions button:text-is("Lock my side")').count(), 0);
+    assert.deepEqual(other.errors, []);
+    await other.page.close();
+
+    // 2. the taker (Bob) opens the link, checks Alice's lock, locks 0.25 ETH for Alice
+    const taker = await openPage(B, EB);
+    await taker.page.goto(offerLink);
+    await setNodes(taker.page, false);
+    await connect(taker.page);
+    await taker.page.click('#open');
+    await waitFor(taker.page, 'swap-box', /You are the taker/);
+    assert.match(await taker.page.textContent('#swap-box'), /Maker gives 7 TKN/);
+    assert.match(await taker.page.textContent('#swap-box'), /not a token this page knows/);
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await waitFor(taker.page, 'action-status', /tick the box first/);
+    await taker.page.check('#risk-ok');
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await waitFor(taker.page, 'action-status', /again/);
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await waitFor(taker.page, 'action-status', /Done: your coins are locked/);
+    const replyLink = await taker.page.textContent('#share-link');
+    assert.match(replyLink, /taker=\d+/);
+    assert.deepEqual(taker.errors, []);
+
+    // a reply link that changes the terms (less ETH, or paid to the taker's own address) gets no Claim: the
+    // maker's page trusts only the offer it saved, so the taker can't buy the secret for less
+    const replied = new URL(replyLink);
+    const real = decodeOffer(replied.searchParams.get('offer'));
+    for (const fake of [{ want: { ...real.want, amount: '1' } }, { makerReceive: EB }, { want: { ...real.want, token: USDT } }]) {
+      const u = new URL(replyLink);
+      u.searchParams.set('offer', encodeOffer({ ...real, ...fake }));
+      await maker.page.fill('#link', u.toString());
+      await maker.page.click('#open');
+      await waitFor(maker.page, 'swap-status', /changes the offer you made/);
+      assert.equal(await maker.page.locator('#actions button:text-is("Claim")').count(), 0);
+    }
+    assert.match(await maker.page.textContent('#my-offers'), /Koinos local test chain lock \d+/);
+
+    // 3. the maker opens the reply and claims the ETH (the secret becomes public)
+    const ethA = await readEvmBalance(evm.url, NATIVE, EA);
+    await maker.page.fill('#link', replyLink);
+    await maker.page.click('#open');
+    await maker.page.waitForSelector('#actions button:text-is("Claim")');
+    await maker.page.check('#risk-ok');
+    await maker.page.click('#actions button:text-is("Claim")');
+    await maker.page.click('#actions button:text-is("Claim")');
+    await waitFor(maker.page, 'action-status', /Done: you got the coins/);
+    assert.ok((await readEvmBalance(evm.url, NATIVE, EA)) > ethA + E18 / 4n - E18 / 100n, 'Alice got 0.25 ETH (less gas)');
+
+    // 4. the taker opens the reply again and claims the TKN with the now-public secret
+    await taker.page.click('#open');
+    await taker.page.waitForSelector('#actions button:text-is("Claim")');
+    await taker.page.click('#actions button:text-is("Claim")');
+    await taker.page.click('#actions button:text-is("Claim")');
+    await waitFor(taker.page, 'action-status', /Done: the maker's coins went to/);
+    assert.equal(await balance(TKN, B), tknB + 7n * E8);
+    await taker.page.click('#open');
+    await waitFor(taker.page, 'action-status', /The swap is complete/);
+    assert.deepEqual(maker.errors, []);
+    assert.deepEqual(taker.errors, []);
+
+    // 5. the deploy section: a NEW Kondor account puts the Koinos contract on the chain, MetaMask the EVM one
+    const fresh = await chain.newAccount({ koin: '500', token: '0' });
+    keys[fresh.getAddress()] = fresh;
+    const dep = await openPage([A, fresh.getAddress()], EA);
+    await dep.page.goto(`${base}/cross-chain-swap/`);
+    await setNodes(dep.page, false);
+    await dep.page.click('#connect-kondor');
+    await waitFor(dep.page, 'kondor-status', /2 accounts shared/);
+    await dep.page.click('#connect-evm');
+    await waitFor(dep.page, 'evm-status', /Connected/);
+    await dep.page.click('summary:has-text("Put the swap contract")');
+    await dep.page.selectOption('#deploy-chain', 'koinos-local');
+    await dep.page.selectOption('#koinos-wallet', A);
+    await dep.page.selectOption('#deploy-account', A);
+    await dep.page.check('#deploy-confirm');
+    await dep.page.click('#deploy');
+    await waitFor(dep.page, 'deploy-status', /NEW account, not your own wallet/);
+    await dep.page.selectOption('#deploy-account', fresh.getAddress());
+    await dep.page.click('#deploy');
+    await waitFor(dep.page, 'deploy-status', /Done: the swap contract on Koinos local test chain is/);
+    assert.equal(await dep.page.inputValue('#koinos-contract'), fresh.getAddress());
+    assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: fresh.getAddress() })).ok, true);
+    await dep.page.selectOption('#deploy-chain', 'evm-31337');
+    await dep.page.click('#deploy');
+    await waitFor(dep.page, 'deploy-status', /Done: the swap contract on EVM local test chain/);
+    const newEvm = await dep.page.inputValue('#evm-contract');
+    assert.notEqual(newEvm.toLowerCase(), E.toLowerCase());
+    assert.equal((await readEvmHtlc(evm.url, newEvm)).ok, true);
+    assert.deepEqual(dep.errors, []);
+
+    // a broken or tampered link is refused in plain words
+    await taker.page.fill('#link', `${base}/cross-chain-swap/?offer=eyJ2IjoxfQ`);
+    await taker.page.click('#open');
+    await waitFor(taker.page, 'swap-status', /no give side|not a swap offer/);
+  });
+});
