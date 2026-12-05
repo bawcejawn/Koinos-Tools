@@ -26,6 +26,13 @@ containers) and [Node.js](https://nodejs.org) 22 or newer.
   ```powershell
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))
   ```
+- **Windows, start again later / stop:** after the first install, paste one of these into PowerShell
+  (Ctrl+C in the chain window also stops it):
+
+  ```powershell
+  node $HOME\Koinos-Tools\tools\local-chain\src\cli.js start
+  node $HOME\Koinos-Tools\tools\local-chain\src\cli.js stop
+  ```
 - **Windows, from a downloaded copy:** double-click `start-local-chain.cmd` in this folder.
 - **Any system:** from the repo root run `npm ci` once, then:
 

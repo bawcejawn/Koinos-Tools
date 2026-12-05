@@ -40,6 +40,8 @@
           <li>Open the file. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
           <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
         </ol>
+        <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-have">Copy</button><pre id="one-line-have">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
       </section>
 
       <section class="panel" role="tabpanel" id="panel-need" aria-labelledby="tab-need">
@@ -51,6 +53,8 @@
           <li>Open <strong>Docker Desktop</strong>. Click <strong>Accept</strong>, skip the sign-in, wait for <strong>Engine running</strong>.</li>
           <li>Open the installer again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
         </ol>
+        <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>. Then follow the same steps (restart, open Docker Desktop, paste it again).</p>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
         <p>Or get Docker yourself: <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free).</p>
       </section>
 
@@ -69,13 +73,17 @@ copy /y machine.config.default machine.config</pre></div></li>
       </section>
     </div>
 
-    <details>
-      <summary>Other way: paste one line into PowerShell</summary>
-      <p>Open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
-      <div class="code"><button type="button" class="copy" data-copy="one-line">Copy</button><pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
-      <p>Add <code> -CheckOnly</code> at the end to only see what it would do.
-        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">Read the script</a>.</p>
-    </details>
+    <h2>Start it again later</h2>
+    <p>After the first time, open <strong>Docker Desktop</strong>, then paste this into <strong>Windows PowerShell</strong>:</p>
+    <div class="code"><button type="button" class="copy" data-copy="start-again">Copy</button><pre id="start-again">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js start</pre></div>
+    <p>Each start is a fresh, empty chain.</p>
+
+    <h2>Stop it</h2>
+    <p>Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the chain window. Closed the window instead? Paste this into PowerShell to clean up:</p>
+    <div class="code"><button type="button" class="copy" data-copy="stop-command">Copy</button><pre id="stop-command">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js stop</pre></div>
+    <p>Want to see what the one-line installer does first? Add <code> -CheckOnly</code> at the end.
+      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">Read the script</a>.</p>
+
 
     <h2>Is it running?</h2>
     <button id="check" type="button">Check</button>
