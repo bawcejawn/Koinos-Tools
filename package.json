@@ -52,6 +52,7 @@
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
+    "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js",
     "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
   },
