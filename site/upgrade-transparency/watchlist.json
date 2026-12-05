@@ -118,6 +118,21 @@
       }
     },
     {
+      "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9",
+      "name": "Koinos Fund",
+      "group": "system",
+      "known": {
+        "codeSha256": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
+        "system": true,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-05"
+      }
+    },
+    {
       "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
       "name": "A Few Pools pool contract",
       "group": "app",

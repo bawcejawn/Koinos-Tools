@@ -57,6 +57,7 @@
     "burn-rewards": "node tools/burn-rewards/src/cli.js",
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
+    "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js",
     "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js"
   },
