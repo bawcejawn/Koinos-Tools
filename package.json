@@ -52,6 +52,8 @@
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
+    "burn-rewards": "node tools/burn-rewards/src/cli.js",
+    "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js"
   },
   "dependencies": {

@@ -190,6 +190,16 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "burn-rewards",
+      "number": 35,
+      "name": "Burn and block reward calculator",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "What burning KOIN for VHP and producing blocks (yourself or in a pool) would earn, how often you would make a block, and how fast VHP turns back into KOIN. Live chain numbers, checked against real blocks. Read only.",
+      "page": "burn-rewards"
     }
   ]
 }
