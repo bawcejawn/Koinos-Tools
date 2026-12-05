@@ -100,6 +100,8 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
         assert.ok(found, `${token.symbol} not found by the scan`);
         assert.deepEqual(found.token, { symbol: token.symbol, name: token.name, decimals: token.decimals });
         assert.match(found.codeSha256, /^[0-9a-f]{64}$/);
+        // The fingerprint worked out from the uploaded bytecode is the one the chain reports.
+        assert.equal(found.history.at(-1).codeSha256, found.codeSha256, 'sha256(bytecode) = get_contract_metadata hash');
       }
       assert.ok([...methods].every((m) => !/submit|mempool/.test(m)), [...methods].join(','));
     } finally {

@@ -44,6 +44,7 @@ already has, and link to it or build on it rather than copy it.
 | 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token | Network | tool | planned |
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you when something happens on chain | Developer | tool | planned |
 | 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name | Wallet | tool | planned |
+| 20 | 28 | Chain memory: every contract ever uploaded, its code family, tokens and upgrade history, from a whole-chain scan. [Page](https://bawcejawn.github.io/Koinos-Tools/chain-memory/), [code](tools/chain-memory/) | Developer | tool | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree. The website shows the tools in four groups (Wallet,

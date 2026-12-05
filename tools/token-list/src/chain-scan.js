@@ -13,6 +13,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { utils } from 'koilib';
 import { normalizeCodeHash } from '../../source-verification/src/verify.js';
@@ -69,11 +70,24 @@ export function uploadsIn(result) {
     for (const tx of item?.block?.transactions ?? []) {
       for (const op of tx?.operations ?? []) {
         const contract = op?.upload_contract?.contract_id;
-        if (typeof contract === 'string' && KOINOS_ADDRESS.test(contract)) found.push({ contract, height, tx: String(tx.id ?? '') });
+        if (typeof contract === 'string' && KOINOS_ADDRESS.test(contract)) found.push({ contract, height, tx: String(tx.id ?? ''), ...uploadDetails(op.upload_contract) });
       }
     }
   }
   return found;
+}
+
+// What one upload put on chain: the fingerprint of the code uploaded (sha256 of the bytecode, the
+// same value get_contract_metadata reports), whether an ABI came with it, and which permission
+// overrides it turned on (each lets the contract's own code decide who may do that thing).
+export function uploadDetails(upload) {
+  const details = {};
+  if (typeof upload?.bytecode === 'string') {
+    details.codeSha256 = createHash('sha256').update(utils.decodeBase64url(upload.bytecode)).digest('hex');
+  }
+  details.abi = typeof upload?.abi === 'string' && upload.abi.length > 0;
+  details.overrides = ['call_contract', 'transaction_application', 'upload_contract'].filter((k) => upload?.[`authorizes_${k}`] === true);
+  return details;
 }
 
 // A contract's code fingerprint (sha256 hex), or null when the address has no contract.
@@ -136,6 +150,17 @@ export async function tokenInfo(call, address) {
   }
 }
 
+async function withRetries(fn, tries = 5) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (attempt >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+}
+
 function loadJson(path, fallback) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
 }
@@ -171,19 +196,14 @@ export async function scan({
     for (let i = 0, h = progress.next; i < parallel && h <= progress.target; i += 1, h += batch) starts.push(h);
     const answers = await Promise.all(starts.map(async (start) => {
       const count = Math.min(batch, progress.target - start + 1);
-      for (let attempt = 1; ; attempt += 1) {
-        try {
-          const result = await call('block_store.get_blocks_by_height', {
-            head_block_id: progress.headId, ancestor_start_height: String(start), num_blocks: count, return_block: true, return_receipt: false,
-          });
-          const got = (result.block_items ?? []).length;
-          if (got !== count) throw new Error(`asked for ${count} blocks from ${start}, got ${got}`);
-          return result;
-        } catch (e) {
-          if (attempt >= 5) throw e;
-          await new Promise((r) => setTimeout(r, 1000 * attempt));
-        }
-      }
+      return withRetries(async () => {
+        const result = await call('block_store.get_blocks_by_height', {
+          head_block_id: progress.headId, ancestor_start_height: String(start), num_blocks: count, return_block: true, return_receipt: false,
+        });
+        const got = (result.block_items ?? []).length;
+        if (got !== count) throw new Error(`asked for ${count} blocks from ${start}, got ${got}`);
+        return result;
+      });
     }));
     // Save in block order, then move the bookmark: a stop between the two only repeats a batch.
     const found = answers.flatMap(uploadsIn);
@@ -200,20 +220,39 @@ export async function scan({
 
   // Every contract found, with its newest code fingerprint and token details.
   const uploads = existsSync(uploadsFile) ? readFileSync(uploadsFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  // Uploads saved by an older version of this scanner lack the code fingerprint: read just those
+  // blocks again (one per upload, so minutes, not hours).
+  const missing = [...new Set(uploads.filter((u) => u.codeSha256 === undefined).map((u) => u.height))].sort((a, b) => a - b);
+  if (missing.length) log(`Reading ${missing.length} blocks again for each upload's code fingerprint...`);
+  const reread = new Map();
+  for (const height of missing) {
+    const result = await withRetries(() => call('block_store.get_blocks_by_height', {
+      head_block_id: progress.headId, ancestor_start_height: String(height), num_blocks: 1, return_block: true, return_receipt: false,
+    }));
+    for (const u of uploadsIn(result)) reread.set(`${u.tx}|${u.contract}`, u);
+  }
   const byContract = new Map();
-  for (const u of uploads) {
-    const seen = byContract.get(u.contract);
-    // A batch repeated after a stop can list the same upload twice: count each transaction once.
-    if (!seen) byContract.set(u.contract, { address: u.contract, firstUpload: { height: u.height, tx: u.tx }, uploadTxs: new Set([u.tx]) });
-    else seen.uploadTxs.add(u.tx);
+  for (const saved of uploads) {
+    const u = saved.codeSha256 === undefined ? (reread.get(`${saved.tx}|${saved.contract}`) ?? saved) : saved;
+    const seen = byContract.get(u.contract) ?? { address: u.contract, history: new Map() };
+    byContract.set(u.contract, seen);
+    // A batch repeated after a stop can list the same upload twice: keep each transaction once.
+    if (!seen.history.has(u.tx)) {
+      seen.history.set(u.tx, { height: u.height, tx: u.tx, codeSha256: u.codeSha256 ?? null, abi: u.abi ?? null, overrides: u.overrides ?? null });
+    }
+  }
+  for (const c of byContract.values()) {
+    c.history = [...c.history.values()].sort((a, b) => a.height - b.height);
+    c.firstUpload = { height: c.history[0].height, tx: c.history[0].tx };
   }
   log(`Found ${byContract.size} contracts. Reading each one's code fingerprint and token details...`);
   const contracts = [];
   let n = 0;
   for (const c of [...byContract.values()].sort((a, b) => a.firstUpload.height - b.firstUpload.height)) {
-    const row = { address: c.address, firstUpload: c.firstUpload, uploads: c.uploadTxs.size };
+    const row = { address: c.address, firstUpload: c.firstUpload, uploads: c.history.length };
     try { row.codeSha256 = await codeSha256(call, c.address); } catch (e) { row.codeError = e.message.slice(0, 200); }
     row.token = await tokenInfo(call, c.address);
+    row.history = c.history;
     contracts.push(row);
     n += 1;
     if (n % 100 === 0) log(`  ${n} of ${byContract.size}`);

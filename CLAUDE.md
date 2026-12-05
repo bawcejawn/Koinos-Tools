@@ -87,6 +87,8 @@ npm run verify-source -- rebuild-all # rebuild every verification record in Dock
 npm run test:token-list # token list chain reader end to end, plus its page in a browser (needs Docker)
 npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (read only)
 npm run contract-scan -- --node http://127.0.0.1:8080 # every contract on chain, from your own node (read only, resumable)
+npm run chain-memory -- <scan.json.gz> # import a scan into site/chain-memory/ and rebuild (no argument: rebuild only)
+npm run test:chain-memory # chain memory page in a browser
 npm run test:swap-quote # swap quotes end to end: real swaps on a local chain, plus its page (needs Docker)
 npm run test:twap-price # price feed reference contract end to end, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)

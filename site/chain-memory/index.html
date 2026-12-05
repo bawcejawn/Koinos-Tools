@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Chain memory · Koinos Tools</title>
+  <meta name="description" content="Every contract ever uploaded to Koinos: what code it runs, which contracts share that code, its tokens and its upgrade history. Open files anyone can read.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Chain memory</h1>
+    <p>Every contract ever uploaded to Koinos, in open files anyone can read.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A record of every contract on Koinos, made by reading every block of the chain from the first one. For each
+      contract it shows the code it runs, which other contracts run the exact same code, whether it is a token, and
+      every time its code was uploaded or changed.</p>
+
+    <h2>Why it matters</h2>
+    <p>Lists made by one exchange or one app only show what they chose to show. This one shows everything that was
+      ever put on the chain, the same way for everyone. It is the base the other tools here build on: the token list,
+      source verification and upgrade warnings all read it.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Type a token symbol, a name or a contract address in the box below, then click <strong>Search</strong>.</li>
+      <li>Or try an example:
+        <span class="demos" id="demos">
+          <button type="button" class="secondary" data-demo="KOIN">KOIN</button>
+          <button type="button" class="secondary" data-demo="KoinCity token template">Contracts running the KoinCity token code</button>
+          <button type="button" class="secondary" data-demo="changed">Contracts whose code changed</button>
+        </span>
+      </li>
+      <li>Click <strong>Copy</strong> next to an address to copy it, or <strong>KoinosScan</strong> to open it there.</li>
+    </ol>
+
+    <div id="status" class="result" role="status" aria-live="polite"></div>
+
+    <h2>Search</h2>
+    <div class="form">
+      <label for="query">Symbol, name, address or code fingerprint</label>
+      <div class="row">
+        <input id="query" type="text" placeholder="KOIN, 1... or a 64-letter fingerprint" autocomplete="off" spellcheck="false" maxlength="80">
+        <button id="search" type="button">Search</button>
+      </div>
+    </div>
+    <p class="hint" id="found"></p>
+    <table>
+      <thead><tr><th>Contract</th><th>Address</th><th>Code</th><th>Uploads</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+
+    <h2>The chain in numbers</h2>
+    <table>
+      <tbody id="counts"><tr><td>Loading…</td></tr></tbody>
+    </table>
+
+    <h2>Most shared code</h2>
+    <p class="hint">Contracts that run exactly the same code (the same fingerprint). Many tokens are made from one template.</p>
+    <table>
+      <thead><tr><th>Code</th><th>Contracts</th><th>Tokens</th><th>Fingerprint</th></tr></thead>
+      <tbody id="families"></tbody>
+    </table>
+
+    <h2>What the words mean</h2>
+    <table>
+      <tbody>
+        <tr><td><strong>Code fingerprint</strong></td><td>A sha256 of the exact code a contract runs. Two contracts with the same fingerprint run the same code.</td></tr>
+        <tr><td><strong>Code changed</strong></td><td>The contract's code was uploaded again with different code. That is how Koinos contracts are upgraded.</td></tr>
+        <tr><td><strong>Approves its own upgrades</strong></td><td>The newest upload lets the contract's own code decide who may upload new code to it (not only its key). Read its code to know who that is.</td></tr>
+        <tr><td><strong>Source verified</strong></td><td>The code was rebuilt from public source and matched. See <a href="../source-verification/">source verification</a>.</td></tr>
+      </tbody>
+    </table>
+    <p class="notice">This is a record of what is on the chain, not a review. A contract being here says nothing about
+      whether it is safe or honest.</p>
+
+    <details>
+      <summary>For developers and AI assistants</summary>
+      <p>Everything is plain JSON (and one CSV), free, no key, open to any website or script. Start with the summary:</p>
+      <div class="code"><button type="button" class="copy" data-copy="url-summary">Copy</button><pre id="url-summary">https://bawcejawn.github.io/Koinos-Tools/chain-memory/summary.json</pre></div>
+      <p>Then <code>contracts.json</code> (every contract), <code>families.json</code> (contracts grouped by code),
+        <code>tokens.csv</code> (for spreadsheets) and <code>contract-index.json</code> (the raw scan), all in the same folder.
+        A Claude Code session can read them straight from the repo:</p>
+      <div class="code"><button type="button" class="copy" data-copy="ask">Copy</button><pre id="ask">Read tools/chain-memory/README.md, then use site/chain-memory/contracts.json to answer: which tokens run the KoinCity token template and are not in the token list?</pre></div>
+      <p>The format, field by field, is in <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/chain-memory">tools/chain-memory</a>.
+        The scan reads blocks from a Koinos node with read-only calls; how to run it yourself is in
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-list#whole-chain-contract-scan-from-your-own-node">the scanner's guide</a>.</p>
+    </details>
+    <p class="hint" id="updated"></p>
+  </main>
+</body>
+</html>

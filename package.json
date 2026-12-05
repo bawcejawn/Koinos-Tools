@@ -26,6 +26,8 @@
     "token-list:discover": "node tools/token-list/src/discover.js",
     "test:swap-quote": "node --test tools/swap-quote/e2e/swap-quote.e2e.js tools/swap-quote/e2e/page.e2e.js",
     "contract-scan": "node tools/token-list/src/chain-scan.js",
+    "chain-memory": "node tools/chain-memory/src/build.js",
+    "test:chain-memory": "node --test tools/chain-memory/e2e/page.e2e.js",
     "build:twap-contract": "npm ci --prefix tools/twap-price/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/twap-price/contract",
     "test:twap-price": "npm run build:twap-contract && node --test tools/twap-price/e2e/twap-price.e2e.js"
   },

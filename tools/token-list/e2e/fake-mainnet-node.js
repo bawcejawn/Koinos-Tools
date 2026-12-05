@@ -1,4 +1,5 @@
-// A stand-in Koinos mainnet node with 25 blocks, for the contract scan's tests.
+// A stand-in Koinos mainnet node with 25 blocks (TOKEN uploaded at 3 and upgraded at 20 with new
+// code that may approve its own upgrades; OTHER, not a token, at 11), for the contract scan's tests.
 // Imported by tools/token-list/test/chain-scan.test.js. Run directly, it answers JSON-RPC on
 // 127.0.0.1:<port> (default 8399): the Windows CI job points scan.ps1 at it.
 //
@@ -28,7 +29,8 @@ export function fakeNode({ calls = [], chainId = MAINNET_CHAIN_ID, failFirst = 0
       const start = Number(params.ancestor_start_height);
       const items = [];
       for (let h = start; h < start + params.num_blocks && h <= 25; h += 1) {
-        const ops = uploads[h] ? [{ upload_contract: { contract_id: uploads[h], bytecode: 'AA' } }] : [{ call_contract: {} }];
+        const upgrade = h === 20 ? { bytecode: 'AQID', abi: '{}', authorizes_upload_contract: true } : {};
+        const ops = uploads[h] ? [{ upload_contract: { contract_id: uploads[h], bytecode: 'AA', ...upgrade } }] : [{ call_contract: {} }];
         items.push({ block_height: String(h), block: { header: { height: String(h) }, transactions: [{ id: `0xtx${h}`, operations: ops }] } });
       }
       return { block_items: items };

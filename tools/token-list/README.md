@@ -45,8 +45,11 @@ template) or **unreviewed** (found on chain, only its symbol, name and decimals 
 Every contract ever uploaded to Koinos, found by reading every block from a node you already run.
 The result, `contract-index.json` (standard `koinos-contract-index/1`), lists each contract's
 address, first upload (block and transaction), number of uploads, code fingerprint (sha256) and,
-when it answers like a token, its symbol, name and decimals. The token list, source verification
-and upgrade transparency all use it.
+when it answers like a token, its symbol, name and decimals, plus every upload (`history`: block,
+transaction, sha256 of the uploaded code, ABI included or not, permission overrides). The token
+list, source verification, upgrade transparency and [chain memory](../chain-memory/) all use it.
+A scan saved by the first version (no per-upload fingerprints) is filled in by reading only the
+blocks with uploads again.
 
 **READ ONLY, enforced:** [`src/chain-scan.js`](src/chain-scan.js) refuses every node method except
 `chain.get_chain_id`, `chain.get_head_info`, `block_store.get_blocks_by_height`,

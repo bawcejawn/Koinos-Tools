@@ -1,0 +1,56 @@
+name: Chain memory import
+
+# Imports a whole-chain scan that the repo owner attached to a "Contract scan result" issue:
+# downloads the attached contract-index.json.gz, checks it (format, mainnet chain id), rebuilds
+# site/chain-memory/, runs the tests, and pushes the result to a new claude/ branch for a pull
+# request. It never changes main. Run by hand: Actions > Chain memory import > Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Issue number with the attached contract-index.json.gz'
+        required: true
+        type: number
+
+permissions:
+  contents: write # only to push the new claude/ branch
+  issues: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Find the owner's attached scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" > "$RUNNER_TEMP/comments.json"
+          node tools/chain-memory/src/find-attachment.js "$RUNNER_TEMP/issue.json" "$RUNNER_TEMP/comments.json" "$OWNER" > "$RUNNER_TEMP/link.txt"
+          cat "$RUNNER_TEMP/link.txt"
+      - name: Download it (at most 200 MB)
+        run: curl --fail --location --proto '=https' --max-filesize 200000000 --output "$RUNNER_TEMP/scan.json.gz" "$(cat "$RUNNER_TEMP/link.txt")"
+      - name: Check it and rebuild chain memory
+        run: node tools/chain-memory/src/build.js "$RUNNER_TEMP/scan.json.gz"
+      - run: npm test
+      - name: Push to a new branch for a pull request
+        env:
+          ISSUE: ${{ inputs.issue }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="claude/chain-memory-import-$GITHUB_RUN_ID"
+          git checkout -b "$branch"
+          git add site/chain-memory
+          git commit -m "Chain memory: import the whole-chain scan from issue #$ISSUE"
+          git push origin "$branch"
+          echo "Pushed $branch"

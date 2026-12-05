@@ -4,6 +4,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { READ_METHODS, codeSha256, parseArgs, readOnlyRpc, scan, uploadsIn } from '../src/chain-scan.js';
 import { MAINNET_CHAIN_ID } from '../src/token-list.js';
 import { HASH, OTHER, TOKEN, fakeNode } from '../e2e/fake-mainnet-node.js';
@@ -24,7 +25,10 @@ test('readOnlyRpc() refuses every method that is not a read', async () => {
 
 test('uploadsIn() finds upload_contract operations only', () => {
   const found = uploadsIn({ block_items: [{ block_height: '7', block: { transactions: [{ id: '0x1', operations: [{ upload_contract: { contract_id: TOKEN } }, { call_contract: { contract_id: OTHER } }, { upload_contract: { contract_id: '<bad>' } }] }] } }] });
-  assert.deepEqual(found, [{ contract: TOKEN, height: 7, tx: '0x1' }]);
+  assert.deepEqual(found, [{ contract: TOKEN, height: 7, tx: '0x1', abi: false, overrides: [] }]);
+  const [one] = uploadsIn({ block_items: [{ block_height: '9', block: { transactions: [{ id: '0x2', operations: [{ upload_contract: { contract_id: TOKEN, bytecode: 'AQID', abi: 'x', authorizes_call_contract: true, authorizes_upload_contract: false } }] }] } }] });
+  assert.equal(one.codeSha256, createHash('sha256').update(Buffer.from([1, 2, 3])).digest('hex'));
+  assert.deepEqual([one.abi, one.overrides], [true, ['call_contract']]);
   assert.deepEqual(uploadsIn({}), []);
 });
 
@@ -103,4 +107,32 @@ test('a half-written line left by a hard stop is dropped on the next run', async
   appendFileSync(join(out, 'uploads.jsonl'), '{"contract":"1Hpq');
   const { index } = await scan({ out, batch: 5, parallel: 1, call: fakeNode(), log: quiet });
   assert.deepEqual(index.contracts.map((c) => c.address), [TOKEN]);
+});
+
+test('the index keeps every upload: code fingerprint, ABI and permission overrides (upgrade history)', async (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'kt-scan-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const { index } = await scan({ out, batch: 10, parallel: 2, call: fakeNode(), log: () => {} });
+  const token = index.contracts.find((c) => c.address === TOKEN);
+  const sha = (bytes) => createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+  assert.deepEqual(token.history, [
+    { height: 3, tx: '0xtx3', codeSha256: sha([0]), abi: false, overrides: [] },
+    { height: 20, tx: '0xtx20', codeSha256: sha([1, 2, 3]), abi: true, overrides: ['upload_contract'] },
+  ]);
+  assert.equal(token.uploads, 2);
+});
+
+test('uploads saved by the first version (no fingerprint) are filled in by reading only their blocks', async (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'kt-scan-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  await scan({ out, batch: 10, parallel: 2, call: fakeNode(), log: () => {} });
+  // Rewrite uploads.jsonl the way the first version saved it.
+  const old = readFileSync(join(out, 'uploads.jsonl'), 'utf8').split('\n').filter(Boolean)
+    .map((l) => { const { contract, height, tx } = JSON.parse(l); return JSON.stringify({ contract, height, tx }); });
+  writeFileSync(join(out, 'uploads.jsonl'), old.join('\n') + '\n');
+  const calls = [];
+  const { index } = await scan({ out, call: fakeNode({ calls }), log: () => {} });
+  const blockReads = calls.filter((c) => c.method === 'block_store.get_blocks_by_height');
+  assert.deepEqual(blockReads.map((c) => [c.params.ancestor_start_height, c.params.num_blocks]), [['3', 1], ['11', 1], ['20', 1]]);
+  assert.equal(index.contracts.find((c) => c.address === TOKEN).history[1].overrides[0], 'upload_contract');
 });
