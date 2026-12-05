@@ -111,3 +111,75 @@ export function renderGroups(registry) {
     ].join('');
   }).filter(Boolean).join('\n');
 }
+
+// ---- Roadmap page (site/roadmap/) ----
+
+// Counts by status, and the next item to build: the first one being built, or else the
+// first planned one, in build order. next is null once everything is live.
+export function roadmapSummary(registry) {
+  const tools = registry.tools;
+  const count = (status) => tools.filter((t) => t.status === status).length;
+  const next = tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
+  return { total: tools.length, live: count('live'), building: count('building'), planned: count('planned'), next };
+}
+
+const KIND_LABELS = { tool: 'Tool', standard: 'Standard', research: 'Research' };
+
+function groupOf(tool) {
+  return CATEGORIES.find((c) => c.id === tool.category);
+}
+
+// One step of the timeline. step is the position in build order, from 1.
+export function renderRoadmapStep(tool, step) {
+  const group = groupOf(tool);
+  const title = escapeHtml(tool.name);
+  const heading = tool.status === 'live' && tool.page
+    ? `<a href="../${escapeHtml(tool.page)}/">${title}</a>`
+    : title;
+  return [
+    `<li class="step status-${escapeHtml(tool.status)}" data-id="${escapeHtml(tool.id)}">`,
+    `<span class="dot" aria-hidden="true">${step}</span>`,
+    '<div class="step-body">',
+    `<p class="meta"><span class="pill pill-${escapeHtml(tool.status)}">${escapeHtml(STATUS_LABELS[tool.status] ?? tool.status)}</span>`,
+    ` <span class="tag">${escapeHtml(group?.short ?? tool.category)}</span>`,
+    ` <span class="tag">${escapeHtml(KIND_LABELS[tool.kind] ?? tool.kind)}</span></p>`,
+    `<h3><span class="sr-only">Step ${step}: </span>${heading}</h3>`,
+    `<p>${escapeHtml(tool.summary)}</p>`,
+    '</div>',
+    '</li>',
+  ].join('');
+}
+
+// The whole roadmap: progress, next up, group filter buttons, and the timeline in build order.
+// All text is escaped.
+export function renderRoadmap(registry) {
+  const s = roadmapSummary(registry);
+  const nextLine = s.next
+    ? `<p class="next"><strong>Next up:</strong> ${escapeHtml(s.next.name)}</p>`
+    : '<p class="next"><strong>Everything on the list is live.</strong></p>';
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+  const filters = [
+    '<div class="filters" role="group" aria-label="Show one group">',
+    '<button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>',
+    ...used.map((c) => {
+      const n = registry.tools.filter((t) => t.category === c.id).length;
+      return `<button type="button" class="chip" data-filter="${escapeHtml(c.id)}" aria-pressed="false" title="${escapeHtml(c.name)}">${escapeHtml(c.short)} <span class="n">${n}</span></button>`;
+    }),
+    '</div>',
+  ].join('');
+  return [
+    '<section class="progress-box">',
+    `<p class="big">${s.live} of ${s.total} live</p>`,
+    `<progress max="${s.total}" value="${s.live}" aria-label="${s.live} of ${s.total} items are live">${s.live} of ${s.total}</progress>`,
+    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span> <span class="pill pill-building">Being built ${s.building}</span> <span class="pill pill-planned">Planned ${s.planned}</span></p>`,
+    nextLine,
+    '</section>',
+    filters,
+    `<ol class="timeline">${registry.tools.map((t, i) => renderRoadmapStep(t, i + 1)).join('\n')}</ol>`,
+  ].join('\n');
+}
+
+// Which steps stay visible when one group is picked ('all' shows every step).
+export function visibleIds(registry, filter) {
+  return registry.tools.filter((t) => filter === 'all' || t.category === filter).map((t) => t.id);
+}
