@@ -100,6 +100,36 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'kt-pwsh'
           & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
           if (-not (Test-Path (Join-Path $dir 'node_modules/koilib/package.json'))) { throw 'not installed' }
+      # The one-paste contract scan (tools/token-list/scan.ps1), against a stand-in mainnet node.
+      - run: npm ci --no-audit --no-fund
+      - name: Contract scan, check mode, with no node running
+        shell: powershell
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'kt-scan-data'
+          & ([scriptblock]::Create((Get-Content -Raw tools/token-list/scan.ps1))) -CheckOnly -Port 8399 -InstallDir (Join-Path $env:RUNNER_TEMP 'kt-scan') -DataDir $data
+          if (Test-Path $data) { throw 'CheckOnly created the data folder' }
+      - name: Contract scan from start to finish, then a rerun carries on
+        shell: powershell
+        run: |
+          $server = Start-Process node -ArgumentList 'tools/token-list/e2e/fake-mainnet-node.js', '8399' -PassThru -NoNewWindow
+          Start-Sleep -Seconds 2
+          try {
+            $code = Join-Path $env:RUNNER_TEMP 'Koinos Tools Scan'
+            $data = Join-Path $env:RUNNER_TEMP 'Koinos Tools Scan Data'
+            & ([scriptblock]::Create((Get-Content -Raw tools/token-list/scan.ps1))) -CheckOnly -Port 8399 -InstallDir $code -DataDir $data 6>&1 | Out-String | Tee-Object -Variable check
+            if ($check -notmatch 'Koinos mainnet, at block 25') { throw 'check mode did not see the node' }
+            & ([scriptblock]::Create((Get-Content -Raw tools/token-list/scan.ps1))) -SkipPrereqs -NoOpen -Port 8399 -SourceDir . -InstallDir $code -DataDir $data -To 12
+            $index = Get-Content -Raw (Join-Path $data 'contract-index.json') | ConvertFrom-Json
+            if ($index.contracts.Count -ne 2 -or $index.scannedTo -ne 12) { throw "unexpected index: $($index | ConvertTo-Json -Depth 5)" }
+            if (-not (Test-Path (Join-Path $data 'contract-index.json.gz'))) { throw 'no packed result' }
+            # Running the same line again replaces the code but keeps the scan's saved progress.
+            & ([scriptblock]::Create((Get-Content -Raw tools/token-list/scan.ps1))) -SkipPrereqs -NoOpen -Port 8399 -SourceDir . -InstallDir $code -DataDir $data
+            if (-not (Test-Path (Join-Path $code '.koinos-tools-scan'))) { throw 'code folder not marked' }
+            $index = Get-Content -Raw (Join-Path $data 'contract-index.json') | ConvertFrom-Json
+            if ($index.scannedTo -ne 12) { throw 'saved progress was not kept' }
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }
 
   koilib-fixes:
     # The koilib fixes (timeouts, Mana estimates) on a real local chain in Docker. Linux only.
