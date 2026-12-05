@@ -20,7 +20,7 @@ Every launched token runs the same code, so tools recognise it by its SHA-256
 | Not taxed | Wallet to wallet, pool to pool, and anything from or to a tax-free address. |
 | Where the tax goes | The tax wallet (`tax_to`), or burned (supply falls) when it is empty. |
 | Code lock | Uploaded with `authorizes_upload_contract`; `authorize` refuses new code once `code_locked` is set, otherwise needs the token address's own signature. `initialize` refuses an upload without that switch. |
-| Owner powers | Lower taxes, list up to 50 pools and 50 tax-free addresses, change `tax_to`, lock the code, hand over or give up ownership. Nothing else: no pause, no blacklist, no moving anyone's tokens. |
+| Owner powers | Lower taxes, list up to 50 pools (addresses with contract code only) and 50 tax-free addresses, change `tax_to`, lock the code, hand over or give up ownership. Nothing else: no pause, no blacklist, no moving anyone's tokens. |
 
 Why the sell tax is "on top": the pools on Koinos move exactly the amount they priced and do not
 re-check their balance afterwards. Taking the sell tax out of what the pool receives would leave the

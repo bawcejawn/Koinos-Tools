@@ -174,7 +174,7 @@
         <code>sell_tax_bps</code> at most 1000 and only ever lowered; a buy is a transfer from a listed pool (the buyer
         receives less), a sell is a transfer to a listed pool (the seller pays the tax on top, so the pool receives
         exactly what it priced; an allowance is spent for the amount only, the tax is taken on top); pool to pool is not
-        taxed; only contracts can be marked as pools; the owner is tax-free at launch and stops being so when handing over
+        taxed; only addresses with contract code (pools, smart wallets) can be marked as pools; the owner is tax-free at launch and stops being so when handing over
         ownership; ownership can only be given up once the code is locked. The token is uploaded with
         <code>authorizes_upload_contract</code> on, and its <code>authorize</code> refuses any new code once
         <code>code_locked</code> is set. <code>get_token_settings</code>, <code>get_pools</code> and

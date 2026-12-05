@@ -299,7 +299,7 @@ function updateAction() {
 }
 
 $('action').addEventListener('change', updateAction);
-for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token']) $(id).addEventListener('input', unreviewAction);
+for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token', 'network', 'custom-url']) $(id).addEventListener('input', unreviewAction);
 
 $('do-action').addEventListener('click', async () => {
   if (!state.token || state.busy) return;
@@ -355,6 +355,7 @@ $('do-action').addEventListener('click', async () => {
     unreviewAction();
   } catch (e) {
     say('action-status', describeError(e, step), 'bad');
+    unreviewAction();
   } finally {
     setBusy(false);
   }

@@ -417,7 +417,8 @@ export class LaunchToken {
     let count = isPools ? s.pool_count : s.exempt_count;
     if (args.enabled) {
       System.require(count < MAX_LIST, "the list is full (50 addresses): remove one first");
-      // A pool is a contract. This keeps the owner from taxing ordinary wallets by calling them pools.
+      // A pool is a contract. This keeps the owner from taxing ordinary wallets by calling them pools (a smart
+      // wallet also holds code, so the marked list stays public in get_pools for anyone to check).
       if (isPools) {
         const meta = System.getContractMetadata(args.address);
         System.require(meta != null && meta!.hash.length > 0, "only a contract (a pool) can be marked as a pool, not a wallet");

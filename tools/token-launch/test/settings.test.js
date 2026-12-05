@@ -88,7 +88,7 @@ test('readLaunchToken + describeLaunchToken: an honest locked token with taxes',
   assert.match(text, /only go down/);
   assert.match(text, /adding or taking out liquidity/);
   assert.match(text, /on top of X/);
-  assert.match(text, /contracts only, not wallets/);
+  assert.match(text, /only addresses that hold contract code/);
   assert.match(text, /Fixed supply: 1,000,000 LTEST/);
   assert.match(text, /locked forever/);
 });

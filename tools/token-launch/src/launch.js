@@ -292,7 +292,7 @@ export async function buildOwnerAction(token, action, params, settings) {
       const enabled = params.enabled !== false;
       args = { address, enabled };
       words = action === 'set_pool'
-        ? `${enabled ? 'Mark' : 'Unmark'} ${address} as a pool: sends to and from it (buys, sells, liquidity) ${enabled ? 'pay' : 'stop paying'} the tax. Only a contract can be a pool.`
+        ? `${enabled ? 'Mark' : 'Unmark'} ${address} as a pool: sends to and from it (buys, sells, liquidity) ${enabled ? 'pay' : 'stop paying'} the tax. Only an address with contract code can be a pool.`
         : `${enabled ? 'Add' : 'Remove'} ${address} ${enabled ? 'to' : 'from'} the tax-free list.`;
       break;
     }

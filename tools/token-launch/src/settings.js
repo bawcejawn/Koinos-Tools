@@ -224,7 +224,7 @@ export function describeLaunchToken(info) {
   }
   lines.push(`Fixed supply: ${formatAmount(s.initial_supply, s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
   if (s.owner) {
-    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (contracts only, not wallets), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
+    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
   } else if (s.code_locked && info.uploadNeedsContract) {
     lines.push('Nobody owns it any more and its code is locked: its taxes and lists can never change.');
   } else {
