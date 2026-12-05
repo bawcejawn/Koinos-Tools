@@ -75,6 +75,11 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     assert.equal(found.available, true);
     assert.equal(found.complete, true);
     assert.deepEqual(found.tokens, [TKN]);
+    // One entry per page: the paging by sequence number on the real service skips nothing.
+    const paged = await findApprovedTokens(provider, A, { pageSize: 1 });
+    assert.deepEqual(paged.tokens, [TKN]);
+    assert.equal(paged.scanned, found.scanned);
+    assert.ok(paged.scanned >= 3, `history entries: ${paged.scanned}`);
   });
 
   await t.test('listAllowances reads every allowance, across pages', async () => {
@@ -236,5 +241,16 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     assert.equal(await page.$$eval('#rows button:not([disabled])', (b) => b.length), 0);
 
     assert.deepEqual(problems, []);
+
+    // Without the "long" library, koilib in the browser gets big numbers wrong: the page must refuse.
+    const broken = await browser.newPage();
+    await broken.route('**/lib/long/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await broken.goto(`${base}/allowances/`);
+    await broken.selectOption('#network', 'custom');
+    await broken.fill('#custom-url', chain.rpcUrl);
+    await broken.fill('#owner', D);
+    await broken.click('#check');
+    await broken.waitForFunction(() => /large token amounts/.test(document.querySelector('#status').textContent), null, { timeout: 30_000 });
+    assert.equal(await broken.$$eval('#rows tr', (r) => r.length), 0);
   });
 });

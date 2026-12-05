@@ -119,3 +119,16 @@ Closes #<issue number>.
 
 Tell Claude in this project. A pull request has to come from a copy ("fork") of koilib in your
 GitHub account. Claude will give you the steps then, and will ask before doing anything with a fork.
+
+## A second finding for later: big numbers in the browser bundle
+
+Found while building the [allowance checker](../../tools/allowances/README.md). Not part of the
+issue above; worth a separate, short issue once the first one has an answer.
+
+koilib's browser file `dist/koinos.min.js` (v10.0.0) bundles protobufjs without the `long`
+library. Unless a page loads `long` first, every 64-bit number goes through floating point:
+reading 18446744073709551615 (an "unlimited" allowance) gives `18446744073709552000`, and
+encoding `"18446744073709551615"` writes **0**. Any amount above 2^53 is affected. Node is fine.
+Possible fixes: bundle `long` into the browser build, or document that pages must load it first.
+Our page loads `long` 5.3.2 before koilib and checks the round trip before doing anything
+(`assertExact64` in `tools/allowances/src/allowances.js`).

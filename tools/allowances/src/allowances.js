@@ -243,7 +243,10 @@ export async function findApprovedTokens(provider, owner, { pageSize = LIMITS.hi
     } catch (error) {
       // The node answered with an error on the first call: it has no account history service.
       if (scanned === 0 && error instanceof ChainAnswer) return { tokens: [], scanned, complete: false, available: false };
-      throw error.cause ?? error;
+      const cause = error.cause ?? error;
+      if (scanned === 0) throw cause;
+      // Part of the history was read: keep what was found, and say the rest failed.
+      return { tokens: [...tokens], scanned, complete: false, available: true, error: plain(cause) };
     }
     const values = Array.isArray(answer?.values) ? answer.values : [];
     if (values.length === 0) return { tokens: [...tokens], scanned, complete: true, available: true };
@@ -293,7 +296,7 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
   try {
     history = await findApprovedTokens(provider, owner, { pageSize: max.historyPage, maxEntries: max.historyEntries });
   } catch (error) {
-    history = { tokens: [], scanned: 0, complete: false, available: false, error: plain(error) };
+    history = { tokens: [], scanned: 0, complete: false, available: true, error: plain(error) };
   }
   const candidates = [];
   for (const address of [...knownTokens, ...extraTokens, ...history.tokens]) {
@@ -308,7 +311,9 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
       const allowances = await listAllowances(provider, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages });
       const info = await readTokenInfo(provider, address);
       if (!allowances.supported) {
-        result.unsupported.push(info);
+        // A well-known token (KOIN, VHP) always has get_allowances: if it says no, the node failed.
+        if (knownTokens.includes(address)) result.failed.push({ address, message: `the node could not list allowances (${allowances.reason})` });
+        else result.unsupported.push(info);
         continue;
       }
       result.checked.push(info);
@@ -335,14 +340,15 @@ function plain(error) {
  * network: 'mainnet' (must be mainnet's chain id) or 'test' (must NOT be mainnet's).
  */
 export async function assertNetwork(provider, network) {
+  if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
+  if (typeof chainId !== 'string' || chainId === '') throw new Error('The node did not give its chain id. Nothing was sent.');
   if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) {
     throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
   }
   if (network === 'test' && chainId === MAINNET_CHAIN_ID) {
     throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   }
-  if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   return chainId;
 }
 
@@ -393,22 +399,29 @@ export async function revokeAllowances({ provider, signer, owner, items, network
   const checked = checkRevokeItems(owner, items);
   if (signer.getAddress() !== owner) throw new Error('The connected wallet is not the wallet these allowances belong to. Nothing was sent.');
   await assertExact64();
-  await assertNetwork(provider, network);
+  // The chain id is read once and written into the transaction, so a node cannot answer one id
+  // to the check and another to koilib's prepare().
+  const chainId = await assertNetwork(provider, network);
   const operations = await buildRevokeOperations(owner, checked);
+  const expect = { chainId, network, operations };
 
-  const transaction = new Transaction({ signer, provider });
+  const transaction = new Transaction({ signer, provider, options: { chainId, payer: owner } });
   for (const operation of operations) await transaction.pushOperation(operation);
-  await verifyTransaction(transaction.transaction, owner, checked);
+  await verifyTransaction(transaction.transaction, owner, checked, expect);
 
   // Dry run first (koilib fixes): sets the Mana limit just above what the cancel really uses.
+  // It is sent to the node with broadcast: false, so an honest node runs it and does not keep it.
   onStep('estimate');
   const estimate = await estimateMana(transaction);
+  await verifyTransaction(transaction.transaction, owner, checked, expect);
+  // What the wallet must sign, field by field.
+  const header = { ...transaction.transaction.header };
   onStep('sign');
   const signed = await transaction.sign();
   if (signed && signed !== transaction.transaction) transaction.transaction = signed;
   if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
   // The wallet hands back what it signed: it must be exactly what was built, before it is sent.
-  await verifyTransaction(transaction.transaction, owner, checked);
+  await verifyTransaction(transaction.transaction, owner, checked, { ...expect, header });
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The transaction was refused by the chain: ${(receipt.logs ?? []).join('; ')}`);
@@ -434,12 +447,26 @@ export async function revokeAllowances({ provider, signer, owner, items, network
 // on the listed token, in order. Anything else is refused before it is sent.
 const approveEntry = utils.tokenAbi.methods.approve.entry_point;
 
-export async function verifyTransaction(tx, owner, items) {
+/**
+ * Throws unless tx is exactly the cancels for `items`: paid by the owner, no payee, every
+ * operation approve(owner, spender, 0) on the listed token, in order.
+ * expect (optional): { chainId, network, operations (built operations, compared exactly),
+ * header (rc_limit, nonce and chain_id must be unchanged) }.
+ */
+export async function verifyTransaction(tx, owner, items, expect = {}) {
   const refuse = (why) => {
     throw new Error(`The transaction is not the cancel that was built (${why}). Nothing was sent.`);
   };
-  if (tx?.header?.payer && tx.header.payer !== owner) refuse('another account pays for it');
-  if (tx?.header?.payee && tx.header.payee !== owner) refuse('another account is its payee');
+  const h = tx?.header ?? {};
+  if (h.payer !== owner) refuse('another account pays for it');
+  if (h.payee && h.payee !== owner) refuse('another account is its payee');
+  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
+  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
+  if (expect.header) {
+    for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
+      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
+    }
+  }
   const operations = tx?.operations;
   if (!Array.isArray(operations) || operations.length !== items.length) refuse('wrong number of operations');
   for (const [i, op] of operations.entries()) {
@@ -455,7 +482,21 @@ export async function verifyTransaction(tx, owner, items) {
     if (args.owner !== owner || args.spender !== items[i].spender || String(args.value ?? '0') !== '0') {
       refuse('an operation does not set the allowance to 0');
     }
+    if (expect.operations && JSON.stringify(op) !== JSON.stringify(expect.operations[i])) refuse('an operation was changed');
   }
+}
+
+// Plain words for an error during a check or a cancel. step is the last onStep() value.
+// A wallet "no" is only recognised while the wallet is asked (estimate, sign). Errors that mean
+// "this may have been sent" or "the wallet signed something else" are never reworded.
+export function describeError(error, step) {
+  const message = String(error?.message ?? error);
+  if (error?.name === 'SubmitUnknownError') return message;
+  if (/not the cancel that was built/.test(message)) return `Stopped for your safety: ${message}`;
+  if ((step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
+    return 'You said no in Kondor. Nothing was sent.';
+  }
+  return explainError(error)?.message ?? message;
 }
 
 export { explainError };

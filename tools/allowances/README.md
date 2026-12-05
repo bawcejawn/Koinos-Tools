@@ -65,7 +65,8 @@ const done = await revokeAllowances({
 | `readTokenInfo(provider, token)` | `{ address, name, symbol, decimals }`; odd values come back as `null`. |
 | `revokeAllowances({ provider, signer, owner, items, network, onStep })` | Cancels up to 10 allowances in one transaction (details below). |
 | `buildRevokeOperations(owner, items)` | Just the `approve(owner, spender, 0)` operations, unsigned. |
-| `verifyTransaction(tx, owner, items)` | Throws unless `tx` is exactly those cancels, paid by the owner. |
+| `verifyTransaction(tx, owner, items, expect)` | Throws unless `tx` is exactly those cancels, paid by the owner; with `expect`, also the same chain id, operations and header (Mana limit, nonce) as built. |
+| `describeError(error, step)` | Plain words for an error. A wallet "no" is recognised only while the wallet is asked; "may have been sent" and safety stops are never reworded. |
 | `assertNetwork(provider, 'mainnet' \| 'test')` | Throws unless the node's chain id matches. |
 | `assertExact64()` | Throws if 64-bit amounts do not survive koilib exactly (see below). |
 | `formatAmount(value, decimals)` | `150000000n, 8` → `"1.5"`; 2^64 − 1 → `"Unlimited"`. |
@@ -76,11 +77,14 @@ const done = await revokeAllowances({
 ### What `revokeAllowances` does
 
 1. Checks the signer is the owner, the numbers are exact, and the node is on the network picked.
+   That chain id is written into the transaction, so the node cannot switch networks afterwards.
 2. Builds `approve(owner, spender, 0)` for each item and checks them.
 3. Sizes the Mana limit with a dry run (`estimateMana` from the [koilib fixes](../koilib-fixes/)),
    so the next transaction is not blocked for 3 minutes. **The wallet is asked twice:** once for
-   the dry run (sent with `broadcast: false`, never kept or shared by the node), once for real.
-4. Checks the signed transaction against what was built, sends it through your provider, waits
+   the dry run, once for real. The dry run is sent to the node with `broadcast: false`: an honest
+   node runs it and does not keep or share it. Use a node you trust (it can only ever be the same
+   cancels, but a dishonest node could hold your Mana for 3 minutes by broadcasting it).
+4. Checks the signed transaction against what was built (operations, chain id, Mana limit, nonce), sends it through your provider, waits
    for the block, and reads each allowance back (`confirmed`).
 
 ## Found along the way: koilib's browser bundle and big numbers

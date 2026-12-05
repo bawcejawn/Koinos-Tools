@@ -4,7 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, explainError, formatAmount, isAddress,
+  MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, describeError, formatAmount, isAddress,
   parseAddressList, parseNodeUrl, revokeAllowances, MAINNET_CHAIN_ID,
 } from '../lib/tools/allowances/src/allowances.js';
 import { utils } from 'koilib';
@@ -30,10 +30,8 @@ function say(text, kind = '') {
   el.status.append(span);
 }
 
-function plain(error) {
-  const message = String(error?.message ?? error);
-  if (/reject|denied|cancel|closed/i.test(message)) return 'You said no in Kondor. Nothing was sent.';
-  return explainError(error)?.message ?? message;
+function plain(error, step) {
+  return describeError(error, step);
 }
 
 function setBusy(busy) {
@@ -51,7 +49,7 @@ async function pickNode() {
     const provider = new TimeoutProvider([url]);
     const chainId = await provider.getChainId();
     const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
-    return { provider, network, knownTokens: network === 'mainnet' ? NETWORKS.mainnet.knownTokens : [], label: url };
+    return { provider, network, knownTokens: network === 'mainnet' ? [...NETWORKS.mainnet.knownTokens] : [], label: url, custom: true };
   }
   const preset = NETWORKS[choice];
   if (!preset) throw new Error('pick a network');
@@ -71,8 +69,10 @@ el.connect.addEventListener('click', async () => {
   }
   setBusy(true);
   say('Waiting for Kondor… pick an account in the Kondor window.');
+  // kondor-js is always on the page; only the extension answers. Say so if nothing happens.
+  const hint = setTimeout(() => say('Waiting for Kondor… If no Kondor window opened, Kondor is not installed or is locked: install it (link above), unlock it, reload this page.'), 8000);
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Unlock Kondor and try again.');
+    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find(isAddress) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
@@ -80,8 +80,9 @@ el.connect.addEventListener('click', async () => {
     say(`Connected: ${address}`, 'ok');
     if (state.view) render(state.view);
   } catch (error) {
-    say(plain(error), 'bad');
+    say(plain(error, 'connect'), 'bad');
   } finally {
+    clearTimeout(hint);
     setBusy(false);
   }
 });
@@ -113,7 +114,9 @@ async function check() {
     });
     state.view = { ...node, owner, ...result, ignored: extra.invalid };
     render(state.view);
-    say(result.rows.length ? `Found ${result.rows.length} allowance(s).` : 'No allowances found.', result.rows.length ? '' : 'ok');
+    const problems = result.failed.length + (result.history.error ? 1 : 0);
+    if (problems) say(`Found ${result.rows.length} allowance(s), but ${problems} check(s) failed, so the list may be incomplete. See the notes below the list.`, 'bad');
+    else say(result.rows.length ? `Found ${result.rows.length} allowance(s).` : 'No allowances found.', result.rows.length ? '' : 'ok');
   } catch (error) {
     say(plain(error), 'bad');
   } finally {
@@ -182,7 +185,8 @@ function render(view) {
     note(`Cannot list allowances (older token, or no token at that address): ${view.unsupported.map((t) => t.symbol ?? t.address).join(', ')}.`);
   }
   for (const f of view.failed) note(`Could not check ${f.address}: ${f.message}`);
-  if (!view.history.available) note('This node has no account history, so only KOIN, VHP and the tokens you typed were checked.');
+  if (view.history.error) note(`Could not read the wallet history: ${view.history.error} Only KOIN, VHP, the tokens you typed and tokens found so far were checked.`);
+  else if (!view.history.available) note('This node has no account history, so only KOIN, VHP and the tokens you typed were checked.');
   else if (!view.history.complete) note(`Only the newest ${view.history.scanned} history entries were read. Type older tokens under "Also check these tokens".`);
   if (view.incomplete.length) note(`Some tokens have more allowances than this page reads (1,000): ${view.incomplete.join(', ')}.`);
   if (view.skipped) note(`${view.skipped} more token(s) were not checked (limit 100).`);
@@ -232,18 +236,20 @@ async function revoke(indexes) {
   const rows = indexes.map((i) => view.rows[i]).filter((r) => r && !r.done);
   if (rows.length === 0 || rows.length > MAX_REVOKES_PER_TX) return;
   setBusy(true);
+  let step = 'start';
   try {
     const items = rows.map((r) => ({ token: r.token.address, spender: r.spender }));
     const signer = kondorSigner(view.owner, [...new Set(items.map((i) => i.token))]);
     const steps = {
-      estimate: 'Kondor opens for a free test run (never sent). Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node only tries it, it is not put in a block. Accept it to measure the Mana…',
       sign: 'Kondor opens again: this is the real cancel. Check it says approve with value 0…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the allowance back from the chain…',
     };
     const result = await revokeAllowances({
-      provider: view.provider, signer, owner: view.owner, items, network: view.network, onStep: (s) => say(steps[s] ?? s),
+      provider: view.provider, signer, owner: view.owner, items, network: view.network,
+      onStep: (s) => { step = s; say((view.custom ? 'Using your own node. ' : '') + (steps[s] ?? s)); },
     });
     const left = result.confirmed.filter((c) => c.value !== 0n);
     for (const r of rows) {
@@ -253,7 +259,7 @@ async function revoke(indexes) {
     if (left.length) say(`Sent (transaction ${result.transactionId}), but ${left.length} allowance(s) still show. Check again in a minute.`, 'bad');
     else say(`Cancelled ${rows.length} allowance(s) in block ${result.blockNumber}. Transaction ${result.transactionId}.`, 'ok');
   } catch (error) {
-    say(plain(error), 'bad');
+    say(plain(error, step), 'bad');
   } finally {
     setBusy(false);
   }

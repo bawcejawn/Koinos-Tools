@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { Contract, Serializer, Signer, utils } from 'koilib';
-import { NodeError } from '../../koilib-fixes/src/index.js';
+import { NodeError, SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import {
-  MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet,
+  MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
   findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
 } from '../src/allowances.js';
 
@@ -213,7 +213,31 @@ test('checkWallet: a dead node shows as failed tokens, and history trouble does 
   assert.equal(result.rows.length, 0);
   assert.equal(result.failed.length, 1);
   assert.equal(result.failed[0].address, token);
-  assert.equal(result.history.available, false);
+  assert.match(result.history.error, /x|node/); // shown as "could not read the history", not "no history"
+});
+
+test('checkWallet: KOIN or VHP saying "no get_allowances" is a failure, not "cannot list"', async () => {
+  const owner = newAddress();
+  const koin = newAddress();
+  const result = await checkWallet(fakeNode({ tokens: { [koin]: { noAllowances: true } } }), owner, { knownTokens: [koin] });
+  assert.equal(result.unsupported.length, 0);
+  assert.equal(result.failed.length, 1);
+});
+
+test('findApprovedTokens: a failure part way keeps the tokens found so far', async () => {
+  const owner = newAddress();
+  const t1 = newAddress();
+  const node = fakeNode({ history: { [owner]: [[], [], [await approveEvent(t1, owner, newAddress())]] } });
+  const call = node.call;
+  let n = 0;
+  node.call = async (method, params) => {
+    if (method === 'account_history.get_account_history' && ++n === 2) throw new NodeError('timeout', { kind: 'timeout' });
+    return call(method, params);
+  };
+  const found = await findApprovedTokens(node, owner, { pageSize: 1 });
+  assert.deepEqual(found.tokens, [t1]);
+  assert.equal(found.complete, false);
+  assert.ok(found.error);
 });
 
 test('assertNetwork: mainnet must be mainnet, a test chain must not be', async () => {
@@ -303,4 +327,83 @@ test('revokeAllowances refuses a wallet that signs something else', async () => 
   };
   await assert.rejects(revokeAllowances({ provider: node, signer: evil, owner, items, network: 'test' }), /not the cancel that was built/);
   assert.deepEqual(node.sent, [false]); // only the dry run reached the node, never a broadcast
+});
+
+test('describeError: a wallet "no" only while the wallet is asked; safety stops and "maybe sent" are never reworded', () => {
+  assert.equal(describeError(new Error('Transaction rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
+  assert.equal(describeError(new Error('request denied'), 'estimate'), 'You said no in Kondor. Nothing was sent.');
+  assert.notEqual(describeError(new Error('request denied'), 'wait'), 'You said no in Kondor. Nothing was sent.');
+  const maybe = new SubmitUnknownError('The node closed the connection; the transaction may have gone through. Check 0x12', { id: '0x12' });
+  assert.match(describeError(maybe, 'send'), /may have gone through/);
+  assert.match(describeError(new Error('The transaction is not the cancel that was built (x). Nothing was sent.'), 'sign'), /^Stopped for your safety/);
+  assert.match(describeError(new Error('connection closed'), 'sign'), /connection closed/);
+});
+
+// A fake node that accepts transactions, for the happy path and the chain id checks.
+function sendingNode(options) {
+  const node = fakeNode(options);
+  node.sent = [];
+  Object.assign(node, {
+    async getAccountRc() { return '100000000000'; },
+    async getNextNonce() { return 'KAE='; },
+    async sendTransaction(tx, broadcast) {
+      node.sent.push({ broadcast, rcLimit: tx.header.rc_limit, chainId: tx.header.chain_id, signatures: tx.signatures.length });
+      return { receipt: { rc_used: '1400000', reverted: false }, transaction: { ...tx, wait: async () => ({ blockNumber: 7 }) } };
+    },
+  });
+  return node;
+}
+
+test('revokeAllowances: dry run with broadcast false, then the real one with a small Mana limit', async () => {
+  const owner = new Signer({ privateKey: randomBytes(32) });
+  const token = newAddress();
+  const spender = newAddress();
+  const node = sendingNode({ tokens: { [token]: { allowances: {} } } });
+  owner.provider = node;
+  const steps = [];
+  const result = await revokeAllowances({ provider: node, signer: owner, owner: owner.getAddress(), items: [{ token, spender }], network: 'test', onStep: (s) => steps.push(s) });
+  assert.deepEqual(node.sent.map((x) => x.broadcast), [false, true]);
+  assert.equal(node.sent[0].rcLimit, '100000000000'); // the dry run may use all Mana; it is not kept
+  assert.ok(BigInt(node.sent[1].rcLimit) < 2_000_000n, `real limit ${node.sent[1].rcLimit}`);
+  assert.ok(node.sent.every((x) => x.chainId === TEST_CHAIN_ID && x.signatures === 1));
+  assert.deepEqual(steps, ['estimate', 'sign', 'send', 'wait', 'confirm']);
+  assert.deepEqual(result.confirmed.map((c) => c.value), [0n]);
+  assert.equal(result.blockNumber, 7);
+});
+
+test('revokeAllowances: a node that changes its chain id after the check gets nothing signed for real', async () => {
+  const owner = new Signer({ privateKey: randomBytes(32) });
+  const token = newAddress();
+  const node = sendingNode({ tokens: { [token]: {} } });
+  let asked = 0;
+  node.getChainId = async () => (++asked === 1 ? TEST_CHAIN_ID : MAINNET_CHAIN_ID);
+  let signs = 0;
+  const signer = { getAddress: () => owner.getAddress(), signTransaction: async (tx) => { signs += 1; return owner.signTransaction(tx); } };
+  const result = await revokeAllowances({ provider: node, signer, owner: owner.getAddress(), items: [{ token, spender: newAddress() }], network: 'test' }).catch((e) => e);
+  // The chain id from the check is written into the transaction: koilib never asks again.
+  assert.equal(asked, 1);
+  assert.ok(!(result instanceof Error), String(result?.message));
+  assert.ok(node.sent.every((x) => x.chainId === TEST_CHAIN_ID));
+  assert.equal(signs, 2);
+});
+
+test('verifyTransaction: missing payer, other chain, and wallet-changed header fields are refused', async () => {
+  const owner = newAddress();
+  const items = [{ token: newAddress(), spender: newAddress() }];
+  const operations = await buildRevokeOperations(owner, items);
+  const header = { payer: owner, chain_id: TEST_CHAIN_ID, rc_limit: '1500000', nonce: 'KAE=', operation_merkle_root: 'abc' };
+  await verifyTransaction({ header, operations }, owner, items, { chainId: TEST_CHAIN_ID, network: 'test', operations, header });
+  const bad = {
+    'no payer': [{ ...header, payer: undefined }, {}],
+    'other chain': [{ ...header, chain_id: 'other' }, { chainId: TEST_CHAIN_ID }],
+    mainnet: [{ ...header, chain_id: MAINNET_CHAIN_ID }, { network: 'test' }],
+    'rc limit raised': [{ ...header, rc_limit: '100000000000' }, { header }],
+    'nonce changed': [{ ...header, nonce: 'KAI=' }, { header }],
+  };
+  for (const [what, [h, expect]] of Object.entries(bad)) {
+    await assert.rejects(verifyTransaction({ header: h, operations }, owner, items, expect), /Nothing was sent/, what);
+  }
+  const extraField = [{ call_contract: { ...operations[0].call_contract, args: `${operations[0].call_contract.args}` } }];
+  extraField[0].call_contract.extra = 1;
+  await assert.rejects(verifyTransaction({ header, operations: extraField }, owner, items, { operations }), /was changed/);
 });

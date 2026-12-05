@@ -89,8 +89,8 @@
         <strong>Unlimited</strong> means the spender can take all of that token.</li>
       <li>To cancel one, click <strong>Cancel</strong> on its line. To cancel several, tick them and click
         <strong>Cancel the ones ticked</strong>.</li>
-      <li>Kondor opens <strong>twice</strong>. The first time is a free test run that is never sent: it measures
-        how much Mana the cancel needs. The second time is the real one. Check that it says <code>approve</code> with
+      <li>Kondor opens <strong>twice</strong>. The first time is a free test run: the node only tries it, to
+        measure how much Mana the cancel needs, and does not put it in a block. The second time is the real one. Check that it says <code>approve</code> with
         value <code>0</code>, then accept both.</li>
       <li>Wait a few seconds. The page reads the allowance again from the chain and shows <strong>Cancelled</strong>.</li>
     </ol>
@@ -101,6 +101,7 @@
       <li>It reads your wallet's recent history (the newest 2,000 entries) from the node and checks every token you
         ever approved there.</li>
       <li>It checks any token address you type under <strong>Also check these tokens</strong>.</li>
+      <li>With <strong>Another node…</strong>, only use a node you trust: it sees the test run before the real one.</li>
       <li>For each token it asks the token contract itself for the full list (<code>get_allowances</code> from the
         <a href="https://github.com/koinos/koinos-contract-standards/blob/master/KCSs/kcs-4.md">KCS-4 token standard</a>).
         Older tokens without that function are listed as “cannot list allowances”.</li>
