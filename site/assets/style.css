@@ -131,5 +131,15 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .featured-card h3 { font-size: 1.25rem; }
 .featured-card p.open { margin-top: auto; padding-top: .9rem; }
 
+/* Token list page */
+.demos { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.addr { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; word-break: break-all; }
+.answer { background: var(--card); border: 1px solid var(--border); border-left-width: 6px; border-radius: 8px; padding: .75rem 1rem; }
+.answer.good { border-left-color: #1f8a4c; }
+.answer.danger { border-left-color: #c0392b; }
+.answer.unsure { border-left-color: #b26a00; }
+.answer p { margin: .25rem 0; }
+.links a { margin-right: .6rem; white-space: nowrap; }
+td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 /* Price feed demo chart (site/twap-price/) */
 #demo-chart { display: block; width: 100%; height: auto; margin: .5rem 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }

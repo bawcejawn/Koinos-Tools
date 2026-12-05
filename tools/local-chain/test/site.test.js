@@ -88,7 +88,7 @@ test('guide: every command box has its own Copy button, and the page starts with
   assert.ok(boxes.length >= 4);
   for (const id of boxes) assert.match(page, new RegExp(`data-copy="${id}">Copy</button><pre id="${id}">`), id);
   assert.doesNotMatch(page, /<pre>(?![\s\S]*?data-copy)/, 'no command box without a Copy button');
-  assert.ok(page.indexOf('What is it?') < page.indexOf('Start it'));
+  assert.ok(page.indexOf('What it is') < page.indexOf('How to use it'));
   const fix = page.match(/<pre id="fix-machine-config">([^<]+)<\/pre>/)[1];
   assert.deepEqual(fix.split('\n'), [
     'cd /d C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\Config',

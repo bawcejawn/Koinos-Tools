@@ -13,7 +13,7 @@ test('the page loads only the shared copy script, and has no forms or key fields
   assert.doesNotMatch(page, /<form|<input|<textarea|<iframe|type="password"/i);
   assert.match(page, /Nothing here ever sees a private key/);
   assert.match(page, /href="\.\.\/local-chain\/"/);
-  for (const heading of ['What is it?', 'Why it matters', 'How to use it']) assert.ok(page.includes(heading), heading);
+  for (const heading of ['What it is', 'Why it matters', 'How to use it']) assert.ok(page.includes(heading), heading);
 });
 
 test('the shared copy script copies text only', () => {
