@@ -89,3 +89,45 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
     await context.close();
   }
 });
+
+test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(base);
+    await page.waitForSelector('#hub-search');
+    const ids = await page.$$eval('.tool-card', (cards) => cards.map((c) => c.dataset.id));
+    assert.equal(ids.length, tools.length);
+    assert.equal(new Set(ids).size, tools.length);
+    await page.fill('#hub-search', 'mana');
+    const shown = await page.$$eval('.tool-card:not([hidden])', (cards) => cards.map((c) => c.dataset.id));
+    assert.ok(shown.includes('mana-calculator'));
+    assert.ok(shown.length < tools.length);
+    assert.ok(await page.locator('.tool-card[data-id="allowances"]').isHidden());
+    assert.match(await page.textContent('#hub-count'), new RegExp(`Showing ${shown.length} of ${tools.length}`));
+    await page.fill('#hub-search', 'qqqq-nothing');
+    assert.match(await page.textContent('#hub-count'), /No tools match/);
+    assert.equal(await page.locator('.group:visible').count(), 0);
+    assert.equal(await page.locator('.jump a:visible').count(), 0);
+    await page.fill('#hub-search', '');
+    assert.equal(await page.locator('.tool-card:visible').count(), tools.length);
+    // a search can come in the link
+    await page.goto(`${base}?q=price`);
+    await page.waitForSelector('#hub-search');
+    assert.equal(await page.inputValue('#hub-search'), 'price');
+    assert.ok((await page.locator('.tool-card:visible').count()) < tools.length);
+    // a jump link scrolls to its group, below the sticky search bar
+    await page.goto(base);
+    await page.waitForSelector('.jump a');
+    const last = page.locator('.jump a').last();
+    const group = (await last.getAttribute('href')).slice(1);
+    await last.click();
+    await page.waitForTimeout(300);
+    const top = await page.$eval(`#${group}`, (el) => el.getBoundingClientRect().top);
+    const bar = await page.$eval('.hub-bar', (el) => el.getBoundingClientRect().bottom);
+    assert.ok(top >= bar - 2 || (await page.evaluate(() => window.innerHeight + window.scrollY >= document.body.scrollHeight - 2)), `group top ${top} hidden under the bar ending at ${bar}`);
+  } finally {
+    await context.close();
+  }
+});
