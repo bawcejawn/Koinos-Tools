@@ -56,6 +56,7 @@ export namespace multisig {
       if (message.max_calls != 0) { writer.uint32(64); writer.uint32(message.max_calls); }
       if (message.setup_transaction.length != 0) { writer.uint32(74); writer.bytes(message.setup_transaction); }
       if (message.setup_height != 0) { writer.uint32(80); writer.uint64(message.setup_height); }
+      if (message.owners_version != 0) { writer.uint32(88); writer.uint64(message.owners_version); }
     }
 
     static decode(reader: Reader, length: i32): wallet_info {
@@ -74,6 +75,7 @@ export namespace multisig {
           case 8: message.max_calls = reader.uint32(); break;
           case 9: message.setup_transaction = reader.bytes(); break;
           case 10: message.setup_height = reader.uint64(); break;
+          case 11: message.owners_version = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -90,6 +92,7 @@ export namespace multisig {
     max_calls: u32 = 0;
     setup_transaction: Uint8Array = new Uint8Array(0);
     setup_height: u64 = 0;
+    owners_version: u64 = 0;
   }
 
   export class call {
@@ -161,6 +164,7 @@ export namespace multisig {
       if (message.expires_ms != 0) { writer.uint32(64); writer.uint64(message.expires_ms); }
       if (message.done_ms != 0) { writer.uint32(72); writer.uint64(message.done_ms); }
       if (message.done_by.length != 0) { writer.uint32(82); writer.bytes(message.done_by); }
+      if (message.owners_version != 0) { writer.uint32(88); writer.uint64(message.owners_version); }
     }
 
     static decode(reader: Reader, length: i32): proposal {
@@ -179,6 +183,7 @@ export namespace multisig {
           case 8: message.expires_ms = reader.uint64(); break;
           case 9: message.done_ms = reader.uint64(); break;
           case 10: message.done_by = reader.bytes(); break;
+          case 11: message.owners_version = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -195,6 +200,7 @@ export namespace multisig {
     expires_ms: u64 = 0;
     done_ms: u64 = 0;
     done_by: Uint8Array = new Uint8Array(0);
+    owners_version: u64 = 0;
   }
 
   export class owner_args {

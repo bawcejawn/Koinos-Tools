@@ -17,7 +17,7 @@ import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { MULTISIG_ABI } from '../src/abi.js';
 import {
-  ENTRY, TEMPLATE, TEMPLATE_SHA256, buildAction, describeCall, listProposals, proposalState, readMultisig, readProposal, readToken, sendAction, setupMultisig,
+  ENTRY, TEMPLATE, TEMPLATE_SHA256, buildAction, checkAllowances, describeCall, listProposals, proposalState, readMultisig, readProposal, readToken, sendAction, setupMultisig,
 } from '../src/multisig.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
@@ -89,6 +89,17 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   const op = async (signer, name, args) => (await msFns(signer)[name](args, { onlyOperation: true })).operation;
   const transferCall = async (token, from, to, value) => (await tokenFns(token).transfer({ from, to, value: String(value) }, { onlyOperation: true })).operation.call_contract;
 
+  let reenter;
+  const reenterAddress = async () => {
+    if (!reenter) {
+      const reKey = await chain.newAccount({ koin: '500', token: '0' });
+      reKey.provider = provider;
+      reenter = reKey.getAddress();
+      await raw(reKey, [{ upload_contract: { contract_id: reenter, bytecode: utils.encodeBase64url(readFileSync(REENTER)), abi: '' } }]);
+    }
+    return reenter;
+  };
+
   let setupDone;
   await t.test('set up: one transaction uploads the code, seals the address and names the 3 owners', async () => {
     const steps = [];
@@ -139,10 +150,10 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(p.id, 1n);
     assert.equal(p.title, 'Pay Dave');
     assert.deepEqual(p.approvals, [ALICE]);
-    assert.equal(proposalState(p, [ALICE, BOB, CAROL], Number(await headMs())).state, 'waiting');
+    assert.equal(proposalState(p, await current(), Number(await headMs())).state, 'waiting');
     const said = await describeCall(p.calls[0], { wallet: MS, tokens: { [TKN]: tknInfo } });
     assert.equal(said.kind, 'transfer');
-    assert.equal(said.text, `Send 100 TKN to ${DAVE}.`);
+    assert.equal(said.text, `Send 100 TKN (token ${TKN}) to ${DAVE}.`);
     assert.equal(await balance(DAVE), 0n, 'one approval sends nothing');
     // Not twice, and not by someone who is not an owner.
     await assert.rejects(buildAction('approve', {}, { wallet: MS, me: ALICE, info: await current(), proposal: p }), /already approved/);
@@ -150,15 +161,17 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await assert.rejects(raw(eve, [await op(eve, 'approve', { id: '1', owner: EVE })]), /only one of the wallet's 3 owners/);
     await assert.rejects(raw(eve, [await op(eve, 'approve', { id: '1', owner: BOB })]), /authoriz/i);
     await assert.rejects(buildAction('approve', {}, { wallet: MS, me: EVE, info: await current(), proposal: p }), /not one of this multisig's 3 owners/);
-    const built = await buildAction('approve', {}, { wallet: MS, me: BOB, info: await current(), proposal: p, nowMs: Number(await headMs()) });
-    assert.match(built.lines[0], /second approval: its calls run NOW/);
+    const built = await buildAction('approve', {}, { wallet: MS, me: BOB, info: await current(), proposal: p, tokens: { [TKN]: tknInfo }, nowMs: Number(await headMs()) });
+    assert.match(built.lines[0], /second approval: what it does runs NOW/);
+    assert.ok(built.lines.includes(`What it does: Send 100 TKN (token ${TKN}) to ${DAVE}.`));
+    assert.match(built.lines.at(-1), /proposer's own words \(not checked\): "Pay Dave"/);
     await sendAction({ provider, nodeUrl, signer: bob, wallet: MS, built, network: 'test' });
     assert.equal(await balance(DAVE), 100n * E8);
     assert.equal(await balance(MS), 900n * E8);
     p = await readProposal(provider, MS, 1n);
     assert.equal(p.status, 1);
     assert.equal(p.doneBy, BOB);
-    assert.equal(proposalState(p, [ALICE, BOB, CAROL], Number(await headMs())).state, 'done');
+    assert.equal(proposalState(p, await current(), Number(await headMs())).state, 'done');
     await assert.rejects(raw(carol, [await op(carol, 'approve', { id: '1', owner: CAROL })]), /no longer waiting/);
   });
 
@@ -222,10 +235,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   });
 
   await t.test('a called contract can not call back in while a proposal runs', async () => {
-    const reKey = await chain.newAccount({ koin: '500', token: '0' });
-    reKey.provider = provider;
-    const RE = reKey.getAddress();
-    await raw(reKey, [{ upload_contract: { contract_id: RE, bytecode: utils.encodeBase64url(readFileSync(REENTER)), abi: '' } }]);
+    const RE = await reenterAddress();
     // A waiting proposal with Alice's approval, then a proposal whose call asks RE to approve it on the way.
     await act(alice, 'propose_send', { token: TKN, to: EVE, amount: '1', title: 'Target', days: '1' }, { token: tknInfo });
     const target = await newest();
@@ -248,8 +258,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal((await readProposal(provider, MS, target.id)).status, 0);
   });
 
-  await t.test('swap an owner through a proposal; the old owner\'s approvals stop counting', async () => {
-    // Carol approves a waiting proposal before she is removed.
+  await t.test('swap an owner through a proposal; proposals from before the swap can not run', async () => {
+    // Carol proposes (and so approves) before she is removed.
     await act(carol, 'propose_send', { token: TKN, to: EVE, amount: '2', title: 'Carol wants this', days: '1' }, { token: tknInfo });
     const carols = await newest();
     await act(alice, 'propose_swap_owner', { oldOwner: CAROL, newOwner: DAVE, title: 'Carol lost her key', days: '1' });
@@ -259,12 +269,14 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await act(bob, 'approve', {}, { proposal: swap });
     assert.deepEqual((await current()).owners, [ALICE, BOB, DAVE]);
     await assert.rejects(raw(carol, [await op(carol, 'approve', { id: String(carols.id), owner: CAROL })]), /only one of the wallet's 3 owners/);
-    // Alice approves Carol's proposal: Carol's approval no longer counts, so it still waits.
-    await act(alice, 'approve', {}, { proposal: await readProposal(provider, MS, carols.id) });
-    assert.equal((await readProposal(provider, MS, carols.id)).status, 0);
+    // Carol's proposal was made under the old owners: it can never run now, so her approval can not come back.
+    await assert.rejects(raw(alice, [await op(alice, 'approve', { id: String(carols.id), owner: ALICE })]), /owners changed since this was proposed/);
+    await assert.rejects(buildAction('approve', {}, { wallet: MS, me: ALICE, info: await current(), proposal: await readProposal(provider, MS, carols.id) }), /owners changed/);
+    assert.equal(proposalState(await readProposal(provider, MS, carols.id), await current(), Number(await headMs())).state, 'stale');
     assert.equal(await balance(EVE), 0n);
-    // Dave, the new owner, can act.
-    await act(dave, 'approve', {}, { proposal: await readProposal(provider, MS, carols.id) });
+    // Dave, the new owner, can act: propose it again, Alice approves.
+    await act(dave, 'propose_send', { token: TKN, to: EVE, amount: '2', title: 'Again', days: '1' }, { token: tknInfo });
+    await act(alice, 'approve', {}, { proposal: await newest() });
     assert.equal(await balance(EVE), 2n * E8);
     await assert.rejects(buildAction('propose_swap_owner', { oldOwner: CAROL, newOwner: EVE }, { wallet: MS, me: ALICE, info: await current() }), /not an owner/);
   });
@@ -275,7 +287,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.ok(p.expiresMs - p.createdMs >= 60_000n);
     await sleep(Number(p.expiresMs) - Date.now() + 3_000);
     await chain.advanceBlocks(1);
-    assert.equal(proposalState(p, (await current()).owners, Number(await headMs())).state, 'expired');
+    assert.equal(proposalState(p, await current(), Number(await headMs())).state, 'expired');
     await assert.rejects(raw(bob, [await op(bob, 'approve', { id: String(p.id), owner: BOB })]), /ran out of time/);
     await assert.rejects(buildAction('approve', {}, { wallet: MS, me: BOB, info: await current(), proposal: p, nowMs: Number(await headMs()) }), /ran out of time/);
   });
@@ -317,6 +329,55 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       { upload_contract: { contract_id: FAKE2, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
       init,
     ]), /already holds data from other code/);
+  });
+
+  await t.test('a called contract can not use the wallet\'s authority on another contract', async () => {
+    const RE = await reenterAddress();
+    const steal = utils.decodeBase64url((await tokenFns(TKN).transfer({ from: MS, to: EVE, value: '1' }, { onlyOperation: true })).operation.call_contract.args);
+    const entry = Buffer.alloc(4);
+    entry.writeUInt32BE(0x27f576ca);
+    const args = utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(TKN)), entry, Buffer.from(steal)]));
+    await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Innocent call', calls: [{ contract_id: RE, entry_point: 1, args }], life_ms: '600000' })]);
+    const p = await newest();
+    const before = await balance(EVE);
+    await assert.rejects(raw(bob, [await op(bob, 'approve', { id: String(p.id), owner: BOB })]), /authoriz/i);
+    assert.equal(await balance(EVE), before);
+  });
+
+  await t.test('an account that gave a token allowance before set up is refused; a wallet with one is flagged and can cancel it', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const W = key.getAddress();
+    // The spender is a contract (tokens check a contract caller's allowance): anyone can then use it to take.
+    const RE = await reenterAddress();
+    await raw(key, [(await tokenFns(TKN).approve({ owner: W, spender: RE, value: String(2n ** 64n - 1n) }, { onlyOperation: true })).operation]);
+    const take = async (value) => {
+      const a = utils.decodeBase64url((await tokenFns(TKN).transfer({ from: W, to: EVE, value: String(value) }, { onlyOperation: true })).operation.call_contract.args);
+      const entry = Buffer.alloc(4);
+      entry.writeUInt32BE(0x27f576ca);
+      return raw(eve, [{ call_contract: { contract_id: RE, entry_point: 1, args: utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(TKN)), entry, Buffer.from(a)])) } }]);
+    };
+    await assert.rejects(setupMultisig({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', owners: [ALICE, BOB, CAROL], network: 'test' }), /given 1 token allowance/);
+    // Set up anyway, bypassing the page code: the allowance survives, and the page code finds it.
+    await raw(key, [
+      { upload_contract: { contract_id: W, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
+      (await new Contract({ id: W, abi: MULTISIG_ABI, provider }).functions.initialize({ name: 'Trap', owners: [ALICE, BOB, CAROL] }, { onlyOperation: true })).operation,
+    ]);
+    const found = await checkAllowances(provider, W, { network: 'test' });
+    assert.equal(found.rows.length, 1);
+    assert.equal(found.rows[0].spender, RE);
+    await raw(alice, [{ call_contract: await transferCall(TKN, ALICE, W, 10n * E8) }]);
+    // This is the danger: the spender takes tokens with no owner.
+    await take(1n * E8);
+    assert.equal(await balance(W), 9n * E8);
+    // Two owners cancel it through a proposal.
+    const winfo = (await readMultisig({ provider, nodeUrl }, W)).info;
+    const built = await buildAction('propose_revoke_allowances', {}, { wallet: W, me: ALICE, info: winfo, allowances: found.rows });
+    await sendAction({ provider, nodeUrl, signer: alice, wallet: W, built, network: 'test' });
+    const [p] = await listProposals(provider, W);
+    await sendAction({ provider, nodeUrl, signer: bob, wallet: W, built: await buildAction('approve', {}, { wallet: W, me: BOB, info: winfo, proposal: p }), network: 'test' });
+    assert.deepEqual((await checkAllowances(provider, W, { network: 'test', extraTokens: [TKN] })).rows, []);
+    await assert.rejects(take(1n * E8), /authoriz|allowance/i);
   });
 
   await t.test('the page in a real browser: set up, propose, approve and send, signed by a stand-in Kondor', async () => {
@@ -363,7 +424,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));
     await page.waitForSelector('#proposals-list li', { timeout: 30_000 });
     assert.match(await page.textContent('#proposals-list'), /Pay Dave/);
-    assert.match(await page.textContent('#proposals-list'), new RegExp(`Send 100 TKN to ${DAVE}`));
+    assert.match(await page.textContent('#proposals-list'), new RegExp(`Send 100 TKN \\(token ${TKN}\\) to ${DAVE}`));
     assert.match(await page.textContent('#proposals-list'), /unknown call/i);
 
     // Set up a new multisig from the page: Alice, Bob and Carol.

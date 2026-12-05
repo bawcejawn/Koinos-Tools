@@ -20,15 +20,17 @@ export const MESSAGES = {
     [1, 'template', 'string'], [2, 'name', 'string'], [3, 'owners', 'list:address'], [4, 'threshold', 'uint32'],
     [5, 'proposal_count', 'uint64'], [6, 'min_life_ms', 'uint64'], [7, 'max_life_ms', 'uint64'],
     [8, 'max_calls', 'uint32'], [9, 'setup_transaction', 'bytes'], [10, 'setup_height', 'uint64'],
+    [11, 'owners_version', 'uint64'],
   ],
   // One contract call the wallet makes when a proposal passes (for example a token's transfer).
   call: [[1, 'contract_id', 'address'], [2, 'entry_point', 'uint32'], [3, 'args', 'bytes']],
   propose_args: [[1, 'proposer', 'address'], [2, 'title', 'string'], [3, 'calls', 'list:call'], [4, 'life_ms', 'uint64']],
   // status: 0 = waiting for approvals, 1 = done (the calls ran), 2 = cancelled.
+  // owners_version: the wallet's owners_version when it was proposed; after an owner swap it can not run.
   proposal: [
     [1, 'id', 'uint64'], [2, 'proposer', 'address'], [3, 'title', 'string'], [4, 'calls', 'list:call'],
     [5, 'approvals', 'list:address'], [6, 'status', 'uint32'], [7, 'created_ms', 'uint64'], [8, 'expires_ms', 'uint64'],
-    [9, 'done_ms', 'uint64'], [10, 'done_by', 'address'],
+    [9, 'done_ms', 'uint64'], [10, 'done_by', 'address'], [11, 'owners_version', 'uint64'],
   ],
   owner_args: [[1, 'id', 'uint64'], [2, 'owner', 'address']],
   id_args: [[1, 'id', 'uint64']],

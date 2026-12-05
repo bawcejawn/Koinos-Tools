@@ -15,6 +15,7 @@
 
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
+import { MAINNET_TOKENS, checkWallet } from '../../allowances/src/allowances.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
@@ -24,15 +25,17 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  'a1763c52945901151ce03e9a1020493c87314e7c356bd72f068310f4590f8602': TEMPLATE,
+  'b6dbfbb7d334d5602e775c04e1f3db80eb11ede04f60511f392f171037aa8f89': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 8192, list: 20 });
 export const STATUS = Object.freeze({ 0: 'waiting', 1: 'done', 2: 'cancelled' });
 // KOIN's address on mainnet (a page shortcut; any token address can be typed).
-export const KOIN_MAINNET = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const TRANSFER_ENTRY = 0x27f576ca;
+export const TOKEN_APPROVE_ENTRY = 0x74e21680; // KCS-4 approve (the same name, so the same number, as the multisig's own approve)
+export const UNLIMITED = 2n ** 64n - 1n;
 const TEXT = /^[\x20-\x7e]*$/;
 
 export { formatAmount, parseAmount, MAINNET_CHAIN_ID, NETWORKS, describeError, sha256Hex };
@@ -49,7 +52,7 @@ export function normalizeProposal(p = {}) {
     id: big(p.id), proposer: p.proposer ?? '', title: p.title ?? '',
     calls: (p.calls ?? []).map((c) => ({ contract_id: c.contract_id ?? '', entry_point: Number(c.entry_point ?? 0), args: c.args ?? '' })),
     approvals: [...(p.approvals ?? [])], status: Number(p.status ?? 0), createdMs: big(p.created_ms), expiresMs: big(p.expires_ms),
-    doneMs: big(p.done_ms), doneBy: p.done_by ?? '',
+    doneMs: big(p.done_ms), doneBy: p.done_by ?? '', ownersVersion: big(p.owners_version),
   };
 }
 
@@ -57,18 +60,23 @@ export function normalizeInfo(r = {}) {
   return {
     template: r.template ?? '', name: r.name ?? '', owners: [...(r.owners ?? [])], threshold: Number(r.threshold ?? 0),
     proposalCount: big(r.proposal_count), setupTransaction: r.setup_transaction ?? '', setupHeight: big(r.setup_height),
+    ownersVersion: big(r.owners_version),
   };
 }
 
 /** Approvals that still count (from wallets that are owners now). */
 export const countApprovals = (proposal, owners) => proposal.approvals.filter((a) => owners.includes(a)).length;
 
-/** Where a proposal stands, in plain words: { state, text }. state: waiting | expired | done | cancelled */
-export function proposalState(proposal, owners, nowMs) {
+/**
+ * Where a proposal stands, in plain words: { state, text }. state: waiting | expired | stale | done | cancelled.
+ * info: the wallet's { owners, ownersVersion }.
+ */
+export function proposalState(proposal, info, nowMs) {
   if (proposal.status === 1) return { state: 'done', text: `Done: it ran on ${new Date(Number(proposal.doneMs)).toLocaleString()}.` };
   if (proposal.status === 2) return { state: 'cancelled', text: 'Cancelled by the owner who proposed it.' };
+  if (proposal.ownersVersion !== BigInt(info.ownersVersion ?? 0n)) return { state: 'stale', text: 'The owners changed since it was proposed, so it can not run. Propose it again if needed.' };
   if (BigInt(nowMs) > proposal.expiresMs) return { state: 'expired', text: 'Ran out of time without a second approval. It can not run: propose it again if needed.' };
-  const n = countApprovals(proposal, owners);
+  const n = countApprovals(proposal, info.owners);
   return { state: 'waiting', text: `Waiting: ${n} of ${LIMITS.threshold} approvals, until ${new Date(Number(proposal.expiresMs)).toLocaleString()}.` };
 }
 
@@ -103,7 +111,7 @@ export async function readProposal(provider, address, id) {
   return normalizeProposal(result);
 }
 
-/** Proposals, newest first (at most max). */
+/** Proposals, newest first (at most max; see proposalCount in the wallet's info for how many there are). */
 export async function listProposals(provider, address, { max = 100 } = {}) {
   const fns = walletContract(address, provider).functions;
   const out = [];
@@ -117,6 +125,20 @@ export async function listProposals(provider, address, { max = 100 } = {}) {
     start = last.id - 1n;
   }
   return out;
+}
+
+/**
+ * Token allowances the wallet's address has given (to anyone). They are dangerous: an allowance given by
+ * the address's key BEFORE the multisig was set up lets that spender take tokens without any owner's
+ * approval. Checks KOIN and VHP on mainnet, every token the address's history shows an approve for, and
+ * `extraTokens`. Returns { rows: [{ token: { address, symbol, decimals }, spender, value, unlimited }],
+ * complete } (complete is false when part of it could not be checked).
+ */
+export async function checkAllowances(provider, address, { network = 'test', extraTokens = [] } = {}) {
+  const knownTokens = network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [];
+  const r = await checkWallet(provider, address, { knownTokens, extraTokens });
+  const complete = r.failed.length === 0 && r.incomplete.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
+  return { rows: r.rows, complete, failed: r.failed };
 }
 
 /** { symbol, decimals } of a token, read with the built-in token ABI. */
@@ -140,8 +162,10 @@ export async function readBalance(provider, token, owner) {
 
 /**
  * One call of a proposal in plain words: { kind, text, warn }. Only built-in ABIs are used to decode (a
- * token transfer, or the wallet's own replace_owner); anything else is shown as an unknown call.
- * tokens: { [address]: { symbol, decimals } } already read (missing ones show base units).
+ * token transfer or allowance, or the wallet's own replace_owner); anything else is shown as an unknown call.
+ * tokens: { [address]: { symbol, decimals, verified } } already read (missing ones show base units). The
+ * token's address is always shown: any contract can call itself "KOIN". verified === false (not on the
+ * verified token list) adds a warning.
  */
 export async function describeCall(call, { wallet, tokens = {} } = {}) {
   const op = { call_contract: { contract_id: call.contract_id, entry_point: call.entry_point, args: call.args } };
@@ -156,10 +180,26 @@ export async function describeCall(call, { wallet, tokens = {} } = {}) {
     } catch {
       return { kind: 'unknown', text: `A call to ${call.contract_id} that looks like a token transfer but can not be read.`, warn: true };
     }
-    const meta = tokens[call.contract_id];
-    const amount = meta ? `${formatAmount(big(args.value), meta.decimals)} ${meta.symbol}` : `${args.value} base units of token ${call.contract_id}`;
-    if (args.from !== wallet) return { kind: 'unknown', text: `Move ${amount} from ${args.from} (NOT this wallet) to ${args.to}.`, warn: true };
-    return { kind: 'transfer', text: `Send ${amount} to ${args.to}.`, token: call.contract_id, to: args.to, value: big(args.value), known: Boolean(meta) };
+    const amount = tokenAmount(big(args.value), call.contract_id, tokens);
+    if (args.from !== wallet) return { kind: 'unknown', text: `Move ${amount.text} from ${args.from} (NOT this wallet) to ${args.to}.`, warn: true };
+    return { kind: 'transfer', text: `Send ${amount.text} to ${args.to}.`, token: call.contract_id, to: args.to, value: big(args.value), warn: amount.warn };
+  }
+  if (call.entry_point === TOKEN_APPROVE_ENTRY) {
+    let args;
+    try {
+      ({ args } = await tokenContract(call.contract_id).decodeOperation(op));
+    } catch {
+      return { kind: 'unknown', text: `A call to ${call.contract_id} that looks like a token allowance but can not be read.`, warn: true };
+    }
+    const value = big(args.value);
+    const amount = tokenAmount(value, call.contract_id, tokens);
+    if (args.owner !== wallet) return { kind: 'unknown', text: `Set an allowance for ${args.owner} (NOT this wallet) on token ${call.contract_id}.`, warn: true };
+    if (value === 0n) return { kind: 'revoke', text: `Cancel the allowance of ${args.spender} on token ${call.contract_id} (set it to 0).`, spender: args.spender };
+    return {
+      kind: 'allowance',
+      text: `Allow ${args.spender} to take ${value === UNLIMITED ? 'ALL of this wallet\'s' : `up to ${amount.text} of this wallet's`} tokens (${call.contract_id}) at any time, with no further approval.`,
+      warn: true,
+    };
   }
   const bytes = call.args ? utils.decodeBase64url(call.args).length : 0;
   return {
@@ -167,6 +207,13 @@ export async function describeCall(call, { wallet, tokens = {} } = {}) {
     text: `An unknown call to contract ${call.contract_id} (entry point 0x${call.entry_point.toString(16).padStart(8, '0')}, ${bytes} bytes of arguments). Only approve it if you know exactly what it does.`,
     warn: true,
   };
+}
+
+function tokenAmount(value, token, tokens) {
+  const meta = tokens[token];
+  if (!meta) return { text: `${value} base units of token ${token}`, warn: true };
+  const flag = meta.verified === false ? 'UNVERIFIED token ' : 'token ';
+  return { text: `${formatAmount(value, meta.decimals)} ${meta.symbol} (${flag}${token})`, warn: meta.verified === false };
 }
 
 // ---------- building actions ----------
@@ -189,9 +236,10 @@ export function parseLife(text) {
 
 /**
  * Builds one action -> { operations, lines, oneWay? } (lines = plain sentences). Pure: nothing is signed or
- * sent. kind: propose_send | propose_swap_owner | propose_custom | approve | revoke | cancel.
+ * sent. kind: propose_send | propose_swap_owner | propose_custom | propose_revoke_allowances | approve | revoke | cancel.
  * ctx: { wallet (the multisig), me (the connected owner), info, proposal (for approve/revoke/cancel),
- * token: { symbol, decimals } (for propose_send), balance (the wallet's balance of that token, optional), nowMs }.
+ * token: { symbol, decimals } (for propose_send), balance (the wallet's balance of that token, optional),
+ * allowances (checkAllowances rows, for propose_revoke_allowances), tokens (for approve: as describeCall), nowMs }.
  */
 export async function buildAction(kind, params, ctx) {
   const { wallet, me, info } = ctx;
@@ -223,6 +271,7 @@ export async function buildAction(kind, params, ctx) {
     const p = ctx.proposal;
     if (!p) throw new Error('Open the proposal first.');
     if (p.status !== 0) throw new Error('This proposal is no longer waiting.');
+    if (p.ownersVersion !== BigInt(info.ownersVersion ?? 0n)) throw new Error('The owners changed since this was proposed, so it can not run. Propose it again.');
     return p;
   };
 
@@ -275,13 +324,34 @@ export async function buildAction(kind, params, ctx) {
       if (now > p.expiresMs) throw new Error('This proposal ran out of time. Propose it again.');
       if (p.approvals.includes(me)) throw new Error('You already approved this proposal.');
       const runs = countApprovals(p, info.owners) + 1 >= LIMITS.threshold;
+      // What the calls really do, read from the calls themselves: the title is only the proposer's words.
+      const calls = [];
+      for (const c of p.calls) calls.push(await describeCall(c, { wallet, tokens: ctx.tokens ?? {} }));
       return {
         operations: [await op('approve', { id: String(p.id), owner: me })],
-        lines: runs
-          ? [`Approve proposal ${p.id} ("${p.title}"). This is the second approval: its calls run NOW, in this transaction, and can not be undone.`]
-          : [`Approve proposal ${p.id} ("${p.title}"). It runs when one more owner approves.`],
+        lines: [
+          runs
+            ? `Approve proposal ${p.id}. This is the second approval: what it does runs NOW, in this transaction, and can not be undone.`
+            : `Approve proposal ${p.id}. It runs when one more owner approves.`,
+          ...calls.map((d, i) => `What it does${p.calls.length > 1 ? ` (${i + 1} of ${p.calls.length})` : ''}: ${d.warn ? 'WARNING: ' : ''}${d.text}`),
+          `The proposer's own words (not checked): "${p.title}"`,
+        ],
         oneWay: runs,
+        warn: calls.some((d) => d.warn),
       };
+    }
+    case 'propose_revoke_allowances': {
+      const rows = (ctx.allowances ?? []).slice(0, LIMITS.maxCalls);
+      if (!rows.length) throw new Error('This wallet has no allowances to cancel.');
+      const calls = [];
+      for (const r of rows) {
+        calls.push((await tokenContract(r.token.address).functions.approve({ owner: wallet, spender: r.spender, value: '0' }, { onlyOperation: true })).operation.call_contract);
+      }
+      const more = (ctx.allowances ?? []).length - rows.length;
+      return propose(calls, title(params.title, 'Cancel allowances'), [
+        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol || 'token'} (${r.token.address}).`),
+        ...(more > 0 ? [`${more} more allowance(s) need another proposal after this one.`] : []),
+      ]);
     }
     case 'revoke': {
       const p = waiting();
@@ -298,7 +368,7 @@ export async function buildAction(kind, params, ctx) {
   }
 }
 
-export const ACTIONS = Object.freeze(['propose_send', 'propose_swap_owner', 'propose_custom', 'approve', 'revoke', 'cancel']);
+export const ACTIONS = Object.freeze(['propose_send', 'propose_swap_owner', 'propose_custom', 'propose_revoke_allowances', 'approve', 'revoke', 'cancel']);
 
 // ---------- checking what the wallet signs ----------
 
@@ -359,9 +429,10 @@ export async function buildSetupOperations({ wallet, bytecode, name, owners }) {
 
 /**
  * Sets up a new multisig. signer is a NEW, empty wallet account (it signs and pays the Mana; after this its
- * key can do nothing for the multisig). Returns { wallet, transactionId, blockNumber, rcUsed, usage, read }.
+ * key can do nothing for the multisig). Refused when the account has given token allowances (checked: KOIN
+ * and VHP on mainnet, tokens its history shows approves for, and extraTokens). Returns { wallet, transactionId, blockNumber, rcUsed, usage, read }.
  */
-export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name, owners, network, waitMs = 90_000, onStep = () => {} }) {
+export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name, owners, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const wallet = signer.getAddress();
   onStep('check');
@@ -370,6 +441,10 @@ export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name,
   if (!TEMPLATE_CODE[sha]) throw new Error(`The multisig code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, wallet);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the multisig, and pick it. Nothing was sent.');
+  // An allowance this account gave before would let its spender take the multisig's tokens with no approval.
+  const allowances = await checkAllowances(provider, wallet, { network, extraTokens });
+  if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the multisig's tokens without any owner. Create a NEW account in Kondor for the multisig. Nothing was sent.`);
+  if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet, bytecode, name, owners })));
   const verify = (tx, extra) => verifySetupTransaction(tx, { wallet, operations }, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: wallet } });

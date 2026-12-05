@@ -25,7 +25,8 @@
     <h2>What it is</h2>
     <p>A wallet that belongs to 3 people (or 3 of your own wallets). To send anything from it, one owner proposes it
       and a second owner approves it. The moment the second owner approves, it is sent. It holds KOIN and any token,
-      like a normal wallet, and anyone can send to its address.</p>
+      like a normal wallet, and anyone can send to its address. Any 2 owners together can do anything with it,
+      including swapping out the third owner.</p>
 
     <h2>Why it matters</h2>
     <p>A project's treasury in one wallet is one lost or stolen key away from being gone. With this wallet, one key
@@ -78,6 +79,13 @@
     <h3>2. Proposals</h3>
     <p class="hint">Newest first. Approve only what you have read and agree with.</p>
     <ul id="proposals-list" class="findings"></ul>
+    <div id="older-row" class="form" hidden>
+      <label for="open-id">Older proposals are not shown. Open one by its number</label>
+      <div class="row">
+        <input id="open-id" type="text" inputmode="numeric" autocomplete="off" maxlength="20">
+        <button type="button" id="open-id-go" class="secondary">Open</button>
+      </div>
+    </div>
 
     <h3>3. Propose a send</h3>
     <div class="form">
@@ -108,8 +116,8 @@
         <input id="sw-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="sw-days">Days the other owners have to approve</label>
         <input id="sw-days" type="text" inputmode="decimal" value="7" autocomplete="off" maxlength="10">
-        <p class="hint">Like a send, this needs 2 of the 3 owners. Approvals the removed owner gave to waiting proposals
-          stop counting.</p>
+        <p class="hint">Like a send, this needs 2 of the 3 owners. After the swap, proposals that were still waiting can
+          not run any more: propose them again.</p>
         <div class="row">
           <button type="button" id="sw-review" class="secondary">Review</button>
         </div>
@@ -150,6 +158,8 @@
       <p>Set up once, with the 3 owners' wallet addresses:</p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>. Its address becomes the multisig's address.</li>
+        <li>Use a brand-new account that has never been used for anything else. The page refuses an account that has
+          given token allowances (they would let someone take the multisig's tokens without the owners).</li>
         <li>Send it some KOIN for Mana. Setting up uses about as much Mana as launching a token; the free test run in
           Kondor shows the exact amount. After the set up this account's key can do nothing, and KOIN left in it
           belongs to the multisig (2 owners can send it).</li>
@@ -184,7 +194,7 @@
         <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. The approval that reaches 2 runs the
         proposal's calls (up to 5 <code>call_contract</code>s) in the same transaction, paid with that owner's Mana. If a
         call fails the whole transaction reverts and the proposal keeps waiting. Proposals can be approved for 1 minute
-        to 30 days.</p>
+        to 30 days, and only while the owners are the same as when they were proposed.</p>
       <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and
         <code>authorizes_upload_contract</code> on. After <code>initialize</code>, <code>authorize</code> allows only
         the contract's own calls, so the address's key can never upload code or move funds, and the code can never
@@ -192,6 +202,10 @@
         method refuses to run, so a called contract can not call back in.</p>
       <p>Checking a copy (and setting one up) needs a node with <code>block_store</code> (public Koinos nodes have it):
         the page checks its set-up transaction, so a copy whose address held fake records is not trusted.</p>
+      <p>Token allowances are kept by each token, not by the multisig: one the address's key gave before set up would
+        let its spender take tokens with no owner. Set up refuses an account with allowances (KOIN, VHP, tokens on the
+        verified list, and any token its history shows an approve for), and opening a multisig checks again and offers
+        a proposal that cancels them. A token that keeps allowances without an approve event can not be checked.</p>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:multisig-contract</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/multisig">Code and tests</a></p>

@@ -7,7 +7,9 @@
 //    approving owner's Mana). If one call fails, nothing happens and the proposal stays open.
 //  - An owner can take back their approval while a proposal waits; the owner who proposed it can cancel it;
 //    a proposal that is not approved in time (1 minute to 30 days, chosen when proposing) can not run.
-//  - Owners are swapped only by the wallet itself, through an approved proposal (replace_owner).
+//  - Owners are swapped only by the wallet itself, through an approved proposal (replace_owner). After a
+//    swap, proposals that were waiting can not run any more (approvals given under the old owners never
+//    count again): propose them again.
 //  - The code is locked when it is set up: after initialize, authorize() refuses everything except the
 //    wallet's own calls, so the key of the wallet's address can never upload new code or move what it holds.
 //
@@ -133,6 +135,7 @@ export class Multisig {
   requireOpen(p: multisig.proposal): void {
     System.require(p.status == WAITING, "this proposal is no longer waiting (it ran or was cancelled)");
     System.require(this.now() <= p.expires_ms, "this proposal ran out of time: propose it again");
+    System.require(p.owners_version == this.info.get()!.owners_version, "the owners changed since this was proposed: propose it again");
   }
 
   // Approvals that still count: only from wallets that are owners now.
@@ -204,6 +207,7 @@ export class Multisig {
     p.status = WAITING;
     p.created_ms = this.now();
     p.expires_ms = p.created_ms + args.life_ms;
+    p.owners_version = i.owners_version;
     this.proposals.put(idKey(id), p);
     this.emit("proposed", id, args.proposer);
     this.leave();
@@ -287,6 +291,7 @@ export class Multisig {
     System.require(!Arrays.equal(args.new_owner, this.contractId), "the wallet can not own itself");
     System.require(indexOf(i.owners, args.new_owner) < 0, "the new owner is already an owner");
     i.owners[at] = args.new_owner;
+    i.owners_version = i.owners_version + 1;
     this.info.put(i);
     const e = new multisig.owner_event();
     e.old_owner = args.old_owner;

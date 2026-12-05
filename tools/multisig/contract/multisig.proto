@@ -25,6 +25,7 @@ message wallet_info {
   uint32 max_calls = 8;
   bytes setup_transaction = 9;
   uint64 setup_height = 10 [jstype = JS_STRING];
+  uint64 owners_version = 11 [jstype = JS_STRING];
 }
 
 message call {
@@ -51,6 +52,7 @@ message proposal {
   uint64 expires_ms = 8 [jstype = JS_STRING];
   uint64 done_ms = 9 [jstype = JS_STRING];
   bytes done_by = 10 [(koinos.btype) = ADDRESS];
+  uint64 owners_version = 11 [jstype = JS_STRING];
 }
 
 message owner_args {

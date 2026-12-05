@@ -5,12 +5,12 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  ADDRESS, KOIN_MAINNET, MULTISIG_ABI, NETWORKS, TEMPLATE_SHA256, TRANSFER_ENTRY, buildAction, describeCall, describeError, formatAmount,
-  listProposals, proposalState, readBalance, readMultisig, readToken, sendAction, setupMultisig, sha256Hex,
+  ADDRESS, KOIN_MAINNET, MULTISIG_ABI, NETWORKS, TEMPLATE_SHA256, TOKEN_APPROVE_ENTRY, TRANSFER_ENTRY, buildAction, checkAllowances, describeCall,
+  describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null };
+const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null, verified: null, allowances: [] };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -64,7 +64,37 @@ function conn() {
 async function tokenInfo(address) {
   const key = `${$('network').value}|${$('custom-url').value}|${address}`;
   if (!state.tokens.has(key)) state.tokens.set(key, readToken(conn().provider, address).catch((e) => { state.tokens.delete(key); throw e; }));
-  return state.tokens.get(key);
+  const t = await state.tokens.get(key);
+  // On mainnet, say whether the token is on the verified token list: any contract can call itself KOIN.
+  if ($('network').value !== 'mainnet') return t;
+  return { ...t, verified: Boolean((await verifiedTokens())[address]) };
+}
+
+async function verifiedTokens() {
+  if (!state.verified) {
+    state.verified = {};
+    try {
+      const res = await fetch('../token-list/mainnet.json');
+      if (res.ok) {
+        const list = await res.json();
+        for (const t of Array.isArray(list?.tokens) ? list.tokens : []) {
+          if (ADDRESS.test(String(t?.address)) && (!t.tier || t.tier === 'verified')) state.verified[t.address] = true;
+        }
+      }
+    } catch { /* without the list every token shows as unverified */ }
+  }
+  return state.verified;
+}
+
+// Token details for every token call in these proposals' calls.
+async function tokensOf(calls) {
+  const tokens = {};
+  for (const c of calls) {
+    if ((c.entry_point === TRANSFER_ENTRY || c.entry_point === TOKEN_APPROVE_ENTRY) && c.contract_id !== state.wallet && !tokens[c.contract_id]) {
+      try { tokens[c.contract_id] = await tokenInfo(c.contract_id); } catch { /* shown in base units */ }
+    }
+  }
+  return tokens;
 }
 
 // ---------- Kondor ----------
@@ -171,7 +201,8 @@ async function showWallet() {
   const info = state.info;
   const me = $('me').value;
   const owner = info.owners.includes(me);
-  say('ms-status', `Open: "${info.name}", a Koinos Tools 2-of-3 multisig wallet, checked: set up cleanly, code locked forever. `
+  say('ms-status', `Open: "${info.name}", a Koinos Tools 2-of-3 multisig wallet. Checked: its own records are clean and its code can never change. `
+    + 'Any 2 owners together can do anything with it, including swapping out the third owner. '
     + `${me ? (owner ? 'Your wallet is one of its owners.' : 'The wallet you picked is NOT one of its owners: you can only look.') : 'Connect Kondor and pick an owner\'s wallet to act.'}`, owner ? 'ok' : '');
   const list = $('ms-owners');
   list.replaceChildren(el('li', { class: 'finding' }, el('strong', { text: 'Owners (any 2 must agree)' }),
@@ -184,23 +215,46 @@ async function showWallet() {
   }
   const swap = $('sw-old');
   swap.replaceChildren(el('option', { value: '', text: 'Pick the owner to remove' }), ...info.owners.map((o) => el('option', { value: o, text: o })));
+  await showAllowances();
   await showProposals();
+}
+
+// Allowances the wallet's address gave (only possible before it was set up): their spenders can take
+// tokens with no owner's approval. Shown loudly, with a proposal that cancels them.
+async function showAllowances() {
+  state.allowances = [];
+  const list = $('ms-owners');
+  try {
+    const net = $('network').value === 'mainnet' ? 'mainnet' : 'test';
+    const extraTokens = $('send-token').value.trim() && ADDRESS.test($('send-token').value.trim()) ? [$('send-token').value.trim()] : [];
+    const found = await checkAllowances(conn().provider, state.wallet, { network: net, extraTokens });
+    state.allowances = found.rows;
+    if (found.rows.length) {
+      const li = el('li', { class: 'finding level-danger' }, el('strong', { text: `DANGER: this wallet's address gave ${found.rows.length} token allowance(s)` }),
+        el('p', { text: 'Each spender below can take these tokens from the multisig at any time, without any owner. This can only have been set up before the multisig existed. Do not keep funds here until they are cancelled.' }),
+        el('ul', {}, ...found.rows.map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL' : `up to ${formatAmount(r.value, r.token.decimals)}`} ${r.token.symbol || ''} (token ${r.token.address})` }))));
+      const b = el('button', { type: 'button', id: 'revoke-allowances', class: 'secondary', text: 'Propose cancelling them' });
+      b.addEventListener('click', () => review('propose_revoke_allowances', { days: '7' }));
+      li.append(el('div', { class: 'entry-actions' }, b));
+      list.append(li);
+    } else if (!found.complete) {
+      list.append(el('li', { class: 'finding level-warning', text: 'Token allowances of this wallet could not all be checked on this node. Check it on the allowance checker page before you send funds to it.' }));
+    }
+  } catch (e) {
+    list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this wallet could not be checked (${e.message}). Check it on the allowance checker page before you send funds to it.` }));
+  }
 }
 
 async function proposalItem(p) {
   const info = state.info;
   const me = $('me').value;
-  const st = proposalState(p, info.owners, Date.now());
+  const st = proposalState(p, info, Date.now());
   const level = st.state === 'waiting' ? 'warning' : st.state === 'done' ? 'ok' : 'info';
   const li = el('li', { class: `finding level-${level}` });
-  li.append(el('strong', { text: `Proposal #${p.id}: "${p.title}"` }));
+  li.append(el('strong', { text: `Proposal #${p.id}` }));
+  li.append(el('p', { text: `The proposer's note (their own words, not checked): "${p.title}"` }));
   li.append(el('p', { text: st.text }));
-  const tokens = {};
-  for (const c of p.calls) {
-    if (c.entry_point === TRANSFER_ENTRY && !tokens[c.contract_id]) {
-      try { tokens[c.contract_id] = await tokenInfo(c.contract_id); } catch { /* shown in base units */ }
-    }
-  }
+  const tokens = await tokensOf(p.calls);
   const calls = el('ul');
   for (const c of p.calls) {
     const d = await describeCall(c, { wallet: state.wallet, tokens });
@@ -214,7 +268,7 @@ async function proposalItem(p) {
   const actions = el('div', { class: 'entry-actions' });
   const button = (text, kind) => {
     const b = el('button', { type: 'button', class: 'secondary', text });
-    b.addEventListener('click', () => review(kind, {}, p));
+    b.addEventListener('click', async () => review(kind, {}, p, await tokensOf(p.calls)));
     actions.append(b);
   };
   if (info.owners.includes(me) && st.state === 'waiting') {
@@ -234,6 +288,7 @@ async function showProposals() {
     const proposals = await listProposals(conn().provider, state.wallet);
     if (!proposals.length) list.append(el('li', { class: 'finding', text: 'No proposals yet.' }));
     for (const p of proposals) list.append(await proposalItem(p));
+    $('older-row').hidden = BigInt(proposals.length) >= state.info.proposalCount;
   } catch (e) {
     list.append(el('li', { class: 'finding level-warning', text: `Could not read the proposals: ${e.message}` }));
   }
@@ -252,13 +307,13 @@ function clearReview() {
   $('confirm-send').disabled = true;
 }
 
-async function review(kind, params, proposal = null) {
+async function review(kind, params, proposal = null, tokens = {}) {
   clearReview();
   try {
     if (!state.wallet) throw new Error('Open the multisig first (step 1).');
     const me = $('me').value;
     if (!me) throw new Error('Connect Kondor and pick your wallet first (step 1).');
-    const ctx = { wallet: state.wallet, me, info: state.info, proposal, nowMs: Date.now() };
+    const ctx = { wallet: state.wallet, me, info: state.info, proposal, tokens, allowances: state.allowances, nowMs: Date.now() };
     if (kind === 'propose_send') {
       if (!ADDRESS.test(params.token)) throw new Error('Token: paste a Koinos token address.');
       ctx.token = await tokenInfo(params.token);
@@ -267,7 +322,7 @@ async function review(kind, params, proposal = null) {
     const built = await buildAction(kind, params, ctx);
     state.built = { ...built, me };
     const box = $('review');
-    box.className = `answer ${built.oneWay ? 'unsure' : 'good'}`;
+    box.className = `answer ${built.warn ? 'bad' : built.oneWay ? 'unsure' : 'good'}`;
     box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to:' })), el('ul', {}, ...built.lines.map((l) => el('li', { text: l }))));
     $('confirm-row').hidden = !built.oneWay;
     $('confirm-send').disabled = state.busy;
@@ -277,6 +332,18 @@ async function review(kind, params, proposal = null) {
     say('status', e.message, 'bad');
   }
 }
+
+$('open-id-go').addEventListener('click', async () => {
+  const list = $('proposals-list');
+  try {
+    if (!state.wallet) throw new Error('Open the multisig first.');
+    const id = String($('open-id').value).trim();
+    if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > state.info.proposalCount) throw new Error(`Type a proposal number from 1 to ${state.info.proposalCount}.`);
+    list.replaceChildren(await proposalItem(await readProposal(conn().provider, state.wallet, BigInt(id))));
+  } catch (e) {
+    say('status', e.message, 'bad');
+  }
+});
 
 $('send-koin').addEventListener('click', () => {
   if ($('network').value === 'mainnet') $('send-token').value = KOIN_MAINNET;
@@ -348,6 +415,7 @@ $('setup').addEventListener('click', async () => {
     const owners = ['setup-owner1', 'setup-owner2', 'setup-owner3'].map((id) => $(id).value.trim());
     const done = await setupMultisig({
       provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, owners, network: net.network,
+      extraTokens: [...new Set([...Object.keys(await verifiedTokens()), $('send-token').value.trim()].filter((t) => ADDRESS.test(t)))].slice(0, 90),
       onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); },
     });
     say('setup-status', `Done: your multisig wallet is at ${done.wallet}. Send funds to this address, and share it with the other owners.`, 'ok');
