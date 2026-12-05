@@ -58,6 +58,9 @@ async function getJson(path, optional = false) {
 }
 
 const when = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+// "2026-12-05" -> "Dec 5, 2026" (the date as written, not moved to another time zone).
+const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+const shortAddr = (a) => `${a.slice(0, 6)}…${a.slice(-5)}`;
 
 // Live chain reads are shared: each address is read once per page load.
 const stateCache = new Map();
@@ -69,14 +72,6 @@ function stateOf(address) {
 let tokenLinks = new Map(); // address -> [{ name, url }]
 let verified = new Map(); // codeSha256 -> source verification record summary
 let watched = new Map(); // address -> watch list entry
-
-function appLinks(app) {
-  const box = el('span', { class: 'links' });
-  if (app?.url) box.append(link(app.url, 'Open the app', { showHost: true }));
-  if (app?.demo) box.append(link(app.demo, 'Try the demo', { showHost: true }));
-  if (app?.site) box.append(link(app.site, 'Project website', { showHost: true }));
-  return box;
-}
 
 function verifiedNote(codeSha256) {
   const record = verified.get(codeSha256);
@@ -95,23 +90,26 @@ function noticeCard(n, status) {
     el('h3', { text: n.name }),
     el('p', { text: n.summary }));
   const facts = el('ul', { class: 'notes' });
-  facts.append(el('li', { text: `Announced ${n.announced}` }));
+  facts.append(el('li', { text: `Announced ${day(n.announced)}` }));
   if (n.notBefore) {
     const hours = noticeHours(n);
     facts.append(el('li', { text: `Not before ${when(Date.parse(n.notBefore))}${hours !== null && hours < RECOMMENDED_NOTICE_HOURS && n.kind === 'upgrade' ? ` (short notice: ${hours} hours)` : ''}` }));
   }
-  if (n.contract) facts.append(el('li', {}, 'Contract ', el('span', { class: 'addr', text: n.contract }), ' ', copyButton(n.contract)));
-  if (n.to?.codeSha256) facts.append(el('li', {}, `New code fingerprint ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256)));
+  if (n.contract) facts.append(el('li', {}, 'Contract ', el('span', { class: 'addr', title: n.contract, text: shortAddr(n.contract) }), ' ', copyButton(n.contract)));
+  if (n.to?.codeSha256) facts.append(el('li', {}, `Code ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256)));
   if (n.to?.flags) {
     const rule = n.to.flags.upload ? 'its own code will decide who may upgrade it next' : 'one key will be able to upgrade it at any time';
     facts.append(el('li', { text: `After this, ${rule}.` }));
   }
   card.append(facts);
-  const links = appLinks(n.app);
+  const links = el('div', { class: 'links' });
+  if (n.app?.url) links.append(link(n.app.url, 'Open the app'));
+  if (n.app?.demo) links.append(link(n.app.demo, 'Demo'));
+  if (n.app?.site) links.append(link(n.app.site, new URL(n.app.site).hostname));
   links.append(link(n.links.announcement, 'Announcement'));
   if (n.links.source) links.append(link(n.links.source, 'Source code'));
   if (n.links.changes) links.append(link(n.links.changes, 'What changes'));
-  card.append(el('p', {}, links));
+  card.append(links);
   return card;
 }
 
@@ -141,72 +139,102 @@ async function showNotices(file) {
 
 // ---- Watched contracts ----
 
-function ruleCell(state) {
+// The short label for who can change a contract. The legend on the page explains each one once.
+const RULE_BADGE = {
+  system: { text: 'Governance vote', cls: 'badge badge-good' },
+  'own-rules': { text: 'Own rules', cls: 'badge' },
+  'one-key': { text: 'Owner key', cls: 'badge badge-warn' },
+  none: { text: 'No contract', cls: 'badge' },
+};
+function ruleBadge(state) {
   const rule = upgradeRule(state);
-  const cls = { 'one-key': 'bad', system: 'ok' }[rule.level] ?? '';
-  const short = { 'one-key': 'One key, any time', system: 'Governance vote', 'own-rules': 'Its own rules', none: 'No contract' }[rule.level];
-  return el('td', {}, el('span', { class: cls, text: short }), el('div', { class: 'hint', text: rule.text }));
+  const b = RULE_BADGE[rule.level];
+  return el('span', { class: b.cls, title: rule.text, text: b.text });
 }
 
-function watchedRow(c) {
+
+const GROUPS = [
+  { key: 'app', title: 'Apps', hint: 'Contracts behind Koinos apps and games.' },
+  { key: 'system', title: 'System contracts', hint: 'Part of Koinos itself.' },
+  { key: 'token', title: 'Tokens', hint: 'Every token on the verified token list.', folded: true },
+];
+
+function watchedCard(c) {
   const links = el('div', { class: 'links' });
   for (const a of tokenLinks.get(c.address) ?? []) links.append(link(a.url, a.name));
-  if (c.app) links.append(appLinks(c.app));
+  if (c.app?.url) links.append(link(c.app.url, 'Open the app'));
+  if (c.app?.demo) links.append(link(c.app.demo, 'Demo'));
+  if (c.app?.site) links.append(link(c.app.site, new URL(c.app.site).hostname));
   if (c.changes) links.append(link(c.changes, 'What changed'));
   links.append(link(EXPLORER(c.address), 'KoinosScan'));
-  const history = el('button', { type: 'button', class: 'secondary copy-small', 'data-check': c.address, text: 'History' });
-  return el('tr', { 'data-address': c.address },
-    el('td', {}, el('strong', { text: c.name }), el('br'), el('span', { class: 'addr', text: c.address }), el('br'), copyButton(c.address), ' ', history),
-    el('td', { class: 'code-now', text: 'Reading…' }),
-    el('td', { text: '' }),
-    el('td', {}, links));
+  return el('article', { class: 'card watch-card', 'data-address': c.address },
+    el('div', { class: 'watch-head' }, el('h4', { text: c.name }), el('span', { class: 'badge', text: '…' })),
+    el('p', { class: 'watch-status', text: 'Reading…' }),
+    el('p', { class: 'watch-addr' },
+      el('span', { class: 'addr', title: c.address, text: shortAddr(c.address) }), ' ', copyButton(c.address), ' ',
+      el('button', { type: 'button', class: 'secondary copy-small', 'data-check': c.address, text: 'Details' })),
+    links);
 }
 
-async function fillWatchedRow(row, c) {
+// What changed, one line each, starting with a capital letter.
+function changeList(changes) {
+  return el('ul', { class: 'notes change-list' }, ...changes.map((ch) => el('li', { text: ch[0].toUpperCase() + ch.slice(1) })));
+}
+
+async function fillWatchedCard(card, c) {
+  const status = card.querySelector('.watch-status');
   try {
     const state = await stateOf(c.address);
+    card.querySelector('.watch-head .badge').replaceWith(ruleBadge(state));
     const changes = compareStates(c.known, state);
-    const code = el('td', { class: 'code-now' });
     const codeOnly = changes.length > 0 && changes.every((ch) => ch.startsWith('code changed'));
-    if (!c.known) code.append(el('span', { text: `${shortSha(state.codeSha256)} (not recorded yet)` }));
-    else if (c.updatesOften && codeOnly) {
-      // Its project ships updates often: a new version is news, shown with its date.
-      code.append(el('span', { class: 'ok', text: 'Updated since ' + c.known.checked }), el('div', { class: 'hint', text: `Now ${shortSha(state.codeSha256)}` }));
-    } else if (changes.length) {
-      code.append(el('span', { class: 'bad', text: 'Changed since ' + c.known.checked }));
-      for (const ch of changes) code.append(el('div', { class: 'hint', text: ch }));
-    } else code.append(el('span', { class: 'ok', text: 'Same as on ' + c.known.checked }), el('div', { class: 'hint', text: shortSha(state.codeSha256) }));
-    const v = verifiedNote(state.codeSha256);
-    if (v) code.append(el('div', {}, v));
-    if (c.updatesOften) code.append(el('div', { class: 'hint', text: 'Its project updates it often.' }));
-    row.children[1].replaceWith(code);
-    row.children[2].replaceWith(ruleCell(state));
-    if (c.updatesOften) lastUpdate(code, c.address);
+    const parts = [];
+    if (!c.known) parts.push(el('span', { text: 'Not recorded yet' }));
+    else if (!changes.length) parts.push(el('span', { class: 'ok', text: '✓ Same code' }), ` since ${day(c.known.checked)}`);
+    else if (c.updatesOften && codeOnly) parts.push(el('span', { class: 'ok', text: '✓ New version' }), ` since ${day(c.known.checked)}`);
+    else parts.push(el('span', { class: 'bad', text: '⚠ Changed' }), ` since ${day(c.known.checked)}`, changeList(changes));
+    if (verified.has(state.codeSha256)) parts.push(' · ', el('a', { href: '../source-verification/', text: 'source verified' }));
+    status.replaceChildren(...parts);
+    if (c.updatesOften) lastUpdate(status, c.address);
   } catch (e) {
-    row.children[1].replaceWith(el('td', { class: 'code-now', text: `Could not read it: ${e.message}` }));
+    status.replaceChildren(el('span', { class: 'warn', text: `Could not read it right now (${e.message}).` }));
   }
 }
 
 // The date of the newest code upload (for contracts that are updated often).
-async function lastUpdate(cell, address) {
+async function lastUpdate(status, address) {
   try {
     const { uploads } = await readUploads(MAINNET_NODE, address, { pages: 1, pageSize: 50 });
     if (!uploads.length) return;
     const t = await readTxTime(MAINNET_NODE, uploads[0].tx);
-    if (t?.time) cell.append(el('div', { class: 'hint', text: `Last code update: ${when(t.time)}` }));
+    if (t?.time) status.append(el('span', { class: 'hint-inline', text: ` · last update ${day(new Date(t.time).toISOString().slice(0, 10))}` }));
   } catch { /* the date is extra: leave it out */ }
 }
 
 async function showWatched(list) {
-  const body = $('watched');
+  const box = $('watched');
   if (validateWatchlist(list).length) {
-    body.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'bad', text: 'The watch list file has a problem, so it is not shown.' })));
+    box.replaceChildren(el('p', { class: 'bad', text: 'The watch list file has a problem, so it is not shown.' }));
     return;
   }
-  const rows = list.contracts.map(watchedRow);
-  body.replaceChildren(...rows);
   $('count').textContent = `(${list.contracts.length})`;
-  await mapLimit(list.contracts, 3, (c, i) => fillWatchedRow(rows[i], c));
+  const cards = new Map();
+  const sections = [];
+  for (const g of GROUPS) {
+    const members = list.contracts.filter((c) => c.group === g.key);
+    if (!members.length) continue;
+    const grid = el('div', { class: 'cards watch-grid' }, ...members.map((c) => {
+      const card = watchedCard(c);
+      cards.set(c, card);
+      return card;
+    }));
+    const heading = `${g.title} (${members.length})`;
+    sections.push(g.folded
+      ? el('details', { class: 'watch-group', 'data-group': g.key }, el('summary', {}, el('strong', { text: heading }), ` · ${g.hint} Click to show or hide.`), grid)
+      : el('section', { class: 'watch-group', 'data-group': g.key }, el('h3', { text: heading }), el('p', { class: 'hint', text: g.hint }), grid));
+  }
+  box.replaceChildren(...sections);
+  await mapLimit([...cards.keys()], 3, (c) => fillWatchedCard(cards.get(c), c));
 }
 
 // ---- Check a contract ----
@@ -240,38 +268,40 @@ async function check(address) {
   const rule = upgradeRule(state);
   const entry = watched.get(address);
   const parts = [];
-  parts.push(el('p', {}, el('strong', { text: entry ? entry.name : 'Contract ' }), entry ? ' ' : el('span', { class: 'addr', text: address })));
-  parts.push(el('p', {}, `Code fingerprint now: `, el('span', { class: 'addr', text: state.codeSha256 }), ' ', copyButton(state.codeSha256)));
+  parts.push(el('p', { class: 'watch-head' }, el('strong', { text: entry ? entry.name : shortAddr(address) }), ruleBadge(state)));
+  parts.push(el('p', {}, rule.text));
+  const code = el('p', {}, 'Code ', el('span', { class: 'addr', title: state.codeSha256, text: shortSha(state.codeSha256) }), ' ', copyButton(state.codeSha256));
   const v = verifiedNote(state.codeSha256);
-  if (v) parts.push(el('p', {}, v));
+  if (v) code.append(' · ', v);
+  parts.push(code);
   if (entry?.known) {
     const changes = compareStates(entry.known, state);
-    parts.push(changes.length
-      ? el('p', { class: 'bad', text: `Changed since we recorded it on ${entry.known.checked}: ${changes.join('; ')}.` })
-      : el('p', { class: 'ok', text: `Same as when we recorded it on ${entry.known.checked}.` }));
+    const expected = entry.updatesOften && changes.every((ch) => ch.startsWith('code changed'));
+    parts.push(!changes.length
+      ? el('p', { class: 'ok', text: `✓ Same code since ${day(entry.known.checked)}.` })
+      : el('div', {}, el('p', { class: expected ? 'ok' : 'bad', text: `${expected ? '✓ New version' : '⚠ Changed'} since ${day(entry.known.checked)}:` }), changeList(changes)));
   }
-  parts.push(el('p', {}, el('strong', { text: 'Who can change it: ' }), rule.text));
   const flags = el('ul', { class: 'notes' });
   for (const f of ['upload', 'call', 'transaction']) flags.append(el('li', { text: flagWords(f, state.flags[f]) }));
-  parts.push(flags);
-  const uploads = el('div', {}, el('p', { text: 'Looking for recent uploads in its history…' }));
+  parts.push(el('details', {}, el('summary', { text: 'Permission details' }), flags));
+  const uploads = el('div', {}, el('p', { class: 'hint', text: 'Looking for code uploads in its history…' }));
   parts.push(uploads);
   show(rule.level === 'one-key' ? 'unsure' : 'good', ...parts);
 
   try {
     const found = await readUploads(MAINNET_NODE, address, { pages: 2, pageSize: 100, oldest: true });
     if (run !== checking) return;
-    const partly = found.complete ? '' : ' Its history is long, so only its newest and oldest parts were read: an upgrade in between would not be listed.';
+    const partly = found.complete ? '' : ' Its history is long: only the newest and oldest parts were read, so an upgrade in between is not listed.';
     if (!found.uploads.length) {
       uploads.replaceChildren(el('p', { class: 'hint', text: `No code upload found in its history.${partly}` }));
       return;
     }
     const list = el('ul', {});
     for (const u of found.uploads) {
-      const item = el('li', {}, `${u.codeSha256 ? shortSha(u.codeSha256) : 'unknown code'}${u.codeSha256 === state.codeSha256 ? ' (running now)' : ''}, upload permission ${u.flags.upload ? 'its own code' : 'its key'} · `,
+      const item = el('li', {}, `Code ${u.codeSha256 ? shortSha(u.codeSha256) : '(unknown)'}${u.codeSha256 === state.codeSha256 ? ' (running now)' : ''} · `,
         link(TX_EXPLORER(u.tx), 'transaction'));
       list.append(item);
-      readTxTime(MAINNET_NODE, u.tx).then((t) => { if (t?.time) item.prepend(`${when(t.time)}: `); }).catch(() => {});
+      readTxTime(MAINNET_NODE, u.tx).then((t) => { if (t?.time) item.prepend(el('strong', { text: `${when(t.time)}: ` })); }).catch(() => {});
     }
     uploads.replaceChildren(el('p', {}, el('strong', { text: 'Code uploads (newest first):' })), list);
     if (partly) uploads.append(el('p', { class: 'hint', text: partly.trim() }));
@@ -307,7 +337,7 @@ document.addEventListener('click', (event) => {
   }
   for (const r of records?.records ?? []) if (typeof r?.codeSha256 === 'string' && typeof r.name === 'string') verified.set(r.codeSha256, r);
   watched = new Map((list.contracts ?? []).map((c) => [c.address, c]));
-  $('updated').textContent = `Announcements updated ${notices.updated}; watch list updated ${list.updated}.`;
+  $('updated').textContent = `Announcements updated ${day(notices.updated)} · watch list updated ${day(list.updated)}.`;
   await Promise.all([showNotices(notices), showWatched(list)]);
 })().catch((e) => {
   $('notices').replaceChildren(el('p', { class: 'bad', text: `Could not load the page's data: ${e.message}` }));

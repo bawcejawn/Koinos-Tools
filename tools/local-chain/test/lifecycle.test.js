@@ -55,3 +55,21 @@ test('a failure while starting removes the containers and forgets the keys', asy
   // Only the public genesis data was written.
   assert.deepEqual(readdirSync(runDir), ['genesis_data.json']);
 });
+
+test('pauseBlocks stops automatic blocks only; advanceBlocks still makes them', async (t) => {
+  const { chain } = fakeChain(t);
+  const submitted = [];
+  chain.provider = {
+    getHeadInfo: async () => ({ head_topology: { height: String(submitted.length) }, head_block_time: '1' }),
+    call: async () => ({ pending_transactions: [] }),
+    submitBlock: async (block) => { submitted.push(block.header.height); },
+  };
+  chain.genesis = { prepareBlock: async (b) => b, signBlock: async (b) => b };
+  await chain.pauseBlocks();
+  assert.equal(await chain.produceBlock({ auto: true }), null);
+  assert.deepEqual(submitted, []);
+  await chain.advanceBlocks(2);
+  assert.deepEqual(submitted, ['1', '2']);
+  chain.resumeBlocks();
+  assert.deepEqual(await chain.produceBlock({ auto: true }), { height: 3, transactions: 0 });
+});
