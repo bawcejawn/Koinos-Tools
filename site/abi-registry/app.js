@@ -31,9 +31,20 @@ function link(url, text) {
   return el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text });
 }
 
+// Where an ABI comes from: public source code at a fixed commit, or the ABI its owner attached on
+// chain, copied with the code fingerprint it came with.
 function sourceLink(source) {
+  if (source.onChain) return link(`https://koinosscan.com/address/${source.onChain}`, `${source.author} (on chain, ${source.copied})`);
   const host = (() => { try { return new URL(source.url).hostname; } catch { return ''; } })();
   return link(source.url, `${source.author} (${host})`);
+}
+
+function sourceLine(source) {
+  if (source.onChain) {
+    return el('p', {}, document.createTextNode('Copied from the ABI its owner attached on chain ('), sourceLink(source),
+      document.createTextNode(`, code fingerprint ${source.codeSha256.slice(0, 12)}…), and tested against mainnet every week. ${source.license}.`));
+  }
+  return el('p', {}, document.createTextNode('From public source code: '), sourceLink(source), document.createTextNode(`. License: ${source.license}.`));
 }
 
 async function getJson(path) {
@@ -95,7 +106,7 @@ async function lookUp(raw) {
     const what = known.from === 'registry' ? `${known.name}` : `${known.name}, a token on the token list`;
     show('good',
       el('p', {}, el('strong', { text: `${what}: checked ABI “${mine.entry.name}”` })),
-      el('p', {}, document.createTextNode('From public source code: '), sourceLink(mine.entry.source), document.createTextNode(`. License: ${mine.entry.source.license}.`)),
+      sourceLine(mine.entry.source),
       mine.entry.note ? el('p', { class: 'notes', text: mine.entry.note }) : null,
       chainLine ? el('p', { class: 'notes', text: chainLine }) : null,
       el('p', {}, copyButton(JSON.stringify(mine.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address')),

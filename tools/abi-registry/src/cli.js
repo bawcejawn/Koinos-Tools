@@ -62,7 +62,7 @@ export async function main(argv, log = console.log) {
     const known = lookup(address, { registry, tokens });
     if (known) {
       const entry = registry.abis.find((a) => a.id === known.abiId);
-      log(`${known.name}: ABI "${entry.name}" from the ${known.from} (${entry.source.url})`);
+      log(`${known.name}: ABI "${entry.name}" from the ${known.from} (${entry.source.url ?? `copied from the chain on ${entry.source.copied}`})`);
       printMethods(abiFiles[entry.file], log);
     } else log('Not in the registry or the token list.');
     const found = await readChainAbi(readOnlyRpc(args.node ?? DEFAULT_NODES[0]), address);

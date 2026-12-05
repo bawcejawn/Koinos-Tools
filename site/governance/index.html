@@ -18,23 +18,23 @@
   </header>
   <main class="guide">
     <h2>What it is</h2>
-    <p>A free page that shows every Koinos governance proposal that is open right now: what it would change, which
-      stage it is in, how many votes it has and when voting ends. It reads the Governance contract straight from the
-      public nodes.</p>
+    <p>A free page that shows every Koinos governance proposal that is open right now, says in plain words what each
+      one would change, and tells you what you can do about it: who votes, how, and by when.</p>
 
     <h2>Why it matters</h2>
     <p>Proposals change the chain itself, like the code of KOIN or of the system contracts. Block producers vote on
       them with the blocks they make, and a proposal that passes is applied automatically. This page lets anyone see
-      what is coming before it happens.</p>
+      what is coming, and act, before it happens.</p>
     <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <h2>How to use it</h2>
     <ol>
       <li>Open this page. It reads the proposals by itself. Press <strong>Check again</strong> to read them again.</li>
-      <li>Each proposal shows its stage: <strong>In review</strong> (one week), <strong>Voting now</strong> (two weeks)
-        or <strong>Passed, waiting to be applied</strong> (one more week).</li>
-      <li>Read <strong>What it would do</strong> and the vote bar. The line under the bar says if it can still pass.</li>
-      <li>To get an email for each new proposal: open the
+      <li>Read the top of each proposal: <strong>In plain words</strong> says what it changes, and the stage says
+        what happens next: <strong>In review</strong> (one week), <strong>Voting now</strong> (two weeks) or
+        <strong>Passed, waiting to be applied</strong> (one more week).</li>
+      <li>Pick your line under <strong>What you can do</strong> below: holder, block producer, or app builder.</li>
+      <li>To get an email at each stage: open the
         <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools page on GitHub</a> and sign in (free). Click
         <strong>Watch</strong>, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click <strong>Apply</strong>.
         A check opens one <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal">issue per proposal</a>
@@ -47,6 +47,24 @@
     <div id="summary"></div>
     <div id="proposals"></div>
 
+    <h3>What you can do</h3>
+    <ol>
+      <li><strong>Everyone who holds KOIN or VHP:</strong> you do not vote on proposals yourself. Block producers
+        vote, with every block they make. Read what the proposal changes, then say what you think where Koinos people
+        talk, so producers hear it before voting starts.</li>
+      <li><strong>If you burn KOIN for VHP through a pool or service:</strong> that service's block producer votes for
+        you. Ask its operator how it will vote on each proposal, and tell them what you want.</li>
+      <li><strong>Block producers:</strong> to vote yes, add the proposal under <code>approve-proposals</code> in the
+        <code>block_producer:</code> section of your node's <code>config.yml</code> (each proposal below has a
+        <strong>Copy</strong> button with the exact lines), then restart the block producer (Docker:
+        <code>docker compose restart block_producer</code>). To vote no, leave it out. Your vote counts only during
+        the two voting weeks; after a restart, your address shows under <strong>Producers voting yes</strong>.</li>
+      <li><strong>App builders and wallets:</strong> when a proposal replaces a contract's code, compare its new code
+        fingerprint with the <a href="../upgrade-transparency/">contract upgrades page</a> and
+        <a href="../source-verification/">source verification</a>, and test your app against the new code before
+        voting ends.</li>
+    </ol>
+
     <h3>Past proposals</h3>
     <p>The Governance contract forgets a proposal once it is finished. Every proposal seen since this tracker started
       keeps its <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal+is%3Aclosed">closed
@@ -56,7 +74,13 @@
       <summary>For developers</summary>
       <p>The Governance contract is <span class="addr">19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX</span>. This page calls its
         read-only <code>get_proposals</code> (entry point <code>0xd44caa11</code>) through
-        <code>chain.read_contract</code>, and reads the newest 1,000 block headers to see who votes. Nodes come from the
+        <code>chain.read_contract</code>, and reads the newest 1,000 block headers to see who votes.</p>
+      <p>System upgrades are often a call to the code launcher <span class="addr">1H3DobdV873CM5DtqDkhZMcn8eHgMfHJ1T</span>
+        (<code>upload_contract</code>, <code>0x877511dd</code>: a saved code name and a contract). The page reads that
+        saved code from the code store <span class="addr">1GArWiQwb1Wn1yB7VBSUfyhJr4Yv9SW8Pj</span>
+        (<code>get_bytecode</code>, read only) and shows its size and fingerprint, and which functions its saved ABI
+        lists (read as plain JSON, never given to a protobuf library). Plain-words notes come from
+        <a href="notes.json">notes.json</a>, written and reviewed in this repo with their sources. Nodes come from the
         <a href="../health-board/nodes.json">checked public node list</a>; if one fails, the next is used.</p>
       <p>How voting works (the official contract, <a href="https://github.com/koinos/koinos-contracts-as/tree/master/contracts/governance">koinos-contracts-as</a>):
         a proposal is a list of operations, submitted with a fee of 0.0001% of all KOIN, which is burned. Voting starts

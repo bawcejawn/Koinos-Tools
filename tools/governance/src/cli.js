@@ -13,11 +13,40 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateNodeList } from '../../health-board/src/health.js';
-import { GOVERNANCE_ADDRESS, STAGE_TEXT, describeOperation, explain, fingerprint, formatKoin, isProposalId, namesFromWatchlist, readFromAny, shortId } from './governance.js';
+import { GOVERNANCE_ADDRESS, STAGE_TEXT, describeOperation, explain, fingerprint, formatKoin, isProposalId, namesFromWatchlist, readFromAny, shortId, twinsOf, voteConfig } from './governance.js';
+import { noteFor, validateNotes } from './notes.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const NODES_FILE = `${ROOT}site/health-board/nodes.json`;
 const WATCHLIST_FILE = `${ROOT}site/upgrade-transparency/watchlist.json`;
+const REGISTRY_DIR = `${ROOT}site/abi-registry/`;
+const NOTES_FILE = `${ROOT}site/governance/notes.json`;
+
+// { address: [function names] } for the contracts in the ABI registry: what each runs today.
+export function currentMethodsFromRegistry(dir = REGISTRY_DIR) {
+  const registry = JSON.parse(readFileSync(`${dir}registry.json`, 'utf8'));
+  const out = {};
+  for (const c of registry.contracts) {
+    const abi = registry.abis.find((a) => a.id === c.abi);
+    if (abi) out[c.address] = Object.keys(JSON.parse(readFileSync(`${dir}${abi.file}`, 'utf8')).methods).sort();
+  }
+  return out;
+}
+
+// Plain-words notes written for some proposals (site/governance/notes.json), checked first.
+export function loadNotes(file = NOTES_FILE) {
+  const notes = JSON.parse(readFileSync(file, 'utf8'));
+  const problems = validateNotes(notes);
+  if (problems.length) throw new Error(`site/governance/notes.json: ${problems.join('; ')}`);
+  return notes;
+}
+
+// { address: code fingerprint } of every watched contract, as last recorded.
+export function loadKnown(file = WATCHLIST_FILE) {
+  const known = {};
+  for (const c of JSON.parse(readFileSync(file, 'utf8')).contracts ?? []) if (/^[0-9a-f]{64}$/.test(c.known?.codeSha256 ?? '')) known[c.address] = c.known.codeSha256;
+  return known;
+}
 export const LABEL = 'governance-proposal';
 export const MAX_NEW_ISSUES = 5;
 
@@ -41,7 +70,7 @@ export function issueMarker(issue) {
 
 // The issue text for one proposal. Made only from checked chain values (hex ids, addresses,
 // numbers) and this repo's own words, so nothing in it comes from a person's free text.
-export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl }) {
+export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl, launched = {}, known = {}, currentMethods = {}, twins = {}, notes = {} }) {
   const e = explain(p, { head, names });
   const lines = [
     `<!-- governance-proposal ${p.id} status=${p.status} end=${endHeight(p, e)} -->`,
@@ -50,8 +79,11 @@ export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl }) {
     `**What it would do:** ${e.summary}`,
     '',
   ];
+  const note = noteFor(notes, p.id);
+  if (note) lines.push(`**In plain words:** ${note.text}`, '');
+  if (twins[p.id]?.length) lines.push(`**Same changes as:** ${twins[p.id].map((id) => `\`${shortId(id)}\``).join(', ')}. If either one passes, the change happens.`, '');
   p.operations.slice(0, MAX_OPERATION_LINES).forEach((op, i) => {
-    const d = describeOperation(op, { names, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
+    const d = describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
     lines.push(`${i + 1}. ${d.title}${d.details.length ? `: ${d.details.join(' ')}` : ''}`);
   });
   if (p.operations.length > MAX_OPERATION_LINES) lines.push(`... and ${p.operations.length - MAX_OPERATION_LINES} more operations (see the page).`);
@@ -65,6 +97,15 @@ export function issueBody(p, { head, names = {}, codeHashes = {}, pageUrl }) {
     `**Fee burned:** ${formatKoin(p.fee)} KOIN`,
     '',
     `Proposal id: \`${p.id}\``,
+    '',
+    '**What you can do**',
+    '- Everyone: read what it changes (above) and say what you think in the Koinos community. KOIN holders do not vote directly: block producers vote with the blocks they make.',
+    '- If you burn KOIN for VHP through a pool or service: ask its operator how it will vote, and tell them what you want.',
+    `- Block producers: to vote yes, add this inside the \`block_producer:\` section of your node's \`config.yml\`, then restart the block producer. To vote no, leave it out.`,
+    '',
+    '```yaml',
+    voteConfig([p.id]),
+    '```',
     '',
     `See it live, with which block producers vote yes: ${pageUrl}`,
     '',
@@ -81,7 +122,7 @@ const closingWords = (status) => {
 
 // What to do with the GitHub issues: open one per new proposal, update one whose proposal moved to a
 // new stage, close one whose proposal has left the contract. openIssues: [{ number, title, body }].
-export function planIssues({ proposals, head, openIssues = [], names = {}, codeHashes = {}, pageUrl }) {
+export function planIssues({ proposals, head, openIssues = [], names = {}, codeHashes = {}, pageUrl, ...context }) {
   if (!/^https:\/\/[^\s<>()]+$/.test(pageUrl ?? '')) throw new Error('page url must be an https:// address');
   const actions = [];
   const tracked = new Map();
@@ -95,7 +136,7 @@ export function planIssues({ proposals, head, openIssues = [], names = {}, codeH
     // One that cannot be read gets no issue text; its issue (if any) is left as it is.
     if (p.broken || !p.id) continue;
     const t = tracked.get(p.id);
-    const body = issueBody(p, { head, names, codeHashes, pageUrl });
+    const body = issueBody(p, { head, names, codeHashes, pageUrl, twins: twinsOf(proposals), ...context });
     if (!t) {
       if (opened >= MAX_NEW_ISSUES) continue;
       opened += 1;
@@ -122,7 +163,8 @@ export async function codeHashesOf(proposals) {
 }
 
 // Plain text report for the terminal.
-export function report({ head, proposals, votes, url, names = {}, codeHashes = {} }) {
+export function report({ head, proposals, votes, url, names = {}, codeHashes = {}, launched = {}, known = {}, currentMethods = {}, notes = {} }) {
+  const twins = twinsOf(proposals);
   const lines = [`Koinos governance, read from ${url} at block ${head.height.toLocaleString('en-US')} (${day(head.headTime)}).`];
   if (!proposals.length) {
     lines.push('No proposals right now: nothing is in review, being voted on or waiting to be applied.');
@@ -132,8 +174,11 @@ export function report({ head, proposals, votes, url, names = {}, codeHashes = {
   for (const p of proposals) {
     const e = explain(p, { head, names, votes, msPerBlock: votes?.msPerBlock ?? undefined });
     lines.push('', `${shortId(p.id)}  ${e.stage}`, `  ${e.summary}`);
+    const note = noteFor(notes, p.id);
+    if (note) lines.push(`  In plain words: ${note.text}`);
+    if (twins[p.id]?.length) lines.push(`  Same changes as ${twins[p.id].map(shortId).join(', ')}: if either passes, the change happens.`);
     p.operations.forEach((op, i) => {
-      const d = describeOperation(op, { names, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
+      const d = describeOperation(op, { names, known, launched, currentMethods, codeHash: codeHashes[`${p.id}:${i}`] ?? null });
       lines.push(`  ${i + 1}. ${d.title}`, ...d.details.map((x) => `     ${x}`));
     });
     lines.push(`  Votes: ${e.votes.tally} of ${e.votes.threshold} yes blocks needed. ${e.outlook}`);
@@ -172,10 +217,11 @@ export async function main(argv = process.argv.slice(2), { fetchImpl, log = cons
   if (problems.length) throw new Error(`the node list has problems: ${problems.join('; ')}`);
   const urls = opts.nodes.length ? opts.nodes : list.nodes.map((n) => n.url);
   const names = namesFromWatchlist(JSON.parse(readFileSync(WATCHLIST_FILE, 'utf8')));
+  const context = { known: loadKnown(), currentMethods: currentMethodsFromRegistry(), notes: loadNotes() };
   const r = await readFromAny(urls, { contract: GOVERNANCE_ADDRESS, chainId: list.chainId, fetchImpl });
   const codeHashes = await codeHashesOf(r.proposals);
   for (const e of r.errors) log(`(${e.url} did not answer: ${e.message})`);
-  log(report({ ...r, names, codeHashes }));
+  log(report({ ...r, names, codeHashes, ...context }));
   if (opts.json) {
     mkdirSync(dirname(opts.json), { recursive: true });
     const out = r.proposals.map((p) => ({ ...explain(p, { head: r.head, names, votes: r.votes }), operations: p.operations.map((op) => ({ ...op, bytecode: undefined })) }));
@@ -186,7 +232,7 @@ export async function main(argv = process.argv.slice(2), { fetchImpl, log = cons
     if (now() - r.head.headTime > MAX_HEAD_AGE_MS) throw new Error(`the node's newest block is more than an hour old (${day(r.head.headTime)}): no issue changes`);
     const openIssues = opts.issues ? JSON.parse(readFileSync(opts.issues, 'utf8')) : [];
     if (!Array.isArray(openIssues)) throw new Error('--issues must be a JSON list');
-    const plan = planIssues({ proposals: r.proposals, head: r.head, openIssues, names, codeHashes, pageUrl: opts.pageUrl });
+    const plan = planIssues({ proposals: r.proposals, head: r.head, openIssues, names, codeHashes, pageUrl: opts.pageUrl, launched: r.launched, ...context });
     mkdirSync(dirname(opts.plan), { recursive: true });
     writeFileSync(opts.plan, `${JSON.stringify(plan, null, 2)}\n`);
     log(`Issue plan: ${plan.actions.map((a) => `${a.action} ${shortId(a.id)}`).join(', ') || 'nothing to do'}.`);

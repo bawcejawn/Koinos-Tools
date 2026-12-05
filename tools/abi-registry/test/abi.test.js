@@ -121,7 +121,12 @@ test('validateRegistry finds each kind of mistake', () => {
     [(r) => { r.contracts[0].probe = ['nothing']; }, /not in abis/],
     [(r) => { r.contracts[0].probe = []; }, /probe/],
     [(r) => { r.contracts[0].checked = 'yesterday'; }, /checked/],
+    [(r) => { onChain(r).source.onChain = 'not-an-address'; }, /source\.onChain/],
+    [(r) => { onChain(r).source.codeSha256 = 'abc'; }, /codeSha256/],
+    [(r) => { delete onChain(r).source.copied; }, /source\.copied/],
+    [(r) => { onChain(r).source.url = 'https://github.com/a/b/blob/0000000000000000000000000000000000000000/x.abi'; }, /both url and onChain/],
   ];
+  const onChain = (r) => r.abis.find((a) => a.source.onChain);
   for (const [change, message] of cases) {
     const r = copy();
     change(r);
@@ -149,4 +154,18 @@ test('lookup: registry first, then tokens on the token list get the KCS-4 ABI, e
   assert.match(koindx.name, /KOINDX/);
   assert.equal(lookup('1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD', { registry, tokens: [] }), null);
   assert.equal(lookup('1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD', {}), null);
+});
+
+test('Carl\'s own contracts (A Few Pools, Knode Games) are in the registry, copied from the chain and pinned to the watched code', () => {
+  const watch = JSON.parse(readFileSync(new URL('../../../site/upgrade-transparency/watchlist.json', import.meta.url), 'utf8'));
+  const { registry } = loadRegistry();
+  const apps = watch.contracts.filter((c) => c.group === 'app');
+  assert.ok(apps.length >= 8);
+  for (const app of apps) {
+    const c = registry.contracts.find((x) => x.address === app.address);
+    assert.ok(c, `${app.name} has a registry entry`);
+    const abi = registry.abis.find((a) => a.id === c.abi);
+    assert.equal(abi.source.onChain, app.address, `${app.name}: ABI read from its own address`);
+    assert.equal(abi.source.codeSha256, app.known.codeSha256, `${app.name}: pinned to the code the watch list knows`);
+  }
 });

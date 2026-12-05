@@ -1,4 +1,4 @@
-// The public node list on a real local chain in Docker, then its web page in a real browser.
+// The public node list on a real local chain in Docker, then its part of the network health page in a real browser.
 // The health board's check writes the ranked file; the read-only client fails over between the
 // local chain, a node that refuses connections and one that never answers. Never touches mainnet:
 // every call the page makes to a mainnet node is answered by the local chain. Read only.
@@ -113,14 +113,17 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     await page.route('**/rpc-nodes/data/rpc-nodes.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(published) }));
 
     const base = `http://127.0.0.1:${server.address().port}`;
+    // The public node list is part of the network health page (no separate page: no overlap).
     await page.goto(`${base}/rpc-nodes/`);
-    await page.waitForFunction(() => /nodes working/.test(document.querySelector('#status')?.textContent ?? ''));
-    assert.match(await page.textContent('#status'), /1 of 2 nodes working/);
+    await page.waitForURL(/\/health-board\/#public-list$/);
+    await page.waitForFunction(() => /GitHub last ranked/.test(document.querySelector('#published')?.textContent ?? ''));
     // GitHub's order: the working node first, with its uptime.
-    assert.match(await page.textContent('#nodes tr:first-child'), /api\.koinosblocks\.com.*Working.*100%/s);
-    assert.match(await page.textContent('#nodes tr:nth-child(2)'), /api\.koinos\.io.*Not answering/s);
+    assert.match(await page.textContent('#app-order tr:first-child'), /1.*api\.koinosblocks\.com.*100%/s);
+    assert.match(await page.textContent('#app-order tr:nth-child(2)'), /2.*api\.koinos\.io/s);
     assert.match(await page.textContent('#published'), /GitHub last ranked the nodes \d+ min ago\.$/);
-    assert.deepEqual([...methods].sort(), ['chain.get_chain_id', 'chain.get_head_info']);
+    // The health checks on the same page see the same nodes.
+    await page.waitForFunction(() => /api\.koinos\.io/.test(document.querySelector('#nodes')?.textContent ?? ''));
+    for (const m of methods) assert.ok(['chain.get_chain_id', 'chain.get_head_info', 'block_store.get_blocks_by_height'].includes(m), m);
 
     // Copy gives the exact file address.
     await page.click('button[data-copy="file-url"]');
@@ -130,7 +133,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     published = { ...ranked, checkedAt: Date.now() - 5 * 3600_000 };
     await page.click('#check');
     await page.waitForFunction(() => /That is old/.test(document.querySelector('#published')?.textContent ?? ''));
-    await page.waitForFunction(() => /api\.koinos\.io/.test(document.querySelector('#nodes tr:first-child')?.textContent ?? ''));
+    await page.waitForFunction(() => /api\.koinos\.io/.test(document.querySelector('#app-order tr:first-child')?.textContent ?? ''));
     // Text from the file is never run as HTML (a bad file is not used at all).
     published = { ...ranked, nodes: ranked.nodes.map((n) => ({ ...n, operator: '<img src=x onerror="window.pwned=1">', url: 'javascript:alert(1)' })) };
     await page.click('#check');
@@ -158,7 +161,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     await page.unroute('**/health-board/nodes.json');
     await page.route('**/health-board/nodes.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...shipped, nodes: [{ ...shipped.nodes[0], url: 'http://evil.example' }] }) }));
     await page.reload();
-    await page.waitForFunction(() => /node list has a problem/.test(document.querySelector('#status')?.textContent ?? ''));
+    await page.waitForFunction(() => /node list has a problem/.test(document.querySelector('#published')?.textContent ?? ''));
 
     assert.deepEqual(problems, []);
   });

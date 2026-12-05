@@ -246,7 +246,7 @@ test('readProposals pages through the contract with read-only calls', async () =
 test('rpcCall: only read methods and read-only entry points; retries a busy node', async () => {
   assert.deepEqual([...READ_METHODS].sort(), ['block_store.get_blocks_by_height', 'chain.get_chain_id', 'chain.get_head_info', 'chain.read_contract']);
   await assert.rejects(rpcCall('https://n.example', 'chain.submit_transaction', {}), /not a read method/);
-  await assert.rejects(rpcCall('https://n.example', 'chain.read_contract', { entry_point: SUBMIT_PROPOSAL_ENTRY }), /read-only governance entry points/);
+  await assert.rejects(rpcCall('https://n.example', 'chain.read_contract', { entry_point: SUBMIT_PROPOSAL_ENTRY }), /read-only governance and code store entry points/);
   let n = 0;
   const flaky = async () => (++n < 3 ? new Response('busy', { status: 429 }) : new Response(JSON.stringify({ result: { ok: 1 } })));
   assert.deepEqual(await rpcCall('https://n.example', 'chain.get_chain_id', {}, { fetchImpl: flaky, retryMs: 1 }), { ok: 1 });
