@@ -183,6 +183,7 @@ test('back-to-back transactions on a local chain', { timeout: 25 * 60_000 }, asy
       results = await Promise.all(Array.from({ length: PENDING_LIMIT }, () => sender.send(transferOp(alice, C, '1'))));
       t.diagnostic(`10 transactions accepted by the node in ${Date.now() - started} ms, before any new block`);
       assert.equal(await pendingCount(), PENDING_LIMIT);
+      assert.ok(results.every((r) => r.reverted === false));
       const held = (await getMana(provider, A)).reserved;
       const limits = results.reduce((sum, r) => sum + r.rcLimit, 0n);
       assert.equal(held, limits, 'the mempool holds only the small limits');

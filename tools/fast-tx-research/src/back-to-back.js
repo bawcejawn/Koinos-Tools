@@ -52,6 +52,8 @@ export function decodeNonce(encoded) {
   if (typeof encoded !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(encoded)) throw new TypeError(`not a base64url nonce: ${JSON.stringify(encoded)}`);
   const bytes = utils.decodeBase64url(encoded.replace(/=+$/, ''));
   if (bytes.length < 2 || bytes[0] !== 0x28) throw new TypeError(`not a uint64 nonce: ${encoded}`);
+  // Only the shortest form (as protobuf writes it): no trailing zero byte after a continuation.
+  if (bytes.length > 2 && bytes[bytes.length - 1] === 0) throw new TypeError(`broken nonce: ${encoded}`);
   let value = 0n;
   let shift = 0n;
   for (let i = 1; i < bytes.length; i++) {
@@ -102,7 +104,8 @@ export const MESSAGES = Object.freeze({
   pending_limit:
     `This account already has ${PENDING_LIMIT} transactions waiting for a block. Nothing was sent. Wait for the next block, then try again.`,
   nonce_changed:
-    'Another app or tab sent a transaction from this account at the same time. Nothing was sent. Try again.',
+    'The node refused this transaction: its number was already used, maybe by another app or tab sending ' +
+    'from this account at the same time. Check the account\'s recent transactions before you try again.',
   needs_pending:
     'This transaction depends on one that is not in a block yet, so the node refused it. Nothing was sent. ' +
     'Wait for the next block, then send it.',
@@ -128,6 +131,8 @@ function assertProvider(provider) {
  * Calls are queued, so the nonces never clash within one sender. Use one sender per account.
  */
 export class BackToBackSender {
+  // Use koilib fixes' TimeoutProvider: with a plain Provider, a node that never answers holds the
+  // queue forever. The same goes for a wallet that never answers a signing request.
   constructor({ provider, signer, marginPercent, extraRc } = {}) {
     assertProvider(provider);
     if (!signer || typeof signer.getAddress !== 'function' || typeof signer.signTransaction !== 'function') {
@@ -182,14 +187,19 @@ export class BackToBackSender {
     await transaction.prepare({ rcLimit: limit.toString(), nonce: encodeNonce(nonce) });
     transaction.transaction.signatures = [];
 
+    // What was built, to compare with what the signer gives back.
+    const built = JSON.stringify({ id: transaction.transaction.id, header: transaction.transaction.header, operations: transaction.transaction.operations });
     const signed = await transaction.sign();
     if (signed && signed !== transaction.transaction) transaction.transaction = signed;
     if (!transaction.transaction.signatures?.length) throw new Error('the signer did not sign the transaction');
-    // The signed transaction must be the one built: same nonce, limit and payer.
-    const h = transaction.transaction.header;
-    if (h.nonce !== encodeNonce(nonce) || h.rc_limit !== limit.toString() || h.payer !== this.account) {
-      throw new Error('the signer changed the transaction header; nothing was sent');
-    }
+    // The signed transaction must be exactly the one built: same id, header (nonce, limit, payer,
+    // chain id, operations hash) and operations.
+    const t = transaction.transaction;
+    const h = t.header ?? {};
+    const same = JSON.stringify({ id: t.id, header: t.header, operations: t.operations }) === built
+      && t.id === Transaction.computeTransactionId(h)
+      && h.nonce === encodeNonce(nonce) && h.rc_limit === limit.toString() && h.payer === this.account && !h.payee;
+    if (!same) throw new Error('the signer changed the transaction; nothing was sent');
 
     let receipt;
     try {
@@ -200,6 +210,11 @@ export class BackToBackSender {
         throw error;
       }
       const code = errorCode(error);
+      // No answer from the chain itself (a network failure with a plain koilib Provider): unknown too.
+      if (code === null) {
+        this.lastSent = null;
+        throw new SubmitUnknownError(`the node did not confirm the transaction: ${error?.message ?? error}`, { txId: t.id, cause: error });
+      }
       if (code === CODES.pending_limit) throw new BackToBackError('pending_limit', MESSAGES.pending_limit, { cause: error, nonce });
       if (code === CODES.invalid_nonce) {
         this.lastSent = null; // count from the node again next time
@@ -210,7 +225,14 @@ export class BackToBackSender {
       if (explained?.kind === 'reverted') error.pendingHint = MESSAGES.needs_pending;
       throw error;
     }
+    // koilib turns some node timeouts into a receipt with rpc_error instead of an error.
+    if (receipt?.rpc_error) {
+      this.lastSent = null;
+      throw new SubmitUnknownError(`the node did not confirm the transaction: ${String(receipt.rpc_error.message ?? receipt.rpc_error)}`, { txId: t.id });
+    }
     this.lastSent = nonce;
-    return { transaction, receipt, nonce, rcLimit: limit };
+    // reverted: the node accepted it, but it already fails against the last block. It is waiting
+    // and will most likely fail in the block too, still paying Mana. Tell the user.
+    return { transaction, receipt, nonce, rcLimit: limit, reverted: Boolean(receipt?.reverted) };
   }
 }

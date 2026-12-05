@@ -212,7 +212,9 @@ export class LocalChain {
 
   // Stops automatic blocks, so a test can put several transactions in the mempool before the
   // next block (as happens on mainnet within one 3-second block). advanceBlocks() still works.
-  // Returns once any block that was already being made is done.
+  // Returns once any block that was already being made is done. While paused, the kit's own send(),
+  // mint(), fund() and deploy calls wait for a block that never comes (and fail after 60 seconds):
+  // call advanceBlocks() or resumeBlocks() first.
   async pauseBlocks() {
     this.paused = true;
     await this.queue; // a block already being made finishes; queued automatic ones are skipped

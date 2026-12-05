@@ -13,15 +13,16 @@ don't, because koilib takes the nonce from the last block.
 
 | Export | What it does |
 |---|---|
-| `BackToBackSender({ provider, signer, marginPercent?, extraRc? })` | `send(build, { rcLimit? })` builds a koilib `Transaction` with `build(tx)`, sizes its Mana limit from a dry run (or uses `rcLimit`), gives it the next pending nonce, signs and sends it. Resolves once the node has accepted it into the mempool: `{ transaction, receipt, nonce, rcLimit }`. Calls are queued. One sender per account. |
+| `BackToBackSender({ provider, signer, marginPercent?, extraRc? })` | `send(build, { rcLimit? })` builds a koilib `Transaction` with `build(tx)`, sizes its Mana limit from a dry run (or uses `rcLimit`), gives it the next pending nonce, signs and sends it. Resolves once the node has accepted it into the mempool: `{ transaction, receipt, nonce, rcLimit, reverted }`. `reverted: true` means it already fails against the last block: it waits in the mempool and will most likely fail in the block too, still paying Mana. Calls are queued. One sender per account. Use koilib fixes' `TimeoutProvider`: with a plain `Provider` a silent node holds the queue. |
 | `getNonces(provider, account)` | `{ chain, pending, next }` (BigInt): the nonce in chain state, the highest waiting one (or `null`), and the one to use next. |
 | `encodeNonce(n)`, `decodeNonce(s)` | A nonce as koilib sends it (`value_type.uint64_value`, base64url). |
 | `errorCode(error)` | The node's code from a koilib error, or `null`. |
-| `BackToBackError` | `kind` is `pending_limit` (10 already waiting, code -206) or `nonce_changed` (another app used the nonce, code -201). Nothing was sent in either case. |
+| `BackToBackError` | `kind` is `pending_limit` (10 already waiting, code -206) or `nonce_changed` (the nonce was already used, code -201). The node refused this transaction in both cases; after `nonce_changed`, check recent transactions before trying again. |
 | `PENDING_LIMIT`, `CODES`, `MESSAGES` | 10; the node codes; the plain-word messages. |
 
 Also thrown: `ManaError` and `SubmitUnknownError` from koilib fixes. A `SubmitUnknownError` means
-the node did not confirm the send: the transaction may be waiting, so it is never resent.
+the node did not confirm the send (no answer, a network failure, or koilib's `rpc_error` receipt):
+the transaction may be waiting, so it is never resent.
 A refused transaction that depends on a waiting one gets `error.pendingHint`, a plain sentence.
 
 ## Rules the sender follows
@@ -34,7 +35,8 @@ A refused transaction that depends on a waiting one gets `error.pendingHint`, a 
 4. Only send transactions that do not depend on each other. The node checks each one against the
    last block, not against the waiting ones.
 
-It never sees a private key: signing happens in the koilib signer or wallet you pass in. With a
+It never sees a private key: signing happens in the koilib signer or wallet you pass in. What the
+signer gives back must be exactly what was built (id, whole header, operations), or nothing is sent. With a
 browser wallet each send asks twice (dry run and real), unless you pass `rcLimit`.
 
 ## Install

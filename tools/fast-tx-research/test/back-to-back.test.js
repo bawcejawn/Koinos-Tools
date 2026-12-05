@@ -14,7 +14,7 @@ const operation = { call_contract: { contract_id: '1BRmrUgtSQVUggoeE9weG4f7nidyy
 // A fake node that behaves like chain v1.5.2 + mempool v1.5.0 as measured on the local chain.
 // Nothing here reaches any network. Keys are random, made at run time, memory only.
 function fakeNode({ chainNonce = 0n, rc = 10_000_000_000n, rcUsed = 1_449_355n, lagMempool = false, refuse } = {}) {
-  const node = { chainNonce, pending: [], sent: [], dryRuns: [], reserved: 0n };
+  const node = { chainNonce, pending: [], sent: [], dryRuns: [], broadcasts: [], reserved: 0n };
   const mempoolNonce = () => {
     const visible = lagMempool ? node.pending.slice(0, -1) : node.pending;
     return visible.length ? visible[visible.length - 1].nonce : null;
@@ -42,7 +42,9 @@ function fakeNode({ chainNonce = 0n, rc = 10_000_000_000n, rcUsed = 1_449_355n, 
         if (nonce !== node.chainNonce + 1n) throw new Error(JSON.stringify({ error: 'invalid transaction nonce', code: -201 }));
         return { transaction: tx, receipt: { id: tx.id, rc_used: String(rcUsed), reverted: false, logs: [] } };
       }
+      node.broadcasts.push({ nonce, rcLimit: tx.header.rc_limit });
       const custom = refuse?.(node, tx);
+      if (custom && custom.receipt) return { transaction: tx, receipt: custom.receipt };
       if (custom) throw custom;
       const expected = (node.pending.at(-1)?.nonce ?? node.chainNonce) + 1n;
       if (nonce !== expected) throw new Error(JSON.stringify({ error: 'invalid account nonce', code: -201 }));
@@ -72,7 +74,7 @@ test('nonces encode exactly like koilib (value_type uint64, base64url)', async (
   assert.equal(decodeNonce(undefined), null);
   assert.throws(() => encodeNonce(-1), RangeError);
   assert.throws(() => encodeNonce(1n << 64n), RangeError);
-  for (const bad of ['KA', 'CAE', '!!', 'KIA', 'KICAgICAgICAgICAgIA', 42]) assert.throws(() => decodeNonce(bad), TypeError, String(bad));
+  for (const bad of ['KA', 'CAE', '!!', 'KIA', 'KICAgICAgICAgICAgIA', 'KIAA', 42]) assert.throws(() => decodeNonce(bad), TypeError, String(bad));
 });
 
 test('getNonces: the next nonce counts transactions still waiting in the mempool', async () => {
@@ -111,6 +113,7 @@ test('sends ten back to back: pending nonces, small limits, dry runs on the chai
   const limit = 1_449_355n + 144_936n + 50_000n; // used + 10% (rounded up) + 0.0005 Mana
   for (const s of node.sent) {
     assert.equal(s.rcLimit, String(limit));
+    assert.notEqual(s.rcLimit, '10000000000', 'never the dry run limit (all the Mana)');
     assert.equal(s.signatures, 1);
   }
   // The 11th is refused by the node; the sender says so in plain words.
@@ -137,7 +140,7 @@ test('another app sending at the same time: refused with nonce_changed, then the
   const realCall = node.provider.call;
   node.provider.call = async (m, p) => (m === 'mempool.get_pending_nonce' && node.hideOther ? { nonce: encodeNonce(1n) } : realCall(m, p));
   node.hideOther = true; // ... and our node does not show it yet
-  await assert.rejects(sender.send(build), (e) => e.kind === 'nonce_changed' && e.nonce === 2n);
+  await assert.rejects(sender.send(build), (e) => e.kind === 'nonce_changed' && e.nonce === 2n && /Check the account's recent transactions/.test(e.message));
   node.hideOther = false;
   assert.equal((await sender.send(build)).nonce, 3n);
 });
@@ -154,7 +157,7 @@ test('a send the node did not confirm is never retried, and the next nonce comes
   });
   const sender = new BackToBackSender({ provider: node.provider, signer: newSigner(node.provider) });
   await assert.rejects(sender.send(build), SubmitUnknownError);
-  assert.equal(node.sent.length, 0, 'not sent a second time');
+  assert.deepEqual(node.broadcasts.map((b) => b.nonce), [1n], 'handed to the node exactly once');
   assert.equal((await sender.send(build)).nonce, 2n);
 });
 
@@ -197,6 +200,58 @@ test('a signer that changes the header is caught before sending', async () => {
   const real = signer.signTransaction.bind(signer);
   signer.signTransaction = async (tx) => real({ ...tx, header: { ...tx.header, rc_limit: '999999999' } });
   const sender = new BackToBackSender({ provider: node.provider, signer });
-  await assert.rejects(sender.send(build, { rcLimit: '2000000' }), /changed the transaction header/);
-  assert.equal(node.sent.length, 0);
+  await assert.rejects(sender.send(build, { rcLimit: '2000000' }), /changed the transaction/);
+  assert.equal(node.broadcasts.length, 0);
+});
+
+for (const [what, change] of [
+  ['chain id', (tx) => ({ ...tx, header: { ...tx.header, chain_id: 'EiB' + 'A'.repeat(43) } })],
+  ['payee', (tx) => ({ ...tx, header: { ...tx.header, payee: '1BRmrUgtSQVUggoeE9weG4f7nidyydnYfQ' } })],
+  ['operations hash', (tx) => ({ ...tx, header: { ...tx.header, operation_merkle_root: 'EiA' + 'B'.repeat(43) } })],
+  ['operations', (tx) => ({ ...tx, operations: [...tx.operations, tx.operations[0]] })],
+  ['id', (tx) => ({ ...tx, id: '0x1220' + 'ab'.repeat(32) })],
+]) {
+  test(`a signer that changes the ${what} is caught before sending`, async () => {
+    const node = fakeNode();
+    const signer = newSigner(node.provider);
+    const real = signer.signTransaction.bind(signer);
+    signer.signTransaction = async (tx) => change(await real(structuredClone(tx)));
+    const sender = new BackToBackSender({ provider: node.provider, signer });
+    await assert.rejects(sender.send(build, { rcLimit: '2000000' }), /changed the transaction/);
+    assert.equal(node.broadcasts.length, 0);
+  });
+}
+
+test('a timeout reported as an rpc_error receipt is unknown, not success', async () => {
+  let first = true;
+  const node = fakeNode({ refuse: () => (first ? ((first = false), { receipt: { rpc_error: { message: 'rpc failed, context deadline exceeded' } } }) : null) });
+  const sender = new BackToBackSender({ provider: node.provider, signer: newSigner(node.provider) });
+  await assert.rejects(sender.send(build, { rcLimit: '2000000' }), (e) => e instanceof SubmitUnknownError && /deadline/.test(e.message) && Boolean(e.txId));
+  assert.equal(sender.lastSent, null);
+  assert.equal((await sender.send(build, { rcLimit: '2000000' })).nonce, 1n, 'next nonce comes from the node');
+});
+
+test('a network failure on submit (plain Provider) is unknown, not refused', async () => {
+  const node = fakeNode({ refuse: () => new Error('fetch failed') });
+  const sender = new BackToBackSender({ provider: node.provider, signer: newSigner(node.provider) });
+  await assert.rejects(sender.send(build, { rcLimit: '2000000' }), (e) => e instanceof SubmitUnknownError && e.cause?.message === 'fetch failed');
+  assert.equal(node.broadcasts.length, 1);
+});
+
+test('a transaction the node accepted but that already reverts is flagged', async () => {
+  const node = fakeNode({ refuse: () => ({ receipt: { reverted: true, logs: ['insufficient balance'] } }) });
+  const sender = new BackToBackSender({ provider: node.provider, signer: newSigner(node.provider) });
+  const r = await sender.send(build, { rcLimit: '2000000' });
+  assert.equal(r.reverted, true);
+  assert.equal(sender.lastSent, 1n);
+});
+
+test('the queue keeps going after build() throws', async () => {
+  const node = fakeNode();
+  const sender = new BackToBackSender({ provider: node.provider, signer: newSigner(node.provider) });
+  const bad = sender.send(async () => { throw new Error('bad build'); });
+  const good = sender.send(build, { rcLimit: '2000000' });
+  await assert.rejects(bad, /bad build/);
+  assert.equal((await good).nonce, 1n);
+  assert.equal((await good).reverted, false);
 });

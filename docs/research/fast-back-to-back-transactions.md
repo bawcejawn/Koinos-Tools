@@ -42,8 +42,8 @@ only. Kondor and the other wallets sign what the app builds. No library found th
 
 ## What we measured
 
-Each line is an assertion in the end-to-end test. Blocks were paused while a test filled the
-mempool, so "before the next block" is exact.
+Each line is an assertion in the end-to-end test, except the timing in 7, which the test only
+prints. Blocks were paused while a test filled the mempool, so "before the next block" is exact.
 
 1. **koilib's second transaction is refused.** Its nonce comes from the last block, so it is the
    same as the waiting one: `invalid account nonce`, code -201.
@@ -82,8 +82,11 @@ does all of this. Apps can copy the idea into any library.
    answer can lag.
 4. **Up to 10 waiting.** On -206, say so plainly and wait for the next block. Refused means not
    sent, so trying again later is safe.
-5. **On -201** (someone else used the nonce, for example another tab), stop and ask the node
-   again. Nothing was sent.
+5. **On -201** (the nonce was already used, for example by another tab), this transaction was
+   refused. Count nonces from the node again, and have the user check recent transactions before
+   trying again: something else did use that nonce. (One rare case: the dry run is fully signed
+   with the whole Mana as its limit and, when nothing is waiting, the same nonce. A dishonest node
+   could broadcast that copy. koilib fixes' `estimateMana` has the same exposure; use nodes you trust.)
 6. **If the node did not answer** the send (timeout), never resend blindly: the transaction may be
    waiting. Check its id, and count nonces from the node again.
 7. **Only independent transactions back to back** (finding 6). "Approve, then swap", or "receive,
