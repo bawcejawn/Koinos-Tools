@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>koilib fixes · Koinos Tools</title>
+  <meta name="description" content="A time limit on Koinos node calls, Mana limits sized from a dry run, and plain-word errors for koilib.">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>koilib fixes</h1>
+    <p>Small add-ons for <a href="https://github.com/joticajulian/koilib">koilib</a>, the main JavaScript library
+      for Koinos. For developers of wallets, dapps and bots.</p>
+  </header>
+  <main class="guide">
+    <p class="notice">
+      This is code for developers, not an app. It never asks for a private key: signing stays in the
+      wallet or koilib signer you already use. Every test runs on a local test chain, never on mainnet.
+    </p>
+
+    <h2>The three problems it fixes</h2>
+    <ol>
+      <li><strong>Apps that hang.</strong> koilib waits forever for a Koinos node that stops answering.
+        Now every call has a time limit (10 seconds for reads, 30 for sending) and moves on to the next node.
+        A transaction is never sent twice: if a node does not confirm it, you get its id to check first.</li>
+      <li><strong>“insufficient pending account resources” (error 104).</strong> koilib lets a transaction use
+        all your Mana. Koinos holds that Mana for about 3 minutes, so your next transaction fails.
+        Now the transaction is tried on the node first, without sending it, and its Mana limit is set just above
+        what it really uses. On our test chain a token transfer needed 0.0044 Mana instead of all 100.</li>
+      <li><strong>Errors nobody understands.</strong> Node errors become plain sentences, such as
+        “Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</li>
+    </ol>
+
+    <h2>What we found already exists</h2>
+    <ul>
+      <li>koilib's README shows how to estimate Mana by hand, and koilib 7 did it automatically; version 8
+        took that out. Nothing in koilib checks Mana that is already held, and nothing limits how long a call waits.</li>
+      <li>These fixes build on koilib rather than replace it, and will be offered to koilib itself.</li>
+    </ul>
+
+    <h2>For developers</h2>
+    <p>How to use it, the full list of functions, and what we measured are in the
+      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">tool's README</a>.
+      It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

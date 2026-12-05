@@ -6,3 +6,11 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 
 - [What A Few Pools can give Koinos Tools](research/a-few-pools-reuse.md): what Carl's A Few Pools
   repo already has for each item on the build list, what needs cleanup, and the license rule.
+
+## Upstream proposals
+
+Changes we offer to other open-source Koinos projects. Each one is a draft for Carl to post himself.
+
+- [koilib: timeouts and reserved Mana](upstream/koilib-proposal.md): issue text, pull request text
+  and a tested patch ([provider-timeout.patch](upstream/koilib/provider-timeout.patch)) for koilib,
+  from [koilib fixes](../tools/koilib-fixes/).

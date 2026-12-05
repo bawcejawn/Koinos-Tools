@@ -72,6 +72,7 @@ npm run check-secrets # secret scan only
 npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run test:chain    # end-to-end test on a real local chain (needs Docker)
+npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

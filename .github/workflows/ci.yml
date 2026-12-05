@@ -100,3 +100,18 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'kt-pwsh'
           & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
           if (-not (Test-Path (Join-Path $dir 'node_modules/koilib/package.json'))) { throw 'not installed' }
+
+  koilib-fixes:
+    # The koilib fixes (timeouts, Mana estimates) on a real local chain in Docker. Linux only.
+    name: koilib fixes end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:koilib-fixes
