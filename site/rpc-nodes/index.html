@@ -50,16 +50,17 @@
     <ol>
       <li>Read this file when your app starts. Its <code>order</code> lists the nodes, best first:
         <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json</pre></div></li>
-      <li>Give that order to koilib. When a node fails, koilib moves on to the next one:
-        <div class="code"><button type="button" class="copy" data-copy="koilib">Copy</button><pre id="koilib">import { Provider } from 'koilib';
+      <li>Give that order to koilib through <a href="../koilib-fixes/">koilib fixes</a>' <code>TimeoutProvider</code>. When a
+        node fails or is too slow, it moves on to the next one, and it never sends a transaction twice. (koilib's own
+        <code>Provider</code> stops at the first failing node.)
+        <div class="code"><button type="button" class="copy" data-copy="koilib">Copy</button><pre id="koilib">import { TimeoutProvider } from './tools/koilib-fixes/src/index.js';
 import { loadNodes } from './tools/rpc-nodes/src/rpc-nodes.js';
 
 const { urls } = await loadNodes(); // never empty: falls back to the known nodes
-const provider = new Provider(urls);</pre></div></li>
+const provider = new TimeoutProvider(urls);</pre></div></li>
     </ol>
     <p class="hint">Never send the same transaction to a second node because the first one was slow: it may already be
-      on its way. The read-only client below refuses to, and <a href="../koilib-fixes/">koilib fixes</a> shows how to
-      send safely.</p>
+      on its way. <code>TimeoutProvider</code> and the read-only client below never do.</p>
 
     <h3>Add your node</h3>
     <form id="add-form" class="form">

@@ -36,3 +36,11 @@ test('the e2e test has an npm script and a CI job', () => {
   assert.match(pkg.scripts['test:rpc-nodes'], /rpc-nodes\.e2e\.js/);
   assert.match(read('.github/workflows/ci.yml'), /npm run test:rpc-nodes/);
 });
+
+test('review fix: app builders are pointed to TimeoutProvider, not a plain koilib Provider', () => {
+  for (const file of ['site/rpc-nodes/index.html', 'tools/rpc-nodes/README.md']) {
+    const text = read(file);
+    assert.match(text, /new TimeoutProvider\(urls\)/, file);
+    assert.doesNotMatch(text, /new Provider\(urls\)/, file);
+  }
+});

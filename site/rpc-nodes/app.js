@@ -4,7 +4,7 @@
 // HTML. Nothing is signed or sent.
 
 import { STATUS_TEXT, checkNode, rateNodes, validateNodeList } from '../lib/tools/health-board/src/health.js';
-import { MAX_AGE_MS, nodeListEntry, validateRpcNodes } from '../lib/tools/rpc-nodes/src/rpc-nodes.js';
+import { isFresh, nodeListEntry, validateRpcNodes } from '../lib/tools/rpc-nodes/src/rpc-nodes.js';
 
 const $ = (id) => document.getElementById(id);
 let busy = false;
@@ -21,7 +21,8 @@ function el(tag, props = {}, ...children) {
 }
 
 const statusClass = (s) => (s === 'ok' ? 'ok' : s === 'slow' || s === 'behind' ? 'warn' : 'bad');
-const share = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? `${(x * 100).toFixed(x >= 0.995 ? 0 : 1)}%` : '–');
+// Rounded down, so 99.95% is never shown as 100%.
+const share = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? (x === 1 ? '100%' : `${(Math.floor(x * 1000) / 10).toFixed(1)}%`) : '–');
 const ago = (ms) => {
   const m = Math.max(0, Math.round(ms / 60_000));
   return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
@@ -55,7 +56,7 @@ async function check() {
     } catch {
       published = null;
     }
-    const fresh = published && Date.now() - published.checkedAt <= MAX_AGE_MS;
+    const fresh = published && isFresh(published);
     $('published').textContent = !published
       ? 'GitHub has not published its ranking yet: nodes are shown in list order.'
       : `GitHub last ranked the nodes ${ago(Date.now() - published.checkedAt)}.${fresh ? '' : ' That is old, so apps use the list order until the next check.'}`;
@@ -129,7 +130,7 @@ $('add-form').addEventListener('submit', async (event) => {
     note.textContent = 'It answers, but its newest block is old: it is not keeping up with the chain.';
     return;
   }
-  note.textContent = `${STATUS_TEXT.ok}: block ${r.height.toLocaleString('en-US')}, answered in ${Math.round(r.latencyMs)} ms.`;
+  note.textContent = `${STATUS_TEXT[r.status] ?? r.status}: block ${r.height.toLocaleString('en-US')}, answered in ${Math.round(r.latencyMs)} ms.`;
   $('entry').textContent = `${JSON.stringify(entry, null, 2).split('\n').map((l) => `    ${l}`).join('\n')}`;
   $('add-result').hidden = false;
 });

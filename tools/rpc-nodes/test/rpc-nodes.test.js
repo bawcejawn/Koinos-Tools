@@ -111,11 +111,18 @@ test('createReadClient: fails over on node problems, not on chain refusals', asy
   f.calls.length = 0;
   await client.call('chain.get_chain_id');
   assert.deepEqual(f.calls, [[C, 'chain.get_chain_id']]);
-  // The chain refuses: same answer everywhere, so no failover.
-  const r = fakeNodes({ [A]: 'refuse', [B]: 'ok' });
-  const c2 = createReadClient([A, B], { fetchImpl: r.fetchImpl });
+  // The chain refuses: two nodes give the same error, so it stops there.
+  const r = fakeNodes({ [A]: 'refuse', [B]: 'refuse', [C]: 'ok' });
+  const c2 = createReadClient([A, B, C], { fetchImpl: r.fetchImpl });
   await assert.rejects(c2.call('chain.read_contract', {}), (e) => e.kind === 'chain' && /contract does not exist/.test(e.message));
-  assert.equal(r.calls.length, 1);
+  assert.equal(r.calls.length, 2);
+  // Only one node answers with an error (its backend is broken): the next node is asked.
+  const broken = fakeNodes({ [A]: 'refuse', [B]: 'ok' });
+  const c4 = createReadClient([A, B], { fetchImpl: broken.fetchImpl });
+  assert.deepEqual(await c4.call('chain.get_head_info'), { from: B });
+  assert.equal(c4.current, B);
+  // Every node gives that error: it is returned.
+  await assert.rejects(createReadClient([A], { fetchImpl: r.fetchImpl }).call('chain.read_contract', {}), /contract does not exist/);
   // Every node fails: one clear error listing each.
   const all = fakeNodes({ [A]: '502', [B]: 'garbage' });
   await assert.rejects(createReadClient([A, B], { fetchImpl: all.fetchImpl }).call('chain.get_head_info'), /no node answered \(https:\/\/a\.example: HTTP 502; https:\/\/b\.example: the answer is not JSON\)/);
@@ -126,6 +133,34 @@ test('createReadClient: fails over on node problems, not on chain refusals', asy
   await assert.rejects(c3.call('chain.get_head_info'));
   flaky[A] = 'ok';
   assert.deepEqual(await c3.call('chain.get_head_info'), { from: A });
+});
+
+test('review fixes: a node that sends headers and then stalls is a timeout', async () => {
+  const stall = async (url, init) => new Response(new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('{'));
+      init.signal.addEventListener('abort', () => c.error(new Error('aborted')));
+    },
+  }));
+  const f = fakeNodes({ [B]: 'ok' });
+  const client = createReadClient([A, B], { fetchImpl: (u, i) => (u === A ? stall(u, i) : f.fetchImpl(u, i)), timeoutMs: 50 });
+  assert.deepEqual(await client.call('chain.get_head_info'), { from: B });
+  const { rpcCall } = await import('../../health-board/src/health.js');
+  await assert.rejects(rpcCall(A, 'chain.get_head_info', {}, { fetchImpl: stall, timeoutMs: 50 }), /no answer within/);
+});
+
+test('review fixes: a file dated in the future or with too many nodes is not trusted', () => {
+  const data = buildRpcNodes({ list, latest: { checkedAt: NOW, nodes: [checked(C, 'ok')] }, history: { entries: [] } });
+  assert.equal(pickNodes(data, { now: NOW - 3600_000 }).fromFile, false);
+  assert.equal(pickNodes(data, { now: NOW - 60_000 }).fromFile, true);
+  const many = Array.from({ length: 51 }, (_, i) => ({ ...data.nodes[0], url: `https://n${i}.example` }));
+  assert.match(validateRpcNodes({ ...data, nodes: many, order: many.map((n) => n.url) }).join(), /at most 50/);
+});
+
+test('review fixes: a long or odd host name still gives a valid entry', () => {
+  const e = nodeListEntry({ url: `https://${'a'.repeat(70)}.example`, operator: 'Me', source: 'https://x.example' });
+  assert.ok(e.name.length <= 60);
+  assert.equal(nodeListEntry({ url: 'https://my_node.example', operator: 'Me', source: 'https://x.example' }).name, 'my-node.example');
 });
 
 test('createReadClient never sends a transaction or a block', async () => {

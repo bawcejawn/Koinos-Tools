@@ -4,7 +4,8 @@
 // The list of nodes is the health board's reviewed list (site/health-board/nodes.json). The health
 // board's scheduled GitHub check (every 30 minutes) also writes the ranked file this tool defines,
 // rpc-nodes.json (format koinos-rpc-nodes/1), published at PUBLISHED_URL. An app reads it, takes the
-// node order, and falls back to the next node when one fails.
+// node order, and falls back to the next node when one fails (koilib-fixes' TimeoutProvider does
+// that safely, writes included; createReadClient below does it for reads).
 //
 // Failover rules (from A Few Pools js/rpc-failover.js, ideas only, written fresh here): a time limit
 // on every call; move to the next node only when a node fails (no answer, HTTP error, busy), never
@@ -12,6 +13,7 @@
 // transaction twice: writes are refused here (use koilib-fixes' TimeoutProvider for those).
 
 import { MAINNET_CHAIN_ID, RpcError, isUp, normalizeNodeUrl, validateNodeList } from '../../health-board/src/health.js';
+import { uptime } from '../../health-board/src/history.js';
 
 export { MAINNET_CHAIN_ID, RpcError };
 
@@ -20,21 +22,21 @@ export const PUBLISHED_URL = 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes
 // Used when the published file cannot be read: the health board's list, in its own order.
 export const FALLBACK_URLS = Object.freeze(['https://api.koinos.io', 'https://api.koinosblocks.com']);
 export const MAX_AGE_MS = 3 * 3600_000; // an older published file is not trusted for the order
+export const MAX_AHEAD_MS = 10 * 60_000; // nor one dated in the future (clocks differ a little)
+export const MAX_NODES = 50;
+
+// Is a published file recent enough to trust its order?
+export const isFresh = (data, now = Date.now(), maxAgeMs = MAX_AGE_MS) => now - data.checkedAt <= maxAgeMs && data.checkedAt - now <= MAX_AHEAD_MS;
 
 const DAY_MS = 24 * 3600_000;
 // Methods that change the chain. This client never sends them.
 export const WRITE_METHODS = new Set(['chain.submit_transaction', 'chain.submit_block']);
 const STATUS_RANK = { ok: 0, slow: 1, behind: 2, stale: 3, 'wrong-chain': 4, down: 5 };
 
+// The health board's own uptime rule (history.js), rounded for the file.
 function uptimeShare(history, url, since) {
-  let checks = 0;
-  let up = 0;
-  for (const e of history?.entries ?? []) {
-    if (e.t < since || !e.nodes?.[url]) continue;
-    checks += 1;
-    if (isUp(e.nodes[url][0])) up += 1;
-  }
-  return checks ? Math.round((up / checks) * 1000) / 1000 : null;
+  const { share } = uptime({ entries: history?.entries ?? [] }, url, { since });
+  return share === null ? null : Math.round(share * 1000) / 1000;
 }
 
 // The ranked file, from the health board's newest check (latest.json) and history (history.json).
@@ -81,6 +83,7 @@ export function validateRpcNodes(data) {
   if (typeof data.chainId !== 'string' || !data.chainId) problems.push('chainId is missing');
   if (!Number.isSafeInteger(data.checkedAt) || data.checkedAt <= 0) problems.push('checkedAt must be a time in ms');
   if (!Array.isArray(data.nodes) || !data.nodes.length) return [...problems, 'nodes must be a non-empty list'];
+  if (data.nodes.length > MAX_NODES) return [...problems, `at most ${MAX_NODES} nodes`];
   if (!Array.isArray(data.order) || data.order.length !== data.nodes.length) problems.push('order must list every node once');
   const urls = new Set();
   data.nodes.forEach((n, i) => {
@@ -102,7 +105,7 @@ export function validateRpcNodes(data) {
 // A file that is broken, for another chain or older than maxAgeMs is not trusted: then the
 // fallback list is used, in its own order. Never returns an empty list.
 export function pickNodes(data, { chainId = MAINNET_CHAIN_ID, now = Date.now(), maxAgeMs = MAX_AGE_MS, fallback = FALLBACK_URLS } = {}) {
-  if (validateRpcNodes(data).length || data.chainId !== chainId || now - data.checkedAt > maxAgeMs) {
+  if (validateRpcNodes(data).length || data.chainId !== chainId || !isFresh(data, now, maxAgeMs)) {
     return { urls: [...fallback], fromFile: false };
   }
   const usable = data.nodes.filter((n) => n.usable && isUp(n.status)).map((n) => n.url);
@@ -133,35 +136,36 @@ export function createReadClient(urls, { timeoutMs = 10_000, cooldownMs = 60_000
   async function ask(url, method, params) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let res;
     try {
-      res = await fetchImpl(url, {
+      const res = await fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
         signal: controller.signal,
       });
+      if (!res.ok) throw new RpcError(`HTTP ${res.status}`, 'http', { status: res.status });
+      let body;
+      try {
+        // Still under the time limit: a node that sends headers and then stalls is a timeout too.
+        body = await res.json();
+      } catch (e) {
+        if (controller.signal.aborted) throw e;
+        throw new RpcError('the answer is not JSON', 'bad-answer');
+      }
+      if (!body || typeof body !== 'object') throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
+      if (body.error) {
+        const msg = typeof body.error.message === 'string' ? body.error.message.slice(0, 300) : 'error';
+        throw new RpcError(msg, 'chain', { code: body.error.code, node: url });
+      }
+      if (!('result' in body)) throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
+      return body.result;
     } catch (e) {
       if (controller.signal.aborted) throw new RpcError(`no answer within ${Math.round(timeoutMs / 1000)} s`, 'timeout');
+      if (e instanceof RpcError) throw e;
       throw new RpcError('could not connect', 'network', { cause: e });
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) throw new RpcError(`HTTP ${res.status}`, 'http', { status: res.status });
-    let body;
-    try {
-      body = await res.json();
-    } catch {
-      throw new RpcError('the answer is not JSON', 'bad-answer');
-    }
-    if (!body || typeof body !== 'object') throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
-    if (body.error) {
-      const msg = typeof body.error.message === 'string' ? body.error.message.slice(0, 300) : 'error';
-      // The chain refused: the same on every node, so no failover.
-      throw new RpcError(msg, 'chain', { code: body.error.code, node: url, final: true });
-    }
-    if (!('result' in body)) throw new RpcError('the answer is not JSON-RPC', 'bad-answer');
-    return body.result;
   }
 
   async function call(method, params = {}) {
@@ -174,6 +178,7 @@ export function createReadClient(urls, { timeoutMs = 10_000, cooldownMs = 60_000
     // Nodes not resting first, starting from the last one that worked; resting ones only if all are.
     const order = nodes.map((_, i) => (current + i) % nodes.length);
     const awake = order.filter((i) => (restingUntil.get(i) ?? 0) <= t);
+    let refusal = null;
     for (const i of awake.length ? awake : order) {
       try {
         const result = await ask(nodes[i], method, params);
@@ -181,11 +186,20 @@ export function createReadClient(urls, { timeoutMs = 10_000, cooldownMs = 60_000
         restingUntil.delete(i);
         return result;
       } catch (e) {
-        if (e.final) throw e;
+        if (e.kind === 'chain') {
+          // An error answer. If a second node says the same, it is the chain refusing the request
+          // (every node would): stop. If not, the first node may be broken: the next one is asked.
+          // Reads only, so asking another node is safe.
+          if (refusal && refusal.message === e.message) throw refusal;
+          refusal ??= e;
+          failures.push(`${nodes[i]}: ${e.message}`);
+          continue;
+        }
         restingUntil.set(i, now() + cooldownMs);
         failures.push(`${nodes[i]}: ${e.message}`);
       }
     }
+    if (refusal) throw refusal;
     throw new RpcError(`no node answered (${failures.join('; ')})`, 'network', { failures });
   }
 
@@ -203,5 +217,6 @@ export function nodeListEntry({ url, name, operator, source }) {
   };
   const src = String(source ?? '').trim();
   if (!/^https:\/\/[^\s"<>]{4,200}$/.test(src)) throw new Error('Link: an https:// page where you say the node is public');
-  return { name: plain(name ?? new URL(clean).hostname, 'Name'), url: clean, operator: plain(operator, 'Operator'), source: src };
+  const host = new URL(clean).hostname.replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 60);
+  return { name: plain(name ?? host.padEnd(2, '-'), 'Name'), url: clean, operator: plain(operator, 'Operator'), source: src };
 }

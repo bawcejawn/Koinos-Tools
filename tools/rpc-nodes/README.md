@@ -17,19 +17,21 @@ one small ranked file that any app can read, plus a read-only client that switch
 ## Using it in an app
 
 ```js
-import { Provider } from 'koilib';
+import { TimeoutProvider } from './tools/koilib-fixes/src/index.js';
 import { loadNodes, createReadClient } from './tools/rpc-nodes/src/rpc-nodes.js';
 
-const { urls } = await loadNodes();   // never empty: an old, broken or missing file means the known list
-const provider = new Provider(urls);  // koilib moves to the next node when one fails
+const { urls } = await loadNodes();          // never empty: an old, broken or missing file means the known list
+const provider = new TimeoutProvider(urls);  // a koilib Provider that moves to the next node, never sends twice
 
 const client = createReadClient(urls); // or this small read-only client
 await client.call('chain.get_head_info');
 ```
 
+koilib's own `Provider` stops at the first failing node and has no time limit, so use `TimeoutProvider`.
+
 Rules (ideas from A Few Pools `js/rpc-failover.js`, written fresh): every call has a time limit; a node is
 left only when it fails (no answer, cannot connect, HTTP error, not JSON-RPC) and then rests for a minute;
-an error from the chain itself is returned at once (every node would give the same); transactions and blocks
+an error answer is checked with the next node: if it says the same, it is the chain refusing and is returned (a node whose backend is broken is skipped); transactions and blocks
 are never sent by the client, so nothing can be sent twice. Ranking: usable now (ok, then slow), then more
 uptime over the last day, then faster. A file older than 3 hours is not trusted for the order.
 
