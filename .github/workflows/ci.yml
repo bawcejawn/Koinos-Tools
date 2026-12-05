@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,3 +48,53 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run test:chain
+
+  installer-windows:
+    # The one-paste setup (tools/local-chain/install.ps1), run the way Carl runs it: Windows
+    # PowerShell 5.1, as a script block, downloading the real ZIP of main from GitHub.
+    # GitHub's runners already have Node.js, and their Docker only runs Windows containers, so the
+    # winget installs and the chain start itself cannot run here (they are covered by -CheckOnly,
+    # by the unit tests and by the Linux end-to-end job).
+    name: One-paste installer (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Preview mode reports what it would do and changes nothing
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'kt-check'
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -CheckOnly -InstallDir $dir
+          if (Test-Path $dir) { throw 'CheckOnly created the folder' }
+      # Note: this downloads and tests the code on main (what a user gets today), with this pull
+      # request's install.ps1. It checks the download path works; the PR's own code is tested above.
+      - name: Full setup from the real GitHub download (no prerequisites, no start)
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Koinos Tools'
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          foreach ($f in @('.koinos-tools-install', 'package.json', 'node_modules\koilib\package.json')) {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
+          }
+          Push-Location $dir
+          npm.cmd test
+          if ($LASTEXITCODE -ne 0) { throw 'tests failed in the installed copy' }
+          Pop-Location
+      - name: Running it again replaces its own copy
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Koinos Tools'
+          Set-Content (Join-Path $dir 'old.txt') 'old'
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          if (Test-Path (Join-Path $dir 'old.txt')) { throw 'old copy was not replaced' }
+      - name: Same with PowerShell 7
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'kt-pwsh'
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          if (-not (Test-Path (Join-Path $dir 'node_modules/koilib/package.json'))) { throw 'not installed' }
