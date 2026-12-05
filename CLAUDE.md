@@ -105,7 +105,7 @@ npm run test:health-board # health board end to end, plus its page in a browser 
 npm run governance    # open governance proposals on mainnet now, in plain words (read only)
 npm run test:governance # governance tracker end to end with the real governance contract, plus its page (needs Docker)
 npm run rpc-nodes     # public node order for apps, and a check of each node now (read only)
-npm run test:rpc-nodes # public node list end to end: failover on a local chain, plus its page (needs Docker)
+npm run test:rpc-nodes # public node list end to end: failover on a local chain, plus its part of the health page (needs Docker)
 npm run test:fast-tx  # back-to-back transactions research end to end (needs Docker)
 npm run abi-registry -- check # check the ABI registry files (show <address>, from-index, normalize: see tools/abi-registry)
 npm run abi-registry:recheck # call each registry contract's probe functions on mainnet (read only)

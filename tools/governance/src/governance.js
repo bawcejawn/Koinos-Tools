@@ -28,7 +28,14 @@ export const ENTRY_POINTS = Object.freeze({
   get_proposals: 0xd44caa11,
 });
 export const SUBMIT_PROPOSAL_ENTRY = 0xe74b785c;
-const READ_ENTRY_POINTS = new Set(Object.values(ENTRY_POINTS));
+
+// System upgrades are often proposed as calls to the code launcher (koinos-contracts-as
+// contracts/bytelauncher): "upload_contract(bytecode_name, contract_id)" copies code that someone
+// saved, under a name, in the code store (contracts/bytestorage) onto a system contract. Saved code
+// can never be changed or deleted, so reading it by name shows exactly what would be installed.
+export const CODE_LAUNCHER = Object.freeze({ address: '1H3DobdV873CM5DtqDkhZMcn8eHgMfHJ1T', uploadContract: 0x877511dd });
+export const CODE_STORE = Object.freeze({ address: '1GArWiQwb1Wn1yB7VBSUfyhJr4Yv9SW8Pj', getBytecode: 0xb61ca37c });
+const READ_ENTRY_POINTS = new Set([...Object.values(ENTRY_POINTS), CODE_STORE.getBytecode]);
 
 // Status numbers, as the contract stores them (koinos-proto governance.proto, proposal_status).
 export const STATUS = ['pending', 'active', 'approved', 'expired', 'applied', 'failed', 'reverted'];
@@ -100,7 +107,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function rpcCall(url, method, params, { timeoutMs = LIMITS.timeoutMs, fetchImpl = globalThis.fetch, retries = LIMITS.retries, retryMs = 1500 } = {}) {
   if (!READ_METHODS.has(method)) throw new Error(`${method} is not a read method this tool may call`);
   if (method === 'chain.read_contract' && !READ_ENTRY_POINTS.has(params?.entry_point)) {
-    throw new Error('only the read-only governance entry points may be called');
+    throw new Error('only the read-only governance and code store entry points may be called');
   }
   for (let attempt = 0; ; attempt += 1) {
     const controller = new AbortController();
@@ -508,11 +515,81 @@ export function namesFromWatchlist(watchlist) {
   return names;
 }
 
+// The saved code's name and the system contract it would go onto, when an operation is a call to
+// the code launcher; otherwise null. Names are checked so only plain text is ever shown.
+const CODE_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+export function launchOf(op) {
+  if (op?.type !== 'call_contract' || op.contractId !== CODE_LAUNCHER.address || op.entryPoint !== CODE_LAUNCHER.uploadContract) return null;
+  const out = { codeName: null, target: null };
+  try {
+    readMessage(fromHex(op.args || '0x'), {
+      1: bytesField((b) => { out.codeName = new TextDecoder('utf-8', { fatal: true }).decode(b); }),
+      2: bytesField((b) => { out.target = addressOf(b); }),
+    });
+  } catch {
+    return null;
+  }
+  return out.codeName && CODE_NAME.test(out.codeName) && isAddress(out.target) ? out : null;
+}
+
+// Arguments for the code store's get_bytecode: { name }.
+export function encodeGetBytecode(name) {
+  const w = new Writer();
+  w.bytes(1, new TextEncoder().encode(name));
+  return w.finish();
+}
+
+// The code store's answer: { size, bytecode, methods } where methods are the function names its
+// saved ABI lists (null if that ABI can't be read). The ABI is only read as plain JSON for its
+// method names: it is never given to a protobuf library (see CLAUDE.md, CVE-2026-41242).
+export function decodeStoredCode(bytes) {
+  const out = { name: null, bytecode: new Uint8Array(0), abiText: '' };
+  readMessage(bytes, {
+    1: bytesField((b) => { out.name = new TextDecoder().decode(b); }),
+    2: bytesField((b) => { out.bytecode = b; }),
+    3: bytesField((b) => { out.abiText = b.length <= 512 * 1024 ? new TextDecoder().decode(b) : ''; }),
+  });
+  if (!out.bytecode.length) throw new ProtoError('the code store has no code under that name');
+  let methods = null;
+  try {
+    const abi = JSON.parse(out.abiText);
+    const keys = abi && typeof abi.methods === 'object' && !Array.isArray(abi.methods) ? Object.keys(abi.methods) : null;
+    if (keys && keys.length <= 300 && keys.every((k) => /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k))) methods = keys.sort();
+  } catch {
+    methods = null;
+  }
+  return { size: out.bytecode.length, bytecode: out.bytecode, methods };
+}
+
+// Reads the code saved under each name the proposals would launch: { name: { size, sha256, methods } }
+// or { name: { error } }. Each name is read once.
+export async function readLaunchedCode(url, proposals, { store = CODE_STORE.address, ...opts } = {}) {
+  const names = new Set();
+  for (const p of proposals) for (const op of p.operations ?? []) { const l = launchOf(op); if (l) names.add(l.codeName); }
+  const out = {};
+  for (const name of names) {
+    try {
+      const stored = decodeStoredCode(await readContract(url, store, CODE_STORE.getBytecode, encodeGetBytecode(name), opts));
+      out[name] = { size: stored.size, sha256: await fingerprint(stored.bytecode), methods: stored.methods };
+    } catch (e) {
+      out[name] = { error: String(e.message).slice(0, 160) };
+    }
+  }
+  return out;
+}
+
+// True when two proposals make exactly the same changes (in any order): either one passing is enough.
+export function sameChanges(a, b) {
+  const key = (p) => (p.operations ?? []).map((op) => JSON.stringify({ ...op, bytecode: op.bytecode ? toHex(op.bytecode) : undefined })).sort().join('|');
+  return !a.broken && !b.broken && a.operations.length > 0 && key(a) === key(b);
+}
+
 const contractText = (id, names) => (names[id] ? `${names[id]} (${id})` : `contract ${id}`);
 
 // What one operation does, in plain words: { title, details: [text] }. codeHash: the bytecode's
-// fingerprint (from fingerprint()), when known; known: { address: codeSha256 } of watched contracts.
-export function describeOperation(op, { names = {}, codeHash = null, known = {} } = {}) {
+// fingerprint (from fingerprint()), when known; known: { address: codeSha256 } of watched contracts;
+// launched: readLaunchedCode()'s answer; currentMethods: { address: [function names today] }.
+export function describeOperation(op, { names = {}, codeHash = null, known = {}, launched = {}, currentMethods = {} } = {}) {
   switch (op.type) {
     case 'upload_contract': {
       const details = [`New code: ${op.bytecode.length.toLocaleString('en-US')} bytes.`];
@@ -525,11 +602,31 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {} 
       details.push(flags.length ? `The contract decides who may: ${flags.join(', ')}.` : 'The contract does not take over any permission checks.');
       return { title: `Replace the code of ${contractText(op.contractId, names)}`, details };
     }
-    case 'call_contract':
+    case 'call_contract': {
+      const launch = launchOf(op);
+      if (launch) {
+        const details = [`The new code is the one saved as "${launch.codeName}" in the Koinos code store, where saved code can never be changed.`];
+        const code = launched[launch.codeName];
+        if (code?.sha256) {
+          details.push(`New code: ${code.size.toLocaleString('en-US')} bytes, fingerprint (sha256) ${code.sha256}.`);
+          if (known[launch.target] === code.sha256) details.push('This is the same code the contract runs now.');
+          else if (known[launch.target]) details.push(`This is different from the code the contract runs now (${known[launch.target].slice(0, 12)}…).`);
+          const now = currentMethods[launch.target];
+          if (code.methods && now) {
+            const added = code.methods.filter((m) => !now.includes(m));
+            const gone = now.filter((m) => !code.methods.includes(m));
+            details.push(added.length || gone.length
+              ? `Functions listed with it: new ${added.join(', ') || 'none'}; no longer listed ${gone.join(', ') || 'none'}.`
+              : 'It lists the same functions as today.');
+          } else if (code.methods) details.push(`Functions listed with it: ${code.methods.join(', ')}.`);
+        } else if (code?.error) details.push(`The saved code could not be read just now (${code.error}).`);
+        return { title: `Replace the code of ${contractText(launch.target, names)}`, details, launch };
+      }
       return {
         title: `Call ${contractText(op.contractId, names)}`,
         details: [`Entry point ${hexEntry(op.entryPoint)}, with ${Math.max(0, (op.args.length - 2) / 2)} bytes of arguments.`],
       };
+    }
     case 'set_system_call': {
       const name = SYSTEM_CALLS[op.callId] ?? 'unknown';
       const target = op.target.contractId
@@ -546,9 +643,30 @@ export function describeOperation(op, { names = {}, codeHash = null, known = {} 
   }
 }
 
+// For each proposal id, the other proposals that make exactly the same changes.
+export function twinsOf(proposals) {
+  const out = {};
+  for (const a of proposals) out[a.id] = proposals.filter((b) => b !== a && b.id && sameChanges(a, b)).map((b) => b.id);
+  return out;
+}
+
+// What a block producer adds to its node's config.yml to vote yes on these proposals
+// (koinos-block-producer's approve-proposals option; restart the block producer afterwards).
+export function voteConfig(ids) {
+  const good = ids.filter(isProposalId);
+  if (!good.length) throw new Error('no proposal id to vote for');
+  return ['approve-proposals:', ...good.map((id) => `  - "${id}"`)].join('\n');
+}
+
 // A one-line plain summary of a proposal.
 export function summarize(p, { names = {} } = {}) {
   if (p.broken) return `This proposal could not be read (${p.problem}). Check it on a block explorer before trusting it.`;
+  const targets = p.operations.map((op) => launchOf(op)?.target ?? null);
+  if (targets.length && targets.every(Boolean)) {
+    const list = targets.map((t) => names[t] ?? t);
+    const text = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
+    return `Upgrade ${list.length === 1 ? 'one system contract' : `${list.length} system contracts`}: install new code for ${text}.${p.updatesGovernance ? ' It changes governance itself, so it needs 75% of the votes.' : ''}`;
+  }
   const parts = p.operations.map((op) => describeOperation(op, { names }).title);
   const text = parts.length > 3 ? `${parts.slice(0, 3).join('; ')}; and ${parts.length - 3} more` : parts.join('; ');
   return `${text}.${p.updatesGovernance ? ' It changes governance itself, so it needs 75% of the votes.' : ''}`;
@@ -587,13 +705,14 @@ export function explain(p, { head, msPerBlock = TARGET_MS_PER_BLOCK, per = perio
 }
 
 // Reads everything from one node: head, proposals and (optionally) recent votes.
-export async function readGovernance(url, { contract = GOVERNANCE_ADDRESS, chainId = MAINNET_CHAIN_ID, voteBlocks = 1000, ...opts } = {}) {
+export async function readGovernance(url, { contract = GOVERNANCE_ADDRESS, chainId = MAINNET_CHAIN_ID, voteBlocks = 1000, codeStore = CODE_STORE.address, ...opts } = {}) {
   const head = await readHead(url, opts);
   if (chainId && head.chainId !== chainId) throw new RpcError('this node is on another chain', 'wrong-chain');
   const proposals = await readProposals(url, { contract, ...opts });
   let votes = null;
   if (voteBlocks > 0) votes = voteStats(await readRecentVotes(url, { headId: head.headId, headHeight: head.height, count: voteBlocks, ...opts }));
-  return { head, proposals, votes };
+  const launched = codeStore ? await readLaunchedCode(url, proposals, { store: codeStore, ...opts }) : {};
+  return { head, proposals, votes, launched };
 }
 
 // Tries each node in turn until one answers: read-only failover.

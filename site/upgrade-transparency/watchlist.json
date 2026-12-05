@@ -118,6 +118,12 @@
       }
     },
     {
+      "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9",
+      "name": "Koinos Fund",
+      "group": "system",
+      "known": null
+    },
+    {
       "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
       "name": "A Few Pools pool contract",
       "group": "app",
