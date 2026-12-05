@@ -20,22 +20,37 @@ but every tool and standard here is meant for any wallet, dapp or node operator.
 Built in this order, one pull request each. For each one we first check what the community
 already has, and link to it or build on it rather than copy it.
 
-| Order | # | Item | Kind | Status |
-|---|---|---|---|---|
-| 0 | – | Repo setup: README, rules, tests, CI, website hub | setup | done |
-| 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://bawcejawn.github.io/Koinos-Tools/local-chain/), [code](tools/local-chain/) | tool | live |
-| 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://bawcejawn.github.io/Koinos-Tools/koilib-fixes/), [code](tools/koilib-fixes/) | tool | live |
-| 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given | tool | planned |
-| 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | tool | planned |
-| 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | standard | planned |
-| 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | standard | planned |
-| 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | standard | planned |
-| 8 | 5 | Upgrade transparency: a standard plus a page listing pending contract upgrades | standard | planned |
-| 9 | 16 | Block producer and node health board: a free browser page with alerts | tool | planned |
-| 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | research | planned |
+| Order | # | Item | Group | Kind | Status |
+|---|---|---|---|---|---|
+| 0 | – | Repo setup: README, rules, tests, CI, website hub | – | setup | done |
+| 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://bawcejawn.github.io/Koinos-Tools/local-chain/), [code](tools/local-chain/) | Developer | tool | live |
+| 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://bawcejawn.github.io/Koinos-Tools/koilib-fixes/), [code](tools/koilib-fixes/) | Developer | tool | live |
+| 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given | Wallet | tool | planned |
+| 4 | 1 | Contract source verification: link a contract's code fingerprint to its public source and build settings | Developer | tool | planned |
+| 5 | 2 | Verified token list and look-alikes: an open file and standard any wallet or dapp can read | Wallet | standard | planned |
+| 6 | 14 | Open price feed standard (TWAP): how contracts read a fair, time-weighted price from DEX pools | Trading | standard | planned |
+| 7 | 13 | Shared swap and quote standard: routing across KoinDX, order books and other pools | Trading | standard | planned |
+| 8 | 5 | Upgrade transparency: a standard plus a page listing pending contract upgrades | Network | standard | planned |
+| 9 | 16 | Block producer and node health board: a free browser page with alerts | Network | tool | planned |
+| 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | Developer | research | planned |
+| 11 | 20 | Contract ABI registry: an open list of contract ABIs (the names and inputs of each contract's functions), read from the chain where a contract publishes one | Developer | tool | planned |
+| 12 | 19 | Transaction explainer: read in plain words what a transaction will do before you sign it | Wallet | tool | planned |
+| 13 | 21 | Wallet safety scanner: risky allowances, unknown contracts and look-alike tokens for any address | Wallet | tool | planned |
+| 14 | 22 | Mana calculator: how much Mana you have, what actions cost, and when it refills | Wallet | tool | planned |
+| 15 | 23 | Governance tracker: every governance proposal, its stage and its votes so far | Network | tool | planned |
+| 16 | 24 | Public node list with health checks: public API nodes, checked often, for apps to fail over | Network | tool | planned |
+| 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token | Network | tool | planned |
+| 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you when something happens on chain | Developer | tool | planned |
+| 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name | Wallet | tool | planned |
 
 The same list drives the website: it lives in [`site/tools.json`](site/tools.json), and a test
-checks that this table and that file agree.
+checks that this table and that file agree. The website shows the tools in four groups (Wallet,
+Developer, Network, Trading) so the list stays easy to scan as it grows.
+
+Orders 11 to 19 were added on 2026-12-05. What each one can reuse from A Few Pools, Knode Games and
+the wider Koinos community is in [docs/research/new-tools-sources.md](docs/research/new-tools-sources.md).
+The ABI registry comes before the transaction explainer because the explainer needs ABIs to put
+contract calls into words.
 
 ## Related community work
 
@@ -44,6 +59,8 @@ checks that this table and that file agree.
 - [koinos/koinos-contract-standards](https://github.com/koinos/koinos-contract-standards): the official KCS standards (KCS-4 tokens and others).
 - [koilib](https://www.npmjs.com/package/koilib): the main JavaScript library for Koinos.
 - [docs.koinos.io/resources](https://docs.koinos.io/resources): the official list of community resources.
+- [Koinos Nicknames](https://hive.blog/koinos/@jga/nicknames) by Julián González: the on-chain @name contract our name lookup will read.
+- [Koinos governance](https://docs.koinos.io/overview/governance): how proposals and block producer votes work.
 
 ## Folder layout
 

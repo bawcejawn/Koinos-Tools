@@ -29,7 +29,9 @@ header, main, footer { max-width: 1040px; margin: 0 auto; padding: 1.5rem; }
 header h1 { margin: 0 0 .25rem; }
 header p { margin: 0; color: var(--muted); }
 a { color: var(--accent); }
-#tools {
+.group h2 { font-size: 1.25rem; margin: 1.75rem 0 .75rem; }
+.group h2 .count { font-size: .85rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
+.cards {
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -40,7 +42,7 @@ a { color: var(--accent); }
   border-radius: 12px;
   padding: 1rem 1.25rem;
 }
-.card h2 { font-size: 1.1rem; margin: .25rem 0 .5rem; }
+.card h3 { font-size: 1.1rem; margin: .25rem 0 .5rem; }
 .card p { margin: 0; }
 .meta { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .status { margin-left: .5rem; }
