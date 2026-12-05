@@ -2,7 +2,7 @@
 // height, then a few sample batches of blocks, and reports bytes, time, and how many contract
 // uploads the samples hold. READ ONLY and small (a handful of requests).
 //
-//   node tools/token-list/src/scan-probe.js [--node https://api.koinos.io] [--samples 5] [--batch 1000]
+//   node tools/token-list/src/scan-probe.js [--node https://api.koinos.io]
 
 import { fileURLToPath } from 'node:url';
 
@@ -30,45 +30,48 @@ export function countUploads(result) {
   return { blocks, txs, uploads };
 }
 
-export async function probe({ url = 'https://api.koinos.io', samples = 5, batch = 1000, log = console.log } = {}) {
-  const head = (await rpc(url, 'chain.get_head_info', {})).result;
-  const height = Number(head.head_topology.height);
-  log(`Head height: ${height}`);
-  let size = batch;
-  const rows = [];
-  for (let i = 0; i < samples; i += 1) {
-    const start = Math.max(1, Math.floor((height - size) * ((i + 0.5) / samples)));
-    let answer;
+export async function probe({ urls = ['https://api.koinos.io', 'https://api.koinosblocks.com'], sizes = [100, 20], log = console.log } = {}) {
+  const results = [];
+  for (const url of urls) {
+    let head;
     try {
-      answer = await rpc(url, 'block_store.get_blocks_by_height', {
-        head_block_id: head.head_topology.id, ancestor_start_height: String(start), num_blocks: size, return_block: true, return_receipt: false,
-      });
+      head = (await rpc(url, 'chain.get_head_info', {})).result;
     } catch (e) {
-      log(`batch of ${size} at ${start} failed: ${e.message}`);
-      if (size > 100) { size = 100; i -= 1; continue; }
-      throw e;
+      log(`${url}: ${e.message}`);
+      continue;
     }
-    const counts = countUploads(answer.result);
-    rows.push({ start, ...counts, bytes: answer.bytes, ms: answer.ms });
-    log(`  from ${start}: ${counts.blocks} blocks, ${counts.txs} transactions, ${counts.uploads} uploads, ${(answer.bytes / 1e6).toFixed(2)} MB, ${answer.ms} ms`);
+    const height = Number(head.head_topology.height);
+    log(`${url}: head height ${height}`);
+    // Recent, middle and old blocks: deep history can be slower to serve.
+    for (const start of [height - 2000, Math.floor(height / 2), 1000]) {
+      for (const size of sizes) {
+        try {
+          const answer = await rpc(url, 'block_store.get_blocks_by_height', {
+            head_block_id: head.head_topology.id, ancestor_start_height: String(start), num_blocks: size, return_block: true, return_receipt: false,
+          });
+          const counts = countUploads(answer.result);
+          results.push({ url, height, start, size, ...counts, bytes: answer.bytes, ms: answer.ms });
+          log(`  ${url} from ${start} x${size}: ${counts.blocks} blocks, ${counts.txs} tx, ${counts.uploads} uploads, ${answer.bytes} bytes, ${answer.ms} ms`);
+          break;
+        } catch (e) {
+          log(`  ${url} from ${start} x${size}: failed (${e.message.slice(0, 120)})`);
+        }
+      }
+    }
   }
-  const blocks = rows.reduce((a, r) => a + r.blocks, 0) || 1;
-  const bytesPerBlock = rows.reduce((a, r) => a + r.bytes, 0) / blocks;
-  const msPerBlock = rows.reduce((a, r) => a + r.ms, 0) / blocks;
-  const estimate = {
-    height, batchSize: size,
-    totalGB: +((bytesPerBlock * height) / 1e9).toFixed(1),
-    hoursOneAtATime: +((msPerBlock * height) / 3.6e6).toFixed(1),
-    requests: Math.ceil(height / size),
-    uploadsInSamples: rows.reduce((a, r) => a + r.uploads, 0),
-    blocksSampled: blocks,
-  };
-  log(`Estimate for a full scan: ${JSON.stringify(estimate)}`);
-  return estimate;
+  const ok = results.filter((r) => r.blocks > 0);
+  if (ok.length) {
+    const blocks = ok.reduce((a, r) => a + r.blocks, 0);
+    const bytes = ok.reduce((a, r) => a + r.bytes, 0);
+    const ms = ok.reduce((a, r) => a + r.ms, 0);
+    const height = ok[0].height;
+    log(`Estimate for a full scan of ${height} blocks: ${((bytes / blocks) * height / 1e9).toFixed(1)} GB, ${((ms / blocks) * height / 3.6e6).toFixed(1)} hours one request at a time`);
+  }
+  return results;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
-  probe({ url: arg('--node', 'https://api.koinos.io'), samples: Number(arg('--samples', 5)), batch: Number(arg('--batch', 1000)) })
+  probe(process.argv.includes('--node') ? { urls: [arg('--node')] } : {})
     .catch((e) => { console.error(`Error: ${e.message}`); process.exitCode = 1; });
 }

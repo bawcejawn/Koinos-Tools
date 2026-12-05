@@ -2,7 +2,7 @@
   "name": "Koinos Tools verified token list",
   "standard": "koinos-token-list/1",
   "version": {
-    "major": 1,
+    "major": 2,
     "minor": 0,
     "patch": 0
   },
@@ -38,6 +38,18 @@
           "symbol": "vKOIN",
           "address": "0xa50ad3a559A10f384a5bB2e27516f63E0B937b1A",
           "note": "KOIN on Ethereum, bridged 1:1 by Vortex."
+        },
+        {
+          "chain": "solana",
+          "symbol": "vKOIN",
+          "address": "8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G",
+          "note": "vKOIN carried from Ethereum to Solana by the Wormhole bridge. To get KOIN back, bridge to Ethereum first.",
+          "sources": [
+            {
+              "name": "Solflare: Vortex Koin (Wormhole)",
+              "url": "https://www.solflare.com/prices/vortex-koin-wormhole/8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G/"
+            }
+          ]
         }
       ],
       "sources": [
@@ -845,20 +857,6 @@
       "symbol": "KOIN",
       "looksLike": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
       "reason": "The original ERC-20 KOIN from before Koinos mainnet. It is not vKOIN, and the Vortex bridge does not use it.",
-      "sources": [
-        {
-          "name": "A Few Pools official token list",
-          "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
-        }
-      ],
-      "checked": "2026-12-05"
-    },
-    {
-      "chain": "solana",
-      "address": "8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G",
-      "symbol": "vKOIN",
-      "looksLike": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
-      "reason": "A copy of vKOIN made by another bridge (Wormhole) on Solana. The Vortex bridge does not use it.",
       "sources": [
         {
           "name": "A Few Pools official token list",

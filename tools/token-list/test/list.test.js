@@ -16,7 +16,10 @@ test('the shipped mainnet list follows the standard', () => {
   assert.equal(list.standard, STANDARD);
   assert.equal(list.chainId, MAINNET_CHAIN_ID);
   assert.ok(list.tokens.length >= 30);
-  assert.ok(list.lookalikes.length >= 5);
+  assert.ok(list.lookalikes.length >= 4);
+  // Carl, 2026-12-05: vKOIN on Solana is Vortex's vKOIN carried by Wormhole, not a copy.
+  assert.ok(!list.lookalikes.some((l) => l.address === '8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G'));
+  assert.ok(list.tokens.find((t) => t.symbol === 'KOIN').otherChains.some((o) => o.chain === 'solana' && o.address === '8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G'));
 });
 
 test('KOIN and VHP use the same addresses as the allowance checker and koilib', () => {
