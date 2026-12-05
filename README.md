@@ -52,6 +52,12 @@ already has, and link to it or build on it rather than copy it.
 | 25 | 34 | Chain memory: every contract ever uploaded, its code family, tokens and upgrade history, as open files; starts when the whole-chain scan is in. | Developer | tool | planned |
 | 26 | 35 | Burn and block reward calculator: what burning KOIN and producing blocks (yourself or in a pool) earns, from live chain numbers checked against real blocks. [Page](https://bawcejawn.github.io/Koinos-Tools/burn-rewards/), [code](tools/burn-rewards/) | Network | tool | live |
 | 27 | 36 | Contract diff: compare two versions of a contract (or two contracts): code, upgrade rights, size and functions added or removed, from its upload history. [Page](https://bawcejawn.github.io/Koinos-Tools/contract-diff/), [code](tools/contract-diff/) | Developer | tool | live |
+| 28 | 37 | Token lock: vesting, staking rewards and liquidity lock: lock tokens until a date or release them bit by bit, pay staking rewards, or lock pool shares so liquidity cannot be pulled. | Developer | tool | planned |
+| 29 | 38 | 2-of-3 multisig wallet: a shared wallet where any 2 of 3 keys must agree before tokens move. | Developer | tool | planned |
+| 30 | 39 | Escrow for OTC and P2P deals: both sides deposit, the swap happens only when both are in, and everyone can take their tokens back after a deadline. | Developer | tool | planned |
+| 31 | 40 | DAO voting: proposals token holders vote on with locked tokens, a start, an end and a minimum turnout; built from the A Few Pools votes contract. | Developer | tool | planned |
+| 32 | 41 | Fair sale with a bonding curve: a token sold at a price that rises by a public formula as more is sold, and can be sold back (not a launchpad). | Developer | tool | planned |
+| 33 | 42 | Raffle and giveaway with provably fair winners: winners picked from future Koinos blocks, checkable by anyone; based on the WinFairly draw method. | Developer | tool | planned |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
@@ -65,7 +71,8 @@ The ABI registry comes before the transaction explainer because the explainer ne
 contract calls into words.
 
 Orders 20 to 28 were added on 2026-12-05 from Carl's second list. From number 28 on, numbers go up
-by one with no gaps, in build order.
+by one with no gaps, in build order. Orders 28 to 33 (numbers 37 to 42) are the contract templates
+that follow the token launch template, added on 2026-12-05.
 
 ## Related community work
 
