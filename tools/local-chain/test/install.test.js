@@ -35,7 +35,7 @@ test('the script is plain ASCII (Windows PowerShell 5.1 misreads other character
   assert.doesNotMatch(text, /[^\x00-\x7F]/);
 });
 
-test('it downloads only this repo, installs only the two known apps, and never changes policy', () => {
+test('it downloads only this repo, installs only the two known apps, runs no docker commands itself, and never changes policy', () => {
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
     assert.match(url, /^https:\/\/(github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\//, url);
@@ -45,6 +45,9 @@ test('it downloads only this repo, installs only the two known apps, and never c
   assert.doesNotMatch(text, /Set-ExecutionPolicy/i);
   assert.doesNotMatch(text, /docker\s+(rm|stop|kill|system|volume|compose\s+down)/i);
   assert.match(text, /\$Npm = 'npm\.cmd'/, 'calls npm.cmd so the default execution policy cannot block it');
+  assert.match(text, /& node \$cli start/, 'starts the chain with node.exe so Ctrl+C stops it cleanly');
+  assert.match(text, /--source winget/);
+  assert.match(text, /Rename-Item -LiteralPath \$InstallDir/, 'renames before deleting, so a locked file loses nothing');
   assert.match(text, /--ignore-scripts/);
 });
 
@@ -91,6 +94,7 @@ test('it sets up a working copy, and running it again replaces its own copy', { 
   assert.match(help.stdout, /npm run chain/);
 
   writeFileSync(join(dir, 'old-file.txt'), 'from the last install');
+  assert.equal(existsSync(join(dir, '.env')), false, '.env files are never copied');
   const again = ps('-SkipPrereqs', '-NoStart', '-SourceDir', REPO, '-InstallDir', dir);
   assert.equal(again.code, 0, again.out);
   assert.equal(existsSync(join(dir, 'old-file.txt')), false);

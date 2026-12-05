@@ -39,6 +39,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # makes downloads much faster in Windows PowerShell 5.1
+# Older Windows PowerShell may not offer TLS 1.2 by default; GitHub needs it.
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 
 $ZipUrl = 'https://github.com/bawcejawn/Koinos-Tools/archive/refs/heads/main.zip'
 $Marker = '.koinos-tools-install'
@@ -95,8 +97,9 @@ function Winget-Install([string]$Id, [string]$Name) {
       'Install "App Installer" from the Microsoft Store, or install ' + $Name + ' yourself, then paste the line again.')
   }
   Info "Installing $Name with winget (Windows may ask for permission: click Yes)..."
-  & winget install --id $Id --exact --silent --accept-source-agreements --accept-package-agreements
-  if ($LASTEXITCODE -ne 0) { Fail "Installing $Name failed (winget exit code $LASTEXITCODE). Restart your PC and paste the line again." }
+  & winget install --id $Id --exact --source winget --silent --accept-source-agreements --accept-package-agreements
+  # -1978335189 (0x8A15002B) means "already installed, nothing newer": fine.
+  if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { Fail "Installing $Name failed (winget exit code $LASTEXITCODE). Restart your PC and paste the line again." }
   Refresh-Path
 }
 
@@ -111,7 +114,8 @@ function Docker-State {
 
 function Docker-Ready { return ((Docker-State) -eq 'ready') }
 
-$InstallDir = [IO.Path]::GetFullPath($InstallDir)
+# Resolve relative paths against PowerShell's current folder (GetFullPath would use the process's).
+$InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 Write-Host 'Koinos Tools: local test chain setup (a private chain on this computer, never mainnet)' -ForegroundColor Cyan
 
 if ($CheckOnly) {
@@ -142,7 +146,14 @@ if (-not $SkipPrereqs) {
   if ((Node-Major) -ge $MinNode) { Ok "Node.js $(& node --version)" }
   else {
     Winget-Install 'OpenJS.NodeJS.LTS' 'Node.js'
-    if ((Node-Major) -lt $MinNode) { Fail 'Node.js was installed but this window cannot see it yet. Close PowerShell, open a new one, and paste the line again.' }
+    if ((Node-Major) -lt $MinNode) {
+      $found = Get-Command node -ErrorAction SilentlyContinue
+      if ($found) {
+        Fail ("An older Node.js ($(Quiet 'node' @('--version'))) at $($found.Source) is used first. " +
+          "Uninstall it (Settings > Apps) or update it to version $MinNode or newer, then paste the line again.")
+      }
+      Fail 'Node.js was installed but this window cannot see it yet. Close PowerShell, open a new one, and paste the line again.'
+    }
     Ok "Node.js $(& node --version)"
   }
 
@@ -155,7 +166,7 @@ if (-not $SkipPrereqs) {
     # A fresh Docker Desktop needs a restart (it turns on Windows features and adds you to the
     # docker-users group), so stop here with a clear next step instead of waiting and failing.
     Write-Host ''
-    Write-Host '   Docker Desktop is installed. One restart is needed:' -ForegroundColor Yellow
+    Write-Host '   Docker Desktop is installed. A restart is needed (Docker may ask for one more later):' -ForegroundColor Yellow
     Write-Host '   1. Restart your PC.'
     Write-Host '   2. Open Docker Desktop from the Start menu, accept its terms (you can skip the sign-in),'
     Write-Host '      and wait until it says "Engine running". If it asks to update WSL, click to allow it.'
@@ -169,12 +180,15 @@ if (-not $SkipPrereqs) {
     Info 'Waiting for Docker Desktop to start (up to 10 minutes).'
     Info 'The first time, Docker shows a window: accept the terms, and you can skip the sign-in.'
     $deadline = (Get-Date).AddMinutes(10)
-    while (-not (Docker-Ready)) {
-      if ((Docker-State) -eq 'windows') {
+    while ($true) {
+      $state = Docker-State # one docker call per check
+      if ($state -eq 'ready') { break }
+      if ($state -eq 'windows') {
         Fail 'Docker is set to Windows containers. Right-click the Docker whale icon near the clock, choose "Switch to Linux containers...", then paste the line again.'
       }
       if ((Get-Date) -gt $deadline) {
-        Fail 'Docker Desktop did not start. Restart your PC, open Docker Desktop from the Start menu, wait for "Engine running", then paste the line again.'
+        Fail ('Docker Desktop did not start. Restart your PC, open Docker Desktop from the Start menu, wait for "Engine running", then paste the line again. ' +
+          'If it still does not start, check that virtualization is on: open Task Manager, click Performance, then CPU, and look for "Virtualization: Enabled".')
       }
       Start-Sleep -Seconds 5
     }
@@ -189,17 +203,22 @@ if (Test-Path -LiteralPath $InstallDir) {
   if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $Marker))) {
     Fail "$InstallDir already exists and was not made by this setup, so it was left alone. Move or rename it, or use -InstallDir to pick another folder."
   }
+  # Rename first: if a file is in use the rename fails and nothing is lost (a half-deleted folder
+  # would lose its marker and lock the user out). Then delete the renamed copy.
+  $old = "$InstallDir.old-" + [Guid]::NewGuid().ToString('N').Substring(0, 8)
   try {
-    Remove-Item -LiteralPath $InstallDir -Recurse -Force
+    Rename-Item -LiteralPath $InstallDir -NewName (Split-Path -Leaf $old)
   } catch {
-    Fail "Could not replace $InstallDir (a file in it is in use). Close any window where the local chain is running, then paste the line again."
+    Fail "Could not replace $InstallDir (a file in it is in use). Close any window where the local chain is running, and any program with a file from that folder open, then paste the line again."
   }
+  Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $old) { Info "Note: could not delete the old copy $old. You can delete it later." }
 }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('koinos-tools-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
   if ($SourceDir) {
-    $from = [IO.Path]::GetFullPath($SourceDir)
+    $from = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SourceDir)
     Info "Copying from $from"
   } else {
     Info "Downloading $ZipUrl"
@@ -211,7 +230,7 @@ try {
   }
   New-Item -ItemType Directory -Path $InstallDir | Out-Null
   foreach ($item in Get-ChildItem -LiteralPath $from -Force) {
-    if (@('.git', 'node_modules', 'local-chain-data') -contains $item.Name) { continue }
+    if (@('.git', 'node_modules', 'local-chain-data') -contains $item.Name -or $item.Name -like '.env*') { continue }
     Copy-Item -LiteralPath $item.FullName -Destination $InstallDir -Recurse -Force
   }
   Set-Content -LiteralPath (Join-Path $InstallDir $Marker) -Value 'Made by tools/local-chain/install.ps1. Safe to delete this folder.'
@@ -229,14 +248,17 @@ try {
   Ok 'libraries installed'
 
   # ---------- 4. Start ----------
+  # node.exe directly (not npm.cmd): Ctrl+C then stops the chain cleanly, without cmd.exe's
+  # "Terminate batch job (Y/N)?" question.
+  $cli = Join-Path $InstallDir 'tools\local-chain\src\cli.js'
   if ($NoStart) {
-    Write-Host "`nSet up in $InstallDir. Start the chain with:  cd `"$InstallDir`"; $Npm run chain" -ForegroundColor Cyan
+    Write-Host "`nSet up in $InstallDir. Start the chain with:  node `"$cli`" start" -ForegroundColor Cyan
     return
   }
   Step '5/5 Starting the local test chain'
   Info 'Keep this window open while you use the chain. Press Ctrl+C to stop it.'
-  Info "To get test tokens, open another PowerShell window and run:  cd `"$InstallDir`"; $Npm run chain:fund -- <your address>"
-  & $Npm run chain
+  Info "To get test tokens, open another PowerShell window and run:  node `"$cli`" fund <your address>"
+  & node $cli start
 } finally {
   Pop-Location
 }
