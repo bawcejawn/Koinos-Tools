@@ -151,6 +151,10 @@ export class Htlc {
     const now = this._now();
     System.require(args.deadline >= now + MIN_MS, "the deadline must be at least 1 hour away");
     System.require(args.deadline - now <= u64(MAX_DAYS) * DAY_MS, "the deadline can be at most 30 days away");
+    // The chain's authority check passes for ANY contract running inside a transaction the sender signed: allow
+    // only a direct call, or a call by the sender itself (a smart wallet).
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, args.sender), "the sender must call this directly, not through another contract");
     System.require(System.checkAuthority(authority.authorization_type.contract_call, args.sender), "not signed by the sender");
 
     const id = this.count.get()!.value + 1;

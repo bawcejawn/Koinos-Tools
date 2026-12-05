@@ -11,7 +11,7 @@ import {
 
 const A = '1K7BPMXh4syFdHfD7MFfTx2iFKjT7r7Tht';
 const TKN = '1a4MainUA1QWR7UKvTcz39D2qpF9hfucp';
-const KOIN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const SALE = '1AtomicxFzn5XbFpSbsW2D1xj4Vo291vE2';
 const metas = { sale: { symbol: 'TKN', decimals: 8, approve: true }, pay: { symbol: 'KOIN', decimals: 8, approve: false } };
 const NOW = 1_800_000_000_000;

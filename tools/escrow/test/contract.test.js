@@ -66,7 +66,7 @@ test('no mainnet escrow is pinned until Carl deploys one', () => {
 
 test('the TEST-ONLY attack contracts are generated from their messages.js and never shipped', async () => {
   const { BUILT_CODE, TOOL_SOURCES } = await import('../../../scripts/build-site.js');
-  for (const name of ['reenter-wallet', 'fee-token']) {
+  for (const name of ['reenter-wallet', 'fee-token', 'relay']) {
     const m = await import(`../e2e/contracts/${name}/messages.js`);
     const dir = new URL(`../e2e/contracts/${name}/`, import.meta.url);
     for (const [file, text] of Object.entries(filesFor(m))) assert.equal(readFileSync(new URL(file, dir), 'utf8'), text, `${name}/${file}`);
@@ -74,4 +74,16 @@ test('the TEST-ONLY attack contracts are generated from their messages.js and ne
   }
   assert.ok(!TOOL_SOURCES.some((d) => d.includes('e2e')));
   assert.ok(!BUILT_CODE.some(([from]) => from.includes('test-contracts')));
+});
+
+test('actions for a person accept only a direct call or the person\'s own smart wallet, never another contract', () => {
+  const src = read('assembly/Escrow.ts');
+  assert.match(src, /_requireAuthority\(account: Uint8Array, who: string\): void \{\s*const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\),/);
+  assert.doesNotMatch(src.replace(/_requireAuthority\(account[\s\S]*?\n {2}\}\n/, ''), /System\.checkAuthority\(/, 'every authority check goes through _requireAuthority');
+});
+
+test('the page code checks allowances: none on a set-up account, none on the escrow for tokens going in', () => {
+  const lib = readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
+  assert.match(lib, /await checkSetupAccount\(provider, escrow, \{ network \}\);\s*const operations = clone\(buildDeployOperations/);
+  assert.ok(lib.indexOf('await assertNoAllowances(provider, escrow, deposits') < lib.indexOf('const sent = await signAndSend({ provider, signer, chainId, network, payer: me'));
 });

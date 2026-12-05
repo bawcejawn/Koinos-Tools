@@ -7,12 +7,13 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, chainNow, checkNetwork, readTokenMeta, sha256Hex, signAndSend,
 } from '../../escrow/src/escrow.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-htlc/1';
 // SHA-256 of every Koinos lock contract build this repo published. The newest equals contract/wasm.sha256.
 export const TEMPLATE_CODE = Object.freeze({
-  efc459463d7a1a6ca41729547a58aa02b62940ac0324dedd88dce337b45871d0: TEMPLATE,
+  '7b600ca7dcd5a362eabba72de8a3f3cbcb7aa3218bef8d72105b88627ba54aba': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -116,6 +117,8 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     if (args.sender !== me) throw new Error('The lock must be sent from the connected wallet. Nothing was sent.');
     const meta = await readTokenMeta(nodeUrl, provider, args.token);
     operations = await buildKoinosLockOperations(htlc, args, meta);
+    // the tokens going in must not be movable by an allowance the contract's address gave before it was sealed
+    await assertNoAllowances(provider, htlc, [args.token], { network: 'test' });
   } else if (action === 'claim' || action === 'refund') {
     const l = await readKoinosLock({ provider, address: htlc, id });
     check(l, await chainNow(provider));
@@ -139,6 +142,7 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, wa
   if (!TEMPLATE_CODE[sha]) throw new Error('This code is not a lock contract build published by Koinos Tools. Nothing was sent.');
   const htlc = signer.getAddress();
   if ((await readContractState(nodeUrl, htlc)).exists) throw new Error('This address already has a contract. Use a NEW, empty account. Nothing was sent.');
+  await checkSetupAccount(provider, htlc, { network: 'test' });
   const sent = await signAndSend({ provider, signer, chainId, network: 'test', payer: htlc, operations: clone(buildKoinosDeployOperations(htlc, bytecode)), waitMs, onStep });
   const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
   if (!h.ok) throw new Error(`Sent, but the contract does not read back as expected: ${h.reason}`);
