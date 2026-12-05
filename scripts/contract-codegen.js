@@ -11,8 +11,8 @@
 // list:<name>, list:address. Each tool's test calls filesFor() and compares with the files on disk.
 
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export function entryPoint(name) {
@@ -230,6 +230,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dir = resolve(process.argv[2] ?? '');
   const m = await import(pathToFileURL(`${dir}/messages.js`).href);
   for (const [file, text] of Object.entries(filesFor(m))) {
+    mkdirSync(dirname(resolve(dir, file)), { recursive: true });
     writeFileSync(resolve(dir, file), text);
     console.log(`wrote ${file}`);
   }
