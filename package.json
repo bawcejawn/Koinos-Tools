@@ -36,7 +36,11 @@
     "mana-costs": "node tools/mana-calculator/src/cli.js",
     "test:mana-calculator": "node --test tools/mana-calculator/e2e/mana-calculator.e2e.js",
     "token-holders": "node tools/token-holders/src/cli.js",
-    "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js"
+    "test:token-holders": "node --test tools/token-holders/e2e/token-holders.e2e.js",
+    "test:fast-tx": "node --test tools/fast-tx-research/e2e/fast-tx.e2e.js",
+    "abi-registry": "node tools/abi-registry/src/cli.js",
+    "abi-registry:recheck": "node tools/abi-registry/src/cli.js recheck",
+    "test:abi-registry": "node --test tools/abi-registry/e2e/abi-registry.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

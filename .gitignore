@@ -18,3 +18,4 @@ tools/twap-price/contract/build/
 site/health-board/data/
 site/mana-calculator/data/
 tools/token-holders/holders-data/
+tools/abi-registry/abi-data/
