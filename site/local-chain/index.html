@@ -7,6 +7,7 @@
   <meta name="description" content="One command starts a private Koinos test chain on your own computer, with test tokens.">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="./check.js"></script>
+  <script type="module" src="./guide.js"></script>
 </head>
 <body>
   <header>
@@ -29,71 +30,81 @@
       <li>A faucet: one command sends test tokens to any address.</li>
     </ul>
 
-    <h2>Start it on Windows: one click</h2>
-    <p><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></p>
-    <ol>
-      <li>Click the button above. Open the downloaded file <code>install-koinos-test-chain.cmd</code>
-        (in your browser's download list, or your <strong>Downloads</strong> folder).</li>
-      <li>Windows shows “Windows protected your PC” because the file is new to it: click <strong>More info</strong>,
-        then <strong>Run anyway</strong>.</li>
-      <li>A window opens and does everything below by itself (install what is missing, download, start).</li>
-    </ol>
-    <p>The file just runs the same setup as the paste below; you can
-      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read it here</a>.</p>
+    <h2>Start it on Windows</h2>
+    <p>Pick the tab that fits you, then follow the clicks. Nothing to type.</p>
 
-    <h2>Or: one paste into PowerShell</h2>
-    <div class="notice" id="docker">
-      <p><strong>Already have Docker Desktop?</strong> Just make sure it is open and says <strong>Engine running</strong>,
-        then paste the line below. The chain gets its own Docker project (<code>koinos-tools-local</code>) next to
-        whatever you already run, and nothing else is touched.</p>
-      <p><strong>Don't have Docker?</strong> The line below installs it for you. If you prefer to install it yourself
-        first: go to <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a>,
-        click <strong>Download for Windows</strong>, open the file, keep the default choices, and restart when it asks.
-        Then open <strong>Docker Desktop</strong>, accept the terms (you can skip the sign-in) and wait for
-        <strong>Engine running</strong>. Docker Desktop is free for personal use and small businesses.</p>
+    <div class="tabs" data-tabs>
+      <div class="tablist" role="tablist" aria-label="How to start">
+        <button type="button" role="tab" id="tab-have" aria-controls="panel-have" aria-selected="true">I already have Docker</button>
+        <button type="button" role="tab" id="tab-need" aria-controls="panel-need" aria-selected="false">I don't have Docker</button>
+        <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" aria-selected="false">PowerShell won't open</button>
+      </div>
+
+      <section class="panel" role="tabpanel" id="panel-have" aria-labelledby="tab-have">
+        <h3>Already have Docker Desktop?</h3>
+        <p>The chain gets its own Docker project (<code>koinos-tools-local</code>) next to whatever you already run.
+          Nothing else is touched.</p>
+        <ol class="clicks">
+          <li>Open <strong>Docker Desktop</strong> from the Start menu and wait until it says <strong>Engine running</strong>.</li>
+          <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
+          <li>Open the downloaded file (click it in your browser's download list).</li>
+          <li>Windows says “Windows protected your PC”: click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Wait for <strong>Ready.</strong> (the first time takes a few minutes). Keep the window open while you use the chain;
+            press <kbd>Ctrl</kbd>+<kbd>C</kbd> in it to stop.</li>
+        </ol>
+      </section>
+
+      <section class="panel" role="tabpanel" id="panel-need" aria-labelledby="tab-need">
+        <h3>Don't have Docker? The installer gets it for you.</h3>
+        <ol class="clicks">
+          <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
+          <li>Open the downloaded file. Windows says “Windows protected your PC”: click <strong>More info</strong>, then
+            <strong>Run anyway</strong>.</li>
+          <li>It installs Node.js and Docker Desktop. When Windows asks “Do you want to allow this app to make changes?”,
+            click <strong>Yes</strong>.</li>
+          <li>When the window says a restart is needed, restart your PC.</li>
+          <li>Open <strong>Docker Desktop</strong> from the Start menu. Click <strong>Accept</strong>, skip the sign-in, and wait for
+            <strong>Engine running</strong>. If it asks to update WSL or to restart once more, allow it.</li>
+          <li>Open the installer again (it is in your <strong>Downloads</strong> folder), then <strong>More info</strong> and
+            <strong>Run anyway</strong>. Wait for <strong>Ready.</strong></li>
+        </ol>
+        <p>Prefer to install Docker yourself? Get it from
+          <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free for personal
+          use), then use the “I already have Docker” tab.</p>
+      </section>
+
+      <section class="panel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix">
+        <h3>PowerShell closes at once with a “ServicePointManager” error?</h3>
+        <p>Windows' .NET settings file is damaged (this setup never changes it). The standard fix:</p>
+        <ol class="clicks">
+          <li>Click <strong>Start</strong>, type <code>cmd</code>, right-click <strong>Command Prompt</strong> and choose
+            <strong>Run as administrator</strong>. Click <strong>Yes</strong>.</li>
+          <li><button type="button" class="copy" data-copy="fix-machine-config">Copy the fix</button>
+            <pre id="fix-machine-config">cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
+copy machine.config machine.config.broken-backup
+copy /y machine.config.default machine.config</pre></li>
+          <li>Right-click inside the Command Prompt window to paste, and press <kbd>Enter</kbd>.</li>
+          <li>Open PowerShell again. Still closing? <button type="button" class="copy" data-copy="fix-sfc">Copy the repair command</button>
+            <pre id="fix-sfc">sfc /scannow</pre> Paste it into the same window, press <kbd>Enter</kbd>, wait (about 15 minutes) and restart.</li>
+        </ol>
+      </section>
     </div>
-    <ol>
-      <li>Click <strong>Start</strong>, type <code>PowerShell</code>, and open <strong>Windows PowerShell</strong>
-        (a normal window is fine; no need for “Run as administrator”).</li>
-      <li>Copy this whole line, right-click inside the PowerShell window to paste it, and press <kbd>Enter</kbd>:
-        <pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></li>
-      <li>It checks for Node.js and Docker Desktop and installs whichever is missing. If Windows asks
-        “Do you want to allow this app to make changes?”, click <strong>Yes</strong>.</li>
-      <li>If it had to install Docker Desktop, it stops and asks for one restart. Restart your PC, open
-        <strong>Docker Desktop</strong> from the Start menu, accept its terms (you can skip the sign-in) and wait for
-        <strong>Engine running</strong> (if it asks to update WSL or restart once more, allow it). Then open PowerShell
-        and paste the same line again.</li>
-      <li>Wait for <strong>Ready.</strong> The first start downloads about 300 MB. Keep the window open while you
-        use the chain; press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop it.</li>
-    </ol>
-    <p>The code goes into a <code>Koinos-Tools</code> folder in your user folder. To update, stop the chain
-      (<kbd>Ctrl</kbd>+<kbd>C</kbd>) and paste the line again: it replaces that folder with the newest version and starts a
-      fresh chain, so do not keep your own files in it. It is safe next to other Docker apps and Koinos nodes: it uses only its own Docker
-      project and ports 8280 and 8281, and stops if those are taken. To see what it would do without changing
-      anything, add a space and <code>-CheckOnly</code> at the end of the line, or read the
-      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">script</a> first.</p>
 
-    <h2>Or step by step</h2>
-    <p>You need two free programs. You only install them once.</p>
-    <ol>
-      <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>: click
-        <strong>Download for Windows</strong>, open the downloaded file, keep the default choices and click
-        <strong>OK</strong> / <strong>Close</strong>. Restart your computer if it asks.</li>
-      <li>Open <strong>Docker Desktop</strong> from the Start menu. Accept the terms, skip the sign-in, and wait
-        until the bottom-left corner says <strong>Engine running</strong>.</li>
-      <li>Install <a href="https://nodejs.org">Node.js</a>: click the <strong>LTS</strong> download button,
-        open the file and click <strong>Next</strong> until it finishes.</li>
-      <li>Get the code: on the <a href="https://github.com/bawcejawn/Koinos-Tools">GitHub page</a> click the green
-        <strong>Code</strong> button, then <strong>Download ZIP</strong>. Right-click the ZIP in your Downloads folder,
-        choose <strong>Extract All…</strong>, then <strong>Extract</strong>.</li>
-      <li>In the extracted folder, open <code>tools</code>, then <code>local-chain</code>, and double-click
-        <strong>start-local-chain.cmd</strong>. If Windows shows “Windows protected your PC”, click
-        <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
-      <li>Wait. The first start downloads about 300 MB and can take a few minutes. When the window says
-        <strong>Ready.</strong>, the chain is running.</li>
-      <li>Keep that window open while you use the chain. To stop it, click the window and press
-        <kbd>Ctrl</kbd>+<kbd>C</kbd>. Stopping deletes the chain; the next start is a fresh one.</li>
-    </ol>
+    <details>
+      <summary>Other ways to start (one paste into PowerShell, or from a downloaded copy)</summary>
+      <p><strong>One paste:</strong> open <strong>Windows PowerShell</strong> and paste this line
+        (<button type="button" class="copy" data-copy="one-line">Copy</button>). Add a space and <code>-CheckOnly</code> at the end
+        to see what it would do without changing anything, or read the
+        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">script</a> first.</p>
+      <pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre>
+      <p>The installer puts the code in a <code>Koinos-Tools</code> folder in your user folder. To update, stop the chain
+        (<kbd>Ctrl</kbd>+<kbd>C</kbd>) and run the installer again: it replaces that folder and starts a fresh chain, so do not keep
+        your own files in it. It uses only its own Docker project and ports 8280 and 8281, and stops if those are taken.</p>
+      <p><strong>From a downloaded copy:</strong> install Docker Desktop and <a href="https://nodejs.org">Node.js</a> (LTS),
+        download the <a href="https://github.com/bawcejawn/Koinos-Tools">repository</a> as a ZIP (green <strong>Code</strong>
+        button, <strong>Download ZIP</strong>), extract it, open <code>tools</code>, then <code>local-chain</code>, and
+        double-click <strong>start-local-chain.cmd</strong>.</p>
+    </details>
 
     <h2>Is my chain running?</h2>
     <p>This button asks your own computer (it reads only; it sends nothing anywhere else).</p>
@@ -101,10 +112,13 @@
     <div id="result" class="result" aria-live="polite"></div>
 
     <h2>Get test tokens</h2>
-    <p>Open a second PowerShell window and type, with your own test address:</p>
-    <pre>node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund 1YourAddressHere</pre>
-    <p>(If you used the step-by-step way, open a command window in the folder you extracted and type
-      <code>npm run chain:fund -- 1YourAddressHere</code>.)</p>
+    <ol class="clicks">
+      <li><label for="fund-address">Paste your test wallet address here:</label>
+        <input id="fund-address" type="text" autocomplete="off" spellcheck="false" placeholder="1..." size="40"></li>
+      <li><button type="button" class="copy" data-copy="fund-command">Copy the command</button>
+        <pre id="fund-command">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund YOUR_ADDRESS</pre></li>
+      <li>Open a second <strong>Windows PowerShell</strong> window, right-click to paste, and press <kbd>Enter</kbd>.</li>
+    </ol>
     <p>It sends 1000 tKOIN and 1000 TKN. Add <code>--koin 50 --token 5</code> to choose amounts.</p>
 
     <h2>Addresses</h2>
@@ -116,18 +130,12 @@
 
     <h2>If something goes wrong</h2>
     <ul>
-      <li><strong>“Docker is not installed / not running”</strong>: do steps 1 and 2 again, and wait for
-        <strong>Engine running</strong>.</li>
+      <li><strong>“Docker is not installed / not running”</strong>: open Docker Desktop from the Start menu and wait for
+        <strong>Engine running</strong>, then run the installer again.</li>
       <li><strong>“Windows containers”</strong>: right-click the whale icon near the clock and choose
         <strong>Switch to Linux containers…</strong></li>
       <li><strong>PowerShell closes at once with “The type initializer for 'System.Net.ServicePointManager' threw an
-        exception”</strong>: Windows' .NET settings file is damaged (this setup never changes it). Open
-        <strong>Command Prompt</strong> as administrator (Start, type <code>cmd</code>, right-click, <strong>Run as
-        administrator</strong>) and paste:
-        <pre>cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
-copy machine.config machine.config.broken-backup
-copy /y machine.config.default machine.config</pre>
-        If PowerShell still does not open, run <code>sfc /scannow</code> in the same window and restart.</li>
+        exception”</strong>: see the <strong>PowerShell won't open</strong> tab above.</li>
       <li><strong>“Port 8280 is already in use”</strong>: a chain is probably still running. Close its window, or run
         <code>npm run chain:stop</code>.</li>
       <li><strong>“insufficient pending account resources”</strong> when sending two transactions quickly: Koinos
