@@ -6,11 +6,43 @@ import { MESSAGES } from '../src/index.js';
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
-test('the page has no scripts, forms or key fields', () => {
+test('the page loads only the shared copy script, and has no forms or key fields', () => {
   const page = read('site/koilib-fixes/index.html');
-  assert.doesNotMatch(page, /<script|<form|<input|<iframe/i);
-  assert.match(page, /never asks for a private key/);
+  const scripts = [...page.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
+  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">']);
+  assert.doesNotMatch(page, /<form|<input|<textarea|<iframe|type="password"/i);
+  assert.match(page, /Nothing here ever sees a private key/);
   assert.match(page, /href="\.\.\/local-chain\/"/);
+  for (const heading of ['What is it?', 'Why it matters', 'How to use it']) assert.ok(page.includes(heading), heading);
+});
+
+test('the shared copy script copies text only', () => {
+  const copy = read('site/assets/copy.js');
+  assert.match(copy, /textContent/);
+  assert.doesNotMatch(copy, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
+});
+
+test('every Copy button points at a block on the page', () => {
+  const page = read('site/koilib-fixes/index.html');
+  const targets = [...page.matchAll(/data-copy="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(targets.length >= 3);
+  for (const id of targets) assert.match(page, new RegExp(`<pre id="${id}">`), id);
+});
+
+test('the install line pins an exact commit, and the import path in the snippets exists', async () => {
+  const page = read('site/koilib-fixes/index.html');
+  assert.match(page, /npm install github:bawcejawn\/Koinos-Tools#[0-9a-f]{40}</);
+  const paths = [...page.matchAll(/from 'koinos-tools\/([^']+)'/g)].map((m) => m[1]);
+  assert.ok(paths.length >= 2);
+  const api = await import('../src/index.js');
+  for (const path of new Set(paths)) assert.equal(path, 'tools/koilib-fixes/src/index.js');
+  // deep imports only work while the root package has no "exports" map, and keeps its name
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.name, 'koinos-tools');
+  assert.equal(pkg.exports, undefined);
+  for (const m of page.matchAll(/import \{ ([^}]+) \} from 'koinos-tools/g)) {
+    for (const name of m[1].split(',').map((n) => n.trim())) assert.ok(name in api, `${name} is not exported`);
+  }
 });
 
 test('the page quotes the real message text', () => {

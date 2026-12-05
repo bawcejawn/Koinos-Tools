@@ -43,11 +43,17 @@ from local-koinos; the kit now uses the Koinos Box KCS-4 token, whose calls cost
 
 ## Use it
 
-From the repo root, run `npm ci` once. Then, in Node.js:
+In your own project (Node.js 22 or newer), install this repo at an exact tested commit:
+
+```sh
+npm install github:bawcejawn/Koinos-Tools#a8c0cd1d97c37cb5d9491f6906a325602944b35c
+```
+
+Then:
 
 ```js
 import { Transaction, Contract, utils } from 'koilib';
-import { TimeoutProvider, sendWithManaEstimate, explainError, getMana, formatMana } from './tools/koilib-fixes/src/index.js';
+import { TimeoutProvider, sendWithManaEstimate, explainError, getMana, formatMana } from 'koinos-tools/tools/koilib-fixes/src/index.js';
 
 const provider = new TimeoutProvider(['https://node-one.example', 'https://node-two.example']);
 
