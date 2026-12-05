@@ -94,3 +94,63 @@ test('measureTwap stops when asked, and refuses a feed that has not started', as
   );
   await assert.rejects(measureTwap(fakeProvider(() => ({ ...base, time_s: '0' })), FEED, A, B), code('not-started'));
 });
+
+// ---- A Few Pools pools (get_oracle + get_pool) ----
+import { AFP_POOL_ABI } from '../src/abi.js';
+import { priceOf, readAfpObservation, readerFor } from '../src/read.js';
+
+const afpSerializer = new Serializer(AFP_POOL_ABI.koilib_types);
+function fakeAfp({ pool, oracle }) {
+  const calls = [];
+  return {
+    calls,
+    async readContract(op) {
+      calls.push(op.entry_point);
+      const name = op.entry_point === 0x5c137711 ? 'pool_object' : op.entry_point === 0x36c62fcd ? 'oracle_object' : null;
+      assert.ok(name, `unexpected entry point ${op.entry_point}`);
+      if (name === 'oracle_object' && !pool?.exists) throw new Error('pool does not exist'); // like the real contract
+      const value = name === 'pool_object' ? pool : oracle;
+      if (!value) return {};
+      return { result: utils.encodeBase64url(await afpSerializer.serialize(value, `pool.${name}`)) };
+    },
+  };
+}
+const pool = { exists: true, token_a: B, token_b: A, reserve_a: '400', reserve_b: '100' };
+
+test('A Few Pools: totals from get_oracle, token order and reserves from get_pool', async () => {
+  const p = fakeAfp({ pool, oracle: { price_a_hi: '1', price_a_lo: '2', price_b_hi: '3', price_b_lo: '4', time_s: '1000' } });
+  const o = await readAfpObservation(p, FEED, A, B);
+  assert.deepEqual(o, { price_a_hi: '1', price_a_lo: '2', price_b_hi: '3', price_b_lo: '4', time_s: '1000', token_a: B, token_b: A, reserve_a: '400', reserve_b: '100' });
+  assert.deepEqual(p.calls, [0x5c137711, 0x36c62fcd]); // get_pool first
+});
+
+test('A Few Pools: no pool, another pair, same token twice are refused', async () => {
+  await assert.rejects(readAfpObservation(fakeAfp({ pool: { exists: false }, oracle: {} }), FEED, A, B), code('no-pool'));
+  await assert.rejects(readAfpObservation(fakeAfp({ pool: { ...pool, token_a: C }, oracle: { time_s: '1' } }), FEED, A, B), code('different-pair'));
+  await assert.rejects(readAfpObservation(fakeAfp({ pool, oracle: {} }), FEED, A, A), code('same-token'));
+  await assert.rejects(readAfpObservation(fakeAfp({ pool, oracle: {} }), 'x', A, B), code('bad-address'));
+});
+
+test('measureTwap reads A Few Pools pools with kind "a-few-pools", and priceOf turns it the asked way', async () => {
+  let now = 1000;
+  const start = { price_a_hi: '0', price_a_lo: '0', price_b_hi: '0', price_b_lo: '0', time_s: '1000', reserve_a: '400', reserve_b: '100' };
+  const p = {
+    async readContract(op) {
+      if (op.entry_point === 0x5c137711) return { result: utils.encodeBase64url(await afpSerializer.serialize(pool, 'pool.pool_object')) };
+      const { reserve_a, reserve_b, ...o } = accumulate(start, now);
+      return { result: utils.encodeBase64url(await afpSerializer.serialize(o, 'pool.oracle_object')) };
+    },
+  };
+  const r = await measureTwap(p, FEED, A, B, { windowS: 60, maxPollMs: 0, kind: 'a-few-pools', onWait: () => { now += 30; } });
+  assert.equal(r.a, Q64 / 4n); // B (pool token_a) in A: 100 / 400
+  assert.equal(r.b, 4n * Q64);
+  const asked = priceOf(r, A); // A priced in B
+  assert.equal(asked.average, 4n * Q64);
+  assert.equal(asked.spot, 4n * Q64);
+  assert.equal(asked.baseReserve, 100n);
+  assert.equal(asked.quoteReserve, 400n);
+  assert.equal(priceOf(r, B).average, Q64 / 4n);
+  assert.throws(() => priceOf(r, C), code('different-pair'));
+  assert.throws(() => readerFor('other'), code('bad-kind'));
+  assert.equal(readerFor(), readObservation);
+});

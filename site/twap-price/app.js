@@ -2,7 +2,8 @@
 // Nothing here signs or sends anything. Everything from the chain or the person is shown with textContent.
 
 import { SimPool, attackStory, seededRandom } from '../lib/tools/twap-price/src/simulate.js';
-import { deviationBps, q64ToDecimal, spotQ64, MIN_WINDOW_S } from '../lib/tools/twap-price/src/twap.js';
+import { deviationBps, q64ToDecimal, q64ToSignificant, MIN_WINDOW_S } from '../lib/tools/twap-price/src/twap.js';
+import { KNOWN_FEEDS, findFeed } from '../lib/tools/twap-price/src/sources.js';
 
 const $ = (id) => document.getElementById(id);
 const E8 = 10n ** 8n;
@@ -51,7 +52,7 @@ const actions = {
     demo.got += demo.pool.swap(true, demo.pool.reserveA / 2n);
     demo.pool.wait(3); // one block
     mark();
-    demo.note = 'Someone sold a huge amount. Spot crashed; the 30-minute average hardly moved. Now buy it back, or wait to see what holding the price down does.';
+    demo.note = 'Someone sold a huge amount. The price right now crashed; the 30-minute average hardly moved. Now buy it back, or wait to see what holding the price down does.';
   },
   'demo-wait': () => {
     demo.pool.wait(60);
@@ -69,7 +70,7 @@ const actions = {
     demo.got = 0n;
     demo.pool.wait(3);
     mark();
-    demo.note = 'Bought back. Spot is normal again, and the average barely noticed. A contract that used the average was never fooled.';
+    demo.note = 'Bought back. The price right now is normal again, and the average barely noticed. A contract that used the average was never fooled.';
   },
   'demo-story': () => {
     const story = attackStory();
@@ -79,7 +80,7 @@ const actions = {
     demo.rnd = seededRandom(11);
     const spotMove = deviationBps(story.during.spot, story.before.spot);
     const twapMove = deviationBps(story.during.twap, story.before.twap);
-    demo.note = `In the story, a 12-second price push moved spot ${pct(spotMove)} but the average only ${pct(twapMove)}.`;
+    demo.note = `In the story, a 12-second push moved the price right now ${pct(spotMove)}, but the average only ${pct(twapMove)}.`;
   },
   'demo-reset': resetDemo,
 };
@@ -110,7 +111,7 @@ function draw() {
   const spot = demo.pool.spot(), twap = demo.pool.twap(WINDOW_S);
   $('demo-spot').textContent = usd(spot);
   $('demo-twap').textContent = usd(twap);
-  $('demo-gap').textContent = twap > 0n ? `spot is ${pct(deviationBps(spot, twap))} from the average` : '–';
+  $('demo-gap').textContent = twap > 0n ? `right now is ${pct(deviationBps(spot, twap))} from the average` : '–';
   $('demo-clock').textContent = `${Math.floor(elapsed() / 60)} min ${elapsed() % 60} s`;
   $('demo-note').textContent = demo.note;
 
@@ -131,9 +132,10 @@ function draw() {
 
 resetDemo();
 
-// ---------- check a real feed (read only) ----------
-// Loaded on first use, so the demo works even if koilib fails to load.
+// ---------- measure a real pool (read only) ----------
+// koilib and the readers load on first use, so the demo works even if koilib fails to load.
 
+const OTHER = 'other';
 let busy = false;
 
 function say(text, kind = '') {
@@ -143,19 +145,61 @@ function say(text, kind = '') {
   $('status').replaceChildren(span);
 }
 
+// The pool list: known pools first, "Another price feed" last. Labels are fixed text from sources.js.
+for (const feed of KNOWN_FEEDS) $('source').append(new Option(feed.label, feed.id));
+$('source').append(new Option('Another price feed (advanced)…', OTHER));
+$('source').value = KNOWN_FEEDS[0].id;
+
+$('source').addEventListener('change', () => {
+  if ($('source').value === OTHER) $('advanced').open = true;
+});
+// Opening "advanced" or typing in it means: measure what is typed there, not a pool from the list.
+$('advanced').addEventListener('toggle', () => {
+  if ($('advanced').open) $('source').value = OTHER;
+});
+for (const id of ['feed', 'token-a', 'token-b', 'custom-url']) $(id).addEventListener('input', () => { $('source').value = OTHER; });
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
 });
 
-async function decimalsOf(Contract, utils, provider, token) {
-  try {
-    const { result } = await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.decimals();
-    const d = Number(result?.value);
-    return Number.isInteger(d) && d >= 0 && d <= 36 ? { decimals: d, known: true } : { decimals: 8, known: false };
-  } catch {
-    return { decimals: 8, known: false };
-  }
+const short = (address) => `${address.slice(0, 5)}…${address.slice(-4)}`;
+
+// Decimals and symbol from the token contract itself. The symbol is someone else's text: kept short, shown as text.
+async function tokenInfo(Contract, utils, provider, address) {
+  const token = new Contract({ id: address, abi: utils.tokenAbi, provider }).functions;
+  const [d, sym] = await Promise.all([token.decimals().catch(() => null), token.symbol().catch(() => null)]);
+  const decimals = Number(d?.result?.value);
+  const symbol = String(sym?.result?.value ?? '').replace(/[^\p{L}\p{N}._-]/gu, '').slice(0, 12);
+  return {
+    decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : 8,
+    known: Number.isInteger(decimals) && decimals >= 0 && decimals <= 36,
+    symbol: symbol ? `${symbol} (${short(address)})` : short(address),
+  };
 }
+
+// What to measure: a known pool, or the typed-in feed under "advanced".
+async function pickSource(lib) {
+  const known = findFeed($('source').value);
+  if (known) {
+    return {
+      url: lib.NETWORKS[known.network].rpc[0], kind: known.kind, contract: known.contract,
+      base: { address: known.base.address, symbol: known.base.symbol, decimals: known.base.decimals, known: true },
+      quote: { address: known.quote.address, symbol: known.quote.symbol, decimals: known.quote.decimals, known: true },
+    };
+  }
+  const choice = $('network').value;
+  const url = choice === 'custom' ? lib.parseNodeUrl($('custom-url').value) : lib.NETWORKS[choice]?.rpc[0];
+  if (!url) throw new Error('pick a network');
+  return {
+    url,
+    kind: $('kind').value === 'a-few-pools' ? 'a-few-pools' : 'standard',
+    contract: lib.assertAddress($('feed').value, 'contract address'),
+    base: { address: lib.assertAddress($('token-a').value, 'token to price') },
+    quote: { address: lib.assertAddress($('token-b').value, '"priced in" token') },
+  };
+}
+
+const amount = (raw, decimals) => q64ToDecimal(BigInt(raw) << 64n, 0, decimals, Math.min(decimals, 4));
 
 $('measure').addEventListener('click', async () => {
   if (busy) return;
@@ -163,44 +207,40 @@ $('measure').addEventListener('click', async () => {
   $('measure').disabled = true;
   $('live').hidden = true;
   try {
-    const [{ TimeoutProvider }, { parseNodeUrl, NETWORKS }, { assertAddress, measureTwap }, { Contract, utils }] = await Promise.all([
+    const [{ TimeoutProvider }, { parseNodeUrl, NETWORKS }, { assertAddress, measureTwap, priceOf }, { Contract, utils }] = await Promise.all([
       import('../lib/tools/koilib-fixes/src/index.js'),
       import('../lib/tools/allowances/src/allowances.js'),
       import('../lib/tools/twap-price/src/read.js'),
       import('koilib'),
     ]);
-    const choice = $('network').value;
-    const url = choice === 'custom' ? parseNodeUrl($('custom-url').value) : NETWORKS[choice]?.rpc[0];
-    if (!url) throw new Error('pick a network');
-    const feed = assertAddress($('feed').value, 'price feed contract');
-    const tokenA = assertAddress($('token-a').value, 'token A');
-    const tokenB = assertAddress($('token-b').value, 'token B');
+    const src = await pickSource({ parseNodeUrl, NETWORKS, assertAddress });
     const windowS = Math.max(MIN_WINDOW_S, Number($('window').value) || MIN_WINDOW_S);
-    const provider = new TimeoutProvider([url]);
-    say('Reading the feed…');
-    const r = await measureTwap(provider, feed, tokenA, tokenB, {
+    const provider = new TimeoutProvider([src.url]);
+    say('Reading the pool…');
+    const r = await measureTwap(provider, src.contract, src.base.address, src.quote.address, {
       windowS,
-      onWait: (left) => say(`First reading done. Second reading in about ${left} s (by the chain's clock). Keep this page open.`),
+      kind: src.kind,
+      onWait: (left) => say(`First reading done. Second reading in about ${left} seconds. Keep this page open.`),
     });
-    // The answer uses the feed's own token order.
-    const [decA, decB] = await Promise.all([
-      decimalsOf(Contract, utils, provider, r.end.token_a),
-      decimalsOf(Contract, utils, provider, r.end.token_b),
-    ]);
-    const spot = spotQ64(r.end.reserve_a, r.end.reserve_b);
-    $('live-head').textContent = `Price of 1 ${r.end.token_a} in ${r.end.token_b}`;
-    $('live-spot').textContent = spot > 0n ? q64ToDecimal(spot, decA.decimals, decB.decimals, 8) : 'no price (a side is empty)';
-    $('live-twap').textContent = q64ToDecimal(r.a, decA.decimals, decB.decimals, 8);
-    $('live-gap').textContent = r.a > 0n && spot > 0n ? `spot is ${pct(deviationBps(spot, r.a))} from the average` : '–';
-    $('live-window').textContent = `${r.seconds} s, ending at block time ${new Date(Number(r.end.time_s) * 1000).toISOString()}`;
-    // Named by address: the feed's order may differ from the order typed in.
-    $('live-reserves').textContent = `${q64ToDecimal(BigInt(r.end.reserve_a) << 64n, 0, decA.decimals, Math.min(decA.decimals, 8))} of ${r.end.token_a}, `
-      + `${q64ToDecimal(BigInt(r.end.reserve_b) << 64n, 0, decB.decimals, Math.min(decB.decimals, 8))} of ${r.end.token_b}`;
+    for (const t of [src.base, src.quote]) {
+      if (!t.known) Object.assign(t, await tokenInfo(Contract, utils, provider, t.address));
+    }
+    const p = priceOf(r, src.base.address);
+    const show = (q) => `${q64ToSignificant(q, src.base.decimals, src.quote.decimals, 6)} ${src.quote.symbol}`;
+    $('live-head').textContent = `Price of 1 ${src.base.symbol}`;
+    $('live-spot').textContent = p.spot > 0n ? show(p.spot) : 'no price (the pool is empty)';
+    $('live-twap').textContent = p.average > 0n ? show(p.average) : 'none yet (the pool was empty for this whole time)';
+    $('live-gap').textContent = p.average > 0n && p.spot > 0n ? `right now is ${pct(deviationBps(p.spot, p.average))} from the average` : '–';
+    $('live-window').textContent = `${Math.round(r.seconds / 60) || 1} min (${r.seconds} s, by the chain's clock)`;
+    $('live-reserves').textContent = `${amount(p.baseReserve, src.base.decimals)} ${src.base.symbol} and ${amount(p.quoteReserve, src.quote.decimals)} ${src.quote.symbol}`;
     $('live').hidden = false;
-    const guessed = !decA.known || !decB.known ? ' A token did not say its decimals, so 8 was assumed.' : '';
-    say(`Done.${guessed} A short window or a small pool is easy to push: act only on long windows in deep pools.`, guessed ? '' : 'ok');
+    const guessed = src.base.known === false || src.quote.known === false ? ' A token did not say its decimals, so 8 was assumed.' : '';
+    say(`Done.${guessed} A short wait or a small pool is easy to push: trust long averages in pools with plenty of money.`, guessed ? '' : 'ok');
   } catch (error) {
-    say(`Could not measure: ${error?.message ?? error}. Nothing was sent.`, 'bad');
+    const plain = error?.code === 'not-started'
+      ? 'this pool has had no trade or deposit yet, so it has no average price yet'
+      : error?.message ?? error;
+    say(`Could not measure: ${plain}. Nothing was sent.`, 'bad');
   } finally {
     busy = false;
     $('measure').disabled = false;

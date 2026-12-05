@@ -13,7 +13,8 @@ const registry = JSON.parse(read('site/tools.json'));
 test('the page opens with What / Why / How, and every command has a Copy button', () => {
   const h2 = [...page.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(h2.slice(0, 3), ['What it is', 'Why it matters', 'How to use it']);
-  for (const h3 of ['Try it: demo mode', 'Check a real price feed', 'For developers']) assert.ok(page.includes(`<h3>${h3}</h3>`), h3);
+  assert.ok(page.includes('<h3>Try the demo: fool the price</h3>'));
+  assert.match(page, /<summary>For developers and pool builders<\/summary>/);
   assert.match(page, /Any contract can answer like a price feed, even a fake one/);
   const pres = [...page.matchAll(/<pre id="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(pres.length >= 2);
@@ -30,7 +31,7 @@ test('read only: no key fields, no signing, chain data shown as text', () => {
   for (const field of page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)) {
     assert.doesNotMatch(field[0], /key|seed|phrase|password|mnemonic|secret|wif/i, field[0]);
   }
-  assert.match(page, /never asks for a wallet, a key or a seed phrase/);
+  assert.match(page, /Read only: nothing is signed or sent, and no wallet is needed/);
 });
 
 test('scripts come from this site only, and the CSP allows nothing else', () => {
@@ -56,4 +57,22 @@ test('the page is listed as live, and its code is copied into the site', () => {
     assert.ok(TOOL_SOURCES.some((s) => m[1].startsWith(`${s}/`)), m[1]);
     assert.ok(read(m[1]).length > 0, m[1]);
   }
+});
+
+test('nothing has to be typed: the pool list is filled in, typing is only under "advanced"', () => {
+  assert.match(page, /<select id="source"><\/select>/);
+  assert.match(app, /for \(const feed of KNOWN_FEEDS\) \$\('source'\)\.append\(new Option\(feed\.label, feed\.id\)\)/);
+  assert.match(app, /\$\('source'\)\.value = KNOWN_FEEDS\[0\]\.id/);
+  const advanced = page.slice(page.indexOf('<details id="advanced">'), page.indexOf('</details>', page.indexOf('<details id="advanced">')));
+  const inputs = [...page.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(inputs.length >= 4);
+  for (const input of inputs) assert.ok(advanced.includes(input), `outside "advanced": ${input}`);
+});
+
+test('the "fake feed" warning is where people type their own contract, and typing there switches the list', () => {
+  const advanced = page.slice(page.indexOf('<details id="advanced">'), page.indexOf('</details>', page.indexOf('<details id="advanced">')));
+  assert.match(advanced, /Any contract can answer like a price feed, even a fake one/);
+  assert.match(app, /\$\('advanced'\)\.addEventListener\('toggle'/);
+  assert.match(app, /for \(const id of \['feed', 'token-a', 'token-b', 'custom-url'\]\)/);
+  assert.match(app, /no trade or deposit yet, so it has no average price yet/);
 });
