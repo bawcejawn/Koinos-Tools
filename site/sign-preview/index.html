@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Transaction preview for apps · Koinos Tools</title>
+  <meta name="description" content="One line for Koinos apps: show people what a transaction does, in plain words, before their wallet signs it.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="v1/preview.js"></script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Transaction preview for apps</h1>
+    <p>One line for Koinos apps: people read what a transaction does before their wallet signs it.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A small add-on for Koinos apps and websites. When someone clicks a button that sends a transaction, a box
+      opens first and says in plain words what will happen ("Send 10 KOIN to …", "Allow … to spend all your KOIN"),
+      with warnings for risky things. They press <strong>Continue to my wallet</strong> or <strong>Cancel</strong>.
+      Cancel stops it: nothing is signed or sent.</p>
+
+    <h2>Why it matters</h2>
+    <p>Wallet pop-ups show raw data that most people cannot read, so they click Approve and hope. This box catches
+      unlimited allowances, fake look-alike tokens, unknown or changed contracts and code uploads before anything
+      is signed, so people know what they approve.</p>
+
+    <h2>How to use it</h2>
+    <p>For app builders. It takes one line, and it never touches keys.</p>
+    <ol>
+      <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
+        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
+        That is all for apps that use Kondor that way: every transaction from <code>kondor.getSigner()</code> or
+        <code>new kondor.KondorSigner()</code> now shows the box first.</li>
+      <li>Other wallets, or Kondor from npm: add the same line without <code>data-wrap="kondor"</code>, then wrap
+        your signer once, where you create it:
+        <div class="code"><button type="button" class="copy" data-copy="wrap">Copy</button><pre id="wrap">signer = KoinosTxPreview.wrapSigner(signer);</pre></div></li>
+      <li>Try it below: paste a transaction, or click an example, and see the box your users will see.</li>
+    </ol>
+    <p class="notice">The box only reads. It never asks for a key or seed phrase and cannot sign or send anything.
+      Your users' wallet still asks them to approve, as it does today.</p>
+
+    <h2>Try it</h2>
+    <div class="form">
+      <label for="input">Transaction JSON</label>
+      <textarea id="input" rows="7" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}'></textarea>
+      <p>Or click an example: <span class="demos" id="examples"></span></p>
+      <button id="show" type="button">Show the preview</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <details>
+      <summary>More details: how it works, safety, options</summary>
+      <h3>What happens when someone clicks</h3>
+      <ol>
+        <li>Your app calls <code>signTransaction</code> or <code>sendTransaction</code> on the signer, as usual.</li>
+        <li>The add-on stops the call and opens the box. The box reads the transaction with the
+          <a href="../tx-explainer/">transaction explainer</a> and the <a href="../wallet-scanner/">wallet safety scanner</a> checks.</li>
+        <li><strong>Continue</strong>: the call goes on to the wallet, unchanged. <strong>Cancel</strong> (or Esc): the call fails
+          with an error whose <code>code</code> is <code>TX_PREVIEW_CANCELLED</code>, and the wallet is never asked.</li>
+      </ol>
+      <p>Handle Cancel like a person closing the wallet pop-up:</p>
+      <div class="code"><button type="button" class="copy" data-copy="cancel">Copy</button><pre id="cancel">try {
+  await token.functions.transfer({ from, to, value });
+} catch (error) {
+  if (KoinosTxPreview.isCancelled(error)) return; // they pressed Cancel: nothing was signed or sent
+  throw error;
+}</pre></div>
+      <h3>Safety</h3>
+      <ul>
+        <li>The explanation runs in a sandboxed frame from this site, separate from your page. Nothing it loads runs
+          in your page, and it cannot touch your page, your wallet or keys.</li>
+        <li><code>integrity="sha384-…"</code> pins the exact file: if it ever changed, browsers would refuse it. The
+          <code>v1</code> file never changes; fixes come as <code>v2</code>. You can also copy
+          <a href="v1/preview.js">preview.js</a> into your app (MIT).</li>
+        <li>If the box cannot load (no connection, or your site's Content-Security-Policy blocks it), a plain box says so
+          and lets the person cancel or go on. If your site has a policy, add
+          <code>frame-src https://bawcejawn.github.io</code> and <code>script-src https://bawcejawn.github.io</code>.</li>
+        <li>The wallet gets a copy of exactly what the box showed. The box also checks the transaction's id and the
+          fingerprint of its operations: if they do not match what is shown, it says so and Continue stays off.</li>
+        <li>It also covers <code>signHash</code> (signing raw data nobody can read) with a plain warning box.</li>
+        <li>An app that wants to cheat can leave this out or get around it, so the wallet stays the last word. This is
+          for honest apps that want their users to know what they sign.</li>
+      </ul>
+      <h3>Options</h3>
+      <ul>
+        <li><code>data-node="https://…"</code> on the script tag: the node the box reads (names, decimals, who an
+          address is). Default: <code>https://api.koinos.io</code> for mainnet transactions. <code>data-node="none"</code>
+          reads only the lists.</li>
+        <li><code>KoinosTxPreview.preview(transaction)</code>: show the box yourself; it returns <code>true</code> for
+          Continue and <code>false</code> for Cancel.</li>
+        <li><code>KoinosTxPreview.wrapSigner(signer, { ask })</code>: use your own box. <code>ask(transaction)</code>
+          returns <code>true</code> to go on.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <ul>
+        <li>Kondor shows a transaction's operations before you approve, decoded when the app passes its ABIs. It does
+          not explain them in words or warn about risks.</li>
+        <li>On other chains, wallets like Rabby and Coinbase Wallet preview transactions, and paid services sell this to
+          apps. We found nothing like it for Koinos, and this one is free.</li>
+      </ul>
+      <p>Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/sign-preview">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

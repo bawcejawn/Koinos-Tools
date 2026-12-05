@@ -93,6 +93,7 @@ npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
+npm run test:sign-preview # preview before signing: a test app sends real transactions on a local chain; Continue sends, Cancel stops (needs Docker)
 npm run test:wallet-scanner # wallet safety scanner end to end, plus its page in a browser (needs Docker)
 npm run test:source-verification # source verification end to end, plus its page (needs Docker and git)
 npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
@@ -118,9 +119,12 @@ npm run token-holders -- <token> # holders and supply of a token, saved to a fil
 npm run test:token-holders # token holders end to end, plus its page in a browser (needs Docker)
 npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
+npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
+npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
+npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
 npm run test:layout   # every page in a real browser at desktop and phone width (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
@@ -153,3 +157,5 @@ dotfiles). Everything else goes in a folder:
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
+- Apps load `site/sign-preview/v1/` from `bawcejawn.github.io/Koinos-Tools` with an integrity hash: never
+  rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).
