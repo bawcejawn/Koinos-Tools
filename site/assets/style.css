@@ -83,3 +83,17 @@ input[type="text"] { font: inherit; padding: .35rem .5rem; border-radius: 6px; b
 .code { position: relative; margin: .5rem 0; }
 .code pre { margin: 0; padding-right: 5.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code button.copy { position: absolute; top: .45rem; right: .45rem; }
+.form { display: grid; gap: .4rem; max-width: 560px; }
+.form label { font-weight: 600; margin-top: .4rem; }
+.form .row { display: flex; gap: .5rem; }
+.form .row input { flex: 1; }
+.form > button { justify-self: start; margin-top: .6rem; }
+input, select, textarea { font: inherit; padding: .4rem .55rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); width: 100%; }
+.form .row input { width: auto; }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.hint { color: var(--muted); font-size: .9rem; margin-left: .5rem; }
+.notes { color: var(--muted); font-size: .92rem; }
+#table code { word-break: break-all; }
+#table td:first-child, #table th:first-child { width: 2rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

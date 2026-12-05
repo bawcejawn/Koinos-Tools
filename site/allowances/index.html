@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Allowance checker and revoke · Koinos Tools</title>
+  <meta name="description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math (amounts such as "unlimited", 2^64 - 1). -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>Allowance checker and revoke</h1>
+    <p>See which apps and contracts may still spend your tokens, and cancel the ones you no longer want.</p>
+  </header>
+  <main class="guide">
+    <p class="notice">
+      This page never asks for a private key or seed phrase. Looking up a wallet only reads public data.
+      Cancelling is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+      wallet, and you see the transaction there before anything is sent.
+    </p>
+
+    <h2>Check a wallet</h2>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+
+      <label for="owner">Wallet address</label>
+      <div class="row">
+        <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="connect" type="button" class="secondary">Connect Kondor</button>
+      </div>
+
+      <details>
+        <summary>Also check these tokens (optional)</summary>
+        <label for="tokens">Token contract addresses, one per line</label>
+        <textarea id="tokens" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      </details>
+
+      <button id="check" type="button">Check allowances</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <h2>Allowances this wallet has given</h2>
+      <p id="summary"></p>
+      <table id="table">
+        <thead>
+          <tr><th><span class="sr-only">Pick</span></th><th>Token</th><th>Who may spend it</th><th>Amount</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p>
+        <button id="revoke-selected" type="button" disabled>Cancel the ones ticked</button>
+        <span class="hint">Up to 10 at once, in one transaction.</span>
+      </p>
+      <ul id="notes" class="notes"></ul>
+    </section>
+
+    <h2>What is an allowance?</h2>
+    <p>When you use a swap, pool or game, it often asks you to <em>approve</em> it first. That approval lets the
+      app's contract move up to a set amount of one token from your wallet, without asking you again.
+      It stays in place after you are done. If that contract is ever hacked or turns bad, it can take
+      what you allowed. Cancelling sets the allowance back to 0. It costs a little Mana, which refills by itself.</p>
+
+    <h2>How to use it, step by step</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet extension in Chrome, Brave or Edge, if you have not already. To only look, you do not need it.</li>
+      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+      <li>Click <strong>Connect Kondor</strong> and pick your account in the Kondor window, or paste any wallet address
+        into <strong>Wallet address</strong>.</li>
+      <li>Click <strong>Check allowances</strong>. The list shows each token, who may spend it and how much.
+        <strong>Unlimited</strong> means the spender can take all of that token.</li>
+      <li>To cancel one, click <strong>Cancel</strong> on its line. To cancel several, tick them and click
+        <strong>Cancel the ones ticked</strong>.</li>
+      <li>Kondor opens <strong>twice</strong>. The first time is a free test run: the node only tries it, to
+        measure how much Mana the cancel needs, and does not put it in a block. The second time is the real one. Check that it says <code>approve</code> with
+        value <code>0</code>, then accept both.</li>
+      <li>Wait a few seconds. The page reads the allowance again from the chain and shows <strong>Cancelled</strong>.</li>
+    </ol>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+    <h3>How it finds your allowances</h3>
+    <ul>
+      <li>It always checks KOIN and VHP on mainnet.</li>
+      <li>It reads your wallet's recent history (the newest 2,000 entries) from the node and checks every token you
+        ever approved there.</li>
+      <li>It checks any token address you type under <strong>Also check these tokens</strong>.</li>
+      <li>With <strong>Another node…</strong>, only use a node you trust: it sees the test run before the real one.</li>
+      <li>For each token it asks the token contract itself for the full list (<code>get_allowances</code> from the
+        <a href="https://github.com/koinos/koinos-contract-standards/blob/master/KCSs/kcs-4.md">KCS-4 token standard</a>).
+        Older tokens without that function are listed as “cannot list allowances”.</li>
+    </ul>
+
+    <h3>What we found already exists</h3>
+    <ul>
+      <li>Ethereum has tools like this (revoke.cash, Etherscan's approval checker). We found none for Koinos.</li>
+      <li>The KCS-4 standard, and the KOIN and VHP contracts, already have <code>get_allowances</code>, so this page
+        needs no server or indexer: it asks the chain directly.</li>
+      <li>Apps can avoid leaving allowances behind by approving only the exact amount each trade needs.</li>
+    </ul>
+
+    <h3>For developers</h3>
+    <p>The code, its tests and how to use it from your own app are in the
+      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/allowances">tool's README</a>.
+      It is tested end to end on the <a href="../local-chain/">local test chain kit</a>, whose test token TKN has
+      allowances. Mana limits come from the <a href="../koilib-fixes/">koilib fixes</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

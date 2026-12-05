@@ -15,10 +15,15 @@ const require = createRequire(import.meta.url);
 export const LOCAL_KOINOS_DIR = dirname(require.resolve('@roamin/local-koinos/package.json'));
 
 export const KOIN_WASM = join(LOCAL_KOINOS_DIR, 'system-contracts', 'koin.wasm');
-export const TOKEN_WASM = join(LOCAL_KOINOS_DIR, 'system-contracts', 'token.wasm');
+// The test token (TKN) is the Koinos Box KCS-4 token, v1.1.1 (@koinosbox/contracts 3.0.0, MIT,
+// by Julián González, https://www.npmjs.com/package/@koinosbox/contracts). Unlike local-koinos's
+// token, it has approve, allowance and get_allowances, so allowances can be tested.
+// Its mint must be signed by the contract's own key, which the kit makes fresh every start.
+export const KOINOS_BOX_DIR = dirname(require.resolve('@koinosbox/contracts/package.json'));
+export const TOKEN_WASM = join(KOINOS_BOX_DIR, 'assembly', 'token', 'release', 'token.wasm');
 // Pinned fingerprints: the kit refuses to run if these files ever change.
 export const KOIN_WASM_SHA256 = '28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71';
-export const TOKEN_WASM_SHA256 = '805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e';
+export const TOKEN_WASM_SHA256 = '9d4881d21fc7331d1d549f567cac3f6f4a0a7aa69ec3e149a34896bf1bba00ff';
 export const BASE_GENESIS = join(LOCAL_KOINOS_DIR, 'config', 'genesis_data.json');
 
 export const DOCKER_DIR = fileURLToPath(new URL('../docker/', import.meta.url));

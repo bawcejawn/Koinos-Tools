@@ -27,9 +27,9 @@
       "name": "Allowance checker and revoke",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "See every KCS-4 token allowance a wallet has given, and cancel the ones you no longer want.",
-      "page": null
+      "status": "live",
+      "summary": "See every KCS-4 token allowance a wallet has given, and cancel the ones you no longer want. Cancelling is signed in your own Kondor wallet.",
+      "page": "allowances"
     },
     {
       "id": "source-verification",

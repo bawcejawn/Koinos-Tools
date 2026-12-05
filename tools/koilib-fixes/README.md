@@ -28,7 +28,8 @@ Checked in koilib v10.0.0 (`src/Provider.ts`, `src/Transaction.ts`) and its git 
 
 ## What we measured on the local chain
 
-koinos `chain` v1.5.2, `mempool` v1.5.0, a KCS-4 token transfer:
+koinos `chain` v1.5.2, `mempool` v1.5.0, a token transfer (measured with the kit's first test token,
+from local-koinos; the kit now uses the Koinos Box KCS-4 token, whose calls cost a little more):
 
 - Dry run: 355,062 rc. Real transaction: 355,050 rc. The limit we set: 440,569 rc (0.0044 Mana),
   instead of the account's whole 100 Mana.

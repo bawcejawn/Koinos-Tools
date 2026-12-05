@@ -34,6 +34,14 @@ services:
     configs:
       - { source: koinos, target: /koinos/config.yml }
 
+  # Lists each account's transactions (account_history.get_account_history), as public nodes
+  # do. The allowance checker uses it to find the tokens a wallet has approved.
+  account_history:
+    <<: *koinos
+    image: koinos/koinos-account-history:v1.1.0
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+
   jsonrpc:
     <<: *koinos
     image: koinos/koinos-jsonrpc:v1.2.0

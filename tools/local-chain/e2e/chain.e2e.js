@@ -106,6 +106,20 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
     assert.equal(await bal(koin, mallory.getAddress()), 1_000_000_000n);
   });
 
+  await t.test('TKN has KCS-4 allowances, and the node keeps account history', async () => {
+    const owner = await chain.newAccount({ koin: '10', token: '5' });
+    const spender = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    const asOwner = new Contract({ id: info.testToken.address, abi: utils.tokenAbi, provider: chain.provider, signer: owner });
+    const { transaction } = await asOwner.functions.approve({ owner: owner.getAddress(), spender, value: '123' }, { rcLimit: '20000000' });
+    await transaction.wait('byBlock', 30_000);
+    assert.equal((await token.functions.allowance({ owner: owner.getAddress(), spender })).result?.value, '123');
+    const { result } = await token.functions.getAllowances({ owner: owner.getAddress(), start: '', limit: 10, descending: false });
+    assert.deepEqual(result.allowances, [{ spender, value: '123' }]);
+    const history = await chain.provider.call('account_history.get_account_history', { address: owner.getAddress(), limit: 10, ascending: false });
+    const names = history.values.flatMap((v) => v.trx?.receipt?.events?.map((e) => e.name) ?? []);
+    assert.ok(names.includes('token.approve_event'), `history events: ${names.join(', ')}`);
+  });
+
   await t.test('the faucet funds over HTTP and refuses bad requests', async () => {
     const server = createFaucet(chain);
     const port = await listen(server, 0);
