@@ -2,6 +2,7 @@
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
 import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { copyButton } from '../assets/copy.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -36,22 +37,6 @@ function link(url, text) {
   if (!safe) return document.createTextNode(text);
   return el('a', { href: safe, target: '_blank', rel: 'noopener noreferrer', text });
 }
-
-function copyButton(text) {
-  return el('button', { type: 'button', class: 'secondary copy-small', 'data-copy-text': text, text: 'Copy' });
-}
-
-document.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-copy-text]');
-  if (!button) return;
-  try {
-    await navigator.clipboard.writeText(button.dataset.copyText);
-    button.textContent = 'Copied ✓';
-  } catch {
-    button.textContent = 'Select and press Ctrl+C';
-  }
-  setTimeout(() => { button.textContent = 'Copy'; }, 2000);
-});
 
 function tokenRow(t) {
   const links = el('div', { class: 'links' });

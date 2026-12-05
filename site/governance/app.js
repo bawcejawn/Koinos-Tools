@@ -5,6 +5,7 @@
 
 import { validateNodeList } from '../lib/tools/health-board/src/health.js';
 import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId } from '../lib/tools/governance/src/governance.js';
+import { copyButton } from '../assets/copy.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
@@ -24,20 +25,6 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function copyButton(text) {
-  const b = el('button', { type: 'button', class: 'copy', text: 'Copy' });
-  b.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      b.textContent = 'Copied ✓';
-    } catch {
-      b.textContent = 'Select and press Ctrl+C';
-    }
-    setTimeout(() => { b.textContent = 'Copy'; }, 2500);
-  });
-  return b;
-}
-
 const addressLink = (address) => el('a', { href: EXPLORER(address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: address });
 const when = (step) => `block ${step.height.toLocaleString('en-US')}, ${step.done ? 'done' : `about ${new Date(step.time).toLocaleString()}`}`;
 const pct = (share) => `${Math.round(share * 100)}%`;
@@ -51,7 +38,7 @@ async function loadJson(path) {
 function proposalCard(p, e, { names, known, codeHashes, votes }) {
   const card = el('article', { class: 'card proposal' });
   card.append(
-    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id) : null),
+    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id, 'Copy', 'copy') : null),
     el('p', { class: 'lead', text: e.summary }),
   );
 
