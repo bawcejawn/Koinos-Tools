@@ -21,7 +21,7 @@ import { CLAIMS_ABI } from '../src/abi.js';
 import { SetupError, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
 import {
-  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
+  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
   planClaimTransactions, readCampaign, readClaims, readInfo,
 } from '../src/claims.js';
 
@@ -316,6 +316,68 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(info.template, TEMPLATE);
     await assert.rejects(checkClaimsContract(chain.rpcUrl, TKN, provider), /does not run the claims contract/);
     await assert.rejects(checkClaimsContract(chain.rpcUrl, fresh(1)[0], provider), /no contract/);
+  });
+
+  await t.test('a claims contract whose key gave an allowance before it was sealed is refused', async () => {
+    // The real one passes, also when asked about the airdrop's token.
+    const ok = await checkClaimsContract(chain.rpcUrl, CLAIMS, provider, { tokens: [TKN] });
+    // The test chain's KOIN has no get_allowances: a claim airdrop of it can't be checked, so it is refused.
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, CLAIMS, provider, { tokens: [KOIN] }), /can't list its allowances/);
+    assert.equal(ok.template, TEMPLATE);
+    // A copy whose key first let someone move its TKN, then uploaded the same code, sealed.
+    const trapKey = new Signer({ privateKey: randomBytes(32), provider });
+    const TRAP = trapKey.getAddress();
+    await chain.fund(TRAP, { koin: '50', token: '1' });
+    const spender = fresh(1)[0];
+    await send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: String(10n ** 18n) }, { onlyOperation: true })).operation]);
+    await send(trapKey, [deployOperation(TRAP, bytecode)]);
+    const trapInfo = await readInfo(provider, TRAP);
+    assert.equal(trapInfo.codeLocked, true, 'sealed like the real one');
+    // Found from its history, even without naming the token.
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, TRAP, provider), /before it was sealed, its key let .* move its tokens/);
+    // The allowance survived sealing, and the sealed contract can't cancel it.
+    const left = (await tkn.functions.allowance({ owner: TRAP, spender })).result;
+    assert.ok(BigInt(left?.value ?? '0') > 0n);
+    await assert.rejects(send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: '0' }, { onlyOperation: true })).operation]));
+  });
+
+  await t.test('a dApp the creator signs for can not add itself to the creator\'s draft or open it', async () => {
+    const dappKey = new Signer({ privateKey: randomBytes(32), provider });
+    const DAPP = dappKey.getAddress();
+    await chain.fund(DAPP, { koin: '50', token: '0' });
+    const relayWasm = readFileSync(new URL('../contract/build-test/test-relay.wasm', import.meta.url));
+    await send(dappKey, [{ upload_contract: { contract_id: DAPP, bytecode: utils.encodeBase64url(relayWasm), abi: '' } }]);
+    const abi = {
+      koilib_types: CLAIMS_ABI.koilib_types,
+      methods: {
+        setup: { entry_point: 1, argument: 'claims.recipients_event', return: 'claims.empty_object', read_only: false },
+        add: { entry_point: 2, argument: 'claims.add_recipients_args', return: 'claims.empty_object', read_only: false },
+        open: { entry_point: 3, argument: 'claims.id_args', return: 'claims.empty_object', read_only: false },
+      },
+    };
+    const dapp = new Contract({ id: DAPP, abi, provider });
+    const thief = fresh(1)[0];
+    await send(dappKey, [(await dapp.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: CLAIMS, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation]);
+    // Alice starts a draft (tokens in, list not finished).
+    const i = await readInfo(provider, CLAIMS);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const id = String(i.nextId);
+    await send(alice, [
+      (await tkn.functions.transfer({ from: A, to: CLAIMS, value: '10' }, { onlyOperation: true })).operation,
+      (await c.functions.create({ creator: A, token: TKN, total: '10', expires: '0', title: '', expected_id: id }, { onlyOperation: true })).operation,
+    ]);
+    // Later Alice signs a transaction for the dApp. Her signature covers every contract in it, but the
+    // claims contract also wants her to call it directly.
+    const steal = (await dapp.functions.add({ id, recipients: [{ address: thief, amount: '10' }] }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [steal]), /directly, not through another contract/);
+    const add = (await c.functions.add_recipients({ id, recipients: [{ address: B, amount: '10' }] }, { onlyOperation: true })).operation;
+    await send(alice, [add]);
+    await assert.rejects(send(alice, [(await dapp.functions.open({ id }, { onlyOperation: true })).operation]), /directly, not through another contract/);
+    assert.equal((await readCampaign(provider, CLAIMS, BigInt(id))).status, 'draft');
+    // Control: the same calls straight from Alice work.
+    await send(alice, [await openOperation(CLAIMS, BigInt(id))]);
+    assert.equal((await readCampaign(provider, CLAIMS, BigInt(id))).status, 'open');
+    assert.equal((await c.functions.get_claim({ id, address: thief })).result?.amount ?? '0', '0');
   });
 
   await t.test('junk drafts can not hide a real claim: each read looks at 50 entries and says where to go on', async () => {

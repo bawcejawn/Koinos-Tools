@@ -247,10 +247,20 @@ export class AirdropClaims {
 
   // ---- the creator ----
 
+  // The creator must have signed (or, for a smart wallet, authorized) this transaction AND be calling
+  // directly: from the transaction itself, or as the creator's own contract. A plain wallet's signature
+  // authorizes every contract inside the transaction it signs, so without the caller check another dApp
+  // the creator signs for could add itself to a draft's list and open it.
+  requireCreator(creator: Uint8Array, message: string): void {
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, creator), "the creator must call the claims contract directly, not through another contract");
+    System.require(System.checkAccountAuthority(creator), message);
+  }
+
   create(args: claims.create_args): claims.uint64 {
     System.require(this.codeLocked(), "this claims contract was not uploaded with its code locked, so it cannot be used");
     System.require(isAddress(args.creator), "creator must be an address");
-    System.require(System.checkAccountAuthority(args.creator), "the creator must sign this transaction");
+    this.requireCreator(args.creator, "the creator must sign this transaction");
     System.require(!Arrays.equal(args.token, this.contractId), "the token must be another contract");
     const meta = System.getContractMetadata(args.token);
     System.require(meta != null && meta!.hash.length > 0, "token must be a token contract");
@@ -296,7 +306,7 @@ export class AirdropClaims {
   add_recipients(args: claims.add_recipients_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "this airdrop is already open or cancelled: its list can't change");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can add addresses");
+    this.requireCreator(c.creator, "only the creator can add addresses");
     const n = <u32>args.recipients.length;
     System.require(n > 0 && n <= MAX_PER_CALL, "add 1 to 100 addresses at a time");
     System.require(c.recipients + n <= MAX_RECIPIENTS, "an airdrop can have at most 100,000 addresses");
@@ -327,7 +337,7 @@ export class AirdropClaims {
   open(args: claims.id_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "this airdrop is already open or cancelled");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can open it");
+    this.requireCreator(c.creator, "only the creator can open it");
     System.require(c.recipients > 0 && c.assigned == c.total, "give every token to someone first: the list must add up to the total");
     System.require(c.expires == 0 || c.expires >= now() + MIN_EXPIRY_MS, "its end date is less than 1 day away: people need time to claim");
     c.status = OPEN;
@@ -340,7 +350,7 @@ export class AirdropClaims {
   cancel(args: claims.id_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "only an airdrop that has not opened yet can be cancelled");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can cancel it");
+    this.requireCreator(c.creator, "only the creator can cancel it");
     c.status = CANCELLED;
     this.save(c);
     this.release(c.token, c.total);

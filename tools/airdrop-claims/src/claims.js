@@ -7,11 +7,12 @@
 
 import { Contract, utils } from 'koilib';
 import { CLAIMS_ABI } from './abi.js';
-import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
+import { base64ToBytes, readContractState, rpc, sha256Hex } from '../../upgrade-transparency/src/upgrades.js';
+import { MAINNET_TOKENS, listAllowances } from '../../allowances/src/allowances.js';
 
 export const TEMPLATE = 'koinos-tools-airdrop-claims/1';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
-export const CLAIMS_SHA256 = '60e2eea02823fc7d8441adef08108901013652e43ad599c0d57608c82e49494e';
+export const CLAIMS_SHA256 = 'cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90';
 // The shared claims contract on each network. Empty until Carl uploads it on mainnet (see README).
 export const CLAIMS_CONTRACTS = Object.freeze({ mainnet: '' });
 
@@ -236,14 +237,90 @@ export async function findDrafts(provider, claimsId, { creator, token, scan = 50
  * The claims contract must be exactly the build this repo publishes, uploaded with all three
  * "authorizes" switches on (so its code can never change). Read from the chain, not from the contract.
  */
-export async function checkClaimsContract(url, claimsId, provider, options = {}) {
+export async function checkClaimsContract(url, claimsId, provider, { tokens = [], network = 'test', ...options } = {}) {
   const state = await readContractState(url, claimsId, options);
   if (!state?.exists) refuse('There is no contract at that claims address.');
   if (state.codeSha256 !== CLAIMS_SHA256) refuse('That address does not run the claims contract this site publishes. Nothing was done.');
   if (!(state.flags?.call && state.flags?.transaction && state.flags?.upload)) refuse('That claims contract was not uploaded with its code locked. Nothing was done.');
   const info = await readInfo(provider, claimsId);
   if (info.template !== TEMPLATE || !info.codeLocked) refuse('That claims contract does not say it is locked. Nothing was done.');
+  await checkSealedAllowances(url, provider, claimsId, { tokens, network, ...options });
   return info;
+}
+
+/**
+ * Token allowances the claims address's key gave BEFORE the contract was uploaded and sealed. They
+ * survive sealing (a token checks the allowance, not the contract), so the spender could take the
+ * airdropped tokens. After the sealing upload (this site's claims code with all three switches on) no
+ * new one can be given and the code can't change again, so only the address's history up to that upload
+ * matters. Reads that history from the start (at most maxEntries entries), then lists the allowances on
+ * every token it shows an approve on, on `tokens` (the airdrop's own) and on KOIN and VHP on mainnet.
+ * Refuses (throws) when one is above 0, or when it can't be sure: no history, the sealing upload not
+ * found, or a token it must check that can't list its allowances.
+ */
+export async function checkSealedAllowances(url, provider, claimsId, { tokens = [], network = 'test', maxEntries = 500, pageSize = 100, list = listAllowances, codeSha256 = CLAIMS_SHA256, ...options } = {}) {
+  const approved = new Set();
+  let sealed = false;
+  let seq = 0;
+  for (let read = 0; read < maxEntries && !sealed;) {
+    let answer;
+    try {
+      answer = await rpc(url, 'account_history.get_account_history', { address: claimsId, seq_num: String(seq), limit: pageSize, ascending: true, irreversible: false }, options);
+    } catch {
+      refuse('Could not read the claims contract\'s history, so its allowances can\'t be checked. Nothing was done: try another node.');
+    }
+    const values = Array.isArray(answer?.values) ? answer.values : [];
+    if (values.length === 0) break;
+    for (const v of values) {
+      read += 1;
+      const trx = v?.trx;
+      for (const event of trx?.receipt?.events ?? []) {
+        // Any approve event from a token in this address's history (as giver or as spender): its
+        // allowances are listed below. Matching loosely only means checking a token too many.
+        if (typeof event?.name === 'string' && /approve/i.test(event.name) && event.source) approved.add(event.source);
+      }
+      if (!trx?.receipt?.reverted && await sealsHere(trx?.transaction?.operations ?? [], claimsId, codeSha256)) {
+        sealed = true;
+        break;
+      }
+    }
+    const last = Number(values[values.length - 1]?.seq_num);
+    if (!Number.isFinite(last) || last < seq) break;
+    seq = last + 1;
+  }
+  if (!sealed) refuse('Could not find where this site\'s claims code was uploaded, sealed, in the contract\'s history, so its allowances can\'t be checked. Nothing was done.');
+  const must = new Set([...tokens, ...(network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [])]);
+  const check = new Set([...approved, ...must]);
+  for (const token of check) {
+    let r;
+    try {
+      r = await list(provider, token, claimsId);
+    } catch {
+      refuse(`Could not read the claims contract's allowances on token ${token}. Nothing was done: try again later.`);
+    }
+    if (r.allowances.length > 0) {
+      refuse(`Do not use this claims contract: before it was sealed, its key let ${r.allowances[0].spender} move its tokens of ${token}. That allowance can never be cancelled, so the spender could take the airdropped tokens.`);
+    }
+    if (!r.supported || !r.complete) {
+      if (approved.has(token)) refuse(`Do not use this claims contract: before it was sealed, its key gave an allowance on token ${token}, which can't be read back.`);
+      if (must.has(token)) refuse(`Token ${token} can't list its allowances, so this page can't make sure nobody may move the claims contract's tokens of it. Use "send to everyone" for this token instead.`);
+    }
+  }
+  return { approved: [...approved], checked: [...check] };
+}
+
+// True when these operations upload this site's claims code to claimsId with all three switches on:
+// the one upload after which nothing (code or allowances) can change. An earlier, unsealed upload doesn't count.
+async function sealsHere(operations, claimsId, codeSha256) {
+  for (const op of operations) {
+    const up = op?.upload_contract;
+    if (!up || up.contract_id !== claimsId) continue;
+    if (!(up.authorizes_call_contract === true && up.authorizes_transaction_application === true && up.authorizes_upload_contract === true)) continue;
+    try {
+      if (up.bytecode && await sha256Hex(base64ToBytes(up.bytecode)) === codeSha256) return true;
+    } catch { /* unreadable: not it */ }
+  }
+  return false;
 }
 
 /** Plain words for one claim: what the person can do now. nowMs = chain head time. */

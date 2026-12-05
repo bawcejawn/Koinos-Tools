@@ -84,3 +84,17 @@ test('the page asks for the same number of entries per read as the contract allo
   const { MAX_SCAN } = await import('../src/claims.js');
   assert.equal(Number(/export const MAX_SCAN: u32 = (\d+);/.exec(src)[1]), MAX_SCAN);
 });
+
+test('creator-only actions need the creator to call directly, not only to have signed', () => {
+  const src = readFileSync(new URL('../contract/assembly/AirdropClaims.ts', import.meta.url), 'utf8');
+  // A plain wallet's signature authorizes every contract in its transaction: checkAccountAuthority alone
+  // would let a dApp the creator signs for change their draft.
+  assert.equal((src.match(/System\.checkAccountAuthority\(/g) ?? []).length, 1, 'only inside requireCreator');
+  const helper = /requireCreator\(creator: Uint8Array, message: string\): void \{([\s\S]*?)\n  \}/.exec(src)[1];
+  assert.match(helper, /System\.getCaller\(\)\.caller/);
+  assert.match(helper, /caller\.length == 0 \|\| Arrays\.equal\(caller, creator\)/);
+  for (const method of ['create', 'add_recipients', 'open', 'cancel']) {
+    const body = new RegExp(`\\n  ${method}\\(args[\\s\\S]*?\\n  \\}`).exec(src)[0];
+    assert.match(body, /this\.requireCreator\(/, method);
+  }
+});
