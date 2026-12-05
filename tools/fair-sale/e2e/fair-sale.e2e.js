@@ -19,6 +19,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { FAIR_SALE_ABI } from '../src/abi.js';
 import { buildAttackContract, buildFastSale } from './build-test-contracts.js';
@@ -346,6 +347,33 @@ test('fair sale on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const asPay = await mk({ pay_token: FEE });
     assert.equal(await raw(alice, await buildFundOperations(asPay, { creator: A, saleToken: TKN, supply: 100n * E8, approve: true })), 'ok');
     assert.match(await raw(bob, await buildBuyOperations(asPay, { buyer: B, amount: 10n * E8, maxCost: 10n * E8, payToken: FEE, approve: false })), /did not deliver the full amount/);
+  });
+
+  await t.test('attack: a contract the buyer called for something else can\'t buy or sell back for them', async () => {
+    const R = await deployTest('relay', RELAY_ABI);
+    const relayed = async (fn, args) => {
+      const inner = (await op(S, fn, args)).call_contract;
+      return (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: S, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    };
+    assert.equal(await raw(bob, [await relayed('get_info', {})]), 'ok', 'the relay works for calls that need nobody\'s signature');
+    // test KOIN needs no allowance, so before the fix a contract could spend it for whoever signed
+    const koin = await balance(KOIN, B);
+    assert.match(await raw(bob, [await relayed('buy', { buyer: B, amount: String(E8), max_cost: String(10n * E8) })]), /must call this directly/);
+    assert.ok(await balance(KOIN, B) > koin - E8 / 10n, 'nothing was spent (only Mana)');
+    assert.match(await raw(bob, [await relayed('sell', { seller: B, amount: String(E8), min_refund: '0' })]), /must call this directly/);
+  });
+
+  await t.test('allowances: a set-up account that sent anything is refused, and a sale whose address gave one gets no tokens', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const K = key.getAddress();
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(key, [ap]), 'ok');
+    await assert.rejects(deploySale({ provider, nodeUrl, signer: key, bytecode, network: 'test', form: rules }), /already sent transactions/);
+    // set up anyway, by hand: the page code then refuses to put tokens in it
+    assert.equal(await raw(key, await buildDeployOperations(K, bytecode, initArgs())), 'ok');
+    assert.equal((await readSale({ nodeUrl, provider, address: K })).ok, true);
+    await assert.rejects(sendSaleAction({ provider, nodeUrl, signer: alice, sale: K, network: 'test', action: 'fund' }), /permission to move its tokens/);
   });
 
   await t.test('the web page: make a sale, put the tokens in, buy, sell back, buy from the shared link', async (tt) => {

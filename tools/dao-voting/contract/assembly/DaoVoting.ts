@@ -111,7 +111,12 @@ export class DaoVoting {
     return s;
   }
 
+  // The chain's authority check passes for ANY contract running inside a transaction the account signed, so a
+  // contract the person called for something else could act for them here. Allow only a direct call (no calling
+  // contract) or a call by the account itself (a smart wallet).
   _requireAuthority(account: Uint8Array, who: string): void {
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, account), "the " + who + " must call this directly, not through another contract");
     System.require(System.checkAuthority(authority.authorization_type.contract_call, account), "not signed by the " + who);
   }
 

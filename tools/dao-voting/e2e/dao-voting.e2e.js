@@ -19,6 +19,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { DAO_VOTING_ABI } from '../src/abi.js';
 import { buildAttackContract, buildFastDao } from './build-test-contracts.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
@@ -362,6 +363,36 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const v = await buildVoteOperations(G, { id: 1n, voter: A, choice: 1, add: 10n * E8, token: FEE, approve: false });
     assert.match(await raw(alice, v), /did not deliver the full amount/);
     assert.equal((await readProposal({ provider, address: G, id: 1n })).yes, 0n);
+  });
+
+  await t.test('attack: a contract the voter called for something else can\'t vote, withdraw or propose for them', async () => {
+    const R = await deployTest('relay', RELAY_ABI);
+    const relayed = async (fn, args) => {
+      const inner = (await op(D, fn, args)).call_contract;
+      return (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: D, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    };
+    assert.equal(await raw(alice, [await relayed('get_settings', {})]), 'ok', 'the relay works for calls that need nobody\'s signature');
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: A, spender: D, value: String(E8) }, { onlyOperation: true })).operation;
+    const voteOp = (await vote(D, A, 1n, 1, E8)).at(-1).call_contract;
+    const relayedVote = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: D, entry: voteOp.entry_point, args: voteOp.args }, { onlyOperation: true })).operation;
+    assert.match(await raw(alice, [ap, relayedVote]), /must call this directly/);
+    await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '1' }); // a direct vote still works
+    assert.match(await raw(alice, [await relayed('withdraw', { proposal: '1', voter: A })]), /must call this directly/);
+    assert.match(await raw(alice, [await relayed('propose', { proposer: A, title: 'x', link: '', start_delay_hours: 0, days: 3 })]), /must call this directly/);
+  });
+
+  await t.test('allowances: a set-up account that sent anything is refused, and a DAO whose address gave one gets no votes', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const K = key.getAddress();
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(key, [ap]), 'ok');
+    await assert.rejects(deployDao({ provider, nodeUrl, signer: key, bytecode, network: 'test', form: rules }), /already sent transactions/);
+    // set up anyway, by hand: the page code then refuses to lock votes in it
+    assert.equal(await raw(key, await buildDeployOperations(K, bytecode, initArgs({ proposal_threshold: '0' }))), 'ok');
+    assert.equal((await readDao({ nodeUrl, provider, address: K })).ok, true);
+    await sendDaoAction({ provider, nodeUrl, signer: alice, dao: K, network: 'test', action: 'propose', form: { title: 'Trap', days: '1' } });
+    await assert.rejects(sendDaoAction({ provider, nodeUrl, signer: bob, dao: K, network: 'test', action: 'vote', id: 1n, choice: 'yes', amount: '5' }), /permission to move its tokens/);
   });
 
   await t.test('the web page: make a DAO, start a vote, vote, take tokens back, vote from the shared link', async (tt) => {
