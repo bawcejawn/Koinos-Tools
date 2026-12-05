@@ -1,0 +1,104 @@
+{
+  "methods": {
+    "get_price_observation": {
+      "entry_point": 3891315871,
+      "argument": "feed.pair_arguments",
+      "return": "feed.price_observation",
+      "read_only": true,
+      "description": "Running price totals of a pair, carried forward to the current block"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "feed": {
+        "nested": {
+          "pair_arguments": {
+            "fields": {
+              "token_a": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(koinos.btype)": "ADDRESS"
+                }
+              },
+              "token_b": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(koinos.btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "price_observation": {
+            "fields": {
+              "price_a_hi": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "price_a_lo": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "price_b_hi": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "price_b_lo": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "time_s": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "token_a": {
+                "type": "bytes",
+                "id": 6,
+                "options": {
+                  "(koinos.btype)": "ADDRESS"
+                }
+              },
+              "token_b": {
+                "type": "bytes",
+                "id": 7,
+                "options": {
+                  "(koinos.btype)": "ADDRESS"
+                }
+              },
+              "reserve_a": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "reserve_b": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

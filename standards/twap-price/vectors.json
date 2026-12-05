@@ -1,0 +1,345 @@
+{
+  "$comment": "Test vectors for the Open Price Feed standard. Numbers are decimal strings (64-bit halves). accumulate: one feed step (rules F1-F5) from observation to now_s, using the reserves in the observation. twap: the average between two readings, Q64.64.",
+  "accumulate": [
+    {
+      "name": "first reading only starts the clock",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "0",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "now_s": "1000",
+      "expected": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "same second changes nothing",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "5",
+        "price_b_hi": "0",
+        "price_b_lo": "7",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "now_s": "1000",
+      "expected": {
+        "price_a_hi": "0",
+        "price_a_lo": "5",
+        "price_b_hi": "0",
+        "price_b_lo": "7",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "earlier time changes nothing",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "5",
+        "price_b_hi": "0",
+        "price_b_lo": "7",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "now_s": "999",
+      "expected": {
+        "price_a_hi": "0",
+        "price_a_lo": "5",
+        "price_b_hi": "0",
+        "price_b_lo": "7",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "one second at price 2 (and 0.5 the other way)",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "now_s": "1001",
+      "expected": {
+        "price_a_hi": "2",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "9223372036854775808",
+        "time_s": "1001",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "ten seconds at price 2",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "now_s": "1010",
+      "expected": {
+        "price_a_hi": "20",
+        "price_a_lo": "0",
+        "price_b_hi": "5",
+        "price_b_lo": "0",
+        "time_s": "1010",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "price that does not divide evenly rounds down",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "3",
+        "reserve_b": "1"
+      },
+      "now_s": "1007",
+      "expected": {
+        "price_a_hi": "2",
+        "price_a_lo": "6148914691236517203",
+        "price_b_hi": "21",
+        "price_b_lo": "0",
+        "time_s": "1007",
+        "reserve_a": "3",
+        "reserve_b": "1"
+      }
+    },
+    {
+      "name": "reserve A is 0: clock moves, totals do not",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "123",
+        "price_b_hi": "0",
+        "price_b_lo": "456",
+        "time_s": "1000",
+        "reserve_a": "0",
+        "reserve_b": "200"
+      },
+      "now_s": "1500",
+      "expected": {
+        "price_a_hi": "0",
+        "price_a_lo": "123",
+        "price_b_hi": "0",
+        "price_b_lo": "456",
+        "time_s": "1500",
+        "reserve_a": "0",
+        "reserve_b": "200"
+      }
+    },
+    {
+      "name": "reserve B is 0: clock moves, totals do not",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "123",
+        "price_b_hi": "0",
+        "price_b_lo": "456",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "0"
+      },
+      "now_s": "1500",
+      "expected": {
+        "price_a_hi": "0",
+        "price_a_lo": "123",
+        "price_b_hi": "0",
+        "price_b_lo": "456",
+        "time_s": "1500",
+        "reserve_a": "100",
+        "reserve_b": "0"
+      }
+    },
+    {
+      "name": "adds to existing totals",
+      "observation": {
+        "price_a_hi": "10",
+        "price_a_lo": "0",
+        "price_b_hi": "3",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "100000000",
+        "reserve_b": "250000000"
+      },
+      "now_s": "1060",
+      "expected": {
+        "price_a_hi": "160",
+        "price_a_lo": "0",
+        "price_b_hi": "26",
+        "price_b_lo": "18446744073709551592",
+        "time_s": "1060",
+        "reserve_a": "100000000",
+        "reserve_b": "250000000"
+      }
+    },
+    {
+      "name": "largest reserves",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "18446744073709551615",
+        "reserve_b": "18446744073709551615"
+      },
+      "now_s": "4600",
+      "expected": {
+        "price_a_hi": "3600",
+        "price_a_lo": "0",
+        "price_b_hi": "3600",
+        "price_b_lo": "0",
+        "time_s": "4600",
+        "reserve_a": "18446744073709551615",
+        "reserve_b": "18446744073709551615"
+      }
+    },
+    {
+      "name": "tiny against huge reserve",
+      "observation": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "1",
+        "reserve_b": "18446744073709551615"
+      },
+      "now_s": "1003",
+      "expected": {
+        "price_a_hi": "18446744073709551613",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "3",
+        "time_s": "1003",
+        "reserve_a": "1",
+        "reserve_b": "18446744073709551615"
+      }
+    },
+    {
+      "name": "total wraps past 2^128",
+      "observation": {
+        "price_a_hi": "18446744073709551615",
+        "price_a_lo": "18446744073709551611",
+        "price_b_hi": "18446744073709551615",
+        "price_b_lo": "18446744073709551615",
+        "time_s": "1000",
+        "reserve_a": "1",
+        "reserve_b": "1"
+      },
+      "now_s": "1002",
+      "expected": {
+        "price_a_hi": "1",
+        "price_a_lo": "18446744073709551611",
+        "price_b_hi": "1",
+        "price_b_lo": "18446744073709551615",
+        "time_s": "1002",
+        "reserve_a": "1",
+        "reserve_b": "1"
+      }
+    },
+    {
+      "name": "real-looking KOIN/USDT pool, one 3-second block",
+      "observation": {
+        "price_a_hi": "4660",
+        "price_a_lo": "99",
+        "price_b_hi": "85",
+        "price_b_lo": "0",
+        "time_s": "1733390000",
+        "reserve_a": "125000000000000",
+        "reserve_b": "31250000000000"
+      },
+      "now_s": "1733390003",
+      "expected": {
+        "price_a_hi": "4660",
+        "price_a_lo": "13835058055282163811",
+        "price_b_hi": "97",
+        "price_b_lo": "0",
+        "time_s": "1733390003",
+        "reserve_a": "125000000000000",
+        "reserve_b": "31250000000000"
+      }
+    }
+  ],
+  "twap": [
+    {
+      "name": "constant price 2 over 60 s",
+      "start": {
+        "price_a_hi": "0",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "0",
+        "time_s": "1000",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "end": {
+        "price_a_hi": "120",
+        "price_a_lo": "0",
+        "price_b_hi": "30",
+        "price_b_lo": "0",
+        "time_s": "1060",
+        "reserve_a": "100",
+        "reserve_b": "200"
+      },
+      "expected": {
+        "a": "36893488147419103232",
+        "b": "9223372036854775808",
+        "seconds": 60
+      }
+    },
+    {
+      "name": "wrap-around between readings",
+      "start": {
+        "price_a_hi": "18446744073709551606",
+        "price_a_lo": "0",
+        "price_b_hi": "0",
+        "price_b_lo": "3",
+        "time_s": "1000",
+        "reserve_a": "1",
+        "reserve_b": "2"
+      },
+      "end": {
+        "price_a_hi": "190",
+        "price_a_lo": "0",
+        "price_b_hi": "50",
+        "price_b_lo": "3",
+        "time_s": "1100",
+        "reserve_a": "1",
+        "reserve_b": "2"
+      },
+      "expected": {
+        "a": "36893488147419103232",
+        "b": "9223372036854775808",
+        "seconds": 100
+      }
+    }
+  ]
+}

@@ -142,3 +142,5 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .links a { margin-right: .6rem; white-space: nowrap; }
 td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 .warn { color: #b26a00; font-weight: 600; }
+/* Price feed demo chart (site/twap-price/) */
+#demo-chart { display: block; width: 100%; height: auto; margin: .5rem 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
