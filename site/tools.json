@@ -18,7 +18,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "A time limit on node calls, Mana limits sized from a dry run (no more error 104 on the next transaction), and plain-word errors for koilib. Tested on the local chain, offered upstream.",
+      "summary": "Keeps Koinos apps from freezing on a slow node and from failing with error 104 on the next transaction, and explains errors in plain words. Free add-ons for koilib, the library most Koinos apps use.",
       "page": "koilib-fixes"
     },
     {

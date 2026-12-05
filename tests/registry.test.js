@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CATEGORIES, escapeHtml, renderCard, renderCards, renderGroups, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, escapeHtml, renderCard, renderCards, renderFeatured, renderGroups, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -110,4 +110,28 @@ test('hub page loads the hub script and the tool list container', () => {
   assert.match(html, /id="tools"/);
   assert.match(read('site/assets/hub.js'), /fetch\('\.\/tools\.json'/);
   assert.match(read('site/assets/hub.js'), /renderGroups\(registry\)/);
+});
+
+test('the hub shows every live tool first, under "Ready to use now", with an Open button', () => {
+  const html = renderFeatured(registry);
+  const live = registry.tools.filter((t) => t.status === 'live');
+  assert.ok(live.length > 0);
+  assert.match(html, /^<section class="featured" id="ready"><h2>Ready to use now/);
+  for (const tool of live) {
+    assert.ok(html.includes(`data-id="${tool.id}"`), tool.id);
+    assert.ok(html.includes(`<a class="button" href="./${tool.page}/">Open ${escapeHtml(tool.name)} →</a>`), tool.id);
+  }
+  assert.equal((html.match(/featured-card/g) ?? []).length, live.length);
+  // koilib fixes, which Carl could not find, is one of them
+  assert.ok(html.includes('href="./koilib-fixes/"'));
+  // and the hub puts this section before the groups
+  assert.match(read('site/assets/hub.js'), /renderFeatured\(registry\) \+ renderGroups\(registry\)/);
+});
+
+test('"Ready to use now" escapes text and is empty when nothing is live', () => {
+  const html = renderFeatured({ tools: [{ ...good().tools[0], status: 'live', page: 'a-tool', name: '<img src=x onerror=alert(1)>', summary: '"><script>' }] });
+  assert.ok(!html.includes('<img'));
+  assert.ok(!html.includes('<script'));
+  assert.equal(renderFeatured(good()), '');
+  assert.equal(renderFeatured({ tools: [{ ...good().tools[0], status: 'live', page: null }] }), '');
 });

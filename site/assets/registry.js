@@ -112,6 +112,30 @@ export function renderGroups(registry) {
   }).filter(Boolean).join('\n');
 }
 
+// "Ready to use now": every live tool, as a big card with an Open button, shown first on the hub
+// so finished tools are easy to find. Build order. All text is escaped.
+export function renderFeatured(registry) {
+  const live = registry.tools.filter((t) => t.status === 'live' && t.page);
+  if (live.length === 0) return '';
+  const cards = live.map((tool) => {
+    const group = CATEGORIES.find((c) => c.id === tool.category);
+    return [
+      `<article class="card featured-card" data-id="${escapeHtml(tool.id)}">`,
+      `<p class="meta"><span class="kind">${escapeHtml(group ? group.name : tool.kind)}</span></p>`,
+      `<h3><a href="./${escapeHtml(tool.page)}/">${escapeHtml(tool.name)}</a></h3>`,
+      `<p>${escapeHtml(tool.summary)}</p>`,
+      `<p class="open"><a class="button" href="./${escapeHtml(tool.page)}/">Open ${escapeHtml(tool.name)} →</a></p>`,
+      '</article>',
+    ].join('');
+  });
+  return [
+    '<section class="featured" id="ready">',
+    `<h2>Ready to use now <span class="count">${live.length} tools</span></h2>`,
+    `<div class="cards">${cards.join('\n')}</div>`,
+    '</section>',
+  ].join('');
+}
+
 // ---- Roadmap page (site/roadmap/) ----
 
 // Counts by status, and the next item to build: the first one being built, or else the

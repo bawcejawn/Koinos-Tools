@@ -122,3 +122,11 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .step-body h3 { font-size: 1.05rem; margin: .2rem 0 .35rem; }
 .step-body p { margin: 0; }
 .step.status-planned .step-body { opacity: .92; }
+
+/* Hub: "Ready to use now" at the top */
+.featured { margin: 1.5rem 0 2rem; }
+.featured h2 { font-size: 1.4rem; margin: 0 0 .75rem; }
+.featured h2 .count { font-size: .85rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
+.featured-card { border: 2px solid var(--accent); display: flex; flex-direction: column; }
+.featured-card h3 { font-size: 1.25rem; }
+.featured-card p.open { margin-top: auto; padding-top: .9rem; }
