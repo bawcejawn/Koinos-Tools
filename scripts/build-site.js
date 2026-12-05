@@ -56,6 +56,7 @@ export const TOOL_SOURCES = [
   'tools/token-launch/src',
   'tools/dao-voting/src',
   'tools/fair-sale/src',
+  'tools/raffle/src',
   'tools/token-lock/src',
 ];
 
