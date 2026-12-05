@@ -77,9 +77,9 @@
       "name": "Upgrade transparency",
       "kind": "standard",
       "category": "network",
-      "status": "planned",
-      "summary": "A standard for announcing contract upgrades, plus a page listing pending upgrades.",
-      "page": null
+      "status": "live",
+      "summary": "See which Koinos contracts are coming or about to change, which changed lately, and who is allowed to change them. Plus an open standard for announcing upgrades.",
+      "page": "upgrade-transparency"
     },
     {
       "id": "health-board",

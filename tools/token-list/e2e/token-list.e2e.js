@@ -14,6 +14,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { STANDARD, checkToken, readChainId, readTokenInfo, validateList } from '../src/token-list.js';
 import { recheck } from '../src/recheck.js';
+import { readOnlyRpc, scan } from '../src/chain-scan.js';
 
 const PROJECT = 'koinos-tools-token-list-test';
 const RPC_PORT = 8320;
@@ -82,6 +83,28 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const read = await readTokenInfo(url, testToken.address);
     const result = checkToken(list, { address: testToken.address, symbol: read.symbol });
     assert.equal(result.status, 'lookalike');
+  });
+
+  await t.test('the whole-chain scan finds the kit\'s contracts, read only', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'contract-scan-'));
+    try {
+      const methods = new Set();
+      const guarded = readOnlyRpc(url);
+      const call = (method, params) => { methods.add(method); return guarded(method, params); };
+      const { index } = await scan({ out, call, expectChainId: info.chainId, batch: 50, parallel: 2, log: (m) => t.diagnostic(m) });
+      const byAddress = new Map(index.contracts.map((c) => [c.address, c]));
+      // The kit uploads its test token in a block; KOIN may come with the chain's genesis instead.
+      for (const token of [testToken, koin]) {
+        const found = byAddress.get(token.address);
+        if (token === koin && !found) { t.diagnostic('KOIN was not uploaded in a block on this chain'); continue; }
+        assert.ok(found, `${token.symbol} not found by the scan`);
+        assert.deepEqual(found.token, { symbol: token.symbol, name: token.name, decimals: token.decimals });
+        assert.match(found.codeSha256, /^[0-9a-f]{64}$/);
+      }
+      assert.ok([...methods].every((m) => !/submit|mempool/.test(m)), [...methods].join(','));
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 
   await t.test('the web page, in a real browser', async (tt) => {

@@ -38,7 +38,33 @@ template) or **unreviewed** (found on chain, only its symbol, name and decimals 
   tier; copies of verified names become look-alikes. Review the diff before committing.
 - `node tools/token-list/src/scan-probe.js` measures what a scan of every block would cost (a few
   sample reads). Measured 2026-12-05: 41.6 million blocks, about 42 GB and 76 hours of reads one
-  at a time.
+  at a time on a public node, which is why the full scan runs on a node you own (below).
+
+## Whole-chain contract scan (from your own node)
+
+Every contract ever uploaded to Koinos, found by reading every block from a node you already run.
+The result, `contract-index.json` (standard `koinos-contract-index/1`), lists each contract's
+address, first upload (block and transaction), number of uploads, code fingerprint (sha256) and,
+when it answers like a token, its symbol, name and decimals. The token list, source verification
+and upgrade transparency all use it.
+
+**READ ONLY, enforced:** [`src/chain-scan.js`](src/chain-scan.js) refuses every node method except
+`chain.get_chain_id`, `chain.get_head_info`, `block_store.get_blocks_by_height`,
+`chain.read_contract` and `chain.invoke_system_call` with `get_contract_metadata`. No key, nothing
+signed or sent, no node settings or containers touched. It stops unless the node is on mainnet.
+**Resumable:** progress is saved after every round of blocks; Ctrl+C and run again to carry on.
+
+On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080
+```
+
+It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
+progress in `%USERPROFILE%\Koinos-Tools-Scan-Data`, and at the end opens a GitHub issue page plus
+the folder with `contract-index.json.gz` selected, to drag into the comment box. Add `-CheckOnly`
+to only check the node. Elsewhere: `npm run contract-scan -- --node http://127.0.0.1:8080`
+(options `--out`, `--batch 100`, `--parallel 8`, `--to <height>`).
 
 ## Keeping the list right
 
