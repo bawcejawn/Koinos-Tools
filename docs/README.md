@@ -19,6 +19,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
 - [Burn rewards and contract diff](research/burn-rewards-and-contract-diff.md): what the Koinos
   community already has for the burn reward calculator (item 35) and the contract diff (item 36).
+- [Contract templates](research/contract-templates.md): what exists for escrow, DAO voting, a fair sale
+  and a raffle on Koinos, what we reuse, and why each is built the way it is (items 39 to 42).
 
 ## Upstream proposals
 
