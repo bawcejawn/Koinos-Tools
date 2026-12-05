@@ -41,7 +41,7 @@ already has, and link to it or build on it rather than copy it.
 | 14 | 22 | Mana calculator: how much Mana you have, what actions cost, and when it refills | Wallet | tool | planned |
 | 15 | 23 | Governance tracker: every governance proposal, its stage and its votes so far | Network | tool | planned |
 | 16 | 24 | Public node list with health checks: public API nodes, checked often, for apps to fail over | Network | tool | planned |
-| 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token | Network | tool | planned |
+| 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token, read from the chain. [Page](https://bawcejawn.github.io/Koinos-Tools/token-holders/), [code](tools/token-holders/) | Network | tool | live |
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you when something happens on chain | Developer | tool | planned |
 | 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name | Wallet | tool | planned |
 
