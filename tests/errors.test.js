@@ -14,6 +14,10 @@ test('the browser\'s and Node\'s "could not reach" errors become one plain messa
 test('other errors keep their own words, after the prefix, cut short', () => {
   assert.equal(plainError(new Error('That is not a Koinos address.'), 'Could not read: '), 'Could not read: That is not a Koinos address.');
   assert.equal(isNetworkError('the node said: unknown entry point'), false);
+  // A contract that is not a token "did not answer as a token": that is not a network problem.
+  assert.equal(isNetworkError('this address did not answer as a token (the node said: x)'), false);
+  assert.equal(isNetworkError('no answer from the node within 15 seconds'), true);
+  assert.equal(isNetworkError('chain.get_head_info: no answer within 15 seconds'), true);
   assert.equal(plainError('x'.repeat(500)).length, 300);
   assert.equal(plainError(undefined), '');
 });
