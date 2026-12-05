@@ -78,6 +78,12 @@ test('readAccount reads KOIN, Mana and held Mana', async () => {
   }, calls);
   const acc = await readAccount('http://node', ` ${ADDR} `, { fetchImpl });
   assert.deepEqual(acc, { address: ADDR, koin: 25_000_000_000n, mana: 12345n, reserved: 45n });
+  // Real nodes pad their base64 answers with "=" (found on a local chain): still read.
+  const padded = fakeNode({
+    'chain.read_contract': () => ({ result: `${b64u([0x08, ...varint(5n)])}==` }),
+    'chain.get_account_rc': () => ({ rc: '1' }),
+  });
+  assert.equal((await readAccount('http://node', ADDR, { fetchImpl: padded })).koin, 5n);
   const read = calls.find((c) => c.method === 'chain.read_contract');
   assert.equal(read.params.contract_id, MAINNET_KOIN);
   assert.equal(read.params.entry_point, 0x5c721497);

@@ -74,7 +74,8 @@ function toBase64Url(bytes) {
 }
 
 function fromBase64Url(text) {
-  const b64 = String(text ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  // Nodes answer with padding ("=") at the end; the address format leaves it out.
+  const b64 = String(text ?? '').replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
   if (!/^[A-Za-z0-9+/]*$/.test(b64)) throw new ChainError('bad data in the answer', 'bad-answer');
   const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
