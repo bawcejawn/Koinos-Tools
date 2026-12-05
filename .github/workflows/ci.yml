@@ -185,3 +185,23 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run verify-source -- rebuild-all
+
+  swap-quote:
+    # The swap and quote library on a real local chain in Docker: quotes read from the chain, then
+    # real swaps on a pool contract (A Few Pools' pool, downloaded at a pinned commit and checked
+    # against its SHA-256 fingerprint), paying exactly what was quoted; then the web page in a real
+    # browser, with the mainnet node answered from recorded mainnet answers. Linux only.
+    name: Swap and quote end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      # Downloads the Chromium build that matches the pinned playwright version (for the page test).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:swap-quote
