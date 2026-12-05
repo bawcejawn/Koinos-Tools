@@ -103,6 +103,10 @@ export class LocalChain {
     this.queue = Promise.resolve(); // blocks, one at a time
     this.txQueue = Promise.resolve(); // transactions sent by the kit, one at a time
     this.lastTimestamp = 0;
+    // Block times are the real clock plus this (ms). The node refuses blocks from the future, so a test that
+    // needs time to pass (skipTime) starts the chain in the past with a negative timeOffsetMs.
+    this.timeOffsetMs = Number(options.timeOffsetMs ?? 0);
+    if (!Number.isSafeInteger(this.timeOffsetMs) || this.timeOffsetMs > 0) throw new Error('timeOffsetMs must be 0 or less (the node refuses blocks from the future)');
     // Governance proposal ids (0x1220...) the kit's block producer votes yes on in every block it
     // makes, as a mainnet block producer does. Empty: no votes. Tests set it.
     this.approvedProposals = [];
@@ -199,7 +203,7 @@ export class LocalChain {
       const pending = await this.fitInBlock(all);
       const height = Number(head.head_topology.height ?? 0) + 1;
       // Timestamps must go up from block to block, even when two blocks are made in the same millisecond.
-      this.lastTimestamp = Math.max(Date.now(), this.lastTimestamp + 1, Number(head.head_block_time ?? 0) + 1);
+      this.lastTimestamp = Math.max(Date.now() + this.timeOffsetMs, this.lastTimestamp + 1, Number(head.head_block_time ?? 0) + 1);
       const block = await this.genesis.prepareBlock({
         header: { height: String(height), timestamp: String(this.lastTimestamp) },
         transactions: pending.map((p) => p.transaction),
@@ -256,6 +260,17 @@ export class LocalChain {
 
   resumeBlocks() {
     this.paused = false;
+  }
+
+  // Moves chain time forward by ms, for tests of things that happen after a date (an airdrop's end date)
+  // without waiting days. Only works on a chain started in the past (options.timeOffsetMs < 0), and never
+  // past the real clock, because the node refuses blocks from the future. Returns the next block's time.
+  async skipTime(ms) {
+    if (!Number.isSafeInteger(ms) || ms <= 0) throw new Error('skipTime: ms must be a positive whole number');
+    if (this.timeOffsetMs + ms > 0) throw new Error('skipTime: start the chain further in the past (timeOffsetMs) to skip this much');
+    this.timeOffsetMs += ms;
+    await this.advanceBlocks(1);
+    return Date.now() + this.timeOffsetMs;
   }
 
   // A block as soon as a transaction arrives, and an empty one every blockMs when idle.

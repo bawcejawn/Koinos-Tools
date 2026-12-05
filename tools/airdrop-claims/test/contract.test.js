@@ -1,0 +1,86 @@
+// The claims contract's files: generated from one source, entry points right, build pinned, rules in the code.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FILES, entryPoint } from '../contract/generate.js';
+import { METHODS } from '../contract/messages.js';
+import { CLAIMS_ABI, ENTRY } from '../src/abi.js';
+import { CLAIMS_SHA256, LIMITS, TEMPLATE } from '../src/claims.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+const src = read('assembly/AirdropClaims.ts');
+
+test('generated files are up to date (run: node tools/airdrop-claims/contract/generate.js)', () => {
+  for (const [file, make] of Object.entries(FILES)) assert.equal(read(file), make(), file);
+});
+
+test('entry points: sha256 of the name; the chain calls authorize; KCS-4 calls use the standard ids', () => {
+  for (const [name] of METHODS) assert.equal(ENTRY[name], entryPoint(name), name);
+  assert.equal(entryPoint('authorize'), 0x4a2dbd90);
+  assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
+  assert.match(src, /const BALANCE_OF: u32 = 0x5c721497;/);
+  assert.match(src, /const TRANSFER: u32 = 0x27f576ca;/);
+  assert.match(src, /const BURN: u32 = 0x859facc5;/);
+  assert.equal(entryPoint('balance_of'), 0x5c721497);
+  assert.equal(entryPoint('transfer'), 0x27f576ca);
+  assert.equal(entryPoint('burn'), 0x859facc5);
+});
+
+test('the ABI marks reads read-only and uses only types it defines', () => {
+  const types = CLAIMS_ABI.koilib_types.nested.claims.nested;
+  for (const [name, m] of Object.entries(CLAIMS_ABI.methods)) {
+    assert.ok(types[m.argument.split('.')[1]], `${name} argument`);
+    assert.ok(types[m.return.split('.')[1]], `${name} return`);
+    assert.equal(m.read_only, name.startsWith('get_'), name);
+  }
+  assert.deepEqual(types.recipient.fields.address.options, { '(btype)': 'ADDRESS' });
+  assert.deepEqual(types.recipient.fields.amount.options, { jstype: 'JS_STRING' });
+});
+
+test('the build is pinned and the page offers exactly that build', () => {
+  const sha = read('wasm.sha256').trim();
+  assert.match(sha, /^[0-9a-f]{64}$/);
+  assert.equal(CLAIMS_SHA256, sha);
+  const pkg = JSON.parse(read('package.json'));
+  assert.deepEqual(pkg.devDependencies, { '@koinos/sdk-as': '1.5.1', assemblyscript: '0.27.29' });
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.packages[''].name, pkg.name);
+  assert.equal(read('.npmrc').trim(), 'ignore-scripts=true');
+});
+
+test('the contract says the rules the page promises', () => {
+  assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
+  assert.match(src, new RegExp(`export const MAX_PER_CALL: u32 = ${LIMITS.perCall};`));
+  assert.match(src, new RegExp(`export const MIN_EXPIRY_MS: u64 = ${LIMITS.minExpiryMs};`));
+  assert.match(src, new RegExp(`export const MAX_EXPIRY_MS: u64 = ${LIMITS.maxExpiryMs};`));
+  assert.match(src, new RegExp(`export const MAX_TITLE: i32 = ${LIMITS.title};`));
+  // authorize: no to everything but a call this contract itself made.
+  const auth = src.slice(src.indexOf('authorize(args'));
+  assert.match(auth, /r\.value = false;/);
+  assert.match(auth, /authorization_type\.contract_call && args\.call != null/);
+  assert.match(auth, /Arrays\.equal\(args\.call!\.caller, this\.contractId\)/);
+  assert.doesNotMatch(auth, /contract_upload|transaction_application/, 'upload and transaction must stay refused');
+  // create refuses to work unless all three switches are on.
+  assert.match(src, /authorizes_upload_contract && meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application/);
+  // The only token moves: cancel (to the creator), claim (to the listed address), burn_expired.
+  assert.equal((src.match(/transferOut\(c\.token/g) ?? []).length, 2);
+  assert.equal((src.match(/burnOwn\(c\.token/g) ?? []).length, 1);
+  // What is owed never goes below 0; balance_of runs before what is owed is read; create checks its number.
+  assert.match(src, /System\.require\(o >= v,/);
+  assert.ok(src.indexOf('const held = balanceOf(') < src.indexOf('const owed = this.owe(args.token)'));
+  assert.match(src, /args\.expected_id == this\.state\.get\(\)!\.value \+ 1/);
+  assert.match(src, /c\.expires == 0 \|\| c\.expires >= now\(\) \+ MIN_EXPIRY_MS/);
+  // State is written before each token call.
+  for (const fn of ['cancel', 'claim', 'burn_expired']) {
+    const body = src.slice(src.indexOf(`  ${fn}(args`), src.indexOf('\n  }\n', src.indexOf(`  ${fn}(args`)));
+    const call = Math.max(body.indexOf('transferOut('), body.indexOf('burnOwn('));
+    assert.ok(body.indexOf('this.save(c)') < call && body.indexOf('this.release(') < call, `${fn}: state before the token call`);
+  }
+});
+
+test('the page asks for the same number of entries per read as the contract allows', async () => {
+  const src = readFileSync(new URL('../contract/assembly/AirdropClaims.ts', import.meta.url), 'utf8');
+  const { MAX_SCAN } = await import('../src/claims.js');
+  assert.equal(Number(/export const MAX_SCAN: u32 = (\d+);/.exec(src)[1]), MAX_SCAN);
+});

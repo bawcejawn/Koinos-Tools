@@ -330,6 +330,16 @@
       "status": "planned",
       "summary": "Pick winners from an entry list with future Koinos blocks, so nobody (not even the host) can choose the winner, and anyone can check the result. Based on the WinFairly draw method.",
       "page": null
+    },
+    {
+      "id": "airdrop-claims",
+      "number": 43,
+      "name": "Airdrop claims",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "Find every airdrop waiting for an address and claim it with your own wallet. Each airdrop shows if and when it ends; after that, unclaimed tokens are locked forever or burned.",
+      "page": "airdrop-claims"
     }
   ]
 }

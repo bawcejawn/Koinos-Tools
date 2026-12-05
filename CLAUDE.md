@@ -132,6 +132,8 @@ npm run test:mana-calculator # Mana calculator end to end, plus its page in a br
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
 npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)
+npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)
+npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)

@@ -53,6 +53,7 @@ export const TOOL_SOURCES = [
   'tools/address-book/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
+  'tools/airdrop-claims/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
