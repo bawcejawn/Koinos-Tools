@@ -1,7 +1,7 @@
 // Verified token list page. Everything from the list or the chain is shown as text (textContent),
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
-import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -11,6 +11,10 @@ const OTHER_EXPLORER = {
   solana: (a) => `https://solscan.io/token/${encodeURIComponent(a)}`,
 };
 const CHAIN_NAME = { koinos: 'Koinos', ethereum: 'Ethereum', solana: 'Solana' };
+const TIER_TEXT = {
+  'known-code': 'Known code, not reviewed: found on chain, and it runs exactly a token code that was checked before. Who made it was not checked.',
+  unreviewed: 'Found on chain, not reviewed: only its symbol, name and decimals were read. Its code and its maker were not checked.',
+};
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -65,6 +69,17 @@ function tokenRow(t) {
     el('td', {}, links, t.note || t.otherChains ? notes : null));
 }
 
+function foundRow(t, list) {
+  const where = el('div', { class: 'links' });
+  for (const source of t.sources ?? []) where.append(link(source.url, source.name));
+  where.append(link(EXPLORER(t.address), 'KoinosScan'));
+  const template = (list.codeTemplates ?? []).find((c) => c.codeSha256 === t.codeSha256);
+  return el('tr', {},
+    el('td', {}, el('strong', { text: t.symbol }), el('br'), t.name),
+    el('td', {}, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
+    el('td', {}, where, template ? el('div', { class: 'hint', text: `Code: ${template.name}` }) : null, t.note ? el('div', { class: 'hint', text: t.note }) : null));
+}
+
 function lookalikeRow(l, list) {
   const real = list.tokens.find((t) => t.address === l.looksLike);
   const explorer = l.chain === 'koinos' ? EXPLORER(l.address) : OTHER_EXPLORER[l.chain]?.(l.address);
@@ -80,6 +95,11 @@ function show(kind, ...lines) {
   box.replaceChildren(el('div', { class: `answer ${kind}` }, ...lines.map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
 }
 
+function listedLine(t) {
+  return el('p', {}, el('strong', { class: 'warn', text: `• ${t.symbol}` }), ` (${t.name}): `, el('span', { class: 'addr', text: t.address }), ' ', copyButton(t.address),
+    el('br'), el('span', { class: 'hint', text: TIER_TEXT[tierOf(t)] ?? '' }));
+}
+
 function verifiedLine(t) {
   return el('p', {}, el('strong', { class: 'ok', text: `✓ Real ${t.symbol}` }), ` (${t.name}): `, el('span', { class: 'addr', text: t.address }), ' ', copyButton(t.address));
 }
@@ -88,7 +108,7 @@ async function check(list, text) {
   const query = String(text ?? '').trim();
   if (!query) return show('unsure', 'Type a symbol, a name or an address first.');
   const found = search(list, query);
-  if (found.verified.length || found.lookalikes.length) {
+  if (found.verified.length || found.lookalikes.length || found.listed.length) {
     const lines = [];
     if (found.verdict === 'danger' && !found.disguised) {
       lines.push(el('p', {}, el('strong', { class: 'bad', text: '✗ This address is a known look-alike, not the real token.' })));
@@ -98,6 +118,7 @@ async function check(list, text) {
         ' It reads like a verified symbol, but uses look-alike letters or symbols. Copies use this trick.'));
     }
     for (const t of found.verified) lines.push(verifiedLine(t));
+    for (const t of found.listed) lines.push(listedLine(t));
     for (const l of found.lookalikes) {
       lines.push(el('p', {}, el('strong', { class: 'bad', text: `✗ Not the real one: “${l.symbol}” on ${CHAIN_NAME[l.chain] ?? l.chain}` }), ' ',
         el('span', { class: 'addr', text: l.address }), `. ${l.reason}`));
@@ -116,6 +137,7 @@ async function check(list, text) {
     return show('unsure', 'This address is not on the verified list.', `Its name could not be read from the chain (${e.message}). It may not be a token.`);
   }
   const result = checkToken(list, { address: query, symbol: info.symbol });
+  // (A listed but unverified address was answered above by search(); here it is on no list.)
   const named = `It calls itself “${info.symbol}” (${info.name}).`;
   if (result.status === 'lookalike') {
     return show('danger',
@@ -140,9 +162,14 @@ async function main() {
     $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list file has a problem: ${errors[0]}` })));
     return;
   }
-  $('tokens').replaceChildren(...list.tokens.map(tokenRow));
+  const byTier = (tier) => list.tokens.filter((t) => tierOf(t) === tier);
+  $('tokens').replaceChildren(...byTier('verified').map(tokenRow));
+  $('tokens-known').replaceChildren(...byTier('known-code').map((t) => foundRow(t, list)));
+  $('tokens-unreviewed').replaceChildren(...byTier('unreviewed').map((t) => foundRow(t, list)));
+  $('count-known').textContent = `(${byTier('known-code').length})`;
+  $('count-unreviewed').textContent = `(${byTier('unreviewed').length})`;
   $('lookalikes').replaceChildren(...list.lookalikes.map((l) => lookalikeRow(l, list)));
-  $('count').textContent = `(${list.tokens.length})`;
+  $('count').textContent = `(${byTier('verified').length})`;
   $('updated').textContent = `List version ${list.version.major}.${list.version.minor}.${list.version.patch}, updated ${list.updated}.`;
 
   const run = () => check(list, $('query').value);
