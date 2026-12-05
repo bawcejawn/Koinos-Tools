@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Koinos Tools launch token: a fixed-supply KCS-4 token with optional, capped buy and sell taxes that can only go down.",
   "scripts": {
-    "build": "asc assembly/index.ts --config asconfig.json --target release"
+    "build": "asc assembly/index.ts --config asconfig.json --target release",
+    "build:test": "asc test-contracts/Relay.ts --config asconfig.json --target release -o build/test-contracts/relay.wasm"
   },
   "devDependencies": {
     "@koinos/sdk-as": "1.5.1",

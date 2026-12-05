@@ -36,6 +36,11 @@ test('the ABI marks reads read-only and uses only types it defines', () => {
   assert.deepEqual(types.lock.fields.amount.options, { jstype: 'JS_STRING' });
 });
 
+test('older builds stay recognized; the first build is still listed', () => {
+  assert.equal(TEMPLATE_CODE.ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610, TEMPLATE);
+  assert.notEqual(TEMPLATE_SHA256, 'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610');
+});
+
 test('the build is pinned: wasm.sha256 is the newest published template', () => {
   const sha = read('wasm.sha256').trim();
   assert.match(sha, /^[0-9a-f]{64}$/);
@@ -64,6 +69,19 @@ test('the code keeps the promises the page makes', () => {
     assert.match(body, /this\.ready\(\);\n\s+this\.enter\(\);/, `${name} takes the guard`);
     assert.match(body, /this\.leave\(\);\n\s+return /, `${name} drops the guard`);
   }
+  // Actions in a person's name only from the wallet itself, never through another contract the wallet
+  // signed a transaction for.
+  assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\)/);
+  for (const [name, who] of [['set_beneficiary', 'l.beneficiary'], ['extend_lock', 'l.beneficiary'], ['set_pool_admin', 'p.admin']]) {
+    const body = src.slice(src.indexOf(`  ${name}(args`), src.indexOf('\n  }\n', src.indexOf(`  ${name}(args`)));
+    assert.ok(body.includes(`this.requireDirect(${who});`), `${name} requires a direct call`);
+    assert.doesNotMatch(body, /System\.requireAuthority/, `${name} uses requireDirect only`);
+  }
+  // Every check in a person's name goes through requireDirect: the only other authority check is the
+  // token lock's own (initialize).
+  const checks = [...src.matchAll(/System\.requireAuthority\(authority\.authorization_type\.contract_call, ([\w.]+)\)/g)].map((m) => m[1]);
+  assert.deepEqual(checks.sort(), ['account', 'this.contractId']);
+  for (const who of ['args.creator', 'args.admin', 'p.admin', 'args.staker']) assert.ok(src.includes(`this.requireDirect(${who});`), who);
   // A clean start: initialize refuses an address with data from earlier code, and saves its proof.
   assert.match(src, /already holds data from other code/);
   assert.match(src, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);

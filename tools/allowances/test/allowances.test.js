@@ -7,6 +7,7 @@ import {
   MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
   findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
 } from '../src/allowances.js';
+import { checkAccountAllowances } from '../src/sealed.js';
 
 // Everything here runs against a fake node in memory. Keys are random, made at run time.
 const newAddress = () => new Signer({ privateKey: randomBytes(32) }).getAddress();
@@ -51,8 +52,10 @@ function fakeNode({ tokens = {}, history = {}, chainId = TEST_CHAIN_ID, historyE
       if (method === 'account_history.get_account_history') {
         calls.push(['history', params]);
         if (historyError) throw historyError;
+        // An entry is a list of events, or { id, events } for one with a transaction id.
+        const all = (history[params.address] ?? []).map((e, i) => ({ seq_num: String(i), trx: { transaction: { id: Array.isArray(e) ? `0x${i}` : e.id }, receipt: { events: Array.isArray(e) ? e : e.events } } }));
+        if (params.ascending) return { values: all.slice(Number(params.seq_num ?? 0), Number(params.seq_num ?? 0) + params.limit) };
         // Newest first, like the real service with ascending: false.
-        const all = (history[params.address] ?? []).map((events, i) => ({ seq_num: String(i), trx: { receipt: { events } } }));
         const top = params.seq_num === undefined ? all.length - 1 : Number(params.seq_num);
         const values = [];
         for (let i = top; i >= 0 && values.length < params.limit; i--) values.push(all[i]);
@@ -174,6 +177,39 @@ test('findApprovedTokens: finds tokens the owner approved, newest first, page by
   const capped = await findApprovedTokens(fakeNode({ history }), owner, { pageSize: 2, maxEntries: 3 });
   assert.equal(capped.complete, false);
   assert.equal(capped.scanned, 3);
+});
+
+test('findApprovedTokens with untilTransaction: oldest first, stops at the set-up, later activity changes nothing', async () => {
+  const owner = newAddress();
+  const [t1, t2] = [newAddress(), newAddress()];
+  const dust = Array.from({ length: 50 }, () => [{ source: t2, name: 'token.transfer_event', data: '', impacted: [owner] }]);
+  const history = { [owner]: [[await approveEvent(t1, owner, newAddress())], { id: '0xsetup', events: [] }, ...dust, [await approveEvent(t2, owner, newAddress())]] };
+  const node = fakeNode({ history });
+  const found = await findApprovedTokens(node, owner, { pageSize: 1, maxEntries: 5, untilTransaction: '0xsetup' });
+  assert.deepEqual(found, { tokens: [t1], scanned: 2, complete: true, available: true });
+  assert.deepEqual(node.calls.map((c) => [c[1].seq_num, c[1].ascending]), [['0', true], ['1', true]]);
+  // Without the limit the newest-first scan of the same history is incomplete: that is what this avoids.
+  assert.equal((await findApprovedTokens(fakeNode({ history }), owner, { pageSize: 10, maxEntries: 20 })).complete, false);
+  // Never reaching the set-up transaction (wrong id, or capped first) is not complete.
+  assert.equal((await findApprovedTokens(fakeNode({ history }), owner, { pageSize: 10, maxEntries: 100, untilTransaction: '0xother' })).complete, false);
+  assert.equal((await findApprovedTokens(fakeNode({ history: { [owner]: [...dust, { id: '0xsetup', events: [] }] } }), owner, { pageSize: 10, maxEntries: 20, untilTransaction: '0xsetup' })).complete, false);
+});
+
+test('checkAccountAllowances: complete only when every part was read', async () => {
+  const owner = newAddress();
+  const [tok, odd, spender] = [newAddress(), newAddress(), newAddress()];
+  const tokens = { [tok]: { allowances: { [owner]: { [spender]: 5 } } }, [odd]: { noAllowances: true } };
+  const ok = await checkAccountAllowances(fakeNode({ tokens, history: { [owner]: [] } }), owner, { extraTokens: [tok] });
+  assert.equal(ok.complete, true);
+  assert.deepEqual(ok.rows.map((r) => [r.token.address, r.spender, r.value]), [[tok, spender, 5n]]);
+  // No account history on the node.
+  assert.equal((await checkAccountAllowances(fakeNode({ tokens, historyError: new Error('unknown method') }), owner, { extraTokens: [tok] })).complete, false);
+  // History shows an approve on a token that can not list allowances.
+  const unreadable = await checkAccountAllowances(fakeNode({ tokens, history: { [owner]: [[await approveEvent(odd, owner, spender)]] } }), owner);
+  assert.equal(unreadable.complete, false);
+  assert.deepEqual(unreadable.unreadable.map((t) => t.address), [odd]);
+  // A node that fails while reading a token's allowances.
+  assert.equal((await checkAccountAllowances(fakeNode({ tokens, history: { [owner]: [] }, readError: new TypeError('fetch failed') }), owner, { extraTokens: [tok] })).complete, false);
 });
 
 test('findApprovedTokens: a node without account history says so', async () => {
