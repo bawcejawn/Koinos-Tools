@@ -95,3 +95,15 @@ test('the contract builds with the pinned as-bignum (u128) from its lock file', 
   assert.equal(lock.packages['node_modules/as-bignum'].version, '0.2.40');
   assert.match(src, /import \{ u128 \} from "as-bignum\/assembly";/);
 });
+
+test('actions for a person accept only a direct call or the person\'s own smart wallet, never another contract', () => {
+  const src = readFileSync(new URL('../contract/assembly/FairSale.ts', import.meta.url), 'utf8');
+  assert.match(src, /_requireAuthority\(account: Uint8Array, who: string\): void \{\s*const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\),/);
+  assert.doesNotMatch(src.replace(/_requireAuthority\(account[\s\S]*?\n {2}\}\n/, ''), /System\.checkAuthority\(/, 'every authority check goes through _requireAuthority');
+});
+
+test('the page code refuses set-up accounts that sent anything, and deposits into an address with allowances', () => {
+  const lib = readFileSync(new URL('../src/sale.js', import.meta.url), 'utf8');
+  assert.match(lib, /await checkSetupAccount\(provider, /);
+  assert.match(lib, /await assertNoAllowances\(provider, /);
+});
