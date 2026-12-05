@@ -6,7 +6,8 @@
 //    relative imports between tools work unchanged.
 // Run by "npm run serve" and by the Pages workflow before publishing. Run alone: npm run build:site
 
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +24,7 @@ export const BUNDLES = [
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
-export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/token-holders/src', 'tools/abi-registry/src', 'tools/governance/src', 'tools/rpc-nodes/src', 'tools/mana-calculator/src'];
+export const TOOL_SOURCES = ['tools/koilib-fixes/src', 'tools/allowances/src', 'tools/source-verification/src', 'tools/token-list/src', 'tools/swap-quote/src', 'tools/twap-price/src', 'tools/upgrade-transparency/src', 'tools/health-board/src', 'tools/mana-calculator/src', 'tools/token-holders/src', 'tools/abi-registry/src', 'tools/governance/src', 'tools/rpc-nodes/src', 'tools/event-recipes/src'];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });
@@ -50,8 +51,25 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       copied.push(`${source}/${file}`);
     }
   }
+  // Which commit of this repo the site was built from (the event alert page pins workflows to it).
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, 'version.json'), `${JSON.stringify({ commit: siteCommit(root) })}\n`);
+  copied.push('version.json');
   return copied;
 }
+
+// GITHUB_SHA on GitHub (the Pages workflow), else the checked-out commit, else null.
+export function siteCommit(root = ROOT, env = process.env) {
+  if (/^[0-9a-f]{40}$/.test(env.GITHUB_SHA ?? '')) return env.GITHUB_SHA;
+  try {
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+  } catch {
+    return null;
+  }
+}
+
+
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const copied = buildSite();

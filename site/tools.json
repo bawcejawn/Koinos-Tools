@@ -177,9 +177,9 @@
       "name": "Event alert recipes",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Copy-and-use GitHub Actions recipes (free) that watch the chain and alert you when something happens, like a transfer to your address or a contract upgrade.",
-      "page": null
+      "status": "live",
+      "summary": "Get an email when something happens on Koinos: tokens arrive, a contract's code changes, a producer stops, a balance or Mana gets low. Free, set up once in your own GitHub.",
+      "page": "event-recipes"
     },
     {
       "id": "names",

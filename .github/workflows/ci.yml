@@ -272,6 +272,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:upgrades
 
+  mana-calculator:
+    # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
+    # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
+    # page's mainnet calls answered by the local chain. Linux only. Read only on mainnet: never used.
+    name: Mana calculator end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:mana-calculator
+
   health-board:
     # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,
     # producers from real blocks, the scheduled check's files), then its web page in a real browser,
@@ -380,11 +398,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:rpc-nodes
 
-  mana-calculator:
-    # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
-    # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
-    # page's mainnet calls answered by the local chain. Linux only. Read only on mainnet: never used.
-    name: Mana calculator end-to-end (ubuntu-latest)
+  event-recipes:
+    # The alert recipes on a real local chain in Docker (real transfers, balances, Mana, code and
+    # producer checks, issues on a stand-in GitHub), then the page in a real browser. Linux only.
+    name: Event alerts end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -396,4 +413,31 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:mana-calculator
+      - run: npm run test:event-recipes
+
+  event-action:
+    # The alert as people use it: this repo's GitHub Action, on GitHub's own Node.js (no setup),
+    # reading real mainnet data. Read only, and "alert: print" only prints: no issue, no failure.
+    name: Event alert action, real run (mainnet, read only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Mana of the KOIN contract (prints only)
+        uses: ./tools/event-recipes
+        with:
+          recipe: mana-below
+          address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
+          below: '1'
+          alert: print
+      - name: A balance check (prints only)
+        uses: ./tools/event-recipes
+        with:
+          recipe: balance-below
+          address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
+          below: '1'
+          alert: print
