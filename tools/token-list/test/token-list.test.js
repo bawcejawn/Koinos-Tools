@@ -1,0 +1,241 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ENTRY_POINTS, MAINNET_CHAIN_ID, STANDARD, checkToken, compareWithChain, decodeField1, hasHiddenLetters,
+  look, readChainId, readTokenInfo, search, validateList,
+} from '../src/token-list.js';
+import { recheck } from '../src/recheck.js';
+
+const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const VUSDT = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh';
+const FAKE_USDT = '19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH';
+const OTHER = '1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD';
+const SRC = [{ name: 'Test source', url: 'https://example.org/source' }];
+
+const sample = () => ({
+  name: 'Test list',
+  standard: STANDARD,
+  version: { major: 1, minor: 0, patch: 0 },
+  updated: '2026-12-05',
+  network: 'mainnet',
+  chainId: MAINNET_CHAIN_ID,
+  tokens: [
+    { address: KOIN, symbol: 'KOIN', name: 'Koin', decimals: 8, sources: SRC, checked: '2026-12-05' },
+    { address: VUSDT, symbol: 'vUSDT', name: 'Vortex USDT', decimals: 8, apps: [{ name: 'Vortex bridge', url: 'https://vortexbridge.io' }], sources: SRC, checked: '2026-12-05' },
+  ],
+  lookalikes: [
+    { chain: 'koinos', address: FAKE_USDT, symbol: 'USDT', looksLike: VUSDT, reason: 'Not vUSDT.', sources: SRC, checked: '2026-12-05' },
+  ],
+});
+
+test('look() reads symbols the way people do', () => {
+  const koin = look('KOIN');
+  for (const copy of ['koin', 'K O I N', 'K.O-I_N', 'K0IN', 'KO1N', 'KOlN', 'КОIN', 'ΚΟΙΝ', 'ＫＯＩＮ', 'KÖIN', 'K​OIN', 'KОΙN']) {
+    assert.equal(look(copy), koin, copy);
+  }
+  assert.equal(look('vUSDТ'), look('vUSDT')); // Cyrillic Т
+  assert.equal(look('VН P'), look('VHP')); // Cyrillic Н
+  assert.equal(look('U5DT'), look('USDT'));
+  assert.notEqual(look('KOIN'), look('KOINDX'));
+  assert.notEqual(look('USDT'), look('vUSDT'));
+  assert.equal(look(''), '');
+  assert.equal(look(null), '');
+  assert.equal(look('🙂'), '');
+});
+
+test('hasHiddenLetters() spots letters outside plain text', () => {
+  assert.equal(hasHiddenLetters('KOIN'), false);
+  assert.equal(hasHiddenLetters('KОIN'), true);
+  assert.equal(hasHiddenLetters('KOIN​'), true);
+});
+
+test('validateList() accepts a good list and the shipped list', () => {
+  assert.deepEqual(validateList(sample()), []);
+});
+
+test('validateList() rejects bad lists, one problem at a time', () => {
+  const cases = [
+    [(l) => { l.standard = 'other/1'; }, /standard/],
+    [(l) => { l.version = { major: 1 }; }, /version/],
+    [(l) => { l.updated = 'yesterday'; }, /updated/],
+    [(l) => { l.chainId = 'abc'; }, /mainnet chain id/],
+    [(l) => { l.tokens[0].address = '0xabc'; }, /Koinos address/],
+    [(l) => { l.tokens[0].address = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHk0'; }, /Koinos address/], // 0 is not base58
+    [(l) => { l.tokens.push({ ...l.tokens[0] }); }, /listed twice/],
+    [(l) => { l.tokens[1].symbol = 'K0IN'; l.tokens[1].address = OTHER; }, /reads the same as/],
+    [(l) => { l.tokens[0].symbol = 'KОIN'; }, /plain letters/],
+    [(l) => { l.tokens[0].symbol = '<b>'; }, /plain letters/],
+    [(l) => { l.tokens[0].symbol = 'A'.repeat(17); }, /plain letters/],
+    [(l) => { l.tokens[0].name = ''; }, /name/],
+    [(l) => { l.tokens[0].decimals = '8'; }, /decimals/],
+    [(l) => { l.tokens[0].decimals = 19; }, /decimals/],
+    [(l) => { l.tokens[0].website = 'http://koinos.io'; }, /website/],
+    [(l) => { l.tokens[0].website = 'javascript:alert(1)'; }, /website/],
+    [(l) => { l.tokens[0].logoURI = 'ipfs://abc'; }, /logoURI/],
+    [(l) => { l.tokens[1].apps[0].url = 'javascript:alert(1)'; }, /apps\[0\]\.url/],
+    [(l) => { l.tokens[1].apps[0].name = ''; }, /apps\[0\]\.name/],
+    [(l) => { l.tokens[0].sources = []; }, /sources/],
+    [(l) => { delete l.tokens[0].sources; }, /sources/],
+    [(l) => { l.tokens[0].checked = '5 Dec'; }, /checked/],
+    [(l) => { l.tokens[0].allowances = 'yes'; }, /allowances/],
+    [(l) => { l.tokens[0].extra = 1; }, /unknown field/],
+    [(l) => { l.tokens[0].otherChains = [{ chain: 'ethereum', symbol: 'vKOIN', address: '0x12' }]; }, /ethereum address/],
+    [(l) => { l.tokens[0].otherChains = [{ chain: 'koinos', symbol: 'X', address: KOIN }]; }, /otherChains\[0\]\.chain/],
+    [(l) => { l.lookalikes[0].looksLike = OTHER; }, /looksLike/],
+    [(l) => { l.lookalikes[0].address = KOIN; }, /also listed as a verified token/],
+    [(l) => { l.lookalikes[0].chain = 'bitcoin'; }, /chain must be/],
+    [(l) => { l.lookalikes[0].reason = ''; }, /reason/],
+    [(l) => { l.lookalikes[0].sources = [{ name: 'x', url: 'ftp://x' }]; }, /sources\[0\]\.url/],
+    [(l) => { l.tokens = {}; }, /tokens must be an array/],
+  ];
+  for (const [change, expected] of cases) {
+    const list = sample();
+    change(list);
+    const errors = validateList(list);
+    assert.ok(errors.some((e) => expected.test(e)), `${expected}: got ${JSON.stringify(errors)}`);
+  }
+  assert.deepEqual(validateList(null), ['the list is not a JSON object']);
+});
+
+test('checkToken(): matched by address only, never by symbol', () => {
+  const list = sample();
+  assert.equal(checkToken(list, { address: KOIN }).status, 'verified');
+  assert.equal(checkToken(list, { address: KOIN, symbol: 'KOIN' }).warnings.length, 0);
+  assert.match(checkToken(list, { address: KOIN, symbol: 'XYZ' }).warnings[0], /list says "KOIN"/);
+  const known = checkToken(list, { address: FAKE_USDT, symbol: 'USDT' });
+  assert.equal(known.status, 'known-lookalike');
+  assert.equal(known.real.address, VUSDT);
+  // A token called exactly "KOIN" at another address is a look-alike, not KOIN.
+  const copy = checkToken(list, { address: OTHER, symbol: 'KOIN' });
+  assert.equal(copy.status, 'lookalike');
+  assert.equal(copy.real.address, KOIN);
+  const sneaky = checkToken(list, { address: OTHER, symbol: 'v USDТ' });
+  assert.equal(sneaky.status, 'lookalike');
+  assert.match(sneaky.warnings[0], /other alphabets/);
+  assert.equal(checkToken(list, { address: OTHER, symbol: 'KCT' }).status, 'unknown');
+  assert.equal(checkToken(list, { address: OTHER }).status, 'unknown');
+  assert.equal(checkToken(list, {}).status, 'unknown');
+});
+
+test('search(): what the page answers for each kind of input', () => {
+  const list = sample();
+  const koin = search(list, 'koin');
+  assert.deepEqual(koin.verified.map((t) => t.symbol), ['KOIN']);
+  // A symbol match wins over name matches (many names contain "koin").
+  assert.deepEqual(search({ ...list, tokens: [...list.tokens, { ...list.tokens[1], address: OTHER, symbol: 'BTK', name: 'Bitkoin' }] }, 'KOIN').verified.map((t) => t.symbol), ['KOIN']);
+  assert.deepEqual(search({ ...list, tokens: [...list.tokens, { ...list.tokens[1], address: OTHER, symbol: 'BTK', name: 'Bitkoin' }] }, 'bitkoin').verified.map((t) => t.symbol), ['BTK']);
+  assert.equal(koin.verdict, 'good');
+  assert.equal(koin.disguised, false);
+
+  const disguised = search(list, 'KОIN'); // Cyrillic О
+  assert.equal(disguised.disguised, true);
+  assert.equal(disguised.verdict, 'danger');
+
+  const usdt = search(list, 'USDT'); // only a copy uses this name
+  assert.deepEqual(usdt.lookalikes.map((l) => l.address), [FAKE_USDT]);
+  assert.deepEqual(usdt.verified.map((t) => t.symbol), ['vUSDT']); // the real one is shown too
+  assert.equal(usdt.verdict, 'unsure');
+
+  const byAddress = search(list, ` ${FAKE_USDT} `);
+  assert.equal(byAddress.verdict, 'danger');
+  assert.deepEqual(byAddress.verified.map((t) => t.symbol), ['vUSDT']);
+
+  assert.equal(search(list, VUSDT).verdict, 'good');
+  assert.deepEqual(search(list, 'vortex').verified.map((t) => t.symbol), ['vUSDT']);
+  assert.equal(search(list, 'vortex').verdict, 'good');
+  assert.equal(search(list, 'zz').verified.length, 0); // names need 3+ letters
+  assert.equal(search(list, '').verdict, 'unsure');
+  assert.equal(search(list, '!!!').verdict, 'unsure');
+  assert.equal(search(list, OTHER).verified.length, 0);
+});
+
+// ---------- reading from the chain, with a stand-in node ----------
+
+const enc = (bytes) => Buffer.from(bytes).toString('base64url');
+const str = (s) => { const b = Buffer.from(s); return enc([0x0a, b.length, ...b]); };
+const u32 = (n) => (n === 0 ? '' : enc([0x08, ...varint(n)]));
+function varint(n) {
+  const out = [];
+  let v = n;
+  while (v > 0x7f) { out.push((v & 0x7f) | 0x80); v >>>= 7; }
+  out.push(v);
+  return out;
+}
+
+function fakeNode(tokens, { chainId = MAINNET_CHAIN_ID, calls = [] } = {}) {
+  return async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, ...body });
+    const reply = (result) => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) });
+    if (body.method === 'chain.get_chain_id') return reply({ chain_id: chainId });
+    if (body.method === 'chain.read_contract') {
+      const t = tokens[body.params.contract_id];
+      if (!t) return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: 'contract does not exist' } }) };
+      const by = { [ENTRY_POINTS.symbol]: str(t.symbol), [ENTRY_POINTS.name]: str(t.name), [ENTRY_POINTS.decimals]: u32(t.decimals) };
+      const value = by[body.params.entry_point];
+      return reply(value ? { result: value } : {});
+    }
+    throw new Error(`unexpected ${body.method}`);
+  };
+}
+
+test('decodeField1() reads Koinos string and number results', () => {
+  assert.equal(decodeField1(Buffer.from(str('KOIN'), 'base64url'), 'string'), 'KOIN');
+  assert.equal(decodeField1(new Uint8Array([0x08, 0x08]), 'uint32'), 8);
+  assert.equal(decodeField1(new Uint8Array([0x08, 0xac, 0x02]), 'uint32'), 300);
+  assert.equal(decodeField1(new Uint8Array([]), 'uint32'), 0);
+  assert.equal(decodeField1(new Uint8Array([]), 'string'), '');
+  // Other fields are skipped.
+  assert.equal(decodeField1(new Uint8Array([0x10, 0x05, 0x0a, 0x01, 0x41]), 'string'), 'A');
+  assert.throws(() => decodeField1(new Uint8Array([0x0a, 0x05, 0x41]), 'string'), /cut-off/);
+  assert.throws(() => decodeField1(new Uint8Array([0x08, 0xff]), 'uint32'), /bad number/);
+  assert.throws(() => decodeField1(new Uint8Array([0x0b]), 'string'), /unexpected/);
+});
+
+test('readTokenInfo() reads symbol, name and decimals, read only', async () => {
+  const calls = [];
+  const fetchFn = fakeNode({ [KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8 }, [OTHER]: { symbol: 'PACKS', name: 'Packs', decimals: 0 } }, { calls });
+  assert.deepEqual(await readTokenInfo('https://node.test', KOIN, { fetchFn }), { symbol: 'KOIN', name: 'Koin', decimals: 8 });
+  assert.deepEqual(await readTokenInfo('https://node.test', OTHER, { fetchFn }), { symbol: 'PACKS', name: 'Packs', decimals: 0 });
+  assert.ok(calls.every((c) => c.method === 'chain.read_contract' && c.params.args === ''));
+  assert.equal(await readChainId('https://node.test', { fetchFn }), MAINNET_CHAIN_ID);
+  await assert.rejects(readTokenInfo('https://node.test', VUSDT, { fetchFn }), /contract does not exist/);
+  await assert.rejects(readTokenInfo('https://node.test', 'not-an-address', { fetchFn }), /not a Koinos address/);
+  await assert.rejects(readTokenInfo('https://node.test', KOIN, { fetchFn: async () => ({ ok: false, status: 502 }) }), /HTTP 502/);
+  const hang = (url, init) => new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+  await assert.rejects(readTokenInfo('https://node.test', KOIN, { fetchFn: hang, timeoutMs: 20 }), /no answer from the node/);
+});
+
+test('compareWithChain() flags symbol and decimals, and only notes names', () => {
+  const entry = { symbol: 'KOIN', name: 'Koin', decimals: 8 };
+  assert.deepEqual(compareWithChain(entry, { symbol: 'KOIN', name: 'Koin', decimals: 8 }), { problems: [], notes: [] });
+  const off = compareWithChain(entry, { symbol: 'KOlN', name: 'Koinos', decimals: 6 });
+  assert.equal(off.problems.length, 2);
+  assert.equal(off.notes.length, 1);
+});
+
+test('recheck() compares the whole list with the chain, and fails on a mismatch', async () => {
+  const quiet = () => {};
+  const chain = {
+    [KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8 },
+    [VUSDT]: { symbol: 'vUSDT', name: 'Vortex USDT', decimals: 8 },
+    [FAKE_USDT]: { symbol: 'USDT', name: 'Tether', decimals: 6 },
+  };
+  const good = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(chain) }, log: quiet });
+  assert.equal(good.ok, true, good.problems.join('\n'));
+
+  const changed = { ...chain, [VUSDT]: { symbol: 'vUSDT', name: 'Vortex USDT', decimals: 6 } };
+  const bad = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(changed) }, log: quiet });
+  assert.equal(bad.ok, false);
+  assert.match(bad.problems.join('\n'), /decimals on chain are 6/);
+
+  const missing = { [KOIN]: chain[KOIN], [FAKE_USDT]: chain[FAKE_USDT] };
+  const gone = await recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(missing) }, log: quiet });
+  assert.match(gone.problems.join('\n'), /could not read it/);
+
+  // A node on another chain is skipped; with no right node, it stops.
+  await assert.rejects(recheck({ list: sample(), nodes: ['https://a.test'], options: { fetchFn: fakeNode(chain, { chainId: 'other' }) }, log: quiet }), /no node/);
+  const broken = sample();
+  broken.tokens[0].decimals = 'x';
+  assert.equal((await recheck({ list: broken, nodes: [], log: quiet })).ok, false);
+});
