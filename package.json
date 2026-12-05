@@ -52,6 +52,7 @@
     "test:governance": "npm run build:governance-contract && node --test tools/governance/e2e/governance.e2e.js",
     "rpc-nodes": "node tools/rpc-nodes/src/cli.js",
     "test:rpc-nodes": "node --test tools/rpc-nodes/e2e/rpc-nodes.e2e.js",
+    "test:contract-diff": "node --test tools/contract-diff/e2e/contract-diff.e2e.js",
     "test:layout": "node --test tests/e2e/layout.e2e.js"
   },
   "dependencies": {

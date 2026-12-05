@@ -190,6 +190,16 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "contract-diff",
+      "number": 36,
+      "name": "Contract diff",
+      "kind": "tool",
+      "category": "developer",
+      "status": "live",
+      "summary": "Compare two versions of a contract, or two contracts: same code or not, rights it gained, size, and functions added, removed or changed. Every version the chain kept, in plain words. Read only.",
+      "page": "contract-diff"
     }
   ]
 }
