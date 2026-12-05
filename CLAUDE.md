@@ -93,6 +93,7 @@ npm run test:chain    # end-to-end test on a real local chain (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
+npm run test:sign-preview # preview before signing: a test app sends real transactions on a local chain; Continue sends, Cancel stops (needs Docker)
 npm run test:wallet-scanner # wallet safety scanner end to end, plus its page in a browser (needs Docker)
 npm run test:source-verification # source verification end to end, plus its page (needs Docker and git)
 npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
@@ -153,3 +154,5 @@ dotfiles). Everything else goes in a folder:
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
+- Apps load `site/sign-preview/v1/` from `bawcejawn.github.io/Koinos-Tools` with an integrity hash: never
+  rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).

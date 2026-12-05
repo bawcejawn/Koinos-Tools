@@ -37,11 +37,14 @@ const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store/;
 function shippedFiles() {
   const files = [];
   for (const dir of TOOL_SOURCES) for (const f of readdirSync(new URL(dir, root))) if (f.endsWith('.js')) files.push(`${dir}/${f}`);
-  // Every script of every page (site/lib/ holds the pinned third-party bundles only).
-  for (const d of readdirSync(new URL('site/', root), { withFileTypes: true })) {
-    if (!d.isDirectory() || d.name === 'lib') continue;
-    for (const f of readdirSync(new URL(`site/${d.name}/`, root))) if (f.endsWith('.js')) files.push(`site/${d.name}/${f}`);
-  }
+  // Every script of every page, in any subfolder (site/lib/ holds the pinned third-party bundles only).
+  const walk = (dir) => {
+    for (const d of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+      if (d.isDirectory() && `${dir}${d.name}` !== 'site/lib') walk(`${dir}${d.name}/`);
+      else if (d.isFile() && d.name.endsWith('.js') && dir !== 'site/') files.push(`${dir}${d.name}`);
+    }
+  };
+  walk('site/');
   return files;
 }
 
@@ -76,6 +79,7 @@ test('the scan covers every page script, not only app.js', () => {
   const files = shippedFiles();
   assert.ok(files.includes('site/local-chain/check.js'));
   assert.ok(files.includes('site/assets/hub.js'));
+  assert.ok(files.includes('site/sign-preview/v1/frame.js'), 'scripts in subfolders are scanned too');
 });
 
 test('the rule is in CLAUDE.md and the upstream note', () => {
