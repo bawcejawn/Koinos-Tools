@@ -2,6 +2,7 @@
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
 import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { copyButton } from '../assets/copy.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
@@ -129,8 +130,21 @@ async function check(list, text) {
       el('p', {}, el('strong', { class: 'bad', text: `✗ Look-alike: this is NOT the real ${result.real.symbol}.` })),
       `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings);
   }
-  return show('unsure', `This address is not on the verified list. ${named}`, ...result.warnings,
+  // A token launched from our launch page says what its taxes, owner and code lock are: show it.
+  const launch = await launchLines(query);
+  return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings, ...launch.lines,
     'Not being listed does not make it fake. Check its address with its own project before you trade.');
+}
+
+async function launchLines(address) {
+  try {
+    const info = await readLaunchToken(MAINNET_NODE, address, { timeoutMs: 10_000 });
+    if (!info.isLaunchToken) return { lines: [] };
+    const d = describeLaunchToken(info);
+    return { danger: d.level === 'danger', lines: [el('p', {}, el('strong', { text: d.title })), el('ul', {}, ...d.lines.map((l) => el('li', { text: l })))] };
+  } catch {
+    return { lines: [] };
+  }
 }
 
 async function main() {
