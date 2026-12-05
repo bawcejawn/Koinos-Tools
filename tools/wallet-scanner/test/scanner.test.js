@@ -1,0 +1,333 @@
+// Fast tests for the wallet safety scanner, against a pretend node (test/fake-node.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  KNOWN_APPS, LEVELS, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge,
+  encodeMessage, formatAmount, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
+} from '../src/scanner.js';
+import { MAINNET } from '../../swap-quote/src/venues.js';
+import { addr, approveEvent, fakeNode, hex, history, sentTx, transferEvent } from './fake-node.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = (p) => JSON.parse(readFileSync(new URL(p, root), 'utf8'));
+const files = {
+  tokenList: read('site/token-list/mainnet.json'),
+  sourceIndex: read('site/source-verification/records/index.json'),
+  watchlist: read('site/upgrade-transparency/watchlist.json'),
+};
+const URL_ = 'https://node.example';
+const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
+const ETH_COPY = files.tokenList.lookalikes.find((l) => l.chain === 'koinos').address;
+const KOINDX = KNOWN_APPS[0].address;
+const system = { codeSha256: hex('system'), system: true, flags: { call: true, transaction: true, upload: true } };
+const oneKey = (w) => ({ codeSha256: hex(w), system: false, flags: { call: false, transaction: false, upload: false } });
+
+const W = addr('wallet');
+const FAKE_KOIN = addr('fake-koin');
+const XYZ = addr('xyz');
+const UNKNOWN = addr('unknown-app');
+const PLAIN = addr('plain-wallet');
+
+// A wallet with a bit of everything.
+function busyChain() {
+  return {
+    contracts: { [KOIN]: system, [VHP]: system, [KOINDX]: oneKey('koindx'), [UNKNOWN]: oneKey('unknown'), [FAKE_KOIN]: oneKey('fk'), [ETH_COPY]: oneKey('eth'), [XYZ]: oneKey('xyz') },
+    tokens: {
+      [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 10_00000000 }, allowances: { [W]: [[KOINDX, 5_00000000], [PLAIN, UNLIMITED]] } },
+      [VHP]: { symbol: 'VHP', decimals: 8, balances: { [W]: 0 }, allowances: { [W]: [[UNKNOWN, UNLIMITED]] } },
+      [FAKE_KOIN]: { symbol: 'KOlN', decimals: 8, balances: { [W]: 100_00000000 } },
+      [ETH_COPY]: { symbol: 'ETH', decimals: 8, balances: { [W]: 1_00000000 }, noAllowances: true },
+      [XYZ]: { symbol: 'XYZ', decimals: 2, balances: { [W]: 300 } },
+    },
+    history: {
+      [W]: history(W, [
+        sentTx(W, { calls: [UNKNOWN], events: [approveEvent(VHP, W, UNKNOWN, UNLIMITED)] }),
+        sentTx(W, { calls: [KOINDX], events: [approveEvent(KOIN, W, KOINDX, 5_00000000)] }),
+        sentTx(addr('someone'), { calls: [FAKE_KOIN], events: [transferEvent(FAKE_KOIN, addr('someone'), W)] }),
+        sentTx(addr('someone'), { calls: [ETH_COPY], events: [transferEvent(ETH_COPY, addr('someone'), W)] }),
+        sentTx(addr('someone'), { calls: [XYZ], events: [transferEvent(XYZ, addr('someone'), W)] }),
+      ]),
+    },
+  };
+}
+
+test('a busy wallet: every risk is found, worst first, and the verdict says fix now', async () => {
+  const chain = busyChain();
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
+  const by = (kind, address) => r.findings.filter((x) => x.kind === kind && (!address || x.address === address));
+
+  assert.equal(r.verdict.level, 'danger');
+  assert.deepEqual(r.findings.map((x) => x.level), [...r.findings.map((x) => x.level)].sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b)));
+
+  // Allowances: unlimited to a plain wallet and to an unknown contract are dangers; KoinDX limited is info.
+  assert.equal(by('allowance', PLAIN)[0].level, 'danger');
+  assert.match(by('allowance', PLAIN)[0].title, /plain wallet may spend your KOIN \(no limit\)/);
+  assert.equal(by('allowance', UNKNOWN)[0].level, 'danger');
+  assert.match(by('allowance', UNKNOWN)[0].detail, /Whoever holds its key can replace its code/);
+  assert.equal(by('allowance', KOINDX)[0].level, 'info');
+  assert.match(by('allowance', KOINDX)[0].title, /^KoinDX swap \(periphery\) may spend your KOIN \(up to 5 KOIN\)/);
+  for (const a of by('allowance')) assert.equal(a.action.tool, 'allowances');
+
+  // Tokens: a disguised KOIN (Latin l for I) and a known copy are dangers; XYZ is unreviewed (info).
+  assert.equal(by('token', FAKE_KOIN)[0].level, 'danger');
+  assert.match(by('token', FAKE_KOIN)[0].title, /reads like KOIN/);
+  assert.match(by('token', FAKE_KOIN)[0].detail, /Its symbol is "KOlN", not "KOIN": the letters only look alike/);
+  assert.equal(by('token', ETH_COPY)[0].level, 'danger');
+  assert.match(by('token', ETH_COPY)[0].title, /known copy of vETH/);
+  assert.equal(by('token', XYZ)[0].level, 'info');
+  assert.match(by('token', XYZ)[0].title, /You hold 3 XYZ/);
+  assert.match(by('tokens-verified')[0].title, /1 verified token held: KOIN/);
+
+  // History was complete, nothing failed.
+  assert.equal(by('coverage').length, 0);
+  assert.equal(by('failed').length, 0);
+  // Only read calls were made.
+  for (const c of chain.calls) assert.ok(READ_METHODS.includes(c.method), c.method);
+});
+
+test('a clean wallet gets a calm answer', async () => {
+  const chain = {
+    contracts: { [KOIN]: system, [VHP]: system },
+    tokens: { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 5 } }, [VHP]: { symbol: 'VHP', decimals: 8 } },
+    history: { [W]: [] },
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
+  assert.equal(r.verdict.level, 'ok');
+  assert.deepEqual(r.findings.map((x) => x.kind), ['tokens-verified']);
+  assert.match(verdict(r.findings).text, /No problems found/);
+});
+
+test('a node without wallet history: KOIN and VHP are still checked, and the page says the scan is partial', async () => {
+  const chain = busyChain();
+  chain.history = null;
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
+  assert.deepEqual(r.tokens.map((t) => t.address), MAINNET_BASE_TOKENS);
+  assert.ok(r.findings.some((x) => x.kind === 'coverage' && x.level === 'warning' && /no wallet history/.test(x.title)));
+  // The allowances on KOIN and VHP are still found.
+  assert.ok(r.findings.some((x) => x.kind === 'allowance' && x.address === PLAIN));
+});
+
+test('a node that fails part way never gives an all-clear', async () => {
+  const chain = busyChain();
+  chain.fail = { 'chain.read_contract': 'http' };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
+  assert.notEqual(r.verdict.level, 'ok');
+  assert.ok(r.findings.filter((x) => x.kind === 'failed').length >= 2);
+
+  const broken = busyChain();
+  broken.fail = { 'chain.invoke_system_call': 'http' };
+  const r2 = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(broken) });
+  assert.ok(r2.findings.some((x) => x.kind === 'failed' && /whether this address is a contract/.test(x.title)));
+  // A spender that could not be looked up is not called safe.
+  assert.equal(r2.findings.find((x) => x.kind === 'allowance' && x.address === KOINDX).level, 'warning');
+});
+
+test('history that breaks part way is reported, with what was found so far', async () => {
+  const chain = busyChain();
+  let n = 0;
+  const base = fakeNode(chain);
+  const fetchFn = async (url, init) => {
+    if (JSON.parse(init.body).method === 'account_history.get_account_history' && ++n > 1) return { ok: false, status: 502, json: async () => ({}) };
+    return base(url, init);
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, limits: { historyPage: 2 } });
+  assert.ok(r.findings.some((x) => x.kind === 'coverage' && /failed part way/.test(x.title)));
+  assert.equal(r.verdict.level, 'danger');
+});
+
+test('only the newest history is read, and the page says so', async () => {
+  const chain = busyChain();
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), limits: { historyEntries: 2, historyPage: 1 } });
+  assert.equal(r.activity.scanned, 2);
+  assert.ok(r.findings.some((x) => x.kind === 'coverage' && /newest 2 history entries/.test(x.title)));
+});
+
+test('network guard: mainnet must be mainnet, a test chain must not be', async () => {
+  const test = busyChain();
+  test.chainId = 'local-chain-id';
+  await assert.rejects(scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(test) }), /not on Koinos mainnet/);
+  await assert.rejects(scanWallet({ url: URL_, owner: W, files, network: 'test', fetchFn: fakeNode(busyChain()) }), /is on Koinos mainnet/);
+  // On a test chain, mainnet lists are not used (addresses differ), and the page says so.
+  const r = await scanWallet({ url: URL_, owner: W, files, network: 'test', fetchFn: fakeNode(test), extraTokens: [XYZ] });
+  assert.ok(r.findings.some((x) => /token list is for Koinos mainnet/.test(x.title)));
+  assert.ok(!r.findings.some((x) => /KoinDX/.test(x.title)), 'mainnet app names are not used on a test chain');
+});
+
+test('a bad address is refused before anything is read', async () => {
+  const chain = busyChain();
+  await assert.rejects(scanWallet({ url: URL_, owner: `${W.slice(0, -1)}x`, files, fetchFn: fakeNode(chain) }), /not a Koinos address/);
+  assert.equal(chain.calls.length, 0);
+});
+
+test('history: approvals given TO the wallet, reverted and other people\'s transactions are not the wallet\'s', async () => {
+  const other = addr('other');
+  const TKN = addr('tkn');
+  const chain = {
+    history: {
+      [W]: history(W, [
+        sentTx(other, { calls: [UNKNOWN], events: [approveEvent(TKN, other, W, 7)] }),
+        sentTx(W, { calls: [XYZ], reverted: true }),
+        sentTx(W, { calls: [KOINDX, KOINDX, W] }),
+      ]),
+    },
+  };
+  const a = await readActivity(URL_, W, { fetchFn: fakeNode(chain) });
+  assert.deepEqual([...a.approved], []);
+  assert.deepEqual([...a.called], [[KOINDX, 2]]);
+  assert.equal(a.complete, true);
+  assert.equal(a.scanned, 3);
+});
+
+test('allowances: paging reads every spender, and odd tokens are handled', async () => {
+  const TKN = addr('tkn');
+  const spenders = Array.from({ length: 123 }, (_, i) => addr(`s${i}`));
+  const chain = { tokens: { [TKN]: { symbol: 'TKN', allowances: { [W]: [...spenders.map((s) => [s, 1]), [addr('zero'), 0]] } }, [XYZ]: { symbol: 'XYZ', noAllowances: true } } };
+  const fetchFn = fakeNode(chain);
+  const all = await listAllowances(URL_, TKN, W, { fetchFn, pageSize: 50 });
+  assert.equal(all.supported, true);
+  assert.equal(all.complete, true);
+  assert.equal(all.allowances.length, 123, 'zero allowances are left out');
+  const cut = await listAllowances(URL_, TKN, W, { fetchFn, pageSize: 50, maxPages: 2 });
+  assert.equal(cut.complete, false);
+  const none = await listAllowances(URL_, XYZ, W, { fetchFn });
+  assert.equal(none.supported, false);
+});
+
+test('allowances: a token that answers for another owner is not trusted', async () => {
+  const TKN = addr('tkn');
+  const fetchFn = async () => ({ ok: true, status: 200, json: async () => ({ result: { result: Buffer.from(encodeMessage([[1, new Uint8Array(25)]])).toString('base64url') } }) });
+  const r = await listAllowances(URL_, TKN, W, { fetchFn });
+  assert.equal(r.supported, false);
+  assert.match(r.reason, /different owner/);
+});
+
+test('rpc: only read calls, and a busy node (429) is asked again', async () => {
+  await assert.rejects(rpc(URL_, 'chain.submit_transaction', {}), /not a read call/);
+  let n = 0;
+  const fetchFn = async () => (++n < 3 ? { ok: false, status: 429, headers: { get: () => null }, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ result: { chain_id: 'x' } }) });
+  const r = await rpc(URL_, 'chain.get_chain_id', {}, { fetchFn, sleep: async () => {} });
+  assert.deepEqual(r, { chain_id: 'x' });
+  assert.equal(n, 3);
+});
+
+test('a contract address: says what it is and who may change it', async () => {
+  const chain = busyChain();
+  const r = await scanWallet({ url: URL_, owner: UNKNOWN, files, fetchFn: fakeNode(chain) });
+  const self = r.findings.find((x) => x.kind === 'self-contract');
+  assert.match(self.title, /This address is a contract/);
+  assert.match(self.detail, /Whoever holds the key of this address can replace its code/);
+});
+
+test('upgrades: a watched contract whose code changed without notice is a warning', async () => {
+  const watched = files.watchlist.contracts.find((c) => c.group === 'token' && !c.updatesOften && c.known);
+  const chain = {
+    contracts: { [watched.address]: oneKey('changed') },
+    tokens: {},
+    history: { [W]: history(W, [sentTx(W, { calls: [watched.address] })]) },
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), limits: { tokens: 0 } });
+  const f = r.findings.find((x) => x.kind === 'contract' && x.address === watched.address);
+  assert.equal(f.level, 'warning');
+  assert.match(f.title, /changed its code since it was last checked/);
+  assert.equal(f.action.tool, 'upgrade-transparency');
+});
+
+test('source verification: a contract upgraded after it was verified is a warning; verified code is known', async () => {
+  const sha = hex('verified-app');
+  const at = addr('verified-app');
+  const sourceIndex = { standard: 'koinos-source-verification/1', records: [{ codeSha256: hex('old'), name: 'Old app', deployments: [{ network: 'mainnet', address: at }] }, { codeSha256: sha, name: 'Good app', deployments: [] }] };
+  const good = addr('copy-of-good');
+  const chain = {
+    contracts: { [at]: oneKey('new'), [good]: { codeSha256: sha, flags: {} } },
+    tokens: {},
+    history: { [W]: history(W, [sentTx(W, { calls: [at, good] })]) },
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files: { ...files, sourceIndex }, fetchFn: fakeNode(chain), limits: { tokens: 0 } });
+  const f = r.findings.find((x) => x.address === at);
+  assert.equal(f.level, 'warning');
+  assert.match(f.title, /different code now than the code that was verified/);
+  assert.ok(!r.findings.some((x) => x.kind === 'contracts-unknown'), 'a contract running verified code is not "unknown"');
+});
+
+test('unknown contracts used are summed up in one calm line', async () => {
+  const a = addr('a1');
+  const b = addr('a2');
+  const chain = { contracts: { [a]: oneKey('a1'), [b]: oneKey('a2') }, tokens: {}, history: { [W]: history(W, [sentTx(W, { calls: [a, b] })]) } };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), limits: { tokens: 0 } });
+  const f = r.findings.find((x) => x.kind === 'contracts-unknown');
+  assert.equal(f.level, 'info');
+  assert.deepEqual(f.addresses.sort(), [a, b].sort());
+  assert.match(f.detail, /2 of them can be replaced at any time/);
+});
+
+test('limits: what was not checked is counted, never hidden', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => addr(`c${i}`));
+  const chain = { contracts: {}, tokens: {}, history: { [W]: history(W, [sentTx(W, { calls: many })]) } };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), limits: { tokens: 0, contracts: 3 } });
+  assert.equal(r.contracts.size, 3);
+  // 5 contracts over the limit, plus KOIN and VHP (tokens: 0).
+  assert.ok(r.findings.some((x) => /7 more addresses were not checked/.test(x.title)));
+});
+
+test('formatAmount', () => {
+  assert.equal(formatAmount(150000000n, 8), '1.5');
+  assert.equal(formatAmount(5n, 8), '0.00000005');
+  assert.equal(formatAmount(300n, 0), '300');
+  assert.equal(formatAmount(UNLIMITED, 8), 'Unlimited');
+});
+
+test('buildKnowledge uses lists only for their own chain', () => {
+  const k = buildKnowledge({ chainId: 'other', ...files, apps: KNOWN_APPS });
+  assert.equal(k.tokenList, null);
+  assert.equal(k.names.size, 0);
+  const m = buildKnowledge({ chainId: MAINNET_CHAIN_ID, ...files, apps: KNOWN_APPS });
+  assert.equal(m.names.get(KOIN), 'KOIN token');
+  assert.equal(m.names.get(KOINDX), 'KoinDX swap (periphery)');
+});
+
+test('known apps match the swap tool\'s mainnet addresses', () => {
+  assert.deepEqual(KNOWN_APPS.map((a) => a.address), [MAINNET.koindx.periphery, MAINNET.tradekoinos.contract]);
+});
+
+test('findings are plain data with a known level', () => {
+  const f = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [], allowanceRows: [], activity: { available: false }, failed: [] });
+  assert.equal(f.length, 1);
+  for (const x of f) assert.ok(LEVELS.includes(x.level));
+});
+
+test('damaged or missing lists are left out and named, never trusted', async () => {
+  const broken = { tokenList: { ...files.tokenList, standard: 'nope' }, sourceIndex: { records: 'x' }, watchlist: files.watchlist };
+  const chain = busyChain();
+  const r = await scanWallet({ url: URL_, owner: W, files: broken, notes: ['Could not read x.json'], fetchFn: fakeNode(chain) });
+  const titles = r.findings.map((x) => x.title).join('\n');
+  assert.match(titles, /token list could not be used/);
+  assert.match(titles, /source verification list could not be used/);
+  assert.match(titles, /Could not read x.json/);
+  assert.ok(!r.findings.some((x) => /reads like KOIN/.test(x.title)), 'no list, no look-alike claim');
+});
+
+test('loadSiteFiles reads the three lists, and names the ones it could not read', async () => {
+  const seen = [];
+  const fetchFn = async (href) => {
+    seen.push(href);
+    if (href.endsWith('watchlist.json')) return { ok: false, status: 404 };
+    return { ok: true, json: async () => ({ from: href }) };
+  };
+  const { files: got, notes } = await loadSiteFiles('https://example.org/site/', { fetchFn });
+  assert.deepEqual(Object.keys(got).sort(), ['sourceIndex', 'tokenList']);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /watchlist.json \(HTTP 404\)/);
+  assert.ok(seen.every((h) => h.startsWith('https://example.org/site/')));
+});
+
+test('arguments are sent as padded base64url, as the Koinos JSON-RPC service needs', async () => {
+  assert.equal(argsBase64(Uint8Array.from([1])), 'AQ==');
+  assert.equal(argsBase64(Uint8Array.from([0xfb, 0xff])), '-_8=');
+  assert.equal(argsBase64(Uint8Array.from([1, 2, 3])), 'AQID');
+  const chain = { tokens: { [XYZ]: { symbol: 'XYZ', allowances: { [W]: [] } } } };
+  await listAllowances(URL_, XYZ, W, { fetchFn: fakeNode(chain) });
+  const args = chain.calls.find((c) => c.params.entry_point !== undefined).params.args;
+  assert.equal(args.length % 4, 0);
+});

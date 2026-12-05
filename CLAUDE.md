@@ -93,6 +93,7 @@ npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run health-board  # check the public mainnet nodes and producers now (read only)
 npm run test:health-board # health board end to end, plus its page in a browser (needs Docker)
+npm run test:wallet-scanner # wallet safety scanner end to end, plus its page in a browser (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 ```
 

@@ -1,0 +1,669 @@
+// Wallet safety scanner: for any Koinos address, finds what could hurt it, and says so in plain words.
+//
+//  - allowances it has given (who may spend its tokens, how much, and whether "who" is a known,
+//    checked contract, a contract nobody checked, or a plain wallet);
+//  - look-alike tokens it holds (copies of a verified token's name), using the verified token list;
+//  - contracts it used, and for each: is the source verified, who may replace its code, and did its
+//    code change since it was last checked (upgrade transparency);
+//  - if the address is itself a contract: its fingerprint and who may change it.
+//
+// READ ONLY. Nothing here signs or sends anything, and no key is ever used or asked for. It reads a
+// Koinos node with plain JSON-RPC read calls (READ_METHODS) and needs no koilib, so the web page runs
+// without 'unsafe-eval'. No dependencies: the same file runs in Node 22+ and in the browser.
+//
+// Everything read from the chain (names, symbols) is data: the page shows it with textContent only.
+
+import {
+  addressBytes, base58Encode, base64ToBytes, bytesToBase64url, decodeContractMetadata, decodeFields,
+  encodeField1, mapLimit, upgradeRule, validateWatchlist, GET_CONTRACT_METADATA,
+} from '../../upgrade-transparency/src/upgrades.js';
+import { checkToken, decodeField1, tierOf, validateList } from '../../token-list/src/token-list.js';
+
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+
+// A uint64 allowance of 2^64 - 1 means "no limit" (the same value the allowance checker uses).
+export const UNLIMITED = 2n ** 64n - 1n;
+
+// KCS-1/KCS-4 token entry points (the same numbers as koilib 10.0.0's utils.tokenAbi).
+export const ENTRY = Object.freeze({
+  name: 0x82a3537f,
+  symbol: 0xb76a7ca1,
+  decimals: 0xee80fd2f,
+  balanceOf: 0x5c721497,
+  getAllowances: 0x8fa16456,
+});
+
+// The only node calls this file makes. All of them only read.
+export const READ_METHODS = Object.freeze([
+  'chain.get_chain_id',
+  'chain.read_contract',
+  'chain.invoke_system_call',
+  'account_history.get_account_history',
+]);
+
+export const LIMITS = Object.freeze({
+  historyEntries: 1000, // newest wallet history entries read
+  historyPage: 100,
+  allowancePage: 50, // allowances per get_allowances call
+  allowancePages: 20, // so at most 1000 spenders per token
+  tokens: 60, // tokens checked per wallet
+  contracts: 60, // other contracts looked up (spenders and contracts used)
+  concurrency: 4, // reads at once (public nodes rate-limit)
+  timeoutMs: 15_000,
+});
+
+// Well-known mainnet apps that are not on the watch list or the token list. Addresses read from
+// mainnet on 2026-12-05 (see tools/swap-quote/src/venues.js and its fixture); a test keeps them in
+// step with that file.
+export const KNOWN_APPS = Object.freeze([
+  Object.freeze({ address: '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s', name: 'KoinDX swap (periphery)' }),
+  Object.freeze({ address: '1Bke72aGbpq4brDY3m1UQxRCGBB9GPTJQz', name: 'Trade Koinos order book' }),
+]);
+
+// Well-known mainnet tokens that every wallet is checked for, even when its history shows nothing.
+export const MAINNET_BASE_TOKENS = Object.freeze(['19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq']);
+
+export const LEVELS = ['danger', 'warning', 'info', 'ok'];
+const rank = (level) => LEVELS.indexOf(level);
+
+// ---- reading a node ----
+
+// The node answered, with an error: the contract refused or has no such function. This is an
+// answer about the contract. Anything else (no answer, timeout, HTTP error) is a failed check.
+export class NodeSaid extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'NodeSaid';
+  }
+}
+
+// One read call. HTTP 429 (too many requests) is retried after a pause, like upgrades.js does.
+export async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = LIMITS.timeoutMs, retries = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  if (!READ_METHODS.includes(method)) throw new Error(`not a read call: ${method}`);
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: controller.signal,
+      });
+      if (res.status === 429 && attempt < retries) {
+        const after = Number(res.headers?.get?.('retry-after'));
+        await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 10) * 1000 : 1000 * 2 ** attempt);
+        continue;
+      }
+      if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
+      const body = await res.json();
+      if (body?.error) throw new NodeSaid(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
+      return body?.result ?? {};
+    } catch (e) {
+      if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+export async function readChainId(url, options) {
+  const result = await rpc(url, 'chain.get_chain_id', {}, options);
+  return String(result.chain_id ?? '');
+}
+
+// ---- a little protobuf, for the arguments we send ----
+
+function varint(n) {
+  let v = BigInt(n);
+  if (v < 0n) throw new Error('negative number');
+  const out = [];
+  do {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v > 0n) b |= 0x80;
+    out.push(b);
+  } while (v > 0n);
+  return out;
+}
+
+// fields: [[number, value]] where value is bytes (length-delimited), a BigInt/number (varint) or a boolean.
+export function encodeMessage(fields) {
+  const out = [];
+  for (const [field, value] of fields) {
+    if (value instanceof Uint8Array) {
+      out.push(...varint((field << 3) | 2), ...varint(value.length), ...value);
+    } else if (typeof value === 'boolean') {
+      if (value) out.push(...varint(field << 3), 1);
+    } else {
+      out.push(...varint(field << 3), ...varint(value));
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+// Bytes as base64url WITH "=" padding, the way koilib sends them. The Koinos JSON-RPC service refuses
+// unpadded base64 whose length is not a multiple of 4 ("Unable to translate request").
+export function argsBase64(bytes) {
+  const s = bytesToBase64url(bytes);
+  return s + '='.repeat((4 - (s.length % 4)) % 4);
+}
+
+async function readContract(url, contract, entryPoint, args, options) {
+  const result = await rpc(url, 'chain.read_contract', { contract_id: contract, entry_point: entryPoint, args: argsBase64(args) }, options);
+  return base64ToBytes(result.result ?? '');
+}
+
+const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+// Bytes of an address in an answer -> the address text, or null when it is not a valid address.
+async function addressFrom(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 25) return null;
+  const text = base58Encode(bytes);
+  try {
+    await addressBytes(text);
+    return text;
+  } catch {
+    return null;
+  }
+}
+
+function uint64Field(bytes, field) {
+  const values = decodeFields(bytes)[field] ?? [];
+  const last = values[values.length - 1];
+  if (last === undefined) return 0n;
+  if (typeof last !== 'bigint' || last > UNLIMITED) throw new Error('bad number in the node\'s answer');
+  return last;
+}
+
+// What code an address runs and who may replace it (get_contract_metadata, system call 112).
+export async function readContractState(url, address, options) {
+  const args = encodeField1(await addressBytes(address));
+  const result = await rpc(url, 'chain.invoke_system_call', { id: GET_CONTRACT_METADATA, args: argsBase64(args) }, options);
+  if (!result.value) return { exists: false };
+  return decodeContractMetadata(base64ToBytes(result.value));
+}
+
+// A token's balance for owner, as a BigInt (balance_of).
+export async function readBalance(url, token, owner, options) {
+  const args = encodeMessage([[1, await addressBytes(owner)]]);
+  return uint64Field(await readContract(url, token, ENTRY.balanceOf, args, options), 1);
+}
+
+// { symbol, name, decimals } of a token. Throws NodeSaid when the contract is not a token.
+export async function readTokenInfo(url, token, options) {
+  const read = async (entry, type) => decodeField1(await readContract(url, token, ENTRY[entry], new Uint8Array(0), options), type);
+  const symbol = await read('symbol', 'string');
+  const name = await read('name', 'string');
+  const decimals = await read('decimals', 'uint32');
+  return { symbol, name, decimals };
+}
+
+/**
+ * Every allowance `owner` has given on one token (KCS-4 get_allowances), page by page.
+ * Returns { supported, allowances: [{ spender, value }], complete, reason? }. supported is false
+ * when the token has no get_allowances (the node answered with an error). Zero allowances are left out.
+ */
+export async function listAllowances(url, token, owner, { pageSize = LIMITS.allowancePage, maxPages = LIMITS.allowancePages, ...options } = {}) {
+  const ownerBytes = await addressBytes(owner);
+  const seen = new Map();
+  let start = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const fields = [[1, ownerBytes]];
+    if (start) fields.push([2, start]);
+    fields.push([3, pageSize], [4, false]);
+    let answer;
+    try {
+      answer = decodeFields(await readContract(url, token, ENTRY.getAllowances, encodeMessage(fields), options));
+    } catch (error) {
+      if (error instanceof NodeSaid) return { supported: false, allowances: [], complete: true, reason: error.message };
+      throw error;
+    }
+    if (answer[1]?.[0] && !sameBytes(answer[1][0], ownerBytes)) {
+      return { supported: false, allowances: [], complete: true, reason: 'the token answered for a different owner' };
+    }
+    const list = answer[2] ?? [];
+    let added = 0;
+    let lastSpender = null;
+    for (const entry of list) {
+      if (!(entry instanceof Uint8Array)) continue;
+      const f = decodeFields(entry);
+      lastSpender = f[1]?.[0] ?? lastSpender;
+      const spender = await addressFrom(f[1]?.[0]);
+      const value = f[2]?.[f[2].length - 1] ?? 0n;
+      if (!spender || typeof value !== 'bigint' || value > UNLIMITED || seen.has(spender)) continue;
+      seen.set(spender, value);
+      added += 1;
+    }
+    // A short page is the last. A page with nothing new means the contract repeats itself.
+    if (list.length < pageSize || added === 0 || !lastSpender) {
+      return { supported: true, allowances: nonZero(seen), complete: true };
+    }
+    start = lastSpender;
+  }
+  return { supported: true, allowances: nonZero(seen), complete: false };
+}
+
+const nonZero = (map) => [...map].filter(([, v]) => v > 0n).map(([spender, value]) => ({ spender, value }));
+
+const TOKEN_EVENTS = ['transfer_event', 'mint_event', 'burn_event'];
+
+/**
+ * Reads the wallet's history (newest first) and returns what it touched:
+ *  approved: tokens it gave an allowance on (approve events where it is the owner);
+ *  tokens:   tokens that moved to or from it (transfer, mint, burn events naming it);
+ *  called:   Map contract -> number of calls, for transactions the wallet itself sent.
+ * Also { scanned, complete, available, error? }. available is false when the node has no
+ * account history service.
+ */
+export async function readActivity(url, owner, { maxEntries = LIMITS.historyEntries, pageSize = LIMITS.historyPage, ...options } = {}) {
+  const ownerBytes = await addressBytes(owner);
+  const out = { approved: new Set(), tokens: new Set(), called: new Map(), scanned: 0, complete: false, available: true };
+  let seq = null;
+  while (out.scanned < maxEntries) {
+    const params = { address: owner, limit: Math.min(pageSize, maxEntries - out.scanned), ascending: false, irreversible: false };
+    if (seq !== null) params.seq_num = seq.toString();
+    let answer;
+    try {
+      answer = await rpc(url, 'account_history.get_account_history', params, options);
+    } catch (error) {
+      if (out.scanned === 0 && error instanceof NodeSaid) return { ...out, available: false };
+      out.error = String(error?.message ?? error).slice(0, 200);
+      return out;
+    }
+    const values = Array.isArray(answer?.values) ? answer.values : [];
+    if (values.length === 0) {
+      out.complete = true;
+      return out;
+    }
+    let lowest = null;
+    for (const entry of values) {
+      out.scanned += 1;
+      let s;
+      try {
+        s = BigInt(entry?.seq_num ?? 0);
+      } catch {
+        s = 0n;
+      }
+      if (lowest === null || s < lowest) lowest = s;
+      const trx = entry?.trx;
+      if (!trx) continue;
+      const header = trx.transaction?.header ?? {};
+      const sender = header.payee || header.payer;
+      if (sender === owner && !trx.receipt?.reverted) {
+        for (const op of trx.transaction?.operations ?? []) {
+          const id = op?.call_contract?.contract_id;
+          if (typeof id === 'string' && id !== owner) out.called.set(id, (out.called.get(id) ?? 0) + 1);
+        }
+      }
+      for (const event of trx.receipt?.events ?? []) {
+        const name = typeof event?.name === 'string' ? event.name : '';
+        const source = event?.source;
+        if (typeof source !== 'string' || !Array.isArray(event.impacted) || !event.impacted.includes(owner)) continue;
+        if (name.endsWith('approve_event')) {
+          if (approvedBy(event.data, ownerBytes)) out.approved.add(source);
+        } else if (TOKEN_EVENTS.some((e) => name.endsWith(e))) {
+          out.tokens.add(source);
+        }
+      }
+    }
+    if (lowest === null || lowest === 0n || values.length < params.limit) {
+      out.complete = true;
+      return out;
+    }
+    seq = lowest - 1n;
+  }
+  return out;
+}
+
+// True when an approve event was given BY this owner (field 1), not to it. Unreadable: keep it
+// (checking one token too many is harmless).
+function approvedBy(data, ownerBytes) {
+  try {
+    const owner = decodeFields(base64ToBytes(data))[1]?.[0];
+    return !owner || sameBytes(owner, ownerBytes);
+  } catch {
+    return true;
+  }
+}
+
+// ---- what we know about addresses (from this site's public lists) ----
+
+export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_FILES = Object.freeze({
+  tokenList: 'token-list/mainnet.json',
+  sourceIndex: 'source-verification/records/index.json',
+  watchlist: 'upgrade-transparency/watchlist.json',
+});
+
+// Checks each file before it is used. A damaged file is left out (and named in notes), never trusted.
+export function checkFiles(files) {
+  const ok = {};
+  const notes = [];
+  const problems = {
+    tokenList: (x) => validateList(x),
+    watchlist: (x) => validateWatchlist(x),
+    sourceIndex: (x) => (x?.standard === 'koinos-source-verification/1' && Array.isArray(x.records) &&
+      x.records.every((r) => /^[0-9a-f]{64}$/.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && Array.isArray(r.deployments)) ? [] : ['not a record index']),
+  };
+  for (const [key, check] of Object.entries(problems)) {
+    if (files?.[key] === undefined || files[key] === null) continue;
+    if (check(files[key]).length === 0) ok[key] = files[key];
+    else notes.push(`The ${key === 'tokenList' ? 'token list' : key === 'watchlist' ? 'upgrade watch list' : 'source verification list'} could not be used (it is damaged), so it was left out.`);
+  }
+  return { files: ok, notes };
+}
+
+// Reads the three public lists from this site (or another copy of it). A list that cannot be read is
+// left out, and named in notes, so the scan still runs.
+export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetch } = {}) {
+  const files = {};
+  const notes = [];
+  await Promise.all(Object.entries(SITE_FILES).map(async ([key, path]) => {
+    try {
+      const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      files[key] = await res.json();
+    } catch (error) {
+      notes.push(`Could not read ${path} (${String(error?.message ?? error).slice(0, 80)}), so it was not used.`);
+    }
+  }));
+  return { files, notes };
+}
+
+/**
+ * Builds the lookups from the site's files. Each one is optional, and is used only when it is for
+ * the chain the node is on.
+ * tokenList: site/token-list/mainnet.json; sourceIndex: site/source-verification/records/index.json;
+ * watchlist: site/upgrade-transparency/watchlist.json; apps: [{ address, name }].
+ */
+export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, apps = [], notes = [] } = {}) {
+  const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
+  const onMainnet = chainId === MAINNET_CHAIN_ID;
+  const k = {
+    chainId,
+    tokenList: forThisChain(tokenList) ? tokenList : null,
+    watch: new Map(),
+    names: new Map(),
+    // Source records name code, not addresses: a record is valid on any chain.
+    verifiedCode: new Map(),
+    verifiedAt: new Map(), // mainnet address -> record (it was verified there before)
+    notes: [...notes],
+  };
+  if (tokenList && !k.tokenList) k.notes.push('The token list is for Koinos mainnet, and this node is on another chain, so tokens were not compared with it.');
+  if (forThisChain(watchlist)) {
+    for (const c of watchlist.contracts ?? []) {
+      k.watch.set(c.address, c);
+      k.names.set(c.address, c.name);
+    }
+  }
+  if (onMainnet) for (const app of apps) if (!k.names.has(app.address)) k.names.set(app.address, app.name);
+  for (const t of k.tokenList?.tokens ?? []) {
+    if (!k.names.has(t.address) && tierOf(t) === 'verified') k.names.set(t.address, `${t.symbol} token`);
+  }
+  for (const r of sourceIndex?.records ?? []) {
+    k.verifiedCode.set(r.codeSha256, r);
+    if (onMainnet) for (const d of r.deployments ?? []) if (d.network === 'mainnet') k.verifiedAt.set(d.address, r);
+  }
+  return k;
+}
+
+/**
+ * Everything we can say about one contract address.
+ * Returns { address, isContract, state, rule, name, verified (record|null), changedSinceVerified,
+ *           watch (entry|null), changedSinceChecked, error? }.
+ */
+export async function lookUpContract(url, address, knowledge, options) {
+  const out = { address, name: knowledge.names.get(address) ?? null, watch: knowledge.watch.get(address) ?? null };
+  try {
+    out.state = await readContractState(url, address, options);
+  } catch (error) {
+    out.error = String(error?.message ?? error).slice(0, 200);
+    return out;
+  }
+  out.isContract = out.state.exists === true;
+  out.rule = upgradeRule(out.state);
+  out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
+  const before = knowledge.verifiedAt.get(address);
+  out.changedSinceVerified = Boolean(before && out.isContract && before.codeSha256 !== out.state.codeSha256);
+  const known = out.watch?.known;
+  out.changedSinceChecked = Boolean(known?.codeSha256 && out.isContract && known.codeSha256 !== out.state.codeSha256 && !out.watch.updatesOften);
+  return out;
+}
+
+// ---- the findings, in plain words ----
+
+export function formatAmount(value, decimals) {
+  const v = BigInt(value);
+  if (v === UNLIMITED) return 'Unlimited';
+  const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 30 ? decimals : 0;
+  if (d === 0) return v.toString();
+  const s = v.toString().padStart(d + 1, '0');
+  const whole = s.slice(0, -d);
+  const frac = s.slice(-d).replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : whole;
+}
+
+const tokenLabel = (t) => (t?.symbol ? `${t.symbol}` : 'a token');
+const contractLabel = (c) => c?.name ?? (c?.verified ? c.verified.name : null);
+const isKnown = (c) => Boolean(c && (c.name || c.verified || c.state?.system));
+
+function upgradeNote(c) {
+  if (!c?.isContract || c.state?.system) return '';
+  if (c.rule?.level === 'one-key') return ' Whoever holds its key can replace its code at any time, with no notice.';
+  if (c.rule?.level === 'own-rules') return ' Its own code decides who may replace its code.';
+  return '';
+}
+
+/**
+ * Turns what was read into findings: [{ level, kind, title, detail, address?, token?, action? }].
+ * action is { text, tool, params } for a link to another tool on this site.
+ * Pure: no reads. report = { owner, network, self, tokens, allowanceRows, contracts (Map), activity, failed, skipped, knowledge }.
+ */
+export function buildFindings(report) {
+  const f = [];
+  const { owner, network, contracts } = report;
+  const revoke = { text: 'Cancel it in the allowance checker', tool: 'allowances', params: { owner, network } };
+
+  // The address itself.
+  const self = report.self;
+  if (self?.isContract) {
+    const name = contractLabel(self);
+    f.push({
+      level: self.state.system ? 'ok' : 'info',
+      kind: 'self-contract',
+      title: `This address is a contract${name ? ` (${name})` : ''}, not a plain wallet.`,
+      detail: `${self.rule.text}${self.verified ? ' Its source code is verified.' : ' Its source code is not verified here.'}`,
+      address: owner,
+      action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address: owner } },
+    });
+  }
+
+  // Allowances.
+  for (const row of report.allowanceRows) {
+    const c = contracts.get(row.spender);
+    const amount = row.unlimited ? 'no limit' : `up to ${formatAmount(row.value, row.token.decimals)} ${tokenLabel(row.token)}`;
+    const base = { kind: 'allowance', address: row.spender, token: row.token.address, action: revoke };
+    if (!c || c.error) {
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An allowance on ${tokenLabel(row.token)} (${amount}) to an address we could not check.`, detail: `We could not read what ${row.spender} is${c?.error ? ` (${c.error})` : ''}. If you do not know it, cancel the allowance.` });
+    } else if (!c.isContract) {
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A plain wallet may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not a contract: a person with its key can take ${row.unlimited ? 'all of it' : 'that much'} at any time. If you did not mean to give this, cancel it now.` });
+    } else if (isKnown(c)) {
+      const name = contractLabel(c) ?? 'A system contract';
+      f.push({ ...base, level: row.unlimited ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${c.changedSinceChecked ? ' Its code changed since it was last checked.' : ''}` });
+    } else {
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not on any list here and its source code is not verified.${upgradeNote(c)} If you do not use it any more, cancel the allowance.` });
+    }
+  }
+
+  // Tokens held.
+  const verifiedHeld = [];
+  for (const t of report.tokens) {
+    if (t.error || !(t.balance > 0n)) continue;
+    const check = t.check;
+    const held = `${formatAmount(t.balance, t.decimals)} ${t.symbol}`;
+    const base = { kind: 'token', address: t.address, token: t.address, action: { text: 'Look it up in the token list', tool: 'token-list', params: { q: t.address } } };
+    if (!check) {
+      f.push({ ...base, level: 'info', title: `You hold ${held}.`, detail: 'There is no token list for this chain, so it was not compared with one.' });
+    } else if (check.status === 'known-lookalike') {
+      f.push({ ...base, level: 'danger', title: `You hold ${held}, a known copy${check.real ? ` of ${check.real.symbol}` : ''}.`, detail: `${check.lookalike.reason ?? ''} It is not the real token. Do not buy more or trade it as if it were.`.trim() });
+    } else if (check.status === 'lookalike') {
+      f.push({ ...base, level: 'danger', title: `You hold ${held}: its name reads like ${check.real.symbol}, but it is a different token.`, detail: `${t.symbol !== check.real.symbol ? `Its symbol is "${t.symbol}", not "${check.real.symbol}": the letters only look alike. ` : ''}The real ${check.real.symbol} is at ${check.real.address}. This one is at ${t.address}. ${check.warnings.join(' ')}`.trim() });
+    } else if (check.status === 'verified') {
+      verifiedHeld.push(t.symbol);
+    } else {
+      const tier = check.status === 'listed' ? tierOf(check.token) : 'not listed';
+      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${check.warnings.join(' ')}` : ''}` });
+    }
+  }
+  if (verifiedHeld.length) {
+    f.push({ level: 'ok', kind: 'tokens-verified', title: `${verifiedHeld.length} verified token${verifiedHeld.length === 1 ? '' : 's'} held: ${verifiedHeld.join(', ')}.`, detail: 'These are the real tokens of those names (by address, on the verified token list).' });
+  }
+
+  // Contracts used (sent to by this wallet), other than tokens and spenders already covered.
+  const spenders = new Set(report.allowanceRows.map((r) => r.spender));
+  const tokenAddresses = new Set(report.tokens.filter((t) => !t.error).map((t) => t.address));
+  const unknownUsed = [];
+  for (const [address, count] of report.activity?.called ?? []) {
+    const c = contracts.get(address);
+    if (!c || c.error) continue;
+    const base = { kind: 'contract', address, action: { text: 'Check its source', tool: 'source-verification', params: { address } } };
+    if (c.changedSinceVerified) {
+      f.push({ ...base, level: 'warning', title: `${contractLabel(c) ?? 'A contract you used'} runs different code now than the code that was verified.`, detail: 'It was upgraded after its source was checked. The new code is not verified.' });
+    } else if (c.changedSinceChecked) {
+      f.push({ ...base, level: 'warning', title: `${contractLabel(c) ?? 'A contract you used'} changed its code since it was last checked, with no notice we know of.`, detail: 'See the upgrade page for what changed.', action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address } } });
+    } else if (spenders.has(address) || tokenAddresses.has(address)) {
+      continue;
+    } else if (!c.isContract) {
+      continue;
+    } else if (!isKnown(c)) {
+      unknownUsed.push({ address, count, c });
+    }
+  }
+  if (unknownUsed.length) {
+    const oneKey = unknownUsed.filter((u) => u.c.rule?.level === 'one-key').length;
+    f.push({
+      level: 'info',
+      kind: 'contracts-unknown',
+      title: `You used ${unknownUsed.length} contract${unknownUsed.length === 1 ? '' : 's'} that nobody has checked here.`,
+      detail: `Their source code is not verified on this site.${oneKey ? ` ${oneKey} of them can be replaced at any time by whoever holds their key.` : ''} That is common on Koinos; it only matters if you gave them an allowance or keep funds in them.`,
+      addresses: unknownUsed.map((u) => u.address),
+    });
+  }
+
+  // What could not be checked.
+  const a = report.activity;
+  if (a && !a.available) {
+    f.push({ level: 'warning', kind: 'coverage', title: 'This node has no wallet history, so only well-known tokens were checked.', detail: 'Use a node with the account history service (like api.koinos.io) for a full scan.' });
+  } else if (a?.error) {
+    f.push({ level: 'warning', kind: 'coverage', title: 'Reading the wallet history failed part way, so the scan is not complete.', detail: a.error });
+  } else if (a && !a.complete) {
+    f.push({ level: 'info', kind: 'coverage', title: `Only the newest ${a.scanned} history entries were read.`, detail: 'Allowances and tokens from older activity may be missing. KOIN and VHP are always checked.' });
+  }
+  for (const x of report.failed ?? []) {
+    f.push({ level: 'warning', kind: 'failed', title: `Could not check ${x.what}.`, detail: x.message, address: x.address });
+  }
+  if (report.skipped) {
+    f.push({ level: 'info', kind: 'coverage', title: `${report.skipped} more address${report.skipped === 1 ? ' was' : 'es were'} not checked (limit reached).`, detail: 'The busiest wallets touch many contracts. The ones with allowances were checked first.' });
+  }
+  for (const note of report.knowledge?.notes ?? []) f.push({ level: 'info', kind: 'coverage', title: note, detail: '' });
+
+  return f.sort((x, y) => rank(x.level) - rank(y.level));
+}
+
+// The overall answer for the top of the page.
+export function verdict(findings) {
+  const worst = findings.reduce((w, x) => (rank(x.level) < rank(w) ? x.level : w), 'ok');
+  const count = (level) => findings.filter((x) => x.level === level).length;
+  if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now.` };
+  if (worst === 'warning') return { level: 'warning', text: `Nothing urgent, but ${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.` };
+  return { level: 'ok', text: 'No problems found in what we could check.' };
+}
+
+/**
+ * The whole scan for one address. Read only.
+ * options: { url, owner, network ('mainnet' | 'test'), files: { tokenList, sourceIndex, watchlist },
+ *            notes (from loadSiteFiles), extraTokens, limits, onProgress, fetchFn, timeoutMs }.
+ * network 'mainnet' requires the node to be on mainnet; 'test' requires that it is NOT.
+ */
+export async function scanWallet({ url, owner, network = 'mainnet', files = {}, notes = [], extraTokens = [], limits = {}, onProgress = () => {}, ...options }) {
+  const max = { ...LIMITS, ...limits };
+  await addressBytes(owner);
+  const opts = { ...options, timeoutMs: options.timeoutMs ?? max.timeoutMs };
+  onProgress({ step: 'node' });
+  const chainId = await readChainId(url, opts);
+  if (!chainId) throw new Error('The node did not give its chain id.');
+  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
+  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
+  const checked = checkFiles(files);
+  const knowledge = buildKnowledge({ chainId, ...checked.files, apps: KNOWN_APPS, notes: [...notes, ...checked.notes] });
+  const failed = [];
+
+  onProgress({ step: 'self' });
+  const self = await lookUpContract(url, owner, knowledge, opts);
+  if (self.error) failed.push({ what: 'whether this address is a contract', message: self.error, address: owner });
+
+  onProgress({ step: 'history' });
+  const activity = await readActivity(url, owner, { maxEntries: max.historyEntries, pageSize: max.historyPage, ...opts });
+
+  // Tokens: well-known ones, ones it approved, ones that moved, and any the person typed.
+  const base = chainId === MAINNET_CHAIN_ID ? MAINNET_BASE_TOKENS : [];
+  const candidates = [];
+  for (const a of [...base, ...activity.approved, ...extraTokens, ...activity.tokens]) {
+    if (typeof a === 'string' && a !== owner && !candidates.includes(a)) candidates.push(a);
+  }
+  let skipped = Math.max(0, candidates.length - max.tokens);
+  const tokenAddresses = candidates.slice(0, max.tokens);
+
+  let done = 0;
+  const tokens = await mapLimit(tokenAddresses, max.concurrency, async (address) => {
+    const t = { address };
+    try {
+      Object.assign(t, await readTokenInfo(url, address, opts));
+    } catch (error) {
+      t.error = String(error?.message ?? error).slice(0, 200);
+      // A contract that moved tokens but answers no symbol is not a token: not a failure.
+      if (!(error instanceof NodeSaid)) failed.push({ what: `token ${address}`, message: t.error, address });
+      t.notToken = error instanceof NodeSaid;
+      onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
+      return t;
+    }
+    try {
+      t.balance = await readBalance(url, address, owner, opts);
+      t.allowances = await listAllowances(url, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages, ...opts });
+      if (!t.allowances.complete) failed.push({ what: `every allowance on ${t.symbol}`, message: 'It has more spenders than this page reads.', address });
+      if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
+    } catch (error) {
+      t.error = String(error?.message ?? error).slice(0, 200);
+      failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address });
+    }
+    if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
+    onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
+    return t;
+  });
+
+  const allowanceRows = [];
+  for (const t of tokens) {
+    for (const a of t.allowances?.allowances ?? []) {
+      allowanceRows.push({ token: { address: t.address, symbol: t.symbol, decimals: t.decimals }, spender: a.spender, value: a.value, unlimited: a.value === UNLIMITED });
+    }
+  }
+  allowanceRows.sort((x, y) => Number(y.unlimited) - Number(x.unlimited) || x.token.address.localeCompare(y.token.address) || x.spender.localeCompare(y.spender));
+
+  // Contracts to look up: spenders first (they matter most), then contracts it used.
+  const lookups = [];
+  for (const a of [...allowanceRows.map((r) => r.spender), ...[...activity.called.keys()]]) {
+    if (!lookups.includes(a) && a !== owner) lookups.push(a);
+  }
+  skipped += Math.max(0, lookups.length - max.contracts);
+  onProgress({ step: 'contracts', total: Math.min(lookups.length, max.contracts) });
+  const contracts = new Map();
+  const found = await mapLimit(lookups.slice(0, max.contracts), max.concurrency, (a) => lookUpContract(url, a, knowledge, opts));
+  for (const c of found) contracts.set(c.address, c);
+
+  const report = { owner, network, chainId, self, tokens, allowanceRows, contracts, activity, failed, skipped, knowledge };
+  report.findings = buildFindings(report);
+  report.verdict = verdict(report.findings);
+  return report;
+}

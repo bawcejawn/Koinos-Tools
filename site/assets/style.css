@@ -144,3 +144,13 @@ td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 .warn { color: #b26a00; font-weight: 600; }
 /* Price feed demo chart (site/twap-price/) */
 #demo-chart { display: block; width: 100%; height: auto; margin: .5rem 0; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+/* Wallet safety scanner findings (site/wallet-scanner/) */
+.findings { list-style: none; padding: 0; }
+.findings .finding { background: var(--card); border: 1px solid var(--border); border-left-width: 6px; border-radius: 8px; padding: .6rem .9rem; margin: .6rem 0; }
+.findings .finding p { margin: .3rem 0 0; }
+.finding.level-danger { border-left-color: #c0392b; }
+.finding.level-warning { border-left-color: #b26a00; }
+.finding.level-ok { border-left-color: #1f8a4c; }
+.pill-danger { background: #c0392b; border-color: #c0392b; color: #fff; }
+.pill-warning { background: #b26a00; border-color: #b26a00; color: #fff; }
+.pill-ok { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }

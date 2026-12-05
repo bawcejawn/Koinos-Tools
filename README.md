@@ -37,7 +37,7 @@ already has, and link to it or build on it rather than copy it.
 | 10 | 18 | Research: faster back-to-back transactions: a design and a local chain test | Developer | research | planned |
 | 11 | 20 | Contract ABI registry: an open list of contract ABIs (the names and inputs of each contract's functions), read from the chain where a contract publishes one | Developer | tool | planned |
 | 12 | 19 | Transaction explainer: read in plain words what a transaction will do before you sign it | Wallet | tool | planned |
-| 13 | 21 | Wallet safety scanner: risky allowances, unknown contracts and look-alike tokens for any address | Wallet | tool | planned |
+| 13 | 21 | Wallet safety scanner: risky allowances, unknown contracts and look-alike tokens for any address. [Page](https://bawcejawn.github.io/Koinos-Tools/wallet-scanner/), [code](tools/wallet-scanner/) | Wallet | tool | live |
 | 14 | 22 | Mana calculator: how much Mana you have, what actions cost, and when it refills | Wallet | tool | planned |
 | 15 | 23 | Governance tracker: every governance proposal, its stage and its votes so far | Network | tool | planned |
 | 16 | 24 | Public node list with health checks: public API nodes, checked often, for apps to fail over | Network | tool | planned |

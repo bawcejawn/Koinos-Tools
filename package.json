@@ -31,7 +31,8 @@
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
-    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js"
+    "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
+    "test:wallet-scanner": "node --test tools/wallet-scanner/e2e/wallet-scanner.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
