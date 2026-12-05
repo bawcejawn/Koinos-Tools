@@ -5,14 +5,14 @@
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  ADDRESS, NETWORKS, TEMPLATE_SHA256, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
+  ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, sendAction, setupTokenLock, sha256Hex,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null };
+const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null, verified: null };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -153,6 +153,7 @@ async function openLocker() {
   state.locker = null;
   $('locks-list').replaceChildren();
   $('pools-list').replaceChildren();
+  $('lock-safety').replaceChildren();
   const address = $('locker').value.trim();
   if (!ADDRESS.test(address)) {
     say('lock-status', 'Paste the token lock\'s address first.', 'bad');
@@ -165,9 +166,55 @@ async function openLocker() {
     if (!read.exists || !read.isTokenLock || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.locker = address;
     say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
-    await Promise.all([showLocks('all'), showPools()]);
+    if (read.oldBuild) $('lock-safety').append(el('li', { class: 'finding level-warning', text: OLD_BUILD_WARNING }));
+    await Promise.all([showLocks('all'), showPools(), showAllowances(address)]);
   } catch (e) {
     say('lock-status', plainError(e, 'Could not open it: '), 'bad');
+  }
+}
+
+// Verified tokens from this site's token list (mainnet only).
+async function verifiedTokens() {
+  if (!state.verified) {
+    state.verified = [];
+    try {
+      const res = await fetch('../token-list/mainnet.json');
+      if (res.ok) {
+        const list = await res.json();
+        for (const t of Array.isArray(list?.tokens) ? list.tokens : []) {
+          if (ADDRESS.test(String(t?.address)) && (!t.tier || t.tier === 'verified')) state.verified.push(t.address);
+        }
+      }
+    } catch { /* KOIN, VHP, the history and the lock's own tokens are still checked */ }
+  }
+  return state.verified;
+}
+
+// Allowances the token lock's address gave (only possible before it was set up): nothing can cancel them,
+// and their spenders can take the tokens held here.
+async function showAllowances(locker) {
+  const list = $('lock-safety');
+  try {
+    const { provider } = conn();
+    const net = $('network').value === 'mainnet' ? 'mainnet' : 'test';
+    const [locks, pools] = await Promise.all([listLocks(provider, locker, { max: 500 }), listPools(provider, locker)]);
+    const own = [...locks.map((l) => l.token), ...pools.flatMap((p) => [p.stakeToken, p.rewardToken])];
+    const extra = [...new Set([...(net === 'mainnet' ? await verifiedTokens() : []), ...own].filter((t) => ADDRESS.test(String(t))))].slice(0, 90);
+    const found = await checkLockerAllowances(provider, locker, { network: net, extraTokens: extra });
+    if (locker !== state.locker) return;
+    if (found.rows.length) {
+      const li = el('li', { class: 'finding level-danger' }, el('strong', { text: `DANGER: this token lock's address gave ${found.rows.length} token allowance(s) before it was set up` }),
+        el('p', { text: 'Nothing can cancel them, and each spender below can take that token from this token lock. Do not put tokens in it. If you have tokens here, claim them as soon as they unlock.' }));
+      for (const r of found.rows) li.append(el('p', {}, `${r.unlimited ? 'Unlimited' : await show(r.value, r.token.address)} of ${r.token.symbol || 'a token'} (`, el('code', { class: 'addr', text: r.token.address }), ') can be taken by ', el('code', { class: 'addr', text: r.spender }), '.'));
+      list.append(li);
+    }
+    if (!found.complete) {
+      list.append(el('li', { class: 'finding level-warning', text: `Token allowances of this token lock could not all be checked on this node${found.rows.length ? ', so there may be more than those above' : ''}. Check its address on the allowance checker page before you put tokens in it.` }));
+    } else if (!found.rows.length) {
+      list.append(el('li', { class: 'finding', text: `No token allowances from this token lock's address (checked: ${net === 'mainnet' ? 'KOIN, VHP, the verified tokens, ' : ''}every token it holds and every token its history shows an allowance for).` }));
+    }
+  } catch (e) {
+    if (locker === state.locker) list.append(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this token lock could not be checked: ')} Check its address on the allowance checker page before you put tokens in it.` }));
   }
 }
 
@@ -471,7 +518,7 @@ $('setup').addEventListener('click', async () => {
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the token lock back…',
     };
-    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, network: net.network, onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
+    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, network: net.network, extraTokens: net.network === 'mainnet' ? (await verifiedTokens()).slice(0, 90) : [], onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
     say('setup-status', `Done: your token lock is at ${done.locker}. Share this address with your community.`, 'ok');
     $('locker').value = done.locker;
     await openLocker();

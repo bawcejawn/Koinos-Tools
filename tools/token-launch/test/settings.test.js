@@ -119,6 +119,11 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.equal(noOwnerUnlocked.level, 'warning');
   const burn = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ taxTo: '' }) }) }));
   assert.match(burn.lines.join(' '), /burned/);
+  assert.doesNotMatch(burn.lines.join(' '), /older build/);
+  // The first build (owner actions also passed through another app's contract) is still known, with a note.
+  const old = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23' }) }));
+  assert.equal(old.level, 'info');
+  assert.match(old.lines.join(' '), /older build of the template: an app the owner signs/);
 });
 
 test('readLaunchToken: wallets and other contracts are "not a launch token", typos fail before any request', async () => {

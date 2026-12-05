@@ -60,6 +60,7 @@ const done = await revokeAllowances({
 | Export | What it does |
 |---|---|
 | `checkWallet(provider, owner, { knownTokens, extraTokens, onProgress, limits })` | Everything for one wallet: finds tokens, reads allowances. Returns `{ rows, checked, unsupported, failed, incomplete, history, skipped }`, riskiest (unlimited) first. |
+| `checkAccountAllowances(provider, address, { network, extraTokens })` | For contracts set up on an address (multisig, token lock): every allowance that address gave (KOIN and VHP on mainnet, tokens its history shows an approve for, `extraTokens`). Returns `{ rows, complete, failed, unreadable }`; `complete` is false when any part could not be checked. |
 | `findApprovedTokens(provider, owner, { pageSize, maxEntries })` | Tokens the owner approved, from account history. `{ tokens, scanned, complete, available }`. |
 | `listAllowances(provider, token, owner, { pageSize, maxPages })` | One token's allowances from `get_allowances`. `{ supported, allowances: [{ spender, value }], complete }`. |
 | `readTokenInfo(provider, token)` | `{ address, name, symbol, decimals }`; odd values come back as `null`. |

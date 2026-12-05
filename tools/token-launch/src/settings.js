@@ -13,7 +13,9 @@ export const MAX_LIST = 50;
 // The SHA-256 of every launch template build this repo has published, and its template name. A test
 // checks the newest one equals contract/wasm.sha256, so the page can't offer code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
+  // First build (PR 46): owner actions also passed for any app contract the owner signed a transaction for.
   'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE,
+  'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -231,6 +233,10 @@ export function describeLaunchToken(info) {
   lines.push(`Fixed supply: ${formatAmount(s.initial_supply, s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
   if (s.owner) {
     lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
+    if (info.codeSha256 !== TEMPLATE_SHA256) {
+      raise('info');
+      lines.push('It uses an older build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
+    }
   } else if (s.code_locked && info.uploadNeedsContract) {
     lines.push('Nobody owns it any more and its code is locked: its taxes and lists can never change.');
   } else {

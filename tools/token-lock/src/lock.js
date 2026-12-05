@@ -14,13 +14,17 @@
 import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
+import { checkAccountAllowances } from '../../allowances/src/allowances.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-token-lock/1';
 // SHA-256 of every token lock build this repo published -> template. Keep old ones once used on mainnet.
+// The last one is the current build; set-up only uses it.
 export const TEMPLATE_CODE = Object.freeze({
+  // First build (PR 57): actions in a person's name also passed for any app contract they signed a transaction for.
   'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610': TEMPLATE,
+  '8a2f7ef11dccf7e6cf6af75b7dd071e03dd669aba921c45ebcc3e0a93b63f9f6': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -118,7 +122,8 @@ export async function checkSetupProof(provider, locker, info, { initializeEntry 
 /**
  * Reads a token lock: { exists, isTokenLock, knownTemplate, codeSha256, sealed, proven, info, reason }.
  * sealed: all three "authorizes" switches are on. proven: checkSetupProof passed. Use it only when
- * knownTemplate, sealed and proven are all true.
+ * knownTemplate, sealed and proven are all true. oldBuild: an older Koinos Tools build (OLD_BUILD_WARNING).
+ * Token allowances its address gave are checked separately: checkLockerAllowances.
  */
 export async function readTokenLock({ provider, nodeUrl }, locker) {
   if (!ADDRESS.test(String(locker))) return { exists: false, reason: 'That is not a Koinos address.' };
@@ -126,7 +131,8 @@ export async function readTokenLock({ provider, nodeUrl }, locker) {
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
-  const base = { exists: true, isTokenLock: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, sealed, proven: false };
+  const oldBuild = Boolean(knownTemplate) && state.codeSha256 !== TEMPLATE_SHA256;
+  const base = { exists: true, isTokenLock: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, oldBuild, sealed, proven: false };
   if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a token lock published by Koinos Tools.' };
   const { result } = await lockContract(locker, provider).functions.get_info({});
   const info = {
@@ -143,6 +149,18 @@ export async function readTokenLock({ provider, nodeUrl }, locker) {
   }
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it: it may hold fake records.` };
   return { ...base, proven: true, info };
+}
+
+export const OLD_BUILD_WARNING = 'This token lock uses an older build. It works, but actions in a person\'s name (hand a lock over, extend it, pool admin changes, unstake) could also be done by another app\'s contract inside a transaction they sign there. Only sign transactions in apps you trust.';
+
+/**
+ * Token allowances the token lock's address gave. Any found is DANGER: it can only have been given by the
+ * address's key before set-up, it survives the set-up, nothing can cancel it, and its spender can take
+ * the lock's tokens. Checks KOIN and VHP on mainnet, every token the history shows an approve for, and
+ * extraTokens (pass the tokens of its locks and pools). Returns { rows, complete, failed, unreadable }.
+ */
+export async function checkLockerAllowances(provider, locker, { network = 'test', extraTokens = [] } = {}) {
+  return checkAccountAllowances(provider, locker, { network, extraTokens });
 }
 
 export async function readLock(provider, locker, id) {
@@ -490,17 +508,22 @@ export async function buildSetupOperations({ locker, bytecode, name }) {
 
 /**
  * Sets up a new token lock. signer is a NEW, empty wallet account (it signs and pays the Mana; after
- * this its key can do nothing more for the token lock). Returns { locker, transactionId, blockNumber, rcUsed, usage, read }.
+ * this its key can do nothing more for the token lock). Refused when the account has given token allowances
+ * (checkLockerAllowances; extraTokens: more tokens to check). Returns { locker, transactionId, blockNumber, rcUsed, usage, read }.
  */
-export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name, network, waitMs = 90_000, onStep = () => {} }) {
+export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const locker = signer.getAddress();
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
-  if (!TEMPLATE_CODE[sha]) throw new Error(`The token lock code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  if (sha !== TEMPLATE_SHA256) throw new Error(`The token lock code is not the current build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, locker);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token lock, and pick it. Nothing was sent.');
+  // An allowance this account gave before would let its spender take the tokens locked here, forever.
+  const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens });
+  if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the tokens locked here. Create a NEW account in Kondor for the token lock. Nothing was sent.`);
+  if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ locker, bytecode, name })));
   const verify = (tx, extra) => verifySetupTransaction(tx, { locker, operations }, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: locker } });
@@ -522,6 +545,12 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
   const chainId = await checkNetwork(provider, network);
   const read = await readTokenLock({ provider, nodeUrl }, locker);
   if (!read.isTokenLock || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
+  if (built.deposit) {
+    // Never put tokens where an old allowance of the token lock's address could take them.
+    const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens: [built.deposit.token] });
+    if (allowances.rows.length) throw new Error(`DANGER: this token lock's address gave ${allowances.rows.length} token allowance(s) before it was set up. Nothing can cancel them, and their spenders can take tokens put in it. Do not put tokens in it. Nothing was sent.`);
+    if (!allowances.complete) throw new Error('Could not check this token lock for token allowances on this node, so nothing was put in it. Try again, or use a node with account history. Nothing was sent.');
+  }
   const wallet = signer.getAddress();
   const operations = JSON.parse(JSON.stringify(built.operations));
   const verify = (tx, extra) => verifyActionTransaction(tx, { wallet, locker, operations, deposit: built.deposit }, { chainId, network, ...extra });
