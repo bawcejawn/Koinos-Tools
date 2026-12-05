@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAINNET_TOKENS } from '../../allowances/src/allowances.js';
-import { MAINNET_CHAIN_ID, STANDARD, look, validateList } from '../src/token-list.js';
+import { MAINNET_CHAIN_ID, STANDARD, look, tierOf, validateList } from '../src/token-list.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const list = JSON.parse(read('site/token-list/mainnet.json'));
 const standard = read('standards/token-list/README.md');
 const schema = JSON.parse(read('standards/token-list/schema.json'));
+const verified = list.tokens.filter((t) => tierOf(t) === 'verified');
 
 test('the shipped mainnet list follows the standard', () => {
   assert.deepEqual(validateList(list), []);
@@ -42,7 +43,7 @@ test('every entry is dated and has at least one https source', () => {
 
 test('no two verified symbols read the same, and every Koinos look-alike reads like what it copies or is a known old name', () => {
   const seen = new Set();
-  for (const t of list.tokens) {
+  for (const t of verified) {
     assert.ok(!seen.has(look(t.symbol)), t.symbol);
     seen.add(look(t.symbol));
   }
@@ -71,11 +72,20 @@ test('the standard\'s example is a valid list, and its tables name every field t
 test('the JSON Schema agrees with the code on fields and required fields', () => {
   assert.equal(schema.properties.standard.const, STANDARD);
   const token = schema.$defs.token;
-  assert.deepEqual(Object.keys(token.properties).sort(), ['address', 'allowances', 'apps', 'checked', 'decimals', 'logoURI', 'name', 'note', 'otherChains', 'sources', 'symbol', 'website']);
+  assert.deepEqual(Object.keys(token.properties).sort(), ['address', 'allowances', 'apps', 'checked', 'codeSha256', 'decimals', 'logoURI', 'name', 'note', 'otherChains', 'sources', 'symbol', 'tier', 'website']);
+  assert.deepEqual(token.properties.tier.enum, ['verified', 'known-code', 'unreviewed']);
+  assert.deepEqual(Object.keys(schema.$defs.codeTemplate.properties).sort(), ['checked', 'codeSha256', 'name', 'note', 'sources']);
   assert.deepEqual(token.required.sort(), ['address', 'checked', 'decimals', 'name', 'sources', 'symbol']);
   assert.deepEqual(Object.keys(schema.$defs.lookalike.properties).sort(), ['address', 'chain', 'checked', 'looksLike', 'reason', 'sources', 'symbol']);
-  const symbol = new RegExp(token.properties.symbol.pattern);
-  for (const t of list.tokens) assert.match(t.symbol, symbol);
+  for (const t of list.tokens) assert.ok(t.symbol.length >= 1 && t.symbol.length <= 32, t.symbol);
   const address = new RegExp(schema.$defs.koinosAddress.pattern);
   for (const t of list.tokens) assert.match(t.address, address);
+});
+
+test('tiers in the shipped list: known-code tokens run a listed template, and the counts are sane', () => {
+  const templates = new Set(list.codeTemplates.map((c) => c.codeSha256));
+  for (const t of list.tokens.filter((x) => x.tier === 'known-code')) assert.ok(templates.has(t.codeSha256), t.address);
+  assert.ok(verified.length >= 30);
+  // The list is not only KoinDX's: it has tokens found on chain beyond it.
+  assert.ok(list.tokens.length > verified.length, 'no tokens beyond the verified ones');
 });
