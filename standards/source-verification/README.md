@@ -20,6 +20,10 @@ a proven record.
   contract runs **now**. It is about the code running right now: most contracts can be replaced by
   their owner, so check again later.
 - It does **not** mean the code is safe, audited or honest. It means you can read what it does.
+- It is about code, not about who deployed it. Anyone can deploy a copy of public code at a new
+  address. A reader should call an address "the" contract of a record (and show the record's app
+  links for it) only if the record lists that address in `deployments`; for any other address, say
+  "the same code as …" and warn that it may be a copy.
 - Not verified means nobody has published a proven record for that code. A build that is
   "almost the same" is not verified: one different byte is a different program.
 
@@ -80,8 +84,10 @@ Rules a reader must check (the reference checker is `recordProblems` in
 
 ## How to rebuild a record
 
-1. Make an empty folder. Download the repository at exactly `source.commit`, and check that the
-   commit you got is that one.
+1. Make an empty folder. Download the repository's branches and tags, and check that
+   `source.commit` is on one of them. (GitHub also serves commits that exist only in a fork, or in
+   an unmerged pull request, through the main repository's address: those do not count.) Check out
+   exactly that commit, with symbolic links as plain files.
 2. Delete `build.output` if the repository has it, so a committed file cannot count as built.
 3. In a fresh container of `build.image`, with the repository folder mounted and `build.workdir`
    as the working folder, run each `build.install` command, then `build.command`.
@@ -112,8 +118,12 @@ This project keeps a list of proven records at
 `https://bawcejawn.github.io/Koinos-Tools/source-verification/records/<codeSha256>.json`, with an
 `index.json` of all of them (fingerprint, name, app, deployments). To add one, open a pull request that
 adds the file and runs `npm run verify-source -- index`. CI rebuilds every record from scratch in
-Docker and refuses the pull request if any fingerprint differs. Reviewers also read the commands,
-to make sure the build really compiles the source and does not just copy a finished file.
+Docker and refuses the pull request if any fingerprint differs. Reviewers also check, by hand:
+
+- the build commands and the scripts they run really compile the source (they do not copy or
+  download a finished `.wasm`);
+- `deployments` lists only addresses the contract's owners have said are theirs;
+- the `app` links belong to the same project as the source.
 
 Other lists may use the same format. A reader should trust a record only from a list whose
 rebuilds it trusts, or rebuild it itself.

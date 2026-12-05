@@ -223,6 +223,9 @@ export function indexProblems(index) {
   for (const [i, r] of index.records.entries()) {
     if (!r || !HEX64.test(r.codeSha256 ?? '')) problems.push(`records[${i}].codeSha256 is not 64 hex characters`);
     if (!Array.isArray(r?.deployments)) problems.push(`records[${i}].deployments is not a list`);
+    else if (r.deployments.some((d) => d?.network !== 'mainnet' || !isAddress(d?.address))) {
+      problems.push(`records[${i}].deployments has an entry that is not { network: "mainnet", address }`);
+    }
     if (typeof r?.name !== 'string' || r.name.length > 80) problems.push(`records[${i}].name is not a short text`);
     if (r?.app !== undefined && (!isWebLink(r.app?.url) || ['demo', 'site'].some((k) => r.app[k] !== undefined && !isWebLink(r.app[k])))) {
       problems.push(`records[${i}].app has a link that is not https`);
@@ -274,13 +277,22 @@ export function registry(baseUrl = REGISTRY_URL, { fetchImpl = globalThis.fetch.
 
 // The whole check for one contract.
 // status: "verified" | "not-verified" | "changed" | "not-a-contract"
+//  - verified: a record exists for exactly this code. knownDeployment is true only when the record
+//    also lists this address; otherwise it may be a copy, and the record's app links are not its own.
 //  - changed: this address was verified before (it is listed in a record's deployments), but the
 //    code it runs now is different, so it is NOT verified now (the contract was upgraded).
 export async function checkContract({ provider, address, records, network = 'mainnet' }) {
   const code = await readCodeInfo(provider, address);
   if (!code) return { status: 'not-a-contract', address };
   const record = await records.record(code.codeSha256);
-  if (record) return { status: 'verified', address, ...code, record };
+  if (record) {
+    // The same code can be deployed by anyone at any address (a copy of a well-known contract).
+    // knownDeployment says whether the record lists THIS address on mainnet; only then are the
+    // record's app and website links about this contract.
+    const knownDeployment = network === 'mainnet' &&
+      (record.deployments ?? []).some((d) => d.network === 'mainnet' && d.address === address);
+    return { status: 'verified', address, ...code, record, knownDeployment };
+  }
   let earlier = [];
   if (network === 'mainnet') {
     const index = await records.index();

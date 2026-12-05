@@ -5,8 +5,8 @@
 // inside a throwaway Docker container, never on this computer directly:
 //  - the container sees only the downloaded source folder, nothing else on this computer;
 //  - no extra rights (--cap-drop ALL, no-new-privileges), limited memory and processes;
-//  - it may use the internet (many Koinos builds download the protobuf compiler while building),
-//    but it cannot reach anything on this computer except the source folder;
+//  - it may use the network (many Koinos builds download the protobuf compiler while building),
+//    which also means network services on this computer; no files except the source folder;
 //  - commands are passed as a list of words (no shell), and the record is checked first;
 //  - the .wasm it made is read only if it is a real file inside the source folder.
 // Git fetches exactly the commit named, and the commit is checked after the download.
@@ -25,9 +25,9 @@ export const LIMITS = Object.freeze({
 });
 
 // Runs a program with a list of arguments (never through a shell). Resolves with its output.
-export function run(file, args, { cwd, timeoutMs = 60_000, log } = {}) {
+export function run(file, args, { cwd, timeoutMs = 60_000, log, env } = {}) {
   return new Promise((resolvePromise, reject) => {
-    const child = execFile(file, args, { cwd, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
+    const child = execFile(file, args, { cwd, env, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         if (error) {
           const why = error.killed ? `took longer than ${Math.round(timeoutMs / 60_000)} minutes` : `exit code ${error.code}`;
@@ -42,25 +42,41 @@ export function run(file, args, { cwd, timeoutMs = 60_000, log } = {}) {
 }
 
 // Downloads exactly record.source.commit into dir. repoUrl is only for tests (a local folder).
+// The commit must be on a branch or tag of the named repository. (GitHub also serves commits that
+// exist only in someone's fork or in an unmerged pull request through the main repository's
+// address; those are refused.) Only the history is downloaded first; files come on checkout.
 export async function fetchSource(record, dir, { repoUrl = record.source.repo, runImpl = run } = {}) {
   mkdirSync(dir, { recursive: true });
-  // A fresh folder (so no hooks), no saved passwords offered, symbolic links checked out as plain files.
+  // A fresh folder (so no hooks), no saved or typed passwords, symbolic links checked out as plain files.
   const git = (args, timeoutMs = LIMITS.gitMs) => runImpl('git', [
-    '-c', 'core.symlinks=false', '-c', 'credential.helper=',
+    '-c', 'core.symlinks=false', '-c', 'credential.helper=', '-c', 'core.askPass=',
     '-c', 'advice.detachedHead=false', '-c', 'protocol.ext.allow=never', ...args,
-  ], { cwd: dir, timeoutMs });
+  ], { cwd: dir, timeoutMs, env: GIT_ENV });
+  const { commit } = record.source;
   await git(['init', '--quiet']);
-  await git(['fetch', '--quiet', '--depth', '1', '--no-tags', repoUrl, record.source.commit]);
-  await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
+  await git(['remote', 'add', 'origin', repoUrl]);
+  await git(['fetch', '--quiet', '--filter=blob:none', 'origin',
+    '+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*']);
+  const holders = (await git(['for-each-ref', '--contains', commit, '--format=%(refname)', 'refs/remotes/origin', 'refs/tags'])
+    .catch(() => '')).trim();
+  if (!holders) {
+    throw new Error(`Commit ${commit} is not on any branch or tag of ${record.source.repo}. Stopped.`);
+  }
+  await git(['checkout', '--quiet', '--detach', commit]);
   const head = (await git(['rev-parse', 'HEAD'])).trim();
-  if (head !== record.source.commit) throw new Error(`Git gave commit ${head}, not ${record.source.commit}. Stopped.`);
+  if (head !== commit) throw new Error(`Git gave commit ${head}, not ${commit}. Stopped.`);
   return dir;
 }
+
+// Git never asks for a user name or password (a private or deleted repository fails at once).
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '', SSH_ASKPASS: '' };
 
 // The docker run arguments for one step. Exported so tests can check the safety options.
 // extraCa: a certificate file to trust (from NODE_EXTRA_CA_CERTS), for networks behind a company
 // proxy. It is mounted read-only.
 export function dockerArgs(record, srcDir, command, { extraCa = process.env.NODE_EXTRA_CA_CERTS } = {}) {
+  // A comma or quote would change the meaning of --mount.
+  if (/[,"\n]/.test(srcDir)) throw new Error('The work folder path has a comma or quote in it; use another folder.');
   const workdir = record.build.workdir === '.' ? '/src' : `/src/${record.build.workdir}`;
   const args = [
     'run', '--rm',
@@ -77,7 +93,7 @@ export function dockerArgs(record, srcDir, command, { extraCa = process.env.NODE
     '--env', 'npm_config_cache=/tmp/npm-cache',
     '--env', 'YARN_CACHE_FOLDER=/tmp/yarn-cache',
   ];
-  if (extraCa && existsSync(extraCa)) {
+  if (extraCa && existsSync(extraCa) && safeCaFile(extraCa)) {
     args.push('--mount', `type=bind,source=${extraCa},target=/tmp/extra-ca.pem,readonly`, '--env', 'NODE_EXTRA_CA_CERTS=/tmp/extra-ca.pem');
   }
   // On Linux and macOS, run as this user so the files it writes belong to us (Docker Desktop on
@@ -85,6 +101,13 @@ export function dockerArgs(record, srcDir, command, { extraCa = process.env.NODE
   if (typeof process.getuid === 'function') args.push('--user', `${process.getuid()}:${process.getgid()}`);
   args.push('--entrypoint', command[0], record.build.image, ...command.slice(1));
   return args;
+}
+
+// A certificate file is shared with the build only if it holds certificates and nothing private.
+export function safeCaFile(path) {
+  if (/[,"\n]/.test(path)) return false;
+  const text = readFileSync(path, 'utf8');
+  return /-----BEGIN CERTIFICATE-----/.test(text) && !/PRIVATE KEY/.test(text);
 }
 
 // Reads the .wasm the build made, refusing anything outside the source folder (for example a

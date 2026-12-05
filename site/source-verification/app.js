@@ -93,11 +93,18 @@ function showResult(result) {
   el.fingerprint.textContent = result.codeSha256;
   const list = node('ul');
   if (result.status === 'verified') {
-    say(el.verdict, `Verified: ${result.record.name}`, 'ok');
     const r = result.record;
     const links = sourceLinks(r);
+    if (result.knownDeployment) {
+      say(el.verdict, `Verified: ${r.name}`, 'ok');
+    } else {
+      say(el.verdict, `Verified code: the same code as "${r.name}"`, 'ok');
+      el.details.append(node('p', r.deployments?.length
+        ? 'Careful: this address is NOT one of its known addresses. Anyone can deploy a copy of public code, so this may be a copy. Its app links are not shown.'
+        : 'The record lists no addresses, so we cannot tell whether this is the original or a copy. Its app links are not shown here; see the list below.'));
+    }
     if (r.description) row(list, 'What it does', r.description);
-    if (r.app) row(list, 'App', appLinks(r.app));
+    if (r.app && result.knownDeployment) row(list, 'App', appLinks(r.app));
     row(list, 'Source', link(links.tree, `${r.source.repo.replace('https://github.com/', '')} at ${r.source.commit.slice(0, 12)}`));
     row(list, 'License', r.license);
     row(list, 'Built in', r.build.image);

@@ -130,6 +130,9 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
   await t.test('the deployed program is verified; other contracts are not', async () => {
     const verified = await checkContract({ provider, address, records, network: 'test' });
     assert.equal(verified.status, 'verified');
+    assert.equal(verified.knownDeployment, false, 'deployments are mainnet addresses');
+    const listed = await checkContract({ provider, address, records, network: 'mainnet' });
+    assert.equal(listed.knownDeployment, true);
     assert.equal(verified.codeSha256, record.codeSha256);
     assert.equal(verified.record.source.commit, commit);
     const token = await checkContract({ provider, address: info.testToken.address, records, network: 'test' });
@@ -218,15 +221,15 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
     await page.fill('#address', second.getId());
     await page.click('#check');
     await page.waitForFunction(() => /^Verified/.test(document.querySelector('#verdict').textContent), null, { timeout: 30_000 });
-    assert.equal(await page.textContent('#verdict'), `Verified: ${record.name}`);
+    // Same code as the record, but this address is not one of its listed deployments: maybe a copy.
+    assert.equal(await page.textContent('#verdict'), `Verified code: the same code as "${record.name}"`);
+    assert.match(await page.textContent('#details'), /cannot tell whether this is the original or a copy/);
     assert.equal((await page.textContent('#fingerprint')).trim(), record.codeSha256);
     assert.equal(await page.$$eval('#details img', (i) => i.length), 0);
     assert.equal(await page.evaluate(() => window.hacked), undefined);
+    // Only the source link: the record's app links are not shown for an address it does not list.
     const hrefs = await page.$$eval('#details a', (as) => as.map((a) => a.getAttribute('href')));
-    assert.deepEqual(hrefs, [
-      'https://tiny.example.com/app', 'https://tiny.example.com/app?demo=1', 'https://tiny.example.com/',
-      `https://github.com/example/tiny-contract/tree/${commit}/contract`,
-    ]);
+    assert.deepEqual(hrefs, [`https://github.com/example/tiny-contract/tree/${commit}/contract`]);
     assert.match(await page.textContent('#details pre'), /node --version\nnode build\.js/);
 
     // A .wasm file: same code, then different code.

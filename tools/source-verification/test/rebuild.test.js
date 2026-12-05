@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { dockerArgs, readOutput, rebuild, run } from '../src/node/rebuild.js';
+import { dockerArgs, readOutput, rebuild, run, safeCaFile } from '../src/node/rebuild.js';
 import { goodRecord } from './helpers.js';
 
 const WASM = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
@@ -71,12 +71,13 @@ test('rebuild: fetches the exact commit, runs install then build in Docker, and 
   assert.equal(docker.length, 2);
   assert.deepEqual(docker[0].args.slice(docker[0].args.indexOf('--entrypoint') + 1), ['npm', record.build.image, 'ci', '--no-audit']);
   assert.deepEqual(docker[1].args.slice(docker[1].args.indexOf('--entrypoint') + 1), ['npm', record.build.image, 'run', 'build']);
-  // git: only init, fetch of that one commit, checkout, rev-parse.
-  const gitVerbs = calls.filter((c) => c.file === 'git').map((c) => c.args.find((a) => ['init', 'fetch', 'checkout', 'rev-parse'].includes(a)));
-  assert.deepEqual(gitVerbs, ['init', 'fetch', 'checkout', 'rev-parse']);
+  // git: init, add the repository, fetch its branches and tags, check the commit is on one, checkout.
+  const gitVerbs = calls.filter((c) => c.file === 'git').map((c) => c.args.find((a) => ['init', 'remote', 'fetch', 'for-each-ref', 'checkout', 'rev-parse'].includes(a)));
+  assert.deepEqual(gitVerbs, ['init', 'remote', 'fetch', 'for-each-ref', 'checkout', 'rev-parse']);
   const fetch = calls.find((c) => c.args.includes('fetch')).args;
-  assert.equal(fetch.at(-1), commit);
+  assert.ok(fetch.includes('+refs/heads/*:refs/remotes/origin/*'));
   assert.ok(fetch.includes('credential.helper='));
+  assert.equal(calls.find((c) => c.args.includes('checkout')).args.at(-1), commit);
 });
 
 test('rebuild: a different build result is "no match", never verified', async (t) => {
@@ -106,6 +107,71 @@ test('rebuild: a commit that does not exist stops it before anything runs', asyn
   assert.equal(calls.filter((c) => c.file === 'docker').length, 0);
 });
 
+test('rebuild: a commit that is on no branch or tag (like one only in a fork) is refused', async (t) => {
+  const { dir } = sourceRepo(t, { 'contract/a': 'a' });
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  writeFileSync(join(dir, 'contract/b'), 'b');
+  git('add', '-A');
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'not on a branch');
+  const loose = git('rev-parse', 'HEAD');
+  git('reset', '--quiet', '--hard', 'HEAD~1'); // the commit still exists, but no branch has it
+  const { runImpl, calls } = fakeRunner();
+  await assert.rejects(rebuild(recordFor(loose), { workDir: tempDir(t, 'sv-work-'), repoUrl: pathToFileURL(dir).href, runImpl }),
+    /not on any branch or tag/);
+  assert.equal(calls.filter((c) => c.file === 'docker').length, 0);
+});
+
+test('rebuild: a commit on a tag (not a branch) is fine', async (t) => {
+  const { dir } = sourceRepo(t, { 'contract/a': 'a' });
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  writeFileSync(join(dir, 'contract/b'), 'b');
+  git('add', '-A');
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'released');
+  const tagged = git('rev-parse', 'HEAD');
+  git('tag', 'v1');
+  git('reset', '--quiet', '--hard', 'HEAD~1');
+  const { runImpl } = fakeRunner((src) => {
+    mkdirSync(join(src, 'contract/build'), { recursive: true });
+    writeFileSync(join(src, 'contract/build/out.wasm'), WASM);
+  });
+  const result = await rebuild(recordFor(tagged), { workDir: tempDir(t, 'sv-work-'), repoUrl: pathToFileURL(dir).href, runImpl });
+  assert.equal(result.match, true);
+});
+
+test('rebuild: symbolic links in the source are checked out as plain files', async (t) => {
+  const { dir } = sourceRepo(t, { 'contract/a': 'a' });
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  // Add a link to a file outside, straight into git's index (works on every OS).
+  const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: '/etc/passwd' }).toString().trim();
+  git('update-index', '--add', '--cacheinfo', `120000,${blob},contract/link`);
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'link');
+  const commit = git('rev-parse', 'HEAD');
+  const workDir = tempDir(t, 'sv-work-');
+  const { runImpl } = fakeRunner(() => {});
+  await assert.rejects(rebuild(recordFor(commit), { workDir, repoUrl: pathToFileURL(dir).href, runImpl }), /did not make/);
+  const { lstatSync, readFileSync } = await import('node:fs');
+  const link = join(workDir, 'src', 'contract', 'link');
+  assert.equal(lstatSync(link).isSymbolicLink(), false);
+  assert.equal(readFileSync(link, 'utf8'), '/etc/passwd');
+});
+
+test('docker: refuses a work folder whose path would change the mount options', () => {
+  assert.throws(() => dockerArgs(recordFor('a'.repeat(40)), '/work,readonly=false/src', ['x'], { extraCa: null }), /comma or quote/);
+});
+
+test('a company certificate file is shared only if it holds certificates and no private key', (t) => {
+  const dir = tempDir(t, 'sv-ca-');
+  const cert = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
+  writeFileSync(join(dir, 'ok.pem'), cert);
+  writeFileSync(join(dir, 'mixed.pem'), `${cert}-----BEGIN ${'PRIVATE'} KEY-----\nBBBB\n`);
+  writeFileSync(join(dir, 'empty.pem'), 'nothing');
+  assert.equal(safeCaFile(join(dir, 'ok.pem')), true);
+  assert.equal(safeCaFile(join(dir, 'mixed.pem')), false);
+  assert.equal(safeCaFile(join(dir, 'empty.pem')), false);
+  const args = dockerArgs(recordFor('a'.repeat(40)), '/w', ['x'], { extraCa: join(dir, 'mixed.pem') }).join(' ');
+  assert.doesNotMatch(args, /extra-ca/);
+});
+
 test('rebuild: a bad record is refused before anything runs', async (t) => {
   const { runImpl, calls } = fakeRunner();
   await assert.rejects(rebuild(goodRecord({ build: { ...goodRecord().build, command: ['sh', '-c', 'x;y'] } }), { workDir: tempDir(t, 'sv-'), runImpl }), /Not a valid/);
@@ -130,7 +196,7 @@ test('docker: no extra rights, only the source folder, limits, and the image pin
   // A company proxy certificate is passed read-only when there is one.
   const dir = mkdtempSync(join(tmpdir(), 'sv-ca-'));
   try {
-    writeFileSync(join(dir, 'ca.pem'), 'test');
+    writeFileSync(join(dir, 'ca.pem'), '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n');
     const withCa = dockerArgs(record, '/work/src', ['npm', 'ci'], { extraCa: join(dir, 'ca.pem') }).join(' ');
     assert.match(withCa, /target=\/tmp\/extra-ca\.pem,readonly/);
     assert.match(withCa, /NODE_EXTRA_CA_CERTS=\/tmp\/extra-ca\.pem/);

@@ -178,13 +178,26 @@ test('registry: finds a record by fingerprint, and refuses damaged or mismatched
 });
 
 test('checkContract: verified, not verified, changed and not a contract', async () => {
-  const index = buildIndex([goodRecord({ deployments: [{ network: 'mainnet', address: ADDRESS }] })]);
-  const reg = fakeRegistry({ [`${SHA}.json`]: goodRecord(), 'index.json': index });
+  const listed = goodRecord({ deployments: [{ network: 'mainnet', address: ADDRESS }] });
+  const reg = fakeRegistry({ [`${SHA}.json`]: listed, 'index.json': buildIndex([listed]) });
   const verified = await checkContract({
     provider: fakeProvider({ [ADDRESS]: { value: { hash: `0x1220${SHA}` } } }), address: ADDRESS, records: reg,
   });
   assert.equal(verified.status, 'verified');
   assert.equal(verified.record.codeSha256, SHA);
+  assert.equal(verified.knownDeployment, true);
+
+  // The same code at another address (anyone can deploy a copy): verified code, NOT a known deployment.
+  const copy = await checkContract({
+    provider: fakeProvider({ [WALLET]: { value: { hash: `0x1220${SHA}` } } }), address: WALLET, records: reg,
+  });
+  assert.equal(copy.status, 'verified');
+  assert.equal(copy.knownDeployment, false);
+  // On a test chain nothing is a known (mainnet) deployment.
+  const testChain = await checkContract({
+    provider: fakeProvider({ [ADDRESS]: { value: { hash: `0x1220${SHA}` } } }), address: ADDRESS, records: reg, network: 'test',
+  });
+  assert.equal(testChain.knownDeployment, false);
 
   // The same address now runs other code: it was verified, it is not now.
   const changed = await checkContract({
@@ -217,6 +230,9 @@ test('index: built from the records, sorted, and checked', () => {
   assert.deepEqual(indexProblems(index), []);
   assert.ok(indexProblems({ standard: STANDARD, records: [{ codeSha256: 'x', deployments: [] }] }).length > 0);
   assert.ok(indexProblems(null).length > 0);
+  for (const bad of [[null], [{ network: 'mainnet', address: 'x' }], [{ network: 'test', address: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK' }]]) {
+    assert.ok(indexProblems({ standard: STANDARD, records: [{ codeSha256: SHA, name: 'x', deployments: bad }] }).length > 0);
+  }
 });
 
 test('isWebLink: plain https addresses only', () => {

@@ -54,7 +54,7 @@ const result = await checkContract({ provider, address, records: registry() });
 
 | Export | What it does |
 |---|---|
-| `checkContract({ provider, address, records, network })` | The whole check for one contract (see above). `network` is `'mainnet'` (default) or `'test'`; "changed" is only reported for mainnet. |
+| `checkContract({ provider, address, records, network })` | The whole check for one contract (see above). `network` is `'mainnet'` (default) or `'test'`; "changed" is only reported for mainnet. A verified result has `knownDeployment`: true only when the record lists this mainnet address. Anyone can deploy a copy of public code, so the page shows a record's app links only then. |
 | `readCodeInfo(provider, address)` | `{ codeSha256, system, authorizes }`, or `null` for an address with no contract. A node error is thrown, never read as "no contract". |
 | `normalizeCodeHash(value)` | Any fingerprint form (`0x1220…`, `1220…`, plain hex, base64 or base64url multihash) to 64 hex characters, or `null`. |
 | `sha256Hex(bytes)` | SHA-256 of a file's bytes (Web Crypto), refusing files bigger than `MAX_WASM_BYTES`. |
@@ -75,6 +75,7 @@ const result = await checkContract({ provider, address, records: registry() });
 | `fetchSource(record, dir)` | Git: fetch exactly that commit and check it. |
 | `dockerArgs(record, srcDir, command)` | The `docker run` arguments for one step (exported so tests check the safety options). |
 | `readOutput(record, srcDir)` | Reads the built `.wasm`, refusing links outside the source folder, folders and huge files. |
+| `safeCaFile(path)` | True when a certificate file holds certificates and nothing private (only then is it shared with a build). |
 | `run(file, args)` | Runs a program with a list of arguments, never through a shell, with a time limit. |
 | `LIMITS` | Time, memory and process limits. |
 | `main(argv)` | The command line above. |
@@ -85,14 +86,24 @@ const result = await checkContract({ provider, address, records: registry() });
 - Someone else's build commands only run inside a throwaway Docker container: only the source
   folder is shared, no extra rights (`--cap-drop ALL`, `no-new-privileges`), memory and process
   limits, no shell (each command is a list of words, checked against a short list of allowed
-  characters). The image must be pinned by digest. Builds may use the internet, because Koinos
-  builds download the protobuf compiler; they cannot reach anything else on your computer.
+  characters). The image must be pinned by digest. Builds may use the network, because Koinos
+  builds download the protobuf compiler; that also means they could reach network services
+  running on your computer (on Windows and Mac, through `host.docker.internal`). They cannot read
+  any of your files except the downloaded source. Stop other local services, or rebuild in CI, if
+  that matters to you.
+- Git downloads only commits that are on a branch or tag of the named repository (GitHub also
+  serves commits that exist only in a fork through the main address; those are refused), never asks
+  for a password, and checks out symbolic links as plain files.
+- Verified code is not the same as the original contract: anyone can deploy a copy. The page says
+  "Verified" with the record's app links only for an address the record lists in `deployments`;
+  for any other address it says "Verified code: the same code as …" and warns that it may be a copy.
+- Behind a company proxy, the certificate in `NODE_EXTRA_CA_CERTS` is shared with the container,
+  read only, and only if the file holds certificates and no private key.
 - A record is trusted only for the exact fingerprint in its file name, and only when it passes the
   standard's checks. A `.wasm` committed in the source never counts as built: it is deleted first.
 - The page shows names and text from records with `textContent` only. Source links go only to
   `https://github.com`; a record's app, demo and website links must be plain `https://` addresses, and the page
-  shows their site name next to them. Behind a company proxy, the certificate in `NODE_EXTRA_CA_CERTS` is shared
-  with the container, read only.
+  shows their site name next to them.
 
 ## Tests
 
