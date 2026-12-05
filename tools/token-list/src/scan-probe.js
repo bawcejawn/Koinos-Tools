@@ -6,9 +6,14 @@
 
 import { fileURLToPath } from 'node:url';
 
+// The only node methods this probe sends: it reads, and never changes the chain.
+export const READ_METHODS = Object.freeze(['chain.get_head_info', 'block_store.get_blocks_by_height']);
+
 async function rpc(url, method, params) {
+  if (!READ_METHODS.includes(method)) throw new Error(`not a read call: ${method}`);
   const started = Date.now();
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  // A time limit, so a node that stops answering cannot hang the probe.
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(30_000) });
   const text = await res.text();
   const body = JSON.parse(text);
   if (body.error) throw new Error(`${method}: ${JSON.stringify(body.error).slice(0, 300)}`);

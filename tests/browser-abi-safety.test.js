@@ -10,7 +10,7 @@
 // fails until someone checks it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { TOOL_SOURCES } from '../scripts/build-site.js';
 
 const root = new URL('../', import.meta.url);
@@ -30,13 +30,18 @@ const REVIEWED = {
 // ABIs never reach the decoder.
 const CHAIN_ABI_GUARDED = new Set(['tools/tx-explainer/src/explain.js']);
 
-const DECODERS = /new Serializer\(|new Contract\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(/;
+// Also catches koilib.Serializer / koilib.Contract and a space before the bracket.
+const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(/;
 const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store/;
 
 function shippedFiles() {
   const files = [];
   for (const dir of TOOL_SOURCES) for (const f of readdirSync(new URL(dir, root))) if (f.endsWith('.js')) files.push(`${dir}/${f}`);
-  for (const d of readdirSync(new URL('site/', root))) if (existsSync(new URL(`site/${d}/app.js`, root))) files.push(`site/${d}/app.js`);
+  // Every script of every page (site/lib/ holds the pinned third-party bundles only).
+  for (const d of readdirSync(new URL('site/', root), { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name === 'lib') continue;
+    for (const f of readdirSync(new URL(`site/${d.name}/`, root))) if (f.endsWith('.js')) files.push(`site/${d.name}/${f}`);
+  }
   return files;
 }
 
@@ -60,6 +65,17 @@ test('the guarded explainer keeps its guard', () => {
   const c = read('tools/tx-explainer/src/explain.js');
   assert.match(c, /if \(from === 'chain'\) \{[\s\S]*?return out;\s*\}\s*let decoded;/, 'explainCall must return before decoding when the ABI came from the chain');
   assert.match(c, /if \(from === 'chain'\) abi = null;/, 'explainEvent must not decode with a chain ABI');
+});
+
+test('the decoder check also finds namespaced and spaced constructors', () => {
+  for (const sample of ['new koilib.Serializer(types)', 'new Contract ({ id })', 'new window.Contract({})', 'await decodeEvent(x)']) assert.match(sample, DECODERS, sample);
+  assert.doesNotMatch('new ContractName()', DECODERS);
+});
+
+test('the scan covers every page script, not only app.js', () => {
+  const files = shippedFiles();
+  assert.ok(files.includes('site/local-chain/check.js'));
+  assert.ok(files.includes('site/assets/hub.js'));
 });
 
 test('the rule is in CLAUDE.md and the upstream note', () => {
