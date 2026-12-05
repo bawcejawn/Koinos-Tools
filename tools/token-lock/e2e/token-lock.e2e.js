@@ -367,7 +367,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const RE = await relayAddress();
     const tokenOp = async (signer, name, args) => (await new Contract({ id: TKN, abi: utils.tokenAbi, provider, signer }).functions[name](args, { onlyOperation: true })).operation;
     await raw(key, [await tokenOp(key, 'approve', { owner: TRAP, spender: RE, value: String(2n ** 64n - 1n) })]);
-    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', network: 'test' }), /given 1 token allowance/);
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', network: 'test' }), /already sent transactions/);
     // Set up anyway, bypassing the page code: the contract accepts it, the allowance survives.
     await raw(key, [
       { upload_contract: { contract_id: TRAP, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
@@ -382,7 +382,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // The page code refuses to put tokens in it.
     const now = await headMs();
     const built = await buildAction('create_lock', { token: TKN, amount: '5', beneficiary: ALICE, mode: 'once', end: date(now + 3_600_000n) }, { locker: TRAP, wallet: ALICE, nowMs: Number(now), token: tknInfo });
-    await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, locker: TRAP, built, network: 'test' }), /DANGER.*Nothing was sent/);
+    await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, locker: TRAP, built, network: 'test' }), /permission to move its tokens.*Nothing was sent/);
     assert.equal(await balance(TRAP), 0n);
     // This is the danger: tokens put in it anyway (bypassing the page) can be taken by the spender.
     await raw(alice, [await transferOp(alice, TKN, ALICE, TRAP, 5n * E8), await op(alice, 'create_lock', {

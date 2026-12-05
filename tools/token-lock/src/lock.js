@@ -15,6 +15,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances } from '../../allowances/src/allowances.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 
@@ -511,8 +512,8 @@ export async function buildSetupOperations({ locker, bytecode, name }) {
 
 /**
  * Sets up a new token lock. signer is a NEW, empty wallet account (it signs and pays the Mana; after
- * this its key can do nothing more for the token lock). Refused when the account has given token allowances
- * (checkLockerAllowances; extraTokens: more tokens to check). Returns { locker, transactionId, blockNumber, rcUsed, usage, read }.
+ * this its key can do nothing more for the token lock). Refused unless the account never sent a transaction and
+ * gave no token allowance (checkSetupAccount; extraTokens: more tokens to check). Returns { locker, transactionId, blockNumber, rcUsed, usage, read }.
  */
 export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
@@ -524,9 +525,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name
   const state = await readContractState(nodeUrl, locker);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token lock, and pick it. Nothing was sent.');
   // An allowance this account gave before would let its spender take the tokens locked here, forever.
-  const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens });
-  if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the tokens locked here. Create a NEW account in Kondor for the token lock. Nothing was sent.`);
-  if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
+  await checkSetupAccount(provider, locker, { network, tokens: extraTokens });
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ locker, bytecode, name })));
   const verify = (tx, extra) => verifySetupTransaction(tx, { locker, operations }, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: locker } });
@@ -550,9 +549,7 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
   if (!read.isTokenLock || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
   if (built.deposit) {
     // Never put tokens where an old allowance of the token lock's address could take them.
-    const allowances = await checkLockerAllowances(provider, locker, { network, extraTokens: [built.deposit.token], info: read.info });
-    if (allowances.rows.length) throw new Error(`DANGER: this token lock's address gave ${allowances.rows.length} token allowance(s) before it was set up. Nothing can cancel them, and their spenders can take tokens put in it. Do not put tokens in it. Nothing was sent.`);
-    if (!allowances.complete) throw new Error('Could not check this token lock for token allowances on this node, so nothing was put in it. Try again, or use a node with account history. Nothing was sent.');
+    await assertNoAllowances(provider, locker, [built.deposit.token], { network });
   }
   const wallet = signer.getAddress();
   const operations = JSON.parse(JSON.stringify(built.operations));
