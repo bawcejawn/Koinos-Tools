@@ -29,7 +29,29 @@
       <li>A faucet: one command sends test tokens to any address.</li>
     </ul>
 
-    <h2>Start it on Windows</h2>
+    <h2>Start it on Windows: one paste</h2>
+    <ol>
+      <li>Click <strong>Start</strong>, type <code>PowerShell</code>, and open <strong>Windows PowerShell</strong>
+        (a normal window is fine; no need for “Run as administrator”).</li>
+      <li>Copy this whole line, right-click inside the PowerShell window to paste it, and press <kbd>Enter</kbd>:
+        <pre id="one-line">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></li>
+      <li>It checks for Node.js and Docker Desktop and installs whichever is missing. If Windows asks
+        “Do you want to allow this app to make changes?”, click <strong>Yes</strong>.</li>
+      <li>If it had to install Docker Desktop, it stops and asks for one restart. Restart your PC, open
+        <strong>Docker Desktop</strong> from the Start menu, accept its terms (you can skip the sign-in) and wait for
+        <strong>Engine running</strong> (if it asks to update WSL or restart once more, allow it). Then open PowerShell
+        and paste the same line again.</li>
+      <li>Wait for <strong>Ready.</strong> The first start downloads about 300 MB. Keep the window open while you
+        use the chain; press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop it.</li>
+    </ol>
+    <p>The code goes into a <code>Koinos-Tools</code> folder in your user folder. To update, stop the chain
+      (<kbd>Ctrl</kbd>+<kbd>C</kbd>) and paste the line again: it replaces that folder with the newest version and starts a
+      fresh chain, so do not keep your own files in it. It is safe next to other Docker apps and Koinos nodes: it uses only its own Docker
+      project and ports 8280 and 8281, and stops if those are taken. To see what it would do without changing
+      anything, add a space and <code>-CheckOnly</code> at the end of the line, or read the
+      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">script</a> first.</p>
+
+    <h2>Or step by step</h2>
     <p>You need two free programs. You only install them once.</p>
     <ol>
       <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>: click
@@ -57,9 +79,10 @@
     <div id="result" class="result" aria-live="polite"></div>
 
     <h2>Get test tokens</h2>
-    <p>Open a second command window in the main folder (click the address bar, type <code>cmd</code>,
-      press <kbd>Enter</kbd>) and type, with your own test address:</p>
-    <pre>npm run chain:fund -- 1YourAddressHere</pre>
+    <p>Open a second PowerShell window and type, with your own test address:</p>
+    <pre>node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund 1YourAddressHere</pre>
+    <p>(If you used the step-by-step way, open a command window in the folder you extracted and type
+      <code>npm run chain:fund -- 1YourAddressHere</code>.)</p>
     <p>It sends 1000 tKOIN and 1000 TKN. Add <code>--koin 50 --token 5</code> to choose amounts.</p>
 
     <h2>Addresses</h2>
