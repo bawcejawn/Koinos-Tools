@@ -141,6 +141,8 @@ npm run build:token-contract # build the launch token template (used by test:tok
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
 npm run build:dao-contract # build the DAO voting contract (used by test:dao-voting and the DAO voting page)
 npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
+npm run build:fair-sale-contract # build the fair sale contract (used by test:fair-sale and the fair sale page)
+npm run test:fair-sale # fair sale end to end: fund, buy, sell back, finish on a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
