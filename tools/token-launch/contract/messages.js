@@ -1,0 +1,84 @@
+// The launch token's messages and methods, in one place. `npm run build:token-contract` does not need
+// protoc: scripts/generate.js writes assembly/proto.ts (the contract's encoders), launch-token.proto
+// (for people) and launch-token-abi.json (for koilib, Kondor and explorers) from this file, and a test
+// checks the three files are up to date.
+//
+// Field types: string, bytes, address (bytes shown as a Koinos address), uint32, uint64, bool,
+// msg:<name> (one message), list:<name> (repeated message), list:address (repeated address).
+
+export const PACKAGE = 'token';
+
+// [field number, name, type]
+export const MESSAGES = {
+  // KCS-4, the same shapes as the Koinos Box token (MIT), so wallets and apps read it unchanged.
+  str: [[1, 'value', 'string']],
+  uint32: [[1, 'value', 'uint32']],
+  uint64: [[1, 'value', 'uint64']],
+  boole: [[1, 'value', 'bool']],
+  empty_object: [],
+  info: [[1, 'name', 'string'], [2, 'symbol', 'string'], [3, 'decimals', 'uint32']],
+  balance_of_args: [[1, 'owner', 'address']],
+  transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64'], [4, 'memo', 'string']],
+  mint_args: [[1, 'to', 'address'], [2, 'value', 'uint64']],
+  burn_args: [[1, 'from', 'address'], [2, 'value', 'uint64']],
+  approve_args: [[1, 'owner', 'address'], [2, 'spender', 'address'], [3, 'value', 'uint64']],
+  allowance_args: [[1, 'owner', 'address'], [2, 'spender', 'address']],
+  get_allowances_args: [[1, 'owner', 'address'], [2, 'start', 'address'], [3, 'limit', 'uint32'], [4, 'descending', 'bool']],
+  spender_value: [[1, 'spender', 'address'], [2, 'value', 'uint64']],
+  get_allowances_return: [[1, 'owner', 'address'], [2, 'allowances', 'list:spender_value']],
+
+  // Launch template.
+  initialize_args: [
+    [1, 'name', 'string'], [2, 'symbol', 'string'], [3, 'decimals', 'uint32'], [4, 'supply', 'uint64'],
+    [5, 'owner', 'address'], [6, 'buy_tax_bps', 'uint32'], [7, 'sell_tax_bps', 'uint32'], [8, 'tax_to', 'address'],
+    [9, 'lock_code', 'bool'],
+  ],
+  token_settings: [
+    [1, 'name', 'string'], [2, 'symbol', 'string'], [3, 'decimals', 'uint32'], [4, 'owner', 'address'],
+    [5, 'buy_tax_bps', 'uint32'], [6, 'sell_tax_bps', 'uint32'], [7, 'tax_to', 'address'], [8, 'code_locked', 'bool'],
+    [9, 'initial_supply', 'uint64'], [10, 'template', 'string'], [11, 'pool_count', 'uint32'],
+    [12, 'exempt_count', 'uint32'], [13, 'max_tax_bps', 'uint32'],
+  ],
+  set_taxes_args: [[1, 'buy_tax_bps', 'uint32'], [2, 'sell_tax_bps', 'uint32']],
+  address_args: [[1, 'address', 'address']],
+  address_flag_args: [[1, 'address', 'address'], [2, 'enabled', 'bool']],
+  list_args: [[1, 'start', 'address'], [2, 'limit', 'uint32']],
+  address_list: [[1, 'addresses', 'list:address']],
+};
+
+// Entry point = the first 4 bytes of sha256(method name), the rule koinos-precompiler-as uses.
+// [name, argument, return, read only, description]
+export const METHODS = [
+  ['name', 'empty_object', 'str', true, 'Name of the token'],
+  ['symbol', 'empty_object', 'str', true, 'Symbol of the token'],
+  ['decimals', 'empty_object', 'uint32', true, 'Decimals of the token'],
+  ['get_info', 'empty_object', 'info', true, 'Name, symbol and decimals'],
+  ['total_supply', 'empty_object', 'uint64', true, 'Total supply (falls when tokens are burned)'],
+  ['balance_of', 'balance_of_args', 'uint64', true, 'Balance of an account'],
+  ['allowance', 'allowance_args', 'uint64', true, 'Allowance an owner gave a spender'],
+  ['get_allowances', 'get_allowances_args', 'get_allowances_return', true, 'Allowances an owner gave'],
+  ['get_token_settings', 'empty_object', 'token_settings', true, 'Owner, taxes, tax wallet, code lock and counts of this launch token'],
+  ['get_pools', 'list_args', 'address_list', true, 'Pool addresses whose buys and sells are taxed'],
+  ['get_tax_exempt', 'list_args', 'address_list', true, 'Addresses that never pay the tax'],
+  ['approve', 'approve_args', 'empty_object', false, 'Let another account move some of your tokens'],
+  ['transfer', 'transfer_args', 'empty_object', false, 'Send tokens (a buy or sell with a listed pool pays the tax)'],
+  ['burn', 'burn_args', 'empty_object', false, 'Destroy some of your own tokens'],
+  ['mint', 'mint_args', 'empty_object', false, 'Always refused: the supply is fixed'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set up the token once, right after upload (signed by the token address)'],
+  ['set_taxes', 'set_taxes_args', 'empty_object', false, 'Owner: lower the buy and sell tax (they can never go up)'],
+  ['set_pool', 'address_flag_args', 'empty_object', false, 'Owner: mark or unmark a pool address'],
+  ['set_tax_exempt', 'address_flag_args', 'empty_object', false, 'Owner: add or remove a tax-free address'],
+  ['set_tax_to', 'address_args', 'empty_object', false, 'Owner: change the tax wallet (empty = burn the tax)'],
+  ['lock_code', 'empty_object', 'empty_object', false, 'Owner: lock the code forever (one way)'],
+  ['transfer_ownership', 'address_args', 'empty_object', false, 'Owner: hand over ownership (empty = give it up forever)'],
+];
+
+export const EVENTS = {
+  'token.transfer_event': 'transfer_args',
+  'token.burn_event': 'burn_args',
+  'token.mint_event': 'mint_args',
+  'token.approve_event': 'approve_args',
+  'launch_token.settings_event': 'token_settings',
+  'launch_token.pool_event': 'address_flag_args',
+  'launch_token.exempt_event': 'address_flag_args',
+};

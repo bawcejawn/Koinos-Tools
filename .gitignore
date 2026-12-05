@@ -21,3 +21,4 @@ tools/governance/contract/build/
 tools/token-holders/holders-data/
 tools/abi-registry/abi-data/
 site/rpc-nodes/data/
+tools/token-launch/contract/build/

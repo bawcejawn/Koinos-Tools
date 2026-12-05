@@ -190,6 +190,16 @@
       "status": "live",
       "summary": "Look up a Koinos @name or address and get a warning when a name looks like another one; create your own free @name, signed in your own Kondor wallet.",
       "page": "names"
+    },
+    {
+      "id": "token-launch",
+      "number": 28,
+      "name": "Launch a token (templates with buy and sell taxes)",
+      "kind": "tool",
+      "category": "create",
+      "status": "live",
+      "summary": "Launch your own token in a few minutes from open, checked code: fixed supply, optional buy and sell tax (at most 10%, can only go down), code you can lock forever. Signed in your own Kondor wallet.",
+      "page": "token-launch"
     }
   ]
 }

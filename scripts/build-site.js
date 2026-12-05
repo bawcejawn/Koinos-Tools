@@ -45,6 +45,14 @@ export const TOOL_SOURCES = [
   'tools/governance/src',
   'tools/rpc-nodes/src',
   'tools/event-recipes/src',
+  'tools/token-launch/src',
+];
+
+// Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
+// was built (npm run build:token-contract; the Pages workflow builds it first). The page checks its
+// SHA-256 against the fingerprint pinned in its code before using it.
+export const BUILT_CODE = [
+  ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
@@ -71,6 +79,13 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       cpSync(join(root, source, file), target);
       copied.push(`${source}/${file}`);
     }
+  }
+  for (const [from, to] of BUILT_CODE) {
+    if (!existsSync(join(root, from))) continue;
+    const target = join(out, to);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(root, from), target);
+    copied.push(to);
   }
   // Which commit of this repo the site was built from (the event alert page pins workflows to it).
   mkdirSync(out, { recursive: true });

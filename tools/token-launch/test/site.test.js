@@ -1,0 +1,45 @@
+// The launch page and its build wiring: safe and complete.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { BUILT_CODE, TOOL_SOURCES } from '../../../scripts/build-site.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+
+test('the page: pinned local scripts only, the import map hash matches, no key or seed fields', () => {
+  const html = read('site/token-launch/index.html');
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  for (const m of html.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(!/^https?:/.test(m[1]), m[1]);
+  const inline = html.match(/<script type="importmap">([^<]*)<\/script>/)[1];
+  assert.ok(csp.includes(`'sha256-${createHash('sha256').update(inline).digest('base64')}'`));
+  assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.match(csp, /form-action 'none'/);
+  assert.doesNotMatch(html, /type="password"|private key"|seed phrase"|mnemonic/i);
+  // long loads before koilib, so supplies up to 2^64 - 1 stay exact
+  assert.ok(html.indexOf('lib/long/index.js') < html.indexOf('lib/koilib/koinos.min.js'));
+});
+
+test('the page shows data only as text and imports only this repo\'s code', () => {
+  const app = read('site/token-launch/app.js');
+  assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(token-launch|koilib-fixes)\/src\//);
+  // the code it uploads is checked against the pinned fingerprint before use
+  assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
+  // one-way actions need a tick
+  assert.match(app, /ONE_WAY\.includes\(action\) && !\$\('action-confirm'\)\.checked/);
+});
+
+test('the site build copies the tool code and the built template', () => {
+  assert.ok(TOOL_SOURCES.includes('tools/token-launch/src'));
+  assert.deepEqual(BUILT_CODE.find(([from]) => from.startsWith('tools/token-launch/')), ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm']);
+  assert.match(read('.gitignore'), /^tools\/token-launch\/contract\/build\/$/m);
+});
+
+test('the Pages workflow builds the template before the site, and CI runs the end-to-end test', () => {
+  const pages = read('.github/workflows/pages.yml');
+  assert.ok(pages.indexOf('run: npm run build:token-contract') > 0);
+  assert.ok(pages.indexOf('run: npm run build:token-contract') < pages.indexOf('run: npm run build:site'));
+  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:token-launch/);
+});

@@ -10,6 +10,7 @@ export const CATEGORIES = [
   { id: 'developer', short: 'Developer', name: 'For developers' },
   { id: 'network', short: 'Network', name: 'Network, tokens and governance' },
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
+  { id: 'create', short: 'Create', name: 'Create and launch' },
 ];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

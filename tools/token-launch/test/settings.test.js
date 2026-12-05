@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_TAX_BPS, TEMPLATE, TEMPLATE_SHA256, bpsToPercent, decodeSettings, describeLaunchToken, estimateLaunchMana, formatAmount, parseAmount, percentToBps, readLaunchToken, rpc, taxOf, taxPreview } from '../src/settings.js';
+import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
+import { base58Decode } from '../../upgrade-transparency/src/upgrades.js';
+
+const A = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
+const B = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const enc = (s) => new TextEncoder().encode(s);
+
+test('taxOf rounds down exactly, like the contract, even for the largest amounts', () => {
+  assert.equal(taxOf(1000n, 300), 30n);
+  assert.equal(taxOf(9999n, 1), 0n);
+  assert.equal(taxOf(10000n, 1), 1n);
+  const max = 2n ** 64n - 1n;
+  assert.equal(taxOf(max, 1000), (max * 1000n) / 10000n);
+  for (const [a, b] of [[123456789n, 777], [1n, 1000], [99999n, 999]]) assert.equal(taxOf(a, b), (a * BigInt(b)) / 10000n);
+  assert.deepEqual(taxPreview(1000n, { buy_tax_bps: 300, sell_tax_bps: 500 }), { buyReceives: 970n, buyTax: 30n, sellPoolGets: 1000n, sellTax: 50n, sellCosts: 1050n });
+});
+
+test('percent and amounts', () => {
+  assert.equal(percentToBps('2.5'), 250);
+  assert.equal(percentToBps(' 10 %'), 1000);
+  assert.equal(percentToBps(''), 0);
+  assert.throws(() => percentToBps('10.5'), /at most 10%/);
+  assert.throws(() => percentToBps('abc'), /number like/);
+  assert.equal(bpsToPercent(550), '5.5%');
+  assert.equal(bpsToPercent(0), '0%');
+  assert.equal(parseAmount('1,000.5', 2), 100050n);
+  assert.throws(() => parseAmount('1.234', 2), /At most 2 decimals/);
+  assert.equal(formatAmount(100050n, 2), '1,000.5');
+  assert.equal(formatAmount(7n, 0), '7');
+  assert.equal(MAX_TAX_BPS, 1000);
+});
+
+function settingsBytes(over = {}) {
+  const s = { name: 'Launch Test', symbol: 'LTEST', decimals: 8n, owner: A, buy: 300n, sell: 500n, taxTo: B, locked: true, supply: 10n ** 14n, template: TEMPLATE, pools: 1n, exempt: 1n, max: 1000n, ...over };
+  const f = [[1, enc(s.name)], [2, enc(s.symbol)], [3, s.decimals]];
+  if (s.owner) f.push([4, base58Decode(s.owner)]);
+  f.push([5, s.buy], [6, s.sell]);
+  if (s.taxTo) f.push([7, base58Decode(s.taxTo)]);
+  f.push([8, s.locked], [9, s.supply], [10, enc(s.template)], [11, s.pools], [12, s.exempt], [13, s.max]);
+  return encodeMessage(f);
+}
+
+test('decodeSettings reads every field', () => {
+  assert.deepEqual(decodeSettings(settingsBytes()), {
+    name: 'Launch Test', symbol: 'LTEST', decimals: 8, owner: A, buy_tax_bps: 300, sell_tax_bps: 500, tax_to: B, code_locked: true,
+    initial_supply: 10n ** 14n, template: TEMPLATE, pool_count: 1, exempt_count: 1, max_tax_bps: 1000,
+  });
+  const empty = decodeSettings(settingsBytes({ owner: '', taxTo: '', locked: false }));
+  assert.equal(empty.owner, '');
+  assert.equal(empty.tax_to, '');
+  assert.equal(empty.code_locked, false);
+});
+
+// A fake node: get_contract_metadata (system call 112) and read_contract answers.
+function fakeNode({ sha = TEMPLATE_SHA256, upload = true, exists = true, settings = settingsBytes(), notToken = false } = {}) {
+  const hex = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+  return async (url, req) => {
+    const body = JSON.parse(req.body);
+    let result = {};
+    if (body.method === 'chain.invoke_system_call') {
+      if (exists) {
+        const inner = encodeMessage([[1, Uint8Array.from([0x12, 0x20, ...hex(sha)])], [5, upload]]);
+        result = { value: argsBase64(encodeMessage([[1, inner]])) };
+      }
+    } else if (body.method === 'chain.read_contract') {
+      if (notToken) return { ok: true, json: async () => ({ error: { message: 'unknown entry point' } }) };
+      result = { result: body.params.entry_point === 0x84edcfba ? argsBase64(settings) : argsBase64(encodeMessage([[1, base58Decode(B)]])) };
+    } else if (body.method === 'chain.get_resource_limits') {
+      result = { resource_limit_data: { disk_storage_cost: '10', network_bandwidth_cost: '5', compute_bandwidth_cost: '1' } };
+    }
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  };
+}
+
+test('readLaunchToken + describeLaunchToken: an honest locked token with taxes', async () => {
+  const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode() });
+  assert.equal(info.isLaunchToken, true);
+  assert.equal(info.knownTemplate, TEMPLATE);
+  assert.deepEqual(info.pools, [B]);
+  const d = describeLaunchToken(info);
+  assert.equal(d.level, 'info');
+  const text = d.lines.join(' ');
+  assert.match(text, /Buy tax 3%.*Sell tax 5%/);
+  assert.match(text, /goes to the wallet 19GY/);
+  assert.match(text, /only go down/);
+  assert.match(text, /Fixed supply: 1,000,000 LTEST/);
+  assert.match(text, /locked forever/);
+});
+
+test('describeLaunchToken never claims more than the chain shows', async () => {
+  const unlocked = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ upload: false }) }));
+  assert.equal(unlocked.level, 'warning', 'locked in settings but uploaded without the switch is NOT locked');
+  assert.match(unlocked.lines.join(' '), /NOT locked/);
+  const copy = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'ab'.repeat(32) }) }));
+  assert.equal(copy.level, 'danger');
+  assert.match(copy.lines[0], /not a build published by Koinos Tools/);
+  const none = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ buy: 0n, sell: 0n, owner: '' }) }) }));
+  assert.equal(none.level, 'ok');
+  assert.match(none.lines.join(' '), /No buy or sell tax.*Nobody owns it/);
+  const burn = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ taxTo: '' }) }) }));
+  assert.match(burn.lines.join(' '), /burned/);
+});
+
+test('readLaunchToken: wallets and other contracts are "not a launch token", typos fail before any request', async () => {
+  assert.equal((await readLaunchToken('http://node', A, { fetchFn: fakeNode({ exists: false }) })).isLaunchToken, false);
+  assert.equal((await readLaunchToken('http://node', A, { fetchFn: fakeNode({ notToken: true }) })).isLaunchToken, false);
+  assert.equal((await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ template: 'other/1' }) }) })).isLaunchToken, false);
+  await assert.rejects(readLaunchToken('http://node', `${A.slice(0, -1)}x`, { fetchFn: () => assert.fail('no request') }), /not a Koinos address/);
+});
+
+test('rpc sends read calls only', async () => {
+  await assert.rejects(rpc('http://node', 'chain.submit_transaction', {}, { fetchFn: () => assert.fail() }), /not a read call/);
+});
+
+test('estimateLaunchMana = measured usage x current prices, plus 20%', async () => {
+  const e = await estimateLaunchMana('http://node', { fetchFn: fakeNode() });
+  assert.equal(e.mana, ((66_779n * 10n + 75_820n * 5n + 1_195_744n) * 12n) / 10n);
+  assert.match(e.koin, /^0\.0\d+$/);
+});

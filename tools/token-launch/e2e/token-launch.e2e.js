@@ -1,0 +1,383 @@
+// The launch token on a real local chain in Docker: launched through the same code the web page uses,
+// then real buys and sells on a real A Few Pools pool, every owner action, the code lock, and the page
+// in a real browser. Never touches mainnet. Not part of "npm test". Run it with:
+//   npm run test:token-launch   (needs Docker)
+//
+// Keys: every account (token address, owner, buyers) is made at random when the test runs, memory only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Contract, Signer, Transaction, utils } from 'koilib';
+import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { LAUNCH_TOKEN_ABI } from '../src/abi.js';
+import { buildOwnerAction, launchToken, sendOwnerAction } from '../src/launch.js';
+import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf } from '../src/settings.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+
+const PROJECT = 'koinos-tools-token-launch-test';
+const RPC_PORT = 8460;
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const WASM = new URL('../contract/build/launch-token.wasm', import.meta.url);
+const E8 = 10n ** 8n;
+
+// A Few Pools' pool contract, used with its owner's permission (2026-12-05) as a test fixture only, the same way
+// tools/twap-price/e2e does: DOWNLOADED while the test runs, at a pinned commit, checked against a SHA-256
+// fingerprint, kept in a git-ignored cache, never copied into this repo (it stays all rights reserved).
+const AFP_COMMIT = '2b9d1c6e88803aaf8133d4fa6c0a4e91c883412e';
+const AFP_FILES = {
+  wasm: { path: 'contracts/pool/build/release/pool.wasm', sha256: '5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460' },
+  abi: { path: 'contracts/pool/build/pool-abi.json', sha256: '2c0a24c1ad6c26ba278900611ede842c675e614c38c4952e04cebbd113e726f7' },
+};
+const CACHE = fileURLToPath(new URL('../e2e-cache/', import.meta.url));
+async function pinnedDownload({ path, sha256 }) {
+  mkdirSync(CACHE, { recursive: true });
+  const file = join(CACHE, `${sha256}-${path.split('/').pop()}`);
+  if (!existsSync(file)) {
+    const res = await fetch(`https://raw.githubusercontent.com/bawcejawn/A-Few-Pools/${AFP_COMMIT}/${path}`);
+    if (!res.ok) throw new Error(`could not download ${path}: HTTP ${res.status}`);
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  }
+  const bytes = readFileSync(file);
+  const got = createHash('sha256').update(bytes).digest('hex');
+  if (got !== sha256) {
+    rmSync(file, { force: true });
+    throw new Error(`${path} does not match its pinned fingerprint (got ${got})`);
+  }
+  return bytes;
+}
+
+test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
+  assert.ok(existsSync(WASM), 'build the contract first: npm run build:token-contract');
+  const bytecode = readFileSync(WASM);
+
+  await t.test('the contract build is reproducible and is the template the page offers', () => {
+    const want = readFileSync(new URL('../contract/wasm.sha256', import.meta.url), 'utf8').trim();
+    const got = createHash('sha256').update(bytecode).digest('hex');
+    assert.equal(got, want);
+    assert.equal(got, TEMPLATE_SHA256);
+  });
+
+  const runDir = mkdtempSync(join(tmpdir(), 'token-launch-test-'));
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  t.after(async () => {
+    await chain.stop().catch(() => {});
+    rmSync(runDir, { recursive: true, force: true });
+  });
+  const info = await chain.start();
+  assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  const { provider } = chain;
+  const url = chain.rpcUrl;
+  const TKN = info.testToken.address;
+
+  // The token account pays for its own launch, like a fresh Kondor account with some KOIN in it.
+  const tokenKey = await chain.newAccount({ koin: '500', token: '0' });
+  const TOKEN = tokenKey.getAddress();
+  const owner = await chain.newAccount({ koin: '1000', token: '1000' });
+  const OWNER = owner.getAddress();
+  const taxWallet = new Signer({ privateKey: randomBytes(32) }).getAddress();
+  const steps = [];
+
+  const tokenFns = (signer) => new Contract({ id: TOKEN, abi: LAUNCH_TOKEN_ABI, provider, signer }).functions;
+  const balance = async (who, token = TOKEN) => BigInt((await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: who })).result?.value ?? '0');
+  const send = async (who, ops) => {
+    who.provider = provider;
+    const tx = new Transaction({ signer: who, provider, options: { rcLimit: '200000000' } });
+    for (const [fn, args] of ops) await tx.pushOperation(fn, args);
+    const receipt = await tx.send();
+    if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+    await tx.wait('byBlock', 60_000);
+    return receipt;
+  };
+
+  const form = {
+    name: 'Launch Test', symbol: 'LTEST', decimals: '8', supply: '1000000', owner: OWNER,
+    buyTax: '3', sellTax: '5', taxTo: taxWallet, burnTax: false, lockCode: true,
+  };
+
+  await t.test('the page\'s launch code refuses bad input before the wallet opens', async () => {
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form: { ...form, sellTax: '11' }, network: 'test' }), /at most 10%/);
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form: { ...form, owner: TOKEN }, network: 'test' }), /another wallet/);
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form, network: 'mainnet' }), /not Koinos mainnet/);
+    const changed = Buffer.from(bytecode);
+    changed[changed.length - 1] ^= 1;
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode: changed, form, network: 'test' }), /not a build published/);
+  });
+
+  let launched;
+  await t.test('launch: one transaction uploads and sets up the token', async () => {
+    launched = await launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form, network: 'test', onStep: (s) => steps.push(s) });
+    assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
+    assert.equal(launched.token, TOKEN);
+    const s = launched.info.settings;
+    assert.equal(s.name, 'Launch Test');
+    assert.equal(s.symbol, 'LTEST');
+    assert.equal(s.decimals, 8);
+    assert.equal(s.owner, OWNER);
+    assert.equal(s.buy_tax_bps, 300);
+    assert.equal(s.sell_tax_bps, 500);
+    assert.equal(s.tax_to, taxWallet);
+    assert.equal(s.code_locked, true);
+    assert.equal(s.initial_supply, 1_000_000n * E8);
+    assert.equal(s.max_tax_bps, 1000);
+    assert.equal(launched.info.codeSha256, TEMPLATE_SHA256);
+    assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/1');
+    assert.equal(launched.info.uploadNeedsContract, true);
+    assert.deepEqual(launched.info.exempt, [OWNER]);
+    assert.deepEqual(launched.info.pools, []);
+    assert.equal(await balance(OWNER), 1_000_000n * E8);
+    t.diagnostic(`launch used ${launched.rcUsed} rc (${Number(launched.rcUsed) / 1e8} Mana), code ${bytecode.length} bytes, usage ${JSON.stringify(launched.usage, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
+    // The page's Mana estimate uses LAUNCH_USAGE: it must stay within 10% of a real launch.
+    for (const k of ['disk', 'network', 'compute']) {
+      const want = Number(LAUNCH_USAGE[k]);
+      const got = Number(launched.usage[k]);
+      assert.ok(got > 0 && Math.abs(got - want) <= want * 0.1, `${k}: LAUNCH_USAGE says ${want}, a real launch used ${got}`);
+    }
+    const est = await estimateLaunchMana(url);
+    assert.ok(est.mana >= launched.rcUsed, `estimate ${est.mana} covers the real ${launched.rcUsed}`);
+    const d = describeLaunchToken(launched.info);
+    assert.equal(d.level, 'info');
+    assert.match(d.lines.join(' '), /Buy tax 3%.*Sell tax 5%/);
+    assert.match(d.lines.join(' '), /locked forever/);
+  });
+
+  await t.test('KCS-4 reads work like any token', async () => {
+    const fns = tokenFns();
+    assert.equal((await fns.name()).result.value, 'Launch Test');
+    assert.equal((await fns.symbol()).result.value, 'LTEST');
+    assert.equal((await fns.decimals()).result.value, 8);
+    assert.equal((await fns.total_supply()).result.value, (1_000_000n * E8).toString());
+    const generic = new Contract({ id: TOKEN, abi: utils.tokenAbi, provider }).functions;
+    assert.equal((await generic.balanceOf({ owner: OWNER })).result.value, (1_000_000n * E8).toString());
+  });
+
+  await t.test('launching again on the same address is refused', async () => {
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form, network: 'test' }), /already has a contract/);
+    const again = { name: 'Again', symbol: 'AGAIN', decimals: 8, supply: '1', owner: OWNER, buy_tax_bps: 0, sell_tax_bps: 0, tax_to: '', lock_code: true };
+    await assert.rejects(send(tokenKey, [[tokenFns(tokenKey).initialize, again]]), /already set up/);
+  });
+
+  await t.test('nobody can mint, and the locked code can\'t be replaced, even by the token key', async () => {
+    await assert.rejects(send(owner, [[tokenFns(owner).mint, { to: OWNER, value: '1' }]]), /fixed supply/);
+    await assert.rejects(send(tokenKey, [[tokenFns(tokenKey).mint, { to: TOKEN, value: '1' }]]), /fixed supply/);
+    const again = new Contract({ id: TOKEN, abi: LAUNCH_TOKEN_ABI, provider, signer: tokenKey, bytecode });
+    const { operation } = await again.deploy({ onlyOperation: true, authorizesUploadContract: true });
+    await assert.rejects(chain.send([operation], [tokenKey, chain.genesis]), /authoriz/i);
+  });
+
+  await t.test('only the owner can change settings, and taxes only go down', async () => {
+    const stranger = await chain.newAccount({ koin: '100', token: '0' });
+    await assert.rejects(send(stranger, [[tokenFns(stranger).set_pool, { address: TKN, enabled: true }]]), /authoriz/i);
+    await assert.rejects(send(tokenKey, [[tokenFns(tokenKey).set_taxes, { buy_tax_bps: 0, sell_tax_bps: 0 }]]), /authoriz/i);
+    await assert.rejects(send(owner, [[tokenFns(owner).set_taxes, { buy_tax_bps: 301, sell_tax_bps: 500 }]]), /only go down/);
+    await assert.rejects(buildOwnerAction(TOKEN, 'set_taxes', { buyTax: '4', sellTax: '5' }, launched.info.settings), /only go down/);
+    await assert.rejects(sendOwnerAction({ provider, nodeUrl: url, signer: stranger, token: TOKEN, action: 'set_pool', params: { address: TKN }, network: 'test' }), /Only the owner/);
+  });
+
+  // A real A Few Pools pool contract: the launch token against TKN.
+  const afpWasm = await pinnedDownload(AFP_FILES.wasm);
+  const afpAbi = JSON.parse((await pinnedDownload(AFP_FILES.abi)).toString('utf8'));
+  const poolKey = new Signer({ privateKey: randomBytes(32), provider });
+  const POOL = poolKey.getAddress();
+  const afp = new Contract({ id: POOL, abi: afpAbi, provider, signer: poolKey, bytecode: afpWasm });
+  const { operation: upload } = await afp.deploy({ abi: JSON.stringify(afpAbi), onlyOperation: true });
+  await chain.send([upload], [poolKey, chain.genesis]);
+  const { operation: init } = await afp.functions.initialize({ owner: OWNER }, { onlyOperation: true });
+  await chain.send([init], [poolKey, chain.genesis]);
+  const poolFns = (signer) => new Contract({ id: POOL, abi: afpAbi, provider, signer }).functions;
+  const tknFns = (signer) => new Contract({ id: TKN, abi: utils.tokenAbi, provider, signer }).functions;
+  const poolState = async () => (await poolFns().get_pool({ token_a: TOKEN, token_b: TKN })).result;
+  const reserveOfToken = (p) => BigInt(p.token_a === TOKEN ? p.reserve_a : p.reserve_b) + BigInt((p.token_a === TOKEN ? p.owner_fees_a : p.owner_fees_b) ?? '0');
+
+  await t.test('the owner adds the first liquidity tax-free, then marks the pool', async () => {
+    await send(owner, [[poolFns(owner).create_pool, { token_a: TOKEN, token_b: TKN, fee_bps: 30 }]]);
+    await send(owner, [
+      [tokenFns(owner).approve, { owner: OWNER, spender: POOL, value: (100_000n * E8).toString() }],
+      [tknFns(owner).approve, { owner: OWNER, spender: POOL, value: (100n * E8).toString() }],
+      [poolFns(owner).add_liquidity, { from: OWNER, token_a: TOKEN, token_b: TKN, amount_a: (100_000n * E8).toString(), amount_b: (100n * E8).toString(), min_shares: '1' }],
+    ]);
+    assert.equal(await balance(POOL), 100_000n * E8);
+    const r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'set_pool', params: { address: POOL, enabled: true }, network: 'test' });
+    assert.deepEqual(r.info.pools, [POOL]);
+    assert.equal(r.info.settings.pool_count, 1);
+  });
+
+  const buyer = await chain.newAccount({ koin: '100', token: '100' });
+  const BUYER = buyer.getAddress();
+
+  await t.test('a buy: the pool sends what it priced, the buyer gets 3% less, the tax wallet gets 3%', async () => {
+    const poolBefore = await balance(POOL);
+    await send(buyer, [
+      [tknFns(buyer).approve, { owner: BUYER, spender: POOL, value: (10n * E8).toString() }],
+      [poolFns(buyer).swap, { from: BUYER, token_in: TKN, token_out: TOKEN, amount_in: (10n * E8).toString(), min_out: '1', receiver: BUYER }],
+    ]);
+    const out = poolBefore - await balance(POOL);
+    assert.ok(out > 0n);
+    const tax = taxOf(out, 300);
+    assert.equal(await balance(BUYER), out - tax);
+    assert.equal(await balance(taxWallet), tax);
+    assert.equal(reserveOfToken(await poolState()), await balance(POOL), 'the pool\'s books match its balance');
+  });
+
+  await t.test('a sell: the pool gets exactly the amount sold, the seller pays 5% on top', async () => {
+    const had = await balance(BUYER);
+    const taxBefore = await balance(taxWallet);
+    const poolBefore = await balance(POOL);
+    const amount = had / 2n;
+    await send(buyer, [
+      [tokenFns(buyer).approve, { owner: BUYER, spender: POOL, value: amount.toString() }],
+      [poolFns(buyer).swap, { from: BUYER, token_in: TOKEN, token_out: TKN, amount_in: amount.toString(), min_out: '1', receiver: BUYER }],
+    ]);
+    const tax = taxOf(amount, 500);
+    assert.equal(await balance(POOL) - poolBefore, amount);
+    assert.equal(await balance(BUYER), had - amount - tax);
+    assert.equal(await balance(taxWallet) - taxBefore, tax);
+    assert.equal(reserveOfToken(await poolState()), await balance(POOL), 'the pool\'s books match its balance');
+  });
+
+  await t.test('selling everything fails in plain words: the tax must be kept', async () => {
+    const all = await balance(BUYER);
+    await assert.rejects(send(buyer, [
+      [tokenFns(buyer).approve, { owner: BUYER, spender: POOL, value: all.toString() }],
+      [poolFns(buyer).swap, { from: BUYER, token_in: TOKEN, token_out: TKN, amount_in: all.toString(), min_out: '1', receiver: BUYER }],
+    ]), /keep \d+ more/);
+  });
+
+  await t.test('sending between wallets is never taxed', async () => {
+    const friend = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    const had = await balance(BUYER);
+    await send(buyer, [[tokenFns(buyer).transfer, { from: BUYER, to: friend, value: '1000' }]]);
+    assert.equal(await balance(friend), 1000n);
+    assert.equal(await balance(BUYER), had - 1000n);
+  });
+
+  await t.test('owner actions: lower taxes, tax-free list, burn the tax', async () => {
+    let r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'set_taxes', params: { buyTax: '1', sellTax: '2' }, network: 'test' });
+    assert.equal(r.info.settings.buy_tax_bps, 100);
+    assert.equal(r.info.settings.sell_tax_bps, 200);
+    r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'set_tax_exempt', params: { address: BUYER, enabled: true }, network: 'test' });
+    assert.deepEqual([...r.info.exempt].sort(), [OWNER, BUYER].sort());
+    r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'set_tax_exempt', params: { address: BUYER, enabled: false }, network: 'test' });
+    assert.deepEqual(r.info.exempt, [OWNER]);
+    r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'set_tax_to', params: { address: '' }, network: 'test' });
+    assert.equal(r.info.settings.tax_to, '');
+
+    const supplyBefore = BigInt((await tokenFns().total_supply()).result.value);
+    const had = await balance(BUYER);
+    const amount = had / 2n;
+    await send(buyer, [
+      [tokenFns(buyer).approve, { owner: BUYER, spender: POOL, value: amount.toString() }],
+      [poolFns(buyer).swap, { from: BUYER, token_in: TOKEN, token_out: TKN, amount_in: amount.toString(), min_out: '1', receiver: BUYER }],
+    ]);
+    const burned = taxOf(amount, 200);
+    assert.ok(burned > 0n);
+    assert.equal(BigInt((await tokenFns().total_supply()).result.value), supplyBefore - burned);
+    assert.equal(await balance(BUYER), had - amount - burned);
+  });
+
+  await t.test('an unlocked token: the token key can upload new code until the owner locks it', async () => {
+    const key2 = await chain.newAccount({ koin: '500', token: '0' });
+    const T2 = key2.getAddress();
+    await launchToken({ provider, nodeUrl: url, signer: key2, bytecode, form: { ...form, buyTax: '0', sellTax: '0', lockCode: false }, network: 'test' });
+    const info2 = await readLaunchToken(url, T2);
+    assert.equal(info2.settings.code_locked, false);
+    assert.equal(describeLaunchToken(info2).level, 'warning');
+    const again = new Contract({ id: T2, abi: LAUNCH_TOKEN_ABI, provider, signer: key2, bytecode });
+    const { operation } = await again.deploy({ onlyOperation: true, authorizesUploadContract: true });
+    await chain.send([operation], [key2, chain.genesis]); // allowed: signed by the token key, code not locked
+    await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: T2, action: 'lock_code', params: {}, network: 'test' });
+    await assert.rejects(chain.send([operation], [key2, chain.genesis]), /authoriz/i);
+    assert.equal(describeLaunchToken(await readLaunchToken(url, T2)).level, 'ok');
+  });
+
+  await t.test('giving up ownership freezes the settings forever', async () => {
+    const r = await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: TOKEN, action: 'transfer_ownership', params: { address: '' }, network: 'test' });
+    assert.equal(r.info.settings.owner, '');
+    await assert.rejects(send(owner, [[tokenFns(owner).set_taxes, { buy_tax_bps: 0, sell_tax_bps: 0 }]]), /no owner any more/);
+    assert.match(describeLaunchToken(r.info).lines.join(' '), /Nobody owns it/);
+  });
+
+  await t.test('the web page: launch with a wallet, read the token, owner actions', async (tt) => {
+    let chromium;
+    try {
+      ({ chromium } = await import('playwright'));
+    } catch {
+      tt.skip('playwright is not installed');
+      return;
+    }
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const browser = await chromium.launch();
+    tt.after(async () => {
+      await browser.close();
+      server.close();
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const pageKey = await chain.newAccount({ koin: '500', token: '0' });
+    const PAGE_TOKEN = pageKey.getAddress();
+    const keys = { [PAGE_TOKEN]: pageKey, [OWNER]: owner };
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // A stand-in for the Kondor extension: the page talks to window.kondor; this one signs in Node.js
+    // with the test keys (memory only) and hands back plain JSON, like the real extension.
+    await page.exposeFunction('__testSign', async (address, txJson) => {
+      const signer = keys[address];
+      if (!signer) throw new Error(`no test key for ${address}`);
+      signer.provider = provider;
+      return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+    });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => [{ name: 'Token account', address: '${PAGE_TOKEN}' }, { name: 'Main', address: '${OWNER}' }],
+        getSigner: (address) => ({
+          getAddress: () => address,
+          signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)),
+        }),
+      };`,
+    }));
+    await page.goto(`${base}/token-launch/?network=local&rpc=${encodeURIComponent(url)}`);
+    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    await page.fill('#name', 'Page Token');
+    await page.fill('#symbol', 'PAGE');
+    await page.fill('#supply', '5000');
+    await page.fill('#buy-tax', '2');
+    await page.fill('#sell-tax', '4');
+    await page.click('#burn-tax');
+    await page.click('#connect');
+    await page.waitForFunction(() => document.querySelectorAll('#token-account option').length >= 2);
+    await page.selectOption('#token-account', PAGE_TOKEN);
+    await page.selectOption('#owner', OWNER);
+    await page.click('#review');
+    assert.match(await page.textContent('#summary'), /Buy tax 2%, sell tax 4%.*burned/);
+    await page.click('#launch');
+    await page.waitForFunction(() => /is live/.test(document.querySelector('#launch-status')?.textContent ?? ''), null, { timeout: 120_000 });
+    const info3 = await readLaunchToken(url, PAGE_TOKEN);
+    assert.equal(info3.settings.symbol, 'PAGE');
+    assert.equal(info3.settings.tax_to, '');
+    assert.equal(info3.settings.code_locked, true);
+
+    // Read it back on the page, then an owner action.
+    assert.equal(await page.inputValue('#manage-token'), PAGE_TOKEN);
+    await page.click('#read-token');
+    await page.waitForFunction(() => /Buy tax 2%/.test(document.querySelector('#token-report')?.textContent ?? ''));
+    await page.selectOption('#action', 'set_taxes');
+    await page.fill('#action-buy', '1');
+    await page.fill('#action-sell', '1');
+    await page.click('#do-action');
+    await page.waitForFunction(() => /Done/.test(document.querySelector('#action-status')?.textContent ?? ''), null, { timeout: 120_000 });
+    assert.equal((await readLaunchToken(url, PAGE_TOKEN)).settings.sell_tax_bps, 100);
+    // A raise is refused before Kondor opens.
+    await page.fill('#action-buy', '5');
+    await page.click('#do-action');
+    await page.waitForFunction(() => /only go down/.test(document.querySelector('#action-status')?.textContent ?? ''));
+    assert.deepEqual(errors, []);
+  });
+});
