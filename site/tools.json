@@ -287,9 +287,9 @@
       "name": "2-of-3 multisig wallet",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A shared wallet where any 2 of 3 keys must agree before tokens move, so one lost or stolen key cannot empty it. A checked template, tried on the local test chain first.",
-      "page": null
+      "page": "multisig"
     },
     {
       "id": "escrow",

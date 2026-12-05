@@ -29,3 +29,4 @@ tools/airdrop-claims/contract/build-test/
 tools/dao-voting/contract/build/
 tools/fair-sale/contract/build/
 tools/token-lock/contract/build/
+tools/multisig/contract/build/

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>2-of-3 multisig wallet · Koinos Tools</title>
+  <meta name="description" content="A shared Koinos wallet with 3 owners: any 2 must agree before it sends tokens, so one lost or stolen key can not empty it. Open, checked code.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <h1>2-of-3 multisig wallet</h1>
+    <p>A shared wallet with 3 owners. Nothing leaves it unless 2 of them agree.</p>
+  </header>
+  <main class="guide">
+    <h2>What it is</h2>
+    <p>A wallet that belongs to 3 people (or 3 of your own wallets). To send anything from it, one owner proposes it
+      and a second owner approves it. The moment the second owner approves, it is sent. It holds KOIN and any token,
+      like a normal wallet, and anyone can send to its address.</p>
+
+    <h2>Why it matters</h2>
+    <p>A project's treasury in one wallet is one lost or stolen key away from being gone. With this wallet, one key
+      alone can move nothing: a thief needs 2 of the 3 keys. If one owner loses their key, the other two can swap
+      them for a new wallet. The code is open, checked, and locked forever, so nobody can change the rules later.</p>
+
+    <h2>How to use it</h2>
+    <ol>
+      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
+        wallet. Pick the network below and press <strong>Connect Kondor</strong>.</li>
+      <li>Open your multisig: paste its address and press <strong>Open</strong> (or set one up at the bottom of the page).</li>
+      <li>To send from it: fill in <strong>Propose a send</strong>, press <strong>Review</strong>, read it, then
+        <strong>Send</strong>. Kondor opens twice: a free test run, then the real one.</li>
+      <li>Tell another owner. They open this page, pick their own wallet, and press <strong>Approve</strong> next to
+        the proposal. That sends it.</li>
+      <li>To add money: send KOIN or tokens to the multisig's address from any wallet, as usual.</li>
+    </ol>
+    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
+      wallet. Read every proposal before you approve it: the second approval sends at once and can not be undone.
+      Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+
+    <h3>1. Network, your wallet and the multisig</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="me">Your wallet (one of the 3 owners)</label>
+      <select id="me"><option value="">Connect Kondor first</option></select>
+      <label for="ms-address">Multisig wallet address</label>
+      <div class="row">
+        <input id="ms-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="open" class="secondary">Open</button>
+      </div>
+    </div>
+    <p id="ms-status" class="result" role="status" aria-live="polite"></p>
+    <ul id="ms-owners" class="findings"></ul>
+
+    <h3>2. Proposals</h3>
+    <p class="hint">Newest first. Approve only what you have read and agree with.</p>
+    <ul id="proposals-list" class="findings"></ul>
+
+    <h3>3. Propose a send</h3>
+    <div class="form">
+      <label for="send-token">Token</label>
+      <div class="row">
+        <input id="send-token" type="text" placeholder="1... token address" autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="send-koin" class="secondary">KOIN</button>
+      </div>
+      <label for="send-to">Send to</label>
+      <input id="send-to" type="text" placeholder="1... wallet address" autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="send-amount">Amount</label>
+      <input id="send-amount" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
+      <label for="send-title">Note for the other owners (optional)</label>
+      <input id="send-title" type="text" placeholder="Pay the designer" autocomplete="off" maxlength="80">
+      <label for="send-days">Days the other owners have to approve</label>
+      <input id="send-days" type="text" inputmode="decimal" value="7" autocomplete="off" maxlength="10">
+      <div class="row">
+        <button type="button" id="send-review" class="secondary">Review</button>
+      </div>
+    </div>
+
+    <details>
+      <summary>Swap an owner (lost or stolen key)</summary>
+      <div class="form">
+        <label for="sw-old">Owner to remove</label>
+        <select id="sw-old"><option value="">Open the multisig first</option></select>
+        <label for="sw-new">New owner's wallet</label>
+        <input id="sw-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="sw-days">Days the other owners have to approve</label>
+        <input id="sw-days" type="text" inputmode="decimal" value="7" autocomplete="off" maxlength="10">
+        <p class="hint">Like a send, this needs 2 of the 3 owners. Approvals the removed owner gave to waiting proposals
+          stop counting.</p>
+        <div class="row">
+          <button type="button" id="sw-review" class="secondary">Review</button>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Advanced: propose any contract call</summary>
+      <div class="form">
+        <p class="hint">For a call an app or developer gave you (for example a swap or a vote). The other owners will see
+          it as an unknown call. Only use this when you know exactly what it does.</p>
+        <label for="cu-contract">Contract</label>
+        <input id="cu-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="cu-entry">Entry point</label>
+        <input id="cu-entry" type="text" placeholder="0x27f576ca" autocomplete="off" spellcheck="false" maxlength="10">
+        <label for="cu-args">Arguments (base64)</label>
+        <input id="cu-args" type="text" autocomplete="off" spellcheck="false" maxlength="12000">
+        <label for="cu-title">Note for the other owners</label>
+        <input id="cu-title" type="text" autocomplete="off" maxlength="80">
+        <label for="cu-days">Days the other owners have to approve</label>
+        <input id="cu-days" type="text" inputmode="decimal" value="7" autocomplete="off" maxlength="10">
+        <div class="row">
+          <button type="button" id="cu-review" class="secondary">Review</button>
+        </div>
+      </div>
+    </details>
+
+    <h3>4. Review and send</h3>
+    <div id="review"></div>
+    <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
+    <div class="row">
+      <button type="button" id="confirm-send" disabled>Send</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <details>
+      <summary>Set up a new multisig wallet</summary>
+      <p>Set up once, with the 3 owners' wallet addresses:</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>. Its address becomes the multisig's address.</li>
+        <li>Send it some KOIN for Mana. Setting up uses about as much Mana as launching a token; the free test run in
+          Kondor shows the exact amount. After the set up this account's key can do nothing, and KOIN left in it
+          belongs to the multisig (2 owners can send it).</li>
+        <li>Press Connect Kondor above and share the new account. Pick it below, type a name and the 3 owners'
+          addresses (for example your main wallet, a second wallet of yours kept safe, and a partner's), then Set up.</li>
+      </ol>
+      <div class="form">
+        <label for="setup-account">New account</label>
+        <select id="setup-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-name">Name</label>
+        <input id="setup-name" type="text" placeholder="My project treasury" autocomplete="off" maxlength="32">
+        <label for="setup-owner1">Owner 1</label>
+        <input id="setup-owner1" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="setup-owner2">Owner 2</label>
+        <input id="setup-owner2" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="setup-owner3">Owner 3</label>
+        <input id="setup-owner3" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <p class="hint">Use 3 different wallets that are kept apart. Never put all 3 keys in one place.</p>
+        <div class="row">
+          <button type="button" id="setup" disabled>Set up</button>
+        </div>
+      </div>
+      <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The template is AssemblyScript (<code>koinos-tools-multisig/1</code>), MIT licensed. Code fingerprint (SHA-256)
+        of the build this page uploads: <code id="fingerprint" class="addr"></code>. CI rebuilds it and checks the
+        fingerprint on every change.</p>
+      <p>Owners act with normal one-signature transactions (<code>propose</code>, <code>approve</code>,
+        <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. The approval that reaches 2 runs the
+        proposal's calls (up to 5 <code>call_contract</code>s) in the same transaction, paid with that owner's Mana. If a
+        call fails the whole transaction reverts and the proposal keeps waiting. Proposals can be approved for 1 minute
+        to 30 days.</p>
+      <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and
+        <code>authorizes_upload_contract</code> on. After <code>initialize</code>, <code>authorize</code> allows only
+        the contract's own calls, so the address's key can never upload code or move funds, and the code can never
+        change. The wallet may call itself only for <code>replace_owner</code>. While a proposal runs, every other
+        method refuses to run, so a called contract can not call back in.</p>
+      <p>Checking a copy (and setting one up) needs a node with <code>block_store</code> (public Koinos nodes have it):
+        the page checks its set-up transaction, so a copy whose address held fake records is not trusted.</p>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:multisig-contract</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/multisig">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

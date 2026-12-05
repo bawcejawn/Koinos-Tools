@@ -1,0 +1,346 @@
+// Koinos Tools 2-of-3 multisig wallet (template "koinos-tools-multisig/1"). MIT licensed.
+//
+// A wallet with 3 owners (wallet addresses). Nothing leaves it unless 2 of the 3 owners agree:
+//  - An owner proposes what the wallet should do: up to 5 contract calls (for example "send 100 KOIN to
+//    this address"). Proposing counts as that owner's approval.
+//  - A second owner approves it, and the calls run at once, in that same transaction (paid for with the
+//    approving owner's Mana). If one call fails, nothing happens and the proposal stays open.
+//  - An owner can take back their approval while a proposal waits; the owner who proposed it can cancel it;
+//    a proposal that is not approved in time (1 minute to 30 days, chosen when proposing) can not run.
+//  - Owners are swapped only by the wallet itself, through an approved proposal (replace_owner).
+//  - The code is locked when it is set up: after initialize, authorize() refuses everything except the
+//    wallet's own calls, so the key of the wallet's address can never upload new code or move what it holds.
+//
+// Proof of a clean start: initialize refuses unless every storage space is empty (code uploaded to this
+// address earlier could have written fake proposals), and saves its own transaction id and block height.
+// Pages check that transaction on the chain: exactly this code uploaded with all switches on, then
+// initialize, not reverted. A copy without such a transaction is not trusted.
+// While the calls of a proposal run, every method that changes anything refuses to run (a called contract
+// can not call back in), except replace_owner, which only the wallet itself may call.
+
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { multisig } from "./proto";
+
+export const TEMPLATE = "koinos-tools-multisig/1";
+export const OWNERS: i32 = 3;
+export const THRESHOLD: u32 = 2;
+export const MIN_LIFE_MS: u64 = 60 * 1000; // a proposal can be approved for at least 1 minute ...
+export const MAX_LIFE_MS: u64 = 30 * 24 * 3600 * 1000; // ... and at most 30 days
+export const MAX_CALLS: u32 = 5;
+const MAX_ARGS_BYTES: i32 = 8192;
+const MAX_LIST: u32 = 20;
+const REPLACE_OWNER_ENTRY: u32 = 0xe67d169a; // first 4 bytes of sha256("replace_owner"); a test checks it
+
+const INFO_SPACE_ID = 0;
+const PROPOSALS_SPACE_ID = 1;
+const GUARD_SPACE_ID = 2;
+
+const WAITING: u32 = 0;
+const DONE: u32 = 1;
+const CANCELLED: u32 = 2;
+
+function isAddress(a: Uint8Array): bool {
+  return a.length == 25 && a[0] == 0;
+}
+
+function validText(t: string, min: i32, max: i32): bool {
+  if (t.length < min || t.length > max) return false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
+  }
+  return true;
+}
+
+function idKey(id: u64): Uint8Array {
+  const k = new Uint8Array(8);
+  for (let i = 0; i < 8; i++) k[i] = <u8>((id >> (<u64>(56 - 8 * i))) & 0xff);
+  return k;
+}
+
+function u64v(v: u64): multisig.uint64 {
+  const o = new multisig.uint64();
+  o.value = v;
+  return o;
+}
+
+function indexOf(list: Uint8Array[], a: Uint8Array): i32 {
+  for (let i = 0; i < list.length; i++) if (Arrays.equal(list[i], a)) return i;
+  return -1;
+}
+
+// True if the transaction carries a signature by `address` (Koinos Box System2.isSignedBy, MIT).
+function isSignedBy(address: Uint8Array): bool {
+  const field = System.getTransactionField("signatures");
+  if (!field || !field.message_value) return false;
+  const signatures = Protobuf.decode<value.list_type>(field.message_value!.value!, value.list_type.decode);
+  const txId = System.getTransactionField("id")!.bytes_value;
+  for (let i = 0; i < signatures.values.length; i++) {
+    if (signatures.values[i].bytes_value.length != 65) continue;
+    const publicKey = System.recoverPublicKey(signatures.values[i].bytes_value, txId);
+    if (!publicKey) continue;
+    if (Arrays.equal(Crypto.addressFromPublicKey(publicKey!), address)) return true;
+  }
+  return false;
+}
+
+export class Multisig {
+  contractId: Uint8Array = System.getContractId();
+
+  info: Storage.Obj<multisig.wallet_info> = new Storage.Obj(
+    this.contractId, INFO_SPACE_ID, multisig.wallet_info.decode, multisig.wallet_info.encode, () => new multisig.wallet_info()
+  );
+  proposals: Storage.Map<Uint8Array, multisig.proposal> = new Storage.Map(
+    this.contractId, PROPOSALS_SPACE_ID, multisig.proposal.decode, multisig.proposal.encode, () => new multisig.proposal()
+  );
+  guard: Storage.Obj<multisig.uint64> = new Storage.Obj(
+    this.contractId, GUARD_SPACE_ID, multisig.uint64.decode, multisig.uint64.encode, () => new multisig.uint64()
+  );
+
+  // No re-entry: a contract called by a proposal can not call back into a method that changes anything.
+  // A failed call rolls the flag back with everything else.
+  enter(): void {
+    System.require(this.guard.get()!.value == 0, "the wallet is busy: a called contract tried to call back in");
+    this.guard.put(u64v(1));
+  }
+
+  leave(): void {
+    this.guard.remove();
+  }
+
+  ready(): multisig.wallet_info {
+    const i = this.info.get()!;
+    System.require(i.template.length > 0, "the wallet is not set up yet");
+    return i;
+  }
+
+  now(): u64 {
+    return System.getHeadInfo().head_block_time;
+  }
+
+  // The owner must be one of the 3 owners and must have signed (or authorized) this transaction.
+  requireOwner(i: multisig.wallet_info, owner: Uint8Array): void {
+    System.require(isAddress(owner) && indexOf(i.owners, owner) >= 0, "only one of the wallet's 3 owners can do this");
+    System.requireAuthority(authority.authorization_type.contract_call, owner);
+  }
+
+  load(id: u64): multisig.proposal {
+    const p = this.proposals.get(idKey(id));
+    System.require(p != null && p!.id == id && id > 0, "no proposal with that number");
+    return p!;
+  }
+
+  requireOpen(p: multisig.proposal): void {
+    System.require(p.status == WAITING, "this proposal is no longer waiting (it ran or was cancelled)");
+    System.require(this.now() <= p.expires_ms, "this proposal ran out of time: propose it again");
+  }
+
+  // Approvals that still count: only from wallets that are owners now.
+  countApprovals(i: multisig.wallet_info, p: multisig.proposal): u32 {
+    let n: u32 = 0;
+    for (let k = 0; k < p.approvals.length; k++) if (indexOf(i.owners, p.approvals[k]) >= 0) n++;
+    return n;
+  }
+
+  emit(kind: string, id: u64, owner: Uint8Array): void {
+    const e = new multisig.proposal_event();
+    e.kind = kind;
+    e.id = id;
+    e.owner = owner;
+    System.event("multisig.proposal_event", Protobuf.encode(e, multisig.proposal_event.encode), [owner]);
+  }
+
+  // ---------- reading ----------
+
+  get_info(): multisig.wallet_info {
+    return this.info.get()!;
+  }
+
+  get_proposal(args: multisig.id_args): multisig.proposal {
+    return this.load(args.id);
+  }
+
+  get_proposals(args: multisig.list_args): multisig.proposal_list {
+    const out = new multisig.proposal_list();
+    const count = this.info.get()!.proposal_count;
+    let id = args.start == 0 || args.start > count ? count : args.start;
+    const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    while (id > 0 && <u32>out.proposals.length < limit) {
+      const p = this.proposals.get(idKey(id));
+      if (p != null) out.proposals.push(p!);
+      id--;
+    }
+    return out;
+  }
+
+  // ---------- proposals ----------
+
+  propose(args: multisig.propose_args): multisig.uint64 {
+    const i = this.ready();
+    this.enter();
+    this.requireOwner(i, args.proposer);
+    System.require(validText(args.title, 1, 80), "title: 1 to 80 plain letters, numbers, spaces or signs");
+    System.require(args.calls.length >= 1 && <u32>args.calls.length <= MAX_CALLS, "a proposal makes 1 to 5 calls");
+    for (let k = 0; k < args.calls.length; k++) {
+      const c = args.calls[k];
+      System.require(isAddress(c.contract_id), "each call needs a contract address");
+      System.require(c.args.length <= MAX_ARGS_BYTES, "a call's arguments are too long");
+      if (Arrays.equal(c.contract_id, this.contractId)) {
+        System.require(c.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner");
+      }
+    }
+    System.require(args.life_ms >= MIN_LIFE_MS && args.life_ms <= MAX_LIFE_MS, "a proposal can wait 1 minute to 30 days");
+
+    const id = i.proposal_count + 1;
+    i.proposal_count = id;
+    this.info.put(i);
+
+    const p = new multisig.proposal();
+    p.id = id;
+    p.proposer = args.proposer;
+    p.title = args.title;
+    p.calls = args.calls;
+    p.approvals = [args.proposer];
+    p.status = WAITING;
+    p.created_ms = this.now();
+    p.expires_ms = p.created_ms + args.life_ms;
+    this.proposals.put(idKey(id), p);
+    this.emit("proposed", id, args.proposer);
+    this.leave();
+    return u64v(id);
+  }
+
+  approve(args: multisig.owner_args): multisig.empty_object {
+    const i = this.ready();
+    this.enter();
+    this.requireOwner(i, args.owner);
+    const p = this.load(args.id);
+    this.requireOpen(p);
+    System.require(indexOf(p.approvals, args.owner) < 0, "you already approved this proposal");
+    p.approvals.push(args.owner);
+    this.emit("approved", p.id, args.owner);
+
+    if (this.countApprovals(i, p) >= THRESHOLD) {
+      // Mark it done BEFORE the calls run, so it can never run twice.
+      p.status = DONE;
+      p.done_ms = this.now();
+      p.done_by = args.owner;
+      this.proposals.put(idKey(p.id), p);
+      for (let k = 0; k < p.calls.length; k++) {
+        const c = p.calls[k];
+        const r = System.call(c.contract_id, c.entry_point, c.args);
+        if (r.code != 0) {
+          const why = r.res.error && r.res.error!.message.length > 0 ? r.res.error!.message : "unknown error";
+          System.fail(`call ${k + 1} of the proposal failed: ${why}`);
+        }
+      }
+      this.emit("done", p.id, args.owner);
+    } else {
+      this.proposals.put(idKey(p.id), p);
+    }
+    this.leave();
+    return new multisig.empty_object();
+  }
+
+  revoke(args: multisig.owner_args): multisig.empty_object {
+    const i = this.ready();
+    this.enter();
+    this.requireOwner(i, args.owner);
+    const p = this.load(args.id);
+    System.require(p.status == WAITING, "this proposal is no longer waiting (it ran or was cancelled)");
+    const at = indexOf(p.approvals, args.owner);
+    System.require(at >= 0, "you have not approved this proposal");
+    const kept: Uint8Array[] = [];
+    for (let k = 0; k < p.approvals.length; k++) if (k != at) kept.push(p.approvals[k]);
+    p.approvals = kept;
+    this.proposals.put(idKey(p.id), p);
+    this.emit("revoked", p.id, args.owner);
+    this.leave();
+    return new multisig.empty_object();
+  }
+
+  cancel(args: multisig.owner_args): multisig.empty_object {
+    const i = this.ready();
+    this.enter();
+    this.requireOwner(i, args.owner);
+    const p = this.load(args.id);
+    System.require(p.status == WAITING, "this proposal is no longer waiting (it ran or was cancelled)");
+    System.require(Arrays.equal(p.proposer, args.owner), "only the owner who proposed it can cancel it");
+    p.status = CANCELLED;
+    p.done_ms = this.now();
+    p.done_by = args.owner;
+    this.proposals.put(idKey(p.id), p);
+    this.emit("cancelled", p.id, args.owner);
+    this.leave();
+    return new multisig.empty_object();
+  }
+
+  // Only the wallet itself, while an approved proposal runs.
+  replace_owner(args: multisig.replace_owner_args): multisig.empty_object {
+    const i = this.ready();
+    const caller = System.getCaller();
+    System.require(Arrays.equal(caller.caller, this.contractId) && this.guard.get()!.value == 1,
+      "owners are swapped only by an approved proposal of this wallet");
+    const at = indexOf(i.owners, args.old_owner);
+    System.require(at >= 0, "the owner to replace is not an owner");
+    System.require(isAddress(args.new_owner), "the new owner is not a valid address");
+    System.require(!Arrays.equal(args.new_owner, this.contractId), "the wallet can not own itself");
+    System.require(indexOf(i.owners, args.new_owner) < 0, "the new owner is already an owner");
+    i.owners[at] = args.new_owner;
+    this.info.put(i);
+    const e = new multisig.owner_event();
+    e.old_owner = args.old_owner;
+    e.new_owner = args.new_owner;
+    System.event("multisig.owner_event", Protobuf.encode(e, multisig.owner_event.encode), [args.old_owner, args.new_owner]);
+    return new multisig.empty_object();
+  }
+
+  // ---------- set up ----------
+
+  initialize(args: multisig.initialize_args): multisig.empty_object {
+    const i = this.info.get()!;
+    System.require(i.template.length == 0, "the wallet is already set up");
+    System.requireAuthority(authority.authorization_type.contract_call, this.contractId);
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the wallet with all three 'authorizes' options on, so its key can never act for it"
+    );
+    System.require(validText(args.name, 1, 32), "name: 1 to 32 plain letters, numbers, spaces or signs");
+    System.require(args.owners.length == OWNERS, "a wallet has exactly 3 owners");
+    for (let k = 0; k < args.owners.length; k++) {
+      const o = args.owners[k];
+      System.require(isAddress(o), "each owner must be a valid address");
+      System.require(!Arrays.equal(o, this.contractId), "the wallet can not own itself");
+      for (let j = 0; j < k; j++) System.require(!Arrays.equal(o, args.owners[j]), "the 3 owners must be 3 different wallets");
+    }
+    System.require(
+      i.name.length == 0 && i.owners.length == 0 && i.proposal_count == 0 && i.setup_transaction.length == 0 &&
+      this.proposals.getNext(new Uint8Array(0)) == null && this.guard.get()!.value == 0,
+      "this address already holds data from other code: set up a wallet on a NEW, empty account"
+    );
+    const n = new multisig.wallet_info();
+    n.template = TEMPLATE;
+    n.name = args.name;
+    n.owners = args.owners;
+    n.threshold = THRESHOLD;
+    n.min_life_ms = MIN_LIFE_MS;
+    n.max_life_ms = MAX_LIFE_MS;
+    n.max_calls = MAX_CALLS;
+    n.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    n.setup_height = System.getHeadInfo().head_topology!.height;
+    this.info.put(n);
+    return new multisig.empty_object();
+  }
+
+  // Before set up: only the new address's own key (to upload and initialize). After: only the wallet's own
+  // calls (made while an approved proposal runs). Never a signature, so the address's key is useless.
+  authorize(args: authority.authorize_arguments): authority.authorize_result {
+    const i = this.info.get()!;
+    if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
+    if (args.type == authority.authorization_type.contract_call && args.call != null) {
+      return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId));
+    }
+    return new authority.authorize_result(false);
+  }
+}

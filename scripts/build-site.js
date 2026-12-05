@@ -59,10 +59,11 @@ export const TOOL_SOURCES = [
   'tools/fair-sale/src',
   'tools/raffle/src',
   'tools/token-lock/src',
+  'tools/multisig/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:fair-sale-contract, build:token-lock-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:fair-sale-contract, build:token-lock-contract, build:multisig-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
@@ -70,6 +71,7 @@ export const BUILT_CODE = [
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
   ['tools/fair-sale/contract/build/fair-sale.wasm', 'fair-sale/fair-sale.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
+  ['tools/multisig/contract/build/multisig.wasm', 'multisig/multisig.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

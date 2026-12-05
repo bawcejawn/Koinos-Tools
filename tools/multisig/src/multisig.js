@@ -1,0 +1,407 @@
+// The Koinos Tools 2-of-3 multisig wallet: set one up, read it and its proposals in plain words, and build
+// every action the page offers. Signed in the person's own wallet (Kondor): this file never sees a private
+// key. Works in the browser and Node.js.
+//
+// Set up = ONE transaction from a NEW, empty wallet account, with two operations:
+//   1. upload_contract: the template code (its SHA-256 must be a build this repo published), with all
+//      three "authorizes" switches on, so the contract decides everything done in that address's name;
+//   2. initialize: a name and the 3 owners. From then on the contract refuses everything in its own name
+//      except the calls of a proposal that 2 owners approved, so that account's key is useless.
+// Every action is one transaction from an owner's wallet, with one call to the multisig: propose,
+// approve (the second approval runs the proposal's calls at once), revoke or cancel.
+// Safety steps, the same as the token lock page: the network is the one picked; a free dry run sizes the
+// Mana; what the wallet signed is compared, field by field, with what was built; then it is sent and the
+// block is checked for a revert.
+
+import { Contract, Transaction, utils } from 'koilib';
+import { readContractState } from '../../wallet-scanner/src/scanner.js';
+import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
+import {
+  checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
+} from '../../token-lock/src/lock.js';
+import { ENTRY, MULTISIG_ABI } from './abi.js';
+
+export const TEMPLATE = 'koinos-tools-multisig/1';
+// SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
+export const TEMPLATE_CODE = Object.freeze({
+  'a1763c52945901151ce03e9a1020493c87314e7c356bd72f068310f4590f8602': TEMPLATE,
+});
+export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 8192, list: 20 });
+export const STATUS = Object.freeze({ 0: 'waiting', 1: 'done', 2: 'cancelled' });
+// KOIN's address on mainnet (a page shortcut; any token address can be typed).
+export const KOIN_MAINNET = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+export const TRANSFER_ENTRY = 0x27f576ca;
+const TEXT = /^[\x20-\x7e]*$/;
+
+export { formatAmount, parseAmount, MAINNET_CHAIN_ID, NETWORKS, describeError, sha256Hex };
+
+const walletContract = (address, provider) => new Contract({ id: address, abi: MULTISIG_ABI, provider });
+const tokenContract = (token, provider) => new Contract({ id: token, abi: utils.tokenAbi, provider });
+const big = (v) => BigInt(v ?? 0);
+
+// ---------- reading ----------
+
+/** Plain proposal object from the chain's answer. */
+export function normalizeProposal(p = {}) {
+  return {
+    id: big(p.id), proposer: p.proposer ?? '', title: p.title ?? '',
+    calls: (p.calls ?? []).map((c) => ({ contract_id: c.contract_id ?? '', entry_point: Number(c.entry_point ?? 0), args: c.args ?? '' })),
+    approvals: [...(p.approvals ?? [])], status: Number(p.status ?? 0), createdMs: big(p.created_ms), expiresMs: big(p.expires_ms),
+    doneMs: big(p.done_ms), doneBy: p.done_by ?? '',
+  };
+}
+
+export function normalizeInfo(r = {}) {
+  return {
+    template: r.template ?? '', name: r.name ?? '', owners: [...(r.owners ?? [])], threshold: Number(r.threshold ?? 0),
+    proposalCount: big(r.proposal_count), setupTransaction: r.setup_transaction ?? '', setupHeight: big(r.setup_height),
+  };
+}
+
+/** Approvals that still count (from wallets that are owners now). */
+export const countApprovals = (proposal, owners) => proposal.approvals.filter((a) => owners.includes(a)).length;
+
+/** Where a proposal stands, in plain words: { state, text }. state: waiting | expired | done | cancelled */
+export function proposalState(proposal, owners, nowMs) {
+  if (proposal.status === 1) return { state: 'done', text: `Done: it ran on ${new Date(Number(proposal.doneMs)).toLocaleString()}.` };
+  if (proposal.status === 2) return { state: 'cancelled', text: 'Cancelled by the owner who proposed it.' };
+  if (BigInt(nowMs) > proposal.expiresMs) return { state: 'expired', text: 'Ran out of time without a second approval. It can not run: propose it again if needed.' };
+  const n = countApprovals(proposal, owners);
+  return { state: 'waiting', text: `Waiting: ${n} of ${LIMITS.threshold} approvals, until ${new Date(Number(proposal.expiresMs)).toLocaleString()}.` };
+}
+
+/**
+ * Reads a multisig wallet: { exists, isMultisig, knownTemplate, codeSha256, sealed, proven, info, reason }.
+ * Use it only when knownTemplate, sealed and proven are all true.
+ */
+export async function readMultisig({ provider, nodeUrl }, address) {
+  if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
+  const state = await readContractState(nodeUrl, address);
+  if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
+  const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
+  const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
+  const base = { exists: true, isMultisig: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, sealed, proven: false };
+  if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a multisig wallet published by Koinos Tools.' };
+  const { result } = await walletContract(address, provider).functions.get_info({});
+  const info = normalizeInfo(result);
+  if (!info.template) return { ...base, notSetUp: true, info, reason: 'This multisig wallet is not set up yet.' };
+  if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
+  let proof;
+  try {
+    proof = await checkSetupProof(provider, address, info, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  } catch (e) {
+    proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
+  }
+  if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it: it may hold fake proposals or owners.` };
+  return { ...base, proven: true, info };
+}
+
+export async function readProposal(provider, address, id) {
+  const { result } = await walletContract(address, provider).functions.get_proposal({ id: String(id) });
+  return normalizeProposal(result);
+}
+
+/** Proposals, newest first (at most max). */
+export async function listProposals(provider, address, { max = 100 } = {}) {
+  const fns = walletContract(address, provider).functions;
+  const out = [];
+  let start = 0n;
+  while (out.length < max) {
+    const { result } = await fns.get_proposals({ start: String(start), limit: LIMITS.list });
+    const page = (result?.proposals ?? []).map(normalizeProposal);
+    out.push(...page);
+    const last = page.at(-1);
+    if (page.length < LIMITS.list || !last || last.id <= 1n) break;
+    start = last.id - 1n;
+  }
+  return out;
+}
+
+/** { symbol, decimals } of a token, read with the built-in token ABI. */
+export async function readToken(provider, token) {
+  if (!ADDRESS.test(String(token))) throw new Error('That is not a Koinos address.');
+  const fns = tokenContract(token, provider).functions;
+  try {
+    const [{ result: s }, { result: d }] = await Promise.all([fns.symbol(), fns.decimals()]);
+    return { symbol: s?.value ?? '', decimals: Number(d?.value ?? 0) };
+  } catch {
+    throw new Error('That address is not a token (it does not answer symbol and decimals).');
+  }
+}
+
+export async function readBalance(provider, token, owner) {
+  const { result } = await tokenContract(token, provider).functions.balanceOf({ owner });
+  return big(result?.value);
+}
+
+// ---------- what a proposal does, in plain words ----------
+
+/**
+ * One call of a proposal in plain words: { kind, text, warn }. Only built-in ABIs are used to decode (a
+ * token transfer, or the wallet's own replace_owner); anything else is shown as an unknown call.
+ * tokens: { [address]: { symbol, decimals } } already read (missing ones show base units).
+ */
+export async function describeCall(call, { wallet, tokens = {} } = {}) {
+  const op = { call_contract: { contract_id: call.contract_id, entry_point: call.entry_point, args: call.args } };
+  if (call.contract_id === wallet && call.entry_point === ENTRY.replace_owner) {
+    const { args } = await walletContract(wallet).decodeOperation(op);
+    return { kind: 'replace_owner', text: `Swap owner ${args.old_owner} for ${args.new_owner}.`, oldOwner: args.old_owner, newOwner: args.new_owner };
+  }
+  if (call.entry_point === TRANSFER_ENTRY) {
+    let args;
+    try {
+      ({ args } = await tokenContract(call.contract_id).decodeOperation(op));
+    } catch {
+      return { kind: 'unknown', text: `A call to ${call.contract_id} that looks like a token transfer but can not be read.`, warn: true };
+    }
+    const meta = tokens[call.contract_id];
+    const amount = meta ? `${formatAmount(big(args.value), meta.decimals)} ${meta.symbol}` : `${args.value} base units of token ${call.contract_id}`;
+    if (args.from !== wallet) return { kind: 'unknown', text: `Move ${amount} from ${args.from} (NOT this wallet) to ${args.to}.`, warn: true };
+    return { kind: 'transfer', text: `Send ${amount} to ${args.to}.`, token: call.contract_id, to: args.to, value: big(args.value), known: Boolean(meta) };
+  }
+  const bytes = call.args ? utils.decodeBase64url(call.args).length : 0;
+  return {
+    kind: 'unknown',
+    text: `An unknown call to contract ${call.contract_id} (entry point 0x${call.entry_point.toString(16).padStart(8, '0')}, ${bytes} bytes of arguments). Only approve it if you know exactly what it does.`,
+    warn: true,
+  };
+}
+
+// ---------- building actions ----------
+
+/** A typed hex entry point ("0x27f576ca" or "27f576ca") -> number. */
+export function parseEntryPoint(text) {
+  const t = String(text ?? '').trim().replace(/^0x/i, '');
+  if (!/^[0-9a-f]{1,8}$/i.test(t)) throw new Error('Entry point: 8 hex digits, like 0x27f576ca.');
+  return Number.parseInt(t, 16);
+}
+
+/** Days typed in the form -> milliseconds, within the contract's limits. */
+export function parseLife(text) {
+  const days = Number(String(text ?? '').trim() || '7');
+  if (!Number.isFinite(days) || days <= 0) throw new Error('Time to approve: a number of days, like 7.');
+  const ms = BigInt(Math.round(days * 86_400_000));
+  if (ms < BigInt(LIMITS.minLifeMs) || ms > BigInt(LIMITS.maxLifeMs)) throw new Error('Time to approve: from 1 minute (0.0007 days) to 30 days.');
+  return ms;
+}
+
+/**
+ * Builds one action -> { operations, lines, oneWay? } (lines = plain sentences). Pure: nothing is signed or
+ * sent. kind: propose_send | propose_swap_owner | propose_custom | approve | revoke | cancel.
+ * ctx: { wallet (the multisig), me (the connected owner), info, proposal (for approve/revoke/cancel),
+ * token: { symbol, decimals } (for propose_send), balance (the wallet's balance of that token, optional), nowMs }.
+ */
+export async function buildAction(kind, params, ctx) {
+  const { wallet, me, info } = ctx;
+  if (!ADDRESS.test(String(wallet)) || !info) throw new Error('Open a multisig wallet first.');
+  if (!ADDRESS.test(String(me))) throw new Error('Connect your wallet first.');
+  if (!info.owners.includes(me)) throw new Error('The connected wallet is not one of this multisig\'s 3 owners. Connect an owner\'s wallet.');
+  const fns = walletContract(wallet).functions;
+  const op = async (name, args) => (await fns[name](args, { onlyOperation: true })).operation;
+  const now = BigInt(ctx.nowMs ?? Date.now());
+  const address = (v, label) => {
+    const a = String(v ?? '').trim();
+    if (!ADDRESS.test(a)) throw new Error(`${label}: paste a Koinos address.`);
+    return a;
+  };
+  const title = (v, fallback) => {
+    const t = String(v ?? '').trim() || fallback;
+    if (t.length < 1 || t.length > 80 || !TEXT.test(t)) throw new Error('Title: 1 to 80 plain letters, numbers, spaces or signs.');
+    return t;
+  };
+  const propose = async (calls, t, lines) => {
+    const life = parseLife(params.days);
+    const days = Number(life) / 86_400_000;
+    return {
+      operations: [await op('propose', { proposer: me, title: t, calls, life_ms: String(life) })],
+      lines: [...lines, `Your proposal counts as your approval. It runs as soon as one other owner approves it, within ${days >= 1 ? `${+days.toFixed(2)} day(s)` : `${Math.round(days * 1440)} minute(s)`}.`],
+    };
+  };
+  const waiting = () => {
+    const p = ctx.proposal;
+    if (!p) throw new Error('Open the proposal first.');
+    if (p.status !== 0) throw new Error('This proposal is no longer waiting.');
+    return p;
+  };
+
+  switch (kind) {
+    case 'propose_send': {
+      const token = address(params.token, 'Token');
+      const to = address(params.to, 'Send to');
+      if (to === wallet) throw new Error('Send to: that is this multisig wallet itself.');
+      const dec = ctx.token?.decimals;
+      if (dec === undefined) throw new Error('Token: could not read it. Check the address.');
+      const amount = parseAmount(params.amount, dec);
+      if (amount <= 0n) throw new Error('Amount must be more than 0.');
+      if (ctx.balance !== undefined && amount > ctx.balance) throw new Error(`Amount: the multisig holds only ${formatAmount(ctx.balance, dec)} ${ctx.token.symbol}.`);
+      const transfer = (await tokenContract(token).functions.transfer({ from: wallet, to, value: String(amount) }, { onlyOperation: true })).operation.call_contract;
+      const show = `${formatAmount(amount, dec)} ${ctx.token.symbol}`.trim();
+      return propose([transfer], title(params.title, `Send ${show}`), [`Propose that the multisig sends ${show} to ${to}.`]);
+    }
+    case 'propose_swap_owner': {
+      const oldOwner = address(params.oldOwner, 'Owner to remove');
+      const newOwner = address(params.newOwner, 'New owner');
+      if (!info.owners.includes(oldOwner)) throw new Error('Owner to remove: that wallet is not an owner.');
+      if (info.owners.includes(newOwner)) throw new Error('New owner: that wallet is already an owner.');
+      if (newOwner === wallet) throw new Error('New owner: the multisig can not own itself.');
+      const call = (await op('replace_owner', { old_owner: oldOwner, new_owner: newOwner })).call_contract;
+      return {
+        ...(await propose([call], title(params.title, 'Swap an owner'), [`Propose to remove owner ${oldOwner} and add ${newOwner} in its place.`, 'Use this when an owner lost their key or it may be stolen.'])),
+        oneWay: true,
+      };
+    }
+    case 'propose_custom': {
+      const contract = address(params.contract, 'Contract');
+      if (contract === wallet) throw new Error('Contract: the multisig can only call itself to swap an owner (use that form).');
+      const entry = parseEntryPoint(params.entryPoint);
+      const raw = String(params.args ?? '').trim();
+      let bytes;
+      try {
+        bytes = raw ? utils.decodeBase64url(raw.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')) : new Uint8Array(0);
+      } catch {
+        throw new Error('Arguments: base64 bytes (from the app or developer that gave you this call).');
+      }
+      if (bytes.length > LIMITS.maxArgsBytes) throw new Error('Arguments: too long (at most 8192 bytes).');
+      const call = { contract_id: contract, entry_point: entry, args: utils.encodeBase64url(bytes) };
+      return {
+        ...(await propose([call], title(params.title, 'Custom call'), [`Propose a call to contract ${contract} (entry point 0x${entry.toString(16).padStart(8, '0')}, ${bytes.length} bytes).`, 'The other owners will see it as an unknown call. Only use this when you know exactly what it does.'])),
+        oneWay: true,
+      };
+    }
+    case 'approve': {
+      const p = waiting();
+      if (now > p.expiresMs) throw new Error('This proposal ran out of time. Propose it again.');
+      if (p.approvals.includes(me)) throw new Error('You already approved this proposal.');
+      const runs = countApprovals(p, info.owners) + 1 >= LIMITS.threshold;
+      return {
+        operations: [await op('approve', { id: String(p.id), owner: me })],
+        lines: runs
+          ? [`Approve proposal ${p.id} ("${p.title}"). This is the second approval: its calls run NOW, in this transaction, and can not be undone.`]
+          : [`Approve proposal ${p.id} ("${p.title}"). It runs when one more owner approves.`],
+        oneWay: runs,
+      };
+    }
+    case 'revoke': {
+      const p = waiting();
+      if (!p.approvals.includes(me)) throw new Error('You have not approved this proposal.');
+      return { operations: [await op('revoke', { id: String(p.id), owner: me })], lines: [`Take back your approval of proposal ${p.id} ("${p.title}").`] };
+    }
+    case 'cancel': {
+      const p = waiting();
+      if (p.proposer !== me) throw new Error('Only the owner who proposed it can cancel it.');
+      return { operations: [await op('cancel', { id: String(p.id), owner: me })], lines: [`Cancel proposal ${p.id} ("${p.title}"). It can never run after this.`] };
+    }
+    default:
+      throw new Error(`Unknown action ${kind}`);
+  }
+}
+
+export const ACTIONS = Object.freeze(['propose_send', 'propose_swap_owner', 'propose_custom', 'approve', 'revoke', 'cancel']);
+
+// ---------- checking what the wallet signs ----------
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Throws unless tx is exactly the set-up that was built: upload + initialize, paid by the new address. */
+export function verifySetupTransaction(tx, { wallet, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, wallet, expect, refuser);
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 2) refuser('it must have exactly two operations: upload and set up');
+  const up = ops[0]?.upload_contract;
+  if (!up || Object.keys(ops[0]).length !== 1) refuser('the first operation is not the upload');
+  if (up.contract_id !== wallet) refuser('it uploads to another address');
+  if (up.authorizes_call_contract !== true || up.authorizes_transaction_application !== true || up.authorizes_upload_contract !== true) {
+    refuser('a safety switch is off: the address\'s key could still act for the multisig');
+  }
+  if (!same(ops, operations)) refuser('the operations were changed');
+}
+
+/** Throws unless tx is exactly the action that was built: one call to the multisig, paid by the owner. */
+export function verifyActionTransaction(tx, { me, wallet, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, me, expect, refuser);
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 1 || operations.length !== 1) refuser('it must have exactly one operation');
+  const call = ops[0]?.call_contract;
+  if (!call || Object.keys(ops[0]).length !== 1) refuser('the operation is not a contract call');
+  if (call.contract_id !== wallet) refuser('it calls another contract');
+  if (!same(ops, operations)) refuser('the operations were changed');
+}
+
+// ---------- sending ----------
+
+/** The two set-up operations. Pure. owners: 3 addresses. */
+export async function buildSetupOperations({ wallet, bytecode, name, owners }) {
+  if (!ADDRESS.test(String(wallet))) throw new Error('Pick the new multisig account.');
+  const n = String(name ?? '').trim();
+  if (!/^[\x20-\x7e]{1,32}$/.test(n)) throw new Error('Name: 1 to 32 plain letters, numbers, spaces or signs.');
+  const list = (owners ?? []).map((o) => String(o ?? '').trim());
+  if (list.length !== 3) throw new Error('Owners: paste exactly 3 wallet addresses.');
+  list.forEach((o, i) => {
+    if (!ADDRESS.test(o)) throw new Error(`Owner ${i + 1}: paste a Koinos address.`);
+    if (o === wallet) throw new Error(`Owner ${i + 1}: the multisig can not own itself. Use 3 normal wallets.`);
+  });
+  if (new Set(list).size !== 3) throw new Error('Owners: the 3 owners must be 3 different wallets.');
+  const upload = {
+    upload_contract: {
+      contract_id: wallet,
+      bytecode: utils.encodeBase64url(bytecode),
+      abi: JSON.stringify(MULTISIG_ABI),
+      authorizes_call_contract: true,
+      authorizes_transaction_application: true,
+      authorizes_upload_contract: true,
+    },
+  };
+  const { operation } = await walletContract(wallet).functions.initialize({ name: n, owners: list }, { onlyOperation: true });
+  return [upload, operation];
+}
+
+/**
+ * Sets up a new multisig. signer is a NEW, empty wallet account (it signs and pays the Mana; after this its
+ * key can do nothing for the multisig). Returns { wallet, transactionId, blockNumber, rcUsed, usage, read }.
+ */
+export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name, owners, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
+  const wallet = signer.getAddress();
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const sha = await sha256Hex(bytecode);
+  if (!TEMPLATE_CODE[sha]) throw new Error(`The multisig code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  const state = await readContractState(nodeUrl, wallet);
+  if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the multisig, and pick it. Nothing was sent.');
+  const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet, bytecode, name, owners })));
+  const verify = (tx, extra) => verifySetupTransaction(tx, { wallet, operations }, { chainId, network, ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: wallet } });
+  for (const o of operations) await transaction.pushOperation(o);
+  verify(transaction.transaction, {});
+  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  onStep('confirm');
+  const read = await readMultisig({ provider, nodeUrl }, wallet);
+  const want = owners.map((o) => String(o).trim());
+  if (!read.isMultisig || !read.sealed || !read.proven || read.notSetUp || read.info.name !== String(name).trim() || !same(read.info.owners, want)) {
+    throw new Error(`Sent (transaction ${sent.transactionId}), but the multisig does not read back as expected yet. Open it below in a minute.`);
+  }
+  return { wallet, ...sent, read };
+}
+
+/** Sends one built action from an owner's wallet. built = buildAction(...)'s answer. */
+export async function sendAction({ provider, nodeUrl, signer, wallet, built, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl || !built) throw new TypeError('provider, nodeUrl, signer and built are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const read = await readMultisig({ provider, nodeUrl }, wallet);
+  if (!read.isMultisig || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a multisig wallet.'} Nothing was sent.`);
+  const me = signer.getAddress();
+  if (!read.info.owners.includes(me)) throw new Error('The signing wallet is not an owner of this multisig. Nothing was sent.');
+  const operations = JSON.parse(JSON.stringify(built.operations));
+  const verify = (tx, extra) => verifyActionTransaction(tx, { me, wallet, operations }, { chainId, network, ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: me } });
+  for (const o of operations) await transaction.pushOperation(o);
+  verify(transaction.transaction, {});
+  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  onStep('confirm');
+  return sent;
+}
+
+export { ENTRY, MULTISIG_ABI };
