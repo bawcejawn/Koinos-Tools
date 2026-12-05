@@ -306,6 +306,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:tx-explainer
 
+  sign-preview:
+    # Preview before signing: a test app on another origin loads the add-on with its integrity hash
+    # and sends real transactions on a local chain in Docker. Continue sends; Cancel, Esc and a box
+    # that cannot load stop the transaction before the wallet is asked. Linux only.
+    name: Preview before signing end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:sign-preview
+
   wallet-scanner:
     # The wallet safety scanner on a real local chain in Docker (an unknown contract and a plain
     # wallet with allowances, a look-alike token), then its web page in a real browser pointed at
@@ -323,6 +341,43 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:wallet-scanner
+
+  wallet-history:
+    # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,
+    # the kit's grant), told in words, then its web page in a real browser pointed at the local
+    # chain (filter, CSV download). Linux only. Read only.
+    name: Wallet history end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:wallet-history
+
+  portfolio:
+    # Portfolio on a real local chain in Docker (two wallets added up, balances only), then its web
+    # page in a real browser: on the local chain, and with its mainnet calls answered from real
+    # mainnet pool data (dollar values, sell warnings, copies left out). Linux only. Read only.
+    name: Portfolio end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:portfolio
+
 
   mana-calculator:
     # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
@@ -342,8 +397,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:mana-calculator
 
+  burn-rewards:
+    # The burn and block reward page in a real browser, against a fake node (no chain needed).
+    name: Burn and block reward page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:burn-rewards
+
   contract-diff:
-    # Contract diff on a real local chain in Docker: a test contract uploaded three times (new code,
+    # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
     # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.
     name: Contract diff end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest

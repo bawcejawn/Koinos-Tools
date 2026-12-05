@@ -44,16 +44,29 @@ already has, and link to it or build on it rather than copy it.
 | 17 | 25 | Token holders and supply: supply, top holders and spread for any KCS-4 token, read from the chain. [Page](https://bawcejawn.github.io/Koinos-Tools/token-holders/), [code](tools/token-holders/) | Network | tool | live |
 | 18 | 26 | Event alert recipes: free GitHub Actions recipes that alert you (issue + email) when something happens on chain. [Page](https://bawcejawn.github.io/Koinos-Tools/event-recipes/), [code](tools/event-recipes/) | Developer | tool | live |
 | 19 | 27 | Name lookup and nicknames: look up @names with look-alike warnings, and create your own @name (Koinos Nicknames contract). [Page](https://bawcejawn.github.io/Koinos-Tools/names/), [code](tools/names/) | Wallet | tool | live |
-| 20 | 36 | Contract diff: compare two versions of a contract (or two contracts) by code fingerprint, size, upgrade rights and functions added or removed, from its upload history. [Page](https://bawcejawn.github.io/Koinos-Tools/contract-diff/), [code](tools/contract-diff/) | Developer | tool | live |
+| 20 | 28 | Wallet history in plain words: what happened to any wallet, newest first, in sentences, with links to explorers and a spreadsheet download. [Page](https://bawcejawn.github.io/Koinos-Tools/wallet-history/), [code](tools/wallet-history/) | Wallet | tool | live |
+| 21 | 29 | Portfolio: everything one or more wallets hold, valued in KOIN and US dollars from the pools, with what selling would really pay. [Page](https://bawcejawn.github.io/Koinos-Tools/portfolio/), [code](tools/portfolio/) | Wallet | tool | live |
+| 22 | 30 | Address book and address safety check: your own labels kept in your browser, and a check of any address or @name before you send (look-alikes, copies, contracts). | Wallet | tool | planned |
+| 23 | 31 | Airdrop tool: send a token to many wallets from a list or a token's holders; the token must pass our contract checks, and you sign in your own wallet. | Network | tool | planned |
+| 24 | 32 | Token launch templates: start a real token from a checked template, with an optional buy and sell tax, tried on the local test chain first (not a launchpad). | Developer | tool | planned |
+| 25 | 33 | Preview before signing, for apps: one line an app adds so users see what a transaction does, in plain words, before their wallet signs it, with Continue and Cancel. [Page](https://bawcejawn.github.io/Koinos-Tools/sign-preview/), [code](tools/sign-preview/) | Developer | tool | live |
+| 26 | 34 | Chain memory: every contract ever uploaded, its code family, tokens and upgrade history, as open files; starts when the whole-chain scan is in. | Developer | tool | planned |
+| 27 | 35 | Burn and block reward calculator: what burning KOIN and producing blocks (yourself or in a pool) earns, from live chain numbers checked against real blocks. [Page](https://bawcejawn.github.io/Koinos-Tools/burn-rewards/), [code](tools/burn-rewards/) | Network | tool | live |
+| 28 | 36 | Contract diff: compare two versions of a contract (or two contracts): code, upgrade rights, size and functions added or removed, from its upload history. [Page](https://bawcejawn.github.io/Koinos-Tools/contract-diff/), [code](tools/contract-diff/) | Developer | tool | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
-checks that this table and that file agree. The website shows the tools in four groups (Wallet,
+checks that this table and that file agree (order, number, group and status). Every planned item is
+listed here as soon as it is planned, and switches to live in the pull request that builds it.
+Status is planned, building (a pull request is open) or live. The website shows the tools in four groups (Wallet,
 Developer, Network, Trading) so the list stays easy to scan as it grows.
 
 Orders 11 to 19 were added on 2026-12-05. What each one can reuse from A Few Pools, Knode Games and
 the wider Koinos community is in [docs/research/new-tools-sources.md](docs/research/new-tools-sources.md).
 The ABI registry comes before the transaction explainer because the explainer needs ABIs to put
 contract calls into words.
+
+Orders 20 to 28 were added on 2026-12-05 from Carl's second list. From number 28 on, numbers go up
+by one with no gaps, in build order.
 
 ## Related community work
 
