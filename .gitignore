@@ -24,3 +24,4 @@ site/rpc-nodes/data/
 tools/escrow/contract/build/
 tools/token-launch/contract/build/
 tools/dao-voting/contract/build/
+tools/fair-sale/contract/build/
