@@ -190,6 +190,7 @@ npm run pool-depth    # how much KOIN is in every KOIN pool on A Few Pools and K
 npm run test:pool-depth # pool depth page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
