@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Signer, utils } from 'koilib';
 import {
-  CREATE_DOMAIN, DOMAIN, MAINNET_CHAIN_ID, SITE_URL, claimDigest, createDigest, signCreate, describeGift, giftKeyAddress, giftLink, newGiftKey, readCreateForm, readGiftLink, signClaim,
-} from '../src/gifts.js';
+  CREATE_DOMAIN, DOMAIN, MAINNET_CHAIN_ID, SITE_URL, claimDigest, createDigest, signCreate, describeGift, giftKeyAddress, giftLink, newGiftKey, readCreateForm, readGiftLink, signClaim, MAX_RC, MIN_MANA_KOIN, freeClaimRcLimit } from '../src/gifts.js';
 
 const CONTRACT = '1JZqj7dDrK5LzvdJgufYBJNUFo88xBoWC8';
 const TO = '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS';
@@ -78,7 +77,13 @@ test('the giver\'s form: plain problems, amounts in base units, expiry from chai
   const k = newGiftKey();
   const { args, problems } = readCreateForm({ giver: TO, token: TOKEN, amount: '2.5', days: '30', note: 'Happy birthday' }, meta, k.address, now);
   assert.deepEqual(problems, []);
-  assert.deepEqual(args, { giver: TO, token: TOKEN, amount: String(250_000_000n), claim_key: k.address, expires: String(now + 30 * 86_400_000), note: 'Happy birthday', key_proof: '' });
+  assert.deepEqual(args, { giver: TO, token: TOKEN, amount: String(250_000_000n), claim_key: k.address, expires: String(now + 30 * 86_400_000), note: 'Happy birthday', key_proof: '', mana_koin: '20000000' });
+  // free to claim is the default (the giver adds 0.2 KOIN for the claim's Mana); off: 0
+  assert.equal(readCreateForm({ giver: TO, token: TOKEN, amount: '1', days: '1', payMana: false }, meta, k.address, now).args.mana_koin, '0');
+  assert.equal(freeClaimRcLimit(0n), 0n);
+  assert.equal(freeClaimRcLimit(MIN_MANA_KOIN - 1n), 0n);
+  assert.equal(freeClaimRcLimit(MIN_MANA_KOIN), MIN_MANA_KOIN);
+  assert.equal(freeClaimRcLimit(10n ** 9n), MAX_RC);
   const bad = readCreateForm({ giver: '', token: TOKEN, amount: '0', days: '400', note: 'café' }, meta, '', now).problems.join(' ');
   for (const want of [/connect Kondor/, /must be more than 0/, /1 to 365/, /plain characters/, /gift key is missing/]) assert.match(bad, want);
   assert.match(readCreateForm({ giver: TO, token: TOKEN, amount: '1', days: '1' }, undefined, k.address, now).problems.join(' '), /could not be read/);

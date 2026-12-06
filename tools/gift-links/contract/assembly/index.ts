@@ -33,6 +33,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.claim(Protobuf.decode<gifts.claim_args>(call.args, gifts.claim_args.decode)), gifts.gift.encode);
     break;
   }
+  case 0x470ebe82: { // initialize
+    out = Protobuf.encode(contract.initialize(Protobuf.decode<gifts.initialize_args>(call.args, gifts.initialize_args.decode)), gifts.empty_object.encode);
+    break;
+  }
   case 0xec557425: { // take_back
     out = Protobuf.encode(contract.take_back(Protobuf.decode<gifts.gift_id_args>(call.args, gifts.gift_id_args.decode)), gifts.gift.encode);
     break;

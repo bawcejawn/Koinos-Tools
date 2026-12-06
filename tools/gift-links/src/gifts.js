@@ -6,12 +6,18 @@
 // gift. The key goes into the gift link (after the #, so it is never sent to any server), and only its address
 // goes on the chain. Whoever has the link can claim the gift, so the link is the gift: share it like cash.
 //
+// Free claims (Carl, 2026-12-06: receiving a gift must not need KOIN; the sender pays): the giver can add a little
+// KOIN (MIN_MANA_KOIN) to the gift. Then claimGiftFree sends the claim with the gift contract as payer and the gift
+// key as payee, signed by the gift key only: the friend needs no KOIN and no wallet app, just an address. The gift
+// key is a throwaway key made for this one gift, so it signing the claim puts nothing of the friend's at risk.
+//
 // Safety steps for everything sent (the escrow's pattern, reused from tools/escrow/src/escrow.js):
 //   - the network is the one picked (mainnet refused on a test pick and the other way round);
 //   - the gift contract runs a build this repo published, and nobody can replace its code;
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
-import { Contract, Signer, utils } from 'koilib';
+import { Contract, Signer, Transaction, utils } from 'koilib';
+import { getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
@@ -24,7 +30,7 @@ export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  '8ec708e2e1de23ac24c4dd5fd3ac2cb8a80c53cbce485761a68b3850cc05f96a': TEMPLATE,
+  '212c66a4bdc4952770d2b11e533f8fc16be9a8c8aeba3f4599b0144fcb5f5653': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -35,6 +41,12 @@ export const NETWORKS = Object.freeze({
 // The shared gift contract on each network, once someone has deployed it. Mainnet: Carl deploys it himself
 // (no mainnet actions from this repo); until then the page says so and offers the local test chain.
 export const DEPLOYMENTS = Object.freeze({ mainnet: null });
+export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+// The same numbers as the contract (MIN_RC, MAX_RC, MIN_MANA_KOIN in contract/assembly/Gifts.ts; a test checks).
+// MIN_MANA_KOIN: the KOIN (base units) a giver adds so the gift pays its own claim: 0.2 KOIN.
+export const MIN_RC = 10_000_000n;
+export const MAX_RC = 50_000_000n;
+export const MIN_MANA_KOIN = 20_000_000n;
 
 export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/gift-links/';
 export const STATE = Object.freeze({ 1: 'open', 2: 'claimed', 3: 'returned' });
@@ -48,6 +60,35 @@ const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
 export { formatAmount, parseAmount, timeLeft, unverifiedTokens, MAINNET_CHAIN_ID, ENTRY, GIFTS_ABI, UNVERIFIED_RISK };
+
+/** True for a Koinos address with a matching checksum (a typo almost never passes). */
+export function validAddress(address) {
+  try {
+    return ADDRESS.test(String(address)) && utils.isChecksumAddress(String(address));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Can this gift be claimed for free right now? Its key must not have sent a transaction yet (one paid try per gift)
+ * and the gift contract must have the Mana. Returns { ok, reason }.
+ */
+export async function freeClaimReady({ provider, contract, gift }) {
+  const rcLimit = freeClaimRcLimit(gift?.manaKoin);
+  if (rcLimit === 0n) return { ok: false, reason: 'The giver added no KOIN for the claim\'s Mana.' };
+  if (BigInt(await provider.getNonce(gift.claimKey)) !== 0n) return { ok: false, reason: 'This gift\'s free claim was already tried and did not go through.' };
+  const { available } = await getMana(provider, contract);
+  if (available < rcLimit) return { ok: false, reason: 'The gift contract is low on Mana right now (it refills over a few hours).' };
+  return { ok: true, reason: '' };
+}
+
+/** The Mana limit a free claim of this gift sets: as much as the contract allows (it pays only what is used). */
+export function freeClaimRcLimit(manaKoin) {
+  const m = BigInt(manaKoin ?? 0);
+  if (m < MIN_MANA_KOIN) return 0n;
+  return m < MAX_RC ? m : MAX_RC;
+}
 
 // ---------- the gift key ----------
 
@@ -153,7 +194,15 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This gift contract was not set up the safe way: its key could still act for it. Don\'t use it.' };
   }
   const { result } = await giftsContract(address, provider).functions.get_info({});
-  return { ok: true, codeSha256: state.codeSha256, template, info: { template: result?.template ?? '', giftCount: BigInt(result?.gift_count ?? 0), maxDays: Number(result?.max_days ?? 0) } };
+  const info = {
+    template: result?.template ?? '', giftCount: BigInt(result?.gift_count ?? 0), maxDays: Number(result?.max_days ?? 0),
+    koin: result?.koin ?? '', minRc: BigInt(result?.min_rc ?? 0), maxRc: BigInt(result?.max_rc ?? 0), minManaKoin: BigInt(result?.min_mana_koin ?? 0),
+  };
+  if (!ADDRESS.test(info.koin)) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was never set up (its KOIN address is missing). Don\'t use it.' };
+  const chainId = await provider.getChainId().catch(() => '');
+  if (!chainId) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'The node did not say which chain it is on. Try again.' };
+  if (chainId === MAINNET_CHAIN_ID && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
+  return { ok: true, codeSha256: state.codeSha256, template, info };
 }
 
 export function normalizeGift(g = {}) {
@@ -169,6 +218,8 @@ export function normalizeGift(g = {}) {
     createdAt: Number(g.created_at ?? 0),
     closedAt: Number(g.closed_at ?? 0),
     claimedBy: g.claimed_by ?? '',
+    manaKoin: BigInt(g.mana_koin ?? 0),
+    manaUsed: Boolean(g.mana_used),
   };
 }
 
@@ -211,11 +262,16 @@ export function describeGift(g, meta, now = Date.now(), viewer = '') {
     status,
     lines,
     canClaim: open && !expired,
+    // the friend can claim without KOIN: the giver added KOIN for the claim's Mana
+    free: open && !expired && g.manaKoin >= MIN_MANA_KOIN,
     canTakeBack: open && (expired || !viewer || viewer === g.giver),
   };
 }
 
-/** The giver's form -> { args, problems }. form: { giver, token, amount, days, note }; claimKey: the gift key's address. */
+/**
+ * The giver's form -> { args, problems }. form: { giver, token, amount, days, note, payMana }; claimKey: the gift
+ * key's address. payMana (default on): add MIN_MANA_KOIN KOIN so the friend claims without any KOIN.
+ */
 export function readCreateForm(form, meta, claimKey, now = Date.now()) {
   const problems = [];
   const giver = String(form.giver ?? '').trim();
@@ -234,7 +290,8 @@ export function readCreateForm(form, meta, claimKey, now = Date.now()) {
   if (!ADDRESS.test(String(claimKey ?? ''))) problems.push('The gift key is missing: reload the page.');
   const expires = BigInt(now) + BigInt(Number.isInteger(days) ? days : 0) * BigInt(DAY_MS);
   // key_proof is added by createGift, signed with the gift key just before sending
-  return { args: { giver, token, amount: amount.toString(), claim_key: String(claimKey ?? ''), expires: expires.toString(), note, key_proof: '' }, problems };
+  const manaKoin = form.payMana === false ? 0n : MIN_MANA_KOIN;
+  return { args: { giver, token, amount: amount.toString(), claim_key: String(claimKey ?? ''), expires: expires.toString(), note, key_proof: '', mana_koin: manaKoin.toString() }, problems };
 }
 
 // ---------- building ----------
@@ -246,10 +303,16 @@ async function approveOperation(token, owner, spender, value) {
   return operation;
 }
 
-/** [approve?, create]. Pure: nothing is signed or sent. */
-export async function buildCreateOperations(contract, args, meta) {
+/**
+ * [approve?, approve KOIN?, create]. Pure: nothing is signed or sent. koin / koinMeta: the KOIN contract, needed
+ * when the gift carries KOIN for its claim's Mana (args.mana_koin > 0).
+ */
+export async function buildCreateOperations(contract, args, meta, { koin = '', koinMeta = null } = {}) {
   const ops = [];
-  if (meta?.approve) ops.push(await approveOperation(args.token, args.giver, contract, args.amount));
+  const mana = BigInt(args.mana_koin ?? 0);
+  const sameToken = mana > 0n && args.token === koin;
+  if (meta?.approve) ops.push(await approveOperation(args.token, args.giver, contract, BigInt(args.amount) + (sameToken ? mana : 0n)));
+  if (mana > 0n && !sameToken && koinMeta?.approve) ops.push(await approveOperation(koin, args.giver, contract, mana));
   ops.push((await giftsContract(contract).functions.create(args, { onlyOperation: true })).operation);
   return clone(ops);
 }
@@ -262,8 +325,13 @@ export async function buildTakeBackOperations(contract, id) {
   return clone([(await giftsContract(contract).functions.take_back({ id: String(id) }, { onlyOperation: true })).operation]);
 }
 
-/** The deploy: one upload, with every "authorizes" switch on, so the contract decides and refuses its key. */
-export function buildDeployOperations(contract, bytecode) {
+/**
+ * The deploy: one upload, with every "authorizes" switch on, so the contract decides and refuses its key, then
+ * initialize (the KOIN contract), in the same transaction.
+ */
+export async function buildDeployOperations(contract, bytecode, koin) {
+  if (!ADDRESS.test(String(koin))) throw new Error('The KOIN contract address is missing.');
+  const init = (await giftsContract(contract).functions.initialize({ koin }, { onlyOperation: true })).operation;
   return [{
     upload_contract: {
       contract_id: contract,
@@ -273,7 +341,7 @@ export function buildDeployOperations(contract, bytecode) {
       authorizes_transaction_application: true,
       authorizes_upload_contract: true,
     },
-  }];
+  }, clone(init)];
 }
 
 // ---------- sending ----------
@@ -300,7 +368,7 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
   const { args, problems } = readCreateForm({ ...form, giver: me }, meta, claimKey, await chainNow(provider));
   if (problems.length) throw new Error(problems.join(' '));
   if (expect) {
-    for (const k of ['giver', 'token', 'amount', 'claim_key', 'note']) {
+    for (const k of ['giver', 'token', 'amount', 'claim_key', 'note', 'mana_koin']) {
       if (String(expect[k] ?? '') !== String(args[k])) throw new Error(`What would be sent differs from what you reviewed (${k}). Press Review again. Nothing was sent.`);
     }
   }
@@ -309,8 +377,11 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
   const existing = await findGiftByKey({ provider, contract, address: claimKey });
   if (existing) throw new Error('This gift link was already used for a gift. Make a new link. Nothing was sent.');
   args.key_proof = await signCreate(key, { chainId, contract, giver: args.giver, token: args.token, amount: args.amount, expires: args.expires });
-  await assertNoAllowances(provider, contract, [args.token], { network });
-  const operations = await buildCreateOperations(contract, args, meta);
+  const { info } = await readGiftContract({ nodeUrl, provider, address: contract });
+  const mana = BigInt(args.mana_koin);
+  const koinMeta = mana > 0n ? await readTokenMeta(nodeUrl, provider, info.koin) : null;
+  await assertNoAllowances(provider, contract, mana > 0n ? [...new Set([args.token, info.koin])] : [args.token], { network });
+  const operations = await buildCreateOperations(contract, args, meta, { koin: info.koin, koinMeta });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   const gift = await findGiftByKey({ provider, contract, address: claimKey });
@@ -324,6 +395,7 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
 export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
+  if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });
@@ -344,6 +416,62 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   const sent = await signAndSend({ provider, signer, chainId, network, payer: signer.getAddress(), operations, waitMs, onStep });
   onStep('confirm');
   return { ...sent, gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
+}
+
+/**
+ * Claims a gift to `to` WITHOUT any KOIN: the gift contract pays the Mana from the KOIN its giver added, and the
+ * gift key signs (the friend's wallet signs nothing). Works once per gift: if it fails, claim with claimGift.
+ * Returns { transactionId, blockNumber, rcUsed, gift }.
+ */
+export async function claimGiftFree({ provider, nodeUrl, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !nodeUrl) throw new TypeError('provider and nodeUrl are required');
+  if (!ADDRESS.test(String(to))) throw new Error('Type or pick the wallet the gift goes to. Nothing was sent.');
+  if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
+  if (to === link.contract) throw new Error('The gift contract can\'t receive a gift. Nothing was sent.');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  await checkedContract({ nodeUrl, provider, contract: link.contract });
+  const gift = await findGiftByKey({ provider, contract: link.contract, address: link.address });
+  if (!gift || gift.claimKey !== link.address) throw new Error('No gift was found for this link on this network. Nothing was sent.');
+  if (expect && ['id', 'giver', 'token', 'amount', 'claimKey'].some((k) => String(expect[k]) !== String(gift[k]))) {
+    throw new Error('This is not the gift you were shown. Reload the link and read it again. Nothing was sent.');
+  }
+  const risky = unverifiedTokens([gift.token], network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  const words = describeGift(gift, null, await chainNow(provider));
+  if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
+  if (!words.free) throw new Error('This gift has no KOIN for its Mana: claim it from a wallet with KOIN (Kondor). Nothing was sent.');
+  const ready = await freeClaimReady({ provider, contract: link.contract, gift });
+  if (!ready.ok) throw new Error(`${ready.reason} Claim it from a wallet with KOIN (Kondor). Nothing was sent.`);
+  const nonce = await provider.getNextNonce(link.address);
+  const rcLimit = freeClaimRcLimit(gift.manaKoin);
+  const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
+  const operations = await buildClaimOperations(link.contract, { id: gift.id, to, signature });
+  const keySigner = new Signer({ privateKey: toHex(link.key), provider, chainId });
+  const transaction = new Transaction({ signer: keySigner, provider, options: { chainId, payer: link.contract, payee: link.address, nonce, rcLimit: String(rcLimit) } });
+  for (const op of operations) await transaction.pushOperation(op);
+  await transaction.prepare();
+  const h = transaction.transaction.header;
+  if (h.payer !== link.contract || h.payee !== link.address || h.nonce !== nonce || String(h.rc_limit) !== String(rcLimit) || transaction.transaction.operations.length !== 1) {
+    throw new Error('The claim was not built as expected. Nothing was sent.');
+  }
+  onStep('sign');
+  await transaction.sign();
+  onStep('send');
+  let receipt;
+  try {
+    receipt = await transaction.send({ broadcast: true });
+  } catch (e) {
+    // the node refused it (it would revert): it never reached a block, so nothing was paid and the free try stays
+    let why = String(e?.message ?? e);
+    try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
+    throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
+  }
+  if (receipt?.reverted) throw new Error(`The free claim was sent but failed (${(receipt.logs ?? []).join('; ')}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  onStep('wait');
+  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  onStep('confirm');
+  return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0), gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 
 /** Takes a gift back to its giver (the giver any time before it is claimed; anyone after it expires). */
@@ -371,17 +499,20 @@ export async function takeBackGift({ provider, nodeUrl, signer, contract, id, ne
  * Deploys the shared gift contract from a NEW, empty account (that account's address becomes the contract's).
  * The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
  */
-export async function deployGifts({ provider, nodeUrl, signer, bytecode, network, waitMs = 90_000, onStep = () => {} }) {
+export async function deployGifts({ provider, nodeUrl, signer, bytecode, network, koin, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
+  if (chainId === MAINNET_CHAIN_ID && koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
+  if (!ADDRESS.test(String(koin))) throw new Error('Type the KOIN contract address of this network. Nothing was sent.');
+  if (!(await readContractState(nodeUrl, koin)).exists) throw new Error('There is no contract at that KOIN address on this network. Nothing was sent.');
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The gift contract code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const contract = signer.getAddress();
   const state = await readContractState(nodeUrl, contract);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the gift contract. Nothing was sent.');
   await checkSetupAccount(provider, contract, { network });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations: clone(buildDeployOperations(contract, bytecode)), waitMs, onStep });
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations: clone(await buildDeployOperations(contract, bytecode, koin)), waitMs, onStep });
   onStep('confirm');
   const c = await readGiftContract({ nodeUrl, provider, address: contract });
   if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the gift contract does not read back as expected yet: ${c.reason}`);

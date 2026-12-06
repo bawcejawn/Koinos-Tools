@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, GIFTS_ABI } from '../src/abi.js';
-import { DEPLOYMENTS, DOMAIN, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/gifts.js';
+import { DEPLOYMENTS, DOMAIN, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/gifts.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -35,7 +35,7 @@ test('the page offers exactly the build CI makes', () => {
 
 test('read-only methods are marked so wallets and explorers treat them as reads', () => {
   for (const m of ['get_info', 'get_gift', 'get_gifts', 'get_account_gifts']) assert.equal(GIFTS_ABI.methods[m].read_only, true, m);
-  for (const m of ['create', 'claim', 'take_back']) assert.equal(GIFTS_ABI.methods[m].read_only, false, m);
+  for (const m of ['create', 'claim', 'take_back', 'initialize']) assert.equal(GIFTS_ABI.methods[m].read_only, false, m);
 });
 
 test('authorize lets only the contract itself act for its address, and never allows new code', () => {
@@ -86,4 +86,56 @@ test('actions for a person accept only a direct call or the person\'s own smart 
 
 test('no mainnet gift contract is pinned until Carl sets one up', () => {
   assert.ok(DEPLOYMENTS.mainnet === null || /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(DEPLOYMENTS.mainnet));
+});
+
+test('authorize: before set up only the contract\'s own key; after, only its own code moves tokens, it pays only for _paysFor, never new code', () => {
+  const auth = src.slice(src.indexOf('authorize(args: authority.authorize_arguments)'));
+  assert.match(auth, /if \(this\.setup\.get\(\)!\.koin\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\);/);
+  assert.match(auth, /transaction_application\) return new authority\.authorize_result\(this\._paysFor\(\)\);/);
+  const init = body('initialize');
+  assert.match(init, /"this gift contract is already set up"/);
+  assert.match(init, /System\.requireAuthority\(authority\.authorization_type\.contract_call, this\.contractId\)/);
+  assert.match(init, /authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
+});
+
+test('the gift pays only for one good claim of itself, signed by its own key alone, with a Mana limit it can cover', () => {
+  const pays = src.slice(src.indexOf('  _paysFor(): bool {'), src.indexOf('  // ---------- authority ----------'));
+  for (const rule of [
+    /if \(this\.lock\.get\(\)!\.value != 0\) return false;/,
+    /if \(!Arrays\.equal\(h\.payer, this\.contractId\)\) return false;/,
+    /if \(tx\.operations\.length != 1\) return false;/,
+    /op\.upload_contract != null \|\| op\.set_system_call != null \|\| op\.set_system_contract != null\) return false;/,
+    /if \(call\.entry_point != CLAIM \|\| !Arrays\.equal\(call\.contract_id, this\.contractId\)\) return false;/,
+    /if \(!Arrays\.equal\(Protobuf\.encode\(c, gifts\.claim_args\.encode\), call\.args\)\) return false;/,
+    /g\.state != OPEN \|\| this\._now\(\) >= g\.expires \|\| g\.mana_koin == 0\) return false;/,
+    /if \(!Arrays\.equal\(g\.claim_key, h\.payee\)\) return false;/,
+    /const most = g\.mana_koin < MAX_RC \? g\.mana_koin : MAX_RC;\s*if \(h\.rc_limit < MIN_RC \|\| h\.rc_limit > most\) return false;/,
+    /nonceValue\(h\.nonce\) != 1 \|\| nonceValue\(System\.getAccountNonce\(h\.payee\)\) != 0\) return false;/,
+    /if \(tx\.signatures\.length != 1 \|\| !isSignedBy\(h\.payee\) \|\| !this\._isPlainWallet\(h\.payee\)\) return false;/,
+    /if \(!transactionIsExact\(tx\)\) return false;/,
+    /return this\._signedBy\(c\.signature, this\._claimDigest\(g\.id, c\.to\), g\.claim_key\);/,
+  ]) assert.match(pays, rule);
+  assert.match(src, /const CLAIM: u32 = 0xdd1b3c31;/);
+  assert.equal(ENTRY.claim, 0xdd1b3c31);
+  assert.match(pays, /if \(!isChecksumAddress\(c\.to\) \|\| Arrays\.equal\(c\.to, this\.contractId\)\) return false;/);
+});
+
+test('a claim refuses an address with a typo: the last 4 bytes must be its double-sha256 checksum', () => {
+  assert.match(src, /function isChecksumAddress\(a: Uint8Array\): bool \{\s*if \(!isAddress\(a\)\) return false;\s*const h1 = System\.hash\(Crypto\.multicodec\.sha2_256, a\.slice\(0, 21\)\)!;\s*const h2 = System\.hash\(Crypto\.multicodec\.sha2_256, h1\.slice\(2\)\)!;\s*for \(let i = 0; i < 4; i\+\+\) if \(h2\[2 \+ i\] != a\[21 \+ i\]\) return false;/);
+  assert.match(body('claim'), /System\.require\(isChecksumAddress\(args\.to\), "to must be a Koinos address \(check it for typos\)"\);/);
+});
+
+test('the KOIN a giver adds for Mana: at least 0.2 KOIN; kept as Mana once a paid claim used or tried it, otherwise back to the giver', () => {
+  assert.match(src, new RegExp(`export const MIN_RC: u64 = ${MIN_RC.toLocaleString('en').replace(/,/g, '_')};`));
+  assert.match(src, new RegExp(`export const MAX_RC: u64 = ${MAX_RC.toLocaleString('en').replace(/,/g, '_')};`));
+  assert.match(src, new RegExp(`export const MIN_MANA_KOIN: u64 = ${MIN_MANA_KOIN.toLocaleString('en').replace(/,/g, '_')};`));
+  assert.ok(MIN_MANA_KOIN >= MIN_RC && MIN_RC < MAX_RC);
+  const create = body('create');
+  assert.match(create, /args\.mana_koin == 0 \|\| \(args\.mana_koin >= MIN_MANA_KOIN && args\.mana_koin <= MAX_RC\)/);
+  assert.match(create, /if \(g\.mana_koin > 0\) this\._pull\(koin, g\.giver, g\.mana_koin\);/);
+  const claim = body('claim');
+  assert.match(claim, /System\.getTransactionField\("header\.payer"\)/);
+  assert.match(claim, /if \(g\.mana_koin > 0 && !paid\) this\._push\(this\._koin\(\), g\.giver, g\.mana_koin\);/);
+  assert.match(body('take_back'), /if \(g\.mana_koin > 0 && !tried\) this\._push\(this\._koin\(\), g\.giver, g\.mana_koin\);/);
+  assert.match(src, /_manaTried\(g: gifts\.gift\): bool \{\s*return g\.mana_koin > 0 && nonceValue\(System\.getAccountNonce\(g\.claim_key\)\) > 0;/);
 });

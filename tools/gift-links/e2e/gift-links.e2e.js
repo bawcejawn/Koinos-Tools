@@ -18,11 +18,13 @@ import { makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { FREEZE_TOKEN_ABI } from '../../escrow/e2e/contracts/freeze-token/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
-  GIFTS_ABI, TEMPLATE_SHA256, buildDeployOperations, claimGift, createGift, deployGifts, findGiftByKey,
-  giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
+  GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey,
+  freeClaimRcLimit, giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
 } from '../src/gifts.js';
+import { Signer } from 'koilib';
 import { pageTests } from './page.js';
 
 const PROJECT = 'koinos-tools-gift-links-test';
@@ -89,25 +91,39 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
   const approve = async (owner, token, value) => (await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner, spender: G, value: String(value) }, { onlyOperation: true })).operation;
 
   await t.test('deploy: refused for mainnet and changed code, then done from a new account', async () => {
-    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, network: 'mainnet' }), /not Koinos mainnet/);
+    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, network: 'mainnet', koin: KOIN }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
-    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode: changed }), /not a build published/);
-    const d = await deployGifts({ ...base, signer: deployer, bytecode });
+    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode: changed, koin: KOIN }), /not a build published/);
+    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode }), /KOIN contract address/);
+    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, koin: A }), /no contract at that KOIN address/);
+    const d = await deployGifts({ ...base, signer: deployer, bytecode, koin: KOIN });
     assert.equal(d.contract, G);
     const c = await readGiftContract({ nodeUrl, provider, address: G });
     assert.equal(c.ok, true, c.reason);
     assert.equal(c.info.template, 'koinos-tools-gifts/1');
-    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode }), /already has a contract/);
+    assert.equal(c.info.koin, KOIN);
+    assert.deepEqual([c.info.minRc, c.info.maxRc, c.info.minManaKoin], [MIN_RC, MAX_RC, MIN_MANA_KOIN]);
+    await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, koin: KOIN }), /already has a contract/);
+    // set up once: initialize again is refused, even signed by the contract's own key
+    assert.notEqual(await raw(deployer, [await op('initialize', { koin: KOIN })]), 'ok');
   });
 
   await t.test('a gift contract uploaded the unsafe way is refused by the page code', async () => {
     const other = await chain.newAccount({ koin: '500', token: '0' });
     other.provider = provider;
-    const [upload] = buildDeployOperations(other.getAddress(), bytecode);
+    const [upload, init] = await buildDeployOperations(other.getAddress(), bytecode, KOIN);
     upload.upload_contract.authorizes_upload_contract = false;
+    // initialize itself refuses a contract its key could still change
+    assert.match(await raw(other, [upload, init]), /all three 'authorizes' options/);
     assert.equal(await raw(other, [upload]), 'ok');
     assert.match((await readGiftContract({ nodeUrl, provider, address: other.getAddress() })).reason, /not set up the safe way/);
+    // uploaded the safe way but never set up: refused too, and it takes no gifts
+    const third = await chain.newAccount({ koin: '500', token: '0' });
+    third.provider = provider;
+    const [upload3] = await buildDeployOperations(third.getAddress(), bytecode, KOIN);
+    assert.equal(await raw(third, [upload3]), 'ok');
+    assert.match((await readGiftContract({ nodeUrl, provider, address: third.getAddress() })).reason, /never set up/);
   });
 
   let k1;
@@ -120,8 +136,9 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.equal(r.gift.amount, 25n * E8);
     assert.equal(r.gift.claimKey, k1.address);
     assert.equal(r.gift.state, 'open');
-    assert.ok(before - await balance(KOIN, A) >= 25n * E8);
-    assert.equal(await balance(KOIN, G) - heldBefore, 25n * E8);
+    assert.equal(r.gift.manaKoin, MIN_MANA_KOIN, 'by default the giver adds KOIN for the claim\'s Mana');
+    assert.ok(before - await balance(KOIN, A) >= 25n * E8 + MIN_MANA_KOIN);
+    assert.equal(await balance(KOIN, G) - heldBefore, 25n * E8 + MIN_MANA_KOIN);
     const found = await findGiftByKey({ provider, contract: G, address: linkOf(k1).address });
     assert.equal(found.id, 1n);
     await assert.rejects(createGift({ ...base, signer: alice, contract: G, key: k1.key, form: { token: KOIN, amount: '1', days: '1' } }), /already used/);
@@ -162,12 +179,16 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
   await t.test('Bob claims to his own wallet; a second claim is refused', async () => {
     const before = await balance(KOIN, B);
     const heldBefore = await balance(KOIN, G);
+    const aliceBefore = await balance(KOIN, A);
     const r = await claimGift({ ...base, signer: bob, link: linkOf(k1), to: B });
     assert.equal(r.gift.state, 'claimed');
     assert.equal(r.gift.claimedBy, B);
+    assert.equal(r.gift.manaUsed, false);
     // Bob paid some Mana, never KOIN: his balance only grew
     assert.equal(await balance(KOIN, B) - before, 25n * E8);
-    assert.equal(heldBefore - await balance(KOIN, G), 25n * E8);
+    // Bob paid his own Mana, so the KOIN Alice added for it went back to her
+    assert.equal(await balance(KOIN, A) - aliceBefore, MIN_MANA_KOIN);
+    assert.equal(heldBefore - await balance(KOIN, G), 25n * E8 + MIN_MANA_KOIN);
     await assert.rejects(claimGift({ ...base, signer: carol, link: linkOf(k1), to: C }), /already claimed|Claimed/);
     assert.match(await raw(carol, [await op('claim', { id: '1', to: B, signature: await signClaim(k1.key, { chainId, contract: G, id: 1n, to: B }) })]), /already claimed/);
   });
@@ -189,9 +210,12 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await assert.rejects(takeBackGift({ ...base, signer: carol, contract: G, id }), /Only the giver/);
     assert.match(await raw(carol, [await op('take_back', { id: String(id) })]), /not signed by the giver|authorized/);
     const before = await balance(TKN, A);
+    const heldKoin = await balance(KOIN, G);
     const back = await takeBackGift({ ...base, signer: alice, contract: G, id });
     assert.equal(back.gift.state, 'returned');
+    assert.equal(back.gift.manaUsed, false);
     assert.equal(await balance(TKN, A) - before, 10n * E8);
+    assert.equal(heldKoin - await balance(KOIN, G), MIN_MANA_KOIN, 'the unused KOIN for Mana went back too');
     await assert.rejects(claimGift({ ...base, signer: bob, link: linkOf(k), to: B }), /Taken back/);
     assert.match(await raw(bob, [await op('claim', { id: String(id), to: B, signature: await signClaim(k.key, { chainId, contract: G, id, to: B }) })]), /already claimed or taken back/);
   });
@@ -280,9 +304,169 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const k = new Contract({ id: KOIN, abi: utils.tokenAbi, provider, signer: deployer });
     const move = (await k.functions.transfer({ from: G, to: deployer.getAddress(), value: String(held) }, { onlyOperation: true })).operation;
     assert.notEqual(await raw(deployer, [move]), 'ok');
-    const [upload] = buildDeployOperations(G, bytecode);
+    const [upload] = await buildDeployOperations(G, bytecode, KOIN);
     assert.notEqual(await raw(deployer, [upload]), 'ok');
     assert.equal(await balance(KOIN, G), held);
+  });
+
+  // A transaction the gift contract would pay for, built by hand (so every rule can be broken one at a time).
+  const paidClaim = async ({ key, id, to, signature, payee = key.address, signers = [key], nonce = 1, rcLimit = MAX_RC, extraOps = [], ops = null, pad = false }) => {
+    const sig = signature ?? await signClaim(key.key, { chainId, contract: G, id, to });
+    const claimOp = await op('claim', { id: String(id), to, signature: sig });
+    // pad: an unknown field (15, varint 1) appended to the claim's arguments
+    if (pad) claimOp.call_contract.args = utils.encodeBase64url(new Uint8Array([...utils.decodeBase64url(claimOp.call_contract.args), 0x78, 0x01]));
+    // a koinos value_type with uint64_value (field 5), as koilib writes it
+    const nonceBytes = utils.encodeBase64url(new Uint8Array([40, nonce]));
+    const hex = (k) => Buffer.from(k.key).toString('hex');
+    const tx = new Transaction({ signer: new Signer({ privateKey: hex(signers[0]), provider, chainId }), provider, options: { chainId, payer: G, payee, nonce: nonceBytes, rcLimit: String(rcLimit) } });
+    for (const o of ops ?? [claimOp, ...extraOps]) await tx.pushOperation(o);
+    await tx.prepare();
+    for (const s of signers) await new Signer({ privateKey: hex(s), provider, chainId }).signTransaction(tx.transaction);
+    try {
+      const r = await provider.sendTransaction(tx.transaction, true);
+      if (r?.receipt?.reverted) return `reverted: ${(r.receipt.logs ?? []).join('; ')}`;
+      await provider.wait(tx.transaction.id, 'byBlock', 60_000);
+      return 'ok';
+    } catch (e) {
+      return String(e.message);
+    }
+  };
+  const giftWith = async (form, signer = alice) => {
+    const k = newGiftKey();
+    const r = await createGift({ ...base, signer, contract: G, key: k.key, form: { days: '1', ...form } });
+    return { k, gift: r.gift };
+  };
+
+  await t.test('a brand-new wallet with NO KOIN claims a gift with just the link: the gift pays the Mana', async () => {
+    const newbie = newGiftKey().address; // an address that has never had anything
+    assert.equal(await balance(KOIN, newbie), 0n);
+    for (const [token, amount] of [[TKN, '5'], [KOIN, '7']]) {
+      const { k, gift } = await giftWith({ token, amount });
+      const heldKoin = await balance(KOIN, G);
+      const aliceKoin = await balance(KOIN, A);
+      const before = await balance(token, newbie);
+      const r = await claimGiftFree({ ...base, link: linkOf(k), to: newbie });
+      t.diagnostic(`free claim of ${token === KOIN ? 'KOIN' : 'TKN'} used ${r.rcUsed} Mana (limit ${freeClaimRcLimit(gift.manaKoin)}, floor ${MIN_RC})`);
+      assert.ok(r.rcUsed > 0n && r.rcUsed < MIN_RC, `a claim needs well under the floor: ${r.rcUsed}`);
+      assert.equal(r.gift.state, 'claimed');
+      assert.equal(r.gift.claimedBy, newbie);
+      assert.equal(r.gift.manaUsed, true);
+      assert.equal(await balance(token, newbie) - before, BigInt(amount) * E8);
+      // the KOIN Alice added stays in the contract, as Mana; only the gift left
+      assert.equal(heldKoin - await balance(KOIN, G), token === KOIN ? 7n * E8 : 0n);
+      assert.equal(await balance(KOIN, A), aliceKoin);
+      // one paid try per gift
+      await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: newbie }), /Claimed/);
+    }
+    assert.equal(await balance(KOIN, newbie), 7n * E8, 'the newbie got only the KOIN gift, and signed and paid nothing');
+  });
+
+  await t.test('the gift contract pays for nothing but one good claim of a gift with KOIN for Mana', async () => {
+    const someone = newGiftKey().address;
+    const held = async () => [await balance(KOIN, G), (await provider.getAccountRc(G))];
+    const { k, gift } = await giftWith({ token: TKN, amount: '2' });
+    const id = gift.id;
+    const before = await held();
+    const refused = async (what, opts) => {
+      const res = await paidClaim({ key: k, id, to: someone, ...opts });
+      assert.notEqual(res, 'ok', what);
+      assert.equal((await readGift({ provider, contract: G, id })).state, 'open', what);
+    };
+    const stranger = newGiftKey();
+    await refused('signed by another key as payee', { payee: stranger.address, signers: [stranger] });
+    await refused('two signatures', { signers: [k, stranger] });
+    await refused('Mana limit under the floor', { rcLimit: MIN_RC - 1n });
+    await refused('Mana limit over the cap', { rcLimit: MAX_RC + 1n });
+    await refused('a nonce other than the key\'s first', { nonce: 2 });
+    await refused('a claim signed for another wallet (it would fail at the contract\'s cost)', { signature: await signClaim(k.key, { chainId, contract: G, id, to: B }) });
+    await refused('padded claim arguments', { pad: true });
+    const steal = (await new Contract({ id: KOIN, abi: utils.tokenAbi }).functions.transfer({ from: G, to: someone, value: '1' }, { onlyOperation: true })).operation;
+    await refused('an extra operation (a KOIN transfer out of the contract)', { extraOps: [steal] });
+    await refused('a take-back paid by the contract', { ops: [await op('take_back', { id: String(id) })] });
+    await refused('a KOIN transfer alone, paid by the contract', { ops: [steal] });
+    // a gift the giver added no KOIN for: the contract pays nothing
+    const { k: k0, gift: g0 } = await giftWith({ token: TKN, amount: '1', payMana: false });
+    assert.equal(g0.manaKoin, 0n);
+    assert.notEqual(await paidClaim({ key: k0, id: g0.id, to: someone }), 'ok');
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k0), to: someone }), /no KOIN for its Mana/);
+    // a Mana limit above the KOIN the giver added is refused (0.2 KOIN added, limit 0.2 KOIN + 1)
+    assert.notEqual(await paidClaim({ key: k, id, to: someone, rcLimit: MIN_MANA_KOIN + 1n }), 'ok');
+    const after = await held();
+    assert.equal(after[0], before[0], 'no KOIN moved');
+    // finally the good claim still works
+    assert.equal(await paidClaim({ key: k, id, to: someone, rcLimit: MIN_MANA_KOIN }), 'ok');
+    assert.equal((await readGift({ provider, contract: G, id })).manaUsed, true);
+    // and the same key can't get a second paid transaction, for any gift
+    assert.notEqual(await paidClaim({ key: k, id, to: someone, nonce: 2 }), 'ok');
+  });
+
+  await t.test('a paid try that fails keeps the KOIN for Mana; the gift can still be claimed or taken back the normal way', async () => {
+    const { k, gift } = await giftWith({ token: TKN, amount: '1' });
+    // the gift key spends its first nonce on something else the contract won't pay for... it has no KOIN, so fund it
+    // a little and let it send a plain transfer itself: the paid try is then gone for good
+    await chain.fund(k.address, { koin: '10', token: '0' });
+    const keySigner = new Signer({ privateKey: Buffer.from(k.key).toString('hex'), provider, chainId });
+    const move = (await new Contract({ id: KOIN, abi: utils.tokenAbi }).functions.transfer({ from: k.address, to: A, value: '1' }, { onlyOperation: true })).operation;
+    assert.equal(await raw(keySigner, [move]), 'ok');
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: B }), /already tried/);
+    assert.notEqual(await paidClaim({ key: k, id: gift.id, to: B, nonce: 2 }), 'ok');
+    // take back: the KOIN for Mana stays in the contract (its key has sent a transaction)
+    const heldKoin = await balance(KOIN, G);
+    const r = await takeBackGift({ ...base, signer: alice, contract: G, id: gift.id });
+    assert.equal(r.gift.manaUsed, true);
+    assert.equal(await balance(KOIN, G), heldKoin);
+  });
+
+  await t.test('a free claim the token refuses is never sent: nothing is spent and the free try stays for later', async () => {
+    const FRZ = await deployTest('freeze-token', FREEZE_TOKEN_ABI);
+    const frz = new Contract({ id: FRZ, abi: FREEZE_TOKEN_ABI, provider });
+    const frzOp = async (fn, args) => (await frz.functions[fn](args, { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [await frzOp('mint', { to: A, value: String(10n * E8) })]), 'ok');
+    const k = newGiftKey();
+    const args = await proven({ giver: A, token: FRZ, amount: String(3n * E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' }, k);
+    args.mana_koin = String(MIN_MANA_KOIN);
+    assert.equal(await raw(alice, [await op('create', args)]), 'ok'); // the test token has no approve: the giver's signature is enough
+    const gift = await findGiftByKey({ provider, contract: G, address: k.address });
+    assert.equal(gift.manaKoin, MIN_MANA_KOIN);
+    assert.equal(await raw(alice, [await frzOp('set_frozen', { value: true })]), 'ok');
+    const to = newGiftKey().address;
+    const heldKoin = await balance(KOIN, G);
+    const rc = BigInt(await provider.getAccountRc(G));
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to }), /refused \(transfers are frozen\).*Nothing was sent/);
+    await new Promise((r) => setTimeout(r, 6000)); // a few blocks
+    assert.equal(BigInt(await provider.getNonce(k.address).catch(() => 0)), 0n, 'the node never took the claim');
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'open');
+    assert.equal(await balance(KOIN, G), heldKoin);
+    assert.ok(BigInt(await provider.getAccountRc(G)) >= rc, 'the contract paid no Mana');
+    // once the token works again, the same link claims for free
+    assert.equal(await raw(alice, [await frzOp('set_frozen', { value: false })]), 'ok');
+    const r = await claimGiftFree({ ...base, link: linkOf(k), to });
+    assert.equal(r.gift.state, 'claimed');
+    assert.equal(r.gift.manaUsed, true);
+    assert.equal(await balance(FRZ, to), 3n * E8);
+  });
+
+  await t.test('a claim to an address with a typo, and more KOIN for Mana than one claim can use, are refused', async () => {
+    const { k, gift } = await giftWith({ token: TKN, amount: '1' });
+    // change one byte of a real address: still 25 bytes, but the checksum no longer matches
+    const bytes = utils.decodeBase58(B);
+    bytes[5] ^= 1;
+    const typo = utils.encodeBase58(bytes);
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: typo }), /typo/);
+    await assert.rejects(claimGift({ ...base, signer: bob, link: linkOf(k), to: typo }), /typo/);
+    // koilib refuses to encode such an address, so the claim is encoded by hand (the contract checks the address
+    // before the signature, so any 65 bytes do)
+    const varint = (n) => { const out = []; let v = BigInt(n); do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v); return out; };
+    const claimArgs = Uint8Array.from([0x08, ...varint(gift.id), 0x12, 25, ...bytes, 0x1a, 65, ...new Array(65).fill(1)]);
+    const rawClaim = { call_contract: { contract_id: G, entry_point: 0xdd1b3c31, args: utils.encodeBase64url(claimArgs) } };
+    assert.match(await raw(bob, [rawClaim]), /check it for typos/);
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'open');
+    const k2 = newGiftKey();
+    const args = await proven({ giver: A, token: KOIN, amount: String(E8), claim_key: k2.address, expires: String(await now() + 3_600_000), note: '' }, k2);
+    args.mana_koin = String(MAX_RC + 1n);
+    assert.match(await raw(alice, [await op('create', args)]), /0\.2 to 0\.5 KOIN/);
+    args.mana_koin = String(MIN_MANA_KOIN - 1n);
+    assert.match(await raw(alice, [await op('create', args)]), /0\.2 to 0\.5 KOIN/);
   });
 
   await t.test('stress: seeded random gifts, claims and take-backs; the contract always holds every open gift', async () => {
@@ -297,7 +481,10 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const start = await held();
     const model = { ...start };
     for (const g of (await gifts().functions.get_gifts({ start: '0', limit: 50, descending: true })).result?.gifts ?? []) {
-      if (g.state === 1) open.set(BigInt(g.id), { token: g.token, amount: BigInt(g.amount), giver: g.giver, key: null });
+      if (g.state !== 1 || ![KOIN, TKN].includes(g.token)) continue;
+      // a gift whose key already sent a transaction keeps its KOIN for Mana when taken back
+      const tried = BigInt(await provider.getNonce(g.claim_key).catch(() => 0)) > 0n;
+      open.set(BigInt(g.id), { token: g.token, amount: BigInt(g.amount), mana: tried ? 0n : BigInt(g.mana_koin ?? 0), giver: g.giver, key: null });
     }
     for (let step = 0; step < steps; step += 1) {
       const who = rng.pick(people);
@@ -309,32 +496,47 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
         const have = await balance(token, me);
         const amount = rng.edgeAmount(have / 4n);
         const k = newGiftKey();
+        // half the gifts are free to claim: the giver adds KOIN for the claim's Mana
+        const mana = rng.int(0, 1) === 0 ? MIN_MANA_KOIN : 0n;
         const args = await proven({ giver: me, token, amount: String(amount), claim_key: k.address, expires: String(await now() + 3_600_000), note: `s${step}` }, k);
+        args.mana_koin = String(mana);
         const ops = token === TKN ? [await approve(me, token, amount), await op('create', args)] : [await op('create', args)];
         const res = await raw(who, ops);
         // KOIN also pays the Mana, so the whole balance can't be given
-        const ok = amount > 0n && amount <= (token === KOIN ? have - E8 : have);
+        const ok = amount > 0n && amount <= (token === KOIN ? have - E8 - mana : have) && await balance(KOIN, me) > mana + E8;
         if (res === 'ok') {
           assert.ok(amount > 0n && amount <= have, `${ctx}: accepted ${amount} of ${have}`);
           const g = await findGiftByKey({ provider, contract: G, address: k.address });
-          open.set(g.id, { token, amount, giver: me, key: k });
+          assert.equal(g.manaKoin, mana, ctx);
+          open.set(g.id, { token, amount, mana, giver: me, key: k });
           model[token] += amount;
+          model[KOIN] += mana;
         } else {
           assert.ok(!ok || token === KOIN, `${ctx}: refused ${amount} of ${have}: ${res}`);
         }
       } else if (action === 'claim' || action === 'take_back' || action === 'stranger') {
         const [id, g] = rng.pick([...open.entries()]);
-        if (action === 'claim' && g.key) {
+        if (action === 'claim' && g.key && g.mana > 0n && rng.int(0, 1) === 0) {
+          // a free claim to a brand-new address: the gift pays the Mana and its KOIN for Mana stays in the contract
+          const to = newGiftKey().address;
+          const r = await claimGiftFree({ ...base, link: linkOf(g.key), to });
+          assert.equal(r.gift.manaUsed, true, ctx);
+          assert.equal(await balance(g.token, to), g.amount, ctx);
+          open.delete(id);
+          model[g.token] -= g.amount;
+        } else if (action === 'claim' && g.key) {
           const to = rng.pick([A, B, C]);
           const before = await balance(g.token, to);
           assert.equal(await raw(who, [await op('claim', { id: String(id), to, signature: await signClaim(g.key.key, { chainId, contract: G, id, to }) })]), 'ok', ctx);
           assert.equal(await balance(g.token, to) - before, g.amount, ctx);
           open.delete(id);
           model[g.token] -= g.amount;
+          model[KOIN] -= g.mana; // claimed with the claimer's own Mana: the KOIN for Mana goes back to the giver
         } else if (action === 'take_back' && me === g.giver) {
           assert.equal(await raw(who, [await op('take_back', { id: String(id) })]), 'ok', ctx);
           open.delete(id);
           model[g.token] -= g.amount;
+          model[KOIN] -= g.mana;
         } else if (me !== g.giver) {
           // a stranger: neither take back nor a claim with a made-up key works
           assert.notEqual(await raw(who, [await op('take_back', { id: String(id) })]), 'ok', ctx);

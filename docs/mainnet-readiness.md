@@ -280,6 +280,17 @@ open gift. The independent review found:
 4. **Low, fixed.** The key leaves the address bar once the gift is claimed; the page says the giver can take a
    gift back until a claim lands; a token's own error text is labelled as the token's.
 
+**Free to claim (2026-12-06).** The giver adds 0.2 KOIN and the gift contract pays its claim's Mana, so a wallet with
+no KOIN can claim. The chain test claims a TKN and a KOIN gift to an address that never had anything (about 6 and
+3 million Mana used), and checks that the contract refuses to pay for: another key as payee, two signatures, a Mana
+limit under 0.1 KOIN, over 0.5 KOIN or over what the giver added, a nonce other than the key's first, a claim signed
+for another wallet, padded arguments, an extra operation, a take-back, a plain KOIN transfer, and a gift with no
+KOIN added. One paid try per gift; a used or tried try keeps the 0.2 KOIN in the contract (KOIN spent as Mana can't
+move until it refills), otherwise it goes back to the giver. The browser test claims with no wallet app at all. A free claim the token refuses (a test token that freezes
+transfers) is turned away by the node before any block, so nothing is paid and the link claims for free later; addresses with a typo (bad checksum) are refused by the
+page and the contract. The KOIN address is set once by `initialize`; the page refuses any other than the real KOIN on
+mainnet, but on test networks it trusts the address given at deploy (the local kit has no name service to ask).
+
 ### Allowance revoke and names
 
 No findings. The revoke transaction is checked byte for byte (approve, the listed spender, value 0), and

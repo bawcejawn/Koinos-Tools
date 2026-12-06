@@ -22,7 +22,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🎁</span><h1>Gift links</h1></div>
     <p class="tagline">Send KOIN or a token as a link anyone can claim.</p>
-    <ul class="facts" aria-label="At a glance"><li>No address needed</li><li>Take it back until claimed</li><li>Link or QR code</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>No address needed</li><li>Can be free to claim</li><li>Take it back until claimed</li><li>Link or QR code</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -41,7 +41,7 @@
     <ol class="steps">
       <li><strong>To give:</strong> press <strong>Connect Kondor</strong>, pick the token and amount, then press <strong>Make the gift</strong>.</li>
       <li>Copy the link (or the QR code) <strong>before</strong> you approve in Kondor, and send it.</li>
-      <li><strong>To claim:</strong> open the link, press <strong>Connect Kondor</strong>, then <strong>Claim to my wallet</strong>.</li>
+      <li><strong>To claim:</strong> open the link, paste your wallet address (or press <strong>Connect Kondor</strong>), then press <strong>Claim for free</strong>. No KOIN needed: the giver paid for it.</li>
       <li>Changed your mind? Under <strong>My gifts</strong>, press <strong>Take back</strong> on a gift nobody claimed yet.</li>
     </ol>
     <p class="notice safe">This page never asks for your wallet's key or seed phrase. The link holds a one-time gift key that can only send this gift, so <strong>the link is the gift</strong>: share it like cash, only with the person it is for.</p>
@@ -60,6 +60,8 @@
         <p class="hint">On the local test chain, paste the address of the gift contract you set up there, or set one up below.</p>
         <h3>Set up the gift contract (once per network)</h3>
         <p class="hint">Needed only once for everyone on a network. Make a NEW, empty account in Kondor with a little KOIN for Mana: its address becomes the gift contract, and that KOIN stays there for good.</p>
+        <label for="deploy-koin">KOIN contract address (test chains only; mainnet uses the real KOIN)</label>
+        <input id="deploy-koin" type="text" placeholder="1... (npm run chain prints it)" autocomplete="off" spellcheck="false" maxlength="40">
         <label for="deploy-account">New account (becomes the gift contract)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
         <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
@@ -88,6 +90,8 @@
           <input id="days" type="number" min="1" max="365" value="30">
           <label for="note">Note (optional, public on the chain)</label>
           <input id="note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
+          <label><input id="pay-mana" type="checkbox" checked> Free to claim: add 0.2 KOIN so my friend needs no KOIN</label>
+          <p class="hint">Claiming costs a little Mana, and Mana comes from KOIN. With this ticked, the gift pays its own claim, so a brand-new wallet can claim it. Once a free claim is tried, the 0.2 KOIN stays in the gift contract as Mana. If you take the gift back before that, it comes back to you.</p>
           <p id="make-risk-row" hidden><label><input id="make-risk-ok" type="checkbox"> I understand this token is not on the verified token list</label></p>
         </div>
         <p class="actions"><button id="make-gift" type="button">Make the gift</button></p>
@@ -113,23 +117,25 @@
         <input id="claim-to" type="text" data-wallet-fill="koinos" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <p id="risk-row" hidden><label><input id="risk-ok" type="checkbox"> I understand the risk of a token that is not verified</label></p>
         <p class="actions"><button id="claim" type="button" disabled>Claim to my wallet</button></p>
+        <p id="claim-how" class="hint"></p>
+        <p class="actions"><button id="use-kondor" type="button" class="secondary" hidden>Claim with my own Kondor instead</button></p>
         <p class="hint">Until your claim is in a block, the giver can still take the gift back.</p>
         <p id="open-status" class="result" role="status" aria-live="polite"></p>
-        <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and open this link again. Claiming uses a little Mana, which comes from KOIN in the wallet that sends the claim. Want to give a gift yourself? <a href="./">Make your own</a>.</p>
+        <p class="hint">No wallet yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and paste its address above. Want to give a gift yourself? <a href="./">Make your own</a>.</p>
       </section>
     </section>
 
     <h2>Code example</h2>
     <p>Make a gift from your own app or bot, and claim one (Node.js 22 or a browser; your wallet signs).</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createGift, claimGift, giftLink, newGiftKey, readGiftLink } from './tools/gift-links/src/gifts.js';
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createGift, claimGiftFree, giftLink, newGiftKey, readGiftLink } from './tools/gift-links/src/gifts.js';
 
 const gift = newGiftKey(); // a new one-time key, for this gift only
 const link = giftLink({ contract: GIFTS, key: gift.key }); // send this to your friend
 await createGift({ provider, nodeUrl, signer, contract: GIFTS, network: 'mainnet', key: gift.key,
-  form: { token: KOIN, amount: '20', days: '30', note: 'Happy birthday' } });
+  form: { token: KOIN, amount: '20', days: '30', note: 'Happy birthday', payMana: true } }); // + 0.2 KOIN for the claim's Mana
 
-// Your friend, with the link:
-await claimGift({ provider, nodeUrl, signer: friend, network: 'mainnet', link: readGiftLink(new URL(link).hash), to: friend.getAddress() });</pre></div>
+// Your friend, with the link and any address (no KOIN, no signing):
+await claimGiftFree({ provider, nodeUrl, network: 'mainnet', link: readGiftLink(new URL(link).hash), to: FRIEND_ADDRESS });</pre></div>
 
     <details>
       <summary>More details: how it works, what already exists</summary>
@@ -138,6 +144,7 @@ await claimGift({ provider, nodeUrl, signer: friend, network: 'mainnet', link: r
         <li>One shared gift contract holds every gift. No owner, no fee, and its code can never change.</li>
         <li>When you make a gift, this page makes a new one-time "gift key" for it. Only the key's address goes on the chain. The key itself goes in the link, after the <code>#</code>, so it is never sent to any server.</li>
         <li>To claim, the page signs "send gift N to wallet W" with the gift key. The contract checks that signature, so someone who sees the claim on its way can't send the gift anywhere else.</li>
+        <li>Free to claim: the giver adds 0.2 KOIN. The claim then names the gift contract as its payer and is signed only by the gift key, and the contract pays the Mana only for one good claim of that gift. That KOIN stays in the contract as Mana (KOIN spent as Mana can't move until it refills). Unused, it goes back to the giver.</li>
         <li>Until it is claimed, the giver can take it back. After it expires, anyone can send it back to the giver, so it never gets stuck.</li>
         <li>Tokens that keep a fee on every transfer are refused, so every gift is always all there.</li>
       </ul>
