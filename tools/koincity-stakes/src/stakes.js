@@ -205,7 +205,7 @@ export async function readLocks(url, owner, { locks = MAINNET.locks, pageSize = 
 
 /** How a token stands on the verified list: { level: ok|info|danger, text }. */
 export function tokenFlag(list, token) {
-  if (token?.address === OLD_KOIN) return { level: 'info', text: 'KoinCity names KOIN here by its old address (15DJN…). Check on KoinCity what a claim pays.' };
+  if (token?.address === OLD_KOIN) return { level: 'info', text: 'KoinCity names KOIN here by its old address (15DJN…). A claim pays from the KOIN the staking contract holds.' };
   if (!list || !token?.address) return { level: 'info', text: 'Not checked (the token list could not be read).' };
   const c = checkToken(list, { address: token.address, symbol: token.symbol });
   if (c.status === 'verified') return { level: 'ok', text: 'On the verified token list.' };

@@ -24,7 +24,7 @@
 // Words: short sentences, everyday words, no jargon without a plain meaning next to it.
 
 export const TITLE = "Sam's Big Koinos Day";
-export const SUBTITLE = 'A story you play: make a wallet, earn coins, trade, launch your own coin. Every Koinos Tools page is in it.';
+export const SUBTITLE = 'A story you play: make a wallet, collect coins, trade, launch your own coin. Every Koinos Tools page is in it.';
 
 export const CHAPTERS = [
   {
@@ -40,7 +40,7 @@ export const CHAPTERS = [
       },
       {
         id: 'what-is-koinos',
-        text: 'What is Koinos? It is like a big notebook that everyone shares. Everyone can read it. Nobody can rub anything out.',
+        text: 'What is Koinos? It is like a big notebook that everyone shares. Everyone can read it. Nobody can erase anything.',
         scene: { bg: 'chain', cast: ['sam:point:wow'], props: ['blocks'] },
         tools: [],
         toy: 'notebook',
@@ -88,7 +88,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-welcome',
-        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You earn it by reading! Claim your welcome gift.',
+        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
         tools: ['airdrop-claims'],
         action: 'claim-welcome',
@@ -214,6 +214,18 @@ export const CHAPTERS = [
         tools: ['swap-quote'],
         also: [{ href: 'https://afewpools.com/swap.html?in=KOIN&out=UP&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
+      },
+      {
+        id: 'koin-price',
+        text: 'What is one KOIN worth in dollars? Sam checks the big pools on A Few Pools and KoinDX. Bigger pools count more.',
+        scene: { bg: 'market', cast: ['sam:point:happy'], props: ['coins', 'chart'], say: 'One KOIN is…' },
+        tools: ['koin-usd-price'],
+        quiz: {
+          q: 'A tiny pool shows a strange price. What happens?',
+          options: ['It is skipped', 'It sets the price'],
+          answer: 0,
+          why: 'Pools with little money in them are left out, so they cannot fake the price.',
+        },
       },
       {
         id: 'fair-price',
@@ -405,7 +417,7 @@ export const CHAPTERS = [
       },
       {
         id: 'burn',
-        text: 'Some people burn KOIN to get VHP and help make blocks. They earn new KOIN for it. The calculator shows how much.',
+        text: 'Some people burn KOIN to get VHP and help make blocks. They get new KOIN for it. The calculator shows how much.',
         scene: { bg: 'night', cast: ['ana:cheer'], props: ['fire', 'coins'] },
         tools: ['burn-rewards'],
       },

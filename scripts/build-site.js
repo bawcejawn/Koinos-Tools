@@ -53,6 +53,7 @@ export const TOOL_SOURCES = [
   'tools/koincity-stakes/src',
   'tools/liquidity-positions/src',
   'tools/known-contracts/src',
+  'tools/koin-usd-price/src',
   'tools/address-book/src',
   'tools/escrow/src',
   'tools/contract-diff/src',
@@ -64,10 +65,12 @@ export const TOOL_SOURCES = [
   'tools/cross-chain-swap/src',
   'tools/multisig/src',
   'tools/community-polls/src',
+  'tools/book-rewards/src',
+  'tools/book-sponsor/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
@@ -78,6 +81,8 @@ export const BUILT_CODE = [
   ['tools/cross-chain-swap/evm/build/HtlcSwap.json', 'cross-chain-swap/HtlcSwap.json'],
   ['tools/multisig/contract/build/multisig.wasm', 'multisig/multisig.wasm'],
   ['tools/community-polls/contract/build/community-polls.wasm', 'community-polls/community-polls.wasm'],
+  ['tools/book-rewards/contract/build/reward-token.wasm', 'book-rewards/reward-token.wasm'],
+  ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

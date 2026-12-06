@@ -188,3 +188,22 @@ test('pools: the book says "a share of swap fees", never that pools earn (A Few 
   assert.match(text, /share of (the )?swap fees/);
   for (const p of pages) for (const l of p.also ?? []) if (l.href.includes('afewpools.com')) assert.match(l.href, /ref=book/, p.id);
 });
+
+// Carl, 2026-12-06: a children's book must never say anything that reads badly ("rub one out" did), and
+// the coins are free rewards, never talked about like an investment.
+const BANNED = [
+  /\brub(s|bing)? (it |one |a line |anything )?out\b/i, /\brub one\b/i, /\bdump(ing|ed|s)?\b/i, /\bblow(s|ing|n)?\b/i, /\bscrew/i,
+  /\bhump/i, /\bjerk/i, /\bsuck/i, /\bballs?\b/i, /\bnuts\b/i, /\bsexy\b/i, /\bhot\b/i, /\bkill/i, /\bstupid\b/i, /\bdumb\b/i,
+  /\bhate\b/i, /\bcrap\b/i, /\bdamn\b/i, /\bhell\b/i, /\bbang/i, /\bpump/i, /\bshoot/i, /\bdrugs?\b/i, /\bbeer\b/i, /\bwine\b/i,
+  /\bgambl/i, /\bcasino\b/i, /\bjackpot\b/i, /\bget rich\b/i, /\bmoon\b/i, /\blambo\b/i, /\bprofit/i, /\binvest/i, /\bguarantee/i,
+  /\bearn/i,
+];
+test('the book never uses a phrase that could read badly, or investment talk', () => {
+  for (const f of ['chapters.js', 'actions.js', 'toys.js', 'book.js', 'art.js', 'index.html']) {
+    const text = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
+    for (const re of BANNED) {
+      const m = text.match(re);
+      assert.equal(m, null, `site/book/${f}: "${m?.[0]}" (${re})`);
+    }
+  }
+});

@@ -74,8 +74,7 @@ test('nothing sends people to the KoinCity website: it is gone (Carl, 2026-12-06
     if (d.isDirectory()) return ['lib', 'node_modules', 'local-chain-data'].includes(d.name) ? [] : walk(p);
     return /\.(html|js|json|md)$/.test(d.name) ? [p] : [];
   });
-  // The known contracts and token list data files are moved off koincity.com in their own pull request.
-  for (const file of [...walk('site'), ...walk('docs'), ...walk('standards'), 'README.md'].filter((f) => !/mainnet\.json$/.test(f))) {
+  for (const file of [...walk('site'), ...walk('docs'), ...walk('standards'), 'README.md']) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /https?:\/\/(www\.)?koincity\.(com|io)/i, file);
   }
 });

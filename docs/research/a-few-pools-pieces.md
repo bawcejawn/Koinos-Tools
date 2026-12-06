@@ -104,3 +104,25 @@ votes contract is not on mainnet yet; it is added when Carl deploys it.
   weekly check.
 - The wallet scanner reads the file with its other lists, so the scanner, wallet history and preview before
   signing show these names. Names must match the watch list and the ABI registry where they overlap (a test).
+
+## Item 49: KOIN price in US dollars
+
+**What exists.** Price sites list KOIN from centralized exchanges, not from Koinos pools. A Few Pools and KoinDX
+each show their own pool's price. This repo's portfolio already priced KOIN from two KoinDX pools, and the fair
+price tool has the rules for joining many pools (`aggregate()`, released under MIT from A Few Pools with PR 18).
+We found no page that joins the stablecoin pools of both venues and shows which pools fed the number.
+
+**What we reuse.** The fair price tool's `aggregate()` (weighted median, $100 floor, 15% outlier rule, $500
+"thin" line), and the pool read calls already written for the liquidity positions tool. Nothing else from
+A Few Pools' code. Real answers from all four pools were captured on mainnet (2026-12-06) for the tests.
+
+**Design, and why.**
+
+- Pools: KOIN/vUSDT and KOIN/vUSDC on A Few Pools, then on KoinDX. vUSDT and vUSDC are bridged one to one, so a
+  pool's price is a dollar price. Each pool counts by the dollars in it (both sides).
+- Thin or drained pools (under $100) and pools far from the middle are left out, each with its reason, so a
+  drain like the KOIN/vUSDT one on 2-3 Dec cannot move the number. Under $500 counted in all, the page says
+  "thin".
+- Spot reserves, read now. The fair price tool averages over time but no mainnet pool offers that yet.
+- A Few Pools first in the list and the buttons (Swap on A Few Pools). A test chain takes pasted test copies
+  of both kinds of pool.

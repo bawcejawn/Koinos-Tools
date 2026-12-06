@@ -37,6 +37,8 @@ test('links: A Few Pools and Knode Games only, never the closed KoinCity site; a
   for (const host of hosts) assert.ok(['github.com', 'afewpools.com', 'knodegames.com'].includes(host), host);
   for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   assert.doesNotMatch(page, /koincity\.com|afewpools\.com\/koincity\.html|view=koincity/i, 'KoinCity is closed: claims happen on this page');
+  const swap = page.indexOf('Swap on A Few Pools');
+  assert.ok(swap > 0, 'the swap button');
   assert.match(page, /class="button"[^>]*>Swap on A Few Pools</);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   assert.match(app, /onMainnet && token\.address \? el\('a'/);
@@ -62,4 +64,23 @@ test('the site build copies the library and everything it imports', () => {
     assert.match(file, /^\.\.\/\.\.\/[a-z-]+\/src\/[a-z-]+\.js$/, file);
     assert.doesNotMatch(read(`tools/${file.replace('../../', '')}`), /from '(koilib|kondor-js|node:)/, file);
   }
+});
+
+test('KoinCity\'s site is closed (Carl, 2026-12-06): nothing links to it, and claiming happens on our own page, not elsewhere', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const site = fileURLToPath(new URL('site/', root));
+  const bad = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (name === 'lib') continue; // the build's copies; their sources are checked below
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(html|js|json|css|md)$/.test(name) && /koincity\.com|afewpools\.com\/(koincity\.html|\?view=koincity)/i.test(readFileSync(path, 'utf8'))) bad.push(path);
+    }
+  };
+  walk(site);
+  for (const file of ['tools/token-list/src/merge-found.js', 'tools/koincity-stakes/README.md']) if (/koincity\.com/i.test(read(file))) bad.push(file);
+  assert.deepEqual(bad, []);
 });
