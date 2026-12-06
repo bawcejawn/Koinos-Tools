@@ -438,6 +438,9 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await waitFor(page, 'deploy-status', /Done: the escrow is at/);
     assert.equal(await page.inputValue('#escrow'), NEW);
 
+    // the app opens on "Browse deals"; making a deal is the other tab
+    assert.equal(await page.isVisible('#recent-deals'), true);
+    await page.click('#tab-make');
     await page.fill('#give-token', TKN);
     await page.fill('#give-amount', '12.5');
     await page.fill('#get-token', KOIN);
@@ -445,6 +448,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.fill('#taker', B);
     await page.fill('#days', '2');
     await page.fill('#note', '<b>hi</b>');
+    assert.match(await page.textContent('#price-line'), /= 0\.24 /); // 3 KOIN for 12.5 TKN
     await page.click('#create');
     await waitFor(page, 'create-status', /Read the summary/);
     assert.match(await page.textContent('#create-review'), /You put 12\.5 TKN into the escrow now/);
@@ -474,6 +478,19 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await waitFor(taker.page, 'deal-status', /Done: you took deal 1/);
     assert.equal(await balance(TKN, B), before + 1250000000n);
     assert.match(await taker.page.textContent('#deals'), /Done:/);
+    assert.equal(await taker.page.isVisible('#deals .deal'), true, 'a deal just taken stays in sight');
+    // the list: open deals only by default, a filter by token symbol
+    await taker.page.click('#recent-deals');
+    await taker.page.waitForFunction(() => document.querySelectorAll('#deals .deal').length >= 1);
+    await taker.page.check('#only-open'); // unticked by the take, so the deal stayed in sight
+    assert.equal(await taker.page.locator('#deals .deal:visible').count(), 0, 'deal 1 is done, so "Only open deals" hides it');
+    assert.equal(await taker.page.isVisible('#deals .none-shown'), true);
+    await taker.page.uncheck('#only-open');
+    assert.equal(await taker.page.locator('#deals .deal:visible').count(), 1);
+    await taker.page.fill('#deal-filter', 'tkn');
+    assert.equal(await taker.page.locator('#deals .deal:visible').count(), 1);
+    await taker.page.fill('#deal-filter', 'nothing-like-this');
+    assert.equal(await taker.page.locator('#deals .deal:visible').count(), 0);
     assert.deepEqual(taker.errors, []);
   });
 });

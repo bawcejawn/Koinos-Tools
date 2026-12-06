@@ -1,4 +1,5 @@
-import { filterHub, renderHub, validateRegistry } from './registry.js';
+import { KOINOS_ADDRESS, filterHub, renderHub, validateRegistry } from './registry.js';
+import { copyButton } from './copy.js';
 
 const target = document.getElementById('tools');
 
@@ -17,6 +18,21 @@ function applySearch(registry, query) {
   if (soon && String(query).trim() !== '') soon.open = groups.soon > 0;
 }
 
+// "Support this project": the Koinos tip address from tools.json, as text, with a Copy button.
+function showTipAddress(address) {
+  if (typeof address !== 'string' || !KOINOS_ADDRESS.test(address)) return;
+  const box = document.getElementById('donate');
+  const code = document.createElement('code');
+  code.className = 'addr';
+  code.textContent = address;
+  const label = document.createElement('p');
+  label.textContent = 'Koinos address for tips (KOIN or any Koinos token):';
+  const row = document.createElement('p');
+  row.className = 'tip-row';
+  row.append(code, ' ', copyButton(address, 'Copy address', 'copy'));
+  box.replaceChildren(label, row);
+}
+
 try {
   const response = await fetch('./tools.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -25,6 +41,7 @@ try {
   if (problems.length > 0) throw new Error(problems.join('; '));
   // renderHub escapes every piece of text from tools.json.
   target.innerHTML = renderHub(registry);
+  showTipAddress(registry.donate?.koinos);
   const search = document.getElementById('hub-search');
   search.addEventListener('input', () => applySearch(registry, search.value));
   // A search can also come in the link: ...?q=mana

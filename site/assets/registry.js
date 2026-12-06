@@ -13,12 +13,17 @@ export const CATEGORIES = [
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
 ];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 
 // Returns a list of problems. An empty list means the registry is valid.
 export function validateRegistry(registry) {
   const problems = [];
   if (!registry || !Array.isArray(registry.tools)) {
     return ['registry must have a "tools" array'];
+  }
+  const tip = registry.donate?.koinos;
+  if (tip !== undefined && tip !== null && (typeof tip !== 'string' || !KOINOS_ADDRESS.test(tip))) {
+    problems.push('donate.koinos must be null or a Koinos address (it starts with 1)');
   }
   const seenIds = new Set();
   const seenNumbers = new Set();

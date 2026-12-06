@@ -102,6 +102,11 @@ for (const tool of pages) {
   // Pages that send transactions keep the network in sight: picking the test chain is a real choice there.
   const SENDS = ['airdrop', 'airdrop-claims', 'names', 'twap-price', 'cross-chain-swap'];
   test(`${tool.page}: a network picker on a read-only page sits under Advanced, and opens when a link picks another`, () => {
+    // An app page may fold the network away only when a plain status line (#where) always says where it runs.
+    if (html.includes('id="where"')) {
+      assert.match(html, /<details class="advanced">[\s\S]*<select id="network">/);
+      return;
+    }
     if (!html.includes('<select id="network">') || tool.category === 'create' || SENDS.includes(tool.page)) {
       assert.doesNotMatch(html, /class="advanced"[\s\S]*id="network"/, `${file}: keep the network visible here`);
       return;

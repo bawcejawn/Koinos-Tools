@@ -185,3 +185,16 @@ test('sendEscrowAction runs those checks before it builds or signs anything', as
   assert.ok(create < body.indexOf('buildCreateOperations') && other < body.indexOf('buildTakeOperations'));
   assert.match(body, /verified = \[\]/, 'fail closed: no list means nothing is verified');
 });
+
+test('unitPrice: the price of one token in the other, for any decimals, never a false 0', async () => {
+  const { unitPrice } = await import('../src/escrow.js');
+  assert.equal(unitPrice(1250000000n, 8, 300000000n, 8), '0.24'); // 12.5 TKN for 3 KOIN
+  assert.equal(unitPrice(100000000n, 8, 5000000000n, 8), '50'); // exact whole number
+  assert.equal(unitPrice(1n, 0, 3n, 0), '3');
+  assert.equal(unitPrice(3n, 0, 1n, 0), '0.333333'); // cut to 6 significant digits, not rounded
+  assert.equal(unitPrice(10n ** 18n, 18, 123456789n, 8), '1.23456'); // 18 and 8 decimals
+  assert.equal(unitPrice(1n, 0, 10n ** 30n, 0), '1000000000000000000000000000000'); // huge
+  assert.equal(unitPrice(10n ** 20n, 0, 1n, 0), 'less than 0.000000000001'); // tiny, but not 0
+  assert.equal(unitPrice(5n, 0, 0n, 0), '0');
+  assert.equal(unitPrice(0n, 8, 5n, 8), null);
+});
