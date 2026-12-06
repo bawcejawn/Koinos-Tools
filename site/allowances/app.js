@@ -10,7 +10,7 @@ import {
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -79,7 +79,8 @@ el.connect.addEventListener('click', async () => {
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find(isAddress) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
-    el.owner.value = address;
+    // Reconnected from memory: an address already there (from a link or typed) is kept.
+    if (!(lastAnswerFromMemory() && el.owner.value.trim())) el.owner.value = address;
     say(`Connected: ${address}`, 'ok');
     if (state.view) render(state.view);
   } catch (error) {

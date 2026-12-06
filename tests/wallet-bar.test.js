@@ -159,3 +159,11 @@ test('the @name look-up never leaves a local preview or a local test chain page'
   assert.match(code, /if \(\/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\) \|\| new URLSearchParams\(location\.search\)\.get\('network'\) === 'local'\) return false;/);
   assert.match(code, /async function lookUpName\(address\) \{\n  if \(nameAsked === address \|\| !pageMayRead\(\)\) return;/);
 });
+
+test('a reconnect from memory never replaces an address that came from a link or was typed', () => {
+  assert.match(read('site/airdrop-claims/app.js'), /if \(!\(lastAnswerFromMemory\(\) && \$\('address'\)\.value\.trim\(\)\)\) \$\('address'\)\.value = a;/);
+  assert.match(read('site/allowances/app.js'), /if \(!\(lastAnswerFromMemory\(\) && el\.owner\.value\.trim\(\)\)\) el\.owner\.value = address;/);
+  // claims are signed and paid by the account Kondor names, never a remembered one
+  assert.match(read('site/airdrop-claims/app.js'), /async function connectedAddress\(\) \{[\s\S]{0,400}await kondorAccounts\(\);/);
+  assert.doesNotMatch(read('site/airdrop-claims/app.js'), /remembered\('koinos'\)/);
+});
