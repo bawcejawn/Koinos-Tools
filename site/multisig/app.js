@@ -9,6 +9,7 @@ import {
   describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null, verified: null, allowances: [] };
@@ -160,7 +161,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('ms-status', 'Waiting for Kondor… share your wallet.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));

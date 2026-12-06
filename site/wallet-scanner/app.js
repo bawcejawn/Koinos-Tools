@@ -13,7 +13,7 @@ const NODES = {
   local: { url: 'http://127.0.0.1:8280', network: 'test', label: 'Local test chain' },
 };
 const LEVEL_WORDS = { danger: 'Fix now', warning: 'Look at this', info: 'For your information', ok: 'Fine' };
-const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', ok: 'good' };
+const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', incomplete: 'unsure', ok: 'good' };
 const TOOL_PAGES = new Set(['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch']);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
@@ -162,9 +162,10 @@ function render(report, choice) {
       { value: report.tokens.length, label: 'tokens checked', tone: 'info' },
     ],
     says: fixNow ? 'Something here can cost you money. Start with the red items below: most are fixed by cancelling a spending right.'
-      : look ? 'Nothing urgent, but some items deserve a look. Read the orange ones below.'
-        : 'Nothing risky found. Scan again after you use a new app.',
-    mood: fixNow ? 'bad' : look ? 'warn' : 'good',
+      : look ? `${v.text.includes('did not finish') ? 'Some checks did not load, so click Scan again. ' : 'Nothing urgent, but '}some items deserve a look. Read the orange ones below.`
+        : v.level === 'incomplete' ? 'The node was busy, so some checks did not load. Nothing is wrong with the wallet because of that: click Scan again.'
+          : 'Nothing risky found. Scan again after you use a new app.',
+    mood: fixNow ? 'bad' : look || v.level === 'incomplete' ? 'warn' : 'good',
     next: [
       loose ? { label: '✋ Cancel spending rights', href: `../allowances/?owner=${enc}`, primary: true } : null,
       { label: '💼 See holdings', href: `../portfolio/?address=${enc}`, primary: !loose },
@@ -176,9 +177,14 @@ function render(report, choice) {
   ui.findings.replaceChildren();
   for (const f of report.findings) {
     const li = el('li', { class: `finding level-${f.level}` },
-      el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ',
+      el('span', { class: `pill pill-${f.level}`, text: f.kind === 'retry' ? 'Not loaded' : LEVEL_WORDS[f.level] }), ' ',
       el('strong', { text: f.title }));
     if (f.detail) li.append(el('p', { text: f.detail }));
+    if (f.kind === 'retry') {
+      const again = el('button', { type: 'button', class: 'scan-again', text: '🔄 Scan again' });
+      again.addEventListener('click', () => scan());
+      li.append(el('p', {}, again));
+    }
     const extra = el('p', { class: 'links' });
     if (f.address && f.address !== report.owner) extra.append(addressLink(f.address));
     const action = toolLink(f.action, choice);
