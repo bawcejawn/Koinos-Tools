@@ -16,7 +16,7 @@ import { KOIN as KOIN_MAINNET } from '../lib/tools/pay-links/src/request.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -126,6 +126,7 @@ $('connect').addEventListener('click', async () => {
   say(status, 'Waiting for Kondor… pick an account in the Kondor window.');
   try {
     const accounts = await kondorAccounts().catch((e) => { throw fromWallet(e); });
+    const remembered = lastAnswerFromMemory();
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
@@ -134,8 +135,13 @@ $('connect').addEventListener('click', async () => {
     $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
     $('wallet').textContent = `Your wallet: ${address}`;
     if (!$('open').hidden) {
-      if (!$('claim-to').value.trim()) $('claim-to').value = address;
-      say('open-status', 'Connected. Check the wallet below, then press Claim.', 'ok');
+      if (remembered) {
+        // Reconnected from memory: never fill where the gift goes by itself (shared computers).
+        say('open-status', 'Type the wallet that gets the gift, or press Connect Kondor to fill in yours.', 'ok');
+      } else {
+        if (!$('claim-to').value.trim()) $('claim-to').value = address;
+        say('open-status', 'Connected. Check the wallet below, then press Claim.', 'ok');
+      }
     } else {
       say('make-status', 'Connected.', 'ok');
       await showMine();

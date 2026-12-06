@@ -146,6 +146,28 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     assert.deepEqual(errors, []);
   });
 
+  await t.test('a remembered wallet never fills where coins go by itself; connecting in the header does', async () => {
+    const { page, errors } = await open('pay-links/');
+    await page.waitForFunction(() => /Connected: /.test(document.getElementById('connect').textContent));
+    assert.equal(await page.inputValue('#to'), '', 'restore from memory left "pay me" empty');
+    assert.match(await page.innerText('#make-status'), /Type the address that gets paid/);
+    await openBar(page);
+    await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+    await page.waitForFunction((a) => document.getElementById('to').value === a, a1);
+    assert.equal(asked, 2, 'the header asked Kondor once, the page did not ask again');
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test('switching back to the second account for the next tests', async () => {
+    const { page, errors } = await open('mana-calculator/');
+    await openBar(page);
+    await page.selectOption('.wallet-row[data-chain="koinos"] select.account-pick', a2);
+    await page.waitForFunction((a) => document.getElementById('who').value === a, a2);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('Disconnect forgets the wallet everywhere', async () => {
     const { page, errors } = await open('mana-calculator/');
     await page.waitForSelector('details.wallet-bar.connected');
@@ -170,7 +192,7 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await page.waitForSelector('#findings li', { timeout: 120_000 });
     const text = await page.innerText('#findings');
     assert.match(text, /Not loaded/);
-    assert.match(text, /2 checks did not load: the node was busy/);
+    assert.match(text, /2 checks did not load: the node did not answer/);
     assert.match(text, /not a problem with the wallet/);
     assert.doesNotMatch(text, /Look at this|Failed to fetch|Could not check token/);
     assert.match(await page.innerText('#verdict'), /did not finish\. Click Scan again/);

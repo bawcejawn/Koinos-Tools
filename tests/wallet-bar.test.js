@@ -142,3 +142,15 @@ test('the account switcher picks in the page\'s own "your wallet" list too', () 
   assert.match(code, /export function switchTo\(chain, address\)/);
   assert.match(code, /if \(!list\.includes\(address\)\) return false;/);
 });
+
+test('pages never fill a receive address from memory by themselves (review finding, 2026-12-06)', () => {
+  for (const [page, field] of [['pay-links', "\\$\\('to'\\)\\.value = address"], ['gift-links', "\\$\\('claim-to'\\)\\.value = address"]]) {
+    const app = read(`site/${page}/app.js`);
+    assert.match(app, /const remembered = lastAnswerFromMemory\(\);/, page);
+    assert.match(app, new RegExp(`if \\(remembered\\) \\{[\\s\\S]{0,300}\\} else \\{[\\s\\S]{0,120}${field}`), page);
+  }
+  // the quiet flag lives only for the press it was set for, and no "owner" field is ever picked for the person
+  assert.match(code, /button\.dispatchEvent\(event\);[\s\S]{0,200}quiet\[chain\] = false;/);
+  assert.doesNotMatch(code, /PAGE_PICKERS = Object\.freeze\(\[[^\]]*'owner'/);
+  assert.doesNotMatch(code, /location\.reload\(\)/);
+});

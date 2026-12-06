@@ -401,3 +401,14 @@ test('a held Koinos Tools launch token gets a finding with every option, and tem
   assert.equal(templateOf('579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6').name, 'Koinos Tools token lock, template /2 (build 3)');
   assert.equal(templateOf('ab'.repeat(32)), null);
 });
+
+test('verdict: a scan that did not finish says so even when there are other findings', () => {
+  const retry = { level: 'info', kind: 'retry', title: '1 check did not load', detail: '' };
+  const warn = { level: 'warning', kind: 'allowance', title: 'x', detail: '' };
+  const danger = { level: 'danger', kind: 'allowance', title: 'y', detail: '' };
+  assert.match(verdict([warn, retry]).text, /did not finish: click Scan again/);
+  assert.doesNotMatch(verdict([warn, retry]).text, /Nothing urgent/);
+  assert.match(verdict([danger, retry]).text, /did not finish/);
+  assert.match(verdict([warn]).text, /^Nothing urgent/);
+  assert.equal(verdict([retry]).level, 'incomplete');
+});

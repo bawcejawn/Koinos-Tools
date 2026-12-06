@@ -162,7 +162,7 @@ function render(report, choice) {
       { value: report.tokens.length, label: 'tokens checked', tone: 'info' },
     ],
     says: fixNow ? 'Something here can cost you money. Start with the red items below: most are fixed by cancelling a spending right.'
-      : look ? 'Nothing urgent, but some items deserve a look. Read the orange ones below.'
+      : look ? `${v.text.includes('did not finish') ? 'Some checks did not load, so click Scan again. ' : 'Nothing urgent, but '}some items deserve a look. Read the orange ones below.`
         : v.level === 'incomplete' ? 'The node was busy, so some checks did not load. Nothing is wrong with the wallet because of that: click Scan again.'
           : 'Nothing risky found. Scan again after you use a new app.',
     mood: fixNow ? 'bad' : look || v.level === 'incomplete' ? 'warn' : 'good',

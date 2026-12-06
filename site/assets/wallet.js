@@ -92,16 +92,29 @@ function loadKondor() {
 // A page's connect button pressed by this file on load (or right after the header connected) gets
 // the remembered accounts, with no wallet pop-up. Used up by the first ask.
 const quiet = { koinos: false, evm: false };
+const fresh = { koinos: false, evm: false }; // the quiet press passes on what the person just did in the header
+let fromMemory = false;
+
+/**
+ * True when the last kondorAccounts() answer came from memory, not from Kondor. Pages never put such an
+ * address into a field that RECEIVES something (a "pay me" or gift claim address) on their own: a shared
+ * computer, or a value planted by another page of this domain, must not become where coins go.
+ */
+export const lastAnswerFromMemory = () => fromMemory;
 
 /**
  * What every page's "Connect Kondor" asks: Kondor's accounts, [{ address, name }]. Remembers them
  * and updates the header. A quiet press (see above) answers from memory.
  */
 export async function kondorAccounts() {
+  fromMemory = false;
   if (quiet.koinos) {
     quiet.koinos = false;
     const known = rememberedList('koinos');
-    if (known.length) return known.map((address) => ({ address, name: '' }));
+    if (known.length) {
+      fromMemory = !fresh.koinos;
+      return known.map((address) => ({ address, name: '' }));
+    }
   }
   const kondor = await loadKondor();
   const accounts = await kondor.getAccounts();
@@ -144,7 +157,7 @@ const pageButton = (chain) => document.getElementById(chain === 'koinos' ? (docu
 // Presses the page's own connect button so it answers from memory. Not a click by the person: the
 // step guide (wizard.js) does not jump to a step for it. Waits while the page is still busy loading.
 // The page's "your wallet" picker (pages that send and list every shared account).
-export const PAGE_PICKERS = Object.freeze(['wallet', 'me', 'koinos-wallet', 'owner']);
+export const PAGE_PICKERS = Object.freeze(['wallet', 'me', 'koinos-wallet']); // never an "owner" field: the person picks that on purpose
 
 // Picks the account in use in the page's own "your wallet" list, once the page has filled it.
 function pickOnPage(address, { always = false, tries = 20 } = {}) {
@@ -157,22 +170,26 @@ function pickOnPage(address, { always = false, tries = 20 } = {}) {
     }
     if (select.value === address || (select.value && !always)) return;
     select.value = address;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
     select.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
 }
 
-function pressQuietly(chain, button, { always = false, tries = 50 } = {}) {
+function pressQuietly(chain, button, { always = false, byPerson = false, tries = 50 } = {}) {
   if (!button.isConnected) return;
   if (button.disabled) {
-    if (tries > 0) setTimeout(() => pressQuietly(chain, button, { always, tries: tries - 1 }), 300);
+    if (tries > 0) setTimeout(() => pressQuietly(chain, button, { always, byPerson, tries: tries - 1 }), 300);
     return;
   }
   quiet[chain] = true;
+  fresh[chain] = byPerson;
   const event = new MouseEvent('click', { bubbles: true, cancelable: true });
   event.walletRestore = true;
   button.dispatchEvent(event);
-  setTimeout(() => { quiet[chain] = false; }, 2000);
+  // Page handlers ask right away (no await before it): a later, real click always asks the wallet.
+  quiet[chain] = false;
+  fresh[chain] = false;
   const address = remembered(chain);
   if (chain === 'koinos' && address) pickOnPage(address, { always });
 }
@@ -256,7 +273,7 @@ export function switchTo(chain, address) {
   remember(chain, [address, ...list.filter((a) => a !== address)]);
   connected(chain, address);
   const own = pageButton(chain);
-  if (own) pressQuietly(chain, own, { always: true });
+  if (own) pressQuietly(chain, own, { always: true, byPerson: true });
   else if (chain === 'koinos') fillPage(address, { replace: true });
   return true;
 }
@@ -374,7 +391,7 @@ function row(chain, title, who, use, getUrl, getText) {
         // the page has its own connect step: connect it too (from memory, no second pop-up) and open it
         if (location.hash.includes('=')) own.scrollIntoView({ block: 'center' });
         else if (location.hash !== `#${own.id}`) location.hash = own.id;
-        pressQuietly(chain, own, { always: true });
+        pressQuietly(chain, own, { always: true, byPerson: true });
       } else if (chain === 'koinos') {
         fillPage(address, { replace: true });
       }
@@ -402,8 +419,8 @@ function row(chain, title, who, use, getUrl, getText) {
     forget(chain);
     clear();
     updateSummary();
-    // A page that connected itself holds the old account: start it fresh.
-    if (pageButton(chain)) location.reload();
+    // No reload: a page may hold work in progress (a swap's secret lives only in the page).
+    if (pageButton(chain)) state.textContent = 'Disconnected. This page keeps the account it has until you reload it.';
   });
   return box;
 }
@@ -441,6 +458,9 @@ export function startWalletBar() {
       const a = remembered(chain);
       if (a) views[chain]?.show(a);
       else views[chain]?.clear();
+      // the page follows a switch made in another tab
+      const own = pageButton(chain);
+      if (a && own && e.key === STORE_KEY[chain]) pressQuietly(chain, own, { always: true });
     }
     updateSummary();
   });

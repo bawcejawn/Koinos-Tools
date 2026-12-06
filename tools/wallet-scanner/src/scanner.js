@@ -609,7 +609,7 @@ export function buildFindings(report) {
     f.push({
       level: 'info',
       kind: 'retry',
-      title: `${retry.length} check${retry.length === 1 ? '' : 's'} did not load: the node was busy.`,
+      title: `${retry.length} check${retry.length === 1 ? '' : 's'} did not load: the node did not answer (it is often just busy).`,
       detail: 'This is not a problem with the wallet. Click Scan again in a minute to finish the scan.',
       addresses: retry.map((x) => x.address).filter((a, i, all) => a && all.indexOf(a) === i),
     });
@@ -631,8 +631,9 @@ export function verdict(findings) {
   const worst = findings.reduce((w, x) => (rank(x.level) < rank(w) ? x.level : w), 'ok');
   const count = (level) => findings.filter((x) => x.level === level).length;
   const retry = findings.find((x) => x.kind === 'retry');
-  if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now.` };
-  if (worst === 'warning') return { level: 'warning', text: `Nothing urgent, but ${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.` };
+  const unfinished = retry ? ' The scan did not finish: click Scan again.' : '';
+  if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now.${unfinished}` };
+  if (worst === 'warning') return { level: 'warning', text: retry ? `${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.${unfinished}` : `Nothing urgent, but ${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.` };
   // Never an all-clear while some reads did not load.
   if (retry) return { level: 'incomplete', text: 'Nothing found so far, but the scan did not finish. Click Scan again.' };
   return { level: 'ok', text: 'No problems found in what we could check.' };
