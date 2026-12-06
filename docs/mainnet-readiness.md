@@ -29,6 +29,7 @@ before anything went to mainnet.
 | Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
 | Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
 | Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
+| Gift links (`tools/gift-links`) | **Pass** (after its review fixes) | Carl's upload of the gift contract (Advanced, "Set up the gift contract") |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
 run on a real local chain, and the full test suite green in CI.
@@ -259,6 +260,25 @@ has) checked against a model of what each link was paid. The independent review 
 
 A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
 block itself (never the one from sending).
+
+### Gift links (item 54, new contract `koinos-tools-gifts/1`)
+
+The escrow's safety patterns (lock first, fee tokens refused, direct calls only, sealed code). The chain test
+covers make, claim, take back, expiry, a claim copied from the network and pointed at another wallet, a relay
+contract, a fee token, the deploy key, and a seeded random run that checks the contract always holds every
+open gift. The independent review found:
+
+1. **Critical, fixed.** Anyone could put a decoy gift (for example a fake token named KOIN) on someone else's
+   gift key; the claimer's page would then claim the decoy and run the fake token's code in a transaction the
+   claimer signed. Now the gift key must sign the gift put on it (giver, token, amount, expiry, this chain and
+   contract), each key opens one gift ever, and the page claims exactly the gift it showed.
+2. **High, fixed.** A giver could gift a fake token. On mainnet, making or claiming a gift in a token that is not
+   on the verified list now needs a tick on "I understand the risk"; the token address is always shown, and
+   nobody but the giver is offered to send back an expired unverified gift.
+3. **Medium, fixed.** The header's Connect wallet replaced the link's `#`, losing the gift key on reload
+   (`site/assets/wallet.js` now keeps a `#` that carries data).
+4. **Low, fixed.** The key leaves the address bar once the gift is claimed; the page says the giver can take a
+   gift back until a claim lands; a token's own error text is labelled as the token's.
 
 ### Allowance revoke and names
 

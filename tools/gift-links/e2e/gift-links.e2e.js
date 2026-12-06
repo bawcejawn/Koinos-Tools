@@ -21,7 +21,7 @@ import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   GIFTS_ABI, TEMPLATE_SHA256, buildDeployOperations, claimGift, createGift, deployGifts, findGiftByKey,
-  giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, takeBackGift,
+  giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
 } from '../src/gifts.js';
 import { pageTests } from './page.js';
 
@@ -84,6 +84,8 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
   const now = async () => Number((await provider.getHeadInfo()).head_block_time);
   const base = { provider, nodeUrl, network: 'test' };
   const linkOf = (key) => readGiftLink(new URL(giftLink({ contract: G, key: key.key, network: 'local' })).hash);
+  // create arguments with the gift key's proof (signer: the key that signs; normally the gift's own key)
+  const proven = async (args, signerKey) => ({ ...args, key_proof: await signCreate(signerKey.key, { chainId, contract: G, ...args }) });
   const approve = async (owner, token, value) => (await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner, spender: G, value: String(value) }, { onlyOperation: true })).operation;
 
   await t.test('deploy: refused for mainnet and changed code, then done from a new account', async () => {
@@ -137,6 +139,26 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.equal((await readGift({ provider, contract: G, id: 1n })).state, 'open');
   });
 
+  await t.test('attack: nobody can put a decoy gift (say, a fake token) on someone else\'s gift key', async () => {
+    const t0 = await now();
+    const decoy = { giver: C, token: KOIN, amount: '1', claim_key: k1.address, expires: String(t0 + 3_600_000), note: 'decoy' };
+    // Carol saw k1's address on the chain, but she can't sign with k1
+    const carolsKey = newGiftKey();
+    assert.match(await raw(carol, [await op('create', await proven(decoy, carolsKey))]), /already used/);
+    const fresh = newGiftKey();
+    assert.match(await raw(carol, [await op('create', await proven({ ...decoy, claim_key: fresh.address }, carolsKey))]), /did not sign this gift/);
+    // a proof copied from another gift (another giver, token, amount or expiry) does not fit
+    const alicesProof = (await proven({ ...decoy, giver: A, claim_key: fresh.address }, fresh)).key_proof;
+    assert.match(await raw(carol, [await op('create', { ...decoy, claim_key: fresh.address, key_proof: alicesProof })]), /did not sign this gift/);
+    assert.match(await raw(carol, [await op('create', { ...decoy, giver: C, amount: '2', claim_key: fresh.address, key_proof: (await proven({ ...decoy, claim_key: fresh.address }, fresh)).key_proof })]), /did not sign this gift/);
+    assert.equal((await findGiftByKey({ provider, contract: G, address: k1.address })).id, 1n, 'the link still opens Alice\'s gift');
+    // a claim for another gift than the one shown is refused before signing
+    await assert.rejects(claimGift({ ...base, signer: bob, link: linkOf(k1), to: B, expect: { id: 9n, giver: A, token: KOIN, amount: 25n * E8, claimKey: k1.address } }), /not the gift you were shown/);
+    // a malformed 65-byte signature claims nothing
+    assert.notEqual(await raw(carol, [await op('claim', { id: '1', to: C, signature: utils.encodeBase64url(new Uint8Array(65)) })]), 'ok');
+    assert.equal((await readGift({ provider, contract: G, id: 1n })).state, 'open');
+  });
+
   await t.test('Bob claims to his own wallet; a second claim is refused', async () => {
     const before = await balance(KOIN, B);
     const heldBefore = await balance(KOIN, G);
@@ -177,7 +199,7 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
   await t.test('after it expires: no claim, and anyone can send it back to the giver', async () => {
     const k = newGiftKey();
     const t0 = await now();
-    const args = { giver: A, token: TKN, amount: String(4n * E8), claim_key: k.address, expires: String(t0 + 15_000), note: '' };
+    const args = await proven({ giver: A, token: TKN, amount: String(4n * E8), claim_key: k.address, expires: String(t0 + 15_000), note: '' }, k);
     assert.equal(await raw(alice, [await approve(A, TKN, args.amount), await op('create', args)]), 'ok');
     const gift = await findGiftByKey({ provider, contract: G, address: k.address });
     while (await now() < t0 + 16_000) await new Promise((r) => setTimeout(r, 1000));
@@ -194,6 +216,8 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const k = newGiftKey();
     const good = { giver: A, token: KOIN, amount: '100', claim_key: k.address, expires: String(t0 + 3_600_000), note: '' };
     for (const [change, why] of [
+      [{ key_proof: '' }, /did not sign this gift/],
+      [{ key_proof: utils.encodeBase64url(new Uint8Array(64)) }, /did not sign this gift/],
       [{ amount: '0' }, /more than 0/],
       [{ expires: String(t0 - 1) }, /in the future/],
       [{ expires: String(t0 + 367 * 24 * 3_600_000) }, /366 days/],
@@ -204,7 +228,10 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
       [{ note: 'café' }, /100 plain characters/],
       [{ giver: B }, /not signed by the giver|authorized/],
     ]) {
-      assert.match(await raw(alice, [await op('create', { ...good, ...change })]), why, JSON.stringify(change));
+      // the proof is made for the gift as changed, so each line tests its own rule
+      const args = { ...good, ...change };
+      if (!('key_proof' in change)) Object.assign(args, await proven({ ...good, ...change, key_proof: undefined }, k));
+      assert.match(await raw(alice, [await op('create', args)]), why, JSON.stringify(change));
     }
     assert.match(await raw(bob, [await op('claim', { id: '999', to: B, signature: '' })]), /no gift with that number/);
   });
@@ -222,7 +249,7 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider });
     assert.equal(await raw(alice, [(await fee.functions.mint({ to: A, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
     const k = newGiftKey();
-    const args = { giver: A, token: FEE, amount: String(10n * E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' };
+    const args = await proven({ giver: A, token: FEE, amount: String(10n * E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' }, k);
     assert.match(await raw(alice, [await op('create', args)]), /did not deliver the full amount/);
   });
 
@@ -233,9 +260,9 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
       return (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: G, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
     };
     const k = newGiftKey();
-    const args = { giver: A, token: KOIN, amount: String(E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' };
+    const args = await proven({ giver: A, token: KOIN, amount: String(E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' }, k);
     assert.match(await raw(alice, [await relayed('create', args)]), /must call this directly/);
-    const r = await createGift({ ...base, signer: alice, contract: G, key: k.key, form: { token: KOIN, amount: '1', days: '1' } });
+    const r = await createGift({ ...base, signer: alice, contract: G, key: newGiftKey().key, form: { token: KOIN, amount: '1', days: '1' } });
     assert.match(await raw(alice, [await relayed('take_back', { id: String(r.gift.id) })]), /must call this directly/);
     assert.equal((await readGift({ provider, contract: G, id: r.gift.id })).state, 'open');
   });
@@ -275,7 +302,7 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
         const have = await balance(token, me);
         const amount = rng.edgeAmount(have / 4n);
         const k = newGiftKey();
-        const args = { giver: me, token, amount: String(amount), claim_key: k.address, expires: String(await now() + 3_600_000), note: `s${step}` };
+        const args = await proven({ giver: me, token, amount: String(amount), claim_key: k.address, expires: String(await now() + 3_600_000), note: `s${step}` }, k);
         const ops = token === TKN ? [await approve(me, token, amount), await op('create', args)] : [await op('create', args)];
         const res = await raw(who, ops);
         // KOIN also pays the Mana, so the whole balance can't be given

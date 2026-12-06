@@ -176,6 +176,10 @@
               "note": {
                 "type": "string",
                 "id": 6
+              },
+              "key_proof": {
+                "type": "bytes",
+                "id": 7
               }
             }
           },

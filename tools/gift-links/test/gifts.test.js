@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Signer, utils } from 'koilib';
 import {
-  DOMAIN, MAINNET_CHAIN_ID, SITE_URL, claimDigest, describeGift, giftKeyAddress, giftLink, newGiftKey, readCreateForm, readGiftLink, signClaim,
+  CREATE_DOMAIN, DOMAIN, MAINNET_CHAIN_ID, SITE_URL, claimDigest, createDigest, signCreate, describeGift, giftKeyAddress, giftLink, newGiftKey, readCreateForm, readGiftLink, signClaim,
 } from '../src/gifts.js';
 
 const CONTRACT = '1JZqj7dDrK5LzvdJgufYBJNUFo88xBoWC8';
@@ -78,7 +78,7 @@ test('the giver\'s form: plain problems, amounts in base units, expiry from chai
   const k = newGiftKey();
   const { args, problems } = readCreateForm({ giver: TO, token: TOKEN, amount: '2.5', days: '30', note: 'Happy birthday' }, meta, k.address, now);
   assert.deepEqual(problems, []);
-  assert.deepEqual(args, { giver: TO, token: TOKEN, amount: String(250_000_000n), claim_key: k.address, expires: String(now + 30 * 86_400_000), note: 'Happy birthday' });
+  assert.deepEqual(args, { giver: TO, token: TOKEN, amount: String(250_000_000n), claim_key: k.address, expires: String(now + 30 * 86_400_000), note: 'Happy birthday', key_proof: '' });
   const bad = readCreateForm({ giver: '', token: TOKEN, amount: '0', days: '400', note: 'café' }, meta, '', now).problems.join(' ');
   for (const want of [/connect Kondor/, /must be more than 0/, /1 to 365/, /plain characters/, /gift key is missing/]) assert.match(bad, want);
   assert.match(readCreateForm({ giver: TO, token: TOKEN, amount: '1', days: '1' }, undefined, k.address, now).problems.join(' '), /could not be read/);
@@ -98,4 +98,18 @@ test('a gift in plain words: who can claim or take it back, and when', () => {
   assert.match(w.status, /Expired/);
   assert.match(describeGift({ ...g, state: 'claimed', claimedBy: TO }, meta).status, /^Claimed: 25 KOIN went to /);
   assert.equal(describeGift(g, null).what, `${25n * E8} base units of ${TOKEN}`);
+});
+
+test('the create proof: the gift key signs sha256(domain, chain, contract, giver, token, amount, expires)', async () => {
+  const k = newGiftKey();
+  const what = { chainId: MAINNET_CHAIN_ID, contract: CONTRACT, giver: TO, token: TOKEN, amount: '258', expires: '1' };
+  const want = createHash('sha256').update(Buffer.concat([
+    Buffer.from(CREATE_DOMAIN), Buffer.from(utils.decodeBase64url(MAINNET_CHAIN_ID)), Buffer.from(utils.decodeBase58(CONTRACT)),
+    Buffer.from(utils.decodeBase58(TO)), Buffer.from(utils.decodeBase58(TOKEN)), Buffer.from([0, 0, 0, 0, 0, 0, 1, 2]), Buffer.from([0, 0, 0, 0, 0, 0, 0, 1]),
+  ])).digest();
+  assert.deepEqual(Buffer.from(await createDigest(what)), want);
+  const sig = utils.decodeBase64url(await signCreate(k.key, what));
+  assert.equal(Signer.recoverAddress(await createDigest(what), sig), k.address);
+  assert.notEqual(Signer.recoverAddress(await createDigest({ ...what, amount: '259' }), sig), k.address);
+  assert.notDeepEqual(await createDigest(what), await claimDigest({ chainId: MAINNET_CHAIN_ID, contract: CONTRACT, id: 1n, to: TO }));
 });

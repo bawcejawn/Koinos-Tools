@@ -61,13 +61,22 @@ test('every change takes the reentrancy lock before calling a token, and marks t
 
 test('a claim needs the gift key\'s signature over the wallet, this chain and this contract; tokens go only to that wallet', () => {
   const claim = body('claim');
-  assert.match(claim, /System\.recoverPublicKey\(args\.signature, this\._claimDigest\(g\.id, args\.to\)\)/);
-  assert.match(claim, /Arrays\.equal\(Crypto\.addressFromPublicKey\(key!\), g\.claim_key\)/);
+  assert.match(claim, /this\._signedBy\(args\.signature, this\._claimDigest\(g\.id, args\.to\), g\.claim_key\)/);
+  assert.match(src, /_signedBy\(signature: Uint8Array, digest: Uint8Array, key: Uint8Array\): bool \{\s*if \(signature\.length != 65\) return false;\s*const pub = System\.recoverPublicKey\(signature, digest\);\s*return pub != null && Arrays\.equal\(Crypto\.addressFromPublicKey\(pub!\), key\);/);
   assert.match(claim, /this\._push\(g\.token, args\.to, g\.amount\)/);
-  const digest = src.slice(src.indexOf('_claimDigest(id: u64'), src.indexOf('// ---------- reads'));
+  const digest = src.slice(src.indexOf('_claimDigest(id: u64'), src.indexOf('_createDigest('));
   for (const part of ['domain', 'chain', 'this.contractId', 'idKey(id)', 'to']) assert.match(digest, new RegExp(`msg\\.set\\(${part.replace(/[.()]/g, '\\$&')}, at\\)`), part);
   assert.match(digest, /System\.getChainId\(\)/);
   assert.match(body('take_back'), /this\._push\(g\.token, g\.giver, g\.amount\)/);
+});
+
+test('a gift key must sign the gift put on it, and opens one gift ever', () => {
+  const create = body('create');
+  assert.match(create, /this\.keys\.get\(args\.claim_key\)!\.value == 0, "this gift key was already used/);
+  assert.match(create, /this\._signedBy\(args\.key_proof, this\._createDigest\(args\.giver, args\.token, args\.amount, args\.expires\), args\.claim_key\)/);
+  assert.ok(create.indexOf('this._signedBy(') < create.indexOf('this._pull('));
+  assert.match(create, /this\.keys\.put\(g\.claim_key, used\)/);
+  assert.match(src, /const CREATE_DOMAIN = "koinos-tools-gift\/1 create";/);
 });
 
 test('actions for a person accept only a direct call or the person\'s own smart wallet, never another contract', () => {

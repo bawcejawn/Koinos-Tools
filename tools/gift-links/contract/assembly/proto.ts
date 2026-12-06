@@ -100,6 +100,7 @@ export namespace gifts {
       if (message.claim_key.length != 0) { writer.uint32(34); writer.bytes(message.claim_key); }
       if (message.expires != 0) { writer.uint32(40); writer.uint64(message.expires); }
       if (message.note.length != 0) { writer.uint32(50); writer.string(message.note); }
+      if (message.key_proof.length != 0) { writer.uint32(58); writer.bytes(message.key_proof); }
     }
 
     static decode(reader: Reader, length: i32): create_args {
@@ -114,6 +115,7 @@ export namespace gifts {
           case 4: message.claim_key = reader.bytes(); break;
           case 5: message.expires = reader.uint64(); break;
           case 6: message.note = reader.string(); break;
+          case 7: message.key_proof = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -126,6 +128,7 @@ export namespace gifts {
     claim_key: Uint8Array = new Uint8Array(0);
     expires: u64 = 0;
     note: string = "";
+    key_proof: Uint8Array = new Uint8Array(0);
   }
 
   export class gift {

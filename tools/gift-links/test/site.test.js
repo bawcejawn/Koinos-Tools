@@ -31,7 +31,9 @@ test('no key or seed fields; the wallet\'s key is never asked for; transactions 
 
 test('the gift key: made with getRandomValues, used only to sign a claim, kept in memory and only after the # of the link', () => {
   assert.match(lib, /globalThis\.crypto\.getRandomValues\(new Uint8Array\(n\)\)/);
-  assert.equal([...code(lib).matchAll(/new Signer\(/g)].length, 3, 'make, address, sign a claim');
+  assert.equal([...code(lib).matchAll(/new Signer\(/g)].length, 4, 'make, address, sign the gift, sign a claim');
+  assert.equal([...code(lib).matchAll(/\.signHash\(/g)].length, 2);
+  assert.match(lib, /\.signHash\(await createDigest\(what\)\)/);
   assert.match(lib, /\.signHash\(await claimDigest\(/);
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /localStorage|sessionStorage|indexedDB|document\.cookie/);
   assert.match(lib, /url\.search = '';\s*url\.hash = `gift=/);
@@ -64,4 +66,17 @@ test('the page is an app: where line, wallet on top, make and open views, my gif
   for (const id of ['amount', 'token-pick', 'days', 'note', 'make-gift', 'made-link', 'qr', 'mine', 'claim-to', 'claim', 'deploy']) assert.match(page, new RegExp(`id="${id}"`), id);
   assert.match(app, /The gift contract is not on mainnet yet\. Try gifts on the local test chain/);
   assert.match(page, /href="\.\.\/pay-links\/"/);
+});
+
+test('claiming and making: exactly the gift shown, and on mainnet unverified tokens only after the person accepts the risk', () => {
+  const claim = lib.slice(lib.indexOf('export async function claimGift'), lib.indexOf('export async function takeBackGift'));
+  assert.ok(claim.indexOf('not the gift you were shown') < claim.indexOf('signClaim('));
+  assert.ok(claim.indexOf('unverifiedTokens([gift.token], network, verified)') < claim.indexOf('signClaim('));
+  const create = lib.slice(lib.indexOf('export async function createGift'), lib.indexOf('export async function claimGift'));
+  assert.ok(create.indexOf('unverifiedTokens([args.token], network, verified)') < create.indexOf('signAndSend('));
+  assert.match(lib, /me !== gift\.giver && unverifiedTokens\(\[gift\.token\], network, verified\)\.length/);
+  assert.match(app, /expect: state\.gift, verified: await verifiedList\(\), allowUnverified: \$\('risk-ok'\)\.checked/);
+  assert.match(app, /fetch\('\.\.\/token-list\/mainnet\.json'\)/);
+  assert.match(app, /Token: \$\{gift\.token\}/, 'the token address is always shown');
+  assert.match(app, /history\.replaceState\(null, '', `\$\{location\.pathname\}\$\{location\.search\}`\)/, 'the key leaves the address bar once claimed');
 });

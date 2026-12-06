@@ -31,6 +31,7 @@ message create_args {
   bytes claim_key = 4 [(koinos.btype) = ADDRESS];
   uint64 expires = 5 [jstype = JS_STRING];
   string note = 6;
+  bytes key_proof = 7;
 }
 
 message gift {

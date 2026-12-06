@@ -15,8 +15,8 @@ import { Contract, Signer, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, chainNow, checkNetwork, formatAmount, parseAmount, readTokenMeta,
-  sha256Hex, signAndSend, timeLeft,
+  ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount, parseAmount, readTokenMeta,
+  sha256Hex, signAndSend, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
 import { ENTRY, GIFTS_ABI } from './abi.js';
 
@@ -24,7 +24,7 @@ export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  '189e50ec5e57de398296d3ed43af0b16f59b0c6bb7576e4d36d7aba8616257db': TEMPLATE,
+  '8ec708e2e1de23ac24c4dd5fd3ac2cb8a80c53cbce485761a68b3850cc05f96a': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -41,12 +41,13 @@ export const STATE = Object.freeze({ 1: 'open', 2: 'claimed', 3: 'returned' });
 export const MAX_DAYS = 366;
 export const MAX_NOTE = 100;
 export const DOMAIN = 'koinos-tools-gift/1 claim';
+export const CREATE_DOMAIN = 'koinos-tools-gift/1 create';
 const DAY_MS = 24 * 3600 * 1000;
 const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 // secp256k1 group order: a key must be 1 .. n-1.
 const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
-export { formatAmount, parseAmount, timeLeft, MAINNET_CHAIN_ID, ENTRY, GIFTS_ABI };
+export { formatAmount, parseAmount, timeLeft, unverifiedTokens, MAINNET_CHAIN_ID, ENTRY, GIFTS_ABI, UNVERIFIED_RISK };
 
 // ---------- the gift key ----------
 
@@ -67,24 +68,39 @@ export function giftKeyAddress(key) {
   return new Signer({ privateKey: toHex(key) }).getAddress();
 }
 
-/** The 32-byte hash the gift key signs to send gift `id` to wallet `to` (the contract checks the same). */
-export async function claimDigest({ chainId, contract, id, to }) {
-  const domain = new TextEncoder().encode(DOMAIN);
-  const chain = utils.decodeBase64url(chainId);
-  const idBytes = new Uint8Array(8);
-  let v = BigInt(id);
-  for (let i = 7; i >= 0; i -= 1) { idBytes[i] = Number(v & 0xffn); v >>= 8n; }
-  const parts = [domain, chain, utils.decodeBase58(contract), idBytes, utils.decodeBase58(to)];
+function u64Bytes(value) {
+  const out = new Uint8Array(8);
+  let v = BigInt(value);
+  for (let i = 7; i >= 0; i -= 1) { out[i] = Number(v & 0xffn); v >>= 8n; }
+  return out;
+}
+
+async function sha256Of(parts) {
   const msg = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) { msg.set(p, at); at += p.length; }
   return new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', msg));
 }
 
+/** The 32-byte hash the gift key signs to send gift `id` to wallet `to` (the contract checks the same). */
+export async function claimDigest({ chainId, contract, id, to }) {
+  return sha256Of([new TextEncoder().encode(DOMAIN), utils.decodeBase64url(chainId), utils.decodeBase58(contract), u64Bytes(id), utils.decodeBase58(to)]);
+}
+
+/** The 32-byte hash the gift key signs to have this gift put on it (the contract checks the same). */
+export async function createDigest({ chainId, contract, giver, token, amount, expires }) {
+  return sha256Of([new TextEncoder().encode(CREATE_DOMAIN), utils.decodeBase64url(chainId), utils.decodeBase58(contract),
+    utils.decodeBase58(giver), utils.decodeBase58(token), u64Bytes(amount), u64Bytes(expires)]);
+}
+
+/** The gift key's signature (base64url) that puts this gift on it. */
+export async function signCreate(key, what) {
+  return utils.encodeBase64url(await new Signer({ privateKey: toHex(key) }).signHash(await createDigest(what)));
+}
+
 /** The gift key's signature (base64url) of the claim of gift `id` to `to`. */
 export async function signClaim(key, { chainId, contract, id, to }) {
-  const sig = await new Signer({ privateKey: toHex(key) }).signHash(await claimDigest({ chainId, contract, id, to }));
-  return utils.encodeBase64url(sig);
+  return utils.encodeBase64url(await new Signer({ privateKey: toHex(key) }).signHash(await claimDigest({ chainId, contract, id, to })));
 }
 
 // ---------- the link ----------
@@ -217,7 +233,8 @@ export function readCreateForm(form, meta, claimKey, now = Date.now()) {
   if (note.length > MAX_NOTE || /[^\x20-\x7e]/.test(note)) problems.push('Note: at most 100 plain characters (no emoji or accents).');
   if (!ADDRESS.test(String(claimKey ?? ''))) problems.push('The gift key is missing: reload the page.');
   const expires = BigInt(now) + BigInt(Number.isInteger(days) ? days : 0) * BigInt(DAY_MS);
-  return { args: { giver, token, amount: amount.toString(), claim_key: String(claimKey ?? ''), expires: expires.toString(), note }, problems };
+  // key_proof is added by createGift, signed with the gift key just before sending
+  return { args: { giver, token, amount: amount.toString(), claim_key: String(claimKey ?? ''), expires: expires.toString(), note, key_proof: '' }, problems };
 }
 
 // ---------- building ----------
@@ -271,7 +288,7 @@ async function checkedContract({ nodeUrl, provider, contract }) {
  * the page can show the link first. expect: the args the person reviewed (refused if anything differs).
  * Returns { transactionId, blockNumber, rcUsed, gift }.
  */
-export async function createGift({ provider, nodeUrl, signer, contract, network, form, key, expect = null, waitMs = 90_000, onStep = () => {} }) {
+export async function createGift({ provider, nodeUrl, signer, contract, network, form, key, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -287,8 +304,11 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
       if (String(expect[k] ?? '') !== String(args[k])) throw new Error(`What would be sent differs from what you reviewed (${k}). Press Review again. Nothing was sent.`);
     }
   }
+  const risky = unverifiedTokens([args.token], network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const existing = await findGiftByKey({ provider, contract, address: claimKey });
   if (existing) throw new Error('This gift link was already used for a gift. Make a new link. Nothing was sent.');
+  args.key_proof = await signCreate(key, { chainId, contract, giver: args.giver, token: args.token, amount: args.amount, expires: args.expires });
   await assertNoAllowances(provider, contract, [args.token], { network });
   const operations = await buildCreateOperations(contract, args, meta);
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
@@ -301,14 +321,22 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
  * Claims the gift a link opens, to `to` (normally the connected wallet, which also signs and pays the Mana).
  * The claim is signed with the gift key here, for exactly this chain, contract, gift and wallet.
  */
-export async function claimGift({ provider, nodeUrl, signer, link, to, network, waitMs = 90_000, onStep = () => {} }) {
+export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });
   const gift = await findGiftByKey({ provider, contract: link.contract, address: link.address });
-  if (!gift) throw new Error('No gift was found for this link on this network. Nothing was sent.');
+  if (!gift || gift.claimKey !== link.address) throw new Error('No gift was found for this link on this network. Nothing was sent.');
+  // exactly the gift the person was shown
+  if (expect && ['id', 'giver', 'token', 'amount', 'claimKey'].some((k) => String(expect[k]) !== String(gift[k]))) {
+    throw new Error('This is not the gift you were shown. Reload the link and read it again. Nothing was sent.');
+  }
+  // claiming runs the token's own code in a transaction the claimer signed: on mainnet, verified tokens only
+  // unless the person accepted the risk
+  const risky = unverifiedTokens([gift.token], network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const words = describeGift(gift, null, await chainNow(provider));
   if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
   const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
@@ -319,7 +347,7 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
 }
 
 /** Takes a gift back to its giver (the giver any time before it is claimed; anyone after it expires). */
-export async function takeBackGift({ provider, nodeUrl, signer, contract, id, network, waitMs = 90_000, onStep = () => {} }) {
+export async function takeBackGift({ provider, nodeUrl, signer, contract, id, network, verified = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -329,6 +357,10 @@ export async function takeBackGift({ provider, nodeUrl, signer, contract, id, ne
   const me = signer.getAddress();
   const words = describeGift(gift, null, await chainNow(provider), me);
   if (!words.canTakeBack) throw new Error(`Only the giver can take a gift back before it expires. ${words.status} Nothing was sent.`);
+  // a third party gains nothing from sending back an expired gift, so never run an unverified token's code for them
+  if (me !== gift.giver && unverifiedTokens([gift.token], network, verified).length) {
+    throw new Error('This gift is in a token that is not on the verified token list. Only its giver should take it back. Nothing was sent.');
+  }
   const operations = await buildTakeBackOperations(contract, id);
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');

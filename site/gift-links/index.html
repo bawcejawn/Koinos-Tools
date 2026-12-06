@@ -88,6 +88,7 @@
           <input id="days" type="number" min="1" max="365" value="30">
           <label for="note">Note (optional, public on the chain)</label>
           <input id="note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
+          <p id="make-risk-row" hidden><label><input id="make-risk-ok" type="checkbox"> I understand this token is not on the verified token list</label></p>
         </div>
         <p class="actions"><button id="make-gift" type="button">Make the gift</button></p>
         <div id="made" class="share" hidden>
@@ -110,7 +111,9 @@
         <div id="gift-box" class="where"></div>
         <label for="claim-to">Send it to this wallet</label>
         <input id="claim-to" type="text" data-wallet-fill="koinos" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <p id="risk-row" hidden><label><input id="risk-ok" type="checkbox"> I understand the risk of a token that is not verified</label></p>
         <p class="actions"><button id="claim" type="button" disabled>Claim to my wallet</button></p>
+        <p class="hint">Until your claim is in a block, the giver can still take the gift back.</p>
         <p id="open-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and open this link again. Claiming uses a little Mana, which comes from KOIN in the wallet that sends the claim. Want to give a gift yourself? <a href="./">Make your own</a>.</p>
       </section>

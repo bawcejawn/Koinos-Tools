@@ -3,7 +3,8 @@
 // Give tokens to someone whose wallet you don't know yet, with a link:
 //  - The GIVER puts tokens in a gift (create). The gift is locked to a one-time "gift key": the giver's page
 //    makes that key and puts it only in the gift link, never on the chain. The chain keeps just its address
-//    (claim_key).
+//    (claim_key). The key signs the gift it is put on (key_proof), and each key opens one gift, ever, so
+//    nobody can attach a decoy gift (say, a fake token) to someone else's link.
 //  - Whoever holds the link picks a wallet and signs "send gift N to wallet W" with the gift key (claim). The
 //    contract checks that signature and sends the tokens to W, and only to W. Anyone may send the claim
 //    transaction (and pay its Mana), but nobody who sees it on its way can change the wallet: the signature
@@ -41,9 +42,16 @@ const GIFTS_SPACE_ID = 0;   // id (8 bytes, big endian) -> gift
 const COUNT_SPACE_ID = 1;   // number of gifts made
 const ACCOUNT_SPACE_ID = 2; // account (25 bytes) + id -> nothing (an index: gifts an account gave or claimed, and each gift by its key's address)
 const LOCK_SPACE_ID = 3;    // 1 while a gift is being changed (no reentry)
+const KEYS_SPACE_ID = 4;    // claim_key (25 bytes) -> gift id: each gift key opens one gift, ever
 
-// The text the gift key signs starts with this (then chain id, contract, gift id, wallet).
+// The texts the gift key signs start with these. Claim: then chain id, contract, gift id, wallet.
+// Create: then chain id, contract, giver, token, amount, expires.
 const DOMAIN = "koinos-tools-gift/1 claim";
+const CREATE_DOMAIN = "koinos-tools-gift/1 create";
+
+function u64Bytes(v: u64): Uint8Array {
+  return idKey(v);
+}
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -92,6 +100,9 @@ export class Gifts {
   lock: Storage.Obj<gifts.uint64> = new Storage.Obj(
     this.contractId, LOCK_SPACE_ID, gifts.uint64.decode, gifts.uint64.encode, () => new gifts.uint64()
   );
+  keys: Storage.Map<Uint8Array, gifts.uint64> = new Storage.Map(
+    this.contractId, KEYS_SPACE_ID, gifts.uint64.decode, gifts.uint64.encode, () => new gifts.uint64()
+  );
 
   // ---------- helpers ----------
 
@@ -135,7 +146,7 @@ export class Gifts {
     const res = System.call(token, TRANSFER, Protobuf.encode(t, gifts.transfer_args.encode));
     if (res.code != 0) {
       const msg = res.res.error && res.res.error!.message ? res.res.error!.message : "refused";
-      System.revert("token transfer failed: " + msg);
+      System.revert("token transfer failed (the token says: " + msg + ")");
     }
   }
 
@@ -184,6 +195,30 @@ export class Gifts {
     msg.set(idKey(id), at); at += 8;
     msg.set(to, at);
     return System.hash(Crypto.multicodec.sha2_256, msg)!;
+  }
+
+  // What the gift key signs to put a gift on it: sha256(CREATE_DOMAIN, chain id, this contract, giver, token,
+  // amount and expires (8 bytes each, big endian)), as a multihash.
+  _createDigest(giver: Uint8Array, token: Uint8Array, amount: u64, expires: u64): Uint8Array {
+    const domain = Uint8Array.wrap(String.UTF8.encode(CREATE_DOMAIN));
+    const chain = System.getChainId();
+    const msg = new Uint8Array(domain.length + chain.length + 25 + 25 + 25 + 8 + 8);
+    let at = 0;
+    msg.set(domain, at); at += domain.length;
+    msg.set(chain, at); at += chain.length;
+    msg.set(this.contractId, at); at += 25;
+    msg.set(giver, at); at += 25;
+    msg.set(token, at); at += 25;
+    msg.set(u64Bytes(amount), at); at += 8;
+    msg.set(u64Bytes(expires), at);
+    return System.hash(Crypto.multicodec.sha2_256, msg)!;
+  }
+
+  // True if `signature` is `key`'s signature of `digest`. A malformed signature is simply not a match.
+  _signedBy(signature: Uint8Array, digest: Uint8Array, key: Uint8Array): bool {
+    if (signature.length != 65) return false;
+    const pub = System.recoverPublicKey(signature, digest);
+    return pub != null && Arrays.equal(Crypto.addressFromPublicKey(pub!), key);
   }
 
   // ---------- reads ----------
@@ -251,6 +286,10 @@ export class Gifts {
     const now = this._now();
     System.require(args.expires > now, "the gift must expire in the future");
     System.require(args.expires - now <= u64(MAX_DAYS) * DAY_MS, "a gift can be open for at most 366 days");
+    // The gift key must have signed this very gift (so nobody can put a decoy gift on someone else's link),
+    // and a key opens one gift, ever.
+    System.require(this.keys.get(args.claim_key)!.value == 0, "this gift key was already used: make a new gift link");
+    System.require(this._signedBy(args.key_proof, this._createDigest(args.giver, args.token, args.amount, args.expires), args.claim_key), "the gift key did not sign this gift");
     this._requireAuthority(args.giver, "giver");
 
     const id = this.count.get()!.value + 1;
@@ -269,6 +308,9 @@ export class Gifts {
     g.state = OPEN;
     g.created_at = now;
     this.gifts.put(idKey(id), g);
+    const used = new gifts.uint64();
+    used.value = id;
+    this.keys.put(g.claim_key, used);
     this._index(g.giver, id);
     // the link holds only the gift key: the page finds the gift from the key's address
     this._index(g.claim_key, id);
@@ -289,8 +331,7 @@ export class Gifts {
     System.require(isAddress(args.to), "to must be a Koinos address");
     System.require(!Arrays.equal(args.to, this.contractId), "the gift contract can't receive a gift");
     System.require(args.signature.length == 65, "the claim must carry the gift key's signature");
-    const key = System.recoverPublicKey(args.signature, this._claimDigest(g.id, args.to));
-    System.require(Arrays.equal(Crypto.addressFromPublicKey(key!), g.claim_key), "this claim was not signed with the gift's key (wrong link, or it was signed for another wallet)");
+    System.require(this._signedBy(args.signature, this._claimDigest(g.id, args.to), g.claim_key), "this claim was not signed with the gift's key (wrong link, or it was signed for another wallet)");
 
     g.state = CLAIMED;
     g.claimed_by = args.to;

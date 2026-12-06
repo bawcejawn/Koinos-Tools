@@ -17,10 +17,12 @@ export const MESSAGES = {
   balance_of_args: [[1, 'owner', 'address']],
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64'], [4, 'memo', 'string']],
 
-  // claim_key: the address of the gift's one-time key (only the gift link holds the key itself)
+  // claim_key: the address of the gift's one-time key (only the gift link holds the key itself).
+  // key_proof: the gift key's signature of create_digest (giver, token, amount, expires), so nobody can
+  // attach a gift to a key they don't hold.
   create_args: [
     [1, 'giver', 'address'], [2, 'token', 'address'], [3, 'amount', 'uint64'],
-    [4, 'claim_key', 'address'], [5, 'expires', 'uint64'], [6, 'note', 'string'],
+    [4, 'claim_key', 'address'], [5, 'expires', 'uint64'], [6, 'note', 'string'], [7, 'key_proof', 'bytes'],
   ],
   // state: 1 = open, 2 = claimed, 3 = returned to the giver
   gift: [

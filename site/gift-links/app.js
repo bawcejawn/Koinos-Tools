@@ -7,8 +7,8 @@
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, NETWORKS, TEMPLATE_SHA256, claimGift, createGift, deployGifts, describeError, describeGift, findGiftByKey, giftLink,
-  listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift,
+  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, createGift, deployGifts, describeError, describeGift,
+  findGiftByKey, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET } from '../lib/tools/pay-links/src/request.js';
@@ -19,7 +19,7 @@ import { plainError } from '../assets/errors.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null };
+const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -96,6 +96,22 @@ function kondorSigner(address, token) {
     },
   };
 }
+
+// ---- the verified token list (this site's checked file) ----
+
+async function verifiedList() {
+  if (state.verified) return state.verified;
+  try {
+    const res = await fetch('../token-list/mainnet.json');
+    const list = res.ok ? await res.json() : null;
+    state.verified = (Array.isArray(list?.tokens) ? list.tokens : [])
+      .filter((t) => ADDRESS.test(String(t?.address)) && (!t.tier || t.tier === 'verified')).map((t) => t.address);
+  } catch {
+    state.verified = [];
+  }
+  return state.verified;
+}
+const networkName = () => ($('network').value === 'mainnet' ? 'mainnet' : 'test');
 
 // ---- connect ----
 
@@ -178,6 +194,10 @@ $('make-gift').addEventListener('click', async () => {
     const gift = newGiftKey();
     const form = { token, amount: $('amount').value, days: $('days').value, note: $('note').value };
     const { args, problems } = readCreateForm({ ...form, giver: state.connected }, meta, gift.address, await chainNow(p));
+    const verified = await verifiedList();
+    const risky = unverifiedTokens([token], networkName(), verified).length > 0;
+    $('make-risk-row').hidden = !risky;
+    if (risky && !$('make-risk-ok').checked) problems.push(`${UNVERIFIED_RISK} The person you give it to takes that risk when they claim. Tick the box if you are sure.`);
     if (problems.length) throw new Error(problems.join(' '));
     // The link first, so it is never lost if this page closes after Kondor sends.
     const link = giftLink({ contract: contract(), key: gift.key, network: network === 'mainnet' ? 'mainnet' : 'local', base: new URL('./', location.href).href });
@@ -194,7 +214,7 @@ $('make-gift').addEventListener('click', async () => {
     };
     const r = await createGift({
       provider: p, nodeUrl: url, signer: kondorSigner(state.connected, token), contract: contract(), network: network === 'mainnet' ? 'mainnet' : 'test',
-      form, key: gift.key, expect: args,
+      form, key: gift.key, expect: args, verified, allowUnverified: $('make-risk-ok').checked,
       onStep: (s) => { step = s; if (s === 'send') sentOut = true; say('make-status', steps[s] ?? s); },
     });
     const box = $('make-status');
@@ -251,6 +271,7 @@ async function takeBack(id) {
     const { rpc: url, network } = net();
     await takeBackGift({
       provider: provider(), nodeUrl: url, signer: kondorSigner(state.connected), contract: contract(), id, network: network === 'mainnet' ? 'mainnet' : 'test',
+      verified: await verifiedList(),
       onStep: (s) => { step = s; say('mine-status', s === 'sign' ? `Kondor opens: approve taking gift ${id} back…` : 'Working…'); },
     });
     say('mine-status', `Gift ${id} is back in your wallet. Its link opens nothing now.`, 'ok');
@@ -266,9 +287,11 @@ async function takeBack(id) {
 
 function updateClaimButton() {
   const words = state.gift ? describeGift(state.gift, state.meta, Date.now()) : null;
-  $('claim').disabled = !(state.connected && words?.canClaim && ADDRESS.test($('claim-to').value.trim()) && !state.busy);
+  const riskOk = $('risk-row').hidden || $('risk-ok').checked;
+  $('claim').disabled = !(state.connected && words?.canClaim && riskOk && ADDRESS.test($('claim-to').value.trim()) && !state.busy);
 }
 $('claim-to').addEventListener('input', updateClaimButton);
+$('risk-ok').addEventListener('change', updateClaimButton);
 
 async function openLink(link) {
   state.link = link;
@@ -292,12 +315,16 @@ async function openLink(link) {
     state.gift = gift;
     state.meta = await readTokenMeta(url, p, gift.token).catch(() => null);
     const words = describeGift(gift, state.meta, await chainNow(p));
-    box.className = `where ${words.canClaim ? 'good' : 'unsure'}`;
+    const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
+    box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
     box.replaceChildren(
       el('p', { class: 'big' }, el('strong', { text: words.canClaim ? `🎁 ${words.what}` : words.what })),
       ...words.lines.slice(1).map((line) => el('p', { text: line })),
       el('p', { class: 'hint', text: `From ${gift.giver}. ${words.status}` }),
+      el('p', { class: 'hint', text: `Token: ${gift.token}${networkName() === 'mainnet' ? (risky ? ' (NOT on the verified token list)' : ' (on the verified token list)') : ''}` }),
+      risky ? el('p', { class: 'result bad', text: `Careful: ${UNVERIFIED_RISK} It may not be what its name says.` }) : null,
     );
+    $('risk-row').hidden = !(risky && words.canClaim);
     if (!words.canClaim) say('open-status', 'This gift can\'t be claimed.', 'warn');
   } catch (e) {
     box.className = 'where bad';
@@ -324,6 +351,7 @@ $('claim').addEventListener('click', async () => {
     };
     const r = await claimGift({
       provider: provider(), nodeUrl: url, signer: kondorSigner(state.connected), link: state.link, to, network: network === 'mainnet' ? 'mainnet' : 'test',
+      expect: state.gift, verified: await verifiedList(), allowUnverified: $('risk-ok').checked,
       onStep: (s) => { step = s; say('open-status', steps[s] ?? s); },
     });
     const box = $('open-status');
@@ -331,6 +359,8 @@ $('claim').addEventListener('click', async () => {
     box.replaceChildren(`🎉 Claimed! ${describeGift(r.gift, state.meta).what} is now in ${to}. `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     state.gift = r.gift;
+    // claimed: the key opens nothing now, so take it out of the address bar and this page's history entry
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
   } catch (e) {
     say('open-status', describeError(e, step), 'bad');
   } finally {

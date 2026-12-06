@@ -112,8 +112,9 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await page.click('#claim');
     await status(page, 'open-status', /Claimed!/);
     assert.equal(await balance(bob.getAddress()) - before, 200000000n);
-    // open again: claimed, nothing to press
-    await page.reload();
+    // the key left the address bar; the link opened again shows Claimed, with nothing to press
+    assert.equal(new URL(page.url()).hash, '');
+    await page.goto(`${site}?again=1${new URL(link).hash}`);
     await page.waitForFunction(() => /Claimed:/.test(document.getElementById('gift-box').textContent));
     assert.equal(await page.isDisabled('#claim'), true);
     assert.deepEqual(problems, []);
