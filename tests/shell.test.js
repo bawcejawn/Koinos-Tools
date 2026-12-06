@@ -1,0 +1,64 @@
+// The website around every tool (site/assets/shell.js): menus, search, "More tools like this", footer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { siteMapSource } from '../scripts/site-map.js';
+import { TOOLS } from '../site/assets/site-map.js';
+import { GROUPS, currentTool, moreLikeThis, searchTools } from '../site/assets/shell.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const registry = JSON.parse(read('site/tools.json'));
+
+test('site-map.js is in step with tools.json (run: node scripts/site-map.js)', () => {
+  assert.equal(read('site/assets/site-map.js').replace(/\r\n/g, '\n'), siteMapSource(registry));
+});
+
+test('site map holds every live tool with a page, and only those', () => {
+  const live = registry.tools.filter((t) => t.status === 'live' && t.page).map((t) => t.id);
+  assert.deepEqual(TOOLS.map((t) => t.id), live);
+  for (const t of TOOLS) assert.ok(GROUPS.some((g) => g.id === t.category), `${t.id}: group ${t.category} has a menu`);
+});
+
+test('every group in tools.json has a menu', () => {
+  for (const c of new Set(registry.tools.map((t) => t.category))) assert.ok(GROUPS.some((g) => g.id === c), c);
+});
+
+test('currentTool finds the page from its folder, with or without index.html', () => {
+  const t = TOOLS[0];
+  assert.equal(currentTool(`/Koinos-Tools/${t.page}/`)?.id, t.id);
+  assert.equal(currentTool(`/Koinos-Tools/${t.page}/index.html`)?.id, t.id);
+  assert.equal(currentTool('/Koinos-Tools/'), null);
+  assert.equal(currentTool('/'), null);
+});
+
+test('moreLikeThis: same group, never the tool itself, at most n', () => {
+  const t = TOOLS.find((x) => TOOLS.filter((y) => y.category === x.category).length > 3);
+  const more = moreLikeThis(t, 3);
+  assert.equal(more.length, 3);
+  for (const m of more) { assert.equal(m.category, t.category); assert.notEqual(m.id, t.id); }
+  assert.deepEqual(moreLikeThis(null), []);
+});
+
+test('searchTools matches every word in name or tagline, case ignored', () => {
+  assert.deepEqual(searchTools(''), []);
+  assert.deepEqual(searchTools('   '), []);
+  const port = searchTools('PORTFOLIO');
+  assert.ok(port.some((t) => t.id === 'portfolio'));
+  assert.deepEqual(searchTools('portfolio zzzzzz'), []);
+});
+
+test('shell writes text only (no innerHTML) and fetches nothing', () => {
+  const src = read('site/assets/shell.js');
+  assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+  assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|WebSocket/);
+});
+
+test('every page gets the shell through wallet.js', () => {
+  assert.match(read('site/assets/wallet.js'), /^import '\.\/shell\.js';/m);
+});
+
+test('the picture book keeps its own look: no site menus there', () => {
+  assert.match(read('site/book/index.html'), /<body class="book-page"/);
+  assert.match(read('site/assets/shell.js'), /contains\('book-page'\)/);
+  assert.match(read('site/assets/style.css'), /body:not\(\.book\):not\(\.book-page\)/);
+});
