@@ -175,7 +175,7 @@ contract HtlcSwap {
     //    than asked: not knowing what moved, marking it paid or waiting could pay twice from other locks' coins.
     // A token off the mainnet list can always make a claim revert this way; that is why mainnet lists its tokens.
     function _tryPay(address token, address to, uint256 amount) private returns (bool) {
-        require(gasleft() > ((PAY_GAS + 2 * BALANCE_GAS) * 64) / 63 + 20000, "not enough gas: send the claim again with more gas");
+        require(gasleft() > ((PAY_GAS + 2 * BALANCE_GAS) * 64) / 63 + 60000, "not enough gas: send the claim again with more gas");
         if (token == address(0)) {
             (bool sent, , ) = _boundedCall(to, PAY_GAS, amount, "");
             return sent;

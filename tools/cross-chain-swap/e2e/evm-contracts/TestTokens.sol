@@ -136,3 +136,21 @@ contract LoudToken is TestToken {
 contract LoudReceiver {
     receive() external payable { assembly { revert(0, 300000) } }
 }
+
+/// A token whose balanceOf spends nearly all the gas it is given (the most a balance read can cost the claim).
+contract SlowBalanceToken {
+    mapping(address => uint256) private balances;
+    mapping(address => mapping(address => uint256)) public allowance;
+    function mint(address to, uint256 v) external { balances[to] += v; }
+    function balanceOf(address a) external view returns (uint256) {
+        bytes32 x;
+        uint256 start = gasleft();
+        while (start - gasleft() < 46000) x = keccak256(abi.encode(x));
+        return balances[a];
+    }
+    function approve(address s, uint256 v) external returns (bool) { allowance[msg.sender][s] = v; return true; }
+    function transfer(address to, uint256 v) external returns (bool) { balances[msg.sender] -= v; balances[to] += v; return true; }
+    function transferFrom(address f, address to, uint256 v) external returns (bool) {
+        allowance[f][msg.sender] -= v; balances[f] -= v; balances[to] += v; return true;
+    }
+}

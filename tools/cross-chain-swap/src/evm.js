@@ -9,7 +9,7 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  '0d8e6269808d83a85387bf20f213ef58a4b493fbf702289f08be40ba81cb205f': 'koinos-tools-htlc/2',
+  'b8c3f4890bc626416af8974636b1381782689a798fb1798f990fb7c60a22db9f': 'koinos-tools-htlc/2',
 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
 export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];

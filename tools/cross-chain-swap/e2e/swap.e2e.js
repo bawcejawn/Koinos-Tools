@@ -556,16 +556,33 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const s8 = newSecret();
     const id8 = await lockToken(USDC, await hashOf(s8), 5n * 10n ** 6n);
     const claimData = buildEvmClaim(E, id8, s8).data;
-    const passes = async (g) => {
-      try { await evm.raw('eth_call', [{ from: EC, to: E, data: claimData, gas: `0x${g.toString(16)}` }, 'latest']); return true; } catch { return false; }
+    const passes = async (data, g) => {
+      try { await evm.raw('eth_call', [{ from: EC, to: E, data, gas: `0x${g.toString(16)}` }, 'latest']); return true; } catch { return false; }
     };
-    let lo = 21_000n;
-    let hi = 600_000n;
-    assert.equal(await passes(hi), true);
-    while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (await passes(mid)) hi = mid; else lo = mid; }
+    const lowest = async (data) => {
+      let lo = 21_000n;
+      let hi = 600_000n;
+      assert.equal(await passes(data, hi), true);
+      while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (await passes(data, mid)) hi = mid; else lo = mid; }
+      return hi;
+    };
+    const hi = await lowest(claimData);
     t.diagnostic(`lowest gas a USDC claim goes through with: ${hi}`);
     assert.equal(await reverted(evm.send(EC, { ...buildEvmClaim(E, id8, s8), gas: `0x${hi.toString(16)}` })), 'ok');
     assert.equal((await readEvmLock(evm.url, E, id8)).payout, 1, 'paid at the boundary, not waiting');
+    // the costliest balance reads (each spends its whole 50,000): the boundary is the contract's own check, never a
+    // claim that runs out of gas after it, and the claim still counts
+    const SLOW = await evm.deploy(EVM_DEPLOYER, T.SlowBalanceToken);
+    const s9 = newSecret();
+    const id9 = await lockToken(SLOW, await hashOf(s9));
+    const slowData = buildEvmClaim(E, id9, s9).data;
+    const hiSlow = await lowest(slowData);
+    t.diagnostic(`lowest gas a slow-balance claim goes through with: ${hiSlow}`);
+    let why = '';
+    try { await evm.raw('eth_call', [{ from: EC, to: E, data: slowData, gas: `0x${(hiSlow - 1n).toString(16)}` }, 'latest']); } catch (e) { why = String(e.message); }
+    assert.match(why, /not enough gas/, 'one gas below the boundary, the contract\'s own check refuses: nothing runs out of gas after it');
+    assert.equal(await reverted(evm.send(EC, { ...buildEvmClaim(E, id9, s9), gas: `0x${hiSlow.toString(16)}` })), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id9)).state, 2);
   });
 
   await t.test('fix 2: the claim step refuses a first claim with less than 3 hours left, before the wallet opens', async () => {

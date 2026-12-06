@@ -110,6 +110,8 @@ The stress-test review (2026-12-06) added four more:
   the transfer sent as the swap contract, with half of `PAY_GAS` plus 21,000; no secret). If it doesn't fit, the
   page says don't claim now. It is a read, not `eth_estimateGas`, because on Arbitrum an estimate also counts the
   cost of posting to Ethereum, which a payment inside the contract never pays.
+  Before Arbitrum goes live, check once (read only) that a 0-amount USDC transfer read with `PAY_CHECK_GAS` works
+  on an Arbitrum public node; if not, give Arbitrum its own value, like `CLAIM_GAS_BY_CHAIN`.
 
 Known limits: an EVM wallet signs and sends in one step, so a wallet window left open for hours can still send a
 late claim (the page says to confirm right away). Wallets that simulate transactions may show the claim to their
