@@ -26,6 +26,7 @@ import {
 } from '../src/gifts.js';
 import { Signer } from 'koilib';
 import { pageTests } from './page.js';
+import { giftsReceived, sendGift } from '../src/direct.js';
 
 const PROJECT = 'koinos-tools-gift-links-test';
 const RPC_PORT = 8580;
@@ -469,6 +470,44 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.match(await raw(alice, [await op('create', args)]), /0\.2 to 0\.5 KOIN/);
   });
 
+  await t.test('a gift sent straight to a wallet arrives with its note: nothing to claim, the friend needs nothing', async () => {
+    const friend = newGiftKey().address; // a brand-new address with no KOIN
+    const steps = [];
+    const r = await sendGift({ provider, signer: alice, from: A, to: friend, token: TKN, raw: 4n * E8, note: 'Happy\nbirthday', network: 'test', onStep: (s) => steps.push(s) });
+    assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
+    assert.equal(r.arrived, 4n * E8);
+    assert.equal(r.memo, 'gift:Happy birthday');
+    assert.equal(await balance(TKN, friend), 4n * E8);
+    assert.equal(await balance(KOIN, friend), 0n, 'the friend paid nothing');
+    // refused before anything is signed
+    await assert.rejects(sendGift({ provider, signer: alice, from: A, to: A, token: TKN, raw: 1n, network: 'test' }), /own wallet/);
+    await assert.rejects(sendGift({ provider, signer: bob, from: A, to: friend, token: TKN, raw: 1n, network: 'test' }), /not the wallet that gives/);
+    await assert.rejects(sendGift({ provider, signer: alice, from: A, to: friend, token: TKN, raw: 1n, network: 'mainnet' }), /not Koinos mainnet/);
+    // a wallet that changes the transaction while signing is caught, and nothing is sent
+    // the wallet behaves for the free test run and changes the real one
+    const tamper = (change) => {
+      let calls = 0;
+      return { getAddress: () => A, async signTransaction(tx) { calls += 1; const signed = await alice.signTransaction(tx); if (calls === 2) change(signed); return signed; } };
+    };
+    for (const [why, change, re] of [
+      ['Mana limit', (tx) => { tx.header.rc_limit = String(BigInt(tx.header.rc_limit) + 1n); }, /rc_limit|changed/],
+      ['receiver', async (tx) => { tx.operations[0].call_contract.args = utils.encodeBase64url(new Uint8Array(3)); }, /not the payment|cannot be read|changed/],
+    ]) {
+      const before = await balance(TKN, friend);
+      await assert.rejects(sendGift({ provider, signer: tamper(change), from: A, to: friend, token: TKN, raw: 1n, note: 'x', network: 'test' }), re, why);
+      assert.equal(await balance(TKN, friend), before, why);
+    }
+    // the friend's side: the gift and its note, read from their history (which can lag a block or two)
+    let got;
+    for (let i = 0; i < 90; i += 1) {
+      got = await giftsReceived(nodeUrl, friend);
+      if (got.gifts.length) break;
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+    assert.deepEqual(got.gifts.map((g) => [g.from, g.token, g.arrived, g.note, g.txId]), [[A, TKN, 4n * E8, 'Happy birthday', r.transactionId]]);
+    assert.equal(got.complete, true);
+  });
+
   await t.test('stress: seeded random gifts, claims and take-backs; the contract always holds every open gift', async () => {
     const seed = stressSeed();
     t.diagnostic(`stress seed ${seed} (replay: STRESS_SEED=${seed} npm run test:gift-links)`);
@@ -528,7 +567,8 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
           const to = rng.pick([A, B, C]);
           const before = await balance(g.token, to);
           assert.equal(await raw(who, [await op('claim', { id: String(id), to, signature: await signClaim(g.key.key, { chainId, contract: G, id, to }) })]), 'ok', ctx);
-          assert.equal(await balance(g.token, to) - before, g.amount, ctx);
+          // a giver claiming their own KOIN gift also gets the KOIN for Mana back in the same transaction
+          assert.equal(await balance(g.token, to) - before, g.amount + (g.token === KOIN && to === g.giver ? g.mana : 0n), ctx);
           open.delete(id);
           model[g.token] -= g.amount;
           model[KOIN] -= g.mana; // claimed with the claimer's own Mana: the KOIN for Mana goes back to the giver
