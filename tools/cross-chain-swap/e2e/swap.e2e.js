@@ -22,17 +22,19 @@ import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/ab
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { HTLC_ABI } from '../src/abi.js';
-import { EVM } from '../src/chains.js';
+import { EVM, KOINOS } from '../src/chains.js';
 import {
-  NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmRefund, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
+  NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmPayOut, buildEvmRefund, canReceive, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
   readEvmLock, readEvmToken, sendEvmTx,
 } from '../src/evm.js';
 import {
   TEMPLATE_SHA256, buildKoinosDeployOperations, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, sendKoinosAction,
 } from '../src/koinos.js';
 import {
-  checkMakerLock, checkOffer, checkTakerLock, decodeOffer, encodeOffer, hashOf, newSecret, secretFromTakerLock, takerDeadline,
+  checkMakerLock, checkOffer, checkTakerLock, decodeBackup, decodeOffer, encodeOffer, hashOf, newSecret, secretFromTakerLock, takerDeadline,
 } from '../src/swap.js';
+import * as koinosLib from '../src/koinos.js';
+import { claimSwap, payOutSwap } from '../src/claim.js';
 import { buildAttackContract, buildEvmTestContracts, buildFastHtlc } from './build-test-contracts.js';
 import { reverted, startEvmChain } from './evm-chain.js';
 
@@ -58,7 +60,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(want, TEMPLATE_SHA256);
     const runtime = createHash('sha256').update(Buffer.from(evmBuild.runtime.slice(2), 'hex')).digest('hex');
     assert.equal(runtime, readFileSync(new URL('../evm/runtime.sha256', import.meta.url), 'utf8').trim());
-    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/1');
+    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/2');
   });
 
   // ---------- the two chains ----------
@@ -380,6 +382,100 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal((await readEvmLock(evm.url, E, other)).state, 1, 'the other lock is untouched');
   });
 
+  await t.test('fix 3: a frozen or paused USDC payment never fails a claim: it waits, and the other side is not trapped', async () => {
+    const FUSDC = await evm.deploy(EVM_DEPLOYER, T.FreezableToken);
+    const fcall = (data) => evm.send(EVM_DEPLOYER, { to: FUSDC, data });
+    const sel = (await import('../src/evm.js')).selector;
+    const addr = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+    const freeze = (who, on) => fcall(`${sel('freeze(address,bool)')}${addr(who)}${(on ? 1n : 0n).toString(16).padStart(64, '0')}`);
+    const pause = (on) => fcall(`${sel('pause(bool)')}${(on ? 1n : 0n).toString(16).padStart(64, '0')}`);
+    await fcall(`0x40c10f19${addr(EB)}${(1000n * 10n ** 6n).toString(16).padStart(64, '0')}`);
+    const amount = 50n * 10n ** 6n;
+
+    // Alice (maker) locks 4 tKOIN on Koinos for Bob; Bob locks 50 USDC on the EVM chain for Alice's EA
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const lockA = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'lock', args: { sender: A, receiver: B, token: KOIN, amount: 4n * E8, hashlock, deadline: (await kNow()) + 48 * HOUR } });
+    await sendEvm(EB, buildEvmApprove(FUSDC, E, amount));
+    const idB = lockIdFromReceipt((await sendEvm(EB, buildEvmLock(E, { receiver: EA, token: FUSDC, amount, hashlock, deadlineMs: (await evmNow(evm.url)) + 24 * HOUR }))).receipt, E);
+    assert.deepEqual(await canReceive(evm.url, { contract: E, token: FUSDC, to: EA, amount }), { ok: true });
+
+    // the issuer freezes Alice's address: the claim step refuses BEFORE the wallet opens, so the secret stays private
+    await freeze(EA, true);
+    const pay = await canReceive(evm.url, { contract: E, token: FUSDC, to: EA, amount });
+    assert.equal(pay.ok, false);
+    assert.match(pay.reason, /blacklisted/);
+    let asked = 0;
+    const counting = { request: async (r) => { asked += 1; return walletFor(EA).request(r); } };
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, url: evm.url, wallet: counting, from: EA }), /would not pay .*Don't claim now.*Nothing was sent/);
+    assert.equal(asked, 0);
+    assert.equal((await readEvmLock(evm.url, E, idB)).state, 1);
+
+    // the freeze lands between the check and the claim (a race): version 2 still records the claim; the payment waits
+    const usdcA = await readEvmBalance(evm.url, FUSDC, EA);
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, idB, secret))), 'ok', 'version 1 reverted here and showed the secret');
+    let l = await readEvmLock(evm.url, E, idB);
+    assert.equal(l.state, 2);
+    assert.equal(l.payout, 2, 'waiting');
+    assert.equal(l.secret, secret);
+    assert.equal(await readEvmBalance(evm.url, FUSDC, EA), usdcA);
+    assert.equal(await readEvmBalance(evm.url, FUSDC, E), amount, 'still in the contract, for Alice only');
+    assert.match(await reverted(evm.send(EC, buildEvmRefund(E, idB))), /no open lock/, 'Bob can\'t take it back: the claim counts');
+
+    // Bob is not trapped: he reads the secret and claims Alice's Koinos lock
+    const revealed = await secretFromTakerLock(checkOffer({
+      v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(4n * E8) }, want: { chain: 'evm-31337', contract: E, token: FUSDC, amount: String(amount) },
+      makerReceive: EA, takerReceive: B, hashlock, makerLock: String(lockA.lock.id), makerDeadline: lockA.lock.deadline,
+    }), l);
+    assert.equal(revealed, secret);
+    const r = await claimSwap({ chain: KOINOS['koinos-local'], contract: H, id: lockA.lock.id, secret: revealed, secretPublic: true, provider, nodeUrl, signer: bob, koinos: koinosLib });
+    assert.equal(r.lock.state, 2);
+
+    // while frozen, retrying the payment is refused before the wallet (and on the chain); never to anyone else
+    await assert.rejects(payOutSwap({ chain: evmChain, contract: E, id: idB, url: evm.url, wallet: walletFor(EC), from: EC }), /would not pay.*Nothing was sent/);
+    assert.match(await reverted(evm.send(EC, buildEvmPayOut(E, idB))), /token transfer failed/);
+    // unfrozen: anyone retries, and Alice is paid
+    await freeze(EA, false);
+    await payOutSwap({ chain: evmChain, contract: E, id: idB, url: evm.url, wallet: walletFor(EC), from: EC });
+    l = await readEvmLock(evm.url, E, idB);
+    assert.equal(l.payout, 1);
+    assert.equal(await readEvmBalance(evm.url, FUSDC, EA), usdcA + amount);
+    assert.match(await reverted(evm.send(EC, buildEvmPayOut(E, idB))), /no waiting payment/);
+
+    // paused transfers: the same, a claim waits; payOut works once unpaused
+    const s2 = newSecret();
+    await sendEvm(EB, buildEvmApprove(FUSDC, E, amount));
+    const id2 = lockIdFromReceipt((await sendEvm(EB, buildEvmLock(E, { receiver: EA, token: FUSDC, amount, hashlock: await hashOf(s2), deadlineMs: (await evmNow(evm.url)) + 24 * HOUR }))).receipt, E);
+    await pause(true);
+    assert.equal((await canReceive(evm.url, { contract: E, token: FUSDC, to: EA, amount: 0n })).ok, false, 'checked before anything is locked too');
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, id2, s2))), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id2)).payout, 2);
+    await pause(false);
+    assert.equal(await reverted(evm.send(EA, buildEvmPayOut(E, id2))), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id2)).payout, 1);
+
+    // a receiver contract that refuses coins: the claim counts, the payment waits (nobody else is stuck)
+    const R = await evm.deploy(EVM_DEPLOYER, T.NoReturnToken); // has no receive(): refuses plain coins
+    const s3 = newSecret();
+    const id3 = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: R, token: NATIVE, amount: E18 / 10n, hashlock: await hashOf(s3), deadlineMs: (await evmNow(evm.url)) + 24 * HOUR })), E);
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, id3, s3))), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id3)).payout, 2);
+  });
+
+  await t.test('fix 2: the claim step refuses a first claim with less than 3 hours left, before the wallet opens', async () => {
+    const secret = newSecret();
+    const id = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: EA, token: NATIVE, amount: E18 / 10n, hashlock: await hashOf(secret), deadlineMs: (await evmNow(evm.url)) + 2 * HOUR })), E);
+    let asked = 0;
+    const counting = { request: async (r) => { asked += 1; return walletFor(EA).request(r); } };
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id, secret, url: evm.url, wallet: counting, from: EA }), /less than 3 hours.*Nothing was sent/);
+    assert.equal(asked, 0);
+    // with the secret already public (a retry), claiming right away is allowed and pays
+    const before = await readEvmBalance(evm.url, NATIVE, EA);
+    const r = await claimSwap({ chain: evmChain, contract: E, id, secret, secretPublic: true, url: evm.url, wallet: walletFor(EC), from: EC });
+    assert.equal(r.payout, 'paid');
+    assert.equal(await readEvmBalance(evm.url, NATIVE, EA), before + E18 / 10n);
+  });
+
   await t.test('the library refuses a mainnet EVM node and a wallet on the wrong chain', async () => {
     const fakeMainnet = { ...evmChain, chainId: 1 };
     await assert.rejects(sendEvmTx({ wallet: walletFor(EA), url: evm.url, chain: fakeMainnet, from: EA, tx: buildEvmRefund(E, 1n) }), /not .*\(1\)/);
@@ -482,12 +578,28 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.match(await maker.page.textContent('#make-review'), /You lock 7 TKN on Koinos local test chain now/);
     assert.match(await maker.page.textContent('#make-review'), /You get 0\.25 ETH/);
     const tknB = await balance(TKN, B);
+    // fix 1: the swap backup is shown before anything is locked, and the lock waits for "I saved my swap backup"
+    assert.equal(await maker.page.isVisible('#backup-box'), true);
+    const backupText = await maker.page.textContent('#backup');
+    const { secret: makerSecret } = await decodeBackup(backupText);
+    assert.match(await maker.page.getAttribute('#backup-download', 'download'), /^koinos-swap-backup-[0-9a-f]{8}\.txt$/);
+    const download = maker.page.waitForEvent('download');
+    await maker.page.click('#backup-download');
+    assert.equal(readFileSync(await (await download).path(), 'utf8').trim(), backupText.trim(), 'the file is the backup');
+    await maker.page.click('#make');
+    await waitFor(maker.page, 'make-status', /Save your swap backup first/);
+    assert.equal(await balance(TKN, B), tknB);
+    await maker.page.check('#backup-saved');
     await maker.page.click('#make');
     await waitFor(maker.page, 'make-status', /Done: your coins are locked/);
     const offerLink = await maker.page.textContent('#share-link');
     assert.match(offerLink, /offer=/);
     assert.doesNotMatch(offerLink, /rpc/, 'links never carry nodes');
-    assert.match(await maker.page.textContent('#secret'), /^[0-9a-f]{64}$/);
+    assert.equal(await maker.page.isVisible('#backup-box'), false, 'the backup leaves the screen once locked');
+    const stored = await maker.page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    assert.ok(!stored.includes(makerSecret), 'the secret is not in the browser\'s storage');
+    assert.ok(!stored.includes(backupText.split(':')[1]), 'nor the backup');
+    assert.match(stored, /cross-chain-swap:offer:/, 'only the offer note');
     assert.match(await maker.page.textContent('#swap-box'), /You are the maker/);
     assert.deepEqual(maker.errors, []);
 
@@ -537,15 +649,32 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     }
     assert.match(await maker.page.textContent('#my-offers'), /Koinos local test chain lock \d+/);
 
-    // 3. the maker opens the reply and claims the ETH (the secret becomes public)
+    // 3. the maker comes back later (a new page: nothing in memory), opens the reply: no Claim until the backup is loaded
     const ethA = await readEvmBalance(evm.url, NATIVE, EA);
-    await maker.page.fill('#link', replyLink);
-    await maker.page.click('#open');
-    await maker.page.waitForSelector('#actions button:text-is("Claim")');
-    await maker.page.check('#risk-ok');
-    await maker.page.click('#actions button:text-is("Claim")');
-    await maker.page.click('#actions button:text-is("Claim")');
-    await waitFor(maker.page, 'action-status', /Done: you got the coins/);
+    const back = await openPage(A, EA);
+    await back.page.goto(`${replyLink}&steps=all`);
+    await setNodes(back.page, false);
+    await connect(back.page);
+    await back.page.click('#open');
+    await waitFor(back.page, 'swap-box', /You are looking at this swap/);
+    await waitFor(back.page, 'action-status', /load your swap backup/);
+    assert.equal(await back.page.locator('#actions button:text-is("Claim")').count(), 0);
+    await back.page.click('summary:has-text("load my swap backup")');
+    await back.page.fill('#backup-text', 'koinos-swap-backup-1:broken');
+    await back.page.click('#load-backup');
+    await waitFor(back.page, 'backup-status', /broken/);
+    await back.page.fill('#backup-text', backupText);
+    await back.page.click('#load-backup');
+    await waitFor(back.page, 'backup-status', /Swap backup loaded/);
+    await waitFor(back.page, 'swap-box', /You are the maker/);
+    await back.page.waitForSelector('#actions button:text-is("Claim")');
+    await back.page.check('#risk-ok');
+    await back.page.click('#actions button:text-is("Claim")');
+    await back.page.click('#actions button:text-is("Claim")');
+    await waitFor(back.page, 'action-status', /Done: you got the coins/);
+    assert.ok(!(await back.page.evaluate(() => JSON.stringify(Object.entries(localStorage)))).includes(makerSecret));
+    assert.deepEqual(back.errors, []);
+    await back.page.close();
     assert.ok((await readEvmBalance(evm.url, NATIVE, EA)) > ethA + E18 / 4n - E18 / 100n, 'Alice got 0.25 ETH (less gas)');
 
     // 4. the taker opens the reply again and claims the TKN with the now-public secret

@@ -11,17 +11,24 @@
 //  4. The taker's page reads the secret from chain B and claims the maker's lock on chain A.
 // If anyone stops, nothing is lost: each lock goes back to its sender after its deadline. The taker's deadline is
 // earlier, so the taker always has at least 12 hours after the secret is public to claim on chain A.
+//
+// The secret is never kept in the browser's storage: the maker saves a swap backup (a file or a copied code) before
+// locking, and loads it again to claim. A claim reveals the secret even when it fails, so the maker claims only
+// with CLAIM_SAFETY_HOURS left, and anyone can refund any lock once its deadline passes.
 
-import { CHAINS } from './chains.js';
+import { CHAINS, DEPLOYMENTS } from './chains.js';
 import { NATIVE, checkEvmAddress, sameAddress } from './evm.js';
 
 export const MAKER_HOURS = 48;
 export const TAKER_HOURS = 24;
 export const MARGIN_HOURS = 12; // the taker's deadline is at least this long before the maker's
-export const MIN_TAKER_HOURS = 2; // the taker won't lock for less than this
 // The maker won't claim a lock that ends in less than this: a claim that lands after the deadline fails but still
-// shows the secret (it is in the transaction), and the taker could then claim the maker's coins.
-export const CLAIM_SAFETY_MIN = 60;
+// shows the secret (it is in the transaction), and the taker could then claim the maker's coins. 3 hours covers a
+// busy chain, a stuck low-fee transaction the wallet has to speed up, and a slow person.
+export const CLAIM_SAFETY_HOURS = 3;
+export const CLAIM_SAFETY_MIN = CLAIM_SAFETY_HOURS * 60;
+// The taker won't lock for less than this, so the maker always has hours to claim safely after the taker locks.
+export const MIN_TAKER_HOURS = CLAIM_SAFETY_HOURS + 5;
 const HOUR = 3600_000;
 const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const HEX32 = /^[0-9a-f]{64}$/;
@@ -84,12 +91,21 @@ function side(x, what) {
   };
 }
 
-/** Checks and normalizes an offer (from a link: untrusted). Throws in plain words. */
-export function checkOffer(o) {
+/** Checks and normalizes an offer (from a link: untrusted). Throws in plain words. deployments: for tests only. */
+export function checkOffer(o, { deployments = DEPLOYMENTS } = {}) {
   if (!o || typeof o !== 'object' || o.v !== 1) throw new Error('This is not a swap offer this page understands.');
   const give = side(o.give, 'give');
   const want = side(o.want, 'want');
   if (give.chain === want.chain) throw new Error('Both sides are on the same chain: use the escrow for that.');
+  const network = CHAINS[give.chain].network;
+  if (CHAINS[want.chain].network !== network) throw new Error('One side is on a test network and the other on a mainnet: both must be the same kind.');
+  if (network === 'mainnet') {
+    for (const [x, what] of [[give, 'give'], [want, 'want']]) {
+      const listed = deployments[x.chain];
+      if (!listed || !same(x.chain, listed, x.contract)) throw new Error(`The offer's ${what} swap contract is not the one listed for ${CHAINS[x.chain].label}.`);
+      if (!knownToken(x.chain, x.token)) throw new Error(`The offer's ${what} token is not one this page allows on mainnet (only each chain's own coin, USDC, and KOIN).`);
+    }
+  }
   const hashlock = String(o.hashlock ?? '').toLowerCase();
   if (!HEX32.test(hashlock)) throw new Error('The offer\'s hashlock is not 64 characters 0-9 and a-f.');
   if (!DIGITS.test(String(o.makerLock ?? '')) || BigInt(o.makerLock) === 0n) throw new Error('The offer has no lock number.');
@@ -129,7 +145,10 @@ export function decodeOffer(text) {
 
 export const makerDeadlineFrom = (now, hours = MAKER_HOURS) => now + hours * HOUR;
 
-/** The taker's deadline: 24 hours from now, but at least 12 hours before the maker's. Throws if too little time is left. */
+/**
+ * The taker's deadline: 24 hours from now, but at least 12 hours before the maker's, and at least MIN_TAKER_HOURS
+ * away (so the maker can claim with CLAIM_SAFETY_HOURS to spare). Throws if too little time is left.
+ */
 export function takerDeadline(makerDeadline, now) {
   const d = Math.min(now + TAKER_HOURS * HOUR, makerDeadline - MARGIN_HOURS * HOUR);
   if (d < now + MIN_TAKER_HOURS * HOUR) throw new Error('The maker\'s lock ends too soon to swap safely. Ask the maker to refund it after its deadline and make a new offer. Nothing was sent.');
@@ -162,6 +181,8 @@ export function checkMakerLock(offer, lock, now) {
   return p;
 }
 
+export const TOO_LATE = `The taker's lock ends in less than ${CLAIM_SAFETY_HOURS} hours: too soon to claim safely.`;
+
 /**
  * The maker, before claiming: the taker's lock on chain B must pay the maker what the offer asks.
  * retry: the maker already tried to claim (the secret may be public now), so any time before the deadline will do.
@@ -175,7 +196,7 @@ export function checkTakerLock(offer, lock, now, { retry = false } = {}) {
   if (!same(c, lock.token, offer.want.token)) p.push('The taker locked another token than you asked for.');
   if (String(lock.amount) !== offer.want.amount) p.push('The taker locked another amount than you asked for.');
   if (lock.hashlock !== offer.hashlock) p.push('The taker\'s lock has another hashlock: your secret can\'t open it.');
-  if (retry ? lock.deadline <= now : lock.deadline < now + CLAIM_SAFETY_MIN * 60_000) p.push('The taker\'s lock ends too soon to claim safely.');
+  if (retry ? lock.deadline <= now : lock.deadline < now + CLAIM_SAFETY_MIN * 60_000) p.push(TOO_LATE);
   return p;
 }
 
@@ -185,16 +206,105 @@ export async function secretFromTakerLock(offer, lock) {
   return (await secretMatches(lock.secret, offer.hashlock)) ? lock.secret : null;
 }
 
-// ---------- what the maker made (kept in the maker's browser) ----------
+// ---------- the maker's swap backup (never in the browser's storage) ----------
+
+export const BACKUP_PREFIX = 'koinos-swap-backup-1:';
 
 /**
- * True when a link's offer has exactly the terms the maker made. A reply link comes from the taker, so the
- * maker's page must never trust its amounts, tokens or addresses: it compares them with the stored offer.
- * stored may lack makerLock/makerDeadline (saved before the lock was read back).
+ * The maker's swap backup: the secret and the terms the maker made, as one line of text to save in a file or copy.
+ * It is made BEFORE the coins are locked. Anyone who has it can finish the swap early, so it stays private.
  */
-export function sameTerms(stored, linked) {
-  const a = checkOffer({ makerLock: '1', makerDeadline: 1, ...stored });
-  const b = checkOffer(linked);
+export async function encodeBackup({ secret, offer }) {
+  const terms = checkOffer({ makerLock: '1', makerDeadline: 1, ...offer });
+  if (!(await secretMatches(secret, terms.hashlock))) throw new Error('The secret does not match the offer.');
+  const { makerLock, makerDeadline, ...rest } = offer;
+  const keep = { ...rest, ...(makerLock !== undefined ? { makerLock: terms.makerLock } : {}), ...(makerDeadline !== undefined ? { makerDeadline: terms.makerDeadline } : {}) };
+  return `${BACKUP_PREFIX}${b64url(JSON.stringify({ v: 1, secret: String(secret).toLowerCase(), offer: keep }))}`;
+}
+
+/** Reads a swap backup (pasted, or from its file). Throws in plain words. Returns { secret, offer }. */
+export async function decodeBackup(text) {
+  const t = String(text ?? '').trim();
+  const body = t.startsWith(BACKUP_PREFIX) ? t.slice(BACKUP_PREFIX.length) : '';
+  if (!body || body.length > 6000 || !/^[A-Za-z0-9_-]+$/.test(body)) throw new Error('This is not a swap backup (it starts with koinos-swap-backup-1:).');
+  let b;
+  try {
+    b = JSON.parse(unb64url(body));
+  } catch {
+    throw new Error('This swap backup is broken: check you copied all of it.');
+  }
+  if (!b || b.v !== 1 || typeof b.secret !== 'string' || !b.offer || typeof b.offer !== 'object') throw new Error('This swap backup is broken: check you copied all of it.');
+  checkOffer({ makerLock: '1', makerDeadline: 1, ...b.offer });
+  if (!(await secretMatches(b.secret, b.offer.hashlock))) throw new Error('This swap backup is broken: its secret does not match its offer.');
+  return { secret: b.secret.toLowerCase(), offer: b.offer };
+}
+
+export const backupFileName = (hashlock) => `koinos-swap-backup-${String(hashlock).slice(0, 8)}.txt`;
+
+// ---------- what each person can do now ----------
+
+/**
+ * What the page offers now, decided from the chains alone. s: { role: 'maker' (the backup is loaded) | 'taker' |
+ * 'viewer', offer, makerLock, takerLock (null: none yet), giveNow, wantNow (each chain's time, ms), claimTried,
+ * takerProblems (the taker's checks before locking, from the page) }.
+ * Returns { actions: [{ id, label, secondary? }], warnings: [text], next: text }.
+ * - Anyone may refund an open lock once its deadline passed (it can only go back to its sender), so there is
+ *   always a way back, even for a maker who lost the backup.
+ * - The maker claims only with CLAIM_SAFETY_HOURS left (or right away again after a tried claim).
+ * - A claimed lock whose payment waits (a frozen or paused token) gets "Retry the payment".
+ */
+export function planActions(s) {
+  const actions = [];
+  const warnings = [];
+  const { offer, makerLock: m, takerLock: t } = s;
+  const makerOpen = m?.state === 1;
+  const takerOpen = t?.state === 1;
+  const add = (id, label, secondary = false) => actions.push({ id, label, ...(secondary ? { secondary: true } : {}) });
+  if (s.role === 'taker' && !t && makerOpen) {
+    if (s.takerProblems?.length) warnings.push(`Don't lock: ${s.takerProblems.join(' ')}`);
+    else add('take', 'Lock my side');
+  }
+  if (s.role === 'maker' && takerOpen) {
+    const p = checkTakerLock(offer, t, s.wantNow, { retry: s.claimTried });
+    if (!p.length) add('claim-want', 'Claim');
+    else if (p.length === 1 && p[0] === TOO_LATE) {
+      warnings.push(`Don't claim: ${TOO_LATE} A claim that arrives late still shows your secret, and the taker could take both sides. `
+        + `Wait instead: your own lock comes back to you after its deadline (${timeLeft(m.deadline - s.giveNow)}), and theirs goes back to them.`);
+    } else warnings.push(`Don't claim: ${p.join(' ')}`);
+  }
+  if (t?.state === 2 && makerOpen && s.giveNow < m.deadline && s.role !== 'maker') add('claim-give', s.role === 'taker' ? 'Claim' : 'Claim for the taker');
+  if (t?.state === 2 && makerOpen && s.role === 'taker' && m.deadline - s.giveNow < 2 * HOUR) warnings.push('Claim now: the maker\'s lock ends soon.');
+  for (const [lock, id, now, whose] of [[t, 'want', s.wantNow, 'taker'], [m, 'give', s.giveNow, 'maker']]) {
+    if (lock?.payout === 2) add(`payout-${id}`, `Retry the ${whose}'s waiting payment`);
+  }
+  const refundable = (lock, now) => lock?.state === 1 && now >= lock.deadline;
+  if (refundable(t, s.wantNow) && s.role !== 'maker') add('refund-want', s.role === 'taker' ? 'Refund my lock' : 'Refund the taker\'s lock', true);
+  if (refundable(m, s.giveNow) && s.role !== 'taker') add('refund-give', s.role === 'maker' ? 'Refund my lock' : 'Refund the maker\'s lock', true);
+
+  let next = 'Nothing to do right now.';
+  if (m?.state === 2 && t?.state === 2) next = 'The swap is complete: both sides were claimed.';
+  else if (!t && makerOpen && s.role === 'maker') next = 'Waiting for the taker to lock and send you the reply link. Open it above.';
+  else if (!t && makerOpen && s.role === 'viewer') next = 'Waiting for the taker. If this is your offer, load your swap backup above to claim later.';
+  else if (takerOpen && s.role === 'taker') next = 'Waiting for the maker to claim. Then open this link again and press Claim.';
+  else if (takerOpen && s.role === 'viewer') next = 'If you made this offer, load your swap backup above to claim. Without it, wait: both locks go back to their senders after their deadlines.';
+  for (const [lock, now] of [[m, s.giveNow], [t, s.wantNow]]) {
+    if (lock?.state === 1 && now < lock.deadline && !actions.some((a) => a.id.startsWith('claim') || a.id === 'take') && warnings.length) {
+      next = `Refunds open when each lock's deadline passes (maker: ${timeLeft(m.deadline - s.giveNow)}${t ? `, taker: ${timeLeft(t.deadline - s.wantNow)}` : ''}).`;
+    }
+  }
+  return { actions, warnings, next };
+}
+
+// ---------- comparing a link with the maker's backup ----------
+
+/**
+ * True when a link's offer has exactly the terms the maker made (from the swap backup). A reply link comes from the taker, so the
+ * maker's page must never trust its amounts, tokens or addresses: it compares them with the stored offer.
+ * stored may lack makerLock/makerDeadline (the backup is made before the lock).
+ */
+export function sameTerms(stored, linked, opts) {
+  const a = checkOffer({ makerLock: '1', makerDeadline: 1, ...stored }, opts);
+  const b = checkOffer(linked, opts);
   const sides = ['give', 'want'].every((k) => a[k].chain === b[k].chain && same(a[k].chain, a[k].contract, b[k].contract)
     && same(a[k].chain, a[k].token, b[k].token) && a[k].amount === b[k].amount);
   return sides && a.hashlock === b.hashlock && same(a.want.chain, a.makerReceive, b.makerReceive) && same(a.give.chain, a.takerReceive, b.takerReceive)

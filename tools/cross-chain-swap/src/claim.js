@@ -1,0 +1,73 @@
+// The claim step of a cross-chain swap, as ONE function with a stable shape, so another app can wrap it.
+// (A Few Pools, Carl's other project, plans to show these swaps on its own page and add its fee around a claim that
+// succeeded. That fee is not built here: a wrapper calls claimSwap, and acts on its result.)
+//
+//   const r = await claimSwap({ chain, contract, id, secret, wallet | signer, ... });
+//   r = { chain, contract, id, hash?, lock, payout: 'paid' | 'waiting' }
+//
+// Before the wallet opens it checks, from the chain itself:
+//  - the lock is open, and the secret opens its hashlock;
+//  - first claims (the secret is not public yet) need CLAIM_SAFETY_HOURS left: a claim that lands late fails but
+//    still shows the secret (fix 2). Pass secretPublic: true when the secret is already on a chain (the taker's
+//    claim, or the maker's retry): then any time before the deadline will do;
+//  - EVM: the token would pay the receiver right now (canReceive). If not (a frozen USDC address, paused
+//    transfers) a first claim is refused, so the secret stays private and both sides can refund (fix 3). With the
+//    secret public, the claim goes ahead anyway: contract version 2 records it and the payment waits for payOut.
+// Nothing here sees a private key: Kondor (Koinos) or the person's EIP-1193 wallet (EVM) signs.
+
+import { CLAIM_SAFETY_MIN, secretMatches } from './swap.js';
+import { buildEvmClaim, buildEvmPayOut, canReceive, evmNow, readEvmLock, sendEvmTx } from './evm.js';
+
+const MINUTE = 60_000;
+
+/** The checks before a claim, as a list of problems in plain words (empty = fine). Pure: tested on its own. */
+export async function claimProblems({ lock, secret, now, secretPublic = false }) {
+  const p = [];
+  if (!lock || lock.id === 0n) return ['That lock was not found on the chain.'];
+  if (lock.state !== 1) return [lock.state === 2 ? 'That lock was already claimed.' : 'That lock was refunded or closed.'];
+  if (!(await secretMatches(secret, lock.hashlock))) p.push('The secret does not open this lock.');
+  if (now >= lock.deadline) p.push('Its deadline has passed: it can only be refunded now.');
+  else if (!secretPublic && lock.deadline - now < CLAIM_SAFETY_MIN * MINUTE) {
+    p.push(`It ends in less than ${CLAIM_SAFETY_MIN / 60} hours: too soon to claim safely (a late claim still shows the secret).`);
+  }
+  return p;
+}
+
+/**
+ * Claims lock `id` on `chain` with `secret`. EVM: { url (node), wallet, from }. Koinos: { provider, nodeUrl,
+ * signer } and koinos (this repo's src/koinos.js module, passed in so this file loads without koilib).
+ * Throws in plain words, with "Nothing was sent." when the wallet never opened.
+ */
+export async function claimSwap({ chain, contract, id, secret, secretPublic = false, onStep = () => {}, url, wallet, from, provider, nodeUrl, signer, koinos }) {
+  const stop = (p) => { throw new Error(`${p.join(' ')} Nothing was sent.`); };
+  if (chain.kind === 'evm') {
+    onStep('check');
+    const lock = await readEvmLock(url, contract, id);
+    const p = await claimProblems({ lock, secret, now: await evmNow(url), secretPublic });
+    if (p.length) stop(p);
+    const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
+    if (!pay.ok && !secretPublic) stop([pay.reason, 'Don\'t claim now: your secret would become public while you can\'t be paid. Wait, and refund after your own deadline.']);
+    const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret), onStep });
+    onStep('confirm');
+    const after = await readEvmLock(url, contract, id);
+    return { chain: chain.key, contract, id: BigInt(id), hash: sent.hash, lock: after, payout: after.payout === 2 ? 'waiting' : 'paid' };
+  }
+  let problems = [];
+  const r = await koinos.sendKoinosAction({
+    provider, nodeUrl, signer, htlc: contract, action: 'claim', id, secret, chain, onStep,
+    check: async (l, now) => {
+      problems = await claimProblems({ lock: l, secret, now, secretPublic });
+      if (problems.length) stop(problems);
+    },
+  });
+  return { chain: chain.key, contract, id: BigInt(id), hash: r.transactionId, lock: r.lock, payout: 'paid' };
+}
+
+/** EVM: retries a claimed lock's waiting payment (anyone may; it only goes to the receiver). */
+export async function payOutSwap({ chain, contract, id, url, wallet, from, onStep = () => {} }) {
+  const lock = await readEvmLock(url, contract, id);
+  if (lock.state !== 2 || lock.payout !== 2) throw new Error('That lock has no waiting payment. Nothing was sent.');
+  const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
+  if (!pay.ok) throw new Error(`${pay.reason} Try again later. Nothing was sent.`);
+  return sendEvmTx({ wallet, url, chain, from, tx: buildEvmPayOut(contract, id), onStep });
+}

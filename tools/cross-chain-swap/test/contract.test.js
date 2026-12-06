@@ -88,6 +88,6 @@ test('Koinos: lock accepts only a direct call or the sender\'s own smart wallet,
   const before = as.slice(as.lastIndexOf('lock(args: htlc.lock_args)', at), at);
   assert.match(before, /const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, args\.sender\),/);
   const lib = read('src/koinos.js');
-  assert.match(lib, /await checkSetupAccount\(provider, htlc, \{ network: 'test' \}\);/);
+  assert.match(lib, /await checkSetupAccount\(provider, htlc, \{ network \}\);/);
   assert.match(lib, /await assertNoAllowances\(provider, htlc, \[args\.token\]/);
 });

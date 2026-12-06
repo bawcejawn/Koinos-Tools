@@ -3,12 +3,13 @@
 // No dependencies: Node 22+ and the browser.
 
 import { keccak256 } from './keccak.js';
-import { EVM_MAINNET_IDS } from './chains.js';
+import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 
-// SHA-256 of the deployed (runtime) code of every HtlcSwap build this repo published -> template. The newest
-// equals evm/runtime.sha256 (a test checks it). A contract with any other code is refused.
+// SHA-256 of the deployed (runtime) code of every HtlcSwap build the pages accept -> template. The newest equals
+// evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
+// a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  '1b77f29a1647c09217d8849aeceab762b04cca524c7418fdcbfc1430a340be53': 'koinos-tools-htlc/1',
+  '90e1c0ab52c00e47b8a8c891279504c4d0df248b6a86c35186597f29db644406': 'koinos-tools-htlc/2',
 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
 export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
@@ -28,6 +29,8 @@ export const SEL = Object.freeze({
   lock: selector('lock(address,address,uint256,bytes32,uint64)'),
   claim: selector('claim(uint256,bytes32)'),
   refund: selector('refund(uint256)'),
+  payOut: selector('payOut(uint256)'),
+  transfer: selector('transfer(address,uint256)'),
   getLock: selector('getLock(uint256)'),
   lockCount: selector('lockCount()'),
   template: selector('TEMPLATE()'),
@@ -106,10 +109,11 @@ export async function readChainId(url, opts) {
   return Number(BigInt(await rpc(url, 'eth_chainId', [], opts)));
 }
 
-/** Refuses an EVM mainnet, and a node that is not on the chain picked. */
+/** The node must be on the chain picked; a test network picked never talks to a mainnet node. */
 export async function checkEvmChain(url, chain, opts) {
+  if (chain?.network !== 'test' && chain?.network !== 'mainnet') throw new Error('Unknown network. Nothing was sent.');
   const id = await readChainId(url, opts);
-  if (EVM_MAINNET_IDS.includes(id)) throw new Error('This node is an EVM MAINNET. This tool works on test networks only for now. Nothing was sent.');
+  if (chain.network === 'test' && EVM_MAINNET_IDS.includes(id)) throw new Error('This node is an EVM MAINNET, but a test network was picked. Nothing was sent.');
   if (id !== chain.chainId) throw new Error(`This node is chain ${id}, not ${chain.label} (${chain.chainId}). Nothing was sent.`);
   return id;
 }
@@ -135,10 +139,10 @@ export async function readEvmHtlc(url, address, opts) {
 
 export const STATE = Object.freeze({ 1: 'locked', 2: 'claimed', 3: 'refunded' });
 
-/** One lock. Times in ms (the contract keeps seconds). */
+/** One lock (contract version 2). Times in ms (the contract keeps seconds). payout: 1 paid, 2 waiting (payOut). */
 export async function readEvmLock(url, contract, id, opts) {
   const w = words(await call(url, contract, `${SEL.getLock}${word(id)}`, opts));
-  if (w.length !== 10) throw new Error('No lock with that number.');
+  if (w.length !== 11) throw new Error('No lock with that number.');
   return {
     id: BigInt(id),
     sender: wordAddr(w[0]),
@@ -151,7 +155,30 @@ export async function readEvmLock(url, contract, id, opts) {
     closedAt: Number(BigInt(`0x${w[7]}`)) * 1000,
     state: Number(BigInt(`0x${w[8]}`)),
     secret: /^0+$/.test(w[9]) ? '' : w[9],
+    payout: Number(BigInt(`0x${w[10]}`)),
   };
+}
+
+/**
+ * Fix 3: would the token (or the chain's own coin) pay `to` from the swap contract right now? Asks the node to run
+ * the payment as the swap contract (eth_call: nothing is sent, and the secret is never shown). USDC refuses a
+ * frozen address and every payment while paused. Returns { ok } or { ok: false, reason }. Use amount 0 before
+ * anything is locked (USDC still checks a frozen address), and the locked amount before a claim.
+ */
+export async function canReceive(url, { contract, token, to, amount }, opts) {
+  const tx = sameAddress(token, NATIVE)
+    ? { from: contract, to, value: `0x${BigInt(amount).toString(16)}`, data: '0x' }
+    : { from: contract, to: token, data: `${SEL.transfer}${addrWord(to)}${word(amount)}` };
+  const refused = (why) => ({ ok: false, reason: `The ${sameAddress(token, NATIVE) ? 'chain' : 'token'} would not pay ${to} right now (${why}). The address may be frozen by the token's issuer, or the token's transfers paused.` });
+  try {
+    const out = await rpc(url, 'eth_call', [tx, 'latest'], opts);
+    const w = words(out ?? '0x');
+    if (!sameAddress(token, NATIVE) && w.length && BigInt(`0x${w[0]}`) === 0n) return refused('it answered no');
+    return { ok: true };
+  } catch (e) {
+    if (/did not answer|Could not reach|HTTP|not JSON/.test(e.message)) throw e;
+    return refused(String(e.message).replace(/^The node said: /, '').slice(0, 120));
+  }
 }
 
 function decodeString(data) {
@@ -201,6 +228,7 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
 export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' });
 export const buildEvmClaim = (contract, id, secret) => ({ to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0' });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
+export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
 /**
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
@@ -244,6 +272,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
 export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+  // a new lock (and the approval before it) on a mainnet only while the mainnet switch is on
+  if ([SEL.lock, SEL.approve].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, data: tx.data, value: tx.value, chainId: hexChain(chain) }] });
