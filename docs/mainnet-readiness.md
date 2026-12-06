@@ -26,8 +26,8 @@ before anything went to mainnet.
 | Cross-chain swap (`tools/cross-chain-swap`) | **Pass** (4 review fixes merged in PR 85); mainnet switch stays off | Carl's uploads, then one PR turns the switch on |
 | Allowance revoke (`tools/allowances`) | **Pass** | nothing |
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
-| Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 89's fix) | Carl's set-up on the book set-up page |
-| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 89's fixes) | Carl's set-up, then KOIN sent to it |
+| Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
+| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
 run on a real local chain, and the full test suite green in CI.
@@ -255,7 +255,7 @@ uses them from the page. For your first real one, start small: launch a test tok
 or put a small amount in a token lock, and check the result on the page before doing anything big.
 
 **Later, when they are ready:**
-- BUN and FLOUR reward tokens and the book's Mana sponsor: built, stress-tested and reviewed (PR 86, PR 89).
+- BUN and FLOUR reward tokens and the book's Mana sponsor: built, stress-tested and reviewed (PR 86, PR 95).
   Set them up on the book set-up page; you'll get its click-by-click guide.
 - Cross-chain swaps: the 4 review fixes are merged (PR 85). Upload on Koinos and on each EVM chain, send
   the addresses, and Claude turns the mainnet switch on in a pull request.
