@@ -35,6 +35,14 @@ jobs:
       - run: node tools/contract-audit/src/public-builds.js --out contract-code/public-builds.json
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # Cloud sessions cannot download artifacts, so the same files are also printed in the log as
+      # one gzip archive in base64 lines between two markers (public chain data only).
+      - run: |
+          tar -czf contract-code.tgz contract-code
+          sha256sum contract-code.tgz
+          echo "----- BEGIN CONTRACT CODE -----"
+          base64 -w 30000 contract-code.tgz
+          echo "----- END CONTRACT CODE -----"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: contract-code

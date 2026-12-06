@@ -3,8 +3,10 @@
 //
 // How entry points are found: a Koinos contract picks the function to run by comparing a 4-byte
 // number, the first 4 bytes of sha256(function name) (for example transfer = 0x27f576ca). Those
-// numbers are written in the code as `i32.const` values, so a name whose number appears in the code
-// is a function the contract can run, whether or not its published ABI lists it.
+// numbers are written in the code as `i32.const` values followed by a compare (`i32.eq` / `i32.ne`)
+// where the contract picks its function, so a name whose number is compared there is a function the
+// contract can run, whether or not its published ABI lists it. The same numbers used any other way
+// are usually calls the contract makes to OTHER contracts (for example a pool calling transfer).
 //
 // No dependencies, nothing is executed: Node 22+ and browsers.
 
@@ -93,7 +95,7 @@ export function parseWasm(input) {
   if (bytes.length > MAX_WASM_BYTES) throw new Error('wasm: too big');
   if (bytes.length < 8 || bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) throw new Error('not a WebAssembly file');
   const r = reader(bytes, 8);
-  const imports = []; const exports = []; const constants = new Set(); const texts = new Set();
+  const imports = []; const exports = []; const constants = new Set(); const compared = new Set(); const texts = new Set();
   let functions = 0; let codeBytes = 0;
   while (r.pos < bytes.length) {
     const id = r.byte();
@@ -127,7 +129,10 @@ export function parseWasm(input) {
       for (let i = start; i < end; i += 1) {
         if (bytes[i] !== 0x41) continue;
         const v = sleb32(bytes, i + 1, end);
-        if (v) constants.add(v[0]);
+        if (!v) continue;
+        constants.add(v[0]);
+        const next = bytes[i + 1 + v[1]];
+        if (next === 0x46 || next === 0x47) compared.add(v[0]);
       }
     } else if (id === SECTION.data) {
       for (const t of textsIn(bytes.subarray(start, end))) texts.add(t);
@@ -136,10 +141,21 @@ export function parseWasm(input) {
     }
     r.pos = end;
   }
-  return { size: bytes.length, codeBytes, functions, imports, exports, constants, texts: [...texts] };
+  return { size: bytes.length, codeBytes, functions, imports, exports, constants, compared, texts: [...texts] };
 }
 
 export async function entryPointId(name) {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(name));
   return new DataView(digest).getUint32(0);
+}
+
+// Which of `names` the code answers (entry points) and which it only uses (calls to other contracts).
+export async function namesIn(parsed, names) {
+  const methods = []; const uses = [];
+  for (const name of [...new Set(names)].sort()) {
+    const id = await entryPointId(name);
+    if (parsed.compared.has(id)) methods.push(name);
+    else if (parsed.constants.has(id)) uses.push(name);
+  }
+  return { methods, uses };
 }
