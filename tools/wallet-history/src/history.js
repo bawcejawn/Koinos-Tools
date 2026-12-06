@@ -72,8 +72,9 @@ export function decodeTokenEvent(name, data) {
   } catch {
     return null;
   }
+  // The last copy of a field counts, as in the contract's own decoder.
   const addr = (n) => {
-    const b = f[n]?.[0];
+    const b = f[n]?.at(-1);
     return b instanceof Uint8Array && b.length === 25 ? base58Encode(b) : null;
   };
   const num = (n) => {

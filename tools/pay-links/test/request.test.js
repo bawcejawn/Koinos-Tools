@@ -17,24 +17,7 @@ const OTHER_TOKEN = addressFrom('pay-token');
 const ID = 'AbCdEfGh1234';
 const E8 = 100000000n;
 const enc = (t) => new TextEncoder().encode(t);
-
-export async function transferArgs(from, to, value, memo) {
-  const fields = [[1, await addressBytes(from)], [2, await addressBytes(to)], [3, BigInt(value)]];
-  if (memo !== undefined && memo !== null) fields.push([4, enc(memo)]);
-  return argsBase64(encodeMessage(fields));
-}
-const eventData = async (from, to, value) => argsBase64(encodeMessage([[1, await addressBytes(from)], [2, await addressBytes(to)], [3, BigInt(value)]]));
-
-/** A history entry: one transfer call with its event (arrived may be less, like a taxed token). */
-export async function payEntry(seq, { token = KOIN, from = JO, to = SAM, value = 50n * E8, memo = memoFor(ID), arrived = value, reverted = false, eventName = 'token.transfer_event' } = {}) {
-  return {
-    seq_num: String(seq),
-    trx: {
-      transaction: { id: `0x1220${String(seq).padStart(64, '0')}`, header: { payer: from }, operations: [{ call_contract: { contract_id: token, entry_point: 0x27f576ca, args: await transferArgs(from, to, value, memo) } }] },
-      receipt: { reverted, events: reverted ? [] : [{ source: token, name: eventName, data: await eventData(from, to, arrived), impacted: [to, from] }] },
-    },
-  };
-}
+import { payEntry, transferArgs, txEntry } from './helpers.js';
 
 function historyNode(history, { chainId = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', names = {}, token = { symbol: 'KOIN', name: 'Koin', decimals: 8 } } = {}) {
   const calls = [];
@@ -64,6 +47,8 @@ function historyNode(history, { chainId = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSe
 }
 
 test('request ids are 12 base58 letters from the random source', () => {
+  // Bytes 232-255 are skipped, so each letter is equally likely: 232 is skipped, 57 is the last letter.
+  assert.equal(newRequestId((n) => new Uint8Array(n).fill(232).map((b, i) => (i % 2 ? 57 : b))), 'z'.repeat(12));
   const id = newRequestId();
   assert.match(id, /^[1-9A-HJ-NP-Za-km-z]{12}$/);
   assert.notEqual(newRequestId(), id);
@@ -172,4 +157,43 @@ test('the token is read from the chain, and the amount checked against its decim
   assert.deepEqual([t.symbol, t.decimals, t.raw], ['KOIN', 8, 1_250_000_000n]);
   const zero = historyNode({}, { token: { symbol: 'PTS', name: 'Points', decimals: 0 } });
   await assert.rejects(readRequestToken('https://api.koinos.io', req, { fetchFn: zero.fetchFn }), /0 decimal places/);
+});
+
+test('review fixes: one delivery never counts twice, repeated fields are refused, the payee cannot pay itself', async () => {
+  const want = { token: KOIN, payee: SAM, memo: memoFor(ID) };
+  const B = addressFrom('pay-b');
+  const read = async (opts, w = want) => paymentsIn(readEntry(await txEntry(1, opts)), w);
+  const memo = memoFor(ID);
+  // A real 100 to the payee, plus a call that names the payee first and B last (the token pays B).
+  const twoTo = argsBase64(encodeMessage([[1, await addressBytes(JO)], [2, await addressBytes(SAM)], [2, await addressBytes(B)], [3, 100n], [4, enc(memo)]]));
+  assert.equal(readTransferArgs(twoTo), null, 'a repeated field is refused');
+  let found = await read({ calls: [{ from: JO, to: SAM, value: 100n, memo }, { args: twoTo }], events: [{ from: JO, to: SAM, value: 100n }, { from: JO, to: B, value: 100n }] });
+  assert.deepEqual(found.map((p) => p.arrived), [100n]);
+  // Two honest-looking calls with the same memo but only one delivery: the second gets nothing.
+  found = await read({ calls: [{ from: JO, to: SAM, value: 100n, memo }, { from: JO, to: SAM, value: 100n, memo }], events: [{ from: JO, to: SAM, value: 100n }] });
+  assert.deepEqual(found.map((p) => p.arrived), [100n, 0n]);
+  // One delivery, two requests: the first call in the transaction takes it.
+  const otherMemo = memoFor('Zz9Zz9Zz9Zz9');
+  const both = { calls: [{ from: JO, to: SAM, value: 100n, memo: otherMemo }, { from: JO, to: SAM, value: 100n, memo }], events: [{ from: JO, to: SAM, value: 100n }] };
+  assert.deepEqual((await read(both)).map((p) => p.arrived), [0n]);
+  assert.deepEqual((await read(both, { ...want, memo: otherMemo })).map((p) => p.arrived), [100n]);
+  // The payee paying itself does not count.
+  assert.deepEqual(await read({ calls: [{ from: SAM, to: SAM, value: 100n, memo }], events: [{ from: SAM, to: SAM, value: 100n }] }), []);
+  // A tax taken back out of the payee in the same transaction is taken off.
+  found = await read({ calls: [{ from: JO, to: SAM, value: 100n, memo }], events: [{ from: JO, to: SAM, value: 100n }, { from: SAM, to: B, value: 5n }] });
+  assert.deepEqual(found.map((p) => p.arrived), [95n]);
+  // Events from another token are ignored.
+  found = await read({ calls: [{ from: JO, to: SAM, value: 100n, memo }], events: [{ from: JO, to: SAM, value: 100n, source: OTHER_TOKEN }] });
+  assert.deepEqual(found.map((p) => p.arrived), [0n]);
+});
+
+test('review fixes: token names are one short plain line; a token calling itself KOIN is flagged', async () => {
+  const req = await checkRequest({ to: SAM, amount: '1', id: ID, token: OTHER_TOKEN });
+  const node = historyNode({}, { token: { symbol: '\u202eKOIN\u200b', name: `Real ${'x'.repeat(200)}\nKoin`, decimals: 8 } });
+  const t = await readRequestToken('https://api.koinos.io', req, { fetchFn: node.fetchFn });
+  assert.equal(t.symbol, 'KOIN');
+  assert.ok(t.name.length <= LIMITS.tokenName && !/\n/.test(t.name));
+  assert.equal(t.fakeKoin, true);
+  const real = await readRequestToken('https://api.koinos.io', await checkRequest({ to: SAM, amount: '1', id: ID }), { fetchFn: historyNode({}).fetchFn });
+  assert.equal(real.fakeKoin, false);
 });

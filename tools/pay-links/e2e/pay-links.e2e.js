@@ -14,6 +14,7 @@ import { TimeoutProvider } from '../../koilib-fixes/src/index.js';
 import { checkRequest, findPayment, memoFor, newRequestId, readRequestToken } from '../src/request.js';
 import { buildPayOperation, payRequest } from '../src/pay.js';
 import { pageTests } from './page.js';
+import { makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 
 const PROJECT = 'koinos-tools-pay-links-test';
 const RPC_PORT = 8560;
@@ -36,6 +37,17 @@ test('pay me links on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   const provider = () => new TimeoutProvider([url]);
   const balance = async (who) => BigInt((await chain.koin.functions.balanceOf({ owner: who.getAddress() })).result?.value ?? 0);
   const ask = async (amount, extra = {}) => checkRequest({ to: sam.getAddress(), token: KOIN, amount, note: 'Bread for Friday', id: newRequestId(), ...extra });
+  // The kit's account history can lag its blocks by a minute or more: wait for it, nudging blocks along.
+  const historyShows = async (req, raw, status) => {
+    let found;
+    for (let i = 0; i < 60; i += 1) {
+      found = await findPayment(url, req, raw);
+      if (found.status === status) return found;
+      await chain.advanceBlocks(1);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return found;
+  };
   const pay = (req, raw, signer = jo, extra = {}) => payRequest({ provider: provider(), nodeUrl: url, signer, payer: signer.getAddress(), request: req, raw, network: 'test', ...extra });
 
   await t.test('the token and amount are read from the chain', async () => {
@@ -52,10 +64,12 @@ test('pay me links on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const steps = [];
     const r = await pay(req, 1_250_000_000n, jo, { onStep: (s) => steps.push(s) });
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
-    assert.equal(r.status, 'paid');
+    assert.equal(r.status, 'paid', `confirmed by ${r.confirmedBy}`);
     assert.equal(r.paid, 1_250_000_000n);
+    assert.ok(['history', 'block'].includes(r.confirmedBy));
     assert.equal(await balance(sam) - before, 1_250_000_000n);
-    const found = await findPayment(url, req, 1_250_000_000n);
+    const found = await historyShows(req, 1_250_000_000n, 'paid');
+    assert.equal(found.status, 'paid');
     assert.equal(found.payments[0].from, jo.getAddress());
     assert.equal(found.payments[0].txId, r.transactionId);
     await assert.rejects(pay(req, 1_250_000_000n, mia), /already paid\. Nothing was sent/, 'a second payer is stopped');
@@ -66,15 +80,19 @@ test('pay me links on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const k = new Contract({ id: KOIN, abi: utils.tokenAbi, signer: mia, provider: provider() });
     const { transaction } = await k.functions.transfer({ from: mia.getAddress(), to: sam.getAddress(), value: (4n * E8).toString(), memo: memoFor(req.id) }, { rcLimit: '100000000' });
     await transaction.wait('byBlock', 60_000);
-    let found;
-    for (let i = 0; i < 5 && found?.status !== 'part'; i += 1) {
-      found = await findPayment(url, req, 10n * E8);
-      if (found.status !== 'part') await chain.advanceBlocks(1);
-    }
+    const found = await historyShows(req, 10n * E8, 'part');
     assert.deepEqual([found.status, found.paid], ['part', 4n * E8]);
     // A payment with another memo does not count.
     const other = await ask('10');
     assert.equal((await findPayment(url, other, 10n * E8)).status, 'unpaid');
+    // Paying the link now sends only the 6 KOIN that are left, and refuses if the page showed another amount.
+    await assert.rejects(pay(req, 10n * E8, jo, { due: 10n * E8 }), /amount left to pay just changed/);
+    const before = await balance(sam);
+    const r = await pay(req, 10n * E8, jo, { due: 6n * E8 });
+    assert.equal(r.sent, 6n * E8);
+    assert.deepEqual([r.status, r.paid], ['paid', 10n * E8]);
+    assert.equal(await balance(sam) - before, 6n * E8);
+    assert.equal((await historyShows(req, 10n * E8, 'paid')).paid, 10n * E8);
   });
 
   await t.test('a wallet that changes the payment is caught before sending', async () => {
@@ -109,6 +127,68 @@ test('pay me links on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const req = await ask('50');
     await assert.rejects(pay(req, 50n * E8, poor));
     assert.equal((await findPayment(url, req, 50n * E8)).status, 'unpaid');
+  });
+
+  await t.test('stress: seeded random payments, part payments and noise match a model of what was paid', async () => {
+    const seed = stressSeed();
+    t.diagnostic(`stress seed ${seed} (replay: STRESS_SEED=${seed} npm run test:pay-links)`);
+    const rng = makeRng(seed);
+    const steps = Number(process.env.STRESS_STEPS ?? 16);
+    const payers = [jo, mia];
+    const requests = []; // { req, raw, paid }
+    const newRequest = async () => {
+      const raw = rng.pick([1n, 2n, E8, 3n * E8 + 7n, rng.big(1n, 5n * E8)]);
+      const whole = raw / E8;
+      const frac = (raw % E8).toString().padStart(8, '0').replace(/0+$/, '');
+      const r = { req: await ask(frac ? `${whole}.${frac}` : `${whole}`), raw, paid: 0n };
+      requests.push(r);
+      return r;
+    };
+    // History lags blocks: before each step, wait until it shows what the model says.
+    const settle = async (r) => {
+      const want = r.paid >= r.raw ? 'paid' : r.paid > 0n ? 'part' : 'unpaid';
+      let found;
+      for (let i = 0; i < 60; i += 1) {
+        found = await findPayment(url, r.req, r.raw);
+        if (found.status === want && found.paid === r.paid) return found;
+        await chain.advanceBlocks(1);
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+      assert.fail(`history never showed ${want} ${r.paid} for ${r.req.id} (seed ${seed}); it shows ${found.status} ${found.paid}`);
+    };
+    for (let step = 0; step < steps; step += 1) {
+      const r = requests.length && rng.next() < 0.6 ? rng.pick(requests) : await newRequest();
+      const payer = rng.pick(payers);
+      const action = rng.pick(['pay', 'pay', 'part', 'noise', 'huge']);
+      const before = await balance(sam);
+      if (action === 'pay') {
+        const due = r.raw - r.paid;
+        if (due <= 0n) {
+          await assert.rejects(pay(r.req, r.raw, payer), /already paid/, `seed ${seed} step ${step}`);
+        } else {
+          const res = await pay(r.req, r.raw, payer, { due });
+          assert.equal(res.sent, due, `seed ${seed} step ${step}`);
+          r.paid += due;
+        }
+      } else if (action === 'part' || action === 'noise' || action === 'huge') {
+        // By hand, outside the page: a part payment with the memo, noise with another memo, or more than the payer has.
+        const value = action === 'huge' ? rng.pick([2n ** 64n - 1n, 10n ** 12n * E8]) : rng.big(1n, E8);
+        const memo = action === 'noise' ? memoFor(newRequestId()) : memoFor(r.req.id);
+        const k = new Contract({ id: KOIN, abi: utils.tokenAbi, signer: payer, provider: provider() });
+        const sent = k.functions.transfer({ from: payer.getAddress(), to: sam.getAddress(), value: value.toString(), memo }, { rcLimit: '100000000' })
+          .then(({ transaction }) => transaction.wait('byBlock', 60_000));
+        if (action === 'huge') {
+          await assert.rejects(sent, undefined, `seed ${seed} step ${step}: more than the payer has`);
+        } else {
+          await sent;
+          if (action === 'part') r.paid += value;
+        }
+      }
+      const moved = await balance(sam) - before;
+      assert.ok(moved >= 0n, `seed ${seed} step ${step}`);
+      await settle(r);
+    }
+    for (const r of requests) await settle(r);
   });
 
   await t.test('the web page, in a real browser', async (tt) => {

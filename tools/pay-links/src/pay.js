@@ -7,11 +7,14 @@
 //     transfer { from: payer, to: payee, value: the amount in raw units, memo: "pay:<id>" }.
 //  3. A dry run (koilib fixes, broadcast: false) sizes the Mana limit. Every transaction the wallet hands
 //     back, the dry run's too, is checked field by field against what was built.
-//  4. Sent; after the block, the payee's history must show the payment (findPayment).
+//  4. Sent; after the block, the payee's history shows the payment (findPayment). A node's history can
+//     lag behind its blocks, so until it catches up the transfer event in the block's receipt counts,
+//     added to what history already showed before paying (confirmedBy: 'history' or 'block').
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, findPayment, memoFor } from './request.js';
+import { decodeTokenEvent } from '../../wallet-history/src/history.js';
 
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
@@ -86,16 +89,23 @@ async function checkNetwork(provider, network) {
 /**
  * Pays `request` (checked, from request.js) from `payer`, signed by `signer` (the payer's wallet), sent
  * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
- * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, status, rcUsed }.
+ * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), status, paid, rcUsed, confirmedBy }.
  */
-export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (signer.getAddress() !== payer) throw new Error('The connected wallet is not the wallet that pays. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const target = { token: request.token, from: payer, to: request.to, raw: BigInt(raw), id: request.id };
   const before = await findPayment(nodeUrl, request, raw, readOptions);
   if (before.status === 'paid') throw new Error('This request is already paid. Nothing was sent.');
+  // A long history is only searched back so far: an older payment could be missed. The person must say
+  // they know it is not paid yet (allowUnchecked) before paying.
+  if (!before.complete && !allowUnchecked) throw new Error(`Only the newest ${before.searched} entries of the receiver's history could be checked, so an older payment may be missed. Ask them if it is still unpaid, tick the box, then pay. Nothing was sent.`);
+  // Part paid already: send only what is left. The page shows that amount first (due); if the chain now
+  // says something else, stop so the person sees the new amount before signing.
+  const due = BigInt(raw) - before.paid;
+  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check, read the box again, then pay. Nothing was sent.');
+  const target = { token: request.token, from: payer, to: request.to, raw: due, id: request.id };
 
   const operation = await buildPayOperation(target);
   const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };
@@ -127,16 +137,43 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
   onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { blockId, blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');
-  // The node's account history can lag a block behind: look a few times.
+  // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
   let after;
   for (let i = 0; i < confirmTries; i += 1) {
     after = await findPayment(nodeUrl, request, raw, readOptions);
     if (after.status === 'paid') break;
-    await sleep(confirmPauseMs);
+    if (i + 1 < confirmTries) await sleep(confirmPauseMs);
   }
-  return { transactionId: transaction.transaction.id, blockNumber, status: after.status, paid: after.paid, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
+  const result = { transactionId: transaction.transaction.id, blockNumber, sent: due, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
+  if (after.status === 'paid' || after.payments.some((p) => p.txId === result.transactionId)) {
+    return { ...result, status: after.status, paid: after.paid, confirmedBy: 'history' };
+  }
+  // The receipt the block itself holds (not the one from sending, which the mempool made).
+  const inBlock = await blockReceipt(provider, blockId, result.transactionId);
+  const paid = before.paid + arrivedInReceipt(inBlock, target);
+  const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
+  return { ...result, status, paid, confirmedBy: 'block' };
+}
+
+/** The receipt of transaction `id` as stored with block `blockId`, or null. */
+export async function blockReceipt(provider, blockId, id) {
+  if (!blockId) return null;
+  const answer = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
+  const receipts = answer?.block_items?.[0]?.receipt?.transaction_receipts;
+  return (Array.isArray(receipts) ? receipts : []).find((r) => r?.id === id) ?? null;
+}
+
+/** What the token's transfer events in a receipt say arrived from the payer at the payee (raw units). */
+export function arrivedInReceipt(receipt, { token, from, to, raw }) {
+  if (!receipt || receipt.reverted) return 0n;
+  const sum = (Array.isArray(receipt.events) ? receipt.events : [])
+    .filter((e) => e?.source === token)
+    .map((e) => decodeTokenEvent(e.name, e.data))
+    .filter((ev) => ev?.kind === 'transfer' && ev.from === from && ev.to === to)
+    .reduce((s, ev) => s + ev.value, 0n);
+  return sum < raw ? sum : raw;
 }
 
 // Plain words for an error while paying. step is the last onStep() value.

@@ -75,8 +75,9 @@ $('token-pick').addEventListener('change', () => {
 // KOIN on the chain picked: the real KOIN on mainnet, the test chain's own KOIN elsewhere.
 async function koinOn(url, chainId) {
   if (chainId === MAINNET_CHAIN_ID) return KOIN;
-  const local = await readSystemAddress(url, 'koin');
-  if (!local) throw new Error('This test chain has no KOIN contract.');
+  // Test chains without the name service (like the local test chain kit) cannot say where KOIN is.
+  const local = await readSystemAddress(url, 'koin').catch(() => null);
+  if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
   return local;
 }
 
@@ -158,8 +159,9 @@ async function openRequest(req) {
 function showRequest(req) {
   const t = state.token;
   const who = req.name ? `@${req.name}` : 'this address';
+  const unverified = req.token !== KOIN && $('network').value === 'mainnet' ? ' (not KOIN: check this token)' : '';
   $('request').replaceChildren(
-    el('p', { class: 'big' }, el('strong', { text: `Pay ${req.amount} ${t.symbol} to ${who}` })),
+    el('p', { class: 'big' }, el('strong', { text: `Pay ${req.amount} ${t.symbol}${unverified} to ${who}` })),
     req.note ? el('p', { text: `“${req.note}”` }) : null,
     el('p', { class: 'hint', text: `Address: ${req.to}` }),
     el('p', { class: 'hint', text: `Token: ${t.name} (${t.symbol}), ${req.token}` }),
@@ -171,7 +173,10 @@ async function showPayeeChecks(url, chainId, req) {
   box.replaceChildren();
   const add = (level, text) => box.append(el('li', { class: `finding level-${level}`, text }));
   if (state.payee.nameMoved) add('danger', `@${req.name} now points to ${state.payee.nameNow ?? 'nobody'}, not to the address in this link. The payment goes to the address in the link (${req.to}). Ask the person if that is still right.`);
-  if (req.token !== KOIN && chainId === MAINNET_CHAIN_ID) add('warning', 'This link asks for a token other than KOIN. Check it on the token report card first.');
+  if (req.token !== KOIN && chainId === MAINNET_CHAIN_ID) {
+    if (state.token.fakeKoin) add('danger', `This token calls itself ${state.token.symbol}, but it is NOT the real KOIN. Do not pay unless you know why.`);
+    else add('warning', 'This link asks for a token other than KOIN. Check it on the token report card first.');
+  }
   try {
     const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
     const report = await checkAddress(req.to, { url, chainId, book: await readBookNow(), knowledge: makeKnowledge({ chainId, files, notes }) });
@@ -194,13 +199,16 @@ async function refreshPaid() {
   } else if (r.status === 'part') {
     say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${req.amount} ${t.symbol} so far.`, 'warn');
   } else {
-    say('paid-status', `Not paid yet.${r.complete ? '' : ` (Checked the newest ${r.searched} entries of the receiver's history.)`}`);
+    say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
+  $('unchecked-row').hidden = r.complete || r.status === 'paid';
+  if ($('unchecked-row').hidden) $('unchecked-ok').checked = false;
   updatePayButton();
 }
 
 function updatePayButton() {
-  const ready = state.connected && state.request && state.token && state.paid && state.paid.status !== 'paid' && !state.busy;
+  const ready = state.connected && state.request && state.token && state.paid && state.paid.status !== 'paid' && !state.busy
+    && (state.paid.complete || $('unchecked-ok').checked);
   $('pay-now').disabled = !ready;
   if (!ready) {
     $('preview').hidden = true;
@@ -208,8 +216,10 @@ function updatePayButton() {
   }
   const t = state.token;
   const req = state.request;
+  const due = t.raw - state.paid.paid;
+  const left = state.paid.paid > 0n ? ` (what is left of ${req.amount})` : '';
   $('preview-lines').replaceChildren(
-    el('li', { text: `You send ${req.amount} ${t.symbol} from ${state.connected}.` }),
+    el('li', { text: `You send ${formatAmount(due, t.decimals)} ${t.symbol}${left} from ${state.connected}.` }),
     el('li', { text: `To ${req.to}${req.name ? ` (@${req.name})` : ''}.` }),
     el('li', { text: `With the public memo "${memoFor(req.id)}". The note is not sent.` }),
     el('li', { text: 'You also spend a little Mana (it refills by itself). Nothing else is signed.' }),
@@ -283,7 +293,7 @@ $('pay-now').addEventListener('click', async () => {
   const steps = {
     check: 'Checking the request and the network…',
     estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
-    sign: `Kondor opens again: this is the real one. Check it says transfer ${state.request.amount} ${t.symbol}, and accept…`,
+    sign: `Kondor opens again: this is the real one. Check it says transfer ${formatAmount(t.raw - state.paid.paid, t.decimals)} ${t.symbol}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',
     confirm: 'Looking for your payment on the chain…',
@@ -292,15 +302,20 @@ $('pay-now').addEventListener('click', async () => {
     const { rpc: url, network } = net();
     const r = await payRequest({
       provider: new TimeoutProvider([url]), nodeUrl: url, signer: kondorSigner(state.connected, state.request.token),
-      payer: state.connected, request: state.request, raw: t.raw, network,
+      payer: state.connected, request: state.request, raw: t.raw, due: t.raw - state.paid.paid, allowUnchecked: $('unchecked-ok').checked, network,
       onStep: (s) => { step = s; say('pay-status', steps[s] ?? s); },
     });
     const box = $('pay-status');
     box.className = 'result ok';
-    box.replaceChildren(`Paid ${state.request.amount} ${t.symbol} (block ${r.blockNumber}). `);
+    box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
     await refreshPaid();
+    if (r.status === 'paid' && state.paid?.status !== 'paid') {
+      // The block holds the payment; the node's history has not caught up yet.
+      state.paid = { ...state.paid, status: 'paid', paid: r.paid };
+      say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (in block ${r.blockNumber}; the history list catches up in a minute).`, 'ok');
+    }
   } catch (e) {
     say('pay-status', describeError(e, step), 'bad');
   } finally {
@@ -309,6 +324,7 @@ $('pay-now').addEventListener('click', async () => {
   }
 });
 
+$('unchecked-ok').addEventListener('change', updatePayButton);
 $('check').addEventListener('click', () => refreshPaid().catch((e) => say('paid-status', plainError(e), 'bad')));
 
 $('save-payee').addEventListener('click', async () => {

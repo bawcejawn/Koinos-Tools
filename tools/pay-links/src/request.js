@@ -24,6 +24,8 @@ export const TRANSFER_ENTRY = 0x27f576ca; // KCS-4 transfer(from = 1, to = 2, va
 export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
 export const LIMITS = Object.freeze({
   note: 120, // characters
+  symbol: 12, // characters of a token's symbol shown
+  tokenName: 40, // characters of a token's name shown
   historyEntries: 500, // newest payee history entries searched for the payment
   historyPage: 100,
 });
@@ -34,20 +36,24 @@ const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
 /** A fresh request id: 12 base58 characters from crypto.getRandomValues (about 70 bits). */
 export function newRequestId(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
-  const bytes = random(12);
-  return Array.from(bytes, (b) => B58[b % 58]).join('');
+  // Bytes of 232 and up are skipped (232 = 4 x 58), so every character is equally likely.
+  let out = '';
+  while (out.length < 12) {
+    for (const b of random(16)) if (b < 232 && out.length < 12) out += B58[b % 58];
+  }
+  return out;
 }
 
 /** The memo the payment carries. Public on the chain. */
 export const memoFor = (id) => `pay:${id}`;
 
 /** A note: one line of plain text, no control or invisible characters, at most LIMITS.note characters. */
-export function cleanNote(text) {
+export function cleanNote(text, max = LIMITS.note) {
   return String(text ?? '')
     .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, LIMITS.note);
+    .slice(0, max);
 }
 
 /** "12.5" with `decimals` -> raw units (BigInt). Throws a plain message. */
@@ -152,7 +158,12 @@ export async function readRequestToken(url, req, options = {}) {
   }
   const decimals = Number(info.decimals);
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error('The token in this link has an unusual number of decimals.');
-  return { ...info, decimals, raw: parseAmount(req.amount, decimals) };
+  // A token picks its own name and symbol: shown as one short line of plain text.
+  const symbol = cleanNote(info.symbol, LIMITS.symbol) || '?';
+  const name = cleanNote(info.name, LIMITS.tokenName) || symbol;
+  // Calls itself KOIN but is not the real KOIN (on mainnet; test chains have their own KOIN).
+  const fakeKoin = req.token !== KOIN && /^[^a-z0-9]*koin[^a-z0-9]*$/i.test(symbol);
+  return { ...info, symbol, name, fakeKoin, decimals, raw: parseAmount(req.amount, decimals) };
 }
 
 /** A KCS-4 transfer's arguments, decoded by hand: { from, to, value, memo } or null. */
@@ -163,6 +174,9 @@ export function readTransferArgs(args) {
   } catch {
     return null;
   }
+  // A field given twice is refused: a contract's decoder keeps the last one, so a reader that kept the
+  // first could be shown another address than the token used.
+  if ([1, 2, 3, 4].some((n) => (f[n]?.length ?? 0) > 1)) return null;
   const addr = (n) => {
     const b = f[n]?.[0];
     return b instanceof Uint8Array && b.length === 25 ? base58Encode(b) : null;
@@ -182,25 +196,45 @@ export function readTransferArgs(args) {
 }
 
 /**
- * Payments of a request in one history item (from readHistoryPage): every transfer of the token to the
- * payee with the request's memo, in a transaction that did not fail. The amount is what the token's own
- * transfer event says arrived (a token with a tax can deliver less than was sent).
+ * Payments of a request in one history item (from readHistoryPage): transfers of the token to the payee
+ * with the request's memo, in a transaction that did not fail. What counts is what the token's own events
+ * say arrived, shared out once per transaction:
+ *  - every transfer call to the payee in the transaction (any memo) claims, in order, from what that
+ *    sender's transfer events delivered, so one delivery never counts for two calls or two requests;
+ *  - transfers out of the payee in the same transaction (like a tax taken from the receiver) are taken off;
+ *  - the payee paying itself never counts.
  */
 export function paymentsIn(item, { token, payee, memo }) {
   if (item?.kind !== 'tx' || item.reverted) return [];
-  const out = [];
+  const calls = [];
   for (const op of item.operations ?? []) {
     if (op.kind !== 'call' || op.contract !== token || op.entryPoint !== TRANSFER_ENTRY) continue;
     const a = readTransferArgs(op.args);
-    if (!a || a.to !== payee || a.memo !== memo) continue;
-    const arrived = (item.events ?? [])
-      .filter((e) => e.source === token)
-      .map((e) => decodeTokenEvent(e.name, e.data))
-      .filter((ev) => ev?.kind === 'transfer' && ev.from === a.from && ev.to === payee)
-      .reduce((s, ev) => s + ev.value, 0n);
-    out.push({ from: a.from, sent: a.value, arrived: arrived < a.value ? arrived : a.value, txId: item.id });
+    if (a && a.to === payee && a.from !== payee) calls.push(a);
   }
-  return out;
+  if (!calls.some((a) => a.memo === memo)) return [];
+  const delivered = new Map(); // sender -> what its transfer events delivered to the payee
+  let out = 0n; // what left the payee in this transaction
+  for (const e of item.events ?? []) {
+    if (e.source !== token) continue;
+    const ev = decodeTokenEvent(e.name, e.data);
+    if (ev?.kind !== 'transfer') continue;
+    if (ev.to === payee && ev.from !== payee) delivered.set(ev.from, (delivered.get(ev.from) ?? 0n) + ev.value);
+    else if (ev.from === payee && ev.to !== payee) out += ev.value;
+  }
+  const found = [];
+  for (const a of calls) {
+    const left = delivered.get(a.from) ?? 0n;
+    const got = left < a.value ? left : a.value;
+    delivered.set(a.from, left - got);
+    if (a.memo === memo) found.push({ from: a.from, sent: a.value, arrived: got, txId: item.id });
+  }
+  for (const p of found) {
+    const take = out < p.arrived ? out : p.arrived;
+    p.arrived -= take;
+    out -= take;
+  }
+  return found;
 }
 
 /**

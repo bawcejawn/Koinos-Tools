@@ -63,11 +63,18 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     assert.equal(await page.getAttribute('details.advanced', 'open'), '');
     assert.equal(await page.isHidden('#pay'), true);
     await page.click('#connect'); // the same button the header's Connect wallet presses
-    await page.waitForFunction(() => /Connected/.test(document.getElementById('make-status').textContent));
+    await page.waitForFunction(() => /Connected/.test(document.getElementById('make-status').textContent), null, { timeout: 10_000 })
+      .catch(async (e) => { throw new Error(`${e.message}; status: ${await page.textContent('#make-status')}; ${problems.join(' | ')}`); });
     assert.equal(await page.inputValue('#to'), sam.getAddress());
+    await page.fill('#amount', '1');
+    await page.click('#make-link'); // the kit has no name service: the page asks for the test KOIN address
+    await page.waitForFunction(() => /paste the test KOIN address/.test(document.getElementById('make-status').textContent));
+    await page.selectOption('#token-pick', 'other');
+    await page.fill('#token', KOIN);
     await page.fill('#amount', '0.0000000001');
     await page.click('#make-link');
-    await page.waitForFunction(() => /8 decimal places/.test(document.getElementById('make-status').textContent));
+    await page.waitForFunction(() => /8 decimal places/.test(document.getElementById('make-status').textContent), null, { timeout: 10_000 })
+      .catch(async (e) => { throw new Error(`${e.message}; status: ${await page.textContent('#make-status')}; ${problems.join(' | ')}`); });
     await page.fill('#amount', '2.50');
     await page.fill('#note', 'Two loaves <b>fresh</b>');
     await page.click('#make-link');
