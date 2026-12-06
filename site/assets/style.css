@@ -375,6 +375,8 @@ header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); 
 .book-banner span.sub { color: #4a3f66; }
 .book-banner .go { margin-left: auto; font-weight: 700; color: #5b3cc4; white-space: nowrap; }
 @media (max-width: 520px) { .book-banner .go { display: none; } }
+.book-share { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .95rem; }
+.book-share code { overflow-wrap: anywhere; }
 
 /* Airdrop claims: the first-come curve (amount per claim). Colors from the theme, so dark mode follows. */
 figure.curve { margin: .6rem 0; }

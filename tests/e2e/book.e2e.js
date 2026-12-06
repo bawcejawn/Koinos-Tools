@@ -355,11 +355,11 @@ test('every toy plays', async () => {
   const go = async (toy) => { await page.goto(`${base}book/${at(toy)}`); await page.waitForSelector('.toy'); };
   const said = () => page.textContent('.toy-say');
   try {
-    await page.click('text=Rub one out');
+    await page.click('text=Erase a line');
     assert.match(await said(), /Write a line first/);
     await page.click('text=Write a line');
-    await page.click('text=Rub one out');
-    assert.match(await said(), /Nobody can rub out/);
+    await page.click('text=Erase a line');
+    assert.match(await said(), /Nobody can erase a line/);
 
     await go('mana');
     await page.click('text=Swap (−35)');

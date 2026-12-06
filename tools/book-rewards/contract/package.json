@@ -1,0 +1,16 @@
+{
+  "name": "koinos-tools-reward-token-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Koinos Tools reward token: a KCS-4 token whose coins are made only when someone claims one of its fixed airdrops, once per wallet. No owner, no mint, code locked forever.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release",
+    "build:test": "asc test-contracts/Preload.ts --config asconfig.json --target release -o build/test-contracts/preload.wasm && asc test-contracts/Proxy.ts --config asconfig.json --target release -o build/test-contracts/proxy.wasm"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}

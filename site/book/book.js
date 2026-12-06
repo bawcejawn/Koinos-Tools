@@ -9,6 +9,7 @@ import { ACTIONS, outLink, setContext } from './actions.js';
 import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
+import { TOOLS_BASE } from './where.js';
 
 const STORE = 'koinos-tools.book.v1';
 const PRACTICE = 'koinos-tools.book.practice.v1';
@@ -185,7 +186,7 @@ function toolLink(id) {
   const tool = registry.get(id);
   if (!tool || tool.status !== 'live' || typeof tool.page !== 'string' || !PAGE_ID.test(tool.page)) return null;
   const a = make('a', 'real-tool');
-  a.href = `../${tool.page}/`;
+  a.href = `${TOOLS_BASE}${tool.page}/`;
   a.target = '_blank';
   a.rel = 'noopener';
   a.append(make('span', 'try-icon', tool.icon ?? '🔧'), make('span', null, tool.name));
@@ -266,7 +267,7 @@ function speakable(page) {
 
 function coverWords(words) {
   words.append(make('h2', 'page-title', TITLE), make('p', 'story', SUBTITLE),
-    make('p', 'story small', 'Tap Next, swipe the picture, or use the arrow keys. Tap Sam to see a new move! Answer questions to earn stars.'));
+    make('p', 'story small', 'Tap Next, swipe the picture, or use the arrow keys. Tap Sam to see a new move! Answer questions to collect stars.'));
   const start = make('button', 'big-btn', 'Start reading ▶');
   start.type = 'button';
   start.addEventListener('click', () => go(1));
@@ -294,7 +295,7 @@ function soonWords(words) {
     words.append(ul);
   }
   const more = make('a', 'real-tool');
-  more.href = '../roadmap/';
+  more.href = `${TOOLS_BASE}roadmap/`;
   more.target = '_blank';
   more.rel = 'noopener';
   more.append(make('span', 'try-icon', '🗺️'), make('span', null, 'What comes next: the roadmap'));
@@ -313,7 +314,7 @@ function endWords(words) {
   again.type = 'button';
   again.addEventListener('click', () => go(0));
   const all = make('a', 'big-btn secondary', 'See all tools');
-  all.href = '../';
+  all.href = TOOLS_BASE;
   all.target = '_blank';
   all.rel = 'noopener';
   row.append(again, all);

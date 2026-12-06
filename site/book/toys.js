@@ -21,7 +21,7 @@ function say(box, message, good = true) {
 }
 
 export const TOYS = {
-  // The shared notebook: you can add a line, but not rub one out.
+  // The shared notebook: you can add a line, but not erase one.
   notebook(root) {
     const lines = make('ol', { className: 'toy-notebook' });
     const said = make('p', { className: 'toy-say', 'aria-live': 'polite' });
@@ -32,7 +32,7 @@ export const TOYS = {
       n += 1;
       say(said, 'Written! Everyone can read it now.');
     });
-    const erase = button('🧽 Rub one out', () => say(said, lines.children.length ? 'Nope! Nobody can rub out a line. That is why people trust it.' : 'Write a line first!', false), 'toy-btn secondary');
+    const erase = button('🧽 Erase a line', () => say(said, lines.children.length ? 'Nope! Nobody can erase a line. That is why people trust it.' : 'Write a line first!', false), 'toy-btn secondary');
     root.append(make('p', { className: 'toy-title' }, 'Try it: the shared notebook'), make('div', { className: 'toy-row' }), lines, said);
     root.querySelector('.toy-row').append(add, erase);
   },
