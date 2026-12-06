@@ -507,6 +507,78 @@
       "status": "planned",
       "summary": "The reserves of every KOIN pool on A Few Pools and KoinDX, with a warning when a pool drops sharply (like the KOIN/vUSDT drain on 2 to 3 December 2026).",
       "page": null
+    },
+    {
+      "id": "token-report-card",
+      "number": 52,
+      "name": "Token report card",
+      "icon": "📋",
+      "tagline": "Paste any token, get one simple grade with plain reasons",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "Paste any token to get one grade (A to F) with plain reasons, built from the checks this hub already has: verified source, token list and look-alikes, owner and upgrade powers, taxes, holder spread, locks and pool depth on A Few Pools first, then KoinDX. Read only, with a big Swap on A Few Pools button.",
+      "page": null
+    },
+    {
+      "id": "pay-links",
+      "number": 53,
+      "name": "Pay me links",
+      "icon": "💸",
+      "tagline": "Ask for a payment with a link or QR code, see when it's paid",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Make a \"Pay 50 KOIN to @name\" link or QR code with an optional note. The payer opens it, checks a preview, pays in their own wallet, and the page shows paid or not paid by reading the chain. Pick payees from your address book or by @nickname. No server: a static page plus chain reads.",
+      "page": null
+    },
+    {
+      "id": "gift-links",
+      "number": 54,
+      "name": "Gift links",
+      "icon": "🎁",
+      "tagline": "Send KOIN or a token as a link anyone can claim",
+      "category": "wallet",
+      "summary": "Put KOIN or a token into a small gift contract and share a secret link or QR code. Whoever opens it first claims the gift in their own wallet; if nobody claims it by a date you pick, you take it back. Part of the Pay me links family: pick people from your address book or by @nickname.",
+      "kind": "tool",
+      "status": "planned",
+      "page": null
+    },
+    {
+      "id": "split-bill",
+      "number": 55,
+      "name": "Split the bill",
+      "icon": "🧾",
+      "tagline": "One link, everyone pays their share, see who has paid",
+      "category": "wallet",
+      "summary": "Enter a total, a note and who is in (from your address book or by @nickname) to get one Pay me link. Each person pays their share in their own wallet, and the page shows who has paid by reading the chain. No server.",
+      "kind": "tool",
+      "status": "planned",
+      "page": null
+    },
+    {
+      "id": "tip-jar",
+      "number": 56,
+      "name": "Tip jar",
+      "icon": "🫙",
+      "tagline": "A one-line tip button for any website",
+      "category": "wallet",
+      "summary": "Copy one line onto your website or app to show a Tip button. A visitor picks an amount, checks a preview and tips in their own wallet; the button shows the thank-you once the tip is on chain. No server, no account.",
+      "kind": "tool",
+      "status": "planned",
+      "page": null
+    },
+    {
+      "id": "wallet-proof",
+      "number": 57,
+      "name": "Prove I own this wallet",
+      "icon": "✍️",
+      "tagline": "Prove a wallet is yours with a signed message, no coins moved",
+      "category": "wallet",
+      "summary": "Sign a short message in your own wallet to prove you control an address, without sending anything or paying Mana. Share the proof as a link; anyone can check it on a verify page. Good for giveaways, support and trading face to face.",
+      "kind": "tool",
+      "status": "planned",
+      "page": null
     }
   ]
 }
