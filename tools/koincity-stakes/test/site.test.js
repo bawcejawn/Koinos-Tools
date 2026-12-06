@@ -1,4 +1,4 @@
-// The KoinCity stakes page: read only, text only, A Few Pools first, built-in message layouts only.
+// The KoinCity stakes page: text only, signing only in the person's own Kondor, built-in message layouts only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,25 +10,34 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const page = read('site/koincity-stakes/index.html');
 const app = read('site/koincity-stakes/app.js');
 const lib = read('tools/koincity-stakes/src/stakes.js');
+const actions = read('tools/koincity-stakes/src/actions.js');
 
 test('the page and the library show chain data as text only, and have no key or seed fields', () => {
-  for (const code of [app, lib]) {
+  for (const code of [app, lib, actions]) {
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-    assert.doesNotMatch(code, /privateKey|signTransaction|submit_transaction|kondor|localStorage|sessionStorage|Serializer/i);
+    assert.doesNotMatch(code, /privateKey|localStorage|sessionStorage|Serializer|abi:/i);
   }
+  // The reader never signs; the action code signs only through the wallet it is handed.
+  assert.doesNotMatch(lib, /signTransaction|submit_transaction|kondor|Transaction/i);
+  assert.match(app, /window\.kondor\.getSigner\(address\)/);
+  assert.match(app, /Check before you sign|confirm/);
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);
   assert.ok(fields.length >= 6);
   for (const field of fields) assert.doesNotMatch(field, /key|seed|phrase|password|mnemonic|secret|wif/i, field);
-  assert.match(page, /never asks for a wallet, a key or a seed phrase/);
+  assert.match(page, /never asks for a key or a seed phrase/);
+  assert.match(page, /id="confirm"[^>]*hidden/, 'the check-before-you-sign box starts hidden');
 });
 
 test('scripts come from this site only, with no inline script', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
-  assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  // The only inline script is the import map, allowed by its hash (same as the allowance checker).
+  const inline = [...page.matchAll(/<script(?![^>]*src=)([^>]*)>/g)];
+  assert.equal(inline.length, 1);
+  assert.match(inline[0][1], /type="importmap"/);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.doesNotMatch(csp, /unsafe/);
+  assert.doesNotMatch(csp, /unsafe-inline/);
 });
 
 test('links: A Few Pools and Knode Games only, never the closed KoinCity site; all open safely', () => {

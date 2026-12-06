@@ -163,7 +163,7 @@ npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an al
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
-npm run test:koincity-stakes # KoinCity stakes page in a browser, with a pretend node in KoinCity's real layout (needs Playwright's Chromium)
+npm run test:koincity-stakes # KoinCity stakes page in a browser with a pretend node, plus claim, unstake and unlock on a local chain (needs Docker)
 npm run test:liquidity-positions # liquidity positions page in a browser, with a pretend node in A Few Pools' and KoinDX's real layouts (needs Playwright's Chromium)
 npm run test:koin-usd-price # KOIN price page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
 npm run test:token-report-card # token report card page in a browser, with a pretend node (needs Playwright's Chromium)

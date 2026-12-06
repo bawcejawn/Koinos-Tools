@@ -3,10 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>KoinCity stakes viewer · Koinos Tools</title>
-  <meta name="description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain. Read only.">
+  <meta name="description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
   <link rel="stylesheet" href="../assets/style.css">
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -16,7 +20,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏙️</span><h1>KoinCity stakes viewer</h1></div>
     <p class="tagline">Find leftover stakes and rewards in old KoinCity contracts.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Straight from the chain</li><li>Fake reward tokens flagged</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Claim right here</li><li>Straight from the chain</li><li>Fake reward tokens flagged</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -33,12 +37,12 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a wallet address (starts with <strong>1</strong>), or click <strong>Connect wallet</strong>.</li>
-      <li>Click <strong>Show stakes</strong> and wait a few seconds.</li>
-      <li>Red notes mean a reward token is a copy of a real one.</li>
-      <li>To swap what you claimed, use A Few Pools.</li>
+      <li>Click <strong>Connect Kondor</strong> (or paste any address just to look).</li>
+      <li>Your stakes, rewards and locks show up by themselves.</li>
+      <li>Click <strong>Claim</strong>, <strong>Take out</strong> or <strong>Unlock</strong> on a card, check what it does, then accept in Kondor.</li>
+      <li>Red notes mean a reward token is a copy of a real one. To swap what you claimed, use A Few Pools.</li>
     </ol>
-    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <p class="notice safe">This page never asks for a key or a seed phrase. You sign in your own Kondor wallet, and only for your own stakes.</p>
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="koincity-stakes" aria-label="Your wallet"></nav>
@@ -73,6 +77,11 @@
     <section id="results" hidden>
       <p id="related" class="hint related"></p>
       <div id="summary" class="answer"></div>
+      <div id="confirm" class="notice confirm-box" role="dialog" aria-labelledby="confirm-title" hidden>
+        <h3 id="confirm-title">Check before you sign</h3>
+        <div id="confirm-text"></div>
+        <div class="next-actions"><button id="confirm-go" type="button">Open Kondor</button> <button id="confirm-cancel" type="button" class="secondary">Cancel</button></div>
+      </div>
       <h3>Stakes</h3>
       <div id="stakes" class="cards"></div>
       <h3>Token locks</h3>
@@ -80,7 +89,7 @@
       <p class="actions">
         <a id="swap" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
       </p>
-      <p class="hint">KoinCity's own site is closed; your stakes and locks are still on chain. Claim and unstake buttons are coming to this page.
+      <p class="hint">KoinCity's own site is closed; your stakes and locks are still on chain, and you can claim them right here.
         Check a token you were paid in on <a href="https://knodegames.com/trust.html" target="_blank" rel="noopener noreferrer">Knode Games</a>
         or our <a href="../token-list/">verified token list</a>.</p>
       <ul id="notes" class="notes"></ul>

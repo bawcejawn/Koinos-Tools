@@ -1,10 +1,14 @@
-// KoinCity stakes viewer page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read
-// from the chain (pool titles, token names, symbols) is shown with textContent, never as HTML.
+// KoinCity stakes page: finds a wallet's leftovers in the old KoinCity contracts and lets the wallet's owner
+// claim rewards, take staked tokens out and unlock token locks right here, signed in their own Kondor wallet
+// (tools/koincity-stakes/src/actions.js). This file never sees a key. Everything read from the chain (pool
+// titles, token names, symbols) is shown with textContent, never as HTML.
 
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, formatAmount, readChainId, readKoinCity } from '../lib/tools/koincity-stakes/src/stakes.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, nice, report } from '../assets/viewer.js';
+import { remembered } from '../assets/wallet.js';
+
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -17,7 +21,10 @@ const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), contractsRow: $('contracts-row'),
   staking: $('staking'), locks: $('locks'), owner: $('owner'), show: $('show'), status: $('status'), results: $('results'),
   summary: $('summary'), stakes: $('stakes'), locksOut: $('locks-out'), notes: $('notes'), share: $('share'),
+  confirm: $('confirm'), confirmText: $('confirm-text'), confirmGo: $('confirm-go'), confirmCancel: $('confirm-cancel'),
 };
+// What the last Show stakes read, so the buttons on each card know where to send.
+const view = { v: null, url: null, contracts: MAINNET, network: 'mainnet', choice: 'mainnet' };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -56,6 +63,7 @@ ui.show.addEventListener('click', () => show());
 let busy = false;
 async function show() {
   if (busy) return;
+  closeConfirm();
   const choice = ui.network.value;
   let owner;
   let url;
@@ -86,12 +94,16 @@ async function show() {
       const res = await fetch(new URL('../token-list/mainnet.json', location.href), { cache: 'no-cache' });
       if (res.ok) tokenList = await res.json();
     } catch { /* the view says the tokens were not checked */ }
+    if (chainId === MAINNET_CHAIN_ID) contracts = MAINNET;
     const v = await readKoinCity({
       url, owner, contracts, tokenList,
       onProgress: (s) => say(s.step === 'locks' ? 'Reading token locks…' : `Reading pools (${s.done} of ${s.total})…`),
     });
+    // A mainnet node always means KoinCity's own contracts, even if other addresses were pasted under Advanced.
+    if (chainId === MAINNET_CHAIN_ID) contracts = MAINNET;
+    Object.assign(view, { v, url, contracts, network: chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test', choice });
     render(v, choice, chainId === MAINNET_CHAIN_ID);
-    say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
+    say(`Done: ${new Date().toLocaleString()}.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read KoinCity: '), 'bad');
   } finally {
@@ -109,6 +121,7 @@ function tokenLink(token, onMainnet) {
 }
 
 function render(v, choice, onMainnet) {
+  closeConfirm();
   const claimable = v.locks.filter((l) => l.words.state === 'claimable').length;
   const copies = v.stakes.filter((s) => s.words.flag.level === 'danger').length;
   // Rewards waiting, added up per token (real tokens only; copies are counted apart).
@@ -150,7 +163,11 @@ function render(v, choice, onMainnet) {
       el('h3', { text: s.words.title }),
       el('p', { class: 'hint' }, 'Stake ', tokenLink(s.stakingToken, onMainnet), ', earn ', tokenLink(s.rewardsToken, onMainnet), ` · pool ${s.id}, ${s.status}`),
       el('ul', {}, ...s.words.lines.map((t) => el('li', { text: t }))),
-      el('p', {}, el('span', { class: `pill pill-${s.words.flag.level}`, text: PILL[s.words.flag.level] }), ' ', el('span', { text: s.words.flag.text })));
+      el('p', {}, el('span', { class: `pill pill-${s.words.flag.level}`, text: PILL[s.words.flag.level] }), ' ', el('span', { text: s.words.flag.text })),
+      cardActions([
+        s.rewards > 0n ? { action: 'claim', label: `Claim ${amountOf(s.rewards, s.rewardsToken)}`, params: { pool: s.id }, title: s.words.title } : null,
+        s.staked > 0n ? { action: 'unstake', label: `Take out ${amountOf(s.staked, s.stakingToken)}`, params: { pool: s.id, amount: s.staked }, title: s.words.title, amountText: amountOf(s.staked, s.stakingToken) } : null,
+      ]));
     ui.stakes.append(card);
   }
   if (!v.stakes.length) ui.stakes.append(el('p', { class: 'hint', text: 'No stakes, waiting rewards or past claims.' }));
@@ -160,7 +177,8 @@ function render(v, choice, onMainnet) {
     ui.locksOut.append(el('div', { class: 'card' },
       el('h3', { text: l.words.title }),
       el('p', { class: 'hint' }, tokenLink(l.token, onMainnet), ` · lock ${l.id}`),
-      el('ul', {}, ...l.words.lines.map((t) => el('li', { text: t })))));
+      el('ul', {}, ...l.words.lines.map((t) => el('li', { text: t }))),
+      cardActions([l.words.state === 'claimable' ? { action: 'unlock', label: `Unlock ${amountOf(l.amount, l.token)}`, params: { lock: l.id }, title: l.words.title } : null])));
   }
   if (!v.locks.length) ui.locksOut.append(el('p', { class: 'hint', text: 'No token locks for this address.' }));
 
@@ -175,6 +193,115 @@ function render(v, choice, onMainnet) {
   showRelated(document.getElementById('related'), v.owner, 'koincity-stakes', choice);
   ui.results.hidden = false;
 }
+
+const amountOf = (raw, token) => (token.decimals === null ? `${raw} units` : `${nice(formatAmount(raw, token.decimals))} ${token.symbol}`);
+
+// ---- actions: claim, take out, unlock (signed in the wallet's own Kondor) ----
+
+const mine = () => view.v && remembered('koinos') === view.v.owner;
+
+/** The buttons on one card. Before the owner's wallet is connected, one button connects it. */
+function cardActions(list) {
+  const items = list.filter(Boolean);
+  if (!items.length) return null;
+  const row = el('div', { class: 'next-actions card-actions' });
+  if (!mine()) {
+    const b = el('button', { type: 'button', class: 'secondary', text: '👛 Connect this wallet in Kondor to claim' });
+    b.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button')?.click());
+    row.append(b);
+    return row;
+  }
+  for (const item of items) {
+    // Where it goes is fixed when the button is drawn: a later Show stakes cannot change it under an open box.
+    item.target = { url: view.url, contracts: view.contracts, network: view.network, owner: view.v.owner };
+    const b = el('button', { type: 'button', text: item.label });
+    b.dataset.action = item.action;
+    b.addEventListener('click', () => ask(item));
+    row.append(b);
+  }
+  return row;
+}
+
+let pending = null;
+function closeConfirm() {
+  pending = null;
+  if (ui.confirm) ui.confirm.hidden = true;
+}
+let loadingActions = null;
+// koilib and the action code load only when someone is about to sign.
+const actions = () => (loadingActions ??= import('../lib/tools/koincity-stakes/src/actions.js'));
+
+/** "Check before you sign": what will happen, in plain words, before Kondor opens. */
+async function ask(item) {
+  if (busy || !mine()) return;
+  const { describeAction } = await actions();
+  pending = item;
+  const contract = item.action === 'unlock' ? item.target.contracts.locks : item.target.contracts.staking;
+  ui.confirmText.replaceChildren(
+    el('p', { text: describeAction(item.action, { ...item.params, title: item.title, amountText: item.amountText }) }),
+    el('p', { class: 'hint', text: `Contract: ${contract} (KoinCity's ${item.action === 'unlock' ? 'token lock' : 'staking'} contract). Paid with your Mana. Kondor opens twice: first a free test run that is never put in a block, then the real one.` }));
+  ui.confirm.hidden = false;
+  ui.confirmGo.focus();
+}
+ui.confirmCancel.addEventListener('click', () => { closeConfirm(); say('Cancelled. Nothing was sent.'); });
+ui.confirmGo.addEventListener('click', () => { const item = pending; closeConfirm(); if (item) run(item); });
+
+// Kondor's signer, handed plain data (the extension cannot receive class instances).
+function kondorSigner(address) {
+  const inner = window.kondor.getSigner(address);
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      return JSON.parse(JSON.stringify(await inner.signTransaction(JSON.parse(JSON.stringify(transaction)))));
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+const STEPS = {
+  estimate: 'Kondor opens for a free test run: the node only tries it, it is not put in a block. Accept it…',
+  sign: 'Kondor opens again: this is the real one. Check it and accept…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for the next block…',
+};
+
+async function run(item) {
+  if (busy || !mine()) return;
+  const t = item.target;
+  if (!t || t.owner !== view.v.owner || t.url !== view.url || t.network !== view.network || t.contracts !== view.contracts) {
+    say('The view changed. Check the card again and click its button again. Nothing was sent.', 'bad');
+    return;
+  }
+  if (!window.kondor) {
+    say('Kondor was not found. Install the Kondor extension, reload this page, and try again.', 'bad');
+    return;
+  }
+  busy = true;
+  for (const b of document.querySelectorAll('.card-actions button')) b.disabled = true;
+  let step = 'start';
+  const mod = await actions();
+  try {
+    const { TimeoutProvider } = await import('../lib/tools/koilib-fixes/src/index.js');
+    const result = await mod.runAction({
+      provider: new TimeoutProvider([t.url]), signer: kondorSigner(t.owner), action: item.action,
+      params: { ...item.params, user: t.owner }, contracts: t.contracts, network: t.network,
+      onStep: (s) => { step = s; say(STEPS[s] ?? s); },
+    });
+    busy = false;
+    await show();
+    say(`Done in block ${result.blockNumber}. Transaction ${result.transactionId}.`, 'ok');
+  } catch (error) {
+    say(mod.describeActionError(error, step), 'bad');
+  } finally {
+    busy = false;
+    for (const b of document.querySelectorAll('.card-actions button')) b.disabled = false;
+  }
+}
+
+// When the wallet connects (or changes), redraw so the buttons show for the right wallet.
+document.addEventListener('koinos-tools:wallet', () => { if (view.v) render(view.v, view.choice, view.network === 'mainnet'); });
 
 // The address in a link (?address=1...) is filled in; nothing is read until Show stakes is clicked.
 const params = new URLSearchParams(location.search);
