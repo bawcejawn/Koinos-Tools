@@ -255,8 +255,13 @@ export const backupFileName = (hashlock) => `koinos-swap-backup-${String(hashloc
  *   or the maker's own lock was claimed (then the maker must claim at once, whatever time is left).
  * - A claimed lock whose payment waits (a frozen or paused token) gets "Retry the payment".
  */
-/** The maker's secret may already be public: a claim was sent, or the maker's own lock was claimed with it. */
-export const secretMayBePublic = (s) => s.claimTried === true || s.makerLock?.state === 2;
+/**
+ * The maker's secret may already be public: a claim was sent, or a lock with THIS hashlock was claimed (the contract
+ * checked SHA-256(secret) = hashlock at the claim, so the secret is on that chain). A link can point at any lock
+ * number, so the hashlock must match: another claimed lock proves nothing.
+ */
+export const secretMayBePublic = (s) => s.claimTried === true
+  || (s.makerLock?.state === 2 && String(s.makerLock.hashlock).toLowerCase() === String(s.offer?.hashlock).toLowerCase());
 
 export function planActions(s) {
   const actions = [];
@@ -273,7 +278,7 @@ export function planActions(s) {
   if (s.role === 'maker' && takerOpen) {
     const secretPublic = secretMayBePublic(s);
     const p = checkTakerLock(offer, t, s.wantNow, { retry: secretPublic });
-    if (m?.state === 2 && !p.length) warnings.push('Your own lock was already claimed, so your secret is public: claim now.');
+    if (m?.state === 2 && secretPublic && !s.claimTried && !p.length) warnings.push('Your own lock was already claimed, so your secret is public: claim now.');
     if (!p.length) add('claim-want', 'Claim');
     else if (p.length === 1 && p[0] === TOO_LATE) {
       warnings.push(`Don't claim: ${TOO_LATE} A claim that arrives late still shows your secret, and the taker could take both sides. `

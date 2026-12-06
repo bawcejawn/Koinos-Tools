@@ -394,8 +394,8 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   verify(transaction.transaction, {});
   let estimate;
   if (rcLimit !== undefined) {
-    const { mana } = await getMana(provider, payer);
-    if (mana < BigInt(rcLimit)) throw new Error('The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.');
+    const { available } = await getMana(provider, payer);
+    if (available < BigInt(rcLimit)) throw new Error('The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.');
     await transaction.prepare({ rcLimit: String(rcLimit) });
     estimate = { rcUsed: BigInt(rcLimit) };
   } else {

@@ -136,11 +136,15 @@ test('deploy: the published builds come from this site; the Koinos one is checke
 
 test('review 2 and 3: "a claim was sent" is kept in memory only, and set only once the claim left the wallet', () => {
   assert.match(app, /claimTried: isMaker && state\.claimsSent\.has\(offer\.hashlock\)/);
-  assert.match(app, /const marking = \(x\) => \{ if \(x === 'send' \|\| x === 'wait'\) \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); \} step\(x\); \};/);
+  assert.match(app, /const mark = \(\) => \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); \};/);
+  assert.match(app, /if \(x === 'send' \|\| x === 'wait'\) mark\(\);/);
+  // EVM: once the wallet was asked, anything but a clear "no" counts as sent (review 2.3)
+  assert.match(app, /if \(!sent && asked && !\/You said no in your wallet\/\.test\(walletError\(e\)\)/);
   assert.doesNotMatch(app, /claimTried: true/);
   assert.match(page, /id="claim-sent-box" hidden/);
   // a first claim passes the backup's offer to the claim step, which checks the lock against it
   assert.match(app, /s\.secret, retry, marking, backupOffer\(offer\)\);/);
+  assert.match(app, /const b = state\.backups\.get\(offer\.hashlock\);\s*return b \? checkOffer\(\{ makerLock: '1', makerDeadline: 1, \.\.\.b\.offer \}\) : null;/);
 });
 
 test('review 5: a mainnet offer opens even with the switch off (claims and refunds), only a new lock needs it', () => {

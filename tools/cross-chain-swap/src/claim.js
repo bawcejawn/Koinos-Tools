@@ -31,6 +31,7 @@ export async function claimProblems({ lock, secret, now, secretPublic = false, o
   if (!secretPublic) {
     // the secret is still private: claim only a lock that pays what the maker's own offer asks
     if (!offer) return ['A first claim needs the offer from your swap backup.'];
+    if (lock.hashlock !== String(offer.hashlock).toLowerCase()) return ['That lock has another hashlock than your offer.'];
     const terms = checkTakerLock(offer, lock, now, { retry: true }).filter((x) => !/too soon/.test(x));
     if (terms.length) return terms;
   }
@@ -49,6 +50,10 @@ export async function claimProblems({ lock, secret, now, secretPublic = false, o
  */
 export async function claimSwap({ chain, contract, id, secret, secretPublic = false, offer, onStep = () => {}, url, wallet, from, provider, nodeUrl, signer, koinos }) {
   const stop = (p) => { throw new Error(`${p.join(' ')} Nothing was sent.`); };
+  // a first claim: the chain and the contract must be the ones in the maker's own offer
+  if (offer && (chain.key !== offer.want?.chain || (chain.kind === 'evm' ? String(contract).toLowerCase() !== String(offer.want?.contract).toLowerCase() : contract !== offer.want?.contract))) {
+    stop(['That is not the chain and swap contract of your offer.']);
+  }
   if (chain.kind === 'evm') {
     onStep('check');
     const code = await readEvmHtlc(url, contract);
@@ -58,7 +63,7 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
     if (p.length) stop(p);
     const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
     if (!pay.ok && !secretPublic) stop([pay.reason, 'Don\'t claim now: your secret would become public while you can\'t be paid. Wait, and refund after your own deadline.']);
-    const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret), onStep });
+    const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain), onStep });
     onStep('confirm');
     const after = await readEvmLock(url, contract, id);
     return { chain: chain.key, contract, id: BigInt(id), hash: sent.hash, lock: after, payout: after.payout === 2 ? 'waiting' : 'paid' };
@@ -71,7 +76,7 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
       if (problems.length) stop(problems);
     },
   });
-  return { chain: chain.key, contract, id: BigInt(id), hash: r.transactionId, lock: r.lock, payout: 'paid' };
+  return { chain: chain.key, contract, id: BigInt(id), hash: r.transactionId, lock: r.lock, payout: 'paid', rcUsed: r.rcUsed };
 }
 
 /** EVM: retries a claimed lock's waiting payment (anyone may; it only goes to the receiver). */

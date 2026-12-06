@@ -10,9 +10,12 @@ import {
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
 import { assertCanLock } from './chains.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
 
-// The Mana limit of a claim (measured on a local chain: well under this; see e2e/swap.e2e.js).
+// The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
+// less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain); only the Mana used is spent.
 export const CLAIM_RC_LIMIT = 30_000_000n;
+export const CLAIM_RC_MIN = 5_000_000n;
 
 const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
@@ -140,8 +143,17 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   }
   // A claim carries the secret: no signed dry run (it would hand the node a signed claim it could send late), a
   // fixed Mana limit instead, and the checks run again after the wallet signed (a wallet window left open for hours).
+  let rcLimit;
+  if (action === 'claim') {
+    const { available } = await getMana(provider, me);
+    if (available < CLAIM_RC_MIN) {
+      throw new Error('This wallet has too little free Mana to claim (it needs about 0.05 KOIN worth). Add some KOIN, wait a minute, and try '
+        + 'again, or claim from another Kondor account: anyone may send the claim, the coins still go to the receiver. Nothing was sent.');
+    }
+    rcLimit = available < CLAIM_RC_LIMIT ? available : CLAIM_RC_LIMIT;
+  }
   const claimOptions = action === 'claim' ? {
-    rcLimit: CLAIM_RC_LIMIT,
+    rcLimit,
     beforeSend: async () => { await check(await readKoinosLock({ provider, address: htlc, id }), await chainNow(provider)); },
   } : {};
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, ...claimOptions });

@@ -227,9 +227,13 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
 }
 export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' });
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
-// node to estimate it: that would show the secret to the wallet's node before the person confirms.
+// node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
+// not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
 export const CLAIM_GAS = '0x61a80'; // 400000
-export const buildEvmClaim = (contract, id, secret) => ({ to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS });
+export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
+export const buildEvmClaim = (contract, id, secret, chain) => ({
+  to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? CLAIM_GAS,
+});
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 

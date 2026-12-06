@@ -254,3 +254,28 @@ test('review 5: with the mainnet switch off, a mainnet offer still opens: no new
   assert.deepEqual(ids(plan({ role: 'taker', canLock: false, takerLock: theirs({ state: 2, payout: 1 }) })), ['claim-give']);
   assert.deepEqual(ids(plan({ role: 'viewer', canLock: false, makerLock: lockOf({ deadline: NOW }) })), ['refund-give']);
 });
+
+// ---------- second review round (2026-12-06) ----------
+
+test('review 2.1: a reply link pointing at someone else\'s claimed lock does not lift the 3-hour rule', () => {
+  const late = theirs({ deadline: NOW + HOUR });
+  const other = plan({ makerLock: lockOf({ state: 2, hashlock: 'ee'.repeat(32) }), takerLock: late });
+  assert.deepEqual(ids(other), [], 'another hashlock proves nothing');
+  assert.match(other.warnings.join(' '), /Don't claim/);
+  // the real thing: a claimed lock with THIS hashlock means the secret is public
+  assert.deepEqual(ids(plan({ makerLock: lockOf({ state: 2, hashlock: HASH.toUpperCase() }), takerLock: late })), ['claim-want']);
+});
+
+test('review 2.5: a first claim must be on the chain and contract of the maker\'s offer', async () => {
+  const { claimSwap } = await import('../src/claim.js');
+  const wrong = { ...CHAINS['evm-11155111'] };
+  await assert.rejects(claimSwap({ chain: wrong, contract: EVM_HTLC, id: 1n, secret: SECRET, offer, url: 'http://x' }), /not the chain and swap contract of your offer.*Nothing was sent/);
+  await assert.rejects(claimSwap({ chain: CHAINS['evm-31337'], contract: MAKER_EVM, id: 1n, secret: SECRET, offer, url: 'http://x' }), /not the chain and swap contract/);
+});
+
+test('review 2.2: an EVM claim sends its own gas limit, much higher on Arbitrum', async () => {
+  const { buildEvmClaim, CLAIM_GAS } = await import('../src/evm.js');
+  assert.equal(buildEvmClaim(EVM_HTLC, 1, HASH, CHAINS['evm-1']).gas, CLAIM_GAS);
+  assert.equal(BigInt(buildEvmClaim(EVM_HTLC, 1, HASH, CHAINS['evm-42161']).gas), 8_000_000n);
+  assert.equal(BigInt(buildEvmClaim(EVM_HTLC, 1, HASH, CHAINS['evm-421614']).gas), 8_000_000n);
+});

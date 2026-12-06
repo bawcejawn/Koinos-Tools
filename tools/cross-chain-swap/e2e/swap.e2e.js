@@ -433,6 +433,9 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(revealed, secret);
     const r = await claimSwap({ chain: KOINOS['koinos-local'], contract: H, id: lockA.lock.id, secret: revealed, secretPublic: true, provider, nodeUrl, signer: bob, koinos: koinosLib });
     assert.equal(r.lock.state, 2);
+    // a claim runs with a fixed Mana limit (no signed dry run): it must use far less than the minimum it asks for
+    t.diagnostic(`Koinos claim used ${r.rcUsed} rc`);
+    assert.ok(r.rcUsed > 0n && r.rcUsed * 3n < koinosLib.CLAIM_RC_MIN, `claim used ${r.rcUsed} rc`);
 
     // while frozen, retrying the payment is refused before the wallet (and on the chain); never to anyone else
     await assert.rejects(payOutSwap({ chain: evmChain, contract: E, id: idB, url: evm.url, wallet: walletFor(EC), from: EC }), /would not pay.*Nothing was sent/);
