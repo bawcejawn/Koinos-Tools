@@ -53,7 +53,7 @@ function loadKondor() {
   return kondorLoading;
 }
 
-async function connectKoinos() {
+export async function connectKoinos() {
   const kondor = await loadKondor();
   const accounts = await withTimeout(kondor.getAccounts(), 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
   const address = accounts?.find((a) => KOINOS_ADDRESS.test(a?.address ?? ''))?.address;

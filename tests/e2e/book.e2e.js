@@ -1,26 +1,34 @@
-// The picture book in a real browser (Chromium): every page, at desktop and phone width, with no
-// sideways scroll and no script error; quizzes give stars that stay; every toy plays; every Try it
-// button goes to a live tool page. No network: requests to other sites are answered "offline".
+// The picture book in a real browser (Chromium). A reader walks every page at desktop and phone width
+// and does every "Your turn" step inside the book, on the practice chain: no sideways scroll, no script
+// error, Next waits for each step, and the book never talks to another site. Also: the guest wallet is
+// kept and can be backed up, a damaged wallet is not trusted, quizzes give stars, toys play, Sam moves,
+// and the real-tool links go to live pages.
 // Run: npm run test:layout (needs Playwright's Chromium).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { createSiteServer } from '../../scripts/serve.js';
 import { CHAPTERS } from '../../site/book/chapters.js';
 
-const SITE = join(fileURLToPath(new URL('../../', import.meta.url)), 'site');
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const SITE = join(ROOT, 'site');
 const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools;
 const storyPages = CHAPTERS.flatMap((c) => c.pages);
 const TOTAL = storyPages.length + 3; // cover, story, coming soon, the end
+const actionPages = storyPages.filter((p) => p.action);
 
 let server;
 let base;
 let browser;
 
 before(async () => {
+  // the guest wallet needs koilib in site/lib/ (git-ignored, copied by build:site). test:layout runs the
+  // files one at a time, because layout.e2e.js rebuilds site/lib/ too.
+  execFileSync(process.execPath, ['scripts/build-site.js'], { cwd: ROOT, stdio: 'ignore' });
   server = createSiteServer(SITE);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}/`;
@@ -32,66 +40,232 @@ after(async () => {
 });
 
 async function open(width, height, hash = '') {
-  const context = await browser.newContext({ viewport: { width, height } });
-  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true });
+  const outside = [];
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base) || url.startsWith('blob:') || url.startsWith('data:')) return route.continue();
+    outside.push(url);
+    return route.abort('internetdisconnected');
+  });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.goto(`${base}book/${hash}`);
   await page.waitForSelector('.spread');
-  return { context, page, problems };
+  return { context, page, problems, outside };
 }
 
+const B = (page, text) => page.click(`.action button:has-text("${text}")`);
+const sign = async (page) => {
+  await page.waitForSelector('.preview');
+  assert.match(await page.textContent('.preview'), /Mana: paid by the book sponsor/);
+  await page.click('.preview .go');
+  await page.waitForSelector('.preview', { state: 'detached' });
+};
+
+// How a reader does each "Your turn" step.
+const DO = {
+  'make-wallet': async (p) => B(p, 'Make my wallet'),
+  backup: async (p) => { await B(p, 'Show my key'); await B(p, 'I wrote it down'); },
+  'claim-welcome': async (p) => { await B(p, 'Claim it'); await sign(p); },
+  history: async () => {},
+  portfolio: async () => {},
+  name: async (p) => { await p.fill('.act-field input', '@reader'); await B(p, 'Make my name'); await sign(p); },
+  contacts: async (p) => {
+    await B(p, '@m1a');
+    assert.match(await p.textContent('.action'), /That is a copy/);
+    await p.click('.act-btn:text-is("@mia")');
+  },
+  scan: async (p) => B(p, 'Scan my wallet'),
+  revoke: async (p) => { await B(p, 'Cancel it'); await sign(p); },
+  'fake-coin': async (p) => p.click('.act-btn:text-is("K0IN")'),
+  'claim-flour': async (p) => { await B(p, 'Claim it'); await sign(p); },
+  swap: async (p) => { await B(p, 'Swap'); await sign(p); },
+  'add-liquidity': async (p) => { await B(p, 'Add to the pool'); await sign(p); },
+  'remove-liquidity': async (p) => { await B(p, 'Take out 50%'); await sign(p); },
+  kondor: async (p) => p.click('.act-skip'),
+  'claim-holders': async (p) => { await B(p, 'Claim it'); await sign(p); },
+  'create-token': async (p) => { await B(p, 'Launch'); await sign(p); },
+  'airdrop-send': async (p) => { await B(p, 'Send the airdrop'); await sign(p); },
+  lock: async (p) => { await B(p, 'Lock them'); await sign(p); },
+  stake: async (p) => {
+    await B(p, 'Make it'); await sign(p);
+    await B(p, 'Stake 20 BUN'); await sign(p);
+    await B(p, 'Wait a week');
+    await B(p, 'Collect'); await sign(p);
+  },
+  vote: async (p) => { await B(p, 'chocolate'); await sign(p); },
+};
+
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]]) {
-  test(`book at ${size} width: every page turns, shows its picture and words, never scrolls sideways`, async () => {
-    const { context, page, problems } = await open(width, height);
+  test(`book at ${size} width: a reader does every step inside the book, never scrolls sideways, never leaves the site`, async () => {
+    const { context, page, problems, outside } = await open(width, height);
     try {
       assert.match(await page.textContent('#page-count'), new RegExp(`Page 1 of ${TOTAL}`));
       assert.equal(await page.isDisabled('#prev'), true);
+      assert.match(await page.textContent('#wallet-strip'), /No wallet yet/);
       for (let i = 0; i < TOTAL; i++) {
         const state = await page.evaluate(() => ({
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           svg: document.querySelectorAll('.art svg.scene').length,
           words: document.querySelector('.words').textContent.trim().length,
           hash: location.hash,
         }));
-        assert.ok(state.overflow <= 1, `page ${i + 1} scrolls sideways by ${state.overflow}px`);
+        assert.ok((await overflow(page)) <= 1, `page ${i + 1} scrolls sideways`);
         assert.equal(state.svg, 1, `page ${i + 1} has a picture`);
         assert.ok(state.words > 10, `page ${i + 1} has words`);
         if (i >= 1 && i <= storyPages.length) {
-          assert.equal(state.hash, `#${storyPages[i - 1].id}`);
-          assert.ok((await page.textContent('.story')).includes(storyPages[i - 1].text));
+          const sp = storyPages[i - 1];
+          assert.equal(state.hash, `#${sp.id}`);
+          assert.ok((await page.textContent('.story')).includes(sp.text));
+          if (sp.action) {
+            assert.ok(DO[sp.action], `the test knows how to do ${sp.action}`);
+            const waits = await page.isDisabled('#next');
+            if (waits) assert.match(await page.textContent('#next-hint'), /Do the step above/);
+            await DO[sp.action](page);
+            assert.ok((await overflow(page)) <= 1, `${sp.id} scrolls sideways after its step`);
+            assert.equal(await page.isDisabled('#next'), false, `${sp.id}: Next opens once the step is done`);
+          }
         }
         if (i < TOTAL - 1) await page.click('#next');
       }
       assert.equal(await page.isDisabled('#next'), true);
-      assert.match(await page.textContent('.words'), /The end/);
+      const end = await page.textContent('.words');
+      assert.match(end, /The end/);
+      assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps`)); // Kondor skipped
+      const strip = await page.textContent('#wallet-strip');
+      for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       assert.deepEqual(problems, []);
+      assert.deepEqual(outside, [], 'the book never calls another site');
     } finally {
       await context.close();
     }
   });
 }
 
-test('a link opens its page; arrow keys and the chapter list turn pages', async () => {
+test('the guest wallet is kept, can be backed up as a file, and the practice can start over', async () => {
+  const { context, page, problems } = await open(1280, 900, '#make-wallet');
+  try {
+    assert.equal(await page.isDisabled('#next'), true);
+    await B(page, 'Make my wallet');
+    const address = await page.textContent('.act-addr');
+    assert.match(address, /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/);
+    assert.match(await page.textContent('.ws-warn'), /not backed up/i);
+    await page.reload();
+    await page.waitForSelector('.spread');
+    assert.equal(await page.textContent('.act-addr'), address, 'the wallet is kept in this browser');
+
+    await page.goto(`${base}book/#backup`);
+    await page.waitForSelector('.action');
+    await B(page, 'Show my key');
+    assert.match(await page.textContent('.key-box'), /Secret!/);
+    assert.match(await page.textContent('.key-box code'), /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/);
+    await B(page, 'Hide');
+    assert.equal(await page.locator('.key-box').count(), 0);
+    const [download] = await Promise.all([page.waitForEvent('download'), B(page, 'Download backup')]);
+    assert.match(download.suggestedFilename(), /^koinos-guest-wallet-1\w{5}\.txt$/);
+    const text = readFileSync(await download.path(), 'utf8');
+    assert.ok(text.includes(address));
+    assert.match(text, /NEVER share this/);
+    assert.match(text, /\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/);
+    await page.waitForSelector('.action .act-say.good');
+    assert.doesNotMatch(await page.textContent('.ws-warn'), /not backed up/i);
+
+    // a cancelled step changes nothing
+    await page.goto(`${base}book/#claim-welcome`);
+    await page.waitForSelector('.action');
+    await B(page, 'Claim it');
+    await page.click('.preview button:has-text("Cancel")');
+    assert.match(await page.textContent('.action'), /Cancelled. Nothing happened/);
+    assert.equal(await page.isDisabled('#next'), true);
+    await B(page, 'Claim it');
+    await sign(page);
+    assert.match(await page.textContent('#wallet-strip'), /BUN 100/);
+
+    // start the practice over: two presses, the wallet stays, coins go
+    await page.click('#contents summary');
+    await page.click('button.reset');
+    assert.match(await page.textContent('button.reset'), /Press again/);
+    await page.click('button.reset');
+    assert.match(await page.textContent('#page-count'), /Page 1 of/);
+    const strip = await page.textContent('#wallet-strip');
+    assert.ok(strip.includes(address.slice(0, 5)), strip);
+    assert.doesNotMatch(strip, /BUN 100/);
+    assert.deepEqual(problems, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a damaged saved wallet is not trusted; steps that need an earlier step say so', async () => {
+  const { context, page, problems } = await open(1280, 900, '#swap');
+  try {
+    assert.match(await page.textContent('.action'), /You need a wallet first/);
+    await page.click('.action button:has-text("Go make my wallet")');
+    assert.equal(await page.evaluate(() => location.hash), '#make-wallet');
+    await B(page, 'Make my wallet');
+    await page.goto(`${base}book/#lock`);
+    await page.waitForSelector('.action');
+    assert.match(await page.textContent('.action'), /Make your own coin first/);
+    await page.goto(`${base}book/#airdrop-send`);
+    await page.waitForSelector('.action');
+    assert.match(await page.textContent('.action'), /Make your own coin first/);
+
+    // someone edits the saved wallet: the key no longer gives the address, or there is markup in it
+    await page.evaluate(() => {
+      const w = JSON.parse(localStorage.getItem('koinos-tools.book.guest.v1'));
+      w.address = '<img src=x onerror=alert(1)>';
+      localStorage.setItem('koinos-tools.book.guest.v1', JSON.stringify(w));
+    });
+    await page.reload();
+    await page.waitForSelector('.spread');
+    assert.match(await page.textContent('#wallet-strip'), /No wallet yet/);
+    assert.equal(await page.locator('img').count(), 0);
+    assert.deepEqual(problems, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('tapping Sam plays a new move each time', async () => {
+  const { context, page } = await open(390, 844, '#meet-sam');
+  try {
+    const seen = new Set();
+    for (let i = 0; i < 4; i++) {
+      await page.click('.art');
+      seen.add(await page.$eval('.art', (a) => [...a.classList].find((c) => c.startsWith('move-'))));
+    }
+    assert.equal(seen.size, 4, [...seen].join());
+    await page.focus('.art');
+    await page.keyboard.press('Enter');
+    assert.ok(await page.$eval('.art', (a) => [...a.classList].some((c) => c.startsWith('move-'))));
+  } finally {
+    await context.close();
+  }
+});
+
+test('a link opens its page; arrow keys and the chapter list turn pages, but not past an undone step', async () => {
   const { context, page } = await open(1280, 900, '#escrow');
   try {
-    assert.match(await page.textContent('.story'), /escrow box/);
+    assert.match(await page.textContent('.story'), /escrow/i);
     await page.keyboard.press('ArrowRight');
-    assert.equal(await page.evaluate(() => location.hash), '#open-deals');
+    assert.equal(await page.evaluate(() => location.hash), '#cross-chain');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
-    assert.equal(await page.evaluate(() => location.hash), '#fair-price');
+    assert.equal(await page.evaluate(() => location.hash), '#remove-liquidity');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => location.hash), '#remove-liquidity', 'the step is not done yet');
     await page.click('#contents summary');
     await page.click(`#contents-list button:has-text("${CHAPTERS.at(-1).title}")`);
     assert.equal(await page.evaluate(() => location.hash), `#${CHAPTERS.at(-1).pages[0].id}`);
     assert.ok(await page.locator('#contents-list button[aria-current]').count() >= 1);
-    // an unknown link starts at the cover
     await page.goto(`${base}book/#no-such-page`);
     await page.waitForSelector('.spread');
     assert.match(await page.textContent('#page-count'), /Page 1 of/);
-    // a broken link (bad % code) also starts at the cover, with no script error
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${base}book/#%E0%A4%A`);
@@ -107,9 +281,6 @@ test('quiz: a wrong answer asks to try again; the right one gives a star that is
   const quizPage = storyPages.find((p) => p.quiz);
   const { context, page } = await open(1280, 900, `#${quizPage.id}`);
   try {
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    await page.waitForSelector('.quiz');
     assert.match(await page.textContent('#stars'), /⭐ 0 of/);
     const wrong = quizPage.quiz.answer === 0 ? 1 : 0;
     await page.locator('.quiz-btn').nth(wrong).click();
@@ -144,16 +315,6 @@ test('every toy plays', async () => {
     await page.click('text=Wait an hour');
     assert.match(await page.textContent('.toy-big'), /50 of 100/);
 
-    await go('allowance');
-    for (const b of await page.locator('.toy-list button').all()) await b.click();
-    assert.match(await said(), /Safe!/);
-
-    await go('lookalike');
-    await page.click('.toy-btn:has-text("K0IN")');
-    assert.match(await said(), /copy/);
-    await page.click('.toy-btn:text-is("KOIN")');
-    assert.match(await said(), /real one/);
-
     await go('escrow');
     await page.click('text=Sam puts in');
     await page.click('text=Lee puts in');
@@ -162,13 +323,6 @@ test('every toy plays', async () => {
     await page.click('text=Sam puts in');
     await page.click('text=Time runs out');
     assert.match(await said(), /got back/);
-
-    await go('fairsale');
-    await page.click('text=Buy one');
-    await page.click('text=Buy one');
-    assert.match(await page.textContent('.toy-big'), /costs 3 KOIN \(2 sold\)/);
-    await page.click('text=Sell one back');
-    assert.match(await said(), /Sold back for 2 KOIN/);
 
     await go('multisig');
     await page.click('text=Sam agrees');
@@ -191,7 +345,7 @@ test('every toy plays', async () => {
   }
 });
 
-test('every Try it button goes to a live tool page; tools not live are listed as coming soon', async () => {
+test('the real-tool links go to live tool pages; tools not live are listed as coming soon', async () => {
   const { context, page } = await open(1280, 900);
   try {
     const live = new Map(tools.filter((t) => t.status === 'live').map((t) => [t.id, t]));
@@ -199,19 +353,19 @@ test('every Try it button goes to a live tool page; tools not live are listed as
     for (const p of storyPages) {
       await page.goto(`${base}book/#${p.id}`);
       await page.waitForFunction((id) => location.hash === `#${id}` && document.querySelector('.spread'), p.id);
-      const hrefs = await page.$$eval('.try-box a.try', (as) => as.map((a) => a.getAttribute('href')));
-      const expected = p.tools.filter((id) => live.has(id)).map((id) => `../${live.get(id).page}/`);
+      const hrefs = await page.$$eval('.real-tools a.real-tool', (as) => as.map((a) => a.getAttribute('href')));
+      const expected = (p.tools ?? []).filter((id) => live.has(id)).map((id) => `../${live.get(id).page}/`);
       assert.deepEqual(hrefs, expected, p.id);
       for (const h of hrefs) seen.add(h);
     }
-    assert.equal(seen.size, live.size, 'every live tool has a Try it button somewhere');
+    assert.equal(seen.size, live.size, 'every live tool has a link somewhere');
     for (const href of seen) {
       const response = await page.goto(new URL(href, `${base}book/`).href);
       assert.equal(response.status(), 200, href);
     }
     await page.goto(`${base}book/#coming-soon`);
     await page.waitForSelector('.spread');
-    for (const t of tools.filter((x) => x.status !== 'live')) assert.ok((await page.textContent('.words')).includes(t.name), t.id);
+    for (const t of tools.filter((x) => x.status === 'planned' || x.status === 'building')) assert.ok((await page.textContent('.words')).includes(t.name), t.id);
   } finally {
     await context.close();
   }

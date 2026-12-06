@@ -12,25 +12,6 @@ export function manaAfter(mana, change) {
   return Math.min(MANA_MAX, next);
 }
 
-// Letters people use to make copies of a name look real: zero for O, small L or one for I, and so on.
-const LOOK_ALIKE = { 0: 'O', 1: 'I', L: 'I', '|': 'I', 5: 'S', 8: 'B', '$': 'S', VV: 'W' };
-
-// What a name looks like to a person reading fast.
-export function skeleton(name) {
-  let s = String(name).normalize('NFKC');
-  s = s.replace(/VV/g, 'W');
-  return [...s].map((c) => {
-    if (c === 'l') return 'I';
-    const up = c.toUpperCase();
-    return LOOK_ALIKE[c] ?? LOOK_ALIKE[up] ?? up;
-  }).join('');
-}
-
-// True when `name` is not `real` but looks the same at a glance: a copy to stay away from.
-export function isLookAlike(name, real) {
-  return name !== real && skeleton(name) === skeleton(real);
-}
-
 // Escrow: both people put in, then the swap happens. If the deadline comes first, everyone gets
 // back what they put in. Actions: 'a' (first person puts in), 'b' (second person puts in), 'timeout'.
 export function escrowStep(state, action) {
@@ -41,13 +22,6 @@ export function escrowStep(state, action) {
   else if (action === 'timeout') s.done = 'refunded';
   if (s.a && s.b) s.done = 'swapped';
   return s;
-}
-
-// Fair sale: the price of the next token is set by a public rule. It starts at 1 and goes up by 1
-// for every token already sold, so everyone can see what the next one costs.
-export function fairPrice(sold) {
-  if (!Number.isInteger(sold) || sold < 0) throw new Error('sold must be a whole number, 0 or more');
-  return 1 + sold;
 }
 
 // Multisig: the shared wallet sends only when at least 2 of its 3 keys agreed.
