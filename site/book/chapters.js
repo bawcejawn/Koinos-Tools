@@ -117,6 +117,12 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'pool-share',
+        text: 'Sam put buns and coins in a pool. Did that beat just keeping them? The pool share page shows both, side by side.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['twocoins', 'scale'], say: 'Pool or keep?' },
+        tools: ['liquidity-positions'],
+      },
+      {
         id: 'names',
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },

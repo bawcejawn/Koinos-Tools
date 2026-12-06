@@ -6,6 +6,7 @@ export const WALLET_PAGES = [
   ['wallet-history', 'History', 'address'],
   ['allowances', 'Allowances', 'owner'],
   ['koincity-stakes', 'KoinCity stakes', 'address'],
+  ['liquidity-positions', 'Pool shares', 'address'],
 ];
 
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

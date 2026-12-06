@@ -51,6 +51,7 @@ export const TOOL_SOURCES = [
   'tools/burn-rewards/src',
   'tools/portfolio/src',
   'tools/koincity-stakes/src',
+  'tools/liquidity-positions/src',
   'tools/address-book/src',
   'tools/escrow/src',
   'tools/contract-diff/src',
