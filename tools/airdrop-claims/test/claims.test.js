@@ -194,3 +194,13 @@ test('readClaims looks at fewer entries per read when a node says the read was t
 function utils64(bytes) {
   return Buffer.from(bytes).toString('base64url');
 }
+
+test('amounts that add up past the largest number are refused before anything is built', async () => {
+  const max = 2n ** 64n - 1n;
+  const rows = [{ address: addr(), amount: max }, { address: addr(), amount: 2n }];
+  // Wrapped around, this would be a transfer of 1 and create(total = 1): the wallet would show 1.
+  await assert.rejects(planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows, nextId: 1n }), /add up to more than any token can hold/);
+  await assert.rejects(planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: [{ address: addr(), amount: max + 1n }], nextId: 1n }), /too large/);
+  const ok = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: [{ address: addr(), amount: max - 1n }, { address: addr(), amount: 1n }], nextId: 1n });
+  assert.equal(ok.total, max);
+});

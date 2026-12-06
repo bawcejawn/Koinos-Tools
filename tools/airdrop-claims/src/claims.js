@@ -83,9 +83,16 @@ export function checkRows(rows) {
     if (seen.has(r.address)) refuse(`${r.address} is in the list twice.`);
     seen.add(r.address);
     if (big(r.amount) <= 0n) refuse(`${r.address}: the amount must be more than 0.`);
+    if (big(r.amount) > MAX_U64) refuse(`${r.address}: the amount is too large.`);
   }
-  return rows.reduce((s, r) => s + big(r.amount), 0n);
+  // The total goes into one transfer and one create: above the chain's largest number it would wrap
+  // around, and the wallet would show a much smaller amount than the list says.
+  const total = rows.reduce((s, r) => s + big(r.amount), 0n);
+  if (total > MAX_U64) refuse('The amounts add up to more than any token can hold. Nothing was built.');
+  return total;
 }
+
+const MAX_U64 = 2n ** 64n - 1n;
 
 async function op(contract, name, args) {
   const { operation } = await contract.functions[name](args, { onlyOperation: true });

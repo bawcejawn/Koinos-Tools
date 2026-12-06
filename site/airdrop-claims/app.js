@@ -263,6 +263,17 @@ async function claim(list) {
       state.tokens.delete(c.campaign.token);
       if (!(await tokenFacts(c.campaign.token)).pass) throw new Error(`The token of airdrop #${c.campaign.id} no longer passes our checks. Nothing was claimed.`);
     }
+    // Read the claims again just before signing: one that someone else already delivered (or that ended)
+    // would make the whole transaction fail, and the Mana would be spent for nothing.
+    const now = await headTime();
+    const current = new Map((await readClaims(n.provider, n.claimsId, state.address, { max: 100000 })).claims.map((x) => [String(x.campaign.id), x]));
+    const still = list.filter((c) => { const x = current.get(String(c.campaign.id)); return x && describeClaim(x, now).state === 'ready'; });
+    if (still.length === 0) {
+      state.claims = state.claims.map((x) => current.get(String(x.campaign.id)) ?? x);
+      await render();
+      throw new Error('Nothing is left to claim here: it was already claimed, or the airdrop ended. Nothing was sent.');
+    }
+    list = still;
     const operations = [];
     for (const c of list) operations.push(await claimOperation(n.claimsId, c.campaign.id, state.address));
     say(`Kondor opens: check it says claim${list.length > 1 ? ` (${list.length} claims)` : ''}, then accept.${payer !== state.address ? ' You pay the Mana; the tokens go to the address you looked up.' : ''}`);
@@ -325,6 +336,11 @@ $('cancel').addEventListener('click', async () => {
     const n = await node();
     const payer = await connectedAddress();
     if (payer !== c.creator) throw new Error('Only the wallet that sent this airdrop can cancel it. Pick that account in Kondor.');
+    // Checked again right before: cancel runs the token's code, and the draft may have changed.
+    const fresh = await readCampaign(n.provider, n.claimsId, c.id);
+    if (fresh.status !== 'draft') throw new Error('This airdrop is no longer being set up, so it can not be cancelled. Nothing was sent.');
+    state.tokens.delete(fresh.token);
+    if (!(await tokenFacts(fresh.token)).pass) throw new Error('This airdrop\'s token no longer passes our checks, so the page will not run its code. Nothing was sent.');
     say('Kondor opens: check it says cancel, then accept. Every token of this airdrop goes back to your wallet.');
     await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations: [await cancelOperation(n.claimsId, c.id)], rcLimit: RC_PER_CLAIM * 2n + 500_000n });
     say('Cancelled: the tokens are back in your wallet.', 'ok');

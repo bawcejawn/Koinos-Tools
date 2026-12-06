@@ -53,6 +53,10 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
 
 **Things to know**
 
+- Anyone can take the next airdrop number first (for example with a `create` for a fake token), so an
+  honest first transaction is refused with "another airdrop took this number first". Only that
+  transaction's Mana is lost: no tokens move, and the page plans again with the next number.
+
 - Tokens sent to the contract WITHOUT `create` (by mistake) are owed to nobody, and the next `create` of
   that token can use them. The airdrop page always sends and creates in one transaction.
 - If a token's own owner can replace the token's code, that owner could change the token itself; the
