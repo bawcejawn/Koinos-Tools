@@ -16,7 +16,7 @@ export const KOINOS = Object.freeze({
 
 // Koinos mainnet: KOIN only for now (it can't be frozen or paused; other Koinos tokens run their own code).
 export const KOINOS_MAINNET = Object.freeze({
-  'koinos-mainnet': Object.freeze({ kind: 'koinos', key: 'koinos-mainnet', label: 'Koinos', rpc: 'https://api.koinos.io', network: 'mainnet', symbol: 'KOIN', tokens: Object.freeze({ KOIN: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' }) }),
+  'koinos-mainnet': Object.freeze({ kind: 'koinos', key: 'koinos-mainnet', label: 'Koinos', rpc: 'https://api.koinos.io', network: 'mainnet', symbol: 'KOIN', tokens: Object.freeze({ KOIN: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK' }) /* the live KOIN contract (read on mainnet 2026-12-06: symbol KOIN); 15DJN4... is the old system one */ }),
 });
 
 // Native coin: token address 0x0000000000000000000000000000000000000000. USDC: Circle's test USDC
