@@ -7,10 +7,10 @@ import { join } from 'node:path';
 
 const EVM = fileURLToPath(new URL('../evm/', import.meta.url));
 
-export async function startEvmChain({ port, log = () => {} }) {
+export async function startEvmChain({ port, chainId = 31337, log = () => {} }) {
   const bin = join(EVM, 'node_modules', 'hardhat', 'internal', 'cli', 'bootstrap.js');
   const child = spawn(process.execPath, [bin, 'node', '--hostname', '127.0.0.1', '--port', String(port), '--config', join(EVM, 'hardhat.config.cjs')], {
-    cwd: EVM, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, HARDHAT_DISABLE_TELEMETRY_PROMPT: 'true' },
+    cwd: EVM, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, HARDHAT_DISABLE_TELEMETRY_PROMPT: 'true', HARDHAT_CHAIN_ID: String(chainId) },
   });
   child.stderr.on('data', (d) => log(String(d).trim()));
   const url = `http://127.0.0.1:${port}`;

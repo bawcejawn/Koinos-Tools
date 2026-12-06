@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Cross-chain swaps · Koinos Tools</title>
-  <meta name="description" content="Swap Koinos tokens for coins on Ethereum, BNB Chain and other chains: both sides lock with the same secret, so both get paid or both get their coins back. Test networks; mainnet is switched off for now.">
+  <meta name="description" content="Swap coins between Koinos, Ethereum, Base, BNB Chain and other chains: both sides lock with the same secret, so both get paid or both get their coins back. Test networks; mainnet is switched off for now.">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -21,14 +21,14 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🌉</span><h1>Cross-chain swaps</h1></div>
-    <p class="tagline">Swap Koinos tokens for coins on other chains.</p>
+    <p class="tagline">Swap coins between chains, like Koinos, Ethereum or Base.</p>
     <ul class="facts" aria-label="At a glance"><li>Mainnet switch: off for now</li><li>Signed in your own wallets</li><li>Both paid, or both refunded</li><li>No owner, no fee</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Swap coins between Koinos and chains like Ethereum or BNB Chain. Each person locks coins on their own chain with the same secret lock; opening one reveals the key to the other.</p>
+        <p>Swap coins between two chains: Koinos and Ethereum, or Base and Ethereum, and more. Each person locks coins on their own chain with the same secret lock; opening one reveals the key to the other.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -50,7 +50,7 @@
       <li><strong>Maker:</strong> load your swap backup, open the reply link, press <strong>Claim</strong>. <strong>Taker:</strong> open the offer again and press <strong>Claim</strong>.</li>
       <li>If the other person stops, wait for your deadline and press <strong>Refund</strong>.</li>
     </ol>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a similar wallet) for the other chain. Your swap secret is never kept in this browser: you save a swap backup.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a similar wallet) for the other chains. Your swap secret is never kept in this browser: you save a swap backup.</p>
 
     <div class="where unsure">
       <fieldset class="network-switch">
@@ -62,8 +62,9 @@
         <p id="network-status" class="result" role="status" aria-live="polite"></p>
       </fieldset>
       <ul>
-        <li><strong>Koinos side:</strong> your own <a href="../local-chain/">local test chain</a> (one line to set up), since Koinos has no public test network.</li>
-        <li><strong>Other side:</strong> a public test network in MetaMask, like Ethereum Sepolia, with free test coins from a faucet.</li>
+        <li><strong>Koinos:</strong> your own <a href="../local-chain/">local test chain</a> (one line to set up), since Koinos has no public test network.</li>
+        <li><strong>Other chains:</strong> a public test network in MetaMask, like Ethereum Sepolia, with free test coins from a faucet.</li>
+        <li>No Koinos side needed: two EVM chains work too, like Base Sepolia and Ethereum Sepolia.</li>
         <li>Both people on Koinos? The <a href="../escrow/">Escrow</a> is simpler: one step, no secret, no second chain.</li>
       </ul>
     </div>
@@ -162,12 +163,12 @@
       <div class="form">
         <label for="koinos-rpc">Koinos test node (for "Koinos local test chain" and "Koinos test node")</label>
         <input id="koinos-rpc" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="http://127.0.0.1:8280">
-        <label for="koinos-contract">Koinos swap contract</label>
-        <input id="koinos-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
-        <label for="evm-rpc">EVM local test chain node</label>
+        <label for="evm-rpc">EVM local test chain node (local test chain 2 always uses http://127.0.0.1:8546)</label>
         <input id="evm-rpc" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="http://127.0.0.1:8545">
-        <label for="evm-contract">EVM swap contract (on the chain you picked)</label>
-        <input id="evm-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+        <label for="give-contract">Swap contract on the chain you give</label>
+        <input id="give-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+        <label for="want-contract">Swap contract on the chain you want</label>
+        <input id="want-contract" type="text" autocomplete="off" spellcheck="false" maxlength="60">
       </div>
     </details>
 

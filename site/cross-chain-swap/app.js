@@ -109,11 +109,12 @@ function chainView(key) {
 
 const kProvider = (rpc) => new TimeoutProvider([rpc]);
 
-function contractFor(key) {
+// side: 'give' or 'want' (each side has its own field, so both sides can be EVM chains)
+function contractFor(key, side) {
   if (DEPLOYMENTS[key]) return DEPLOYMENTS[key];
   const c = CHAINS[key];
   if (isMainnet(c)) throw new Error(`No swap contract is listed for ${c.label} yet.`);
-  const typed = $(c.kind === 'koinos' ? 'koinos-contract' : 'evm-contract').value.trim();
+  const typed = $(`${side}-contract`).value.trim();
   if (!typed) throw new Error(`No swap contract is listed for ${c.label} yet. Type its address under "Nodes and contracts".`);
   return typed;
 }
@@ -355,7 +356,7 @@ async function readMakeForm() {
   if (give.kind === want.kind && give.kind === 'koinos') throw new Error('One side must be on another chain.');
   const giveToken = checkTokenFor(give.key, $('give-token').value);
   const wantToken = checkTokenFor(want.key, $('want-token').value);
-  const [giveContract, wantContract] = [await checkContract(give, contractFor(give.key)), await checkContract(want, contractFor(want.key))];
+  const [giveContract, wantContract] = [await checkContract(give, contractFor(give.key, 'give')), await checkContract(want, contractFor(want.key, 'want'))];
   const giveMeta = await tokenMeta(give, giveToken);
   const wantMeta = await tokenMeta(want, wantToken);
   const giveAmount = parseUnits($('give-amount').value, giveMeta.decimals, give.kind);
@@ -460,7 +461,7 @@ function hideBackup() {
 // A changed form makes a new secret on the next press: the old backup is taken off the screen.
 const formChanged = () => { if (state.armed?.what === 'make') hideBackup(); disarm(); };
 for (const id of ['give-chain', 'want-chain']) $(id).addEventListener('change', () => { fillTokens(); formChanged(); });
-for (const id of ['give-token', 'give-amount', 'want-token', 'want-amount', 'maker-receive', 'taker-receive', 'koinos-rpc', 'koinos-contract', 'evm-rpc', 'evm-contract', 'koinos-wallet']) {
+for (const id of ['give-token', 'give-amount', 'want-token', 'want-amount', 'maker-receive', 'taker-receive', 'koinos-rpc', 'give-contract', 'want-contract', 'evm-rpc', 'koinos-wallet']) {
   $(id).addEventListener('input', formChanged);
 }
 
@@ -741,6 +742,17 @@ async function loadBuild(chain) {
   return build.bytecode;
 }
 
+// After a deploy: fill the new address in for the side whose chain it is.
+function fillContract(key, address) {
+  for (const side of ['give', 'want']) {
+    if ($(`${side}-chain`).value === key) {
+      $(`${side}-contract`).value = address;
+      return 'Its address is filled in under "Nodes and contracts".';
+    }
+  }
+  return 'Pick this chain in your offer, then paste the address under "Nodes and contracts".';
+}
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   setBusy(true);
@@ -755,13 +767,11 @@ $('deploy').addEventListener('click', async () => {
       if (!$('deploy-confirm').checked) throw new Error('Tick "I understand…" first.');
       if (account === $('koinos-wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
       const r = await deployKoinosHtlc({ provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(account), bytecode: await loadBuild(chain), network: chain.network, onStep });
-      $('koinos-contract').value = r.htlc;
-      say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. Its address is filled in under "Nodes and contracts".`, 'ok');
+      say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. ${fillContract(chain.key, r.htlc)}`, 'ok');
     } else {
       if (!state.evm || !window.ethereum) throw new Error('Connect MetaMask first (section 1).');
       const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), onStep });
-      $('evm-contract').value = r.address;
-      say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.address}. Its address is filled in under "Nodes and contracts".`, 'ok');
+      say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.address}. ${fillContract(chain.key, r.address)}`, 'ok');
     }
   } catch (e) {
     say('deploy-status', walletError(e), 'bad');

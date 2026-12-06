@@ -25,7 +25,7 @@ test('every page loads the wallet bar once', () => {
 
 test('the EVM line names every EVM chain the cross-chain swap supports', () => {
   for (const c of Object.values(CHAINS)) {
-    if (c.kind !== 'evm' || c.chainId === 31337) continue; // the local test chain is not a public chain
+    if (c.kind !== 'evm' || [31337, 31338].includes(c.chainId)) continue; // the local test chains are not public chains
     assert.ok(EVM_CHAINS.some((name) => c.label.startsWith(name)), `${c.label} is missing from EVM_CHAINS`);
   }
   assert.match(code, /Only for cross-chain swaps/);
