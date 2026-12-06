@@ -377,3 +377,22 @@ test('code audit: a held token whose code can mint or hide functions gets a find
   const s = buildFindings({ owner: '1x', network: 'mainnet', contracts: new Map([[W, spender]]), tokens: [], allowanceRows: [row], activity: { available: true }, failed: [] });
   assert.match(s.find((y) => y.kind === 'allowance').detail, /Its code is: Smart wallet\./);
 });
+
+test('code audit (review): a copy of a listed contract\'s code at a new address stays an unknown contract', async () => {
+  const { readFileSync } = await import('node:fs');
+  const audit = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
+  const usdt = audit.families.find((f) => f.addresses.includes('12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'));
+  const COPY = '1CopyCopyCopyCopyCopyCopyCopyCopy';
+  const state = { exists: true, system: false, codeSha256: usdt.codeSha256, flags: { call: false, transaction: false, upload: false } };
+  // lookUpContract names a contract from the audit only through trustedName:
+  const { trustedName } = await import('../../contract-audit/src/lookup.js');
+  assert.equal(trustedName(usdt, COPY), null);
+  assert.match(readFileSync(new URL('../src/scanner.js', import.meta.url), 'utf8'), /if \(!out\.name\) out\.name = trustedName\(out\.audit, address\);/);
+  const spender = { address: COPY, name: null, isContract: true, state, rule: { level: 'one-key' }, audit: usdt };
+  const row = { token: { address: W, symbol: 'ABC', decimals: 0 }, spender: COPY, value: UNLIMITED, unlimited: true };
+  const f = buildFindings({ owner: W, network: 'mainnet', contracts: new Map([[COPY, spender]]), tokens: [], allowanceRows: [row], activity: { available: true }, failed: [] });
+  const x = f.find((y) => y.kind === 'allowance');
+  assert.equal(x.level, 'danger');
+  assert.match(x.title, /unknown contract/);
+  assert.doesNotMatch(x.detail, /vUSDT/);
+});

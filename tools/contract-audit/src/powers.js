@@ -14,8 +14,10 @@ export const POWERS = Object.freeze([
     words: 'Has an owner (an address with special powers).' },
   { id: 'pause', level: 'watch', names: ['pause', 'unpause', 'set_paused', 'set_pause', 'paused', 'freeze', 'unfreeze', 'set_frozen', 'halt'],
     words: 'Can be paused or frozen.' },
-  { id: 'block', level: 'watch', names: ['blacklist', 'add_blacklist', 'add_to_blacklist', 'remove_from_blacklist', 'set_blacklist', 'blocklist', 'add_blocklist', 'ban', 'unban', 'block_address', 'whitelist', 'add_whitelist', 'set_whitelist', 'add_to_whitelist', 'set_allowlist'],
-    words: 'Can block wallets or only let listed wallets use it.' },
+  { id: 'block', level: 'watch', names: ['blacklist', 'add_blacklist', 'add_to_blacklist', 'remove_from_blacklist', 'set_blacklist', 'blocklist', 'add_blocklist', 'ban', 'unban', 'block_address'],
+    words: 'Can block wallets.' },
+  { id: 'allowlist', level: 'note', names: ['whitelist', 'add_whitelist', 'set_whitelist', 'add_to_whitelist', 'set_allowlist'],
+    words: 'Keeps a list of wallets allowed to do some things (like an NFT mint list).' },
   { id: 'fees', level: 'note', names: ['set_fee', 'set_fees', 'fee', 'fees', 'get_fee', 'get_fees', 'set_tax', 'set_taxes', 'tax', 'get_tax', 'get_taxes', 'set_buy_tax', 'set_sell_tax', 'set_fee_address', 'set_fee_to', 'fee_to'],
     words: 'Takes a fee or tax, and someone may be able to change it.' },
   { id: 'withdraw', level: 'note', names: ['withdraw', 'withdraw_all', 'emergency_withdraw', 'sweep', 'rescue', 'rescue_tokens', 'recover', 'recover_tokens', 'drain', 'collect', 'claim_fees', 'withdraw_fees'],
@@ -78,9 +80,13 @@ export function powersOf({ methods = [], isToken = false, switches = {}, upgrade
   return { powers: out, guards };
 }
 
-// The family's overall level: the strongest power, with "watch" also given to code that hides
-// functions its own ABI leaves out.
-export function levelOf({ powers, hidden = [] }) {
-  if (hidden.length || powers.some((p) => p.level === 'watch')) return 'watch';
+// Names whose power is "watch": they stay hidden findings even inside a self-approving contract.
+export const WATCH_NAMES = Object.freeze(POWERS.filter((p) => p.level === 'watch').flatMap((p) => p.names));
+
+// The family's overall level: 'unknown' when no function could be read; 'watch' for a watch power,
+// functions its own ABI leaves out, or function numbers nobody can name; otherwise 'note'.
+export function levelOf({ powers, hidden = [], unnamed = 0, readable = true }) {
+  if (!readable) return 'unknown';
+  if (hidden.length || unnamed > 0 || powers.some((p) => p.level === 'watch')) return 'watch';
   return 'note';
 }

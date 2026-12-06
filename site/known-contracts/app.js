@@ -27,7 +27,7 @@ const say = (text, kind = '') => ui.status.replaceChildren(el('span', { class: k
 let list = null;
 let audit = null; // index of code-audit.json: what every code on mainnet is and can do
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-const LEVEL_PILL = { watch: ['pill-warning', 'Has powers to know about'], note: ['pill-ok', 'No mint, pause or block powers'], unknown: ['', 'Code not read yet'] };
+const LEVEL_PILL = { watch: ['pill-warning', 'Has powers to know about'], note: ['pill-ok', 'No usual mint, pause or block functions'], unknown: ['', 'Powers unknown'] };
 
 // The code audit of one family, as plain lines (textContent only).
 function auditBlock(family) {

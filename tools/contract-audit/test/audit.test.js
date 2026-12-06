@@ -32,6 +32,8 @@ test('powers: mint only counts for tokens; system contracts change only by gover
   assert.equal(levelOf(pair), 'note', 'a pool making shares is normal');
   assert.match(powersOf({ methods: ['mint'], isToken: true, kind: 'nft' }).powers[0].words, /NFTs/);
   assert.equal(levelOf({ powers: [], hidden: ['x'] }), 'watch');
+  assert.equal(levelOf({ powers: [], unnamed: 2 }), 'watch', 'functions nobody can name are worth a look');
+  assert.equal(levelOf({ powers: [], readable: false }), 'unknown', 'never "fine" when nothing could be read');
   assert.deepEqual(powersOf({ texts: ['owner has not authorized mint', 'not authorized by governance'] }).guards, ['owner', 'governance']);
   for (const p of POWERS) assert.ok(p.words.endsWith('.') && p.names.length, p.id);
 });
@@ -44,19 +46,20 @@ test('ABI helpers read method names and any entry point numbers, and ignore junk
   assert.equal(abiMethods(null), null);
 });
 
-test('a family: functions the ABI leaves out are hidden, unless the contract approves calls (then they are checks)', async () => {
+test('a family: functions the ABI leaves out are hidden; a self-approving contract\'s other compares are checks, but watch powers stay hidden', async () => {
   const contracts = [{ address: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', uploads: 1, token: { symbol: 'TT' } }];
-  const names = new Map(['transfer', 'mint', 'balance_of', 'decimals', 'authorize'].map((n) => [n, []]));
+  const names = new Map(['transfer', 'mint', 'balance_of', 'decimals', 'authorize', 'approve'].map((n) => [n, []]));
   const fetched = { abi: JSON.stringify({ methods: { transfer: {}, balance_of: {}, decimals: {} } }) };
   const f = await auditFamily({ codeSha256: SHA, contracts, fetched, wasm: TOKEN, names });
-  assert.deepEqual(f.hidden, ['mint']);
+  assert.deepEqual(f.hidden, ['approve', 'mint']);
   assert.equal(f.level, 'watch');
   assert.equal(f.kind, 'token');
   assert.equal(f.confidence, 'likely');
   assert.ok(f.powers.some((p) => p.id === 'mint'));
   const g = await auditFamily({ codeSha256: SHA, contracts, fetched: { ...fetched, authorizesCallContract: true }, wasm: TOKEN, names });
-  assert.deepEqual(g.hidden, []);
-  assert.deepEqual(g.checks, ['mint']);
+  assert.deepEqual(g.hidden, ['mint'], 'mint is never explained away as a check');
+  assert.deepEqual(g.checks, ['approve']);
+  assert.ok(!g.methods.includes('approve'), 'checks are not counted as functions or powers');
   const unread = await auditFamily({ codeSha256: SHA, contracts, names, note: { name: 'Named', kind: 'token', source: { name: 's', url: 'https://example.org' } } });
   assert.equal(unread.codeRead, false);
   assert.equal(unread.confidence, 'known');
@@ -162,4 +165,59 @@ test('buildAudit without code still names every family and stays valid', async (
   const a = await buildAudit({ memory, date: '2026-01-01' });
   assert.deepEqual(validateAudit(a), []);
   assert.ok(a.families.every((f) => f.codeRead === false));
+});
+
+test('review: an ABI may only give entry point numbers for its own code', async () => {
+  // A poisoned ABI elsewhere says mint = transfer's number. Only that family's own ABI may do that.
+  const contracts = [{ address: '1a', uploads: 1, token: { symbol: 'TT' } }];
+  const names = new Map(['transfer', 'balance_of', 'decimals', 'pause'].map((n) => [n, []]));
+  const plain = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: '{"methods":{"transfer":{}}}' }, wasm: TOKEN, names });
+  assert.ok(!plain.methods.includes('pause'));
+  const own = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: JSON.stringify({ methods: { pause: { 'entry-point': 0x27f576ca } } }) }, wasm: TOKEN, names });
+  assert.ok(own.methods.includes('pause'), 'its own ABI is believed for its own code');
+  const a = await buildAudit({ memory, date: '2026-01-01' });
+  assert.ok(a.families.every((f) => !f.codeRead));
+});
+
+test('review: powers listed in the ABI count even when the reader misses them; no readable function means unknown', async () => {
+  const contracts = [{ address: '1a', uploads: 1 }];
+  const f = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: JSON.stringify({ methods: { transfer: {}, pause: {} } }) }, wasm: TOKEN, names: ['transfer', 'pause', 'balance_of'] });
+  assert.ok(f.powers.some((p) => p.id === 'pause'));
+  assert.equal(f.level, 'watch');
+  const empty = Uint8Array.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+  const u = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: '{"methods":{"get_page":{}}}' }, wasm: empty, names: ['get_page'] });
+  assert.equal(u.level, 'unknown');
+  assert.match(describeFamily(u).lines.join(' '), /could not read which functions/);
+  const broken = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: null }, wasm: Buffer.from('nope'), names: [] });
+  assert.equal(broken.codeRead, false, 'a code that cannot be parsed is skipped, not fatal');
+});
+
+test('review: a token that only calls itself KOINDX-LP is not a pool share', async () => {
+  const contracts = [{ address: '1a', uploads: 1, token: { symbol: 'KOINDX-LP' } }];
+  const f = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: null }, wasm: TOKEN, names: ['transfer', 'balance_of', 'decimals', 'mint'] });
+  assert.equal(f.kind, 'token');
+  assert.equal(f.powers.find((p) => p.id === 'mint').level, 'watch');
+  const real = audit.families.find((x) => x.codeSha256.startsWith('a3ca71ad'));
+  assert.equal(real.kind, 'pair');
+});
+
+test('review: a name a list gave an address never fits a copy of that code elsewhere', async () => {
+  const { trustedName } = await import('../src/lookup.js');
+  const fam = { confidence: 'known', namedBy: 'address', name: 'vUSDT token', addresses: ['12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'] };
+  assert.equal(trustedName(fam, '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'), 'vUSDT token');
+  assert.equal(trustedName(fam, '1CopyCopyCopyCopyCopyCopyCopyCopy'), null);
+  assert.equal(trustedName({ ...fam, namedBy: 'code' }, '1CopyCopyCopyCopyCopyCopyCopyCopy'), 'vUSDT token');
+  assert.equal(trustedName({ ...fam, confidence: 'likely', namedBy: 'code' }, 'x'), null);
+  const usdt = audit.families.find((f) => f.addresses.includes('12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'));
+  assert.equal(usdt.namedBy, 'address');
+});
+
+test('review: a build in any GitHub repo is only "same code as", never a known name; npm and trusted owners are', () => {
+  const idx = { contracts: [{ address: '1a', codeSha256: SHA }] };
+  const lists = { sourceIndex: { records: [] }, watchlist: { contracts: [] }, knownContracts: { contracts: [] }, tokenList: { tokens: [], codeTemplates: [] } };
+  const anyRepo = namesFromLists({ index: idx, lists, builds: [{ codeSha256: SHA, source: 'github', where: 'stranger/koinos-safe-token', version: 'v1', file: 'Official.wasm', url: 'https://github.com/x' }] });
+  assert.equal(anyRepo.get(SHA).confidence, 'likely');
+  assert.match(anyRepo.get(SHA).name, /^Same code as a build in stranger\/koinos-safe-token/);
+  const core = namesFromLists({ index: idx, lists, builds: [{ codeSha256: SHA, source: 'github', where: 'koinos/koinos-contracts-as', version: 'abc', file: 'koin.wasm', url: 'https://github.com/x' }] });
+  assert.equal(core.get(SHA).confidence, undefined, 'known');
 });

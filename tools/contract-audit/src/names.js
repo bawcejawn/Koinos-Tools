@@ -18,6 +18,9 @@ const REPO = 'https://github.com/bawcejawn/Koinos-Tools/blob/main/';
 
 const KNOWN_KIND = { pools: 'dex', baskets: 'dex', router: 'dex', 'order-book': 'dex', staking: 'staking', locks: 'lock' };
 
+// GitHub owners whose published builds name a code (the Koinos core team and Koinos Box).
+export const TRUSTED_GITHUB_OWNERS = Object.freeze(['koinos', 'joticajulian']);
+
 const GENERIC = new Set(['contract', 'index', 'main', 'release', 'build', 'debug', 'out', 'dist', 'prebuilt']);
 
 // A readable name for a published build: its file (or folder, when the file is generic), version on npm.
@@ -79,6 +82,15 @@ export function namesFromLists({ index, lists, notes = new Map(), builds = [] })
     const sha = shaOf.get(t.address);
     setOnce(out, sha, { byAddress: t.address, name: `${t.symbol} token`, kind: 'token', source: { name: 'Koinos Tools verified token list', url: `${SITE_BASE}token-list/?q=${t.address}` } });
   }
-  for (const b of builds) setOnce(out, b.codeSha256, { name: buildName(b), source: { name: `${b.where} ${b.version}`, url: b.url } });
+  // npm packages on our fixed list and GitHub repos of trusted owners give a known name; any other repo
+  // (anyone can publish one) only shows that the code matches a build there.
+  for (const b of builds) {
+    const trusted = b.source === 'npm' || TRUSTED_GITHUB_OWNERS.includes(String(b.where).split('/')[0]);
+    setOnce(out, b.codeSha256, {
+      name: trusted ? buildName(b) : `Same code as a build in ${b.where}`.slice(0, 80),
+      ...(trusted ? {} : { confidence: 'likely' }),
+      source: { name: `${b.where} ${b.version}`, url: b.url },
+    });
+  }
   return out;
 }

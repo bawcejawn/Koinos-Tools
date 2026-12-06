@@ -26,6 +26,7 @@ function tinyModule() {
   const code = [
     0x20, 0, 0x41, ...sleb(0x27f576ca | 0), 0x46, 0x1a, // local.get 0; i32.const transfer; i32.eq; drop
     0x41, ...sleb(0xdc6f17bb | 0), 0x10, 0, // i32.const mint; call 0
+    0x20, 0, 0x41, ...sleb(0x5a5a5a5a), 0x46, 0x1a, // compare with a number no name has
     0x0b,
   ];
   const fn = [0, ...code];
@@ -80,4 +81,9 @@ test('textsIn keeps runs of at least 4 readable letters', () => {
 
 test('UTF-16 text that runs to the very end of a data segment is kept (bug found in review)', () => {
   assert.deepEqual(textsIn(Buffer.from('o\0w\0n\0e\0r\0', 'latin1')), ['owner']);
+});
+
+test('compared numbers no name has are kept, so unnamed functions can be counted', () => {
+  const w = parseWasm(tinyModule());
+  assert.ok(w.compared.has(0x5a5a5a5a));
 });

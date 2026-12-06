@@ -8,12 +8,15 @@ family": every contract running the same wasm), with:
 - `name`, `kind` and `confidence`: `known` (from a public source, linked in `source`), `likely` (from the functions
   in its code, never a guessed project) or `unknown`;
 - `addresses`, `members`, `tokens`, `symbols`, `upgraded`: who runs it, from [chain memory](../chain-memory/);
-- `methods`: every function the code answers; `uses`: functions it calls on other contracts; `abiMethods`: what its
+- `methods`: every function the code answers whose name we know (names from every uploaded ABI and the usual
+  token, NFT and power names); `unnamed`: how many more function numbers it compares that no name matches; `uses`: functions it calls on other contracts; `abiMethods`: what its
   uploaded ABI lists (saved in [`data/mainnet/abis/`](data/mainnet/abis/)); `hidden`: functions the code answers but
   its ABI leaves out; `checks`: function numbers a self-approving contract compares when it approves calls;
 - `switches` (the three upload switches), `powers` in plain words (mint, owner, pause, block, fees, take out,
   metadata, burn, who may replace the code), `guards` (who its own error messages say may act) and `level`
-  (`watch` = mint, pause, block or hidden functions; `note` = nothing like that).
+  (`watch` = mint, pause, block, hidden or unnamed functions; `note` = none of those found; `unknown` = no function
+  could be read); `namedBy`: `code` (the name fits every copy) or `address` (a list named one address: copies
+  elsewhere never borrow it; use `trustedName`).
 
 How it is made:
 
@@ -42,6 +45,10 @@ Used by: the wallet safety scanner (what held tokens' and unknown spenders' code
 ("Powers" line, known code), contract diff ("What it is" per version), the known contracts page (any mainnet
 address), and the token list tests (every same-name token is listed as verified or a look-alike) and ABI registry
 tests (every listed function is answered by the code).
+
+Only npm packages on our list and GitHub repos of `koinos` and `joticajulian` give a known name; a build in any
+other repo only shows "same code as a build in ..." (anyone can publish a repo). An ABI's own entry point
+numbers count only for its own code.
 
 Limits: names are signs, not proof (a function called `mint` may be locked for everyone); a few contracts compiled
 differently may answer functions in ways the reader misses; the file shows code at the chain memory scan, so pages

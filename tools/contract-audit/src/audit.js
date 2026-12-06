@@ -13,8 +13,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMemory } from '../../chain-memory/src/memory.js';
-import { namesIn, parseWasm } from './wasm.js';
-import { TOKEN_BASICS, levelOf, powerNames, powersOf } from './powers.js';
+import { entryPointId, namesIn, parseWasm } from './wasm.js';
+import { TOKEN_BASICS, WATCH_NAMES, levelOf, powerNames, powersOf } from './powers.js';
 import { loadLists, namesFromLists } from './names.js';
 import { STANDARD, validateAudit } from './lookup.js';
 
@@ -59,9 +59,16 @@ export function abiMethods(abiText) {
   }
 }
 
-function kindFromCode({ methods, tokens, switches }) {
+// The two codes every KoinDX pool share runs (664 pairs, all made by the KoinDX periphery). A token that
+// only calls itself KOINDX-LP is not a pair: the symbol alone proves nothing.
+export const KOINDX_PAIR_CODES = Object.freeze([
+  'a3ca71ad5ca801080265aeec7842a1d51c1d220e6461c72a98344f49b8e5a532',
+  '09c684b19b06752e430fa7ee6ac06bd3ee4932dc608cb0d608ba4245e6a554e8',
+]);
+
+function kindFromCode({ methods, tokens, codeSha256, switches }) {
   const has = (n) => methods.includes(n);
-  if (tokens.length && tokens.every((t) => t.symbol === KOINDX_LP_SYMBOL)) return 'pair';
+  if (KOINDX_PAIR_CODES.includes(codeSha256) && tokens.length && tokens.every((t) => t.symbol === KOINDX_LP_SYMBOL)) return 'pair';
   if (has('owner_of') || has('get_approved')) return 'nft';
   if (has('stake') && has('unstake')) return has('authorize') ? 'pool' : 'staking';
   if (tokens.length || (has('transfer') && has('balance_of') && has('decimals'))) return 'token';
@@ -85,12 +92,13 @@ function likelyName(kind, members) {
 }
 
 // One family record. `notes` (hand-written, checked) win over what the code suggests.
-export async function auditFamily({ codeSha256, contracts, fetched, wasm, names, builds = [], note: given = null }) {
+export async function auditFamily({ codeSha256, contracts, fetched, wasm, names: given0, builds = [], note: given = null, knownIds = null }) {
+  const names = given0 instanceof Map ? given0 : new Map([...(given0 ?? [])].map((n) => [n, []]));
   let note = given;
   if (note?.byAddress && contracts.length > 1) {
     note = { ...note, name: `Same code as ${note.name} (${contracts.length} contracts)`.slice(0, 80) };
   }
-  if (note) delete (note = { ...note }).byAddress;
+  if (note) note = { ...note };
   const tokens = contracts.filter((c) => c.token).map((c) => ({ address: c.address, symbol: c.token.symbol }));
   const upgraded = contracts.filter((c) => c.uploads > 1).length;
   const base = {
@@ -103,61 +111,87 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names,
   };
   const source = builds.filter((b) => b.codeSha256 === codeSha256).map(({ source, where, version, file, url }) => ({ source, where, version, file, url }));
   if (!wasm || !fetched) {
-    const kind = note?.kind ?? (tokens.length ? (tokens.every((t) => t.symbol === KOINDX_LP_SYMBOL) ? 'pair' : 'token') : 'contract');
+    const kind = note?.kind ?? (KOINDX_PAIR_CODES.includes(codeSha256) ? 'pair' : tokens.length ? 'token' : 'contract');
     return {
       ...base,
       name: note?.name ?? likelyName(kind, contracts.length),
       kind,
-      confidence: note ? 'known' : (kind === 'contract' ? 'unknown' : 'likely'),
+      confidence: note ? (note.confidence ?? 'known') : (kind === 'contract' ? 'unknown' : 'likely'),
+      namedBy: note?.byAddress ? 'address' : 'code',
       ...(note?.project ? { project: note.project } : {}),
       source: [...(note?.source ? [note.source] : []), ...source].slice(0, 6),
       codeRead: false,
       ...(note?.summary ? { summary: note.summary } : {}),
     };
   }
-  const parsed = parseWasm(wasm);
-  const { methods, uses } = await namesIn(parsed, names);
+  let parsed;
+  try {
+    parsed = parseWasm(wasm);
+  } catch (e) {
+    return { ...base, name: note?.name ?? likelyName('contract', contracts.length), kind: note?.kind ?? 'contract', confidence: note ? (note.confidence ?? 'known') : 'unknown', namedBy: note?.byAddress ? 'address' : 'code', source: [...(note?.source ? [note.source] : []), ...source].slice(0, 6), codeRead: false, ...(note?.summary ? { summary: note.summary } : {}) };
+  }
+  // Only this family's own ABI may give extra entry point numbers: one uploader's ABI never changes
+  // what other codes are said to answer.
+  const own = new Map(names);
+  const ownIds = abiEntryPoints(fetched.abi);
+  for (const [m, id] of ownIds) own.set(m, [id]);
+  const { methods, uses } = await namesIn(parsed, own);
+  const known = new Set(knownIds ?? await idsOf(names));
+  for (const id of ownIds.values()) known.add(id);
+  // Compared numbers that look like function numbers (not small values) but match no name we know.
+  const unnamed = [...parsed.compared].filter((v) => v >= 0x1000000 && v <= 0xff000000 && !known.has(v)).length;
   const listed = abiMethods(fetched.abi);
-  const switches0 = Boolean(fetched.authorizesCallContract || fetched.authorizesTransactionApplication);
-  // A contract that approves calls for itself (authorize) compares the function numbers of the calls it
-  // approves, so those are checks, not hidden functions. authorize itself is called by the chain and is
-  // often left out of ABIs on purpose.
-  const approves = switches0 || methods.includes('authorize');
+  // A contract with the authorize switches approves calls for itself and compares the function numbers of
+  // the calls it approves: those are checks, not functions. authorize itself is called by the chain and
+  // is often left out of ABIs on purpose. Watch-power names stay hidden findings either way.
+  const approves = Boolean(fetched.authorizesCallContract || fetched.authorizesTransactionApplication);
   const notListed = listed ? methods.filter((m) => !listed.includes(m) && m !== 'authorize') : [];
-  const hidden = approves ? [] : notListed;
-  const checks = approves ? notListed : [];
+  const checks = approves ? notListed.filter((m) => !WATCH_NAMES.includes(m)) : [];
+  const hidden = notListed.filter((m) => !checks.includes(m));
   const unanswered = listed ? listed.filter((m) => !methods.includes(m)) : [];
+  const answered = methods.filter((m) => !checks.includes(m));
+  // Powers from what the code answers plus what its own ABI lists (the reader can miss some layouts).
+  const forPowers = [...new Set([...answered, ...(listed ?? [])])];
   const switches = {
     authorizesCallContract: Boolean(fetched.authorizesCallContract),
     authorizesTransactionApplication: Boolean(fetched.authorizesTransactionApplication),
     authorizesUploadContract: Boolean(fetched.authorizesUploadContract),
   };
-  const isToken = tokens.length > 0 || (methods.includes('transfer') && methods.includes('balance_of'));
-  const kind = note?.kind ?? kindFromCode({ methods, tokens, members: contracts.length, switches });
-  const { powers, guards } = powersOf({ methods, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system', kind });
-  const confidence = note ? 'known' : (kind === 'contract' ? 'unknown' : 'likely');
+  const isToken = tokens.length > 0 || (forPowers.includes('transfer') && forPowers.includes('balance_of'));
+  const kind = note?.kind ?? kindFromCode({ methods: forPowers, tokens, codeSha256, switches });
+  const { powers, guards } = powersOf({ methods: forPowers, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system', kind });
+  const confidence = note ? (note.confidence ?? 'known') : (kind === 'contract' ? 'unknown' : 'likely');
+  const readable = answered.length > 0;
   return {
     ...base,
     name: note?.name ?? likelyName(kind, contracts.length),
     kind,
     confidence,
+    namedBy: note?.byAddress ? 'address' : 'code',
     ...(note?.project ? { project: note.project } : {}),
     source: [...(note?.source ? [note.source] : []), ...source].slice(0, 6),
     codeRead: true,
     size: parsed.size,
     abi: listed ? `abis/${codeSha256}.json` : null,
-    methods,
+    methods: answered,
     uses,
     abiMethods: listed,
     hidden,
     ...(checks.length ? { checks } : {}),
     unanswered,
+    unnamed,
     switches,
     powers,
     guards,
-    level: levelOf({ powers, hidden }),
+    level: levelOf({ powers, hidden, unnamed: approves ? 0 : unnamed, readable }),
     ...(note?.summary ? { summary: note.summary } : {}),
   };
+}
+
+async function idsOf(names) {
+  const ids = [];
+  for (const n of names.keys()) ids.push(await entryPointId(n));
+  return ids;
 }
 
 export function readCodeDir(dir) {
@@ -183,14 +217,12 @@ export async function buildAudit({ memory = loadMemory(), code = new Map(), buil
   const families = new Map();
   for (const c of memory.index.contracts) families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
   const names = new Map([...EXTRA_NAMES, ...powerNames()].map((n) => [n, []]));
-  for (const { info } of code.values()) {
-    for (const m of abiMethods(info.abi) ?? []) if (!names.has(m)) names.set(m, []);
-    for (const [m, id] of abiEntryPoints(info.abi)) if (!names.get(m).includes(id)) names.get(m).push(id);
-  }
+  for (const { info } of code.values()) for (const m of abiMethods(info.abi) ?? []) if (!names.has(m)) names.set(m, []);
+  const knownIds = await idsOf(names);
   const list = [];
   for (const [codeSha256, contracts] of families) {
     const got = code.get(codeSha256);
-    list.push(await auditFamily({ codeSha256, contracts, fetched: got?.info, wasm: got?.wasm, names, builds, note: notes.get(codeSha256) ?? null }));
+    list.push(await auditFamily({ codeSha256, contracts, fetched: got?.info, wasm: got?.wasm, names, builds, note: notes.get(codeSha256) ?? null, knownIds }));
   }
   list.sort((a, b) => b.members - a.members || a.codeSha256.localeCompare(b.codeSha256));
   return {

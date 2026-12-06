@@ -21,7 +21,7 @@ import { checkToken, decodeField1, tierOf, validateList } from '../../token-list
 import { validateKnown } from '../../known-contracts/src/known.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
-import { describeFamily, familyOf, indexAudit, validateAudit } from '../../contract-audit/src/lookup.js';
+import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -446,7 +446,9 @@ export async function lookUpContract(url, address, knowledge, options) {
   out.template = out.isContract ? templateOf(out.state.codeSha256) : null;
   if (!out.name && out.template) out.name = out.template.name;
   out.audit = out.isContract ? familyOf(knowledge.audit, { codeSha256: out.state.codeSha256 }) : null;
-  if (!out.name && out.audit?.confidence === 'known' && out.audit.members === 1) out.name = out.audit.name;
+  // A name from the code audit only when it fits this address (a copy of a listed contract's code
+  // elsewhere never borrows its name, and so is never treated as a known app).
+  if (!out.name) out.name = trustedName(out.audit, address);
   out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
   const before = knowledge.verifiedAt.get(address);
   out.changedSinceVerified = Boolean(before && out.isContract && before.codeSha256 !== out.state.codeSha256);
@@ -477,7 +479,7 @@ function auditNote(family) {
   if (!family?.codeRead) return '';
   const d = describeFamily(family);
   const watch = (family.powers ?? []).filter((p) => p.level === 'watch').map((p) => p.words);
-  const what = family.confidence === 'unknown' ? '' : ` Its code is: ${family.name}.`;
+  const what = family.confidence === 'unknown' || family.namedBy === 'address' ? '' : ` Its code is: ${family.name}.`;
   return `${what}${watch.length ? ` ${watch.join(' ')}` : ''}${family.hidden?.length ? ` ${d.lines.at(-1)}` : ''}`;
 }
 
@@ -562,7 +564,7 @@ export function buildFindings(report) {
       address: t.address,
       token: t.address,
       title: `${t.symbol || 'A token you hold'}: what its code lets someone do.`,
-      detail: [...watch.map((p) => p.words), hidden.length ? `Its code answers functions its published ABI leaves out: ${hidden.join(', ')}.` : ''].filter(Boolean).join(' '),
+      detail: [...watch.map((p) => p.words), hidden.length ? `Its code answers functions its published ABI leaves out: ${hidden.join(', ')}.` : '', t.audit.upgraded ? 'Its code was replaced before: this is the code at our last read of the whole chain.' : ''].filter(Boolean).join(' '),
       action: { text: 'See its report card', tool: 'token-report-card', params: { token: t.address } },
     });
   }

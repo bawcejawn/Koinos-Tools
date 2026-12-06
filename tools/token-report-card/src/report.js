@@ -27,6 +27,7 @@ import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/sr
 import { readKoindxPair, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
+import { describeFamily } from '../../contract-audit/src/lookup.js';
 
 export { loadSiteFiles, MAINNET_CHAIN_ID, readChainId };
 
@@ -110,7 +111,7 @@ export function codeReason(contract, launch) {
   if (launch?.isLaunchToken) return { id: 'code', level: 'good', title: 'Code: the Koinos Tools launch template', detail: 'Its code fingerprint matches a published, tested build, so its rules are known (below).' };
   if (contract.verified) return { id: 'code', level: 'good', title: `Code: source verified (${contract.verified.name})`, detail: 'Its source code was rebuilt and matches what runs on chain.' };
   const family = contract.audit;
-  if (family?.confidence === 'known' && family.source?.length) {
+  if (family?.confidence === 'known' && family.namedBy !== 'address' && family.source?.length) {
     return { id: 'code', level: 'info', title: `Code: known code (${family.name})`, detail: `Its code fingerprint matches ${family.source[0].where ? `a published build (${family.source[0].where})` : 'a known code'}${family.members > 1 ? `, the same code as ${family.members - 1} other contract${family.members === 2 ? '' : 's'}` : ''}. Known is not the same as safe: read its powers below.` };
   }
   return { id: 'code', level: 'warn', title: 'Code: nobody has checked it here', detail: 'Its source is not verified, so it could hold rules you can\'t see, like making more tokens or blocking sales.' };
@@ -130,10 +131,12 @@ export function changesReason(contract, launch) {
  * Powers: what its code lets someone do, from the code audit of every code on mainnet
  * (tools/contract-audit). Skipped for system tokens and the launch template, whose rules are read above.
  */
-export function powersReason(contract, launch) {
+export function powersReason(contract, launch, { auditLoaded = true } = {}) {
   if (!contract?.isContract || contract.state?.system || launch?.isLaunchToken) return null;
   const family = contract.audit;
-  if (!family?.codeRead) return { id: 'powers', level: 'unknown', title: 'Powers: its code has not been read here', detail: 'This code is newer than our last read of the chain, so its functions are not listed yet.' };
+  if (!auditLoaded) return { id: 'powers', level: 'unknown', title: 'Powers: not checked', detail: 'The code audit file could not be read, or this is not Koinos mainnet.' };
+  if (!family) return { id: 'powers', level: 'unknown', title: 'Powers: this code is not in our audit yet', detail: 'Its code is new or was changed after our last read of the whole chain.' };
+  if (!family.codeRead || family.level === 'unknown') return { id: 'powers', level: 'unknown', title: 'Powers: its functions could not be read', detail: 'We could not read which functions its code answers. Try a small buy and sell first.' };
   const watch = (family.powers ?? []).filter((p) => p.level === 'watch');
   const hidden = family.hidden ?? [];
   const who = family.guards?.includes('owner') ? ' Its own error messages say the owner controls some of this.' : '';
@@ -141,10 +144,13 @@ export function powersReason(contract, launch) {
     return { id: 'powers', level: 'bad', title: `Powers: ${hidden.length} hidden function${hidden.length === 1 ? '' : 's'}`, detail: `Its code answers ${hidden.join(', ')}, which its published ABI leaves out, so apps and wallets won't show them. ${watch.map((p) => p.words).join(' ')}${who}`.trim() };
   }
   if (watch.length) {
-    return { id: 'powers', level: 'warn', title: `Powers: ${watch.map((p) => ({ mint: 'can mint more', pause: 'can pause', block: 'can block wallets', 'self-upgrade': 'decides its own upgrades' }[p.id] ?? p.id)).join(', ')}`, detail: `${watch.map((p) => p.words).join(' ')}${who} Found in its code (${watch.flatMap((p) => p.functions).join(', ') || 'upload switches'}).` };
+    return { id: 'powers', level: 'warn', title: `Powers: ${watch.map((p) => ({ mint: 'can mint more', pause: 'can pause', block: 'can block wallets' }[p.id] ?? p.id)).join(', ')}`, detail: `${watch.map((p) => p.words).join(' ')}${who} Found in its code (${watch.flatMap((p) => p.functions).join(', ') || 'upload switches'}).` };
   }
-  return { id: 'powers', level: 'good', title: 'Powers: no mint, pause or block functions', detail: `We read every function its code answers (${(family.methods ?? []).length}). None can make more tokens, pause trading or block wallets.` };
+  if (family.level === 'watch') return { id: 'powers', level: 'warn', title: 'Powers: functions we cannot name', detail: describeAudit(family) };
+  return { id: 'powers', level: 'good', title: 'Powers: no mint, pause or block found', detail: `We read ${(family.methods ?? []).length} functions in its code and found none of the usual ways to make more tokens, pause trading or block wallets. Functions with unusual names can't be judged this way.` };
 }
+
+const describeAudit = (family) => describeFamily(family).lines.slice(1).join(' ');
 
 /** Taxes and owner powers: known only for the launch template. */
 export function taxReason(launch) {
@@ -341,7 +347,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
     nameReason(knowledge.tokenList, token, info),
     codeReason(contract, launch),
     changesReason(contract, launch),
-    powersReason(contract, launch),
+    powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit) }),
     taxReason(contract.state.system ? { isLaunchToken: false } : launch),
     ...holderReasons(summary, kinds, info),
     poolReason(token, pools, { koinPerStable: ratio }),

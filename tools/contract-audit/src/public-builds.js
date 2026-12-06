@@ -53,6 +53,7 @@ async function getJson(url, headers = {}) {
 async function getBytes(url, headers = {}) {
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  if (Number(res.headers.get('content-length') ?? 0) > 64 * 1024 * 1024) throw new Error(`${url}: too big`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > 64 * 1024 * 1024) throw new Error(`${url}: too big`);
   return buf;

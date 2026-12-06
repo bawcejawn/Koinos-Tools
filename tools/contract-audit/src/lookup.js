@@ -15,6 +15,7 @@ const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 export function validateAudit(file) {
   const problems = [];
   if (file?.standard !== STANDARD) problems.push('wrong standard');
+  if (file?.chainId !== undefined && typeof file.chainId !== 'string') problems.push('bad chainId');
   if (!Array.isArray(file?.families)) return [...problems, 'no families'];
   const seen = new Set(); const addresses = new Set();
   for (const f of file.families) {
@@ -35,8 +36,13 @@ export function validateAudit(file) {
     for (const list of ['methods', 'uses', 'hidden', 'unanswered']) {
       if (f[list] !== undefined && !(Array.isArray(f[list]) && f[list].every((m) => NAME.test(String(m))))) problems.push(`${id}: bad ${list}`);
     }
-    if (f.codeRead && !['watch', 'note'].includes(f.level)) problems.push(`${id}: bad level`);
-    if (f.codeRead && !Array.isArray(f.powers)) problems.push(`${id}: no powers`);
+    for (const list of ['checks', 'symbols', 'guards']) {
+      if (f[list] !== undefined && !(Array.isArray(f[list]) && f[list].every((m) => typeof m === 'string' && m.length <= 64))) problems.push(`${id}: bad ${list}`);
+    }
+    if (f.namedBy !== undefined && !['code', 'address'].includes(f.namedBy)) problems.push(`${id}: bad namedBy`);
+    for (const s of f.source ?? []) if (s?.name !== undefined && (typeof s.name !== 'string' || s.name.length > 120)) problems.push(`${id}: bad source name`);
+    if (f.codeRead && !['watch', 'note', 'unknown'].includes(f.level)) problems.push(`${id}: bad level`);
+    if (f.codeRead && !(Array.isArray(f.powers) && f.powers.every((p) => /^[a-z-]{2,20}$/.test(String(p?.id)) && ['watch', 'note'].includes(p.level) && typeof p.words === 'string' && p.words.length <= 160 && Array.isArray(p.functions)))) problems.push(`${id}: bad powers`);
   }
   return problems;
 }
@@ -58,6 +64,15 @@ export function familyOf(index, { address, codeSha256 } = {}) {
   return null;
 }
 
+// The family's name, when it is safe to show for this address: names that come from the code itself
+// (a verified source, a template, a published build) fit every copy; a name some list gave one ADDRESS
+// fits only the addresses that run this code in chain memory, never a copy made elsewhere.
+export function trustedName(family, address) {
+  if (!family || family.confidence !== 'known') return null;
+  if (family.namedBy === 'address' && !(family.addresses ?? []).includes(address)) return null;
+  return family.name;
+}
+
 const WHO = { owner: 'its owner', governance: 'a governance vote', community: 'a community vote', admin: 'an admin' };
 
 // Plain lines about a family: what it is, its powers, and anything its ABI leaves out.
@@ -76,6 +91,9 @@ export function describeFamily(f) {
   for (const p of [...watch, ...note]) lines.push(p.words);
   if (f.guards?.length) lines.push(`Its own error messages say some actions need ${f.guards.map((g) => WHO[g] ?? g).join(' or ')}.`);
   if (f.hidden?.length) lines.push(`Its code answers ${f.hidden.length} function${f.hidden.length === 1 ? '' : 's'} its published ABI leaves out: ${f.hidden.join(', ')}.`);
+  if (f.level !== 'unknown' && f.unnamed > 0 && !f.switches?.authorizesCallContract && !f.switches?.authorizesTransactionApplication) lines.push(`Its code also answers ${f.unnamed} function${f.unnamed === 1 ? '' : 's'} we cannot name.`);
+  if (f.level === 'unknown') lines.push('We could not read which functions its code answers, so its powers are unknown.');
+  else if (f.unanswered?.length) lines.push('Some functions its ABI lists were not found in the code, so this list may be incomplete.');
   return { level: f.level, lines, powers: f.powers ?? [] };
 }
 
