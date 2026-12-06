@@ -588,9 +588,9 @@
       "tagline": "A plain name for each kind of contract code on Koinos",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
-      "summary": "Gives each of the 329 different contract codes on Koinos a plain name (KoinDX pair, token template, NFT collection...) with how sure we are, so every page can say what a contract is. Part of Chain memory.",
-      "page": null,
+      "status": "live",
+      "summary": "Each of the 329 different contract codes on Koinos has a plain name (KoinDX pool share, token template, smart account...) with how sure we are: named from its source, likely from its functions, or not yet. Chain memory and the contract finder show it for every contract. Names come from the contract audit.",
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {
@@ -601,9 +601,9 @@
       "tagline": "The functions of every Koinos contract, saved once",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
-      "summary": "Reads the ABI (list of functions) of all 1,739 contracts once, read only, from a public node by a GitHub Action, and saves each distinct one. Part of Chain memory.",
-      "page": null,
+      "status": "live",
+      "summary": "Every function each contract's code answers is saved (from the contract audit, which read the code of every family), with the ABI each was uploaded with. Chain memory lists them, offers the ABI to download, and the contract finder searches by function name, like get_pool.",
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {

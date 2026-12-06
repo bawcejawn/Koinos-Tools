@@ -58,8 +58,14 @@ export function summarize(index, uploads) {
  * Plain labels we already know, from this site's own checked files: the known contracts list and the
  * verified token list. address -> { name, source }.
  */
-export function knownLabels({ known = null, tokenList = null } = {}) {
+export function knownLabels({ known = null, tokenList = null, audit = null } = {}) {
   const labels = new Map();
+  // Names the contract audit is sure of (item 58). A name some list gave one ADDRESS fits only the
+  // addresses that ran this code at scan time, never a copy made elsewhere. Our own lists win.
+  for (const f of audit?.families ?? []) {
+    if (f.confidence !== 'known') continue;
+    for (const a of f.addresses ?? []) labels.set(a, { name: f.name, source: 'code-audit' });
+  }
   for (const t of tokenList?.tokens ?? []) labels.set(t.address, { name: `${t.name} (${t.symbol}), verified token`, source: 'token-list' });
   for (const c of known?.contracts ?? []) labels.set(c.address, { name: c.name, source: 'known-contracts' });
   return labels;
@@ -74,12 +80,40 @@ export function describe(contract, labels = new Map()) {
   return 'A contract we have no name for yet';
 }
 
-/** The biggest code families: [{ codeSha256, count, example, symbols, label }]. */
-export function topFamilies(index, labels = new Map(), n = 10) {
+/**
+ * What the contract audit (site/known-contracts/code-audit.json) says about each code family (items 58,
+ * 59): codeSha256 -> { name, confidence ('known' | 'likely' | 'unknown'), kind, methods, abi }.
+ */
+export function auditFamilies(audit) {
+  const out = new Map();
+  for (const f of audit?.families ?? []) {
+    out.set(f.codeSha256, {
+      // The page counts members itself, so "(same code as N other contracts)" is left off the name.
+      name: String(f.name).replace(/ \(same code as [\d,]+ other contracts?\)$/, ''), confidence: f.confidence, kind: f.kind, namedBy: f.namedBy ?? null,
+      methods: Array.isArray(f.methods) ? f.methods : [], abi: typeof f.abi === 'string' && /^abis\/[0-9a-f]{64}\.json$/.test(f.abi) ? f.abi : null,
+    });
+  }
+  return out;
+}
+
+/** How many code families have a name: { total, known, likely, unknown }. */
+export function namedFamilies(index, families = new Map()) {
+  const out = { total: 0, known: 0, likely: 0, unknown: 0 };
+  for (const sha of familyMap(index).keys()) {
+    out.total += 1;
+    const c = families.get(sha)?.confidence;
+    out[c === 'known' || c === 'likely' ? c : 'unknown'] += 1;
+  }
+  return out;
+}
+
+/** The biggest code families: [{ codeSha256, count, example, symbols, label, family }]. */
+export function topFamilies(index, labels = new Map(), n = 10, families = new Map()) {
   return [...familyMap(index)].map(([codeSha256, list]) => {
     const symbols = [...new Set(list.filter((c) => c.token).map((c) => c.token.symbol))];
     const named = list.find((c) => labels.has(c.address));
-    return { codeSha256, count: list.length, example: list[0].address, symbols, label: named ? labels.get(named.address).name : null };
+    const family = families.get(codeSha256) ?? null;
+    return { codeSha256, count: list.length, example: list[0].address, symbols, label: named ? labels.get(named.address).name : null, family };
   }).sort((a, b) => b.count - a.count || a.codeSha256.localeCompare(b.codeSha256)).slice(0, n);
 }
 
@@ -97,7 +131,7 @@ export function latestUploads(uploads, n = 10) {
  * Everything the memory knows about one address: null when it is not a contract on the chain (a plain
  * wallet, a typo, or a contract newer than the scan).
  */
-export function lookup(index, uploads, address, labels = new Map()) {
+export function lookup(index, uploads, address, labels = new Map(), families = new Map()) {
   const contract = index.contracts.find((c) => c.address === address);
   if (!contract) return null;
   const family = familyMap(index).get(contract.codeSha256) ?? [];
@@ -106,6 +140,7 @@ export function lookup(index, uploads, address, labels = new Map()) {
     contract,
     what: describe(contract, labels),
     familySize: family.length,
+    family: families.get(contract.codeSha256) ?? null,
     sameCode: family.filter((c) => c.address !== address).slice(0, 5).map((c) => c.address),
     history,
     upgrades: Math.max(0, contract.uploads - 1),
