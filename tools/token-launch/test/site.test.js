@@ -44,6 +44,10 @@ test('the A Few Pools step only links out and only marks the A Few Pools pool co
   // Nothing from afewpools.com is loaded into the page.
   assert.doesNotMatch(html, /<(script|iframe|img)[^>]+afewpools/i);
   assert.doesNotMatch(app, /fetch\([^)]*afewpools/);
+  // A token read on a test chain never feeds the mainnet step; switching networks forgets it.
+  assert.match(app, /if \(!token \|\| token\.network !== 'mainnet'\)/);
+  assert.match(app, /state\.token = \{ address, info, network: net\.network \}/);
+  assert.match(app, /\$\('network'\)\.addEventListener\('change', \(\) => \{[^]*?state\.token = null;/);
 });
 
 test('a link can only point the page at a node on this computer, never at someone else\'s node', () => {

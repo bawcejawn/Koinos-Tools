@@ -64,4 +64,8 @@ test('checks: a ready token passes; each problem is named; nothing is called acc
   assert.equal(byKey(liquidityChecks(info({ trading_start_ms: NOW + 1 }), NOW)).start.ok, 'note');
   assert.equal(byKey(liquidityChecks(info({ max_tx: 5n, limits_end_ms: NOW + 1 }), NOW)).limits.ok, 'note');
   assert.equal(liquidityChecks({ isLaunchToken: false })[0].ok, false);
+  // The owner is tax-free only while on the exempt list (handing over ownership removes it).
+  assert.match(byKey(liquidityChecks(info({}, { exempt: [OWNER] }), NOW)).owner.text, /tax-free/);
+  assert.match(byKey(liquidityChecks(info(), NOW)).owner.text, /would pay the sell tax/);
+  assert.equal(byKey(liquidityChecks(info({ buy_tax_bps: 0, sell_tax_bps: 0 }), NOW)).owner, undefined);
 });

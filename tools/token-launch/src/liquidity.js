@@ -111,6 +111,8 @@ export function liquidityChecks(info, nowMs = Date.now()) {
   if (!marked && !s.buy_tax_bps && !s.sell_tax_bps) out.at(-1).ok = 'note';
   if (s.trading_start_ms > nowMs) add('start', 'note', 'Trading has not started yet: you (the owner) can still add the first liquidity, but nobody can buy until it opens.');
   if (s.max_tx > 0n && s.limits_end_ms > nowMs) add('limits', 'note', 'Your launch limits also cap each buy and sell on A Few Pools until they end.');
-  if (s.owner) add('owner', 'note', `Add the first liquidity from the owner wallet (${s.owner}): it pays no tax.`);
+  if (s.owner && (info.exempt ?? []).includes(s.owner)) add('owner', 'note', `Add the first liquidity from the owner wallet (${s.owner}): it is tax-free.`);
+  else if (s.buy_tax_bps || s.sell_tax_bps) add('owner', 'note', 'Your wallet is not on the tax-free list, so your first deposit would pay the sell tax. Add it first (Manage a token: "Add or remove a tax-free address").');
+  if (s.max_wallet > 0n && s.limits_end_ms > nowMs && !(s.max_tx > 0n)) add('limits', 'note', 'Your launch limits cap how much each wallet can hold until they end.');
   return out;
 }

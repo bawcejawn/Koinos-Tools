@@ -295,7 +295,7 @@ async function readToken() {
           s.website ? el('li', {}, 'Website: ', el('code', { class: 'addr', text: s.website })) : null,
           s.logo_url ? el('li', {}, 'Logo link: ', el('code', { class: 'addr', text: s.logo_url })) : null)));
       }
-      state.token = { address, info };
+      state.token = { address, info, network: net.network };
       $('actions').hidden = !info.settings.owner;
       $('action-buy').value = String(info.settings.buy_tax_bps / 100);
       $('action-sell').value = String(info.settings.sell_tax_bps / 100);
@@ -442,6 +442,7 @@ function unreviewMark() {
 
 function showLiquidity() {
   unreviewMark();
+  say('lq-status', '');
   const box = $('lq-checks');
   box.replaceChildren();
   $('lq-mark-row').hidden = true;
@@ -452,13 +453,13 @@ function showLiquidity() {
     box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" in step 5 and read your token in "Manage a token".' }));
     return;
   }
-  if (!token) {
+  if (!token || token.network !== 'mainnet') {
     box.className = 'answer unsure';
-    box.append(el('p', { text: 'Launch a token first, or read one in "Manage a token".' }));
+    box.append(el('p', { text: 'Launch a token first, or read your mainnet token in "Manage a token".' }));
     return;
   }
   const checks = liquidityChecks(token.info);
-  const blocked = checks.some((c) => c.ok === false && c.key !== 'pool');
+  const blocked = checks.some((c) => c.ok === false);
   box.className = `answer ${blocked ? 'unsure' : 'good'}`;
   box.append(el('p', {}, el('strong', { text: `${token.info.settings.symbol} on A Few Pools` })),
     el('ul', {}, ...checks.map((c) => el('li', { text: `${c.ok === true ? '✓' : c.ok === false ? '✗' : '•'} ${c.text}` }))));
@@ -489,7 +490,15 @@ for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax',
   $(id).addEventListener('input', () => { updateTaxExample(); updateOptions(); unreview(); });
 }
 $('token-account').addEventListener('input', () => { unreview(); showManaNeed(); });
-$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showManaNeed(); showLiquidity(); });
+$('network').addEventListener('change', () => {
+  $('custom-row').hidden = $('network').value !== 'custom';
+  // A token read on another network is forgotten: owner actions always go to the network it was read on.
+  state.token = null;
+  $('actions').hidden = true;
+  $('token-report').replaceChildren();
+  showManaNeed();
+  showLiquidity();
+});
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 async function loadCode() {
