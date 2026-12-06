@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/1), EVM side
+/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/2), EVM side
 /// @notice The other-chain half of a swap with Koinos (an "atomic swap"):
 ///  - The sender locks coins (the chain's own coin, or a token) for one receiver, with a hashlock: the SHA-256
 ///    of a 32-byte secret, and a deadline.
 ///  - Before the deadline, anyone who shows the secret (claim) sends the coins to the receiver, and the secret
 ///    becomes public. The other side uses the same secret to claim on Koinos.
 ///  - From the deadline on, anyone can send the coins back to the sender (refund). They can never go anywhere else.
+///  - A claim never fails because the payment is refused (a token like USDC can freeze an address or pause all
+///    transfers; a contract receiver can refuse coins). The claim is still recorded, so the swap stays fair for the
+///    other side, and the payment waits in the contract: anyone can retry it with payOut, and it can only ever go to
+///    the receiver. A frozen receiver can't send it elsewhere: the freeze is respected, and nobody else is trapped.
 ///  - No owner, no fee, no upgrade. Tokens that keep a fee on transfers are refused.
+///  - Version 2: version 1 reverted a claim whose payment failed, which still showed the secret (it is in the
+///    transaction) and let the other side take both halves of the swap.
 /// Built on the ideas of Koinos Atomic Swaps by fbslo (github.com/fbslo/koinos-atomic-swaps, MIT).
 
 interface IERC20 {
@@ -16,13 +22,17 @@ interface IERC20 {
 }
 
 contract HtlcSwap {
-    string public constant TEMPLATE = "koinos-tools-htlc/1";
+    string public constant TEMPLATE = "koinos-tools-htlc/2";
     uint256 public constant MIN_LOCK = 1 hours;
     uint256 public constant MAX_LOCK = 30 days;
 
     uint8 internal constant LOCKED = 1;
     uint8 internal constant CLAIMED = 2;
     uint8 internal constant REFUNDED = 3;
+
+    // payout of a claimed lock
+    uint8 internal constant PAID = 1;
+    uint8 internal constant WAITING = 2; // the token or coin refused the payment: retry with payOut
 
     struct Lock {
         address sender;
@@ -35,6 +45,7 @@ contract HtlcSwap {
         uint64 closedAt;
         uint8 state;
         bytes32 secret;
+        uint8 payout; // claimed locks: PAID, or WAITING until payOut succeeds
     }
 
     uint256 public lockCount;
@@ -44,6 +55,8 @@ contract HtlcSwap {
     event Locked(uint256 indexed id, address indexed sender, address indexed receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline);
     event Claimed(uint256 indexed id, bytes32 secret);
     event Refunded(uint256 indexed id);
+    event PayoutWaiting(uint256 indexed id);
+    event PaidOut(uint256 indexed id);
 
     modifier once() {
         require(!busy, "busy: try again");
@@ -74,11 +87,13 @@ contract HtlcSwap {
             require(got == amount, "this token did not deliver the full amount (a fee on transfers?): it can't be used here");
         }
         id = ++lockCount;
-        locks[id] = Lock(msg.sender, receiver, token, amount, hashlock, deadline, uint64(block.timestamp), 0, LOCKED, bytes32(0));
+        locks[id] = Lock(msg.sender, receiver, token, amount, hashlock, deadline, uint64(block.timestamp), 0, LOCKED, bytes32(0), 0);
         emit Locked(id, msg.sender, receiver, token, amount, hashlock, deadline);
     }
 
-    /// @notice Anyone, before the deadline: show the secret; the receiver gets the coins.
+    /// @notice Anyone, before the deadline: show the secret; the receiver gets the coins. If the token or coin
+    /// refuses the payment right now (a frozen address, paused transfers), the claim still counts and the payment
+    /// waits for payOut.
     function claim(uint256 id, bytes32 secret) external once {
         Lock storage l = locks[id];
         require(l.state == LOCKED, "no open lock with that number");
@@ -88,6 +103,20 @@ contract HtlcSwap {
         l.secret = secret;
         l.closedAt = uint64(block.timestamp);
         emit Claimed(id, secret);
+        if (_tryPay(l.token, l.receiver, l.amount)) {
+            l.payout = PAID;
+        } else {
+            l.payout = WAITING;
+            emit PayoutWaiting(id);
+        }
+    }
+
+    /// @notice Anyone: retry a claimed lock's waiting payment. It can only go to the lock's receiver.
+    function payOut(uint256 id) external once {
+        Lock storage l = locks[id];
+        require(l.state == CLAIMED && l.payout == WAITING, "no waiting payment for that lock");
+        l.payout = PAID;
+        emit PaidOut(id);
         _pay(l.token, l.receiver, l.amount);
     }
 
@@ -100,6 +129,27 @@ contract HtlcSwap {
         l.closedAt = uint64(block.timestamp);
         emit Refunded(id);
         _pay(l.token, l.sender, l.amount);
+    }
+
+    // Pays, or answers false if the token or coin refused it. Never pays a different amount: a token that moves
+    // another amount is refused outright (that would touch other locks). If the caller gave so little gas that the
+    // payment ran out of it, the whole claim fails instead, so nobody can force a claim into "waiting" on purpose.
+    function _tryPay(address token, address to, uint256 amount) private returns (bool) {
+        uint256 gasBefore = gasleft();
+        bool ok;
+        if (token == address(0)) {
+            (ok, ) = to.call{value: amount}("");
+        } else {
+            uint256 before = IERC20(token).balanceOf(address(this));
+            bytes memory ret;
+            (ok, ret) = token.call(abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
+            ok = ok && (ret.length == 0 || (ret.length == 32 && abi.decode(ret, (bool))));
+            uint256 moved = before - IERC20(token).balanceOf(address(this));
+            if (ok) require(moved == amount, "the token moved a different amount");
+            else require(moved == 0, "the token moved coins but said it failed");
+        }
+        if (!ok) require(gasleft() > gasBefore / 63, "not enough gas: send the claim again with more gas");
+        return ok;
     }
 
     function _pay(address token, address to, uint256 amount) private {

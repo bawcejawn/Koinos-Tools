@@ -385,3 +385,7 @@ figure.curve .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-
 figure.curve .dot { fill: transparent; stroke: transparent; cursor: help; }
 figure.curve .dot:hover, figure.curve .dot:focus { fill: var(--accent); stroke: var(--card); stroke-width: 2; outline: none; }
 figure.curve figcaption { color: var(--muted); font-size: .85rem; }
+fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .8rem; margin: 0 0 .6rem; display: grid; gap: .3rem; }
+fieldset.network-switch label { font-weight: 400; }
+.afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
+.afp-cta .hint { margin: 0; flex: 1 1 18rem; }

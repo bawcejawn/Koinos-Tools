@@ -444,9 +444,9 @@
       "tagline": "See any wallet's KoinCity stakes and rewards",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Paste any address to see its KoinCity stakes, rewards and locks, read from the chain. Reward tokens that are not on the verified token list are flagged.",
-      "page": null
+      "page": "koincity-stakes"
     },
     {
       "id": "liquidity-positions",
