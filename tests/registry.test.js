@@ -91,10 +91,11 @@ test('the hub has a labelled search box and one jump link per group', () => {
   const html = renderHub(registry);
   assert.match(html, /<label class="sr-only" for="hub-search">/);
   assert.match(html, /<input type="search" id="hub-search"/);
-  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && t.status === 'live'));
+  const onHub = (t) => t.status === 'live' && !isLiveUpgrade(t);
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && onHub(t)));
   assert.equal(html.match(/data-jump=/g).length, used.length);
   for (const c of used) {
-    const n = registry.tools.filter((t) => t.category === c.id && t.status === 'live').length;
+    const n = registry.tools.filter((t) => t.category === c.id && onHub(t)).length;
     assert.ok(html.includes(`href="#group-${c.id}" data-jump="${c.id}">${escapeHtml(c.short)} <span class="n">${n}</span>`), c.id);
   }
   assert.ok(html.indexOf('hub-search') < html.indexOf('<section class="group"'));

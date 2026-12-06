@@ -440,7 +440,7 @@ test('every toy plays', async () => {
 test('the real-tool links go to live tool pages; tools not live are listed as coming soon', async () => {
   const { context, page } = await open(1280, 900);
   try {
-    const live = new Map(tools.filter((t) => t.status === 'live').map((t) => [t.id, t]));
+    const live = new Map(tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').map((t) => [t.id, t])); // an upgrade shares its tool's page
     const seen = new Set();
     for (const p of storyPages) {
       await page.goto(`${base}book/#${p.id}`);

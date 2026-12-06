@@ -300,9 +300,9 @@
       "tagline": "Every contract ever uploaded to Koinos, in one place",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Every contract ever uploaded to Koinos: the code it runs, which contracts share that code, its tokens and its upgrade history. Open files people, apps and AI assistants can read. Starts when the whole-chain scan is in.",
-      "page": null
+      "status": "live",
+      "summary": "Every contract ever uploaded to Koinos: when, how often it was upgraded, which contracts run the same code, and which are tokens (and which share a famous name). Look up any address, or download the open files for apps and AI helpers.",
+      "page": "chain-memory"
     },
     {
       "id": "burn-rewards",
@@ -614,9 +614,9 @@
       "tagline": "New contracts and upgrades added every day, by itself",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
-      "summary": "A free daily GitHub Action reads new blocks from public nodes (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
-      "page": null,
+      "status": "live",
+      "summary": "Every 30 minutes the free Pages build reads the newest irreversible blocks from a public node (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {

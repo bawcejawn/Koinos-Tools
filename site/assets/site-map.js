@@ -193,6 +193,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "chain-memory",
+  "page": "chain-memory",
+  "name": "Chain memory",
+  "icon": "🧠",
+  "tagline": "Every contract ever uploaded to Koinos, in one place",
+  "category": "developer"
+ },
+ {
   "id": "burn-rewards",
   "page": "burn-rewards",
   "name": "Burn and block reward calculator",
@@ -367,5 +375,13 @@ export const TOOLS = [
   "icon": "✍️",
   "tagline": "Prove a wallet is yours with a signed message, no coins moved",
   "category": "wallet"
+ },
+ {
+  "id": "chain-memory-refresh",
+  "page": "chain-memory",
+  "name": "Chain memory keeps itself fresh",
+  "icon": "🔄",
+  "tagline": "New contracts and upgrades added every day, by itself",
+  "category": "developer"
  }
 ];
