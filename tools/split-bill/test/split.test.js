@@ -50,30 +50,31 @@ test('splitEvenly: shares always add up to the total; leftovers go one unit at a
 });
 
 test('readPeople: one per line, names and fixed amounts, no doubles, at most 20', () => {
-  assert.deepEqual(readPeople('Sam\n  @lee  \n\nAna 12.5\nBo 1,000'), [
+  assert.deepEqual(readPeople('Sam\n  @lee  \n\nAna: 12.5\nBo = 1,000'), [
     { who: 'Sam', amount: null }, { who: '@lee', amount: null }, { who: 'Ana', amount: '12.5' }, { who: 'Bo', amount: '1000' },
   ]);
-  assert.deepEqual(readPeople('Mary Jane\nTable 4 guests'), [{ who: 'Mary Jane', amount: null }, { who: 'Table 4 guests', amount: null }]);
+  assert.deepEqual(readPeople('Mary Jane\nTable 4\nRoom 101: 3'), [{ who: 'Mary Jane', amount: null }, { who: 'Table 4', amount: null }, { who: 'Room 101', amount: '3' }], 'a name ending in a number stays a name');
   assert.throws(() => readPeople(''), /Add the people/);
   assert.throws(() => readPeople('Sam\nsam'), /twice/);
   assert.throws(() => readPeople('12'), /Give each person a name/);
+  assert.throws(() => readPeople(': 12'), /Give each person a name/);
   assert.throws(() => readPeople(Array.from({ length: 21 }, (_, i) => `P${i}`).join('\n')), /at most 20/);
   assert.equal(cleanLabel('Sam~x‮'), 'Sam x');
   assert.equal(cleanLabel('x'.repeat(50)).length, LIMITS.label);
 });
 
 test('shareAmounts: fixed amounts first, the rest split evenly; totals must add up', () => {
-  const people = readPeople('Sam\nLee\nAna 50');
+  const people = readPeople('Sam\nLee\nAna: 50');
   const { shares, total } = shareAmounts(people, '150', 8);
   assert.deepEqual(shares, [50n * E8, 50n * E8, 50n * E8]);
   assert.equal(total, 150n * E8);
   assert.deepEqual(shareAmounts(readPeople('Sam\nLee\nAna'), '1', 8).shares, [33333334n, 33333333n, 33333333n]);
-  assert.deepEqual(shareAmounts(readPeople('Sam 5\nLee 7'), '', 8), { shares: [5n * E8, 7n * E8], total: 12n * E8 });
-  assert.throws(() => shareAmounts(readPeople('Sam 5\nLee'), '', 8), /Type the total/);
-  assert.throws(() => shareAmounts(readPeople('Sam 5\nLee 7'), '13', 8), /add up to 12, not the total of 13/);
-  assert.throws(() => shareAmounts(readPeople('Sam 20\nLee'), '10', 8), /more than the total/);
+  assert.deepEqual(shareAmounts(readPeople('Sam: 5\nLee: 7'), '', 8), { shares: [5n * E8, 7n * E8], total: 12n * E8 });
+  assert.throws(() => shareAmounts(readPeople('Sam: 5\nLee'), '', 8), /Type the total/);
+  assert.throws(() => shareAmounts(readPeople('Sam: 5\nLee: 7'), '13', 8), /add up to 12, not the total of 13/);
+  assert.throws(() => shareAmounts(readPeople('Sam: 20\nLee'), '10', 8), /more than the total/);
   assert.throws(() => shareAmounts(readPeople('Sam\nLee'), '0.00000001', 8), /too small/);
-  assert.throws(() => shareAmounts(readPeople('Sam 1.5'), '', 0), /decimal places/);
+  assert.throws(() => shareAmounts(readPeople('Sam: 1.5'), '', 0), /decimal places/);
 });
 
 test('a bill link round-trips; each share is a Pay me link to the same payee with its own number', async () => {
@@ -112,6 +113,22 @@ test('damaged or tricky bill links are refused', async () => {
   const odd = await readBillLink(variant((p) => p.set('s', 'Bo‮<b>~1~AAAAAAAAAAA9')));
   assert.equal(odd.shares.length, 1);
   assert.equal(odd.shares[0].who, 'Bo <b>', 'invisible characters removed; shown as text by the page');
+});
+
+test('billStatus: one transaction paying two shares is shared out once, and a receiver tax is taken off once', async () => {
+  const bill = await dinner();
+  const both = await txEntry(1, {
+    calls: [{ from: SAM, to: JO, value: 40n * E8, memo: memoFor(ids[0]) }, { from: SAM, to: JO, value: 40n * E8, memo: memoFor(ids[1]) }],
+    events: [{ from: SAM, to: JO, value: 80n * E8 }, { from: JO, to: LEE, value: 10n * E8 }], // 10 taken from the receiver
+  });
+  let s = await billStatus('https://api.koinos.io', bill, 8, { fetchFn: historyNode({ [JO]: [both] }).fetchFn });
+  assert.deepEqual(s.shares.map((x) => x.paid), [30n * E8, 40n * E8, 0n], 'the 10 that left comes off once, from the first share');
+  const short = await txEntry(2, {
+    calls: [{ from: SAM, to: JO, value: 40n * E8, memo: memoFor(ids[0]) }, { from: SAM, to: JO, value: 40n * E8, memo: memoFor(ids[1]) }],
+    events: [{ from: SAM, to: JO, value: 40n * E8 }], // only one share's worth arrived
+  });
+  s = await billStatus('https://api.koinos.io', bill, 8, { fetchFn: historyNode({ [JO]: [short] }).fetchFn });
+  assert.deepEqual(s.shares.map((x) => x.status), ['paid', 'unpaid', 'unpaid'], 'one delivery never counts for two shares');
 });
 
 test('makeBill gives every share a fresh request number', async () => {

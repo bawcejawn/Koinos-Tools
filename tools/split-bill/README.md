@@ -19,7 +19,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/split-bill/
 ```js
 import { billLink, billStatus, makeBill, readPeople, shareAmounts } from './src/split.js';
 
-const people = readPeople('Sam\nLee\nAna 50');
+const people = readPeople('Sam\nLee\nAna: 50');
 const { shares } = shareAmounts(people, '120', 8);
 const bill = await makeBill({ to: '1YourAddress...', note: 'Pizza', people, amounts: shares, decimals: 8 });
 console.log(billLink(bill));

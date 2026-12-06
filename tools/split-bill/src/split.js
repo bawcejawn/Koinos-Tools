@@ -10,7 +10,7 @@
 // pages show it with textContent only.
 
 import {
-  KOIN, LIMITS as PAY_LIMITS, checkRequest, cleanNote, formatAmount, memoFor, newRequestId, parseAmount, paymentsIn, requestLink,
+  KOIN, LIMITS as PAY_LIMITS, checkRequest, cleanNote, formatAmount, memoFor, newRequestId, parseAmount, paymentsInMany, requestLink,
 } from '../../pay-links/src/request.js';
 import { readHistoryPage } from '../../wallet-history/src/history.js';
 
@@ -40,7 +40,8 @@ export function cleanLabel(text) {
 }
 
 /**
- * The "who is in" box, one person per line: "Sam", "@lee" or "Ana 12.5" (a fixed amount).
+ * The "who is in" box, one person per line: "Sam", "@lee", "Table 4" or "Ana: 12.5" (a fixed amount,
+ * after a colon or "=", so a name that ends in a number stays a name).
  * Returns [{ who, amount: text | null }]. Throws a plain message.
  */
 export function readPeople(text) {
@@ -48,8 +49,8 @@ export function readPeople(text) {
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    if (/^[\d,.]+$/.test(line)) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
-    const m = /^(.*?)\s+(\d[\d,]*(?:\.\d+)?)$/.exec(line);
+    if (/^[:=\s]*[\d,.]+$/.test(line)) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
+    const m = /^(.*?)\s*[:=]\s*(\d[\d,]*(?:\.\d+)?)$/.exec(line);
     const who = cleanLabel(m ? m[1] : line);
     if (!who) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
     people.push({ who, amount: m ? m[2].replace(/,/g, '') : null });
@@ -179,7 +180,7 @@ export async function billStatus(url, bill, decimals, { maxEntries = PAY_LIMITS.
   let complete = false;
   while (searched < maxEntries) {
     const { items, next } = await readHistoryPage(url, bill.to, { before, limit: Math.min(PAY_LIMITS.historyPage, maxEntries - searched), ...options });
-    for (const item of items) memos.forEach((memo, i) => found[i].push(...paymentsIn(item, { token: bill.token, payee: bill.to, memo })));
+    for (const item of items) paymentsInMany(item, { token: bill.token, payee: bill.to, memos }).forEach((list, i) => found[i].push(...list));
     searched += items.length;
     if (next === null || items.length === 0) {
       complete = true;

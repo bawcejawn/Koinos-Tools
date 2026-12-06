@@ -4,7 +4,7 @@
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
 import {
-  KOIN, MAINNET_CHAIN_ID, formatAmount, readChainId, readRequestToken,
+  KOIN, MAINNET_CHAIN_ID, checkPayee, formatAmount, readChainId, readRequestToken,
 } from '../lib/tools/pay-links/src/request.js';
 import {
   billLink, billStatus, billTotal, makeBill, readBillLink, readPeople, shareAmounts, shareLink,
@@ -138,15 +138,18 @@ async function openBill(bill) {
   say('bill-status', 'Reading the chain…');
   try {
     const url = rpc();
-    await checkNode(url);
+    const chainId = await checkNode(url);
     state.token = await readRequestToken(url, { token: bill.token, amount: bill.shares[0].amount });
     const t = state.token;
+    // The link's @name is only a label: on mainnet it is looked up again, and a mismatch is shown in red.
+    const payee = await checkPayee(url, bill, { chainId }).catch(() => ({ nameMoved: false }));
     const total = billTotal(bill, t.decimals);
     const notKoin = bill.token !== KOIN && network() === 'mainnet';
     $('bill-head').replaceChildren(
       el('p', { class: 'big' }, el('strong', { text: `${formatAmount(total, t.decimals)} ${t.symbol} split ${bill.shares.length} ways` })),
       bill.note ? el('p', { text: `“${bill.note}”` }) : null,
       el('p', { class: 'hint', text: `Paid back to ${bill.name ? `@${bill.name}, ` : ''}${bill.to}` }),
+      payee.nameMoved ? el('p', { class: 'finding level-danger', text: `@${bill.name} belongs to ${payee.nameNow ?? 'nobody'}, not to the address in this link. Payments go to the address in the link (${bill.to}). Ask the person before paying.` }) : null,
       notKoin ? el('p', { class: 'finding level-warning', text: t.fakeKoin ? `This token calls itself ${t.symbol}, but it is NOT the real KOIN.` : `Not KOIN: ${t.name} (${t.symbol}), ${bill.token}. Check it on the token report card first.` }) : null,
     );
     await refresh();

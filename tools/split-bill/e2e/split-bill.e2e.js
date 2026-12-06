@@ -72,7 +72,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#to', JO);
     await page.fill('#total', '100');
     await page.fill('#note', 'Pizza <b>Friday</b>');
-    await page.fill('#people', 'Sam\nLee\nAna 30');
+    await page.fill('#people', 'Sam\nLee\nAna: 30');
     await page.click('#split');
     await page.waitForSelector('#made:not([hidden])');
     assert.match(await page.textContent('#made-title'), /^100 KOIN split 3 ways, paid back to 1/);
@@ -93,7 +93,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     const { page } = await open(base, koinOnly());
     await page.fill('#to', JO);
     await page.fill('#total', '10');
-    await page.fill('#people', 'Sam 20\nLee');
+    await page.fill('#people', 'Sam: 20\nLee');
     await page.click('#split');
     await page.waitForSelector('#make-status.bad');
     assert.match(await page.textContent('#make-status'), /more than the total/);
