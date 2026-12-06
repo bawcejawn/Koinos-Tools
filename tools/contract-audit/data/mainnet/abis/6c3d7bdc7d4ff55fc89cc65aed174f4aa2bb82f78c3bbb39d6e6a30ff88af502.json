@@ -1,0 +1,26 @@
+{
+ "methods": {
+  "submit_score": {
+   "argument": "koinbird_scores.submit_score_arguments",
+   "return": "koinbird_scores.submit_score_result",
+   "description": "Submits a score for a player",
+   "entry-point": "0x6d3305c3",
+   "read-only": false
+  },
+  "get_top_scores": {
+   "argument": "koinbird_scores.get_top_scores_arguments",
+   "return": "koinbird_scores.get_top_scores_result",
+   "description": "Get the top scores from the leaderboard",
+   "entry-point": "0x17980827",
+   "read-only": true
+  },
+  "get_player_score": {
+   "argument": "koinbird_scores.get_player_score_arguments",
+   "return": "koinbird_scores.get_player_score_result",
+   "description": "Get a specific player's score",
+   "entry-point": "0x0d707fbd",
+   "read-only": true
+  }
+ },
+ "types": "CpwECiRhc3NlbWJseS9wcm90by9rb2luYmlyZF9zY29yZXMucHJvdG8SD2tvaW5iaXJkX3Njb3JlcyJGChZzdWJtaXRfc2NvcmVfYXJndW1lbnRzEhYKBnBsYXllchgBIAEoCVIGcGxheWVyEhQKBXNjb3JlGAIgASgEUgVzY29yZSIvChNzdWJtaXRfc2NvcmVfcmVzdWx0EhgKB3N1Y2Nlc3MYASABKAhSB3N1Y2Nlc3MiMAoYZ2V0X3RvcF9zY29yZXNfYXJndW1lbnRzEhQKBWxpbWl0GAEgASgNUgVsaW1pdCJaCgxzY29yZV9yZWNvcmQSFgoGcGxheWVyGAEgASgJUgZwbGF5ZXISFAoFc2NvcmUYAiABKARSBXNjb3JlEhwKCXRpbWVzdGFtcBgDIAEoBFIJdGltZXN0YW1wIk4KFWdldF90b3Bfc2NvcmVzX3Jlc3VsdBI1CgZzY29yZXMYASADKAsyHS5rb2luYmlyZF9zY29yZXMuc2NvcmVfcmVjb3JkUgZzY29yZXMiNAoaZ2V0X3BsYXllcl9zY29yZV9hcmd1bWVudHMSFgoGcGxheWVyGAEgASgJUgZwbGF5ZXIiTgoXZ2V0X3BsYXllcl9zY29yZV9yZXN1bHQSMwoFc2NvcmUYASABKAsyHS5rb2luYmlyZF9zY29yZXMuc2NvcmVfcmVjb3JkUgVzY29yZWIGcHJvdG8z"
+}

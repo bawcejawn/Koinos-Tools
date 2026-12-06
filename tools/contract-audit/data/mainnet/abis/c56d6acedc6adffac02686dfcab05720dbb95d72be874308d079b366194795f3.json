@@ -1,0 +1,978 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "memories.initialize_arguments",
+   "return": "memories.initialize_result",
+   "entry_point": 1192148610,
+   "read_only": false
+  },
+  "get_config": {
+   "argument": "memories.get_config_arguments",
+   "return": "memories.get_config_result",
+   "entry_point": 3159346644,
+   "read_only": true
+  },
+  "configure": {
+   "argument": "memories.configure_arguments",
+   "return": "memories.configure_result",
+   "entry_point": 2429587032,
+   "read_only": false
+  },
+  "get_credits": {
+   "argument": "memories.get_credits_arguments",
+   "return": "memories.get_credits_result",
+   "entry_point": 1999428484,
+   "read_only": true
+  },
+  "buy_credits": {
+   "argument": "memories.buy_credits_arguments",
+   "return": "memories.buy_credits_result",
+   "entry_point": 3615754080,
+   "read_only": false
+  },
+  "get_checkout": {
+   "argument": "memories.get_checkout_arguments",
+   "return": "memories.get_checkout_result",
+   "entry_point": 3894087672,
+   "read_only": true
+  },
+  "sweep_payments": {
+   "argument": "memories.sweep_payments_arguments",
+   "return": "memories.sweep_payments_result",
+   "entry_point": 1006498974,
+   "read_only": false
+  },
+  "quote_memory": {
+   "argument": "memories.quote_memory_arguments",
+   "return": "memories.quote_memory_result",
+   "entry_point": 4203435405,
+   "read_only": true
+  },
+  "get_contract_info": {
+   "argument": "memories.get_contract_info_arguments",
+   "return": "memories.get_contract_info_result",
+   "entry_point": 2272283858,
+   "read_only": true
+  },
+  "get_info": {
+   "argument": "memories.get_info_arguments",
+   "return": "memories.get_info_result",
+   "entry_point": 3179243600,
+   "read_only": true
+  },
+  "get_profile": {
+   "argument": "memories.get_profile_arguments",
+   "return": "memories.get_profile_result",
+   "entry_point": 1168022053,
+   "read_only": true
+  },
+  "register": {
+   "argument": "memories.register_arguments",
+   "return": "memories.register_result",
+   "entry_point": 2272792485,
+   "read_only": false
+  },
+  "get_memory": {
+   "argument": "memories.get_memory_arguments",
+   "return": "memories.get_memory_result",
+   "entry_point": 1339659001,
+   "read_only": true
+  },
+  "begin_memory": {
+   "argument": "memories.begin_memory_arguments",
+   "return": "memories.begin_memory_result",
+   "entry_point": 624263483,
+   "read_only": false
+  },
+  "put_chunk": {
+   "argument": "memories.put_chunk_arguments",
+   "return": "memories.put_chunk_result",
+   "entry_point": 1688597030,
+   "read_only": false
+  },
+  "finish_memory": {
+   "argument": "memories.finish_memory_arguments",
+   "return": "memories.finish_memory_result",
+   "entry_point": 1715164839,
+   "read_only": false
+  },
+  "get_chunk": {
+   "argument": "memories.get_chunk_arguments",
+   "return": "memories.get_chunk_result",
+   "entry_point": 2461138064,
+   "read_only": true
+  },
+  "share": {
+   "argument": "memories.share_arguments",
+   "return": "memories.share_result",
+   "entry_point": 3283895724,
+   "read_only": false
+  },
+  "get_share": {
+   "argument": "memories.get_share_arguments",
+   "return": "memories.get_share_result",
+   "entry_point": 1479780447,
+   "read_only": true
+  },
+  "get_incoming": {
+   "argument": "memories.get_incoming_arguments",
+   "return": "memories.get_incoming_result",
+   "entry_point": 587276200,
+   "read_only": true
+  },
+  "get_outgoing": {
+   "argument": "memories.get_outgoing_arguments",
+   "return": "memories.get_outgoing_result",
+   "entry_point": 4275070095,
+   "read_only": true
+  }
+ },
+ "types": {
+  "nested": {
+   "memories": {
+    "nested": {
+     "profile": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "public_key": {
+        "type": "bytes",
+        "id": 2
+       },
+       "count": {
+        "type": "uint32",
+        "id": 3
+       },
+       "incoming": {
+        "type": "uint32",
+        "id": 4
+       },
+       "outgoing": {
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "memory": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       },
+       "memory_id": {
+        "type": "bytes",
+        "id": 3
+       },
+       "byte_length": {
+        "type": "uint32",
+        "id": 4
+       },
+       "digest": {
+        "type": "bytes",
+        "id": 5
+       },
+       "root": {
+        "type": "bytes",
+        "id": 6
+       },
+       "rolling": {
+        "type": "bytes",
+        "id": 7
+       },
+       "chunks": {
+        "type": "uint32",
+        "id": 8
+       },
+       "uploaded": {
+        "type": "uint32",
+        "id": 9
+       },
+       "finalized": {
+        "type": "bool",
+        "id": 10
+       },
+       "created": {
+        "type": "uint64",
+        "id": 11
+       },
+       "credit_cost": {
+        "type": "uint64",
+        "id": 12
+       }
+      }
+     },
+     "chunk": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "grant": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "envelope": {
+        "type": "bytes",
+        "id": 3
+       },
+       "created": {
+        "type": "uint64",
+        "id": 4
+       }
+      }
+     },
+     "counter": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1
+       }
+      }
+     },
+     "credit_account": {
+      "fields": {
+       "balance": {
+        "type": "uint64",
+        "id": 1
+       },
+       "purchased": {
+        "type": "uint64",
+        "id": 2
+       },
+       "spent": {
+        "type": "uint64",
+        "id": 3
+       },
+       "purchase_nonce": {
+        "type": "uint64",
+        "id": 4
+       }
+      }
+     },
+     "configuration": {
+      "fields": {
+       "admin": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "treasury": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "purchases_paused": {
+        "type": "bool",
+        "id": 3
+       },
+       "uploads_paused": {
+        "type": "bool",
+        "id": 4
+       },
+       "revision": {
+        "type": "uint64",
+        "id": 5
+       }
+      }
+     },
+     "payment": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3
+       }
+      }
+     },
+     "call_operation": {
+      "fields": {
+       "contract_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entry_point": {
+        "type": "uint32",
+        "id": 2
+       },
+       "args": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "execute_user_args": {
+      "fields": {
+       "operation": {
+        "type": "call_operation",
+        "id": 1
+       }
+      }
+     },
+     "checkout_receipt": {
+      "fields": {
+       "recipient": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3
+       }
+      }
+     },
+     "sponsor_configuration": {
+      "fields": {
+       "admin": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "archive": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 3
+       },
+       "max_mana": {
+        "type": "uint64",
+        "id": 4
+       }
+      }
+     },
+     "initialize_arguments": {
+      "fields": {
+       "admin": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "treasury": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "initialize_result": {
+      "fields": {}
+     },
+     "get_config_arguments": {
+      "fields": {}
+     },
+     "get_config_result": {
+      "fields": {
+       "value": {
+        "type": "configuration",
+        "id": 1
+       }
+      }
+     },
+     "configure_arguments": {
+      "fields": {
+       "treasury": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "purchases_paused": {
+        "type": "bool",
+        "id": 2
+       },
+       "uploads_paused": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "configure_result": {
+      "fields": {}
+     },
+     "get_credits_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_credits_result": {
+      "fields": {
+       "value": {
+        "type": "credit_account",
+        "id": 1
+       }
+      }
+     },
+     "buy_credits_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3
+       },
+       "nonce": {
+        "type": "uint64",
+        "id": 4
+       },
+       "treasury": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "config_revision": {
+        "type": "uint64",
+        "id": 6
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 7,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "payment_reference": {
+        "type": "bytes",
+        "id": 8
+       }
+      }
+     },
+     "buy_credits_result": {
+      "fields": {
+       "issued": {
+        "type": "uint64",
+        "id": 1
+       }
+      }
+     },
+     "get_checkout_arguments": {
+      "fields": {
+       "payment_reference": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "get_checkout_result": {
+      "fields": {
+       "value": {
+        "type": "checkout_receipt",
+        "id": 1
+       }
+      }
+     },
+     "sweep_payments_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "sweep_payments_result": {
+      "fields": {
+       "forwarded": {
+        "type": "uint64",
+        "id": 1
+       }
+      }
+     },
+     "quote_memory_arguments": {
+      "fields": {
+       "byte_length": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "quote_memory_result": {
+      "fields": {
+       "cost": {
+        "type": "uint64",
+        "id": 1
+       },
+       "pricing_version": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_contract_info_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_contract_info_result": {
+      "fields": {
+       "exists": {
+        "type": "bool",
+        "id": 1
+       },
+       "code_hash": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "authorizes_upload_contract": {
+        "type": "bool",
+        "id": 3
+       },
+       "authorizes_call_contract": {
+        "type": "bool",
+        "id": 4
+       },
+       "authorizes_transaction_application": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "get_info_arguments": {
+      "fields": {}
+     },
+     "get_info_result": {
+      "fields": {
+       "version": {
+        "type": "uint32",
+        "id": 1
+       },
+       "chunk_bytes": {
+        "type": "uint32",
+        "id": 2
+       },
+       "max_bytes": {
+        "type": "uint32",
+        "id": 3
+       },
+       "immutable": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "get_profile_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_profile_result": {
+      "fields": {
+       "value": {
+        "type": "profile",
+        "id": 1
+       }
+      }
+     },
+     "register_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "public_key": {
+        "type": "bytes",
+        "id": 2
+       }
+      }
+     },
+     "register_result": {
+      "fields": {}
+     },
+     "get_memory_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_memory_result": {
+      "fields": {
+       "value": {
+        "type": "memory",
+        "id": 1
+       }
+      }
+     },
+     "begin_memory_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       },
+       "memory_id": {
+        "type": "bytes",
+        "id": 3
+       },
+       "byte_length": {
+        "type": "uint32",
+        "id": 4
+       },
+       "digest": {
+        "type": "bytes",
+        "id": 5
+       },
+       "root": {
+        "type": "bytes",
+        "id": 6
+       },
+       "max_credit_cost": {
+        "type": "uint64",
+        "id": 7
+       },
+       "pricing_version": {
+        "type": "uint32",
+        "id": 8
+       }
+      }
+     },
+     "begin_memory_result": {
+      "fields": {}
+     },
+     "put_chunk_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       },
+       "chunk_index": {
+        "type": "uint32",
+        "id": 3
+       },
+       "data": {
+        "type": "bytes",
+        "id": 4
+       }
+      }
+     },
+     "put_chunk_result": {
+      "fields": {}
+     },
+     "finish_memory_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "finish_memory_result": {
+      "fields": {}
+     },
+     "get_chunk_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       },
+       "chunk_index": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "get_chunk_result": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "share_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "envelope": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "share_result": {
+      "fields": {}
+     },
+     "get_share_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_share_result": {
+      "fields": {
+       "value": {
+        "type": "grant",
+        "id": 1
+       }
+      }
+     },
+     "get_incoming_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_incoming_result": {
+      "fields": {
+       "value": {
+        "type": "grant",
+        "id": 1
+       }
+      }
+     },
+     "get_outgoing_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "index": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_outgoing_result": {
+      "fields": {
+       "value": {
+        "type": "grant",
+        "id": 1
+       }
+      }
+     },
+     "sponsor_initialize_arguments": {
+      "fields": {
+       "admin": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "archive": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "sponsor_initialize_result": {
+      "fields": {}
+     },
+     "sponsor_configure_arguments": {
+      "fields": {
+       "enabled": {
+        "type": "bool",
+        "id": 1
+       },
+       "max_mana": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     },
+     "sponsor_configure_result": {
+      "fields": {}
+     },
+     "get_sponsor_config_arguments": {
+      "fields": {}
+     },
+     "get_sponsor_config_result": {
+      "fields": {
+       "value": {
+        "type": "sponsor_configuration",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

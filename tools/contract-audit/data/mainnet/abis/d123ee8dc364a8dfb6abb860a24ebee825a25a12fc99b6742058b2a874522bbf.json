@@ -1,0 +1,33 @@
+{
+ "methods": {
+  "buy_tokens": {
+   "argument": "ido.buy_tokens_arguments",
+   "return": "ido.empty_object",
+   "description": "buy tokens of IDO",
+   "entry-point": "0x9dfad447",
+   "read-only": false
+  },
+  "set_info": {
+   "argument": "ido.set_info_arguments",
+   "return": "ido.empty_object",
+   "description": "set information from the IDO",
+   "entry-point": "0x0e99cb79",
+   "read-only": false
+  },
+  "get_user": {
+   "argument": "ido.get_user_arguments",
+   "return": "ido.user_object",
+   "description": "review a user object",
+   "entry-point": "0xbf1e2a1a",
+   "read-only": true
+  },
+  "get_info": {
+   "argument": "ido.get_info_arguments",
+   "return": "ido.status_object",
+   "description": "returns information from the IDO",
+   "entry-point": "0xbd7f6850",
+   "read-only": true
+  }
+ },
+ "types": "Ct0FChhhc3NlbWJseS9wcm90by9pZG8ucHJvdG8SA2lkbxoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIOCgxlbXB0eV9vYmplY3QijAEKDXN0YXR1c19vYmplY3QSGgoGZW50cnlzGAEgASgEQgIwAVIGZW50cnlzEiUKDGFtb3VudF90b3RhbBgCIAEoBEICMAFSC2Ftb3VudFRvdGFsEhsKCWlzX2Nsb3NlZBgDIAEoCFIIaXNDbG9zZWQSGwoJaXNfb3BlbmVkGAQgASgIUghpc09wZW5lZCI/Cgt1c2VyX29iamVjdBIUCgVlbnRyeRgBIAEoCFIFZW50cnkSGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50ImIKFGJ1eV90b2tlbnNfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhoKBmFtb3VudBgDIAEoBEICMAFSBmFtb3VudCJOChJzZXRfaW5mb19hcmd1bWVudHMSGwoJaXNfY2xvc2VkGAEgASgIUghpc0Nsb3NlZBIbCglpc19vcGVuZWQYAiABKAhSCGlzT3BlbmVkIi4KEmdldF91c2VyX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tIhQKEmdldF9pbmZvX2FyZ3VtZW50cyJEChBidXlfdG9rZW5zX2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIaCgZhbW91bnQYAiABKARCAjABUgZhbW91bnRiBnByb3RvMw=="
+}

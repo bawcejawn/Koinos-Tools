@@ -1,0 +1,54 @@
+{
+ "methods": {
+  "set_contract_metadata": {
+   "argument": "tips.set_contract_metadata_arguments",
+   "return": "tips.empty_message",
+   "description": "Set contract metadata",
+   "entry-point": "0x2b64aabf",
+   "read-only": false
+  },
+  "get_contract_metadata": {
+   "argument": "tips.get_contract_metadata_arguments",
+   "return": "tips.contract_metadata",
+   "description": "Set contract metadata",
+   "entry-point": "0x784faa08",
+   "read-only": true
+  },
+  "tip": {
+   "argument": "tips.tip_arguments",
+   "return": "tips.empty_message",
+   "description": "Tip a profile",
+   "entry-point": "0x97380187",
+   "read-only": false
+  },
+  "get_profile_balance": {
+   "argument": "tips.get_profile_balance_arguments",
+   "return": "tips.balance",
+   "description": "Get a profile balance",
+   "entry-point": "0xc5c190de",
+   "read-only": true
+  },
+  "get_profile_balances": {
+   "argument": "tips.get_profile_balances_arguments",
+   "return": "tips.balances",
+   "description": "Get a profile balances",
+   "entry-point": "0xd64a1a8c",
+   "read-only": true
+  },
+  "get_post_balance": {
+   "argument": "tips.get_post_balance_arguments",
+   "return": "tips.balance",
+   "description": "Get a post balance",
+   "entry-point": "0x7067916a",
+   "read-only": true
+  },
+  "get_post_balances": {
+   "argument": "tips.get_post_balances_arguments",
+   "return": "tips.balances",
+   "description": "Get a post balances",
+   "entry-point": "0x4c17b027",
+   "read-only": true
+  }
+ },
+ "types": "CqMPChlhc3NlbWJseS9wcm90by90aXBzLnByb3RvEgR0aXBzGhRrb2lub3Mvb3B0aW9ucy5wcm90byJWCh9zZXRfY29udHJhY3RfbWV0YWRhdGFfYXJndW1lbnRzEjMKCG1ldGFkYXRhGAEgASgLMhcudGlwcy5jb250cmFjdF9tZXRhZGF0YVIIbWV0YWRhdGEiIQofZ2V0X2NvbnRyYWN0X21ldGFkYXRhX2FyZ3VtZW50cyLSAQoNdGlwX2FyZ3VtZW50cxIsCg9mcm9tX3Byb2ZpbGVfaWQYASABKAxCBIC1GAJSDWZyb21Qcm9maWxlSWQSKAoNdG9fcHJvZmlsZV9pZBgCIAEoDEIEgLUYAlILdG9Qcm9maWxlSWQSGwoHcG9zdF9pZBgDIAEoBEICMAFSBnBvc3RJZBIwChF0b2tlbl9jb250cmFjdF9pZBgEIAEoDEIEgLUYBlIPdG9rZW5Db250cmFjdElkEhoKBmFtb3VudBgFIAEoBEICMAFSBmFtb3VudCJ2Ch1nZXRfcHJvZmlsZV9iYWxhbmNlX2FyZ3VtZW50cxIjCgpwcm9maWxlX2lkGAEgASgMQgSAtRgCUglwcm9maWxlSWQSMAoRdG9rZW5fY29udHJhY3RfaWQYAiABKAxCBIC1GAZSD3Rva2VuQ29udHJhY3RJZCKeAQoeZ2V0X3Byb2ZpbGVfYmFsYW5jZXNfYXJndW1lbnRzEiMKCnByb2ZpbGVfaWQYASABKAxCBIC1GAJSCXByb2ZpbGVJZBI9Chh0b2tlbl9jb250cmFjdF9pZF9vZmZzZXQYAiABKAxCBIC1GAZSFXRva2VuQ29udHJhY3RJZE9mZnNldBIYCgVsaW1pdBgDIAEoBEICMAFSBWxpbWl0IpABChpnZXRfcG9zdF9iYWxhbmNlX2FyZ3VtZW50cxIjCgpwcm9maWxlX2lkGAEgASgMQgSAtRgCUglwcm9maWxlSWQSGwoHcG9zdF9pZBgCIAEoBEICMAFSBnBvc3RJZBIwChF0b2tlbl9jb250cmFjdF9pZBgDIAEoDEIEgLUYBlIPdG9rZW5Db250cmFjdElkIrgBChtnZXRfcG9zdF9iYWxhbmNlc19hcmd1bWVudHMSIwoKcHJvZmlsZV9pZBgBIAEoDEIEgLUYAlIJcHJvZmlsZUlkEhsKB3Bvc3RfaWQYAiABKARCAjABUgZwb3N0SWQSPQoYdG9rZW5fY29udHJhY3RfaWRfb2Zmc2V0GAMgASgMQgSAtRgGUhV0b2tlbkNvbnRyYWN0SWRPZmZzZXQSGAoFbGltaXQYBCABKARCAjABUgVsaW1pdCIPCg1lbXB0eV9tZXNzYWdlItUBChFjb250cmFjdF9tZXRhZGF0YRI2ChRwcm9maWxlc19jb250cmFjdF9pZBgBIAEoDEIEgLUYBlIScHJvZmlsZXNDb250cmFjdElkEjAKEXBvc3RzX2NvbnRyYWN0X2lkGAIgASgMQgSAtRgGUg9wb3N0c0NvbnRyYWN0SWQSJQoMZmVlc19wZXJjZW50GAMgASgEQgIwAVILZmVlc1BlcmNlbnQSLwoQZmVlc19iZW5lZmljaWFyeRgEIAEoDEIEgLUYBlIPZmVlc0JlbmVmaWNpYXJ5IjUKCGJhbGFuY2VzEikKCGJhbGFuY2VzGAEgAygLMg0udGlwcy5iYWxhbmNlUghiYWxhbmNlcyJzCgdiYWxhbmNlEjAKEXRva2VuX2NvbnRyYWN0X2lkGAEgASgMQgSAtRgGUg90b2tlbkNvbnRyYWN0SWQSHgoIcmVjZWl2ZWQYAiABKARCAjABUghyZWNlaXZlZBIWCgRzZW50GAMgASgEQgIwAVIEc2VudCJiChVwcm9maWxlc19iYWxhbmNlc19rZXkSHQoKcHJvZmlsZV9pZBgBIAEoDFIJcHJvZmlsZUlkEioKEXRva2VuX2NvbnRyYWN0X2lkGAIgASgMUg90b2tlbkNvbnRyYWN0SWQieAoScG9zdHNfYmFsYW5jZXNfa2V5Eh0KCnByb2ZpbGVfaWQYASABKAxSCXByb2ZpbGVJZBIXCgdwb3N0X2lkGAIgASgMUgZwb3N0SWQSKgoRdG9rZW5fY29udHJhY3RfaWQYAyABKAxSD3Rva2VuQ29udHJhY3RJZCJEChBnZXRfcHJvZmlsZV9hcmdzEhQKAmlkGAEgASgMQgSAtRgCUgJpZBIaCgVvd25lchgCIAEoDEIEgLUYBlIFb3duZXIiXgoHcHJvZmlsZRIUCgJpZBgBIAEoDEIEgLUYAlICaWQSGgoFb3duZXIYAiABKAxCBIC1GAZSBW93bmVyEiEKCmNyZWF0ZWRfYXQYAyABKARCAjABUgljcmVhdGVkQXQiUQoNZ2V0X3Bvc3RfYXJncxIjCgpwcm9maWxlX2lkGAEgASgMQgSAtRgCUglwcm9maWxlSWQSGwoHcG9zdF9pZBgCIAEoBEICMAFSBnBvc3RJZCI/CgRwb3N0EhIKAmlkGAEgASgEQgIwAVICaWQSIwoKcHJvZmlsZV9pZBgDIAEoDEIEgLUYAlIJcHJvZmlsZUlkYgZwcm90bzM="
+}

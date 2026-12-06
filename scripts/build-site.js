@@ -56,6 +56,7 @@ export const TOOL_SOURCES = [
   'tools/koincity-stakes/src',
   'tools/liquidity-positions/src',
   'tools/known-contracts/src',
+  'tools/contract-audit/src',
   'tools/koin-usd-price/src',
   'tools/pool-depth/src',
   'tools/swap-links/src',

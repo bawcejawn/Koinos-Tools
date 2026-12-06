@@ -1,0 +1,140 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "army_nft.initialize_arguments",
+   "return": "army_nft.empty_object",
+   "description": "initialize",
+   "entry-point": "0x470ebe82",
+   "read-only": false,
+   "entry_point": 1192148610,
+   "read_only": false
+  },
+  "get_config": {
+   "argument": "army_nft.get_config_arguments",
+   "return": "army_nft.config_object",
+   "description": "get config",
+   "entry-point": "0xbc4fcdd4",
+   "read-only": true,
+   "entry_point": 3159346644,
+   "read_only": true
+  },
+  "get_token": {
+   "argument": "army_nft.get_token_arguments",
+   "return": "army_nft.token_object",
+   "description": "get token",
+   "entry-point": "0xcad74dcc",
+   "read-only": true,
+   "entry_point": 3403107788,
+   "read_only": true
+  },
+  "get_token_by_slot": {
+   "argument": "army_nft.get_token_by_slot_arguments",
+   "return": "army_nft.token_object",
+   "description": "get token by slot",
+   "entry-point": "0x59b0cfb7",
+   "read-only": true,
+   "entry_point": 1504759735,
+   "read_only": true
+  },
+  "owner_of": {
+   "argument": "army_nft.owner_of_arguments",
+   "return": "army_nft.address_object",
+   "description": "owner of",
+   "entry-point": "0xed61c847",
+   "read-only": true,
+   "entry_point": 3982608455,
+   "read_only": true
+  },
+  "define_token": {
+   "argument": "army_nft.define_token_arguments",
+   "return": "army_nft.empty_object",
+   "description": "define token",
+   "entry-point": "0x8e4d7375",
+   "read-only": false,
+   "entry_point": 2387440501,
+   "read_only": false
+  },
+  "seal_manifest": {
+   "argument": "army_nft.seal_manifest_arguments",
+   "return": "army_nft.empty_object",
+   "description": "seal manifest",
+   "entry-point": "0x24aa97ac",
+   "read-only": false,
+   "entry_point": 615159724,
+   "read_only": false
+  },
+  "mint": {
+   "argument": "army_nft.mint_arguments",
+   "return": "army_nft.empty_object",
+   "description": "Optional pre-mint remains inactive in the treasury",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false,
+   "entry_point": 3698268091,
+   "read_only": false
+  },
+  "buy_primary": {
+   "argument": "army_nft.buy_primary_arguments",
+   "return": "army_nft.empty_object",
+   "description": "Primary payment and activation are atomic; expected price and terms are mandatory",
+   "entry-point": "0x08865c6e",
+   "read-only": false,
+   "entry_point": 143023214,
+   "read_only": false
+  },
+  "transfer": {
+   "argument": "army_nft.transfer_arguments",
+   "return": "army_nft.empty_object",
+   "description": "Owner-authorized transfer preserves previously acquired reserve claims",
+   "entry-point": "0x27f576ca",
+   "read-only": false,
+   "entry_point": 670398154,
+   "read_only": false
+  },
+  "get_listing": {
+   "argument": "army_nft.get_listing_arguments",
+   "return": "army_nft.listing_object",
+   "description": "Get the current resale listing, or an empty result",
+   "entry-point": "0x8c0c0900",
+   "read-only": true,
+   "entry_point": 2349598976,
+   "read_only": true
+  },
+  "list_resale": {
+   "argument": "army_nft.list_resale_arguments",
+   "return": "army_nft.empty_object",
+   "description": "List a token for resale with a seller-approved fee policy",
+   "entry-point": "0x42322f44",
+   "read-only": false,
+   "entry_point": 1110585156,
+   "read_only": false
+  },
+  "cancel_resale": {
+   "argument": "army_nft.cancel_resale_arguments",
+   "return": "army_nft.empty_object",
+   "description": "Cancel a specific resale listing",
+   "entry-point": "0x7d955002",
+   "read-only": false,
+   "entry_point": 2106937346,
+   "read_only": false
+  },
+  "buy_resale": {
+   "argument": "army_nft.buy_resale_arguments",
+   "return": "army_nft.empty_object",
+   "description": "Buy an identified resale listing with atomic settlement",
+   "entry-point": "0xd2fd1eab",
+   "read-only": false,
+   "entry_point": 3539803819,
+   "read_only": false
+  },
+  "authorize": {
+   "argument": "koinos.chain.authorize_arguments",
+   "return": "koinos.chain.authorize_result",
+   "description": "Denies external spending, sponsorship and uploads",
+   "entry-point": "0x4a2dbd90",
+   "read-only": true,
+   "entry_point": 1244511632,
+   "read_only": true
+  }
+ },
+ "types": "Cs4hCh1hc3NlbWJseS9wcm90by9hcm15X25mdC5wcm90bxIIYXJteV9uZnQaFGtvaW5vcy9vcHRpb25zLnByb3RvIg4KDGVtcHR5X29iamVjdCIsCg5hZGRyZXNzX29iamVjdBIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiKQoNdWludDY0X29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIlkKDXRyYW5zZmVyX2NhbGwSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSIqCgxiYWxhbmNlX2NhbGwSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIoMBCg9hY3RpdmF0aW9uX2NhbGwSFwoHc2xvdF9pZBgBIAEoDVIGc2xvdElkEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEhoKBW93bmVyGAMgASgMQgSAtRgGUgVvd25lchIaCgZ3ZWlnaHQYBCABKARCAjABUgZ3ZWlnaHQifQoRdHJhbnNmZXJfY2FsbGJhY2sSFwoHc2xvdF9pZBgBIAEoDVIGc2xvdElkEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEhgKBGZyb20YAyABKAxCBIC1GAZSBGZyb20SFAoCdG8YBCABKAxCBIC1GAZSAnRvIqsBCg9yZXNlcnZlX3Byb2dyYW0SKQoNYXJteV9jb250cmFjdBgCIAEoDEIEgLUYBlIMYXJteUNvbnRyYWN0EikKDXBheW1lbnRfdG9rZW4YBCABKAxCBIC1GAZSDHBheW1lbnRUb2tlbhIdCgptYXhfc3VwcGx5GAUgASgNUgltYXhTdXBwbHkSIwoKdGVybXNfaGFzaBgMIAEoDEIEgLUYAlIJdGVybXNIYXNoIqYBCg5yZXNlcnZlX3BvbGljeRIhCgxwbGF0Zm9ybV9icHMYASABKA1SC3BsYXRmb3JtQnBzEh8KC3Jlc2VydmVfYnBzGAIgASgNUgpyZXNlcnZlQnBzEhwKB3ZlcnNpb24YAyABKARCAjABUgd2ZXJzaW9uEhYKBnBhdXNlZBgFIAEoCFIGcGF1c2VkEhoKCGVsaWdpYmxlGAYgASgIUghlbGlnaWJsZSK1AQoRY29udHJpYnV0aW9uX2NhbGwSIwoLc2FsZV9udW1iZXIYASABKARCAjABUgpzYWxlTnVtYmVyEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllchIYCgVwcmljZRgDIAEoBEICMAFSBXByaWNlEhoKBmFtb3VudBgEIAEoBEICMAFSBmFtb3VudBIpCg5wb2xpY3lfdmVyc2lvbhgFIAEoBEICMAFSDXBvbGljeVZlcnNpb24i2gMKDWNvbmZpZ19vYmplY3QSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEh4KB3Jlc2VydmUYAiABKAxCBIC1GAZSB3Jlc2VydmUSKQoNcGF5bWVudF90b2tlbhgDIAEoDEIEgLUYBlIMcGF5bWVudFRva2VuEiAKCHRyZWFzdXJ5GAQgASgMQgSAtRgGUgh0cmVhc3VyeRIdCgptYXhfc3VwcGx5GAUgASgNUgltYXhTdXBwbHkSIwoKdGVybXNfaGFzaBgGIAEoDEIEgLUYAlIJdGVybXNIYXNoEikKDW1hbmlmZXN0X2hhc2gYByABKAxCBIC1GAJSDG1hbmlmZXN0SGFzaBIjCg1kZWZpbmVkX2NvdW50GAggASgNUgxkZWZpbmVkQ291bnQSIQoMbWludGVkX2NvdW50GAkgASgNUgttaW50ZWRDb3VudBIhCgxhY3RpdmVfY291bnQYCiABKA1SC2FjdGl2ZUNvdW50EhYKBnNlYWxlZBgLIAEoCFIGc2VhbGVkEiMKC3NhbGVfbnVtYmVyGAwgASgEQgIwAVIKc2FsZU51bWJlchIpCg5saXN0aW5nX251bWJlchgNIAEoBEICMAFSDWxpc3RpbmdOdW1iZXIikgIKDHRva2VuX29iamVjdBIXCgdzbG90X2lkGAEgASgNUgZzbG90SWQSHwoIdG9rZW5faWQYAiABKAxCBIC1GAJSB3Rva2VuSWQSGgoGd2VpZ2h0GAMgASgEQgIwAVIGd2VpZ2h0EhgKBXByaWNlGAQgASgEQgIwAVIFcHJpY2USIQoMbWV0YWRhdGFfdXJpGAUgASgJUgttZXRhZGF0YVVyaRIjCgphc3NldF9oYXNoGAYgASgMQgSAtRgCUglhc3NldEhhc2gSGgoFb3duZXIYByABKAxCBIC1GAZSBW93bmVyEhYKBm1pbnRlZBgIIAEoCFIGbWludGVkEhYKBmFjdGl2ZRgJIAEoCFIGYWN0aXZlIuMBChRpbml0aWFsaXplX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHcmVzZXJ2ZRgCIAEoDEIEgLUYBlIHcmVzZXJ2ZRIpCg1wYXltZW50X3Rva2VuGAMgASgMQgSAtRgGUgxwYXltZW50VG9rZW4SIAoIdHJlYXN1cnkYBCABKAxCBIC1GAZSCHRyZWFzdXJ5Eh0KCm1heF9zdXBwbHkYBSABKA1SCW1heFN1cHBseRIjCgp0ZXJtc19oYXNoGAYgASgMQgSAtRgCUgl0ZXJtc0hhc2giFgoUZ2V0X2NvbmZpZ19hcmd1bWVudHMiNgoTZ2V0X3Rva2VuX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCI2ChtnZXRfdG9rZW5fYnlfc2xvdF9hcmd1bWVudHMSFwoHc2xvdF9pZBgBIAEoDVIGc2xvdElkIjUKEm93bmVyX29mX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCLQAQoWZGVmaW5lX3Rva2VuX2FyZ3VtZW50cxIXCgdzbG90X2lkGAEgASgNUgZzbG90SWQSHwoIdG9rZW5faWQYAiABKAxCBIC1GAJSB3Rva2VuSWQSGgoGd2VpZ2h0GAMgASgEQgIwAVIGd2VpZ2h0EhgKBXByaWNlGAQgASgEQgIwAVIFcHJpY2USIQoMbWV0YWRhdGFfdXJpGAUgASgJUgttZXRhZGF0YVVyaRIjCgphc3NldF9oYXNoGAYgASgMQgSAtRgCUglhc3NldEhhc2giRAoXc2VhbF9tYW5pZmVzdF9hcmd1bWVudHMSKQoNbWFuaWZlc3RfaGFzaBgBIAEoDEIEgLUYAlIMbWFuaWZlc3RIYXNoIjEKDm1pbnRfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkIvEBChVidXlfcHJpbWFyeV9hcmd1bWVudHMSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEikKDmV4cGVjdGVkX3ByaWNlGAMgASgEQgIwAVINZXhwZWN0ZWRQcmljZRI0ChNleHBlY3RlZF90ZXJtc19oYXNoGAQgASgMQgSAtRgCUhFleHBlY3RlZFRlcm1zSGFzaBI6ChdleHBlY3RlZF9wb2xpY3lfdmVyc2lvbhgFIAEoBEICMAFSFWV4cGVjdGVkUG9saWN5VmVyc2lvbiJlChJ0cmFuc2Zlcl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SHwoIdG9rZW5faWQYAyABKAxCBIC1GAJSB3Rva2VuSWQihwEKEnByaW1hcnlfc2FsZV9ldmVudBIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIaCgVidXllchgCIAEoDEIEgLUYBlIFYnV5ZXISGAoFcHJpY2UYAyABKARCAjABUgVwcmljZRIaCgZ3ZWlnaHQYBCABKARCAjABUgZ3ZWlnaHQingEKDmxpc3Rpbmdfb2JqZWN0EhwKBnNlbGxlchgBIAEoDEIEgLUYBlIGc2VsbGVyEhgKBXByaWNlGAIgASgEQgIwAVIFcHJpY2USKQoOcG9saWN5X3ZlcnNpb24YAyABKARCAjABUg1wb2xpY3lWZXJzaW9uEikKDmxpc3RpbmdfbnVtYmVyGAQgASgEQgIwAVINbGlzdGluZ051bWJlciI4ChVnZXRfbGlzdGluZ19hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQirAEKFWxpc3RfcmVzYWxlX2FyZ3VtZW50cxIcCgZzZWxsZXIYASABKAxCBIC1GAZSBnNlbGxlchIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgVwcmljZRgDIAEoBEICMAFSBXByaWNlEjoKF2V4cGVjdGVkX3BvbGljeV92ZXJzaW9uGAQgASgEQgIwAVIVZXhwZWN0ZWRQb2xpY3lWZXJzaW9uIpQBChdjYW5jZWxfcmVzYWxlX2FyZ3VtZW50cxIcCgZzZWxsZXIYASABKAxCBIC1GAZSBnNlbGxlchIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZBI6ChdleHBlY3RlZF9saXN0aW5nX251bWJlchgDIAEoBEICMAFSFWV4cGVjdGVkTGlzdGluZ051bWJlciKsAgoUYnV5X3Jlc2FsZV9hcmd1bWVudHMSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEikKDmV4cGVjdGVkX3ByaWNlGAMgASgEQgIwAVINZXhwZWN0ZWRQcmljZRI0ChNleHBlY3RlZF90ZXJtc19oYXNoGAQgASgMQgSAtRgCUhFleHBlY3RlZFRlcm1zSGFzaBI6ChdleHBlY3RlZF9wb2xpY3lfdmVyc2lvbhgFIAEoBEICMAFSFWV4cGVjdGVkUG9saWN5VmVyc2lvbhI6ChdleHBlY3RlZF9saXN0aW5nX251bWJlchgGIAEoBEICMAFSFWV4cGVjdGVkTGlzdGluZ051bWJlciLoAgoMcmVzYWxlX2V2ZW50Eh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllchIcCgZzZWxsZXIYAyABKAxCBIC1GAZSBnNlbGxlchIYCgVwcmljZRgEIAEoBEICMAFSBXByaWNlEisKD3NlbGxlcl9wcm9jZWVkcxgFIAEoBEICMAFSDnNlbGxlclByb2NlZWRzEi8KEXRyZWFzdXJ5X3Byb2NlZWRzGAYgASgEQgIwAVIQdHJlYXN1cnlQcm9jZWVkcxI1ChRyZXNlcnZlX2NvbnRyaWJ1dGlvbhgHIAEoBEICMAFSE3Jlc2VydmVDb250cmlidXRpb24SKQoObGlzdGluZ19udW1iZXIYCCABKARCAjABUg1saXN0aW5nTnVtYmVyEiMKC3NhbGVfbnVtYmVyGAkgASgEQgIwAVIKc2FsZU51bWJlcmIGcHJvdG8zCucDChxrb2lub3MvY2hhaW4vYXV0aG9yaXR5LnByb3RvEgxrb2lub3MuY2hhaW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIlUKC2NhbGxfdGFyZ2V0EiUKC2NvbnRyYWN0X2lkGAEgASgMQgSAtRgGUgpjb250cmFjdElkEh8KC2VudHJ5X3BvaW50GAIgASgNUgplbnRyeVBvaW50IogBChNhdXRob3JpemVfYXJndW1lbnRzEjQKBHR5cGUYASABKA4yIC5rb2lub3MuY2hhaW4uYXV0aG9yaXphdGlvbl90eXBlUgR0eXBlEjIKBGNhbGwYAiABKAsyGS5rb2lub3MuY2hhaW4uY2FsbF90YXJnZXRIAFIEY2FsbIgBAUIHCgVfY2FsbCIoChBhdXRob3JpemVfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSpZChJhdXRob3JpemF0aW9uX3R5cGUSEQoNY29udHJhY3RfY2FsbBAAEhsKF3RyYW5zYWN0aW9uX2FwcGxpY2F0aW9uEAESEwoPY29udHJhY3RfdXBsb2FkEAJCNFoyZ2l0aHViLmNvbS9rb2lub3Mva29pbm9zLXByb3RvLWdvbGFuZy9rb2lub3MvY2hhaW5iBnByb3RvMw=="
+}

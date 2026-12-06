@@ -1,0 +1,900 @@
+{
+ "methods": {
+  "name": {
+   "argument": "",
+   "return": "token.str",
+   "entry_point": 2191741823,
+   "read_only": true,
+   "description": "Get name of the token"
+  },
+  "symbol": {
+   "argument": "",
+   "return": "token.str",
+   "entry_point": 3077209249,
+   "read_only": true,
+   "description": "Get the symbol of the token"
+  },
+  "decimals": {
+   "argument": "",
+   "return": "token.uint32",
+   "entry_point": 4001430831,
+   "read_only": true,
+   "description": "Get the decimals of the token"
+  },
+  "get_info": {
+   "argument": "",
+   "return": "token.info",
+   "entry_point": 3179243600,
+   "read_only": true,
+   "description": "Get name, symbol, decimals, description and logo"
+  },
+  "total_supply": {
+   "argument": "",
+   "return": "token.uint64",
+   "entry_point": 2967091508,
+   "read_only": true,
+   "description": "Get total supply"
+  },
+  "balance_of": {
+   "argument": "token.balance_of_args",
+   "return": "token.uint64",
+   "entry_point": 1550980247,
+   "read_only": true,
+   "description": "Get balance of an account"
+  },
+  "allowance": {
+   "argument": "token.allowance_args",
+   "return": "token.uint64",
+   "entry_point": 854630305,
+   "read_only": true,
+   "description": "Get allowance"
+  },
+  "get_allowances": {
+   "argument": "token.get_allowances_args",
+   "return": "token.get_allowances_return",
+   "entry_point": 2409718870,
+   "read_only": true,
+   "description": "Get allowances of an account"
+  },
+  "approve": {
+   "argument": "token.approve_args",
+   "return": "",
+   "entry_point": 1960973952,
+   "read_only": false,
+   "description": "Grant permissions to other account to manage the tokens owned by the user. The user must approve only the accounts he trust."
+  },
+  "transfer": {
+   "argument": "token.transfer_args",
+   "return": "",
+   "entry_point": 670398154,
+   "read_only": false,
+   "description": "Transfer tokens"
+  },
+  "mint": {
+   "argument": "token.mint_args",
+   "return": "",
+   "entry_point": 3698268091,
+   "read_only": false,
+   "description": "Mint new tokens"
+  },
+  "set_info": {
+   "argument": "token.info",
+   "return": "",
+   "entry_point": 244960121,
+   "read_only": false,
+   "description": "Set name, symbol, decimals, description and logo (once, signed by contract key)"
+  },
+  "burn": {
+   "argument": "token.burn_args",
+   "return": "",
+   "entry_point": 2241834181,
+   "read_only": false,
+   "description": "Burn tokens"
+  },
+  "get_stats": {
+   "argument": "",
+   "return": "token.supply_stats",
+   "entry_point": 2624255696,
+   "read_only": true,
+   "description": "Get supply statistics: total minted, burned and currently locked"
+  },
+  "get_locks": {
+   "argument": "",
+   "return": "token.locks",
+   "entry_point": 2374129243,
+   "read_only": true,
+   "description": "Get all time locks in id order"
+  },
+  "lock_tokens": {
+   "argument": "token.lock_args",
+   "return": "",
+   "entry_point": 2388572945,
+   "read_only": false,
+   "description": "Mint tokens into a time lock held by the contract itself (signed by contract key, max 10 locks)"
+  },
+  "claim": {
+   "argument": "token.claim_args",
+   "return": "",
+   "entry_point": 3709549617,
+   "read_only": false,
+   "description": "Release a time lock to its beneficiary once the unlock time has passed"
+  }
+ },
+ "events": {
+  "token.approve_event": {
+   "type": "token.approve_args",
+   "argument": "token.approve_args"
+  },
+  "token.transfer_event": {
+   "type": "token.transfer_args",
+   "argument": "token.transfer_args"
+  },
+  "token.mint_event": {
+   "type": "token.mint_args",
+   "argument": "token.mint_args"
+  },
+  "token.burn_event": {
+   "type": "token.burn_args",
+   "argument": "token.burn_args"
+  },
+  "token.lock_event": {
+   "type": "token.lock_event",
+   "argument": "token.lock_event"
+  },
+  "token.claim_event": {
+   "type": "token.claim_event",
+   "argument": "token.claim_event"
+  }
+ },
+ "koilib_types": {
+  "nested": {
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "contracts": {
+      "nested": {
+       "token": {
+        "options": {
+         "go_package": "github.com/koinos/koinos-proto-golang/koinos/contracts/token"
+        },
+        "nested": {
+         "name_arguments": {
+          "fields": {}
+         },
+         "name_result": {
+          "fields": {
+           "value": {
+            "type": "string",
+            "id": 1
+           }
+          }
+         },
+         "symbol_arguments": {
+          "fields": {}
+         },
+         "symbol_result": {
+          "fields": {
+           "value": {
+            "type": "string",
+            "id": 1
+           }
+          }
+         },
+         "decimals_arguments": {
+          "fields": {}
+         },
+         "decimals_result": {
+          "fields": {
+           "value": {
+            "type": "uint32",
+            "id": 1
+           }
+          }
+         },
+         "total_supply_arguments": {
+          "fields": {}
+         },
+         "total_supply_result": {
+          "fields": {
+           "value": {
+            "type": "uint64",
+            "id": 1,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "balance_of_arguments": {
+          "fields": {
+           "owner": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           }
+          }
+         },
+         "balance_of_result": {
+          "fields": {
+           "value": {
+            "type": "uint64",
+            "id": 1,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "transfer_arguments": {
+          "fields": {
+           "from": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "to": {
+            "type": "bytes",
+            "id": 2,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 3,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "transfer_result": {
+          "fields": {}
+         },
+         "mint_arguments": {
+          "fields": {
+           "to": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 2,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "mint_result": {
+          "fields": {}
+         },
+         "burn_arguments": {
+          "fields": {
+           "from": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 2,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "burn_result": {
+          "fields": {}
+         },
+         "balance_object": {
+          "fields": {
+           "value": {
+            "type": "uint64",
+            "id": 1,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "burn_event": {
+          "fields": {
+           "from": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 2,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "mint_event": {
+          "fields": {
+           "to": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 2,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         },
+         "transfer_event": {
+          "fields": {
+           "from": {
+            "type": "bytes",
+            "id": 1,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "to": {
+            "type": "bytes",
+            "id": 2,
+            "options": {
+             "(btype)": "ADDRESS"
+            }
+           },
+           "value": {
+            "type": "uint64",
+            "id": 3,
+            "options": {
+             "jstype": "JS_STRING"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "token": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       },
+       "description": {
+        "type": "string",
+        "id": 4
+       },
+       "logo": {
+        "type": "string",
+        "id": 5
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "memo": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "approve_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "allowance_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_allowances_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "descending": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "spender_value": {
+      "fields": {
+       "spender": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "get_allowances_return": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "allowances": {
+        "rule": "repeated",
+        "type": "spender_value",
+        "id": 2
+       }
+      }
+     },
+     "transfer_event": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_event": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_event": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "approve_event": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "lock": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "beneficiary": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlock_time": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "lock_args": {
+      "fields": {
+       "beneficiary": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlock_time": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "claim_args": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "locks": {
+      "fields": {
+       "locks": {
+        "rule": "repeated",
+        "type": "lock",
+        "id": 1
+       }
+      }
+     },
+     "supply_stats": {
+      "fields": {
+       "minted": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "burned": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "locked": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "lock_event": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "beneficiary": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlock_time": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "claim_event": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "beneficiary": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlock_time": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

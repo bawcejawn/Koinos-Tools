@@ -1,0 +1,145 @@
+{
+ "methods": {
+  "name": {
+   "argument": "nft.name_arguments",
+   "return": "nft.name_result",
+   "description": "Returns the token's name",
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "uri": {
+   "argument": "nft.uri_arguments",
+   "return": "nft.uri_result",
+   "description": "Returns the token's uri",
+   "entry-point": "0x70e5d7b6",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "nft.symbol_arguments",
+   "return": "nft.symbol_result",
+   "description": "Returns the token's symbol",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "nft.balance_of_arguments",
+   "return": "nft.balance_of_result",
+   "description": "Gets the balance of an owner",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "owner_of": {
+   "argument": "nft.owner_of_arguments",
+   "return": "nft.owner_of_result",
+   "description": "Gets the owner of a token",
+   "entry-point": "0xed61c847",
+   "read-only": true
+  },
+  "get_approved": {
+   "argument": "nft.get_approved_arguments",
+   "return": "nft.get_approved_result",
+   "description": "Gets approved address for a token",
+   "entry-point": "0x4c731020",
+   "read-only": true
+  },
+  "is_approved_for_all": {
+   "argument": "nft.is_approved_for_all_arguments",
+   "return": "nft.is_approved_for_all_result",
+   "description": "Checks if an operator is approved by an owner",
+   "entry-point": "0xe7ab8ce5",
+   "read-only": true
+  },
+  "mint": {
+   "argument": "nft.mint_arguments",
+   "return": "nft.mint_result",
+   "description": "Mints a new token",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  },
+  "transfer": {
+   "argument": "nft.transfer_arguments",
+   "return": "nft.transfer_result",
+   "description": "Transfers a token",
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "nft.approve_arguments",
+   "return": "nft.approve_result",
+   "description": "Approves an address to transfer a token",
+   "entry-point": "0x74e21680",
+   "read-only": false
+  },
+  "set_approval_for_all": {
+   "argument": "nft.set_approval_for_all_arguments",
+   "return": "nft.set_approval_for_all_result",
+   "description": "Approves or revokes an address to operate on all tokens owned by caller",
+   "entry-point": "0x20442216",
+   "read-only": false
+  },
+  "reserve": {
+   "argument": "nft.reserve_arguments",
+   "return": "nft.reserve_result",
+   "description": "Reserve a number of tokens for whitelist claiming",
+   "entry-point": "0x6df24c37",
+   "read-only": false
+  },
+  "whitelist": {
+   "argument": "nft.whitelist_arguments",
+   "return": "nft.whitelist_result",
+   "description": "Assign a number of reserved tokens to an address",
+   "entry-point": "0xedbbba5e",
+   "read-only": false
+  },
+  "is_whitelisted": {
+   "argument": "nft.is_whitelisted_arguments",
+   "return": "nft.is_whitelisted_result",
+   "description": "Checks whether address has been assigned any whitelist spots",
+   "entry-point": "0xd95d7ac7",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "nft.total_supply_arguments",
+   "return": "nft.total_supply_result",
+   "description": "Gets the total number of minted tokens",
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "total_reserved": {
+   "argument": "nft.total_reserved_arguments",
+   "return": "nft.total_reserved_result",
+   "description": "Gets the total number of reserved tokens",
+   "entry-point": "0x5ea1b192",
+   "read-only": true
+  },
+  "royalties": {
+   "argument": "nft.royalties_arguments",
+   "return": "nft.royalties_result",
+   "description": "Returns collection royalties",
+   "entry-point": "0x36e90cd0",
+   "read-only": true
+  },
+  "set_royalties": {
+   "argument": "nft.set_royalties_arguments",
+   "return": "nft.set_royalties_result",
+   "description": "Unsupported",
+   "entry-point": "0x3b5bb56b",
+   "read-only": false
+  },
+  "owner": {
+   "argument": "nft.owner_arguments",
+   "return": "nft.owner_result",
+   "description": "Returns collection owner",
+   "entry-point": "0x4c102969",
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "nft.transfer_ownership_arguments",
+   "return": "nft.transfer_ownership_result",
+   "description": "Unsupported",
+   "entry-point": "0x394be702",
+   "read-only": false
+  }
+ },
+ "types": "CtMWChhhc3NlbWJseS9wcm90by9uZnQucHJvdG8SA25mdBoUa29pbm9zL29wdGlvbnMucHJvdG8iEAoObmFtZV9hcmd1bWVudHMiIwoLbmFtZV9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIg8KDXVyaV9hcmd1bWVudHMiIgoKdXJpX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiEgoQc3ltYm9sX2FyZ3VtZW50cyIlCg1zeW1ib2xfcmVzdWx0EhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIyChRiYWxhbmNlX29mX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiLQoRYmFsYW5jZV9vZl9yZXN1bHQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSI1ChJvd25lcl9vZl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiLQoPb3duZXJfb2ZfcmVzdWx0EhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSI5ChZnZXRfYXBwcm92ZWRfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkIjEKE2dldF9hcHByb3ZlZF9yZXN1bHQSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIl0KHWlzX2FwcHJvdmVkX2Zvcl9hbGxfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIgCghvcGVyYXRvchgCIAEoDEIEgLUYBlIIb3BlcmF0b3IiMgoaaXNfYXBwcm92ZWRfZm9yX2FsbF9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlIkcKDm1pbnRfYXJndW1lbnRzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCIjCgttaW50X3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiZQoSdHJhbnNmZXJfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEh8KCHRva2VuX2lkGAMgASgMQgSAtRgCUgd0b2tlbklkIicKD3RyYW5zZmVyX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiewoRYXBwcm92ZV9hcmd1bWVudHMSLwoQYXBwcm92ZXJfYWRkcmVzcxgBIAEoDEIEgLUYBlIPYXBwcm92ZXJBZGRyZXNzEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZCImCg5hcHByb3ZlX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUingEKHnNldF9hcHByb3ZhbF9mb3JfYWxsX2FyZ3VtZW50cxIvChBhcHByb3Zlcl9hZGRyZXNzGAEgASgMQgSAtRgGUg9hcHByb3ZlckFkZHJlc3MSLwoQb3BlcmF0b3JfYWRkcmVzcxgCIAEoDEIEgLUYBlIPb3BlcmF0b3JBZGRyZXNzEhoKCGFwcHJvdmVkGAMgASgIUghhcHByb3ZlZCIzChtzZXRfYXBwcm92YWxfZm9yX2FsbF9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlIi8KEXJlc2VydmVfYXJndW1lbnRzEhoKBmFtb3VudBgBIAEoBEICMAFSBmFtb3VudCImCg5yZXNlcnZlX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiUQoTd2hpdGVsaXN0X2FyZ3VtZW50cxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhoKBmFtb3VudBgCIAEoBEICMAFSBmFtb3VudCIoChB3aGl0ZWxpc3RfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSI6Chhpc193aGl0ZWxpc3RlZF9hcmd1bWVudHMSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcyItChVpc193aGl0ZWxpc3RlZF9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlIhgKFnRvdGFsX3N1cHBseV9hcmd1bWVudHMiLwoTdG90YWxfc3VwcGx5X3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIhoKGHRvdGFsX3Jlc2VydmVkX2FyZ3VtZW50cyIxChV0b3RhbF9yZXNlcnZlZF9yZXN1bHQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIVChNyb3lhbHRpZXNfYXJndW1lbnRzIj0KEHJveWFsdGllc19yZXN1bHQSKQoFdmFsdWUYASADKAsyEy5uZnQucm95YWx0eV9vYmplY3RSBXZhbHVlIkQKF3NldF9yb3lhbHRpZXNfYXJndW1lbnRzEikKBXZhbHVlGAEgAygLMhMubmZ0LnJveWFsdHlfb2JqZWN0UgV2YWx1ZSIsChRzZXRfcm95YWx0aWVzX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiEQoPb3duZXJfYXJndW1lbnRzIioKDG93bmVyX3Jlc3VsdBIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiOgocdHJhbnNmZXJfb3duZXJzaGlwX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiMQoZdHJhbnNmZXJfb3duZXJzaGlwX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiQwoKbWludF9ldmVudBIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SHwoIdG9rZW5faWQYAiABKAxCBIC1GAJSB3Rva2VuSWQiYQoOdHJhbnNmZXJfZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SHwoIdG9rZW5faWQYAyABKAxCBIC1GAJSB3Rva2VuSWQilwEKF29wZXJhdG9yX2FwcHJvdmFsX2V2ZW50Ei8KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAZSD2FwcHJvdmVyQWRkcmVzcxIvChBvcGVyYXRvcl9hZGRyZXNzGAIgASgMQgSAtRgGUg9vcGVyYXRvckFkZHJlc3MSGgoIYXBwcm92ZWQYAyABKAhSCGFwcHJvdmVkIn4KFHRva2VuX2FwcHJvdmFsX2V2ZW50Ei8KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAZSD2FwcHJvdmVyQWRkcmVzcxIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SHwoIdG9rZW5faWQYAyABKAxCBIC1GAJSB3Rva2VuSWQiKgoMdG9rZW5fb2JqZWN0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciIqCg5iYWxhbmNlX29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIkwKDnJveWFsdHlfb2JqZWN0EhoKBmFtb3VudBgBIAEoBEICMAFSBmFtb3VudBIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzIjcKFXRva2VuX2FwcHJvdmFsX29iamVjdBIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIjYKGG9wZXJhdG9yX2FwcHJvdmFsX29iamVjdBIaCghhcHByb3ZlZBgBIAEoCFIIYXBwcm92ZWRiBnByb3RvMw=="
+}
