@@ -1,4 +1,7 @@
-// Gift links page. Making a gift: this page makes a NEW one-time gift key (crypto.getRandomValues), shows the
+// Gifts page. Sending a gift (the default): ONE token transfer straight to the friend's wallet with the memo
+// "gift:<note>", signed and paid in the giver's own Kondor wallet (tools/gift-links/src/direct.js). Nothing to
+// claim. "Gifts I got" reads an address's history for transfers with a gift memo.
+// Gift links (for a friend with no wallet yet), making one: this page makes a NEW one-time gift key (crypto.getRandomValues), shows the
 // link that holds it, then the giver's own Kondor wallet signs the transaction that puts the tokens in. Claiming:
 // the gift key (from the link's #) signs "send gift N to wallet W". A free gift (the giver added KOIN for Mana):
 // the gift key also signs the claim transaction, which the gift contract pays for, so the friend needs no KOIN and
@@ -12,7 +15,10 @@ import {
   findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
-import { KOIN as KOIN_MAINNET } from '../lib/tools/pay-links/src/request.js';
+import { KOIN as KOIN_MAINNET, LIMITS as PAY_LIMITS, cleanNote, formatAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
+import { NOTE_MAX, checkGift, giftsReceived, sendGift } from '../lib/tools/gift-links/src/direct.js';
+import { checkAddress, loadBook, makeKnowledge, resolveInput } from '../lib/tools/address-book/src/address-book.js';
+import { loadSiteFiles, readTokenInfo } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
@@ -49,9 +55,9 @@ function showWhere() {
   const main = $('network').value === 'mainnet';
   const has = ADDRESS.test(contract());
   $('where').className = `where ${main && has ? 'good' : 'unsure'}`;
-  if (main && has) $('where').textContent = 'Gifts on Koinos mainnet, made and claimed in your own Kondor wallet.';
-  else if (main) $('where').textContent = 'The gift contract is not on mainnet yet. Try gifts on the local test chain for now (Advanced, below).';
-  else $('where').textContent = 'Practice on the local test chain on this computer. Nothing here is real money.';
+  $('where').className = `where ${main ? 'good' : 'unsure'}`;
+  $('where').textContent = main ? 'Gifts on Koinos mainnet, sent from your own Kondor wallet.' : 'Practice on the local test chain on this computer. Nothing here is real money.';
+  $('link-where').hidden = !(main && !has);
 }
 
 $('network').addEventListener('change', () => {
@@ -64,8 +70,8 @@ $('token-pick').addEventListener('change', () => {
 });
 
 // KOIN on the chain picked: the real KOIN on mainnet; a test chain must say where its KOIN is.
-async function tokenPicked(url, chainId) {
-  if ($('token-pick').value !== 'KOIN') return $('token').value.trim();
+async function tokenPicked(url, chainId, prefix = '') {
+  if ($(`${prefix}token-pick`).value !== 'KOIN') return $(`${prefix}token`).value.trim();
   if (chainId === MAINNET_CHAIN_ID) return KOIN_MAINNET;
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
@@ -82,7 +88,8 @@ function fromWallet(error) {
 // so Kondor shows the calls in words.
 function kondorSigner(address, token) {
   const inner = window.kondor.getSigner(address);
-  const abis = { [contract()]: JSON.parse(JSON.stringify(GIFTS_ABI)) };
+  const abis = {};
+  if (ADDRESS.test(contract())) abis[contract()] = JSON.parse(JSON.stringify(GIFTS_ABI));
   if (token) abis[token] = JSON.parse(JSON.stringify({ ...utils.tokenAbi, methods: { ...utils.tokenAbi.methods, ...TOKEN_APPROVE_ABI.methods } }));
   return {
     getAddress: () => address,
@@ -118,7 +125,7 @@ const networkName = () => ($('network').value === 'mainnet' ? 'mainnet' : 'test'
 // ---- connect ----
 
 $('connect').addEventListener('click', async () => {
-  const status = $('open').hidden ? 'make-status' : 'open-status';
+  const status = $('open').hidden ? 'send-status' : 'open-status';
   if (!window.kondor) {
     say(status, 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
@@ -143,7 +150,10 @@ $('connect').addEventListener('click', async () => {
         say('open-status', 'Connected. Check the wallet below, then press Claim.', 'ok');
       }
     } else {
+      say('send-status', 'Connected. Fill in the gift, then press Send gift.', 'ok');
       say('make-status', 'Connected.', 'ok');
+      if (!$('got-address').value.trim()) $('got-address').value = address;
+      showGot().catch((e) => say('got-status', plainError(e), 'bad'));
       await showMine();
     }
     updateClaimButton();
@@ -320,8 +330,7 @@ $('risk-ok').addEventListener('change', updateClaimButton);
 
 async function openLink(link) {
   state.link = link;
-  $('make').hidden = true;
-  $('open').hidden = false;
+  showOpenView();
   if (link.network === 'local') {
     $('network').value = 'local';
     document.querySelector('details.advanced').open = true;
@@ -434,6 +443,205 @@ $('deploy').addEventListener('click', async () => {
   }
 });
 
+// ---- send a gift straight to a wallet (the default) ----
+
+function showOpenView() {
+  for (const id of ['send', 'got', 'link-gift', 'more-links', 'make']) $(id).hidden = true;
+  $('open').hidden = false;
+}
+
+function bookStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+async function readBookNow() {
+  const storage = bookStorage();
+  return storage ? (await loadBook(storage)).book : { entries: [] };
+}
+async function fillContacts() {
+  const book = await readBookNow();
+  $('contacts').replaceChildren(el('option', { value: '', text: 'Pick a saved address…' }), ...book.entries.map((e) => el('option', { value: e.address, text: `${e.label} (${e.address.slice(0, 6)}…${e.address.slice(-4)})` })));
+  $('contacts-row').hidden = book.entries.length === 0;
+}
+$('contacts').addEventListener('change', () => {
+  if ($('contacts').value) $('send-to').value = $('contacts').value;
+  hidePreview();
+});
+$('send-token-pick').addEventListener('change', () => {
+  $('send-token-row').hidden = $('send-token-pick').value !== 'other';
+});
+
+const sendState = { gift: null };
+function hidePreview() {
+  sendState.gift = null;
+  $('send-preview').hidden = true;
+}
+for (const id of ['send-to', 'send-amount', 'send-token', 'send-note']) $(id).addEventListener('input', hidePreview);
+for (const id of ['send-token-pick', 'network']) $(id).addEventListener('change', hidePreview);
+$('send-danger-ok').addEventListener('change', () => {
+  $('send-now').disabled = !$('send-danger-ok').checked;
+});
+$('send-cancel').addEventListener('click', () => {
+  hidePreview();
+  say('send-status', 'Cancelled. Nothing was sent.');
+});
+
+$('send-check').addEventListener('click', async () => {
+  if (state.busy) return;
+  hidePreview();
+  if (!state.connected) {
+    say('send-status', 'Connect Kondor first: the gift comes from your wallet.', 'bad');
+    return;
+  }
+  state.busy = true;
+  $('send-check').disabled = true;
+  try {
+    const { rpc: url } = net();
+    say('send-status', 'Checking…');
+    const chainId = await readChainId(url);
+    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
+    const who = await resolveInput($('send-to').value, { url, chainId });
+    const token = await tokenPicked(url, chainId, 'send-');
+    if (!ADDRESS.test(token)) throw new Error('Paste the token\'s address (it starts with 1).');
+    const note = $('send-note').value;
+    if (note.length > NOTE_MAX) throw new Error(`The note can be at most ${NOTE_MAX} characters.`);
+    const info = await readRequestToken(url, { token, amount: $('send-amount').value });
+    const gift = checkGift({ token, from: state.connected, to: who.address, raw: info.raw, note });
+    const amount = `${formatAmount(info.raw, info.decimals)} ${info.symbol}`;
+    const shownNote = gift.memo.slice('gift:'.length);
+    $('send-lines').replaceChildren(
+      el('li', { text: `You send ${amount} from ${state.connected}.` }),
+      el('li', { text: `To ${who.address}${who.name ? ` (@${who.name})` : ''}. It arrives in the next block: nothing for them to claim.` }),
+      el('li', { text: shownNote ? `With your note, public on the chain: “${shownNote}”.` : 'With no note.' }),
+      el('li', { text: 'Once sent, it cannot be taken back. Check the address.' }),
+      el('li', { text: 'Kondor opens twice: a free test run, then the real one. You spend a little Mana (it refills by itself).' }),
+    );
+    const findings = $('send-findings');
+    findings.replaceChildren();
+    const add = (level, text) => findings.append(el('li', { class: `finding level-${level}`, text }));
+    for (const w of who.nameWarnings ?? []) add('warning', w.text);
+    if (token !== KOIN_MAINNET && chainId === MAINNET_CHAIN_ID) {
+      if (info.fakeKoin) add('danger', `This token calls itself ${info.symbol}, but it is NOT the real KOIN.`);
+      else add('warning', 'This is a token other than KOIN. Check it on the token report card first.');
+    }
+    try {
+      const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
+      const report = await checkAddress(who.address, { url, chainId, book: await readBookNow(), knowledge: makeKnowledge({ chainId, files, notes }), name: who.name ?? null });
+      for (const f of report.findings.filter((x) => x.level !== 'info')) add(f.level, f.text);
+    } catch {
+      add('warning', 'Could not run the safety check on this address. Check it yourself.');
+    }
+    const danger = findings.querySelector('.level-danger') !== null;
+    $('send-danger-row').hidden = !danger;
+    $('send-danger-ok').checked = false;
+    $('send-now').disabled = danger;
+    sendState.gift = { ...gift, from: state.connected, amount, decimals: info.decimals, symbol: info.symbol, note, danger };
+    $('send-preview').hidden = false;
+    say('send-status', 'Read the box, then press Approve in Kondor.');
+  } catch (e) {
+    say('send-status', plainError(e), 'bad');
+  } finally {
+    state.busy = false;
+    $('send-check').disabled = false;
+  }
+});
+
+$('send-now').addEventListener('click', async () => {
+  const g = sendState.gift;
+  if (state.busy || !g || (g.danger && !$('send-danger-ok').checked)) return;
+  if (state.connected !== g.from) {
+    hidePreview();
+    say('send-status', 'Your connected wallet changed. Press Send gift again to check it. Nothing was sent.', 'bad');
+    return;
+  }
+  state.busy = true;
+  $('send-now').disabled = true;
+  let step = 'start';
+  let sentId = null;
+  const steps = {
+    check: 'Checking the network…',
+    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    sign: `Kondor opens again: this is the real one. Check it says transfer ${g.amount}, and accept…`,
+    send: 'Sending…',
+    wait: 'Sent. Waiting for the next block…',
+    confirm: 'Checking it arrived…',
+  };
+  try {
+    const { rpc: url, network } = net();
+    const r = await sendGift({
+      provider: new TimeoutProvider([url]), signer: kondorSigner(g.from, g.token), from: g.from, to: g.to, token: g.token, raw: g.raw, note: g.note, network,
+      onStep: (s) => { step = s; say('send-status', steps[s] ?? s); },
+      onSent: (id) => { sentId = id; },
+    });
+    const box = $('send-status');
+    box.className = 'result ok';
+    box.replaceChildren(r.arrived === null
+      ? `🎁 Sent in block ${r.blockNumber} to ${g.to.slice(0, 8)}…. `
+      : `🎁 Sent! ${formatAmount(r.arrived, g.decimals)} ${g.symbol} arrived in ${g.to.slice(0, 8)}…'s wallet (block ${r.blockNumber}). `);
+    if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
+    else box.append(`Transaction ${r.transactionId}.`);
+    $('send-preview').hidden = true;
+    sendState.gift = null;
+    $('send-amount').value = '';
+    $('send-note').value = '';
+  } catch (e) {
+    if (sentId && (step === 'wait' || step === 'confirm')) {
+      // The node took it: do not send it again before looking.
+      hidePreview();
+      say('send-status', `It was most likely sent (transaction ${sentId}), but the node did not confirm it in time. Look in your wallet history before sending again.`, 'warn');
+    } else {
+      say('send-status', describeError(e, step), 'bad');
+    }
+  } finally {
+    state.busy = false;
+    $('send-now').disabled = Boolean(sendState.gift?.danger && !$('send-danger-ok').checked);
+  }
+});
+
+// ---- gifts I got ----
+
+async function showGot() {
+  const address = $('got-address').value.trim();
+  if (!ADDRESS.test(address)) {
+    say('got-status', 'Paste your wallet address (it starts with 1), or connect Kondor.', 'bad');
+    return;
+  }
+  const { rpc: url } = net();
+  say('got-status', 'Looking through your wallet\'s history…');
+  $('got-list').replaceChildren();
+  const r = await giftsReceived(url, address);
+  const metas = {};
+  // name and decimals only (plain reads of this node); a token that answers oddly is shown in raw units
+  for (const g of r.gifts) {
+    if (g.token in metas) continue;
+    const info = await readTokenInfo(url, g.token).catch(() => null);
+    const decimals = Number(info?.decimals);
+    metas[g.token] = info && Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 ? { symbol: String(info.symbol ?? ''), decimals } : null;
+  }
+  // On mainnet anyone can make a "token" and send it with a gift note: only KOIN and verified tokens look like gifts.
+  const mainnet = $('network').value === 'mainnet';
+  const verified = mainnet ? new Set([KOIN_MAINNET, ...await verifiedList()]) : null;
+  $('got-list').replaceChildren(...r.gifts.slice(0, 50).map((g) => {
+    const m = metas[g.token];
+    const symbol = m ? cleanNote(m.symbol, PAY_LIMITS.symbol) || '?' : '?';
+    const what = m ? `${formatAmount(g.arrived, m.decimals)} ${symbol}` : `${g.arrived} units of ${g.token}`;
+    const unverified = mainnet && !verified.has(g.token);
+    const fakeKoin = unverified && /^[^a-z0-9]*koin[^a-z0-9]*$/i.test(symbol);
+    return el('li', { class: 'deal' },
+      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` from ${g.from}`),
+      unverified ? el('p', { class: 'finding level-danger', text: `${fakeKoin ? `This is NOT the real KOIN. ` : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.` }) : null,
+      g.note ? el('p', { text: `“${g.note}”` }) : null,
+      $('network').value === 'mainnet' ? el('p', { class: 'hint' }, el('a', { href: EXPLORER_TX(g.txId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' })) : null);
+  }));
+  const more = r.complete ? '' : ` (in your newest ${r.searched} history entries)`;
+  say('got-status', r.gifts.length ? `${r.gifts.length} gift${r.gifts.length === 1 ? '' : 's'}${more}. They are already in your wallet.` : `No gifts yet${more}.`, r.gifts.length ? 'ok' : '');
+}
+$('got-show').addEventListener('click', () => showGot().catch((e) => say('got-status', plainError(e), 'bad')));
+
 // ---- start ----
 
 if (params.get('network') === 'local') {
@@ -441,13 +649,15 @@ if (params.get('network') === 'local') {
   document.querySelector('details.advanced').open = true;
 }
 $('contract').value = ADDRESS.test(params.get('contract') ?? '') ? params.get('contract') : ($('network').value === 'mainnet' ? DEPLOYMENTS.mainnet ?? '' : '');
+// Came for a gift link (a contract named in the address): open that part.
+if (params.has('contract') || params.has('link')) $('link-gift').open = true;
 showWhere();
+fillContacts().catch(() => {});
 try {
   const link = readGiftLink(location.hash);
   if (link) openLink(link);
 } catch (e) {
-  $('make').hidden = true;
-  $('open').hidden = false;
+  showOpenView();
   $('gift-box').className = 'where bad';
   $('gift-box').textContent = `${e.message} Nothing can be claimed from this link.`;
 }

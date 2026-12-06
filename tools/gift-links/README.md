@@ -1,10 +1,25 @@
 # Gift links
 
-Give KOIN or any token with a link or QR code. Whoever has the link claims the gift to their own wallet.
-Until then the giver can take it back, and after it expires anyone can send it back to the giver.
+Send KOIN or any token to a friend as a gift with a short note. It goes straight to their wallet (an address
+or an @name) and arrives in the next block: nothing to claim, and the friend needs no KOIN (Carl, 2026-12-06:
+"Gifts and tips shouldn't need to be claimed. They should just arrive with an informative note").
+Friend has no wallet yet? Send a gift link instead: whoever has the link claims it later; until then the giver
+can take it back, and after it expires anyone can send it back to the giver.
 Page: https://bawcejawn.github.io/Koinos-Tools/gift-links/
 
-## How it works
+## Gifts that just arrive (the default)
+
+- `src/direct.js`: `sendGift` sends ONE token transfer from the giver to the friend with the public memo
+  `gift:<note>` (one plain line, at most 100 characters), signed and paid in the giver's own wallet. It reuses
+  Pay me links' checks (`tools/pay-links/src/pay.js`, which takes a custom `memo`): koilib's built-in token ABI,
+  a dry run for the Mana limit, and every transaction the wallet hands back checked field by field (one transfer,
+  this token, amount, receiver and memo, paid by the giver). The block's own receipt says what arrived.
+- `giftsReceived(nodeUrl, address)` reads an address's history for transfers to it with a gift memo, counted by
+  what the token's events say arrived (`giftsIn`). The page's "Gifts I got" shows them; the wallet history page
+  shows "🎁 Gift of 20 KOIN from 1abc…" with the note (`giftTransfer` in `tools/wallet-history/src/history.js`).
+- Notes are public on the chain and always shown as text.
+
+## Gift links (for a friend with no wallet yet)
 
 - `contract/assembly/Gifts.ts`: the shared gift contract (template `koinos-tools-gifts/1`, MIT). `create` puts
   tokens in a gift locked to a one-time gift key's address; `claim` checks the gift key's signature of
@@ -44,6 +59,17 @@ it holds for Mana stays there) and, in the same transaction, sets it up with the
 `DEPLOYMENTS.mainnet` in `src/gifts.js`.
 
 ## Use it in code
+
+```js
+import { sendGift, giftsReceived } from './src/direct.js';
+
+// the default: straight to their wallet, with a note (your wallet signs and pays the Mana)
+await sendGift({ provider, signer, from: signer.getAddress(), to: FRIEND, token: KOIN, raw: 20_00000000n, note: 'Happy birthday', network: 'mainnet' });
+// their side: every gift with its note
+const { gifts } = await giftsReceived(nodeUrl, FRIEND);
+```
+
+Gift links:
 
 ```js
 import { createGift, claimGift, claimGiftFree, giftLink, newGiftKey, readGiftLink } from './src/gifts.js';

@@ -167,3 +167,8 @@ test('a reconnect from memory never replaces an address that came from a link or
   assert.match(read('site/airdrop-claims/app.js'), /async function connectedAddress\(\) \{[\s\S]{0,400}await kondorAccounts\(\);/);
   assert.doesNotMatch(read('site/airdrop-claims/app.js'), /remembered\('koinos'\)/);
 });
+
+test('the website shell stays: wallet.js loads it and mounts the bar in its top bar', () => {
+  assert.match(code, /^import '\.\/shell\.js';/m);
+  assert.match(code, /\(document\.getElementById\('site-wallet'\) \?\? header\)\.append\(bar\);/);
+});

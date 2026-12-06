@@ -89,7 +89,8 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await openBar(page);
     await page.click('.wallet-row[data-chain="koinos"] button.connect');
     await page.waitForSelector('details.wallet-bar.connected');
-    assert.match(await summary(page).innerText(), new RegExp(`${short(a1)}.*2 accounts`));
+    assert.match(await summary(page).innerText(), new RegExp(short(a1)));
+    assert.equal(await page.locator(".wallet-row[data-chain=\"koinos\"] select.account-pick option").count(), 2, "both accounts in the switcher");
     assert.equal(asked, 1);
     // what is kept: public addresses only
     const kept = await page.evaluate(() => ({ ...localStorage }));

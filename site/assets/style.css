@@ -369,7 +369,8 @@ header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); 
 .wallet-address.bad { color: var(--bad, #cf222e); }
 .wallet-row [hidden] { display: none !important; }
 details.wallet-bar.connected { border-color: var(--good, #1a7f37); background: #e9f7ef; }
-details.wallet-bar.connected > summary { color: var(--good, #1a7f37); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+details.wallet-bar.connected > summary { color: var(--good, #1a7f37); }
+.site-wallet details.wallet-bar.connected > summary { color: inherit; }
 .wallet-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: var(--good, #1a7f37); box-shadow: 0 0 0 3px rgba(26, 127, 55, .18); vertical-align: middle; }
 .wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .wallet-row select.account-pick { width: auto; min-width: 11rem; }
@@ -462,3 +463,88 @@ a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; 
 
 /* Prove I own this wallet: the exact message the wallet will sign, line by line. */
 .message-preview { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; background: var(--bg, transparent); border: 1px dashed var(--border); border-radius: 8px; padding: .6rem .8rem; }
+
+/* ---- The website around every tool (site/assets/shell.js) ---- */
+/* Room for the top bar from the first paint, so nothing jumps when it appears. */
+body:not(.book):not(.book-page) { padding-top: 56px; }
+.site-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 56px; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.site-bar-inner { max-width: 1200px; margin: 0 auto; height: 100%; display: flex; align-items: center; gap: .75rem; padding: 0 1rem; }
+.site-brand { font-weight: 800; font-size: 1.05rem; color: var(--text); text-decoration: none; white-space: nowrap; }
+.site-bar-main { display: flex; align-items: center; gap: .5rem; flex: 1; min-width: 0; }
+.site-menus { list-style: none; margin: 0; padding: 0; display: flex; gap: .15rem; }
+.site-menu { position: relative; }
+.site-menu > summary { list-style: none; cursor: pointer; padding: .4rem .7rem; border-radius: 10px; font-weight: 600; font-size: .95rem; white-space: nowrap; }
+.site-menu > summary::-webkit-details-marker { display: none; }
+.site-menu > summary:hover, .site-menu[open] > summary { background: var(--soft); }
+.site-menu.current > summary { color: var(--accent); }
+.site-menu-panel { position: absolute; top: calc(100% + 6px); left: 0; width: 340px; max-height: 70vh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .4rem; }
+.site-menu-item { display: flex; gap: .6rem; align-items: flex-start; padding: .5rem .6rem; border-radius: 10px; text-decoration: none; color: var(--text); }
+.site-menu-item:hover, .site-menu-item:focus { background: var(--soft); }
+.site-icon { font-size: 1.3rem; line-height: 1.3; }
+.site-link-text { display: grid; }
+.site-link-text span { color: var(--muted); font-size: .85rem; line-height: 1.3; }
+.site-search { position: relative; margin-left: auto; }
+.site-search input { width: 200px; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .92rem; }
+.site-search-results { position: absolute; right: 0; top: calc(100% + 6px); width: 340px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .4rem; }
+.site-search-results .hint { margin: .4rem .6rem; }
+.site-wallet { position: relative; }
+.site-wallet details.wallet-bar { margin: 0; border: 0; background: none; padding: 0; }
+.site-wallet details.wallet-bar > summary { background: var(--accent); color: #fff; border-radius: 999px; padding: .45rem .95rem; font-size: .92rem; white-space: nowrap; }
+.site-wallet .wallet-panel { position: absolute; right: 0; top: calc(100% + 10px); width: min(380px, 92vw); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .8rem 1rem; }
+.site-menu-toggle { display: none; }
+
+/* The hero band: the tool's name, tagline and facts on colour, the path above it. */
+body.shell > header.page-hero { max-width: none; margin: 0; padding: 1.4rem max(1.5rem, calc((100vw - 1200px) / 2 + 1.5rem)) 1.6rem; background: linear-gradient(135deg, var(--soft), color-mix(in srgb, var(--soft) 40%, var(--bg))); border-bottom: 1px solid var(--border); }
+body.shell > header.page-hero .back { display: none; }
+.crumbs { font-size: .88rem; color: var(--muted); margin-bottom: .4rem; }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--accent); text-decoration: underline; }
+body.shell > header.page-hero .facts { margin-top: .8rem; }
+
+/* Tool first, the guide beside it. */
+body.shell:has(> main.with-side) > main, body.shell:has(> main.with-side) > footer { max-width: 1200px; }
+main.guide.with-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
+main.with-side > .tool-side { grid-column: 2; grid-row: 1; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
+main.with-side > .tool-main { grid-column: 1; grid-row: 1; min-width: 0; }
+main.with-side > .tool-main > h2:first-child, main.with-side > .tool-main > section:first-child { margin-top: 0; }
+.about-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: .4rem 1rem 1rem; }
+.about-box > summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
+.about-box .intro { display: grid; grid-template-columns: 1fr; gap: .6rem; margin: .4rem 0 0; }
+.about-box .intro section { padding: .7rem .8rem; }
+.about-box h2 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
+.about-box ol.steps li { font-size: .95rem; }
+.about-box .notice { font-size: .9rem; }
+
+/* More tools like this, and the footer with every group. */
+.more-tools { max-width: 1200px; margin: 1rem auto 0; padding: 0 1.5rem; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .7rem; }
+.more-card { display: flex; gap: .7rem; align-items: flex-start; padding: .9rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px; text-decoration: none; color: var(--text); transition: transform .12s, box-shadow .12s, border-color .12s; }
+.more-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .1); }
+body.shell > footer { max-width: 1200px; }
+.site-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1.2rem; padding: 1.5rem 0 1rem; margin-bottom: 1rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.site-foot h3 { font-size: .95rem; margin: 0 0 .4rem; color: var(--text); }
+.site-foot ul { list-style: none; margin: 0 0 .3rem; padding: 0; }
+.site-foot li { margin: .2rem 0; }
+.site-foot a { color: var(--muted); text-decoration: none; }
+.site-foot a:hover { color: var(--accent); text-decoration: underline; }
+
+@media (max-width: 900px) {
+  main.guide.with-side { display: block; }
+  main.with-side > .tool-side { position: static; max-height: none; overflow: visible; margin-bottom: 1rem; }
+  .site-menu-toggle { display: inline-block; margin-left: auto; padding: .4rem .8rem; border-radius: 10px; }
+  .site-bar-main { display: none; }
+  .site-bar.open .site-bar-main { display: flex; flex-direction: column; align-items: stretch; position: absolute; top: 56px; left: 0; right: 0; background: var(--card); border-bottom: 1px solid var(--border); padding: .6rem 1rem 1rem; max-height: calc(100vh - 56px); overflow-y: auto; box-shadow: 0 12px 30px rgba(20, 10, 60, .15); }
+  .site-bar.open .site-menus { flex-direction: column; }
+  .site-bar.open .site-menu-panel { position: static; width: auto; box-shadow: none; border: 0; max-height: none; }
+  .site-bar.open .site-search { margin: .5rem 0 0; }
+  .site-bar.open .site-search input { width: 100%; }
+  .site-bar.open .site-search-results { position: static; width: auto; }
+  .site-brand { font-size: .98rem; }
+  .site-wallet details.wallet-bar > summary { padding: .4rem .7rem; font-size: .85rem; }
+}
+@media (max-width: 420px) {
+  .site-wallet details.wallet-bar > summary { font-size: 0; padding: .45rem .6rem; }
+  .site-wallet details.wallet-bar > summary span[aria-hidden] { font-size: 1.1rem; } /* the 👛, or the green dot when connected */
+}
+.site-wallet details.wallet-bar > summary::after { color: inherit; opacity: .8; }
+.site-wallet .wallet-dot { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .3); }

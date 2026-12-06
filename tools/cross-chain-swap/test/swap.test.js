@@ -178,7 +178,8 @@ test('known tokens: the chain\'s own coin and listed test USDC; anything else ge
   assert.equal(knownToken('koinos-local', KOIN_TOKEN), false);
   assert.equal(knownToken('evm-1', NATIVE), true);
   assert.equal(knownToken('evm-1', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'), true); // Circle's USDC on Ethereum
-  assert.equal(knownToken('koinos-mainnet', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL'), true); // KOIN
+  assert.equal(knownToken('koinos-mainnet', '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'), true); // KOIN (the live contract)
+  assert.equal(knownToken('koinos-mainnet', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL'), false); // the old system KOIN: refuses user calls
   assert.equal(knownToken('evm-999', NATIVE), false);
 });
 

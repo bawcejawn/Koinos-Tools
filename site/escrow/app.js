@@ -534,7 +534,9 @@ $('deploy').addEventListener('click', async () => {
     const account = $('deploy-account').value;
     if (!account || !state.accounts.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
     if (!$('deploy-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
-    if (account === $('wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
+    // When only one account is shared, the page picks it as "your wallet" by itself: that is the new account the
+    // person shared on purpose, not their own wallet, so it is allowed (the setup-account checks below still run).
+    if (account === $('wallet').value && state.accounts.length > 1) throw new Error('Pick a NEW account, not your own wallet.');
     if (!state.bytecode) state.bytecode = await loadCode();
     const r = await deployEscrow({
       provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account), bytecode: state.bytecode, network: net.network,

@@ -17,6 +17,8 @@
 // - Other pages get their address box (input[data-wallet-fill]) filled.
 // Text only: addresses are shown with textContent.
 
+import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
+
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 export const EVM_CHAINS = ['Ethereum', 'Base', 'BNB Chain', 'Arbitrum', 'OP', 'Polygon', 'Avalanche'];
@@ -252,8 +254,6 @@ function updateSummary() {
   const text = k ? (name ? `@${name}` : short(k)) : short(e);
   summaryLabel.replaceChildren(make('span', { class: 'wallet-dot', 'aria-hidden': 'true' }), make('span', { class: 'sr-only', text: 'Wallet connected: ' }), text);
   summaryLabel.title = [k, e].filter(Boolean).join(' · ');
-  const more = rememberedList('koinos').length;
-  if (more > 1) summaryLabel.append(make('span', { class: 'hint wallet-more', text: ` (${more} accounts)` }));
 }
 
 // Called when a wallet shares accounts, from the header or from a page's own button.
@@ -437,7 +437,7 @@ export function startWalletBar() {
       make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase. It remembers only your public address, on this device, until you press Disconnect.' }),
       row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
       row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps (test networks for now).', METAMASK_URL, 'Get MetaMask')));
-  header.append(bar);
+  (document.getElementById('site-wallet') ?? header).append(bar);
   updateSummary();
   addConnectPrompts();
   const known = remembered('koinos');

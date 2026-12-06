@@ -45,7 +45,11 @@ test('the gift key: made with getRandomValues, used only to sign a claim, kept i
   assert.equal([...code(lib).matchAll(/\.signHash\(/g)].length, 2);
   assert.match(lib, /\.signHash\(await createDigest\(what\)\)/);
   assert.match(lib, /\.signHash\(await claimDigest\(/);
-  for (const c of [app, lib]) assert.doesNotMatch(code(c), /localStorage|sessionStorage|indexedDB|document\.cookie/);
+  assert.doesNotMatch(code(lib), /localStorage|sessionStorage|indexedDB|document\.cookie/);
+  // the page reads the address book (like Pay me links) and stores nothing itself: never the gift key
+  assert.doesNotMatch(code(app), /sessionStorage|indexedDB|document\.cookie|setItem|storeBook|saveEntry/);
+  assert.deepEqual([...code(app).matchAll(/localStorage/g)].length, 1, 'only bookStorage() touches it');
+  assert.match(app, /function bookStorage\(\) \{\s*try \{\s*return window\.localStorage;/);
   assert.match(lib, /url\.search = '';\s*url\.hash = `gift=/);
   assert.match(page, /<meta name="referrer" content="no-referrer">/);
 });
@@ -71,10 +75,11 @@ test('nodes: mainnet is the official node, local is the kit; outside links open 
   }
 });
 
-test('the page is an app: where line, wallet on top, make and open views, my gifts with take back; tied to Pay me links', () => {
-  assert.match(page, /<section class="app-card">[\s\S]*id="where"[\s\S]*id="connect"[\s\S]*id="make"[\s\S]*id="open" class="panel" hidden/);
-  for (const id of ['amount', 'token-pick', 'days', 'note', 'make-gift', 'made-link', 'qr', 'mine', 'claim-to', 'claim', 'deploy']) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(app, /The gift contract is not on mainnet yet\. Try gifts on the local test chain/);
+test('the page is an app: where line, wallet on top, send a gift, gifts I got, then gift links folded away; tied to Pay me links', () => {
+  assert.match(page, /<section class="app-card">[\s\S]*id="where"[\s\S]*id="connect"[\s\S]*id="send" class="panel"[\s\S]*id="got" class="panel"[\s\S]*<details id="link-gift">[\s\S]*id="make"[\s\S]*<\/details>[\s\S]*id="open" class="panel" hidden/);
+  for (const id of ['send-to', 'send-amount', 'send-token-pick', 'send-note', 'send-check', 'send-preview', 'send-now', 'got-address', 'got-show', 'got-list', 'amount', 'token-pick', 'days', 'note', 'make-gift', 'made-link', 'qr', 'mine', 'claim-to', 'claim', 'deploy']) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /The gift contract is not on Koinos mainnet yet, so gift links work only on the local test chain/);
+  assert.match(app, /\$\('link-where'\)\.hidden = !\(main && !has\)/);
   assert.match(page, /href="\.\.\/pay-links\/"/);
 });
 
