@@ -40,3 +40,4 @@ tools/book-rewards/contract/build/
 tools/book-sponsor/contract/build/
 tools/book-site/out/
 test-results/
+tools/koincity-stakes/e2e/contracts/koincity-double/build/
