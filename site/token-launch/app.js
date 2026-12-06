@@ -4,6 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
+import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 import { kondorAccounts } from '../assets/wallet.js';
 
@@ -11,7 +12,7 @@ import { kondorAccounts } from '../assets/wallet.js';
 const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null };
+const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null, markReviewed: null };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -120,7 +121,7 @@ function unreview() {
 
 function updateButtons() {
   $('launch').disabled = state.busy || !state.reviewed || !state.bytecode;
-  for (const id of ['connect', 'review', 'network', 'read-token', 'do-action']) $(id).disabled = state.busy;
+  for (const id of ['connect', 'review', 'network', 'read-token', 'do-action', 'lq-mark']) $(id).disabled = state.busy;
 }
 
 function setBusy(busy) {
@@ -248,7 +249,7 @@ $('launch').addEventListener('click', async () => {
       onStep: (s) => { step = s; say('launch-status', steps[s] ?? s); },
     });
     unreview();
-    say('launch-status', `Done: ${result.info.settings.name} (${result.info.settings.symbol}) is live at ${result.token} (block ${result.blockNumber}). Next: add it to a pool from your main wallet, then mark that pool below.`, 'ok');
+    say('launch-status', `Done: ${result.info.settings.name} (${result.info.settings.symbol}) is live at ${result.token} (block ${result.blockNumber}). Next: add liquidity on A Few Pools (the last step).`, 'ok');
     $('manage-token').value = result.token;
     await readToken();
   } catch (e) {
@@ -307,6 +308,7 @@ async function readToken() {
   } catch (e) {
     say('action-status', `Could not read the token: ${e.message}`, 'bad');
   }
+  showLiquidity();
 }
 
 const HELP = {
@@ -353,41 +355,24 @@ $('action').addEventListener('change', updateAction);
 for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token', 'network', 'custom-url', 'action-amount', 'action-cap', 'action-days',
   'action-close', 'action-percent', 'action-max-wallet', 'action-max-tx', 'action-remove-limits', 'action-logo', 'action-website', 'action-description']) $(id).addEventListener('input', unreviewAction);
 
-$('do-action').addEventListener('click', async () => {
+// Review, then send, one owner action. ui = { button, review, status, confirm (checkbox or null), reset }.
+async function runOwnerAction(action, params, ui) {
   if (!state.token || state.busy) return;
-  const action = $('action').value;
-  const params = {
-    buyTax: $('action-buy').value,
-    sellTax: $('action-sell').value,
-    address: $('action-address').value.trim(),
-    enabled: $('action-enabled').value !== 'off',
-    amount: $('action-amount').value,
-    cap: $('action-cap').value,
-    days: $('action-days').value,
-    close: $('action-close').checked,
-    percent: $('action-percent').value,
-    maxWalletPercent: $('action-max-wallet').value,
-    maxTxPercent: $('action-max-tx').value,
-    removeAll: $('action-remove-limits').checked,
-    logoUrl: $('action-logo').value,
-    website: $('action-website').value,
-    description: $('action-description').value,
-  };
   let step = 'start';
   setBusy(true);
   try {
     const { address, info } = state.token;
     // Checked here first, so a mistake never opens Kondor.
     const { words } = await buildOwnerAction(address, action, params, info.settings);
-    if (ONE_WAY.includes(action) && !$('action-confirm').checked) throw new Error('Tick "I understand this can never be undone" first.');
+    if (ONE_WAY.includes(action) && !ui.confirm?.checked) throw new Error('Tick "I understand this can never be undone" first.');
     const key = JSON.stringify({ address, action, params });
-    if (state.actionReviewed !== key) {
-      state.actionReviewed = key;
-      const box = $('action-review');
+    if (ui.reviewed() !== key) {
+      ui.setReviewed(key);
+      const box = $(ui.review);
       box.className = `answer ${ONE_WAY.includes(action) ? 'unsure' : 'good'}`;
       box.replaceChildren(el('p', {}, el('strong', { text: `${ACTIONS[action]}: ` }), words));
-      $('do-action').textContent = 'Send';
-      say('action-status', 'Read what will happen, then press Send. Kondor opens twice.', 'ok');
+      $(ui.button).textContent = 'Send';
+      say(ui.status, 'Read what will happen, then press Send. Kondor opens twice.', 'ok');
       return;
     }
     const owner = info.settings.owner;
@@ -411,18 +396,88 @@ $('do-action').addEventListener('click', async () => {
       action,
       params,
       network: net.network,
-      onStep: (s) => { step = s; say('action-status', steps[s] ?? s); },
+      onStep: (s) => { step = s; say(ui.status, steps[s] ?? s); },
     });
     await readToken();
-    say('action-status', `Done: ${words}`, 'ok');
-    unreviewAction();
+    say(ui.status, `Done: ${words}`, 'ok');
+    ui.reset();
   } catch (e) {
-    say('action-status', describeError(e, step), 'bad');
-    unreviewAction();
+    say(ui.status, describeError(e, step), 'bad');
+    ui.reset();
   } finally {
     setBusy(false);
   }
-});
+}
+
+$('do-action').addEventListener('click', () => runOwnerAction($('action').value, {
+  buyTax: $('action-buy').value,
+  sellTax: $('action-sell').value,
+  address: $('action-address').value.trim(),
+  enabled: $('action-enabled').value !== 'off',
+  amount: $('action-amount').value,
+  cap: $('action-cap').value,
+  days: $('action-days').value,
+  close: $('action-close').checked,
+  percent: $('action-percent').value,
+  maxWalletPercent: $('action-max-wallet').value,
+  maxTxPercent: $('action-max-tx').value,
+  removeAll: $('action-remove-limits').checked,
+  logoUrl: $('action-logo').value,
+  website: $('action-website').value,
+  description: $('action-description').value,
+}, {
+  button: 'do-action', review: 'action-review', status: 'action-status', confirm: $('action-confirm'),
+  reviewed: () => state.actionReviewed, setReviewed: (k) => { state.actionReviewed = k; }, reset: unreviewAction,
+}));
+
+// ---------- add liquidity on A Few Pools ----------
+// A Few Pools makes the pool and takes the deposit on its own page; here the token gets ready for it.
+
+function unreviewMark() {
+  state.markReviewed = null;
+  $('lq-mark-review').replaceChildren();
+  $('lq-mark-review').className = '';
+  $('lq-mark').textContent = 'Mark A Few Pools as a pool';
+}
+
+function showLiquidity() {
+  unreviewMark();
+  const box = $('lq-checks');
+  box.replaceChildren();
+  $('lq-mark-row').hidden = true;
+  $('lq-go').hidden = true;
+  const token = state.token;
+  if (pickNetwork().network !== 'mainnet') {
+    box.className = 'answer unsure';
+    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" in step 5 and read your token in "Manage a token".' }));
+    return;
+  }
+  if (!token) {
+    box.className = 'answer unsure';
+    box.append(el('p', { text: 'Launch a token first, or read one in "Manage a token".' }));
+    return;
+  }
+  const checks = liquidityChecks(token.info);
+  const blocked = checks.some((c) => c.ok === false && c.key !== 'pool');
+  box.className = `answer ${blocked ? 'unsure' : 'good'}`;
+  box.append(el('p', {}, el('strong', { text: `${token.info.settings.symbol} on A Few Pools` })),
+    el('ul', {}, ...checks.map((c) => el('li', { text: `${c.ok === true ? '✓' : c.ok === false ? '✗' : '•'} ${c.text}` }))));
+  const marked = checks.find((c) => c.key === 'pool')?.ok === true;
+  $('lq-mark-row').hidden = marked || !token.info.settings.owner;
+  try {
+    $('lq-go').href = afpLaunchLink(token.address, $('lq-pair').value);
+    $('lq-go').hidden = false;
+  } catch (e) {
+    say('lq-status', e.message, 'bad');
+  }
+}
+
+$('lq-pair').addEventListener('change', showLiquidity);
+$('lq-mark').addEventListener('click', () => runOwnerAction('set_pool', { address: AFP_POOL, enabled: true }, {
+  button: 'lq-mark', review: 'lq-mark-review', status: 'lq-status', confirm: null,
+  reviewed: () => state.markReviewed, setReviewed: (k) => { state.markReviewed = k; }, reset: unreviewMark,
+}));
+$('lq-rules').replaceChildren(...lockTable().map((l) => el('li', { text: l })));
 
 $('read-token').addEventListener('click', readToken);
 
@@ -434,7 +489,7 @@ for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax',
   $(id).addEventListener('input', () => { updateTaxExample(); updateOptions(); unreview(); });
 }
 $('token-account').addEventListener('input', () => { unreview(); showManaNeed(); });
-$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showManaNeed(); });
+$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showManaNeed(); showLiquidity(); });
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 async function loadCode() {
@@ -465,6 +520,7 @@ $('custom-row').hidden = $('network').value !== 'custom';
 updateTaxExample();
 updateOptions();
 updateAction();
+showLiquidity();
 updateButtons();
 loadCode();
 if (ADDRESS.test(params.get('token') ?? '')) {
