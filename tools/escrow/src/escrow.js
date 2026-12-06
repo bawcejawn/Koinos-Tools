@@ -39,6 +39,7 @@ export const DEPLOYMENTS = Object.freeze({ mainnet: null });
 export const STATE = Object.freeze({ 1: 'open', 2: 'done', 3: 'cancelled' });
 export const MAX_DAYS = 366;
 export const MAX_NOTE = 100;
+export const MAX_DECIMALS = 36;
 const DAY_MS = 24 * 3600 * 1000;
 const U64_MAX = 2n ** 64n - 1n;
 const REFUSE = 'The transaction is not the one that was built';
@@ -165,7 +166,25 @@ export async function readTokenMeta(nodeUrl, provider, token) {
   } catch {
     approve = false;
   }
-  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals: Number(info.decimals ?? 0), approve };
+  const decimals = Number(info.decimals ?? 0);
+  // A token can say anything: a huge number of decimals would freeze the page in 10n ** decimals.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error(`This token says it has ${String(info.decimals).slice(0, 12)} decimals, which no real token has.`);
+  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals, approve };
+}
+
+// The price of 1 "give" token in "get" tokens, for showing a deal like an order. BigInt math, cut (not
+// rounded) to about 6 significant digits; a price too small to show says so instead of showing 0.
+export function unitPrice(giveAmount, giveDecimals, getAmount, getDecimals) {
+  const give = BigInt(giveAmount);
+  if (give <= 0n) return null;
+  const scale = 10n ** 12n;
+  const q = (BigInt(getAmount) * 10n ** BigInt(giveDecimals) * scale) / (give * 10n ** BigInt(getDecimals));
+  if (q === 0n) return BigInt(getAmount) === 0n ? '0' : 'less than 0.000000000001';
+  const whole = q / scale;
+  const frac = (q % scale).toString().padStart(12, '0');
+  const digits = whole > 0n ? Math.max(0, 6 - whole.toString().length) : frac.search(/[1-9]/) + 6;
+  const cut = frac.slice(0, Math.min(12, digits)).replace(/0+$/, '');
+  return cut ? `${whole}.${cut}` : whole.toString();
 }
 
 // ---------- plain words ----------
