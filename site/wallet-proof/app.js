@@ -1,0 +1,192 @@
+// Prove I own this wallet. The only thing this page asks a wallet for is a signature of a proof message
+// (it starts with "Koinos wallet proof"): never a transaction. Checking a proof is done here, from the
+// link alone: nothing is read from or sent to the chain. This file never sees a private key.
+// Everything from a link, the address book or the person is shown with textContent only.
+// The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
+
+import {
+  challengeLink, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof, verifyProof,
+} from '../lib/tools/wallet-proof/src/proof.js';
+import { loadBook } from '../lib/tools/address-book/src/address-book.js';
+
+const $ = (id) => document.getElementById(id);
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+const params = new URLSearchParams(location.search);
+const state = { connected: null, busy: false, proof: null, asked: null };
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(id, text, kind = '') {
+  const box = $(id);
+  box.className = `result${kind ? ` ${kind}` : ''}`;
+  box.textContent = text;
+}
+
+const base = () => new URL('./', location.href).href;
+
+function bookStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// ---- tabs ----
+
+function show(view) {
+  for (const id of ['prove', 'ask', 'check']) $(id).hidden = id !== view;
+  $('tabs').hidden = view === 'check';
+  $('tab-prove').setAttribute('aria-selected', String(view === 'prove'));
+  $('tab-ask').setAttribute('aria-selected', String(view === 'ask'));
+}
+$('tab-prove').addEventListener('click', () => show('prove'));
+$('tab-ask').addEventListener('click', () => show('ask'));
+
+// ---- prove ----
+
+function draft() {
+  if (!state.connected) return null;
+  return proofMessage({ address: state.connected, note: $('note').value, challenge: $('challenge').value.trim(), date: new Date() });
+}
+
+function preview() {
+  $('proved').hidden = true;
+  try {
+    const m = draft();
+    $('message-box').hidden = !m;
+    if (m) $('message').textContent = m;
+    $('sign').disabled = !m || state.busy;
+    if (m && state.asked?.wallet && state.asked.wallet !== state.connected) say('prove-status', `The person asked about ${state.asked.wallet}, but Kondor connected ${state.connected}. Pick that account in Kondor if it is yours.`, 'warn');
+  } catch (e) {
+    $('sign').disabled = true;
+    say('prove-status', e.message, 'bad');
+  }
+}
+$('note').addEventListener('input', preview);
+$('challenge').addEventListener('input', preview);
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(timer));
+}
+
+// The header's Connect wallet presses this button too (site/assets/wallet.js).
+$('connect').addEventListener('click', async () => {
+  show('prove');
+  if (!window.kondor) {
+    say('prove-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
+    return;
+  }
+  say('prove-status', 'Waiting for Kondor… pick the account you want to prove.');
+  try {
+    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
+    if (!address) throw new Error('Kondor did not share an account.');
+    state.connected = address;
+    $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
+    say('prove-status', 'Connected. Add a note, check the message, then press Sign.', 'ok');
+    preview();
+  } catch (e) {
+    say('prove-status', String(e?.message ?? e).slice(0, 200), 'bad');
+  }
+});
+
+$('sign').addEventListener('click', async () => {
+  if (state.busy || !state.connected) return;
+  state.busy = true;
+  $('sign').disabled = true;
+  try {
+    const message = draft();
+    $('message').textContent = message;
+    say('prove-status', 'Kondor opens: check it shows the same message, then accept. Nothing is sent.');
+    const signer = window.kondor.getSigner(state.connected);
+    const signature = await withTimeout(signProof(signer, message), 180_000, 'Kondor did not answer. Try again.');
+    const r = await verifyProof({ message, signature }); // never hand out a proof that would not check out
+    if (!r.ok) throw new Error('Kondor signed with another account than the one connected. Connect the right account and try again.');
+    const link = proofLink({ message, signature }, base());
+    $('proof-link').textContent = link;
+    $('proof-open').href = link;
+    $('proved').hidden = false;
+    say('prove-status', 'Signed. Nothing was sent and no Mana was spent.', 'ok');
+  } catch (e) {
+    say('prove-status', /reject|denied|cancel/i.test(String(e?.message ?? e)) ? 'You said no in Kondor. Nothing was signed.' : String(e?.message ?? e).slice(0, 200), 'bad');
+  } finally {
+    state.busy = false;
+    preview();
+    $('proved').hidden = !$('proof-link').textContent;
+  }
+});
+
+// ---- ask ----
+
+$('make-challenge').addEventListener('click', () => {
+  try {
+    const wallet = $('ask-wallet').value.trim();
+    const code = newChallenge();
+    const link = challengeLink({ challenge: code, wallet }, base());
+    $('challenge-code').textContent = code;
+    $('challenge-link').textContent = link;
+    $('challenge-made').hidden = false;
+    say('ask-status', '');
+  } catch (e) {
+    say('ask-status', e.message, 'bad');
+  }
+});
+
+// ---- check ----
+
+async function check() {
+  const expect = $('expect').value.trim();
+  const r = await verifyProof(state.proof, { expectChallenge: expect });
+  $('verdict').className = `answer ${r.ok ? 'good' : 'bad'}`;
+  $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: r.ok ? '✅ This wallet signed this proof' : '❌ Do not trust this proof' })));
+  $('findings').replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level === 'good' ? 'info' : f.level}`, text: f.text })));
+  const p = r.proof;
+  const rows = [];
+  if (p) {
+    rows.push(['Wallet', p.address]);
+    if (p.note) rows.push(['Note', p.note]);
+    rows.push(['Challenge code', p.challenge || 'none']);
+    rows.push(['Signed', p.signed.toLocaleString()]);
+    const storage = bookStorage();
+    const book = storage ? (await loadBook(storage)).book : { entries: [] };
+    const known = book.entries.find((e) => e.address === p.address);
+    if (known) rows.push(['In your address book as', known.label]);
+  }
+  $('details').replaceChildren(...rows.map(([k, v]) => el('li', {}, el('strong', { text: `${k}: ` }), v)));
+}
+$('recheck').addEventListener('click', () => check());
+
+// ---- start ----
+
+try {
+  const proof = readProofLink(params);
+  const asked = proof ? null : readChallengeLink(params);
+  if (proof) {
+    state.proof = proof;
+    show('check');
+    check();
+  } else if (asked) {
+    state.asked = asked;
+    $('challenge').value = asked.challenge;
+    $('asked').hidden = false;
+    $('asked').replaceChildren(el('p', { text: `Someone asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their code is filled in below.` }));
+    show('prove');
+  } else {
+    show('prove');
+  }
+} catch (e) {
+  show('check');
+  $('verdict').className = 'answer bad';
+  $('verdict').replaceChildren(el('p', { text: `${e.message} Ask for the link again.` }));
+}

@@ -77,6 +77,7 @@ export const TOOL_SOURCES = [
   'tools/pay-links/src',
   'tools/split-bill/src',
   'tools/tip-jar/src',
+  'tools/wallet-proof/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
