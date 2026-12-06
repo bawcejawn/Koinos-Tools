@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Prove I own this wallet · Koinos Tools</title>
+  <meta name="description" content="Prove a Koinos wallet is yours by signing a short message in your own wallet. No coins move, no Mana is spent. Anyone can check the proof.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">✍️</span><h1>Prove I own this wallet</h1></div>
+    <p class="tagline">Prove a wallet is yours with a signed message, no coins moved.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free, no Mana</li><li>Nothing is sent</li><li>Anyone can check it</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A way to show "this wallet is mine" without moving a coin. Your wallet signs a short message, like a signature on a letter. Anyone can check the signature came from that wallet.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Giveaways, support chats and face-to-face trades often need proof that a wallet is yours. Sending a "test" coin costs Mana and proves less. A signature proves it for free, and scammers can't fake it.</p>
+        <p class="example"><strong>Example:</strong> you won a giveaway on Discord. The host sends you a challenge link, you sign, and send back your proof. The host sees ✅ with their own code in it, and pays you.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li><strong>To ask someone:</strong> open <strong>Ask for proof</strong>, make a challenge link and send it to them.</li>
+      <li><strong>To prove:</strong> open the link (or this page), press <strong>Connect Kondor</strong>, add a note, then <strong>Sign</strong>.</li>
+      <li>Kondor shows the message. Read it and accept: nothing is sent and no Mana is spent.</li>
+      <li>Send the proof link back. The person who asked opens it and types their code: ✅ means proven.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only asks Kondor to sign a message that starts with "Koinos wallet proof", never a transaction. Never sign a message someone else wrote for you on another site.</p>
+
+    <section class="app-card">
+      <p class="where good">Works for any Koinos wallet. Nothing is read from or sent to the chain.</p>
+      <div id="tabs" class="tablist" role="tablist" aria-label="Wallet proof">
+        <button type="button" role="tab" id="tab-prove" aria-controls="prove" aria-selected="true">Prove it's mine</button>
+        <button type="button" role="tab" id="tab-ask" aria-controls="ask" aria-selected="false">Ask for proof</button>
+      </div>
+
+      <section id="prove" class="panel">
+        <div id="asked" class="answer" hidden></div>
+        <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button></p>
+        <div class="form">
+          <label for="note">Note (who asked, and what for)</label>
+          <input id="note" type="text" placeholder="For Bob's giveaway on Discord" autocomplete="off" maxlength="140">
+          <label for="challenge">Challenge code (from the person who asked, if they gave one)</label>
+          <input id="challenge" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
+          <div id="message-box" hidden>
+            <p><strong>The message you will sign</strong></p>
+            <div id="message" class="message-preview"></div>
+          </div>
+          <button id="sign" type="button" disabled>Sign</button>
+        </div>
+        <p id="prove-status" class="result" role="status" aria-live="polite"></p>
+        <div id="proved" class="answer good" hidden>
+          <p><strong>Your proof is ready. Send this link to the person who asked.</strong></p>
+          <div class="code"><button type="button" class="copy" data-copy="proof-link">Copy</button><pre id="proof-link"></pre></div>
+          <p class="actions"><a id="proof-open" href="#">Check it yourself</a></p>
+        </div>
+        <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>.</p>
+      </section>
+
+      <section id="ask" class="panel" hidden>
+        <div class="form">
+          <label for="ask-wallet">Their wallet (optional)</label>
+          <input id="ask-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="make-challenge" type="button">Make a challenge link</button>
+        </div>
+        <p id="ask-status" class="result" role="status" aria-live="polite"></p>
+        <div id="challenge-made" class="answer good" hidden>
+          <p><strong>Your code is <span id="challenge-code"></span>. Write it down.</strong> Send this link; they sign and send back a proof link. Open it and check it shows your code.</p>
+          <div class="code"><button type="button" class="copy" data-copy="challenge-link">Copy</button><pre id="challenge-link"></pre></div>
+        </div>
+      </section>
+
+      <section id="check" class="panel" hidden>
+        <div id="verdict" class="answer"></div>
+        <ul id="findings" class="findings"></ul>
+        <ul id="details"></ul>
+        <div class="form">
+          <label for="expect">Your challenge code (to check it is in this proof)</label>
+          <input id="expect" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
+          <button id="recheck" type="button" class="secondary">Check again</button>
+        </div>
+        <p class="hint">Want to prove your own wallet? <a href="./">Start here</a>.</p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Check a proof from your own bot or app (Node.js 22 with koilib, or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readProofLink, verifyProof } from './tools/wallet-proof/src/proof.js';
+
+const proof = readProofLink(new URL(linkTheySent).search);
+const { ok, findings } = await verifyProof(proof, { expectChallenge: 'Ab3dEf7h' });
+console.log(ok, findings.map((f) => f.text));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The message says which wallet, your note, the challenge code and the time. Kondor signs the SHA-256 of it, the same as koilib's <code>signMessage</code>.</li>
+        <li>Checking recovers the public key from the signature and turns it into an address. If it is the wallet in the message, only that wallet's owner could have signed.</li>
+        <li>A copied proof can be shown again by someone else. That is what the challenge code is for: ask with a fresh code, and only accept a proof that holds it. The page shows ✅ only once you type your code.</li>
+        <li>Only sign a proof on this page, and put who asked in the note ("for Bob on Discord"), so a proof made for one person can't be passed off to another.</li>
+        <li>Nothing is read from or sent to the chain. The proof lives in the link.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Bitcoin and Ethereum wallets have "sign message" and "verify message" (EIP-191 on Ethereum). Kondor and koilib can sign a message, but we found no page to make or check a wallet proof for Koinos.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-proof">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

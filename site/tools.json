@@ -577,8 +577,8 @@
       "category": "wallet",
       "summary": "Sign a short message in your own wallet to prove you control an address, without sending anything or paying Mana. Share the proof as a link; anyone can check it on a verify page. Good for giveaways, support and trading face to face.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "wallet-proof"
     }
   ]
 }

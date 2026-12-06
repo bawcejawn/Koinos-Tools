@@ -149,3 +149,30 @@ post, a developer in a GitHub README. A fan taps it, picks 5 KOIN and tips from 
   The tip jar builds no transaction.
 - Carl wants the button on A Few Pools too: A Few Pools pastes the same line (a link to this page), so
   nothing of A Few Pools' code is shared and nothing of ours runs there.
+
+## Item 57: Prove I own this wallet
+
+**Real-world use.** A giveaway host on Discord needs to know the winner's wallet is really theirs
+before paying. A buyer meeting a seller face to face wants to see the seller controls the wallet with
+the tokens. Support staff want proof before helping with an account.
+
+**What exists.**
+- Bitcoin wallets have "sign message" and "verify message"; Ethereum has EIP-191 personal messages and
+  EIP-4361 "Sign-In with Ethereum". Etherscan has a verify-signature page.
+- Koinos: koilib has `Signer.signMessage` (the SHA-256 of the message) and `Signer.recoverAddress`, and
+  Kondor's signer has `signMessage`. We found no page that makes or checks a wallet proof.
+
+**How it is built.**
+- The message is plain lines a person can read in Kondor before signing: "Koinos wallet proof", the
+  wallet, a note, an optional challenge code, the time, and "Signing this moves no coins and gives no
+  access". Its first line is fixed text, so it can never be a transaction's or block's hash, and the
+  page only ever asks Kondor to sign a message in this exact shape.
+- The proof is the message plus the signature, in a link. Checking it needs no node: the public key is
+  recovered from the signature and turned into an address, which must be the wallet in the message.
+- A proof can be copied and shown again by someone else. The answer, as with Sign-In with Ethereum's
+  nonce, is a challenge: the person asking makes a fresh 8-letter code (a challenge link), and only
+  accepts a proof that holds it. The check page turns green only when the asker types that code; a good
+  signature without it stays amber ("signed by this wallet, but not yet proof it was made for you"). It
+  also shows the proof's age, and the note should name who asked, so a proof can't be passed on.
+- The checker refuses messages with extra, repeated, reordered or hidden-character lines, so what is
+  shown is exactly what was signed.

@@ -74,6 +74,7 @@ button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px s
 .bad { color: #c0392b; font-weight: 600; }
 .back { display: inline-block; margin-bottom: .5rem; }
 a.button { display: inline-block; padding: .55rem 1.1rem; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+.tablist[hidden] { display: none; }
 .tablist { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 2px solid var(--border); }
 .tablist [role="tab"] { background: var(--card); color: var(--text); border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; padding: .6rem 1rem; font-weight: 600; }
 .tablist [role="tab"][aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -451,3 +452,6 @@ a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; 
 /* Tip jar: the preview of the button a site pastes (the snippet carries the same look inline). */
 a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; background: #1f8a4c; color: #fff; font-weight: 600; text-decoration: none; }
 #amount-buttons button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+/* Prove I own this wallet: the exact message the wallet will sign, line by line. */
+.message-preview { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; background: var(--bg, transparent); border: 1px dashed var(--border); border-radius: 8px; padding: .6rem .8rem; }

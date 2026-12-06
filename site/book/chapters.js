@@ -256,6 +256,18 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'wallet-proof',
+        text: 'Sam won the bake-off prize! The host asks: is that wallet really yours? Sam signs a short note in the wallet. No coins move, and the host sees a green tick.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'lee:cheer'], props: ['phonebig'], say: 'It is mine!' },
+        tools: ['wallet-proof'],
+        quiz: {
+          q: 'What does signing a wallet proof cost?',
+          options: ['Nothing: no coins move and no Mana is spent', 'A small fee in KOIN'],
+          answer: 0,
+          why: 'Signing a message is not a transaction. Only sign messages that start with Koinos wallet proof.',
+        },
+      },
+      {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
