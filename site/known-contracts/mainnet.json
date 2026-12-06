@@ -1,0 +1,71 @@
+{
+  "standard": "koinos-known-contracts/1",
+  "name": "Koinos Tools known contracts",
+  "network": "mainnet",
+  "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+  "updated": "2026-12-06",
+  "contracts": [
+    {
+      "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+      "name": "A Few Pools pool contract",
+      "project": "A Few Pools",
+      "kind": "pools",
+      "site": "https://afewpools.com/pools.html",
+      "codeSha256": "a8cf1a548de1750484714fa2d55fe87eaf651f336c5766f2a7dbde0800638c7f",
+      "updatesOften": true,
+      "checked": "2026-12-06",
+      "note": "One contract holds every A Few Pools pair: swaps, liquidity and the time-weighted price."
+    },
+    {
+      "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+      "name": "A Few Pools baskets contract",
+      "project": "A Few Pools",
+      "kind": "baskets",
+      "site": "https://afewpools.com/baskets.html",
+      "codeSha256": "8931872a83f63bb9f8cef0e4562adbce85bc35357a1d733b861b5b6945edeb6a",
+      "updatesOften": true,
+      "checked": "2026-12-06",
+      "note": "Saved and sponsored Baskets (a mix of tokens bought in one go)."
+    },
+    {
+      "address": "17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s",
+      "name": "KoinDX swap (periphery)",
+      "project": "KoinDX",
+      "kind": "router",
+      "site": "https://koindx.com",
+      "codeSha256": "a835153f9259c73bc35cc4fd22027402fb2e3891d450f22d1719b4419c875fdf",
+      "updatesOften": false,
+      "checked": "2026-12-06"
+    },
+    {
+      "address": "1Bke72aGbpq4brDY3m1UQxRCGBB9GPTJQz",
+      "name": "Trade Koinos order book",
+      "project": "Trade Koinos",
+      "kind": "order-book",
+      "site": "https://tradekoinos.com",
+      "codeSha256": "c6035b2c5e4a9b341180737c2c199c0e6f7378f78c5a5cbd8691318fb20d3367",
+      "updatesOften": false,
+      "checked": "2026-12-06"
+    },
+    {
+      "address": "1JpcbhG3PtPyDS8yumjoBC4EPHnN9tQVwQ",
+      "name": "KoinCity staking pools",
+      "project": "KoinCity",
+      "kind": "staking",
+      "site": "https://koincity.com",
+      "codeSha256": "093f8e27ce12674eacb778ec4db69e18415ebe8f1587b0b94fb05e26e4471850",
+      "updatesOften": false,
+      "checked": "2026-12-06"
+    },
+    {
+      "address": "1FT1D2jLKeeEFcfG5Zo7WKfYNHH9MMeK5N",
+      "name": "KoinCity token locks",
+      "project": "KoinCity",
+      "kind": "locks",
+      "site": "https://koincity.com",
+      "codeSha256": "f773c0faca87684422923ff60f337ec61d4793d1a9db787bf6bb699958c07212",
+      "updatesOften": false,
+      "checked": "2026-12-06"
+    }
+  ]
+}

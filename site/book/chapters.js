@@ -126,6 +126,12 @@ export const CHAPTERS = [
         tools: ['liquidity-positions'],
       },
       {
+        id: 'known-contracts',
+        text: 'A long address pops up: 17JXK…DebR. What is it? Sam looks it up. It is the A Few Pools pool. Now Sam knows.',
+        scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'A Few Pools!' },
+        tools: ['known-contracts'],
+      },
+      {
         id: 'names',
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },

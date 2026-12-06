@@ -84,3 +84,23 @@ were read from their ABIs and real mainnet receipts (2026-12-06). The wallet his
 - Value in KOIN when the pool holds KOIN (then vUSDT, vUSDC, VHP, vETH).
 - A Few Pools comes first in the list and in the buttons (Swap on A Few Pools, add or take out liquidity there);
   KoinDX is shown second. A test chain takes pasted test copies of both kinds of pool.
+
+## Item 48: Known contracts list
+
+**What exists.** This repo's upgrade watch list watches some app contracts for upgrades, and its ABI registry says
+how to call them; the wallet scanner had two app names written into its code. Explorers label a few addresses on
+their own pages. We found no open, machine-readable list of app contracts with their code fingerprints.
+
+**What we reuse.** Nothing from A Few Pools' code: its contract addresses come from its public site settings,
+and every fingerprint was read from mainnet with `get_contract_metadata` (2026-12-06). The A Few Pools Roadmap
+votes contract is not on mainnet yet; it is added when Carl deploys it.
+
+**Design, and why.**
+
+- A small standard, `koinos-known-contracts/1` (`standards/known-contracts`), and one file on the site. Fields:
+  address, name, project, kind, site, code fingerprint, whether the owner updates it often, and the day checked.
+- A Few Pools comes first. Its contracts are marked "updated often" (Carl ships upgrades continuously), so a new
+  fingerprint is printed as "update the list", not raised as an alarm; other contracts changing code fail the
+  weekly check.
+- The wallet scanner reads the file with its other lists, so the scanner, wallet history and preview before
+  signing show these names. Names must match the watch list and the ABI registry where they overlap (a test).

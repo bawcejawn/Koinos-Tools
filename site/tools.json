@@ -468,9 +468,9 @@
       "tagline": "Names and fingerprints of well-known contracts",
       "kind": "standard",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "An open file with the name, address and code fingerprint of well-known contracts, starting with the A Few Pools pools, Baskets and votes contracts, so the wallet scanner, upgrade watcher and ABI registry can label them.",
-      "page": null
+      "page": "known-contracts"
     },
     {
       "id": "koin-usd-price",
