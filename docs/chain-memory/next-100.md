@@ -5,6 +5,69 @@ Made 2026-12-06 from Carl's whole-chain scan (mainnet up to block 41,649,700, sa
 the numbers to build or skip; picked ideas then join `README.md` and `site/tools.json` as `planned`, at the
 end, with the next free roadmap number (58 onward). So "Idea 7" here is not "item 7" on the site.
 
+## Carl's picks (2026-12-06)
+
+Carl kept 50 ideas to build now, in this order, after roadmap item 34 (Chain memory). They are on the roadmap
+as items 58 to 107. The other 50 are phase 2, to revisit later. Contract templates all went to phase 2;
+idea 32 (Mana sponsor for any app) is the first to bring back. Carl builds with the project threads only (no
+Claude Code on his PC for now), so ideas 2 and 48 read public nodes from a GitHub Action instead of his node.
+
+| Idea | Roadmap item | Name | Kind |
+|---|---|---|---|
+| 1 | 58 | Names for every code family | upgrade |
+| 2 | 59 | Every contract's functions saved | upgrade |
+| 3 | 60 | Chain memory keeps itself fresh | upgrade |
+| 4 | 61 | Contract finder | tool |
+| 5 | 62 | Who made this token? | upgrade |
+| 6 | 63 | Look-alikes from the whole chain | upgrade |
+| 7 | 64 | Every token, graded | tool |
+| 9 | 65 | New on Koinos | tool |
+| 10 | 66 | Koinos facts for AI helpers | upgrade |
+| 12 | 67 | Dead or alive? | upgrade |
+| 13 | 68 | Contract safety check | tool |
+| 14 | 69 | Address poisoning alarm | upgrade |
+| 15 | 70 | Official links | tool |
+| 16 | 71 | Report a scam | tool |
+| 20 | 72 | Revoke many at once | upgrade |
+| 21 | 73 | Wallet trust check | upgrade |
+| 22 | 74 | Same code as a known scam | upgrade |
+| 23 | 75 | Approval alerts | upgrade |
+| 27 | 76 | Pre-deploy checklist | tool |
+| 28 | 77 | Shop checkout screen | tool |
+| 29 | 78 | Receipts | upgrade |
+| 30 | 79 | Yearly tax report | tool |
+| 33 | 80 | My Koinos card | tool |
+| 38 | 81 | Clean up tiny balances | tool |
+| 39 | 82 | Scan a QR with the camera | upgrade |
+| 40 | 83 | Price alerts | upgrade |
+| 41 | 84 | Daily wallet summary | upgrade |
+| 45 | 85 | Which wallet should I use? | guide |
+| 46 | 86 | Token profile page | tool |
+| 47 | 87 | Token logos | upgrade |
+| 48 | 88 | Holder snapshot at a block | upgrade |
+| 54 | 89 | NFT viewer | tool |
+| 63 | 90 | Treasury view | tool |
+| 64 | 91 | Price history for any token | tool |
+| 65 | 92 | Every pool, not only KOIN pools | upgrade |
+| 66 | 93 | Top tokens this week | tool |
+| 68 | 94 | Price impact warning | upgrade |
+| 71 | 95 | Old KoinDX pool shares finder | upgrade |
+| 72 | 96 | Token price embed | tool |
+| 73 | 97 | Burn pool comparison | tool |
+| 74 | 98 | Producer report cards | upgrade |
+| 75 | 99 | KOIN supply over time | tool |
+| 77 | 100 | Governance alerts | upgrade |
+| 81 | 101 | Starter app | tool |
+| 82 | 102 | Code cookbook | guide |
+| 84 | 103 | Event decoder | tool |
+| 85 | 104 | Mana cost report for a contract | tool |
+| 88 | 105 | Batch reads for apps | upgrade |
+| 93 | 106 | Plain-word glossary | guide |
+| 99 | 107 | Get KOIN safely | guide |
+
+Phase 2: 8, 11, 17, 18, 19, 24, 25, 26, 31, 32, 34, 35, 36, 37, 42, 43, 44, 49, 50, 51, 52, 53, 55, 56, 57, 58,
+59, 60, 61, 62, 67, 69, 70, 76, 78, 79, 80, 83, 86, 87, 89, 90, 91, 92, 94, 95, 96, 97, 98, 100.
+
 ## What the scan found
 
 - **1,739 contracts** ever uploaded, with **3,062 uploads** in all. **180** were upgraded at least once; one
