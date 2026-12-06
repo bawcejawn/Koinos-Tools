@@ -90,7 +90,7 @@ tokens: a token that reverts in odd ways could still make a claim fail, so addin
 A second review round (2026-12-06) added: only a claimed lock with the swap's own hashlock counts as "the secret is
 public" (a reply link can name any lock number); the backup in memory gains the lock number once locked; a first
 claim must be on the offer's own chain and contract; Arbitrum claims get a higher gas limit; a Koinos claim uses
-the payer's free Mana (5 to 30 million rc).
+the payer's free Mana (30 to 60 million rc since the swap fee; a claim with a fee used about 8.1 million on the local chain).
 
 The stress-test review (2026-12-06) added four more:
 
