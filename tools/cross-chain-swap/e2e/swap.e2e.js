@@ -407,7 +407,13 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.match(pay.reason, /blacklisted/);
     let asked = 0;
     const counting = { request: async (r) => { asked += 1; return walletFor(EA).request(r); } };
-    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, url: evm.url, wallet: counting, from: EA }), /would not pay .*Don't claim now.*Nothing was sent/);
+    const fOffer = checkOffer({
+      v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(4n * E8) }, want: { chain: 'evm-31337', contract: E, token: FUSDC, amount: String(amount) },
+      makerReceive: EA, takerReceive: B, hashlock, makerLock: String(lockA.lock.id), makerDeadline: lockA.lock.deadline,
+    });
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, offer: fOffer, url: evm.url, wallet: counting, from: EA }), /would not pay .*Don't claim now.*Nothing was sent/);
+    // a first claim against other terms than the backup's is refused too (the lock pays 50, the offer asks 60)
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, offer: { ...fOffer, want: { ...fOffer.want, amount: String(amount + 10n ** 7n) } }, url: evm.url, wallet: counting, from: EA }), /another amount/);
     assert.equal(asked, 0);
     assert.equal((await readEvmLock(evm.url, E, idB)).state, 1);
 
@@ -423,10 +429,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.match(await reverted(evm.send(EC, buildEvmRefund(E, idB))), /no open lock/, 'Bob can\'t take it back: the claim counts');
 
     // Bob is not trapped: he reads the secret and claims Alice's Koinos lock
-    const revealed = await secretFromTakerLock(checkOffer({
-      v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(4n * E8) }, want: { chain: 'evm-31337', contract: E, token: FUSDC, amount: String(amount) },
-      makerReceive: EA, takerReceive: B, hashlock, makerLock: String(lockA.lock.id), makerDeadline: lockA.lock.deadline,
-    }), l);
+    const revealed = await secretFromTakerLock(fOffer, l);
     assert.equal(revealed, secret);
     const r = await claimSwap({ chain: KOINOS['koinos-local'], contract: H, id: lockA.lock.id, secret: revealed, secretPublic: true, provider, nodeUrl, signer: bob, koinos: koinosLib });
     assert.equal(r.lock.state, 2);
@@ -467,7 +470,13 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const id = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: EA, token: NATIVE, amount: E18 / 10n, hashlock: await hashOf(secret), deadlineMs: (await evmNow(evm.url)) + 2 * HOUR })), E);
     let asked = 0;
     const counting = { request: async (r) => { asked += 1; return walletFor(EA).request(r); } };
-    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id, secret, url: evm.url, wallet: counting, from: EA }), /less than 3 hours.*Nothing was sent/);
+    const hOffer = checkOffer({
+      v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: '1' }, want: { chain: 'evm-31337', contract: E, token: NATIVE, amount: String(E18 / 10n) },
+      makerReceive: EA, takerReceive: B, hashlock: await hashOf(secret), makerLock: '1', makerDeadline: 1,
+    });
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id, secret, offer: hOffer, url: evm.url, wallet: counting, from: EA }), /less than 3 hours.*Nothing was sent/);
+    // a contract with other code is refused before anything else
+    await assert.rejects(claimSwap({ chain: evmChain, contract: USDC, id, secret, secretPublic: true, url: evm.url, wallet: counting, from: EA }), /not a swap contract/);
     assert.equal(asked, 0);
     // with the secret already public (a retry), claiming right away is allowed and pays
     const before = await readEvmBalance(evm.url, NATIVE, EA);
