@@ -21,7 +21,7 @@ import { ENTRY, REWARD_TOKEN_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-reward-token/1';
 // SHA-256 of every reward token build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '627d882da6e5ae2090384c3b55d4f91536c4f21d1f283c2a449250a1f7852b6d': TEMPLATE,
+  '3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

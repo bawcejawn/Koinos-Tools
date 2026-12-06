@@ -9,7 +9,9 @@ No contract has a known way to steal, mint or freeze anyone's tokens. Six indepe
 every contract without seeing each other's notes, and none found a critical or high problem. They and
 the new stress tests found 16 smaller problems. All of them are fixed or written down below. Three
 contracts changed because of this work: the launch token, the multisig and (in their own pull requests)
-airdrop claims and the cross-chain swap.
+airdrop claims and the cross-chain swap. The book's two new contracts came later and got the same
+treatment: two high problems in the Mana sponsor (ways to waste its Mana for free) were found and fixed
+before anything went to mainnet.
 
 | Contract or tool | Verdict | Waiting on |
 | --- | --- | --- |
@@ -19,12 +21,13 @@ airdrop claims and the cross-chain swap.
 | Escrow (`tools/escrow`) | **Pass** | Carl's upload (and A Few Pools' page, if it uses this contract) |
 | DAO voting (`tools/dao-voting`) | **Pass** | nothing |
 | Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
-| Airdrop claims (`tools/airdrop-claims`) | **Pass after PR 64** | PR 64 merging, then Carl's upload |
+| Airdrop claims (`tools/airdrop-claims`) | **Pass** (PR 64's fixes merged inside PR 84) | Carl's upload |
 | Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
-| Cross-chain swap (`tools/cross-chain-swap`) | **Not yet**: mainnet switch stays off | 4 review fixes (PR 79 merged without them), then Carl's uploads |
+| Cross-chain swap (`tools/cross-chain-swap`) | **Pass** (4 review fixes merged in PR 85); mainnet switch stays off | Carl's uploads, then one PR turns the switch on |
 | Allowance revoke (`tools/allowances`) | **Pass** | nothing |
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
-| Book reward tokens BUN and FLOUR | **Not built yet** | the storybook thread; then the same tests and review here |
+| Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
+| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
 run on a real local chain, and the full test suite green in CI.
@@ -116,7 +119,7 @@ Builds 1 and 2 were only ever on test chains, but they stay known to the pages s
    page says when the check is incomplete.
 5. **Info, fixed.** The "add rewards" text now shows the real end date (it only moves later).
 
-### Multisig (changed: `6c1f7761…`)
+### Multisig (changed: `6ef3e83d…`)
 
 1. **Found by the stress test, fixed.** The Koinos SDK reads arguments and stored records into a 1 KB
    buffer by default. A proposal with more than about 1 KB of call data could be saved but never read
@@ -169,10 +172,46 @@ number, so nobody can be paid twice.
 
 ### Cross-chain swap (its own thread)
 
-The mainnet switch stays **off**. The reviewer found no critical problem, plus 4 to fix before mainnet
-(PR 79 merged first; the fixes follow in their own pull request): claim and refund must refuse unknown Koinos tokens on mainnet; a griefer can force a USDC claim
-into "waiting" with a tuned gas limit; some token failures still undo a claim after the secret is public;
-and the claim gas is fixed instead of estimated.
+The mainnet switch stays **off** until Carl's uploads. The reviewer found no critical problem, plus 4 to fix
+before mainnet, all fixed in PR 85 (EVM build `b8c3f489…`): claim and refund refuse unknown Koinos tokens on
+mainnet; the payment gets a fixed gas amount, so a griefer can't force a claim into "waiting"; token failures
+after the secret is public leave the payment waiting instead of undoing the claim; and the first claim is
+checked with a real call before the wallet opens.
+
+### Book reward tokens BUN and FLOUR (changed: `3083ff7b…`)
+
+Coins are made only by claiming an airdrop, once per wallet. A seeded random run of claims, sends,
+allowances (direct and through a contract) and burns at the u64 edges is checked against a model: every
+balance, the supply (always the sum of balances) and the allowance lists, both ways and one page at a time.
+Found: the newest-first allowance list with no start point always came back empty. Fixed.
+
+### Book Mana sponsor (changed: `fdc1ebd4…`)
+
+The sponsor pays the Mana for readers' claims, so it was pushed hardest. Found and fixed:
+- **(high) Free mempool flood.** One wallet could queue many copies of the same claim (back-to-back
+  nonces). Each held back some of the sponsor's Mana until it expired, and only one could ever land.
+  Now the sponsor pays only for a reader's next transaction by chain state: copies are refused at once.
+  The book sends one sponsored claim per reader at a time.
+- **(high, independent review) Padding.** A nonce padded with extra bytes was accepted, and the chain
+  charges every byte to the sponsor before the claim runs, so a claim could be made to run out of Mana
+  and fail at the sponsor's cost, again and again. Now the nonce must be in its shortest form and the
+  whole transaction must be byte for byte what its fields encode to, under 1 KB.
+- **(low) Supply overflow.** A claim that would take a token's supply past the maximum was still paid for,
+  and then failed. Now the sponsor checks the supply first (tested exactly at the edge).
+- The lowest Mana limit is now 7 million: the costliest claim there can be uses about 3.4 million on a
+  local chain, a BUN claim about 2.5 million. Mana prices on mainnet move with use, so check one real
+  claim's cost after set-up.
+- Tested: padded and reshaped claims, the biggest token there can be, three wallets racing for the last
+  claim in one block (one wins, the others are left out of the block and cost nothing), and a seeded
+  random run of claims with Mana limits in and out of range. Every refusal happens before a block, at no
+  cost to the sponsor.
+
+What stays: anyone can make new wallets for free and claim each airdrop once with each, which spends the
+sponsor's Mana. That is by design (Carl, 2026-12-06): the sponsor's Mana refills over about 5 days, which
+caps how much it can spend in a day.
+
+The local test chain now leaves a transaction out of a block when the chain refuses it at block time, as a
+real block producer does (before, the whole block failed).
 
 ### Allowance revoke and names
 
@@ -197,7 +236,8 @@ different from what is written here.
 
 **Before anything:**
 1. On a spare PC, paste the one line from "How to run every test yourself". Wait for `EVERYTHING PASSED`.
-2. Check that PR 64 (airdrop claims) and this pull request are merged on GitHub (Pull requests tab, Closed).
+2. Check that PR 84 (airdrop claims), PR 85 (cross-chain fixes) and PR 87 (this report) are merged on GitHub
+   (Pull requests tab, Closed).
 
 **For each shared contract you upload (airdrop claims first; escrow only if A Few Pools will use it):**
 1. Open Kondor, click your account name at the top, then **Create new account**. Name it after the
@@ -215,7 +255,7 @@ uses them from the page. For your first real one, start small: launch a test tok
 or put a small amount in a token lock, and check the result on the page before doing anything big.
 
 **Later, when they are ready:**
-- BUN and FLOUR reward tokens and the book's Mana sponsor: after the storybook thread builds them and
-  they pass the same stress test and review here. You'll get their own click-by-click guide.
-- Cross-chain swaps: after the 4 review fixes merge. Upload on Koinos and on each EVM chain, send the
-  addresses, and Claude turns the mainnet switch on in a pull request.
+- BUN and FLOUR reward tokens and the book's Mana sponsor: built, stress-tested and reviewed (PR 86, PR 95).
+  Set them up on the book set-up page; you'll get its click-by-click guide.
+- Cross-chain swaps: the 4 review fixes are merged (PR 85). Upload on Koinos and on each EVM chain, send
+  the addresses, and Claude turns the mainnet switch on in a pull request.

@@ -12,8 +12,13 @@ between `min_rc` and `max_rc`. Before paying, the chain asks the sponsor contrac
 - the claim is for the payee's own wallet;
 - the claim will work: not claimed yet, the airdrop is not full, the wallet holds what it needs (it asks the
   token), so the sponsor never pays for a claim that fails;
-- the Mana limit is between `min_rc` and `max_rc` (a claim uses about 1.75 million, 0.0175 KOIN of Mana, on a
-  local chain; `min_rc` stops a transaction from running out of Mana and failing at the sponsor's cost).
+- the Mana limit is between `min_rc` and `max_rc` (a BUN claim uses about 2.5 million Mana on a local chain, the
+  costliest claim there can be about 3.4 million; `min_rc` stops a transaction from running out of Mana and
+  failing at the sponsor's cost, so the set-up code asks for at least 7 million);
+- it is the reader's next transaction by chain state (nonce = the chain's + 1), so one wallet can not queue many
+  copies of a claim that each hold back the sponsor's Mana. A reader sends one sponsored claim at a time;
+- nothing is padded: the nonce is in its shortest form and the whole transaction is byte for byte what its
+  fields encode to (under 1 KB), because the chain charges every byte to the sponsor before the claim runs.
 
 Rules (tokens, Mana limits, owner) are fixed forever at set up. The owner can only take KOIN back out
 (`withdraw`, signed from the owner's own wallet). The code is locked forever: all three "authorizes" switches

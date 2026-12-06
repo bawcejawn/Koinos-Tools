@@ -35,6 +35,7 @@ test('entry points: one per method, plus authorize; the token and KOIN numbers i
   assert.match(src, new RegExp(`const GET_REWARD_INFO: u32 = ${hex(REWARD_ENTRY.get_reward_info)};`));
   assert.match(src, new RegExp(`const BALANCE_OF: u32 = ${hex(REWARD_ENTRY.balance_of)};`));
   assert.match(src, /const TRANSFER: u32 = 0x27f576ca;/);
+  assert.match(src, new RegExp(`const TOTAL_SUPPLY: u32 = ${hex(REWARD_ENTRY.total_supply)};`));
   assert.equal(CLAIM_ENTRY, REWARD_ENTRY.claim);
 });
 
@@ -70,6 +71,13 @@ test('the code keeps the promises: pays only for one claim by the payee, that wi
   assert.match(p, /Protobuf\.encode\(c, sponsor\.claim_args\.encode\), call\.args/);
   assert.match(body('initialize'), /this\.isSealedContract\(t\)/);
   assert.match(p, /return this\.claimWillWork\(/);
+  // Stress test findings: only the reader's next nonce (no queue of copies in the mempool), and no claim that
+  // would overflow the token's supply.
+  assert.match(p, /nonceValue\(h\.nonce\) != nonceValue\(System\.getAccountNonce\(h\.payee\)\) \+ 1/);
+  assert.match(body('claimWillWork'), /> u64\.MAX_VALUE - d\.amount\) return false/);
+  // Independent review: nothing padded (nonce, unknown fields) that the chain would charge to the sponsor.
+  assert.match(p, /!canonicalNonce\(h\.nonce\)/);
+  assert.match(p, /if \(!transactionIsExact\(tx\)\) return false;/);
   const a = body('authorize');
   assert.match(a, /transaction_application\) return new authority\.authorize_result\(this\.paysFor\(i\)\)/);
   assert.match(a, /Arrays\.equal\(args\.call!\.caller, this\.contractId\)/);
@@ -88,7 +96,7 @@ test('the code keeps the promises: pays only for one claim by the payee, that wi
 });
 
 test('settings: in plain words', () => {
-  const good = { koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: 5_000_000n, max_rc: '20000000' };
+  const good = { koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: 7_000_000n, max_rc: '20000000' };
   const s = checkSettings(good, { sponsor: D });
   assert.equal(s.max_rc, 20_000_000n);
   assert.throws(() => checkSettings({ ...good, koin: 'x' }), /KOIN/);
@@ -98,11 +106,11 @@ test('settings: in plain words', () => {
   assert.throws(() => checkSettings({ ...good, min_rc: 1.5 }), /whole number/);
   assert.throws(() => checkSettings({ ...good, min_rc: '-1' }), /whole number/);
   assert.throws(() => checkSettings({ ...good, min_rc: 0n }), /Mana limits/);
-  assert.throws(() => checkSettings({ ...good, min_rc: 4_999_999n }), /at least 5000000/);
+  assert.throws(() => checkSettings({ ...good, min_rc: 6_999_999n }), /at least 7000000/);
   assert.throws(() => checkSettings({ ...good, owner: MAINNET_KOIN }), /not the KOIN contract/);
   assert.throws(() => checkSettings({ ...good, tokens: [B, A] }), /reward tokens only/);
   assert.throws(() => checkSettings(), /KOIN/);
-  const info = normalizeInfo({ template: TEMPLATE, koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: '5000000', max_rc: '20000000' });
+  const info = normalizeInfo({ template: TEMPLATE, koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: '7000000', max_rc: '20000000' });
   assert.equal(matchesSettings(info, s), true);
   assert.equal(matchesSettings({ ...info, tokens: [C, B] }, s), false);
   assert.equal(matchesSettings({ ...info, maxRc: 1n }, s), false);

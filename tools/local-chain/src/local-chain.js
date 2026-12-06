@@ -66,6 +66,16 @@ export function toSatoshi(amount, decimals = TOKEN_DECIMALS) {
   return value.toString();
 }
 
+// The id of the transaction a refused block names ("transaction_id" in the node's answer), or null.
+export function failedTransactionId(error) {
+  try {
+    const id = JSON.parse(String(error?.message ?? ''))?.transaction_id;
+    return typeof id === 'string' && /^0x1220[0-9a-f]{64}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function rcLimitFor(available) {
   const cap = (BigInt(available) * 95n) / 100n;
   return (cap < TX_RC_CAP ? cap : TX_RC_CAP).toString();
@@ -111,6 +121,15 @@ export class LocalChain {
     // makes, as a mainnet block producer does. Empty: no votes. Tests set it.
     this.approvedProposals = [];
     this.paused = false; // true: no automatic blocks (advanceBlocks still makes them)
+    this.dropped = new Set(); // ids of transactions the chain refused at block time: never tried again
+    this.lastDropped = [];
+  }
+
+  // Ids of transactions left out of blocks since the last call (tests check them).
+  takeDropped() {
+    const out = this.lastDropped;
+    this.lastDropped = [];
+    return out;
   }
 
   // Starts everything. Resolves once test tokens are deployed and blocks are being produced.
@@ -200,17 +219,31 @@ export class LocalChain {
       if (auto && this.paused) return null;
       const head = await this.provider.getHeadInfo();
       const { pending_transactions: all = [] } = await this.provider.call('mempool.get_pending_transactions', { limit: '500' });
-      const pending = await this.fitInBlock(all);
+      let pending = await this.fitInBlock(all.filter((p) => !this.dropped.has(p.transaction?.id)));
       const height = Number(head.head_topology.height ?? 0) + 1;
       // Timestamps must go up from block to block, even when two blocks are made in the same millisecond.
       this.lastTimestamp = Math.max(Date.now() + this.timeOffsetMs, this.lastTimestamp + 1, Number(head.head_block_time ?? 0) + 1);
-      const block = await this.genesis.prepareBlock({
-        header: { height: String(height), timestamp: String(this.lastTimestamp) },
-        transactions: pending.map((p) => p.transaction),
-      });
-      addVotes(block, this.approvedProposals);
-      await this.provider.submitBlock(await this.genesis.signBlock(block));
-      return { height, transactions: pending.length };
+      // A transaction the mempool took can still fail when its block is made (its payer says no now, or its
+      // nonce was used by another one). A real block producer leaves it out and makes the block without it;
+      // so does this one, and it never tries that transaction again.
+      for (;;) {
+        const block = await this.genesis.prepareBlock({
+          header: { height: String(height), timestamp: String(this.lastTimestamp) },
+          transactions: pending.map((p) => p.transaction),
+        });
+        addVotes(block, this.approvedProposals);
+        try {
+          await this.provider.submitBlock(await this.genesis.signBlock(block));
+          return { height, transactions: pending.length };
+        } catch (error) {
+          const failed = failedTransactionId(error);
+          if (!failed || !pending.some((p) => p.transaction?.id === failed)) throw error;
+          this.dropped.add(failed);
+          this.lastDropped.push(failed);
+          this.log(`Left out transaction ${failed}: ${String(error.message).slice(0, 160)}`);
+          pending = pending.filter((p) => p.transaction?.id !== failed);
+        }
+      }
     });
     this.queue = next.catch(() => {});
     return next;
