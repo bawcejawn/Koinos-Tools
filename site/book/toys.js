@@ -1,5 +1,5 @@
 // Small pretend versions to play with, one per idea. Nothing here touches a wallet or the chain.
-import { MANA_MAX, MULTISIG_OWNERS, escrowStep, fairPrice, isLookAlike, manaAfter, multisigReady, raffleWinner } from './logic.js';
+import { MANA_MAX, MULTISIG_OWNERS, escrowStep, manaAfter, multisigReady, raffleWinner } from './logic.js';
 
 function make(tag, attrs = {}, textValue) {
   const node = document.createElement(tag);
@@ -59,44 +59,6 @@ export const TOYS = {
     show();
   },
 
-  // Allowances: cancel the permissions you no longer want.
-  allowance(root) {
-    const list = make('ul', { className: 'toy-list' });
-    const said = make('p', { className: 'toy-say', 'aria-live': 'polite' });
-    const items = [
-      { who: '🎮 Old game', what: 'may spend 500 KOIN', risky: true },
-      { who: '🧁 Bakery shop', what: 'may spend 10 KOIN', risky: false },
-      { who: '❓ Unknown app', what: 'may spend ALL your KOIN', risky: true },
-    ];
-    let left = items.filter((i) => i.risky).length;
-    for (const item of items) {
-      const li = make('li', {});
-      li.append(make('span', {}, `${item.who} ${item.what}`), ' ');
-      li.append(button('Cancel', (event) => {
-        event.currentTarget.disabled = true;
-        event.currentTarget.textContent = 'Cancelled ✓';
-        li.classList.add('done');
-        if (item.risky) left -= 1;
-        say(said, left === 0 ? 'Safe! No risky permissions left.' : `${left} risky permission${left === 1 ? '' : 's'} left.`, left === 0);
-      }, 'toy-btn small'));
-      list.append(li);
-    }
-    root.append(make('p', { className: 'toy-title' }, 'Try it: cancel the risky permissions'), list, said);
-  },
-
-  // Look-alikes: find the real coin.
-  lookalike(root) {
-    const said = make('p', { className: 'toy-say', 'aria-live': 'polite' });
-    const row = make('div', { className: 'toy-row' });
-    for (const name of ['K0IN', 'KOIN', 'KOlN']) {
-      row.append(button(name, () => {
-        if (name === 'KOIN') say(said, 'Yes! KOIN is the real one. Well spotted!');
-        else if (isLookAlike(name, 'KOIN')) say(said, `${name} is a copy: ${name === 'K0IN' ? 'a zero instead of an O' : 'a small L instead of an I'}. Try again!`, false);
-      }, 'toy-btn mono'));
-    }
-    root.append(make('p', { className: 'toy-title' }, 'Try it: tap the real KOIN'), row, said);
-  },
-
   // Escrow: the swap happens only when both are in; a deadline gives everything back.
   escrow(root) {
     let state = {};
@@ -117,36 +79,6 @@ export const TOYS = {
     const row = make('div', { className: 'toy-row' });
     row.append(a, b, t, reset);
     root.append(make('p', { className: 'toy-title' }, 'Try it: the escrow box'), row, said);
-  },
-
-  // Fair sale: the price goes up by a public rule as more are sold.
-  fairsale(root) {
-    let sold = 0;
-    const label = make('p', { className: 'toy-big' });
-    const bars = make('div', { className: 'toy-bars', 'aria-hidden': 'true' });
-    const said = make('p', { className: 'toy-say', 'aria-live': 'polite' });
-    const show = () => { label.textContent = `Next Bun Coin costs ${fairPrice(sold)} KOIN (${sold} sold)`; };
-    const buy = button('🛒 Buy one', () => {
-      if (sold >= 8) return say(said, 'Sold out in this demo! Start again to see it from the start.', false);
-      const price = fairPrice(sold);
-      sold += 1;
-      const bar = make('span', { className: `bar h${sold}` });
-      bar.title = `${price} KOIN`;
-      bars.append(bar);
-      show();
-      say(said, `Bought for ${price} KOIN. The next one costs 1 more. Same rule for everyone.`);
-    });
-    const sell = button('↩️ Sell one back', () => {
-      if (sold === 0) return say(said, 'Nothing to sell back yet.', false);
-      sold -= 1;
-      bars.lastElementChild?.remove();
-      show();
-      say(said, `Sold back for ${fairPrice(sold)} KOIN. The price stepped down again.`);
-    }, 'toy-btn secondary');
-    const row = make('div', { className: 'toy-row' });
-    row.append(buy, sell);
-    root.append(make('p', { className: 'toy-title' }, 'Try it: a price that rises as it sells'), label, bars, row, said);
-    show();
   },
 
   // Multisig: 2 of 3 keys must agree.

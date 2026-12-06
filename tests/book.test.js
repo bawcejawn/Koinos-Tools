@@ -3,20 +3,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHAPTERS } from '../site/book/chapters.js';
+import { LEAVING, CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
-import { escrowStep, fairPrice, isLookAlike, manaAfter, MANA_MAX, multisigReady, raffleWinner, skeleton, wordCount } from '../site/book/logic.js';
+import { escrowStep, manaAfter, MANA_MAX, multisigReady, raffleWinner, wordCount } from '../site/book/logic.js';
+import { ACTIONS } from '../site/book/actions.js';
 
 const root = new URL('../', import.meta.url);
 const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
 const pages = CHAPTERS.flatMap((c) => c.pages.map((p) => ({ ...p, chapter: c.id })));
-const TOYS = ['notebook', 'mana', 'allowance', 'lookalike', 'escrow', 'fairsale', 'multisig', 'raffle'];
+const TOYS = ['notebook', 'mana', 'escrow', 'multisig', 'raffle'];
 const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itself
 
 test('every live tool is in the book at least once', () => {
   const inBook = new Set(pages.flatMap((p) => p.tools));
-  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id)).map((t) => t.id);
+  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id) && !LEAVING.includes(t.id)).map((t) => t.id);
   assert.deepEqual(missing, [], 'add a page for each of these tools to site/book/chapters.js');
+});
+
+test('tools on their way out are not in the book', () => {
+  for (const p of pages) for (const id of p.tools) assert.ok(!LEAVING.includes(id), `${p.id}: ${id} is leaving the site`);
 });
 
 test('pages only name tools that exist in tools.json', () => {
@@ -83,10 +88,33 @@ test('toys are known, and each toy is used', () => {
 });
 
 test('book code builds the page with textContent, never innerHTML', () => {
-  for (const f of ['book.js', 'toys.js', 'art.js']) {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
     const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
   }
+});
+
+test('"Your turn" steps: each one exists, each one is used, and the story is a real journey', () => {
+  const used = pages.filter((p) => p.action).map((p) => p.action);
+  for (const a of used) assert.ok(ACTIONS[a], `unknown action ${a}`);
+  assert.deepEqual([...new Set(used)].sort(), Object.keys(ACTIONS).sort(), 'every action is used once or more');
+  const order = pages.map((p) => p.action).filter(Boolean);
+  const at = (a) => order.indexOf(a);
+  // Carl's order: wallet first; two coins before liquidity; liquidity in, then out; own coin, then
+  // its airdrop, locks and staking.
+  for (const [before, after] of [['make-wallet', 'claim-welcome'], ['claim-welcome', 'claim-flour'], ['claim-flour', 'add-liquidity'],
+    ['add-liquidity', 'remove-liquidity'], ['kondor', 'claim-holders'], ['create-token', 'airdrop-send'], ['airdrop-send', 'lock'],
+    ['lock', 'stake']]) {
+    assert.ok(at(before) !== -1 && at(before) < at(after), `${before} comes before ${after}`);
+  }
+  assert.equal(order[0], 'make-wallet', 'making a wallet is the first step');
+});
+
+test('A Few Pools is where liquidity and swaps happen', () => {
+  for (const id of ['swap', 'add-liquidity']) assert.match(pages.find((p) => p.id === id).text, /A Few Pools/, id);
+  const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
+  assert.match(code, /A Few Pools BUN\/FLOUR pool/);
+  assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
 });
 
 test('the hub links to the book', () => {
@@ -101,15 +129,6 @@ test('Mana: spending stops at 0, refilling stops at the top', () => {
   assert.equal(manaAfter(90, 25), MANA_MAX);
 });
 
-test('look-alikes: zero for O and small L for I are caught, the real name is not', () => {
-  assert.equal(isLookAlike('K0IN', 'KOIN'), true);
-  assert.equal(isLookAlike('KOlN', 'KOIN'), true);
-  assert.equal(isLookAlike('KO1N', 'KOIN'), true);
-  assert.equal(isLookAlike('KOIN', 'KOIN'), false);
-  assert.equal(isLookAlike('VHP', 'KOIN'), false);
-  assert.equal(skeleton('VVETH'), 'WETH');
-});
-
 test('escrow: swaps only when both are in; a timeout gives back; nothing changes after the end', () => {
   let s = escrowStep({}, 'a');
   assert.equal(s.done, null);
@@ -119,12 +138,6 @@ test('escrow: swaps only when both are in; a timeout gives back; nothing changes
   const r = escrowStep(escrowStep({}, 'a'), 'timeout');
   assert.equal(r.done, 'refunded');
   assert.equal(escrowStep(r, 'b').done, 'refunded');
-});
-
-test('fair sale: the price goes up by 1 for each one sold', () => {
-  assert.deepEqual([0, 1, 2, 7].map(fairPrice), [1, 2, 3, 8]);
-  assert.throws(() => fairPrice(-1));
-  assert.throws(() => fairPrice(1.5));
 });
 
 test('multisig: 2 of the 3 owners must agree; strangers do not count', () => {

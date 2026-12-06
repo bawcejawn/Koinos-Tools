@@ -1,0 +1,254 @@
+// The picture book's guest wallet (site/book/guest-wallet.js) and practice chain (site/book/ledger.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Signer } from 'koilib';
+import * as G from '../site/book/guest-wallet.js';
+import * as L from '../site/book/ledger.js';
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m };
+};
+
+// ---- guest wallet ----
+test('guest wallet: a real key whose address matches, made from the browser random source', () => {
+  const w = G.createGuest(Signer);
+  assert.match(w.address, G.KOINOS_ADDRESS);
+  assert.match(w.wif, /^[KL][1-9A-HJ-NP-Za-km-z]{51}$/);
+  assert.equal(Signer.fromWif(w.wif).getAddress(), w.address);
+  assert.equal(w.backedUp, false);
+  assert.equal(w.kondor, null);
+  assert.notEqual(G.createGuest(Signer).address, w.address, 'two wallets are different');
+});
+
+test('guest wallet: keys out of range are refused and tried again; a broken random source fails loudly', () => {
+  let calls = 0;
+  const zeros = (a) => { calls += 1; return calls === 1 ? a.fill(0) : a.fill(7); };
+  assert.equal(G.randomKeyHex(zeros), '07'.repeat(32));
+  assert.equal(calls, 2);
+  assert.throws(() => G.randomKeyHex((a) => a.fill(0xff)), /could not make a random key/);
+});
+
+test('guest wallet: saved and loaded; a damaged or mismatched wallet is not used', () => {
+  const s = memory();
+  const w = G.createGuest(Signer);
+  assert.equal(G.saveGuest(s, w), true);
+  assert.deepEqual(G.loadGuest(s, Signer), w);
+  const other = G.createGuest(Signer);
+  s.setItem(G.STORE, JSON.stringify({ ...w, wif: other.wif }));
+  assert.equal(G.loadGuest(s, Signer), null, 'the key must give the saved address');
+  s.setItem(G.STORE, '{not json');
+  assert.equal(G.loadGuest(s, Signer), null);
+  s.setItem(G.STORE, JSON.stringify({ ...w, address: '<img src=x>' }));
+  assert.equal(G.loadGuest(s, Signer), null);
+  s.setItem(G.STORE, JSON.stringify({ ...w, kondor: 'javascript:alert(1)' }));
+  assert.equal(G.loadGuest(s, Signer).kondor, null);
+  assert.equal(G.loadGuest({ getItem: () => { throw new Error('blocked'); } }, Signer), null);
+  assert.equal(G.saveGuest({ setItem: () => { throw new Error('full'); } }, w), false);
+  s.setItem(G.STORE, JSON.stringify(w));
+  assert.equal(G.loadGuest(s, undefined), null, 'without koilib the key cannot be checked, so it is not trusted');
+});
+
+test('guest wallet: the warning stays until a real wallet is connected', () => {
+  const w = G.createGuest(Signer);
+  assert.match(G.warning(null), /no wallet/);
+  assert.match(G.warning(w), /not backed up/);
+  assert.match(G.warning({ ...w, backedUp: true }), /Connect Kondor/);
+  assert.equal(G.warning({ ...w, backedUp: true, kondor: w.address }), null);
+  assert.equal(G.warning({ ...w, kondor: w.address }), null);
+  const other = G.createGuest(Signer).address;
+  assert.match(G.warning({ ...w, kondor: other }), /not backed up/, 'another Kondor account does not make the guest key safe');
+  assert.equal(G.warning({ ...w, backedUp: true, kondor: other }), null);
+});
+
+test('no other page of the site reads the guest wallet', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const site = new URL('../site/', import.meta.url).pathname;
+  const hits = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (name === 'lib') continue; // built bundles, git-ignored
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.(js|html)$/.test(name) && readFileSync(full, 'utf8').includes('book.guest')) hits.push(full.slice(site.length));
+    }
+  };
+  walk(site);
+  assert.deepEqual(hits, ['book/guest-wallet.js']);
+});
+
+test('guest wallet: the backup file has the key, plain warnings and import steps', () => {
+  const w = G.createGuest(Signer);
+  const text = G.backupText(w);
+  assert.ok(text.includes(w.address) && text.includes(w.wif));
+  assert.match(text, /NEVER share/);
+  assert.match(text, /Kondor/);
+});
+
+test('guest wallet code: no network, no key typed in, key shown only on request', () => {
+  const code = readFileSync(new URL('../site/book/guest-wallet.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(code, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|postMessage|import\(/);
+  assert.doesNotMatch(code, /Math\.random/);
+  const actions = readFileSync(new URL('../site/book/actions.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(actions, /fetch\(|XMLHttpRequest|sendBeacon/);
+  // the only places the key appears on screen: "Show my key" and the backup file
+  assert.equal((actions.match(/\.wif\b/g) ?? []).length, 1);
+  const html = readFileSync(new URL('../site/book/index.html', import.meta.url), 'utf8');
+  assert.match(html, /connect-src 'self';/, 'the book page can only talk to this site');
+});
+
+// ---- practice chain ----
+test('a damaged saved practice chain is not loaded', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  assert.ok(L.load(L.save(l), ME));
+  assert.equal(L.load(L.save(l), 'someone else'), null);
+  for (const damage of [
+    (x) => { x.bal[ME].BUN = 'lots'; },
+    (x) => { delete x.log; },
+    (x) => { x.pools = {}; },
+    (x) => { x.bal = []; },
+    (x) => { x.pools[Object.keys(x.pools)[0]].r = ['1']; },
+  ]) {
+    const x = JSON.parse(L.save(l));
+    damage(x);
+    assert.equal(L.load(JSON.stringify(x), ME), null, String(damage));
+  }
+});
+
+const ME = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+
+test('amounts: parsing and showing, with 8 decimals', () => {
+  assert.equal(L.parseAmount('12.5'), 1_250_000_000n);
+  assert.equal(L.parseAmount('0.00000001'), 1n);
+  for (const bad of ['', '-1', '0', '1e5', '1.123456789', 'abc', '1,000']) assert.throws(() => L.parseAmount(bad), L.LedgerError, bad);
+  assert.equal(L.fmt(L.units(1234)), '1,234');
+  assert.equal(L.fmt(L.parseAmount('1.5')), '1.5');
+  assert.equal(L.fmt(L.parseAmount('1.25')), '1.25');
+  assert.equal(L.fmt(1n), '< 0.01');
+});
+
+test('a new reader starts with no coins and one risky permission; friends hold BUN', () => {
+  const l = L.newLedger(ME);
+  assert.deepEqual(L.portfolio(l), []);
+  assert.equal(l.allowances.length, 1);
+  assert.ok(L.holders(l, 'BUN').length >= 5);
+  assert.ok(!L.holders(l, 'BUN').includes(ME));
+  assert.ok(L.poolFor(l, 'BUN', 'FLOUR'), 'the bakery seeded the BUN/FLOUR pool');
+});
+
+test('airdrops: once each; the holders-only one needs BUN', () => {
+  const l = L.newLedger(ME);
+  assert.throws(() => L.claim(l, 'holders'), /Only people holding BUN/);
+  L.claim(l, 'welcome');
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(100));
+  assert.throws(() => L.claim(l, 'welcome'), /already claimed/);
+  L.claim(l, 'holders');
+  L.claim(l, 'flour');
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(150));
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(20));
+  assert.throws(() => L.claim(l, 'nope'), /No such airdrop/);
+  assert.equal(l.sponsored, 3, 'the sponsor paid the Mana of each claim');
+});
+
+test('swap: matches the quote, follows x*y=k with a 0.3% fee, and refuses what you do not have', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  const p = L.poolFor(l, 'BUN', 'FLOUR');
+  const k = BigInt(p.r[0]) * BigInt(p.r[1]);
+  const q = L.quote(l, 'BUN', 'FLOUR', L.units(10));
+  assert.equal(L.swap(l, 'BUN', 'FLOUR', L.units(10)), q);
+  assert.ok(BigInt(p.r[0]) * BigInt(p.r[1]) >= k, 'the pool never loses value');
+  assert.ok(q < L.units(1) && q > L.parseAmount('0.98'), 'about 1 FLOUR for 10 BUN, less the fee');
+  assert.throws(() => L.swap(l, 'BUN', 'FLOUR', L.units(1000)), /Not enough BUN/);
+  assert.throws(() => L.swap(l, 'BUN', 'NOPE', L.units(1)), /No BUN\/NOPE pool/);
+});
+
+test('liquidity: added at the pool ratio, removed with both coins back, never more than put in (without fees)', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  L.claim(l, 'flour');
+  const r = L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(50), L.units(20));
+  assert.equal(r.usedA, L.units(50));
+  assert.equal(r.usedB, L.units(5), 'only the FLOUR the ratio needs is taken');
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(15));
+  const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
+  const out = L.removeLiquidity(l, ME, 'BUN', 'FLOUR', shares);
+  assert.ok(out.BUN <= L.units(50) && out.BUN >= L.units(50) - 2n);
+  assert.ok(out.FLOUR <= L.units(5) && out.FLOUR >= L.units(5) - 2n);
+  assert.throws(() => L.removeLiquidity(l, ME, 'BUN', 'FLOUR', 1n), /Not enough LP/);
+  assert.throws(() => L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(1000), L.units(1000)), /Not enough/);
+});
+
+test('safety steps: revoke removes the permission; the fake coin is marked and never counted', () => {
+  const l = L.newLedger(ME);
+  L.revoke(l, L.COPYCAT);
+  assert.equal(l.allowances.length, 0);
+  assert.throws(() => L.revoke(l, L.COPYCAT), /Nothing to cancel/);
+  L.copycatSendsFake(l);
+  L.copycatSendsFake(l);
+  const fake = L.portfolio(l).find((x) => x.token === 'K0IN');
+  assert.equal(fake.fake, true);
+  assert.equal(fake.inBun, null);
+  assert.equal(L.balanceOf(l, ME, 'K0IN'), L.units(1_000_000), 'sent once');
+});
+
+test('names and contacts follow the rules', () => {
+  const l = L.newLedger(ME);
+  for (const bad of ['sam', '@Sam', '@s', '@1sam', '@mia', '@sam bakes', '@<b>']) assert.throws(() => L.setName(l, bad), L.LedgerError, bad);
+  L.setName(l, '@sambakes');
+  assert.equal(l.name, '@sambakes');
+  L.addContact(l, '@mia', '@mia');
+  assert.throws(() => L.addContact(l, '@mia', '@mia'), /already/);
+});
+
+test('your own coin: launch, then airdrop to every BUN holder', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  assert.throws(() => L.createToken(l, 'X', 'CAKE'), /Name/);
+  assert.throws(() => L.createToken(l, 'Sam Cakes', 'cake'), /Symbol/);
+  assert.throws(() => L.createToken(l, 'Sam Cakes', 'BUN'), /taken/);
+  L.createToken(l, 'Sam Cakes', 'CAKE');
+  assert.throws(() => L.createToken(l, 'Again', 'TWO'), /already made/);
+  assert.equal(L.balanceOf(l, ME, 'CAKE'), L.units(L.OWN_SUPPLY));
+
+  const holders = L.holders(l, 'BUN').filter((h) => h !== ME);
+  const to = L.airdropToHolders(l, L.units(1000));
+  assert.deepEqual(to.sort(), holders.sort());
+  for (const h of holders) assert.equal(L.balanceOf(l, h, 'CAKE'), L.units(1000));
+
+});
+
+test('locks, staking and voting', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  L.createToken(l, 'Sam Cakes', 'CAKE');
+  assert.throws(() => L.lockTokens(l, 'CAKE', L.units(1), 0, 'x'), /1 to 3650/);
+  L.lockTokens(l, 'CAKE', L.units(100_000), 365, 'team coins');
+  assert.equal(L.balanceOf(l, ME, 'CAKE'), L.units(900_000));
+  L.makeStakingPool(l, 'CAKE', L.units(10_000));
+  assert.throws(() => L.unstake(l), /Nothing staked/);
+  L.stake(l, L.units(20));
+  L.waitWeek(l);
+  L.waitWeek(l);
+  assert.equal(L.unstake(l), L.parseAmount('0.4'), '1% a week for 2 weeks on 20 BUN');
+  assert.equal(l.locks[0].left, 365 - 14);
+  assert.throws(() => L.vote(l, 'vanilla', L.units(1)), /Pick a flavor/);
+  L.vote(l, 'chocolate', L.units(10));
+  assert.throws(() => L.vote(l, 'strawberry', L.units(10)), /already voted/);
+  const before = L.balanceOf(l, ME, 'BUN');
+  L.endVote(l);
+  assert.equal(L.balanceOf(l, ME, 'BUN'), before + L.units(10));
+});
+
+test('saved practice comes back only for the same wallet', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  const text = L.save(l);
+  assert.deepEqual(L.load(text, ME), JSON.parse(text));
+  assert.equal(L.load(text, '1BRmrUgtSQVUggoeE9weG4f7nidyydnYfQ'), null);
+  assert.equal(L.load('nope', ME), null);
+  assert.equal(L.balanceOf(L.load(text, ME), ME, 'BUN'), L.units(100));
+});
