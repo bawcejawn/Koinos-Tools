@@ -244,6 +244,18 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'tip-jar',
+        text: 'A street singer has a tip button on her page. Lee loved the song, taps the button, picks 2 KOIN, checks the box and tips her.',
+        scene: { bg: 'market', cast: ['lee:phone:happy', 'sam:cheer'], props: ['phonebig'], say: 'Thank you!' },
+        tools: ['tip-jar'],
+        quiz: {
+          q: 'Where does a tip go?',
+          options: ['Straight to the singer\'s own wallet', 'To a company that keeps part of it'],
+          answer: 0,
+          why: 'The button is just a link. The tip goes from your wallet to hers, with nobody in between.',
+        },
+      },
+      {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },

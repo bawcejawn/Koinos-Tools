@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Tip jar · Koinos Tools</title>
+  <meta name="description" content="A one-line KOIN tip button for any website, stream page or README. Visitors pick an amount and tip in their own wallet, after a preview.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🫙</span><h1>Tip jar</h1></div>
+    <p class="tagline">A one-line tip button for any website.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free, no sign-up</li><li>One line to paste</li><li>Tips go straight to your wallet</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A tip button you paste onto your website, blog, stream page or GitHub README. Visitors tap it, pick an amount and tip you KOIN from their own wallet.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Fans can say thanks in seconds, without copying a long address. The tips go straight to your wallet: no middleman, no fees but a little Mana.</p>
+        <p class="example"><strong>Example:</strong> you stream games. Put "Buy me a coffee" under your stream. A viewer taps it, picks 5 KOIN, checks the preview and tips you.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Fill in your address or @name and a short title, like "Buy Sam a coffee".</li>
+      <li>Press <strong>Make my tip button</strong>.</li>
+      <li>Copy the one line and paste it into your website (or the Markdown line into a README).</li>
+      <li>Visitors tap the button, pick an amount and tip in their own wallet.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The button is a plain link: no script runs on your site. Tips are paid on the <a href="../pay-links/">Pay me links</a> page, after a preview, in the visitor's own wallet.</p>
+
+    <section class="app-card">
+      <p id="where" class="where good">Tips on <strong>Koinos mainnet</strong>, paid in the visitor's own Kondor wallet.</p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+
+      <section id="make" class="panel">
+        <h2>Make a tip button</h2>
+        <div class="form">
+          <label for="to">Who gets the tips (an address or an @name)</label>
+          <input id="to" type="text" data-wallet-fill="koinos" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+          <div id="contacts-row" hidden>
+            <label for="contacts">Or pick from your address book</label>
+            <select id="contacts"><option value="">Pick a saved address…</option></select>
+          </div>
+          <label for="title">Title (optional)</label>
+          <input id="title" type="text" placeholder="Buy Sam a coffee" autocomplete="off" maxlength="60">
+          <label for="amounts">Suggested amounts (up to 4)</label>
+          <div class="row">
+            <input id="amounts" type="text" placeholder="1, 5, 10" autocomplete="off" maxlength="80">
+            <select id="token-pick" aria-label="Token">
+              <option value="KOIN">KOIN</option>
+              <option value="other">Another token…</option>
+            </select>
+          </div>
+          <div id="token-row" hidden>
+            <label for="token">Token address</label>
+            <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          </div>
+          <button id="make-jar" type="button">Make my tip button</button>
+        </div>
+        <p id="make-status" class="result" role="status" aria-live="polite"></p>
+        <div id="made" class="answer good" hidden>
+          <p><strong>Your button:</strong> <a id="made-button" class="tip-button" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+          <h3>For a website: paste this one line</h3>
+          <div class="code"><button type="button" class="copy" data-copy="made-html">Copy</button><pre id="made-html"></pre></div>
+          <h3>For a README or forum (Markdown)</h3>
+          <div class="code"><button type="button" class="copy" data-copy="made-md">Copy</button><pre id="made-md"></pre></div>
+          <h3>Just the link, or a QR code to print</h3>
+          <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>
+          <canvas id="qr" width="264" height="264" aria-label="QR code of the tip link"></canvas>
+          <p class="actions"><a id="qr-download" href="#" download="tip-jar-qr.png">Save the QR code</a></p>
+        </div>
+      </section>
+
+      <section id="tip" class="panel" hidden>
+        <div id="jar-head" class="answer"></div>
+        <p><strong>Pick an amount</strong></p>
+        <p id="amount-buttons" class="actions"></p>
+        <label for="custom">Or type your own</label>
+        <input id="custom" type="text" inputmode="decimal" placeholder="2.5" autocomplete="off" maxlength="30">
+        <p class="actions"><button id="tip-now" type="button">Tip</button></p>
+        <p id="tip-status" class="result" role="status" aria-live="polite"></p>
+        <p class="hint">Pressing Tip opens a preview on the <a href="../pay-links/">Pay me links</a> page; you pay there in Kondor. Want your own? <a href="./">Make a tip button</a>.</p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make a tip button from your own app or site generator (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { buttonSnippet, checkJar, markdownSnippet } from './tools/tip-jar/src/tip.js';
+
+const jar = await checkJar({ to: '1YourAddress...', title: 'Buy me a coffee', amounts: '1, 5, 10' });
+console.log(buttonSnippet(jar));   // one line of HTML for your site
+console.log(markdownSnippet(jar)); // for a README</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The button is a plain link to this page with your address, title and amounts. No script, so it works on any site and can't touch it.</li>
+        <li>A visitor picks an amount here. That makes a new <a href="../pay-links/">Pay me link</a> just for that tip, and the visitor pays it there after a preview.</li>
+        <li>Each tip is one token transfer to you with the memo <code>pay:</code> and its own request number.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Ko-fi and Buy Me a Coffee do tip buttons with card payments on their servers; on other chains, tip widgets load a script on your site. We found none for Koinos.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/tip-jar">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

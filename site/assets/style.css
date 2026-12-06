@@ -443,3 +443,11 @@ a.button.secondary { background: transparent; color: var(--accent); border: 1px 
 .share-list .mark { color: var(--muted); }
 .share-list .share.paid .mark { color: #1f8a4c; font-weight: 600; }
 #bill-progress { width: 100%; height: .9rem; accent-color: #1f8a4c; }
+
+/* Tip jar: the preview of the button a site pastes (the snippet carries the same look inline). */
+a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; background: #1f8a4c; color: #fff; font-weight: 600; text-decoration: none; }
+#amount-buttons button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+/* Tip jar: the preview of the button a site pastes (the snippet carries the same look inline). */
+a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; background: #1f8a4c; color: #fff; font-weight: 600; text-decoration: none; }
+#amount-buttons button[aria-pressed="true"] { background: var(--accent); color: #fff; }
