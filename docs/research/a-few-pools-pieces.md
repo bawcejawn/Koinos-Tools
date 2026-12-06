@@ -36,3 +36,29 @@ check that `initialize` is signed by the contract key is the part Carl released 
 - Upgrades need two keys so a single stolen key can't change the code, and the page warns everyone while an
   upload window is open. The page only accepts poll code whose fingerprint this repo published, so a poll whose
   code changed is refused until that build is published here.
+
+## Item 46: KoinCity stakes viewer
+
+**What exists.** [KoinCity](https://koincity.com) runs staking pools (stake one token, earn another) and token locks
+on Koinos mainnet. Its own site shows a wallet's stakes once that wallet is connected. A Few Pools shows KoinCity
+stakes for any address (`afewpools.com/?view=koincity`). Nothing checks the reward tokens against a verified list,
+and there is no open code API for it.
+
+**What we reuse.** Nothing from A Few Pools' code. The two contracts' public ABIs on mainnet (read 2026-12-06) give
+the entry points and field numbers; this tool's own small reader decodes them by hand. Pages and the code link to
+A Few Pools (first) and KoinCity for claiming, unstaking and swapping.
+
+**Design, and why.**
+
+- Read only, two node calls (`chain.get_chain_id`, `chain.read_contract`), through the wallet scanner's read-only
+  `rpc`. No ABI from the chain is ever turned into a decoder (koilib CVE-2026-41242).
+- Stakes: `getTotalStakes`, then `getStakes` newest first in pages of 8 (a page of 48 runs out of compute on
+  mainnet). Pools are kept when the address has tokens staked, rewards waiting or rewards claimed before.
+- Locks: `getMyTokenLocksCount`, then `getMyTokenLocks` by 1-based position. The contract lists a lock under its
+  receiver and under its token, so only locks this address receives are kept.
+- Reward tokens are checked with the token list's `checkToken`: copies in red. Many KoinCity pools name KOIN by
+  its old contract address (the KOIN look-alike on the token list), which no longer answers `balance_of` while
+  the staking contract holds real KOIN, so the page says that plainly instead of calling it a copy.
+- KoinCity is only on mainnet. Under Advanced, the local test chain (or another node) takes the addresses of
+  test copies of the two contracts. Tests use real mainnet answers captured 2026-12-06 and a pretend node that
+  answers in the same layout, in Node and in a real browser.
