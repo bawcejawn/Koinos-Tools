@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Liquidity positions · Koinos Tools</title>
+  <meta name="description" content="Your A Few Pools and KoinDX pool shares, what they are worth now, and how they compare to just holding. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💧</span><h1>Liquidity positions</h1></div>
+    <p class="tagline">Your pool shares, and how they compare to just holding.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>A Few Pools and KoinDX</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every pool share an address holds on A Few Pools and KoinDX: how big it is, what is in it now, and what the coins you put in would be worth if you had just kept them.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A pool pays you fees, but when prices move you end up with a different mix of coins. Only the two numbers side by side tell you if the pool beat holding.</p>
+        <p class="example"><strong>Example:</strong> you added KOIN and vUSDT a month ago. Paste your address and see you are 12 KOIN ahead of just holding them.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a wallet address (starts with <strong>1</strong>), or click <strong>Connect wallet</strong>.</li>
+      <li>Click <strong>Show positions</strong> and wait a few seconds.</li>
+      <li>Green means the pool beat holding, amber means holding would have been better.</li>
+      <li>To add or take out liquidity, use A Few Pools.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Not advice.</p>
+
+    <h2>See positions</h2>
+    <div class="form">
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+        <div id="venues-row" hidden>
+          <p class="hint">A Few Pools and KoinDX are on Koinos mainnet. On a test chain, paste your own test copies.</p>
+          <label for="afp-contract">Pool contract (A Few Pools style)</label>
+          <input id="afp-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+          <label for="koindx-pairs">Pair contracts (KoinDX style), one per line</label>
+          <textarea id="koindx-pairs" rows="2" placeholder="1..." autocomplete="off" spellcheck="false"></textarea>
+        </div>
+      </details>
+      <label for="owner">Wallet address</label>
+      <input id="owner" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
+      <button id="show" type="button">Show positions</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <p id="related" class="hint related"></p>
+      <div id="summary" class="answer"></div>
+      <div id="positions" class="cards"></div>
+      <p class="actions">
+        <a class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+        <a href="https://afewpools.com/pools.html" target="_blank" rel="noopener noreferrer">Add or take out liquidity on A Few Pools</a>
+      </p>
+      <p class="hint">KoinDX positions are managed on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
+      <ul id="notes" class="notes"></ul>
+      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show positions)</span></p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read an address's pool shares from your own code (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readPositions } from 'koinos-tools/tools/liquidity-positions/src/positions.js';
+
+const v = await readPositions({ url: 'https://api.koinos.io', owner: '1...' });
+for (const p of v.positions) console.log(p.words.title, p.words.lines);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li><strong>Which pools:</strong> the main pairs of A Few Pools and KoinDX, plus every pool the address's newest
+          1,000 history entries show it adding to or taking from.</li>
+        <li><strong>Your share:</strong> on A Few Pools, <code>get_shares</code> and <code>get_pool</code> of its pool contract.
+          On KoinDX, the pair's own pool token: <code>balance_of</code>, <code>total_supply</code> and <code>get_reserves</code>.</li>
+        <li><strong>If you had just held:</strong> what the history says you put in minus what you took out, priced at today's pool
+          price, next to your share now at the same price. The gap is fees earned minus the loss from the price moving.</li>
+        <li>It compares only when the history explains every share you hold. If shares were sent to you, or the history is
+          too long to read, it says so instead of guessing.</li>
+        <li>Value is shown in KOIN when the pool holds KOIN.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>A Few Pools and KoinDX show your shares in their own apps for a connected wallet. We found no page that shows both
+          for any address next to "if you had just held". The <a href="../portfolio/">portfolio</a> counts tokens; this page
+          adds pool shares.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies. Message layouts are written in by hand; no ABI from the chain is turned into code.
+        Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/liquidity-positions">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

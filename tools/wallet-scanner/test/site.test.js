@@ -60,7 +60,7 @@ test('the site build copies the scanner, and the lists it reads are on the site'
 
 test('the scanner imports nothing but this repo\'s own dependency-free files', () => {
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(imports.sort(), ['../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
+  assert.deepEqual(imports.sort(), ['../../known-contracts/src/known.js', '../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
   for (const file of imports) {
     const src = read(`tools/${file.replace('../../', '')}`);
     assert.doesNotMatch(src, /from '(koilib|kondor-js|node:)/, file);

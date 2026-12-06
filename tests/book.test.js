@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
-import { escrowStep, fairPrice, isLookAlike, manaAfter, MANA_MAX, multisigReady, raffleWinner, skeleton, wordCount } from '../site/book/logic.js';
+import { escrowStep, manaAfter, MANA_MAX, multisigReady, nextMove, raffleWinner, wordCount } from '../site/book/logic.js';
+import { ACTIONS } from '../site/book/actions.js';
 
 const root = new URL('../', import.meta.url);
 const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
 const pages = CHAPTERS.flatMap((c) => c.pages.map((p) => ({ ...p, chapter: c.id })));
-const TOYS = ['notebook', 'mana', 'allowance', 'lookalike', 'escrow', 'fairsale', 'multisig', 'raffle'];
+const TOYS = ['notebook', 'mana', 'escrow', 'multisig', 'raffle'];
 const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itself
 
 test('every live tool is in the book at least once', () => {
@@ -83,10 +84,62 @@ test('toys are known, and each toy is used', () => {
 });
 
 test('book code builds the page with textContent, never innerHTML', () => {
-  for (const f of ['book.js', 'toys.js', 'art.js']) {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
     const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
   }
+});
+
+test('"Your turn" steps: each one exists, each one is used, and the story is a real journey', () => {
+  const used = pages.filter((p) => p.action).map((p) => p.action);
+  for (const a of used) assert.ok(ACTIONS[a], `unknown action ${a}`);
+  assert.deepEqual([...new Set(used)].sort(), Object.keys(ACTIONS).sort(), 'every action is used once or more');
+  const order = pages.map((p) => p.action).filter(Boolean);
+  const at = (a) => order.indexOf(a);
+  // Carl's order: wallet first; two coins before liquidity; liquidity in, then out; own coin, then
+  // its airdrop, locks and staking.
+  for (const [before, after] of [['make-wallet', 'claim-welcome'], ['claim-welcome', 'claim-flour'], ['claim-flour', 'add-liquidity'],
+    ['add-liquidity', 'remove-liquidity'], ['kondor', 'claim-holders'], ['create-token', 'airdrop-send'], ['airdrop-send', 'lock'],
+    ['lock', 'stake'], ['dao', 'vote']]) {
+    assert.ok(at(before) !== -1 && at(before) < at(after), `${before} comes before ${after}`);
+  }
+  assert.equal(order[0], 'make-wallet', 'making a wallet is the first step');
+});
+
+test('A Few Pools is where liquidity and swaps happen', () => {
+  for (const id of ['swap', 'add-liquidity']) assert.match(pages.find((p) => p.id === id).text, /A Few Pools/, id);
+  const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
+  assert.match(code, /A Few Pools BUN\/FLOUR pool/);
+  assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
+});
+
+test('"also" links go only to Carl\'s sites, over https', () => {
+  const allowed = new Set(['afewpools.com', 'knodegames.com']);
+  let n = 0;
+  for (const p of pages) {
+    for (const link of p.also ?? []) {
+      const u = new URL(link.href);
+      assert.equal(u.protocol, 'https:', p.id);
+      assert.ok(allowed.has(u.hostname), `${p.id}: ${u.hostname}`);
+      assert.ok(typeof link.label === 'string' && link.label.length > 3 && link.label.length < 40, p.id);
+      n += 1;
+    }
+  }
+  for (const id of ['mana', 'names', 'scan', 'nodes']) assert.match(JSON.stringify(pages.find((p) => p.id === id).also), /knodegames\.com/, id);
+  assert.ok(n >= 6);
+});
+
+test('Sam\'s moves: sometimes the same again, then something new; never stuck', () => {
+  const moves = ['hop', 'spin', 'wiggle'];
+  assert.equal(nextMove(moves, 'spin', (n) => (n === 100 ? 10 : 0)), 'spin', 'a low roll repeats');
+  assert.equal(nextMove(moves, 'spin', (n) => (n === 100 ? 90 : 1)), 'wiggle', 'a high roll picks another');
+  assert.ok(moves.includes(nextMove(moves, null)));
+  const seen = new Set();
+  let last = null;
+  let repeats = 0;
+  for (let i = 0; i < 300; i++) { const m = nextMove(moves, last); if (m === last) repeats += 1; seen.add(m); last = m; }
+  assert.equal(seen.size, 3);
+  assert.ok(repeats > 50 && repeats < 200, `repeats ${repeats}`);
 });
 
 test('the hub links to the book', () => {
@@ -101,15 +154,6 @@ test('Mana: spending stops at 0, refilling stops at the top', () => {
   assert.equal(manaAfter(90, 25), MANA_MAX);
 });
 
-test('look-alikes: zero for O and small L for I are caught, the real name is not', () => {
-  assert.equal(isLookAlike('K0IN', 'KOIN'), true);
-  assert.equal(isLookAlike('KOlN', 'KOIN'), true);
-  assert.equal(isLookAlike('KO1N', 'KOIN'), true);
-  assert.equal(isLookAlike('KOIN', 'KOIN'), false);
-  assert.equal(isLookAlike('VHP', 'KOIN'), false);
-  assert.equal(skeleton('VVETH'), 'WETH');
-});
-
 test('escrow: swaps only when both are in; a timeout gives back; nothing changes after the end', () => {
   let s = escrowStep({}, 'a');
   assert.equal(s.done, null);
@@ -119,12 +163,6 @@ test('escrow: swaps only when both are in; a timeout gives back; nothing changes
   const r = escrowStep(escrowStep({}, 'a'), 'timeout');
   assert.equal(r.done, 'refunded');
   assert.equal(escrowStep(r, 'b').done, 'refunded');
-});
-
-test('fair sale: the price goes up by 1 for each one sold', () => {
-  assert.deepEqual([0, 1, 2, 7].map(fairPrice), [1, 2, 3, 8]);
-  assert.throws(() => fairPrice(-1));
-  assert.throws(() => fairPrice(1.5));
 });
 
 test('multisig: 2 of the 3 owners must agree; strangers do not count', () => {
@@ -142,4 +180,11 @@ test('raffle: the same block always picks the same winner, and anyone can do the
   assert.equal(raffleWinner('ffff', entries).index, 0xffff % 5);
   assert.throws(() => raffleWinner('xyz!', entries));
   assert.throws(() => raffleWinner('abcd', []));
+});
+
+test('pools: the book says "a share of swap fees", never that pools earn (A Few Pools wording)', () => {
+  const text = ['actions.js', 'chapters.js'].map((f) => readFileSync(new URL(`site/book/${f}`, root), 'utf8')).join('\n');
+  for (const line of text.split('\n').filter((l) => /pool|swap fee|staking|stake/i.test(l))) assert.doesNotMatch(line, /\bearn/i, line.trim());
+  assert.match(text, /share of (the )?swap fees/);
+  for (const p of pages) for (const l of p.also ?? []) if (l.href.includes('afewpools.com')) assert.match(l.href, /ref=book/, p.id);
 });

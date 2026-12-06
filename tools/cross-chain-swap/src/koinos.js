@@ -5,10 +5,19 @@
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, chainNow, checkNetwork, readTokenMeta, sha256Hex, signAndSend,
+  ADDRESS, TOKEN_APPROVE_ABI, chainNow, checkNetwork, readTokenMeta, sha256Hex, signAndSend,
 } from '../../escrow/src/escrow.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
+import { assertCanLock } from './chains.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
+
+// The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
+// less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain); only the Mana used is spent.
+export const CLAIM_RC_LIMIT = 30_000_000n;
+export const CLAIM_RC_MIN = 5_000_000n;
+
+const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
 export const TEMPLATE = 'koinos-tools-htlc/1';
 // SHA-256 of every Koinos lock contract build this repo published. The newest equals contract/wasm.sha256.
@@ -101,14 +110,33 @@ export function buildKoinosDeployOperations(htlc, bytecode) {
 }
 
 /**
- * Sends one Koinos action after checking the network and the contract. Test networks only for now: a mainnet
- * node is refused. action: 'lock' { args, tokenMeta } | 'claim' { id, secret } | 'refund' { id }.
- * check(lockReadNow) runs just before signing for claim and refund (throws to stop).
+ * A claim or refund runs the lock's token contract inside the signer's transaction. On mainnet only a listed token
+ * (KOIN) is allowed, so a lock someone made with a fake token can't run its code in the wallet's transaction
+ * (stress-test review F1). Test chains allow any token.
  */
-export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, check = () => {}, waitMs = 90_000, onStep = () => {} }) {
+export function assertListedLockToken(chain, lock) {
+  if (chain?.network !== 'mainnet') return;
+  if (!Object.values(chain.tokens ?? {}).includes(String(lock?.token))) {
+    throw new Error('This lock holds a token that is not allowed on Koinos mainnet here (KOIN only). Nothing was sent.');
+  }
+}
+
+/**
+ * Sends one Koinos action after checking the network and the contract. chain: the chain picked (default: a test
+ * chain); the node must be on that network. A NEW lock on mainnet needs the mainnet switch on (chains.js), and KOIN
+ * (or another token listed for the chain). Claim and refund are never stopped by the switch; on mainnet they only
+ * touch locks of a listed token (KOIN): a lock someone made directly with another token is not handled here.
+ * action: 'lock' { args } | 'claim' { id, secret } | 'refund' { id }.
+ * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
+ */
+export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {} }) {
+  const network = chain?.network;
+  if (action === 'lock') {
+    assertCanLock(chain);
+    if (network === 'mainnet' && !Object.values(chain.tokens ?? {}).includes(String(args?.token))) throw new Error('Only KOIN can be locked on Koinos mainnet for now. Nothing was sent.');
+  }
   onStep('check');
-  const chainId = await checkNetwork(provider, 'test');
-  if (chainId === MAINNET_CHAIN_ID) throw new Error('Koinos mainnet is not supported yet. Nothing was sent.');
+  const chainId = await checkNetwork(provider, network);
   const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
   if (!h.ok) throw new Error(`${h.reason} Nothing was sent.`);
   const me = signer.getAddress();
@@ -118,15 +146,32 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     const meta = await readTokenMeta(nodeUrl, provider, args.token);
     operations = await buildKoinosLockOperations(htlc, args, meta);
     // the tokens going in must not be movable by an allowance the contract's address gave before it was sealed
-    await assertNoAllowances(provider, htlc, [args.token], { network: 'test' });
+    await assertNoAllowances(provider, htlc, [args.token], { network });
   } else if (action === 'claim' || action === 'refund') {
     const l = await readKoinosLock({ provider, address: htlc, id });
-    check(l, await chainNow(provider));
+    // a claim or refund runs the lock's token inside the signer's transaction: on mainnet, listed tokens only
+    assertListedLockToken(chain, l);
+    await check(l, await chainNow(provider));
     operations = action === 'claim' ? await buildKoinosClaimOperations(htlc, id, secret) : await buildKoinosRefundOperations(htlc, id);
   } else {
     throw new Error('Unknown action.');
   }
-  const sent = await signAndSend({ provider, signer, chainId, network: 'test', payer: me, operations, waitMs, onStep });
+  // A claim carries the secret: no signed dry run (it would hand the node a signed claim it could send late), a
+  // fixed Mana limit instead, and the checks run again after the wallet signed (a wallet window left open for hours).
+  let rcLimit;
+  if (action === 'claim') {
+    const { available } = await getMana(provider, me);
+    if (available < CLAIM_RC_MIN) {
+      throw new Error('This wallet has too little free Mana to claim (it needs about 0.05 KOIN worth). Add some KOIN, wait a minute, and try '
+        + 'again, or claim from another Kondor account: anyone may send the claim, the coins still go to the receiver. Nothing was sent.');
+    }
+    rcLimit = available < CLAIM_RC_LIMIT ? available : CLAIM_RC_LIMIT;
+  }
+  const claimOptions = action === 'claim' ? {
+    rcLimit,
+    beforeSend: async () => { await check(await readKoinosLock({ provider, address: htlc, id }), await chainNow(provider)); },
+  } : {};
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, ...claimOptions });
   onStep('confirm');
   const lock = action === 'lock'
     ? await findKoinosLock({ provider, address: htlc, sender: me, hashlock: args.hashlock })
@@ -134,16 +179,19 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   return { ...sent, lock };
 }
 
-/** Deploys the shared lock contract from a NEW, empty account (test networks only). */
-export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, waitMs = 90_000, onStep = () => {} }) {
+/**
+ * Deploys the shared lock contract from a NEW, empty account. network 'mainnet' is Carl's own step (the page asks
+ * for a ticked confirmation); Claude never runs it.
+ */
+export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, network = 'test', waitMs = 90_000, onStep = () => {} }) {
   onStep('check');
-  const chainId = await checkNetwork(provider, 'test');
+  const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error('This code is not a lock contract build published by Koinos Tools. Nothing was sent.');
   const htlc = signer.getAddress();
   if ((await readContractState(nodeUrl, htlc)).exists) throw new Error('This address already has a contract. Use a NEW, empty account. Nothing was sent.');
-  await checkSetupAccount(provider, htlc, { network: 'test' });
-  const sent = await signAndSend({ provider, signer, chainId, network: 'test', payer: htlc, operations: clone(buildKoinosDeployOperations(htlc, bytecode)), waitMs, onStep });
+  await checkSetupAccount(provider, htlc, { network });
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: htlc, operations: clone(buildKoinosDeployOperations(htlc, bytecode)), waitMs, onStep });
   const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
   if (!h.ok) throw new Error(`Sent, but the contract does not read back as expected: ${h.reason}`);
   return { htlc, ...sent };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Cross-chain swaps · Koinos Tools</title>
-  <meta name="description" content="Swap Koinos tokens for coins on Ethereum, BNB Chain and other chains: both sides lock with the same secret, so both get paid or both get their coins back. Test networks for now.">
+  <meta name="description" content="Swap Koinos tokens for coins on Ethereum, BNB Chain and other chains: both sides lock with the same secret, so both get paid or both get their coins back. Test networks; mainnet is switched off for now.">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -22,7 +22,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🌉</span><h1>Cross-chain swaps</h1></div>
     <p class="tagline">Swap Koinos tokens for coins on other chains.</p>
-    <ul class="facts" aria-label="At a glance"><li>Test networks only for now</li><li>Signed in your own wallets</li><li>No owner, no fee</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Mainnet switch: off for now</li><li>Signed in your own wallets</li><li>Both paid, or both refunded</li><li>No owner, no fee</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -37,18 +37,30 @@
       </section>
     </div>
 
+    <div class="afp-cta">
+      <a class="button" id="afp-link" href="https://afewpools.com/cross-chain.html" rel="noopener">Use it on A Few Pools</a>
+      <p class="hint">The easiest way to do cross-chain swaps with real coins is on A Few Pools. This page is the open reference, for free practice on test networks.</p>
+    </div>
+
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Press <strong>Connect Kondor</strong> and <strong>Connect MetaMask</strong> below.</li>
-      <li><strong>Offer:</strong> fill in what you give and want, both addresses, press <strong>Lock and make the offer</strong> twice, send the link.</li>
+      <li><strong>Offer:</strong> fill in what you give and want, both addresses, press <strong>Lock and make the offer</strong>, save your <strong>swap backup</strong>, press again, send the link.</li>
       <li><strong>Accept:</strong> open the link, press <strong>Lock my side</strong> twice, send the reply link back.</li>
-      <li><strong>Maker:</strong> open the reply link and press <strong>Claim</strong>. <strong>Taker:</strong> open the offer again and press <strong>Claim</strong>.</li>
+      <li><strong>Maker:</strong> load your swap backup, open the reply link, press <strong>Claim</strong>. <strong>Taker:</strong> open the offer again and press <strong>Claim</strong>.</li>
       <li>If the other person stops, wait for your deadline and press <strong>Refund</strong>.</li>
     </ol>
-    <p class="notice safe">Test networks only for now: nothing here can use real money. This page never asks for a private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a similar wallet) for the other chain.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a similar wallet) for the other chain. Your swap secret is never kept in this browser: you save a swap backup.</p>
 
     <div class="where unsure">
-      <p><strong>Test networks only for now:</strong> no real money can be used here yet.</p>
+      <fieldset class="network-switch">
+        <legend>Which money?</legend>
+        <label><input type="radio" name="network" id="net-test" checked> Test networks (free test coins)</label>
+        <label><input type="radio" name="network" id="net-main" disabled> Real money (mainnet)</label>
+        <label><input type="checkbox" id="mainnet-ok" disabled> I understand mainnet swaps use real money, and mistakes can't be undone</label>
+        <p id="mainnet-note" class="hint">Mainnet swaps are switched off for now: no real money can be used here yet.</p>
+        <p id="network-status" class="result" role="status" aria-live="polite"></p>
+      </fieldset>
       <ul>
         <li><strong>Koinos side:</strong> your own <a href="../local-chain/">local test chain</a> (one line to set up), since Koinos has no public test network.</li>
         <li><strong>Other side:</strong> a public test network in MetaMask, like Ethereum Sepolia, with free test coins from a faucet.</li>
@@ -99,10 +111,13 @@
     </div>
     <p id="make-status" class="result" role="status" aria-live="polite"></p>
     <div id="make-review"></div>
-    <div id="secret-box" hidden>
-      <p>Your secret key for this swap. It stays in this browser. Save a copy: if this browser forgets it, you can't
-        claim, and both sides simply get their coins back after the deadlines.</p>
-      <div class="code"><button type="button" class="copy" data-copy="secret">Copy</button><pre id="secret"></pre></div>
+    <div id="backup-box" hidden>
+      <p><strong>Save your swap backup now.</strong> You need it to claim. It is not kept in this browser. Keep it
+        private: whoever has it could finish the swap early. Lost it? Nobody can claim, and both sides get their coins
+        back after the deadlines.</p>
+      <div class="row"><a id="backup-download" class="button" href="#" download>Download backup file</a></div>
+      <div class="code"><button type="button" class="copy" data-copy="backup">Copy</button><pre id="backup"></pre></div>
+      <label><input id="backup-saved" type="checkbox"> I saved my swap backup</label>
     </div>
     </section>
 
@@ -116,9 +131,21 @@
       </div>
     </div>
     <p id="swap-status" class="result" role="status" aria-live="polite"></p>
+    <details class="backup-load">
+      <summary>I made this offer: load my swap backup</summary>
+      <div class="form">
+        <label for="backup-file">Backup file</label>
+        <input id="backup-file" type="file" accept=".txt,text/plain">
+        <label for="backup-text">Or paste the backup line</label>
+        <textarea id="backup-text" rows="2" autocomplete="off" spellcheck="false" maxlength="7000"></textarea>
+        <div class="row"><button type="button" id="load-backup" class="secondary">Load backup</button></div>
+      </div>
+      <p id="backup-status" class="result" role="status" aria-live="polite"></p>
+    </details>
     <div id="my-offers"></div>
     <div id="swap-box"></div>
     <label id="risk-box" hidden><input id="risk-ok" type="checkbox"> I checked the token address with someone I trust and understand a fake token can be worthless or take my coins</label>
+    <label id="claim-sent-box" hidden><input id="claim-sent" type="checkbox"> My wallet already sent a claim for this swap (it failed, or is still waiting): let me claim again right away</label>
     <div id="actions" class="row"></div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
     <div id="share-box" data-wizard-go hidden>
@@ -145,7 +172,7 @@
     </details>
 
     <details>
-      <summary>Put the swap contract on a test network (once per chain)</summary>
+      <summary>Put the swap contract on a network (once per chain)</summary>
       <p>One swap contract serves everyone on a chain. Until Koinos Tools lists one for a chain, anyone can put the
         published build there. The page checks the new contract runs exactly this code, then fills in its address
         above. Share that address with the other person.</p>
@@ -164,6 +191,7 @@
         <label for="deploy-account">New Koinos account (becomes the contract; Koinos only)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
         <label><input id="deploy-confirm" type="checkbox"> I understand a new Koinos account used for this can never be used for anything else</label>
+        <label><input id="deploy-mainnet-ok" type="checkbox"> I am putting it on a mainnet with real money (only for a chain marked MAINNET)</label>
         <div class="row"><button type="button" id="deploy">Put it on the chain</button></div>
       </div>
       <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
@@ -174,8 +202,12 @@
       <p>Each chain has a hash time lock contract (HTLC): <code>lock</code> holds coins for one receiver until a
         deadline, <code>claim</code> (anyone, before the deadline) pays the receiver when shown the 32-byte secret
         whose SHA-256 is the hashlock, and makes the secret public; <code>refund</code> (anyone, from the deadline)
-        pays the sender back. The maker's deadline is 48 hours; the taker's is 24 hours and always at least 12
-        hours earlier, so the taker has time to claim after the secret is public. Koinos: an AssemblyScript
+        pays the sender back. The maker's deadline is 48 hours; the taker's is at most 24 hours (at least 8) and
+        always at least 12 hours earlier, so the taker has time to claim after the secret is public. The maker claims
+        only with 3 hours or more left, because a claim that arrives late fails but still shows the secret. On the
+        EVM side (contract version 2), a claim whose payment a token refuses (a frozen USDC address, paused transfers)
+        still counts, and the payment waits for <code>payOut</code>, so a freeze never traps the other person. The
+        claim step is one function, <code>claimSwap</code> in <code>src/claim.js</code>, so other apps can wrap it. Koinos: an AssemblyScript
         contract uploaded with every <code>authorizes_*</code> switch on (nobody can change it). EVM: a Solidity
         contract with no owner (native coins and ERC-20 tokens, fee-on-transfer tokens refused). Built on the ideas
         of fbslo's Koinos Atomic Swaps (MIT).</p>

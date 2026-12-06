@@ -423,6 +423,90 @@
       "status": "live",
       "summary": "Trade Koinos tokens for coins on other chains (Ethereum, BNB Chain and more). Both sides lock their coins with the same secret: either both get paid, or both get their coins back after a deadline. Test networks first.",
       "page": "cross-chain-swap"
+    },
+    {
+      "id": "community-polls",
+      "number": 45,
+      "name": "Community polls",
+      "icon": "👍",
+      "tagline": "Free one-wallet, one-vote polls for your community",
+      "kind": "tool",
+      "category": "create",
+      "status": "live",
+      "summary": "Ask your community a question: each wallet gives one thumbs up or down, free except Mana, with no tokens locked. Only the poll owner adds questions, and each question's rule is fixed before its first vote. A free poll, not a binding token vote (that is DAO voting). Built from the A Few Pools Roadmap votes contract.",
+      "page": "community-polls"
+    },
+    {
+      "id": "koincity-stakes",
+      "number": 46,
+      "name": "KoinCity stakes viewer",
+      "icon": "🏙️",
+      "tagline": "See any wallet's KoinCity stakes and rewards",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "live",
+      "summary": "Paste any address to see its KoinCity stakes, rewards and locks, read from the chain. Reward tokens that are not on the verified token list are flagged.",
+      "page": "koincity-stakes"
+    },
+    {
+      "id": "liquidity-positions",
+      "number": 47,
+      "name": "Liquidity positions",
+      "icon": "💧",
+      "tagline": "Your pool shares, and how they compare to just holding",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "live",
+      "summary": "An add-on to the Portfolio: the A Few Pools and KoinDX pool shares any address holds, what they are worth now, and what the same coins would be worth if you had just held them.",
+      "page": "liquidity-positions"
+    },
+    {
+      "id": "known-contracts",
+      "number": 48,
+      "name": "Known contracts list",
+      "icon": "🏷️",
+      "tagline": "Names and fingerprints of well-known contracts",
+      "kind": "standard",
+      "category": "developer",
+      "status": "live",
+      "summary": "An open file with the name, address and code fingerprint of well-known contracts, starting with the A Few Pools pools, Baskets and votes contracts, so the wallet scanner, upgrade watcher and ABI registry can label them.",
+      "page": "known-contracts"
+    },
+    {
+      "id": "koin-usd-price",
+      "number": 49,
+      "name": "KOIN price in US dollars",
+      "icon": "💵",
+      "tagline": "A fair KOIN dollar price, and the pools behind it",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "The KOIN price in US dollars as a median across the deepest KOIN/stablecoin pools on A Few Pools and KoinDX, weighted by liquidity, skipping thin or drained pools. It shows which pools fed the price.",
+      "page": null
+    },
+    {
+      "id": "swap-links",
+      "number": 50,
+      "name": "Swap links and swap box",
+      "icon": "🔗",
+      "tagline": "Make a link that opens a ready-made swap on A Few Pools",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "Pick two tokens and an amount to make a link that opens that swap on A Few Pools, or copy the snippet that puts the A Few Pools swap box on your own site. Links only: the swap itself happens on afewpools.com.",
+      "page": null
+    },
+    {
+      "id": "pool-depth",
+      "number": 51,
+      "name": "Pool depth board",
+      "icon": "🌊",
+      "tagline": "How much is in every KOIN pool, with drain warnings",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "The reserves of every KOIN pool on A Few Pools and KoinDX, with a warning when a pool drops sharply (like the KOIN/vUSDT drain on 2 to 3 December 2026).",
+      "page": null
     }
   ]
 }

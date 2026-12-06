@@ -65,3 +65,92 @@ contract ReenterReceiver {
         try target.refund(otherId) { reentered = true; } catch {}
     }
 }
+
+/// Like USDC: the issuer can freeze an address (it can't send or receive) and pause every transfer.
+contract FreezableToken is TestToken {
+    mapping(address => bool) public frozen;
+    bool public paused;
+    constructor() TestToken("USDC", 6) {}
+    function freeze(address a, bool on) external { frozen[a] = on; }
+    function pause(bool on) external { paused = on; }
+    function _move(address f, address to, uint256 v) internal override {
+        require(!paused, "Pausable: paused");
+        require(!frozen[f] && !frozen[to] && !frozen[msg.sender], "Blacklistable: account is blacklisted");
+        super._move(f, to, v);
+    }
+}
+
+/// A receiver that burns all the gas it is given when paid (a griefer trying to leave a payment waiting).
+contract GasBurner {
+    uint256 public spins;
+    receive() external payable { while (true) { spins += 1; } }
+}
+
+/// A token whose transfer spends `loops` rounds of gas first (type(uint256).max: all the gas it is given).
+contract GreedyToken is TestToken {
+    uint256 public spins;
+    uint256 public loops;
+    constructor() TestToken("GREEDY", 18) {}
+    function setLoops(uint256 n) external { loops = n; }
+    function transfer(address to, uint256 v) external override returns (bool) {
+        for (uint256 i = 0; i < loops; i++) spins += 1;
+        _move(msg.sender, to, v);
+        return true;
+    }
+}
+
+/// A token whose balanceOf can be switched to revert (a broken or upgraded proxy).
+contract BrokenBalanceToken {
+    mapping(address => uint256) private balances;
+    mapping(address => mapping(address => uint256)) public allowance;
+    bool public broken;
+    function mint(address to, uint256 v) external { balances[to] += v; }
+    function setBroken(bool on) external { broken = on; }
+    function balanceOf(address a) external view returns (uint256) { require(!broken, "broken"); return balances[a]; }
+    function approve(address s, uint256 v) external returns (bool) { allowance[msg.sender][s] = v; return true; }
+    function transfer(address to, uint256 v) external returns (bool) { balances[msg.sender] -= v; balances[to] += v; return true; }
+    function transferFrom(address f, address to, uint256 v) external returns (bool) {
+        allowance[f][msg.sender] -= v; balances[f] -= v; balances[to] += v; return true;
+    }
+}
+
+/// A token whose transfer answers false (and moves nothing).
+contract ReturnsFalseToken is TestToken {
+    constructor() TestToken("NO", 18) {}
+    function transfer(address, uint256) external pure override returns (bool) { return false; }
+}
+
+/// A token whose transfer, once switched on, reverts with a huge answer (250 KB), to run the caller out of gas.
+contract LoudToken is TestToken {
+    bool public loud;
+    constructor() TestToken("LOUD", 18) {}
+    function setLoud(bool on) external { loud = on; }
+    function transfer(address to, uint256 v) external override returns (bool) {
+        if (loud) { assembly { revert(0, 250000) } }
+        _move(msg.sender, to, v);
+        return true;
+    }
+}
+
+/// A receiver that refuses coins with a huge answer (300 KB).
+contract LoudReceiver {
+    receive() external payable { assembly { revert(0, 300000) } }
+}
+
+/// A token whose balanceOf spends nearly all the gas it is given (the most a balance read can cost the claim).
+contract SlowBalanceToken {
+    mapping(address => uint256) private balances;
+    mapping(address => mapping(address => uint256)) public allowance;
+    function mint(address to, uint256 v) external { balances[to] += v; }
+    function balanceOf(address a) external view returns (uint256) {
+        bytes32 x;
+        uint256 start = gasleft();
+        while (start - gasleft() < 46000) x = keccak256(abi.encode(x));
+        return balances[a];
+    }
+    function approve(address s, uint256 v) external returns (bool) { allowance[msg.sender][s] = v; return true; }
+    function transfer(address to, uint256 v) external returns (bool) { balances[msg.sender] -= v; balances[to] += v; return true; }
+    function transferFrom(address f, address to, uint256 v) external returns (bool) {
+        allowance[f][msg.sender] -= v; balances[f] -= v; balances[to] += v; return true;
+    }
+}

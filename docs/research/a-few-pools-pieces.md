@@ -1,0 +1,106 @@
+# A Few Pools pieces: polls, stakes, pool shares, known contracts, price, swap links, pool depth
+
+What already exists for each piece Carl asked to bring over from A Few Pools (2026-12-06), what we reuse,
+and why each is built the way it is. Each item gets its section in the pull request that builds it.
+
+Licensing (Carl, 2026-12-06): A Few Pools is all rights reserved. Code is copied only from parts Carl has
+released under MIT in writing; everything else is rebuilt from a description or links to afewpools.com.
+Nothing from its trading bot, its keys or its audit is used.
+
+## Item 45: Community polls
+
+**What exists.** Carl's A Few Pools Roadmap votes contract (`contracts/votes`, read at commit fc92024): one
+thumbs up or down per wallet on each "Coming next" item of the A Few Pools roadmap page, with an optional
+token-weighted mode, a rule that locks at the first vote, a public recount and a two-key upgrade. It serves one
+site and one owner. Julián González's [gov-poll](https://github.com/joticajulian/gov-poll) (MIT, 2023) is a poll
+for chain governance weighted by block producers' VHP, a different audience. Our [DAO voting](../../tools/dao-voting/)
+is a binding vote with locked tokens. Nothing lets any community run free one-wallet polls of its own.
+
+**What we reuse.** The design of the A Few Pools votes contract, rebuilt as our own code: the two modes, the rule
+fixed at the first vote, recount by anyone, the two-step owner hand-over and the two-key upgrade (owner
+announcement, then one upload within 24 hours paid by the owner and signed by the contract's own key). The
+check that `initialize` is signed by the contract key is the part Carl released under MIT for Koinos Tools
+(2026-12-05). The direct-call check and the reentrancy lock come from our DAO voting contract.
+
+**Design, and why.**
+
+- One contract per community, like DAO voting, so each community owns its poll and nobody else can add to it.
+  The owner can be a 2-of-3 multisig: owner actions accept a direct call or the owner's own smart wallet.
+- Questions are numbered (1, 2, 3...) with the text stored on chain, so the page can list them and links can
+  point at one (`?item=3`); A Few Pools used short ids because its page held the text.
+- Free: no fee, no tokens held. A vote costs only Mana. A wallet can change or take back its vote any time.
+- Token-weighted questions (mode 1) are advisory: the balance is read when the wallet votes, tokens can move
+  afterwards, and anyone can recount a voter. A binding token vote is DAO voting; the page says which is which.
+  A token runs its own code inside the voter's transaction, so on mainnet a token off the verified list needs a
+  ticked risk box, as on every other page.
+- Upgrades need two keys so a single stolen key can't change the code, and the page warns everyone while an
+  upload window is open. The page only accepts poll code whose fingerprint this repo published, so a poll whose
+  code changed is refused until that build is published here.
+
+## Item 46: KoinCity stakes viewer
+
+**What exists.** [KoinCity](https://koincity.com) runs staking pools (stake one token, earn another) and token locks
+on Koinos mainnet. Its own site shows a wallet's stakes once that wallet is connected. A Few Pools shows KoinCity
+stakes for any address (`afewpools.com/?view=koincity`). Nothing checks the reward tokens against a verified list,
+and there is no open code API for it.
+
+**What we reuse.** Nothing from A Few Pools' code. The two contracts' public ABIs on mainnet (read 2026-12-06) give
+the entry points and field numbers; this tool's own small reader decodes them by hand. Pages and the code link to
+A Few Pools (first) and KoinCity for claiming, unstaking and swapping.
+
+**Design, and why.**
+
+- Read only, two node calls (`chain.get_chain_id`, `chain.read_contract`), through the wallet scanner's read-only
+  `rpc`. No ABI from the chain is ever turned into a decoder (koilib CVE-2026-41242).
+- Stakes: `getTotalStakes`, then `getStakes` newest first in pages of 8 (a page of 48 runs out of compute on
+  mainnet). Pools are kept when the address has tokens staked, rewards waiting or rewards claimed before.
+- Locks: `getMyTokenLocksCount`, then `getMyTokenLocks` by 1-based position. The contract lists a lock under its
+  receiver and under its token, so only locks this address receives are kept.
+- Reward tokens are checked with the token list's `checkToken`: copies in red. Many KoinCity pools name KOIN by
+  its old contract address (the KOIN look-alike on the token list), which no longer answers `balance_of` while
+  the staking contract holds real KOIN, so the page says that plainly instead of calling it a copy.
+- KoinCity is only on mainnet. Under Advanced, the local test chain (or another node) takes the addresses of
+  test copies of the two contracts. Tests use real mainnet answers captured 2026-12-06 and a pretend node that
+  answers in the same layout, in Node and in a real browser.
+
+## Item 47: Liquidity positions
+
+**What exists.** A Few Pools and KoinDX each show a connected wallet's pool shares in their own apps. The
+[portfolio](../../tools/portfolio/) counts tokens but not pool shares. We found no page that shows both venues for
+any address, and none that compares a share with "if you had just held".
+
+**What we reuse.** Nothing from A Few Pools' code. Its pool contract's public read calls (`get_pool`,
+`get_shares`) and its `pool.liquidity_event`, and KoinDX's pair calls and `core.mint_event` / `core.burn_event`,
+were read from their ABIs and real mainnet receipts (2026-12-06). The wallet history tool reads the history.
+
+**Design, and why.**
+
+- Read only. Pools checked: the main pairs of both venues, plus every pool the address's newest 1,000 history
+  entries show it adding to or taking from.
+- "If you had just held" = what went in minus what came out, priced at today's pool price, next to the share now
+  at the same price. It is shown only when the history explains every share held now (net shares from the
+  events equal the shares on chain); shares sent in or out, or a history too long to read, give a plain reason
+  instead of a wrong number. Checked against a real A Few Pools position on mainnet.
+- Value in KOIN when the pool holds KOIN (then vUSDT, vUSDC, VHP, vETH).
+- A Few Pools comes first in the list and in the buttons (Swap on A Few Pools, add or take out liquidity there);
+  KoinDX is shown second. A test chain takes pasted test copies of both kinds of pool.
+
+## Item 48: Known contracts list
+
+**What exists.** This repo's upgrade watch list watches some app contracts for upgrades, and its ABI registry says
+how to call them; the wallet scanner had two app names written into its code. Explorers label a few addresses on
+their own pages. We found no open, machine-readable list of app contracts with their code fingerprints.
+
+**What we reuse.** Nothing from A Few Pools' code: its contract addresses come from its public site settings,
+and every fingerprint was read from mainnet with `get_contract_metadata` (2026-12-06). The A Few Pools Roadmap
+votes contract is not on mainnet yet; it is added when Carl deploys it.
+
+**Design, and why.**
+
+- A small standard, `koinos-known-contracts/1` (`standards/known-contracts`), and one file on the site. Fields:
+  address, name, project, kind, site, code fingerprint, whether the owner updates it often, and the day checked.
+- A Few Pools comes first. Its contracts are marked "updated often" (Carl ships upgrades continuously), so a new
+  fingerprint is printed as "update the list", not raised as an alarm; other contracts changing code fail the
+  weekly check.
+- The wallet scanner reads the file with its other lists, so the scanner, wallet history and preview before
+  signing show these names. Names must match the watch list and the ABI registry where they overlap (a test).

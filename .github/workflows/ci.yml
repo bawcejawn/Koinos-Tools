@@ -402,6 +402,25 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:multisig
 
+  community-polls:
+    # Community polls: built with the pinned compiler (the build must match
+    # tools/community-polls/contract/wasm.sha256), made and used on a real local chain in Docker (set up, questions,
+    # thumbs up and down, token-weighted votes and recounts, owner hand-over, the two-key upgrade, every refusal and
+    # attack), then its web page in a real browser. Linux only.
+    name: Community polls end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:community-polls
+
   upgrades:
     # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
     # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the
@@ -598,6 +617,54 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:burn-rewards
+
+  koincity-stakes:
+    # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout.
+    name: KoinCity stakes page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:koincity-stakes
+
+  liquidity-positions:
+    # The liquidity positions page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
+    name: Liquidity positions page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:liquidity-positions
+
+  known-contracts:
+    # The known contracts page in a real browser, against a pretend node.
+    name: Known contracts page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:known-contracts
 
   contract-diff:
     # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,

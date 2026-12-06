@@ -8,7 +8,7 @@ const A = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
 
 test('the other wallet pages, address filled in, never the current one', () => {
   const links = relatedPages(A, 'portfolio');
-  assert.deepEqual(links.map((l) => l.id), ['wallet-scanner', 'wallet-history', 'allowances']);
+  assert.deepEqual(links.map((l) => l.id), ['wallet-scanner', 'wallet-history', 'allowances', 'koincity-stakes', 'liquidity-positions']);
   assert.equal(links[0].href, `../wallet-scanner/?address=${A}`);
   assert.equal(links[2].href, `../allowances/?owner=${A}`, 'allowances reads ?owner=');
   assert.match(relatedPages(A, 'portfolio', 'local')[0].href, /&network=local$/);

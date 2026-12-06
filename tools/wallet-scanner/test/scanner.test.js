@@ -317,7 +317,7 @@ test('damaged or missing lists are left out and named, never trusted', async () 
   assert.ok(!r.findings.some((x) => /reads like KOIN/.test(x.title)), 'no list, no look-alike claim');
 });
 
-test('loadSiteFiles reads the three lists, and names the ones it could not read', async () => {
+test('loadSiteFiles reads the four lists, and names the ones it could not read', async () => {
   const seen = [];
   const fetchFn = async (href) => {
     seen.push(href);
@@ -325,7 +325,7 @@ test('loadSiteFiles reads the three lists, and names the ones it could not read'
     return { ok: true, json: async () => ({ from: href }) };
   };
   const { files: got, notes } = await loadSiteFiles('https://example.org/site/', { fetchFn });
-  assert.deepEqual(Object.keys(got).sort(), ['sourceIndex', 'tokenList']);
+  assert.deepEqual(Object.keys(got).sort(), ['knownContracts', 'sourceIndex', 'tokenList']);
   assert.equal(notes.length, 1);
   assert.match(notes[0], /watchlist.json \(HTTP 404\)/);
   assert.ok(seen.every((h) => h.startsWith('https://example.org/site/')));

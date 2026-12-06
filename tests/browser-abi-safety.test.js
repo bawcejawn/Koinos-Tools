@@ -31,6 +31,7 @@ const REVIEWED = {
   'tools/dao-voting/src/dao.js': 'DAO_VOTING_ABI (generated from tools/dao-voting/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
   'tools/token-lock/src/lock.js': 'TOKEN_LOCK_ABI (generated in this repo, tools/token-lock/src/abi.js, checked by its tests) and koilib\'s own utils.tokenAbi only',
   'tools/multisig/src/multisig.js': 'MULTISIG_ABI (generated in this repo, tools/multisig/src/abi.js, checked by its tests) and koilib\'s own utils.tokenAbi only; other calls in a proposal are shown as unknown, never decoded',
+  'tools/community-polls/src/polls.js': 'POLLS_ABI only, generated in this repo (tools/community-polls/src/abi.js, checked by its tests)',
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
 };
 
