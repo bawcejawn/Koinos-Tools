@@ -55,6 +55,6 @@ test('remembered: only a valid address of the right chain comes back', () => {
 
 test('address boxes the bar may fill exist and are Koinos address boxes', () => {
   for (const [id, box] of Object.entries({ 'wallet-history': 'owner', 'wallet-scanner': 'owner', portfolio: 'owners', 'mana-calculator': 'who', 'burn-rewards': 'who', 'local-chain': 'fund-address', allowances: 'owner', 'airdrop-claims': 'address' })) {
-    assert.match(read(`site/${id}/index.html`), new RegExp(`id="${box}" data-wallet-fill="koinos"`), id);
+    assert.match(read(`site/${id}/index.html`), new RegExp(`id="${box}"[^>]*data-wallet-fill="koinos"`), id);
   }
 });

@@ -31,15 +31,13 @@ test('scripts come from this site only, with no inline script', () => {
   assert.doesNotMatch(csp, /unsafe/);
 });
 
-test('links: A Few Pools first, then KoinCity and Knode Games; all open safely', () => {
+test('links: A Few Pools and Knode Games only, never the closed KoinCity site; all open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
   const hosts = links.map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'afewpools.com', 'koincity.com', 'knodegames.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['github.com', 'afewpools.com', 'knodegames.com'].includes(host), host);
   for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
-  const swap = page.indexOf('Swap on A Few Pools');
-  assert.ok(swap > 0 && swap < page.indexOf('Claim or unstake on KoinCity'), 'the A Few Pools button comes first');
+  assert.doesNotMatch(page, /koincity\.com|afewpools\.com\/koincity\.html|view=koincity/i, 'KoinCity is closed: claims happen on this page');
   assert.match(page, /class="button"[^>]*>Swap on A Few Pools</);
-  assert.ok(page.indexOf('afewpools.com/?view=koincity') < page.indexOf('knodegames.com'));
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   assert.match(app, /onMainnet && token\.address \? el\('a'/);
 });

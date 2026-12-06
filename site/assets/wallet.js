@@ -72,11 +72,39 @@ async function connectEvm() {
 // The page's own connect button, if it has one.
 const pageButton = (chain) => document.getElementById(chain === 'koinos' ? (document.getElementById('connect-kondor') ? 'connect-kondor' : 'connect') : 'connect-evm');
 
-function fillPage(address) {
+// Fills the page's address box. A box with data-wallet-run="<button id>" then presses that button, so
+// a person who connects sees their own data at once (Carl, 2026-12-06: no pasting). On load, a
+// remembered address fills only an empty box; a fresh connect replaces what is there.
+export function fillPage(address, { replace = false } = {}) {
+  if (!KOINOS_ADDRESS.test(address)) return;
   for (const input of document.querySelectorAll('[data-wallet-fill="koinos"]')) {
-    if (input.value.trim()) continue;
+    if (input.value.trim() && !(replace && input.value.trim() !== address)) continue;
     input.value = address;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    const run = input.dataset.walletRun && document.getElementById(input.dataset.walletRun);
+    if (run && !run.disabled) run.click();
+  }
+  document.dispatchEvent(new CustomEvent('koinos-tools:wallet', { detail: { chain: 'koinos', address } }));
+}
+
+// A big "see your own" button above the address box (input[data-wallet-cta]).
+function addConnectPrompts() {
+  for (const input of document.querySelectorAll('[data-wallet-fill="koinos"][data-wallet-cta]')) {
+    const at = (input.id && document.querySelector(`label[for="${input.id}"]`)) || input;
+    if (at.previousElementSibling?.classList.contains('connect-cta')) continue;
+    const button = make('button', { type: 'button', class: 'connect-button' }, make('span', { 'aria-hidden': 'true', text: '👛 ' }), 'Connect Kondor to see your own');
+    const note = make('span', { class: 'hint', 'aria-live': 'polite' }, 'or type any address below.');
+    const box = make('div', { class: 'connect-cta' }, button, note);
+    const showMine = (address) => {
+      box.classList.add('connected');
+      button.textContent = '✓ Your wallet';
+      note.textContent = `Showing ${short(address)}. Type another address below to look it up instead.`;
+      note.title = address;
+    };
+    button.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button')?.click());
+    document.addEventListener('koinos-tools:wallet', (e) => { if (e.detail?.chain === 'koinos') showMine(e.detail.address); });
+    document.addEventListener('koinos-tools:wallet-error', (e) => { note.textContent = e.detail?.message ?? 'Could not connect.'; });
+    at.before(box);
   }
 }
 
@@ -114,10 +142,11 @@ function row(chain, title, who, use, getUrl, getText) {
       const address = chain === 'koinos' ? await connectKoinos() : await connectEvm();
       remember(chain, address);
       show(address);
-      if (chain === 'koinos') fillPage(address);
+      if (chain === 'koinos') fillPage(address, { replace: true });
     } catch (e) {
       state.className = 'wallet-address bad';
       state.textContent = e?.message ?? String(e);
+      document.dispatchEvent(new CustomEvent('koinos-tools:wallet-error', { detail: { chain, message: state.textContent } }));
     } finally {
       button.disabled = false;
     }
@@ -135,6 +164,7 @@ export function startWalletBar() {
       row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
       row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps with Koinos (test networks for now).', METAMASK_URL, 'Get MetaMask')));
   header.append(bar);
+  addConnectPrompts();
   const known = remembered('koinos');
   if (known) fillPage(known);
   return bar;

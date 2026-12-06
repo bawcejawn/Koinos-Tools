@@ -4,6 +4,7 @@
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, readChainId, readPositions } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
+import { actions, afpSwap, afpUrl, report } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -105,11 +106,29 @@ function render(v, choice, onMainnet) {
   const ahead = v.positions.filter((p) => p.words.verdict === 'good').length;
   const behind = v.positions.filter((p) => p.words.verdict === 'bad').length;
   const n = v.positions.length;
-  ui.summary.className = `answer ${behind ? 'unsure' : 'good'}`;
-  ui.summary.replaceChildren(el('p', {}, el('strong', { text: n
-    ? `${n} pool share${n === 1 ? '' : 's'}: ${ahead} ahead of holding, ${behind} behind, ${n - ahead - behind} not compared.`
-    : 'No pool shares found for this address.' })),
-  el('p', { class: 'hint', text: v.history.available ? `Read ${v.history.scanned} history entries${v.history.complete ? ' (all of them)' : ''}.` : 'This node keeps no history.' }));
+  const items = [
+    { value: n, label: `pool share${n === 1 ? '' : 's'}`, tone: 'info' },
+    { value: ahead, label: 'doing better than just holding', tone: ahead ? 'good' : 'info' },
+    { value: behind, label: 'doing worse than just holding', tone: behind ? 'warn' : 'info' },
+  ];
+  let says = 'This wallet has no pool shares. Adding tokens to a pool gets you a share of its swap fees.';
+  let mood = 'info';
+  if (n) {
+    says = behind
+      ? `${behind === n ? (n === 1 ? 'Your pool share is' : 'All your pool shares are') : `${behind} of your ${n} pool shares ${behind === 1 ? 'is' : 'are'}`} worth less than if you had just held the two tokens (prices moved apart). You can keep ${behind === 1 ? 'it' : 'them'} for the share of swap fees, or take ${behind === 1 ? 'it' : 'them'} out.`
+      : ahead ? 'Your pool shares are worth more than just holding the tokens would be: your share of swap fees is paying off.'
+        : 'Your pool shares are listed below. Some could not be compared with just holding (their history is too old or missing).';
+    mood = behind ? 'warn' : ahead ? 'good' : 'info';
+  }
+  report(ui.summary, {
+    items, says, mood,
+    next: [
+      { label: n ? 'Add or take out liquidity on A Few Pools' : 'Add liquidity on A Few Pools', href: afpUrl('pools.html'), primary: true },
+      { label: 'Swap on A Few Pools', href: afpSwap('KOIN', 'VHP') },
+    ],
+  });
+  ui.summary.className = `answer report ${behind ? 'unsure' : 'good'}`;
+  ui.summary.append(el('p', { class: 'hint', text: v.history.available ? `Read ${v.history.scanned} history entries${v.history.complete ? ' (all of them)' : ''}.` : 'This node keeps no history.' }));
 
   ui.positions.replaceChildren();
   for (const p of v.positions) {
@@ -121,7 +140,11 @@ function render(v, choice, onMainnet) {
       el('h3', { text: p.words.title }),
       el('p', { class: 'hint' }, 'Pool contract ', where),
       el('ul', {}, ...p.words.lines.map((t) => el('li', { text: t }))),
-      el('p', {}, el('span', { class: `pill ${cls}`, text: label }))));
+      el('p', {}, el('span', { class: `pill ${cls}`, text: label })),
+      actions([p.venue === 'afp'
+        ? { label: 'Add more or take out on A Few Pools', href: afpUrl('pools.html'), primary: true }
+        : { label: 'Move it to A Few Pools', href: afpUrl('pools.html'), primary: true },
+      { label: `Swap ${p.symbols[0]?.symbol ?? ''} on A Few Pools`.replace('  ', ' '), href: afpSwap(p.symbols[0]?.symbol, p.symbols[1]?.symbol) }])));
   }
 
   ui.notes.replaceChildren(...v.notes.map((t) => el('li', { text: t })));

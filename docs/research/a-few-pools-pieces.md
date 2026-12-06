@@ -39,7 +39,7 @@ check that `initialize` is signed by the contract key is the part Carl released 
 
 ## Item 46: KoinCity stakes viewer
 
-**What exists.** [KoinCity](https://koincity.com) runs staking pools (stake one token, earn another) and token locks
+**What exists.** KoinCity ran (the KoinCity site is gone; its contracts stay on chain) staking pools (stake one token, earn another) and token locks
 on Koinos mainnet. Its own site shows a wallet's stakes once that wallet is connected. A Few Pools shows KoinCity
 stakes for any address (`afewpools.com/?view=koincity`). Nothing checks the reward tokens against a verified list,
 and there is no open code API for it.

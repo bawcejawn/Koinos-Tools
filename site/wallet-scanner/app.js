@@ -6,6 +6,7 @@ import { UNLIMITED, formatAmount, loadSiteFiles, scanWallet } from '../lib/tools
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
+import { report as fillReport } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', network: 'mainnet', label: 'Koinos mainnet' },
@@ -142,6 +143,31 @@ function render(report, choice) {
   const v = report.verdict;
   ui.verdict.className = `answer ${VERDICT_CLASS[v.level]}`;
   ui.verdict.replaceChildren(el('p', {}, el('strong', { text: v.text })), el('p', { class: 'addr', text: report.owner }));
+  // Big numbers, what they mean, what to do next (Carl, 2026-12-06).
+  const n = (lvl) => report.findings.filter((f) => f.level === lvl).length;
+  const fixNow = n('danger');
+  const look = n('warning');
+  const loose = report.allowanceRows.length;
+  const enc = encodeURIComponent(report.owner) + (choice === 'local' ? '&network=local' : '');
+  const box = el('div');
+  fillReport(box, {
+    items: [
+      { value: fixNow, label: 'to fix now', tone: fixNow ? 'bad' : 'good' },
+      { value: look, label: 'to look at', tone: look ? 'warn' : 'good' },
+      { value: loose, label: `spending right${loose === 1 ? '' : 's'} given`, tone: loose ? 'warn' : 'good' },
+      { value: report.tokens.length, label: 'tokens checked', tone: 'info' },
+    ],
+    says: fixNow ? 'Something here can cost you money. Start with the red items below: most are fixed by cancelling a spending right.'
+      : look ? 'Nothing urgent, but some items deserve a look. Read the orange ones below.'
+        : 'Nothing risky found. Scan again after you use a new app.',
+    mood: fixNow ? 'bad' : look ? 'warn' : 'good',
+    next: [
+      loose ? { label: '✋ Cancel spending rights', href: `../allowances/?owner=${enc}`, primary: true } : null,
+      { label: '💼 See holdings', href: `../portfolio/?address=${enc}`, primary: !loose },
+      { label: '🔍 Check a token is real', href: '../token-list/' },
+    ],
+  });
+  ui.verdict.prepend(box);
 
   ui.findings.replaceChildren();
   for (const f of report.findings) {

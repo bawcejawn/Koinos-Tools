@@ -5,6 +5,7 @@ import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPo
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
+import { afpSwap, report } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -111,7 +112,28 @@ function render(p, choice) {
   }
   if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
   ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;
-  ui.total.replaceChildren(...lines);
+  // Big numbers, what they mean, and what to do next (Carl, 2026-12-06).
+  const tokens = p.rows.filter((r) => !r.error && r.total > 0n);
+  const risky = p.rows.filter((r) => r.notes.some((n) => n.level === 'danger')).length;
+  const top = onMainnet ? [...p.rows].filter((r) => r.counted).sort((a, b) => (b.koinValue > a.koinValue ? 1 : b.koinValue < a.koinValue ? -1 : 0))[0] : null;
+  const share = top && p.totals.koin > 0n ? Number((top.koinValue * 1000n) / p.totals.koin) / 10 : null;
+  const items = [];
+  if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsd(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
+  items.push({ value: tokens.length, label: `token${tokens.length === 1 ? '' : 's'} held`, tone: 'info' });
+  if (risky) items.push({ value: risky, label: `token${risky === 1 ? ' looks' : 's look'} fake or risky`, tone: 'bad' });
+  let says = tokens.length ? 'These are the tokens this wallet holds now, valued at today\'s pool prices.' : 'This wallet holds no tokens right now.';
+  if (top && share !== null && share >= 50) says = `${share}% of the value is in ${top.symbol ?? 'one token'}. If that price drops, the whole wallet drops with it.`;
+  if (risky) says += ` ${risky} token${risky === 1 ? ' is' : 's are'} flagged in red below: do not buy more of ${risky === 1 ? 'it' : 'them'}, and never approve ${risky === 1 ? 'it' : 'them'}.`;
+  const box = el('div');
+  report(box, {
+    items, says, mood: risky ? 'bad' : 'info',
+    next: [
+      { label: 'Swap on A Few Pools', href: afpSwap(top?.symbol && top.symbol !== 'KOIN' ? top.symbol : 'KOIN', top?.symbol === 'KOIN' || !top ? 'VHP' : 'KOIN'), primary: true },
+      p.owners.length === 1 ? { label: '🛡️ Safety scan this wallet', href: `../wallet-scanner/?address=${encodeURIComponent(p.owners[0])}` } : null,
+      p.owners.length === 1 ? { label: '🏊 See pool shares', href: `../liquidity-positions/?address=${encodeURIComponent(p.owners[0])}` } : null,
+    ],
+  });
+  ui.total.replaceChildren(box, ...lines);
 
   ui.rows.replaceChildren();
   for (const r of p.rows) {

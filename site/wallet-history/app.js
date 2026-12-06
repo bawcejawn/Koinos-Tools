@@ -7,6 +7,7 @@ import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scan
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
+import { report } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -183,10 +184,43 @@ function render() {
     ui.items.append(li);
   }
   if (!shown) ui.items.append(el('li', { class: 'finding', text: state.items.length ? 'Nothing of this kind in what has been read so far. Click Show older to read further back.' : 'No history.' }));
+  summarize();
   ui.older.hidden = state.done;
   ui.older.disabled = state.done;
   const noDates = state.items.length > 0 && state.items.every((i) => i.kind !== 'tx' || !i.time);
   ui.coverage.textContent = `Read ${state.items.length} entr${state.items.length === 1 ? 'y' : 'ies'} (${LIMITS.pageSize} per page)${state.done ? ', the whole history' : ''}. Node: ${state.choice === 'custom' ? 'your node' : NODES[state.choice].label}.${noDates ? ' This node does not keep transaction dates, so they are not shown.' : ''}`;
+}
+
+// Big numbers and what they mean, for what has been read so far.
+function summarize() {
+  const box = document.getElementById('summary');
+  if (!box) return;
+  const words = state.items.map((i) => i.words).filter(Boolean);
+  const count = (f) => words.filter((w) => (FILTERS[f] ?? (() => false))(w)).length;
+  const incoming = count('in');
+  const outgoing = count('out');
+  const approvals = count('approval');
+  const failed = count('failed');
+  const warnings = words.filter((w) => w.level === 'danger' || w.level === 'warning').length;
+  const newest = state.items.find((i) => i.time)?.time;
+  const items = [
+    { value: state.items.length, label: `entr${state.items.length === 1 ? 'y' : 'ies'} read${state.done ? ' (all)' : ''}`, tone: 'info' },
+    { value: incoming, label: 'money in', tone: incoming ? 'good' : 'info' },
+    { value: outgoing, label: 'money out', tone: 'info' },
+  ];
+  if (warnings) items.push({ value: warnings, label: 'to look at (in red or orange)', tone: 'bad' });
+  let says = state.items.length ? `Newest first${newest ? `: the last thing happened ${new Date(newest).toLocaleString()}` : ''}. Pick "Show only" to see one kind.` : 'This address has no history on this network.';
+  if (approvals) says += ` ${approvals} entr${approvals === 1 ? 'y gives or cancels' : 'ies give or cancel'} spending rights: check them on Approvals.`;
+  if (failed) says += ` ${failed} transaction${failed === 1 ? '' : 's'} failed (fees may still have been used).`;
+  const enc = encodeURIComponent(state.owner) + (state.choice === 'local' ? '&network=local' : '');
+  report(box, {
+    items, says, mood: warnings ? 'warn' : 'info',
+    next: [
+      approvals ? { label: '✋ Check approvals', href: `../allowances/?owner=${enc}`, primary: true } : null,
+      { label: '🛡️ Safety scan', href: `../wallet-scanner/?address=${enc}`, primary: !approvals },
+      { label: 'Save as spreadsheet', onClick: () => save() },
+    ],
+  });
 }
 
 function updateShare() {
