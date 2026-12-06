@@ -57,9 +57,9 @@ test('the site build copies the library and everything it imports', () => {
   for (const dir of ['tools/escrow/src', ...imports, 'tools/upgrade-transparency/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
 
-test('links on the page go only to Kondor\'s store page and this project', () => {
+test('links on the page go only to Kondor\'s store page, this project, and A Few Pools (Carl\'s site)', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com', 'afewpools.com'].includes(host), host);
 });
 
 test('the page works like an app: wallet on top, Browse deals and Make a deal tabs, a filterable list', () => {

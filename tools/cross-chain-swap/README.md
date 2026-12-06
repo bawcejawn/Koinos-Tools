@@ -3,22 +3,27 @@
 Swap Koinos tokens for coins on another chain (Ethereum, BNB Chain, Base, Arbitrum, OP, Polygon, Avalanche)
 without trusting the other person. Page: https://bawcejawn.github.io/Koinos-Tools/cross-chain-swap/
 
-**Test networks only for now.** Mainnet chain ids are refused by the library and the page.
+**Test networks for now.** Mainnets are listed but behind a switch that is **off** (`MAINNET.swaps` in
+`src/chains.js`): no new lock on a mainnet, in the library or on the page. People use these swaps with real coins on
+[A Few Pools](https://afewpools.com/cross-chain.html) (Carl's site); this page is the open reference and free test-network practice.
 
 ## How a swap works
 
 Hash time locks (HTLC) on both chains, behind the same secret:
 
-1. The **maker** makes a random 32-byte secret (kept only in the maker's browser) and locks coins on chain A
-   for the taker, with `hashlock = SHA-256(secret)` and a 48-hour deadline. The page gives an offer link.
+1. The **maker** makes a random 32-byte secret and saves a **swap backup** (a file or a copied line with the
+   secret and the terms) BEFORE locking coins on chain A for the taker, with `hashlock = SHA-256(secret)` and a
+   48-hour deadline. The page gives an offer link.
 2. The **taker** opens the link. The page reads the maker's lock from chain A and checks it is exactly the
-   offer. The taker locks on chain B for the maker, with the same hashlock and a deadline at most 24 hours
-   away and always at least 12 hours before the maker's. The page gives a reply link.
-3. The maker checks the taker's lock and claims it on chain B with the secret. That makes the secret public.
+   offer, and that each token would pay its receiver now. The taker locks on chain B for the maker, with the same
+   hashlock and a deadline at most 24 hours (at least 8) away and always at least 12 hours before the maker's. The
+   page gives a reply link.
+3. The maker loads the backup, checks the taker's lock against the backup's terms, and claims it on chain B with
+   the secret, with at least 3 hours left. That makes the secret public.
 4. The taker's page reads the secret from chain B and claims the maker's lock on chain A.
 
-If anyone stops, each lock goes back to its sender after its deadline (anyone can press refund). If the maker
-loses the secret, nobody can claim: both sides just get refunds. Links carry the offer only, never a node:
+If anyone stops, each lock goes back to its sender after its deadline (anyone can press refund, also someone with
+no backup). If the maker loses the backup, nobody can claim: both sides just get refunds. Links carry the offer only, never a node:
 a node chosen by someone else could show a lock that does not exist.
 
 ## Files
@@ -28,10 +33,11 @@ a node chosen by someone else could show a lock that does not exist.
 | `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/1`). One shared contract per network; no owner, no fee, code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
-| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard. |
+| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/2`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
 | `evm/build.js`, `evm/runtime.sha256` | Pinned solc build; fingerprint of the deployed code. Pages accept only contracts whose code matches. |
-| `src/chains.js` | The test networks, Circle's test USDC addresses, and `DEPLOYMENTS` (empty until contracts are put on public test networks). |
-| `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the checks before each step. |
+| `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
+| `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |
+| `src/claim.js` | The claim step as one function, `claimSwap` (and `payOutSwap`), easy for another app to wrap. |
 | `src/evm.js` | EVM reads (read methods only) and transactions the person's own wallet (MetaMask) signs. |
 | `src/koinos.js` | Koinos reads and transactions signed in Kondor (reuses the escrow's checked send). |
 | `test/` | Fast tests (`npm test`). |
@@ -54,16 +60,59 @@ set-up survives sealing); the page refuses such an account, and refuses to lock 
 address has an allowance on them. `lock` accepts only a direct call or the sender's own smart wallet. Once a contract is on a public test network, its address can go in
 `DEPLOYMENTS` in `src/chains.js` so nobody has to type it.
 
-## Before any mainnet use
+## Made safe for mainnet (2026-12-06)
 
-An independent review (2026-12-05) found these must be settled first; they are fine on test networks:
+An independent review (2026-12-05) found three things to settle before real money. Each is fixed and tested
+(`test/safety.test.js`, and on two local chains in `e2e/swap.e2e.js`):
 
-- The maker's secret is kept in the browser's localStorage. Every repo of `bawcejawn.github.io` shares that
-  storage, so a bug in any of them could read it while the maker's lock is open. Keep it encrypted, or only in
-  memory with a copied backup.
-- A claim that lands after its deadline fails but still shows the secret. The maker's page claims only with at
-  least 60 minutes left; busy chains may need more.
-- Tokens that can pause or block transfers (USDC can) could stop a claim until the refund opens.
+1. **The secret is not kept in the browser.** It used to sit in localStorage, which every repo on
+   `bawcejawn.github.io` shares. Now the maker saves a swap backup (download or copy) before locking, and loads it to
+   claim. It lives in the page's memory only. The page removes secrets an older version left behind.
+2. **A late claim can't give the other side both halves.** A claim that lands after its deadline fails but still
+   shows the secret. So the maker claims only with 3 hours or more left (`CLAIM_SAFETY_HOURS`), the taker never
+   locks for less than 8 hours, and the taker keeps at least 12 hours after the maker's deadline line. Too late? The
+   page says don't claim, and anyone can refund every open lock once its deadline passes, also a maker who lost the
+   backup.
+3. **A frozen or paused token (USDC) can't trap the other side.** Before anything is locked, and before the first
+   claim, the page asks the token whether it would pay the receiver now (`canReceive`: a read, the secret is never
+   sent). If the freeze still lands in between, EVM contract version 2 records the claim anyway and keeps the payment
+   for the receiver until `payOut` succeeds (anyone can press it; it can only go to the receiver, so a freeze is
+   respected and never dodged). On Koinos, mainnet allows KOIN only, which can't be frozen.
+
+Still true on any chain: if a token's issuer freezes the swap contract itself, its payments wait until unfrozen.
+
+Also from the independent review (2026-12-06): a first claim must match the maker's backup terms inside
+`claimSwap` too; "a claim was sent" is kept in memory only (or ticked by the person), never in shared storage; once
+the maker's own lock was claimed, the maker may claim at once; a Koinos claim skips the signed dry run (the node
+would hold a signed claim it could send late) and re-checks the deadline after the wallet signs; an EVM claim sends
+its own gas limit, so the wallet need not show the secret to a node to estimate it. Mainnet allows only listed
+tokens: a token that reverts in odd ways could still make a claim fail, so adding one needs a review.
+A second review round (2026-12-06) added: only a claimed lock with the swap's own hashlock counts as "the secret is
+public" (a reply link can name any lock number); the backup in memory gains the lock number once locked; a first
+claim must be on the offer's own chain and contract; Arbitrum claims get a higher gas limit; a Koinos claim uses
+the payer's free Mana (5 to 30 million rc).
+
+Known limits: an EVM wallet signs and sends in one step, so a wallet window left open for hours can still send a
+late claim (the page says to confirm right away). Wallets that simulate transactions may show the claim to their
+own service before you confirm.
+
+## The mainnet switch (off)
+
+`MAINNET.swaps` in `src/chains.js` is `false`. While off: no new lock on any mainnet (the library refuses, the
+page's "Real money" choice is greyed out). Claims, refunds and `payOut` are never blocked, so turning it off again
+never traps coins. On mainnet only the listed contracts (`DEPLOYMENTS`) and known tokens (each chain's own coin,
+Circle's USDC, KOIN) are allowed. To go live (Carl's steps; Claude never deploys on mainnet):
+
+1. Deploy the contracts yourself from the page's "Put the swap contract on a network" section (pick a chain marked
+   MAINNET and tick the real-money box), on Koinos and each EVM chain you want.
+2. Send Claude the addresses. One reviewed pull request adds them to `DEPLOYMENTS` and turns `MAINNET.swaps` on
+   (a test refuses the switch without listed contracts).
+
+## Wrapping the claim step
+
+`claimSwap({ chain, contract, id, secret, secretPublic, ...wallet })` in `src/claim.js` does every check, has the
+person's wallet send the claim, and answers `{ lock, hash, payout: 'paid' | 'waiting' }`. An app that adds its own
+fee (A Few Pools plans 0.3% on a successful swap) calls it and acts on that answer; nothing here takes a fee.
 
 Built on the ideas of fbslo's [Koinos Atomic Swaps](https://github.com/fbslo/koinos-atomic-swaps) (MIT); written
 fresh, no file copied.

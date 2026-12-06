@@ -468,6 +468,9 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       entry.writeUInt32BE(0x27f576ca);
       return raw(eve, [{ call_contract: { contract_id: RE, entry_point: 1, args: utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(TKN)), entry, Buffer.from(a)])) } }]);
     };
+    // account_history indexes a block a moment after the chain accepts it: wait until the approve shows there
+    // (set-up finds the token from the history), or the check below races the indexer.
+    for (let i = 0; i < 30 && !(await checkAllowances(provider, W, { network: 'test' })).rows.length; i += 1) await new Promise((r) => setTimeout(r, 1000));
     await assert.rejects(setupMultisig({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', owners: [ALICE, BOB, CAROL], network: 'test' }), /given 1 token allowance/);
     // Set up anyway, bypassing the page code: the allowance survives, and the page code finds it.
     await raw(key, [

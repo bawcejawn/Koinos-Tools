@@ -4,7 +4,8 @@
 import { CHAPTERS, SUBTITLE, TITLE } from './chapters.js';
 import { describeScene, drawScene } from './art.js';
 import { TOYS } from './toys.js';
-import { ACTIONS, setContext } from './actions.js';
+import { nextMove } from './logic.js';
+import { ACTIONS, outLink, setContext } from './actions.js';
 import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
@@ -23,7 +24,7 @@ const progress = loadProgress();
 let wallet = null;
 let ledger = null;
 let flashMessage = null;
-let moveIndex = 0;
+let lastMove = null;
 
 function make(tag, className, textValue) {
   const node = document.createElement(tag);
@@ -40,15 +41,18 @@ function loadProgress() {
   try {
     const saved = JSON.parse(storage()?.getItem(STORE) ?? '{}');
     const list = (x) => new Set(Array.isArray(x) ? x.filter((s) => typeof s === 'string' && PAGE_ID.test(s)) : []);
-    return { stars: list(saved.stars), skipped: list(saved.skipped) };
+    const last = typeof saved.last === 'string' && PAGE_ID.test(saved.last) ? saved.last : null;
+    return { stars: list(saved.stars), skipped: list(saved.skipped), last };
   } catch {
-    return { stars: new Set(), skipped: new Set() };
+    return { stars: new Set(), skipped: new Set(), last: null };
   }
 }
 function saveProgress() {
-  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped] })); } catch { /* private mode */ }
+  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped], last: progress.last })); } catch { /* private mode */ }
 }
 const quizCount = () => pages.filter((p) => p.quiz).length;
+// Stars count only for quizzes in this edition of the book (an older edition had other quizzes).
+const starCount = () => pages.filter((p) => p.quiz && progress.stars.has(p.id)).length;
 
 // ---- wallet and practice chain ----
 function loadWallet() {
@@ -108,6 +112,20 @@ function drawWalletBar() {
   const who = make('span', 'ws-who');
   who.append(make('strong', null, ledger?.name ?? 'Your wallet'), ' ', make('code', null, short(wallet.address)));
   who.title = wallet.address;
+  const copy = make('button', 'ws-copy', '📋');
+  copy.type = 'button';
+  copy.title = 'Copy my address';
+  copy.setAttribute('aria-label', 'Copy my address');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(wallet.address);
+      copy.textContent = '✓ Copied';
+    } catch {
+      copy.textContent = 'Copy did not work';
+    }
+    setTimeout(() => { copy.textContent = '📋'; }, 1500);
+  });
+  who.append(' ', copy);
   const coins = make('span', 'ws-coins');
   for (const row of Ledger.portfolio(ledger)) {
     if (row.fake) continue;
@@ -115,6 +133,10 @@ function drawWalletBar() {
   }
   const lp = Ledger.balanceOf(ledger, ledger.me, 'LP:BUN/FLOUR');
   if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 BUN/FLOUR pool share'));
+  if (ledger.own) {
+    const locked = Ledger.lockedOf(ledger, ledger.own);
+    if (locked > 0n) coins.append(make('span', 'ws-coin locked', `🔒 ${ledger.own} ${Ledger.fmt(locked)} locked`));
+  }
   if (!coins.childElementCount) coins.append(make('span', 'ws-coin empty', 'no coins yet'));
   bar.append(make('span', 'ws-badge', '🧪 Practice mode'), who, coins);
   if (warn) {
@@ -164,6 +186,8 @@ function toolLink(id) {
   if (!tool || tool.status !== 'live' || typeof tool.page !== 'string' || !PAGE_ID.test(tool.page)) return null;
   const a = make('a', 'real-tool');
   a.href = `../${tool.page}/`;
+  a.target = '_blank';
+  a.rel = 'noopener';
   a.append(make('span', 'try-icon', tool.icon ?? '🔧'), make('span', null, tool.name));
   return a;
 }
@@ -202,7 +226,7 @@ function quizBox(page) {
 }
 
 function showStars() {
-  document.getElementById('stars').textContent = `⭐ ${progress.stars.size} of ${quizCount()}`;
+  document.getElementById('stars').textContent = `⭐ ${starCount()} of ${quizCount()}`;
 }
 
 // Is this page's "Your turn" step done (or skipped)? Next waits for it.
@@ -225,6 +249,7 @@ function actionBox(page) {
   setContext(ctx);
   action.render(body, ctx);
   box.append(body);
+  if (action.after && stepDone(page) && !progress.skipped.has(page.id)) box.append(make('p', 'act-next', `👉 What now? ${action.after}`));
   if (action.skippable && !stepDone(page)) {
     const skip = make('button', 'act-skip', 'Skip for now');
     skip.type = 'button';
@@ -246,6 +271,13 @@ function coverWords(words) {
   start.type = 'button';
   start.addEventListener('click', () => go(1));
   words.append(start);
+  const last = pages.findIndex((p) => p.id === progress.last);
+  if (wallet && last > 1) {
+    const resume = make('button', 'big-btn secondary', `Continue on page ${last + 1} ▶`);
+    resume.type = 'button';
+    resume.addEventListener('click', () => go(last));
+    words.append(resume);
+  }
 }
 
 function soonWords(words) {
@@ -263,6 +295,8 @@ function soonWords(words) {
   }
   const more = make('a', 'real-tool');
   more.href = '../roadmap/';
+  more.target = '_blank';
+  more.rel = 'noopener';
   more.append(make('span', 'try-icon', '🗺️'), make('span', null, 'What comes next: the roadmap'));
   words.append(more);
 }
@@ -272,7 +306,7 @@ function endWords(words) {
   const total = quizCount();
   const steps = pages.filter((p) => p.action);
   const doneSteps = steps.filter((p) => stepDone(p) && !progress.skipped.has(p.id)).length;
-  words.append(make('p', 'story', `You did ${doneSteps} of ${steps.length} steps and got ${progress.stars.size} of ${total} stars.`));
+  words.append(make('p', 'story', `You did ${doneSteps} of ${steps.length} steps and got ${starCount()} of ${total} stars.`));
   words.append(make('p', 'story small', 'Everything here was practice. When the book\'s coins go live on Koinos, the same steps will be real, and the book will pay your Mana.'));
   const row = make('div', 'end-row');
   const again = make('button', 'big-btn', '↺ Read again');
@@ -280,6 +314,8 @@ function endWords(words) {
   again.addEventListener('click', () => go(0));
   const all = make('a', 'big-btn secondary', 'See all tools');
   all.href = '../';
+  all.target = '_blank';
+  all.rel = 'noopener';
   row.append(again, all);
   words.append(row);
 }
@@ -299,7 +335,7 @@ function render(scrollTop = true) {
   const icon = page.tools?.length ? registry.get(page.tools[0])?.icon : page.chapter?.emoji;
   art.setAttribute('aria-label', `Picture: ${describeScene(scene)} Press to make them move.`);
   art.append(drawScene(scene, icon ?? '📖'));
-  const move = () => { playMove(MOVES[moveIndex % MOVES.length]); moveIndex += 1; };
+  const move = () => { lastMove = nextMove(MOVES, lastMove); playMove(lastMove); };
   art.addEventListener('click', move);
   art.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); move(); } });
 
@@ -320,6 +356,12 @@ function render(scrollTop = true) {
       box.append(make('span', 'real-label', 'The real tool: '), ...links);
       words.append(box);
     }
+    if (page.also?.length) {
+      const box = make('p', 'real-tools also');
+      box.append(make('span', 'real-label', 'Also try: '));
+      for (const link of page.also) box.append(outLink(link.href, link.label));
+      words.append(box);
+    }
   } else if (page.kind === 'cover') coverWords(words);
   else if (page.kind === 'soon') soonWords(words);
   else endWords(words);
@@ -334,6 +376,10 @@ function render(scrollTop = true) {
   document.getElementById('prev').disabled = current === 0;
   updateNext();
   for (const b of contents.querySelectorAll('button[data-page]')) b.toggleAttribute('aria-current', Number(b.dataset.page) <= current && Number(b.dataset.last) >= current);
+  if (page.kind === 'story' && progress.last !== page.id) {
+    progress.last = page.id;
+    saveProgress();
+  }
   const hash = `#${page.id}`;
   if (location.hash !== hash) history.replaceState(null, '', current === 0 ? location.pathname + location.search : hash);
   if (scrollTop) {
@@ -444,7 +490,9 @@ async function start() {
     });
   }
   showStars();
-  go(fromHash());
+  // Back with your wallet and no page in the link: pick up where you left off.
+  const last = pages.findIndex((p) => p.id === progress.last);
+  go(!location.hash && wallet && last > 0 ? last : fromHash());
 }
 
 start();

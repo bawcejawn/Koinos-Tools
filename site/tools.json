@@ -444,9 +444,9 @@
       "tagline": "See any wallet's KoinCity stakes and rewards",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Paste any address to see its KoinCity stakes, rewards and locks, read from the chain. Reward tokens that are not on the verified token list are flagged.",
-      "page": null
+      "page": "koincity-stakes"
     },
     {
       "id": "liquidity-positions",
@@ -456,9 +456,9 @@
       "tagline": "Your pool shares, and how they compare to just holding",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "An add-on to the Portfolio: the A Few Pools and KoinDX pool shares any address holds, what they are worth now, and what the same coins would be worth if you had just held them.",
-      "page": null
+      "page": "liquidity-positions"
     },
     {
       "id": "known-contracts",

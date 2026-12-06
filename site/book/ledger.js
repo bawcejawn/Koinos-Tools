@@ -79,7 +79,7 @@ export function newLedger(me) {
     locks: [],
     stakes: [],
     stakingPools: [],
-    vote: { yes: 0n, no: 0n, mine: null, locked: 0n },
+    dao: null, // the BUN DAO proposal the reader made (see propose / vote / endVote)
     sponsored: 0,
     done: {},
     log: [],
@@ -269,15 +269,25 @@ export function send(L, to, token, amount) {
   note(L, `You sent ${fmt(amount)} ${token} to ${to}.`);
 }
 
-export function createToken(L, name, symbol) {
+// Choices for a new coin, like the launch template's: supply, buy and sell tax (at most 10%, and on
+// mainnet the owner can only lower them), and whether the code is locked forever.
+export const SUPPLY_CHOICES = [100_000n, 1_000_000n, 10_000_000n, 1_000_000_000n];
+export function createToken(L, name, symbol, options = {}) {
   if (L.own) fail('You already made your token in this book');
   checkNewToken(name, symbol, Object.keys(L.tokens));
-  L.tokens[symbol] = { name: name.trim(), by: L.me, checked: true, mine: true, supply: String(units(OWN_SUPPLY)) };
-  give(L, L.me, symbol, units(OWN_SUPPLY));
+  const supply = BigInt(options.supply ?? OWN_SUPPLY);
+  if (!SUPPLY_CHOICES.includes(supply)) fail('Pick one of the supply choices');
+  const buyTax = BigInt(options.buyTaxBps ?? 0);
+  const sellTax = BigInt(options.sellTaxBps ?? 0);
+  for (const t of [buyTax, sellTax]) if (t < 0n || t > MAX_TAX_BPS) fail('Taxes go from 0% to 10%');
+  const rules = { buyTaxBps: String(buyTax), sellTaxBps: String(sellTax), taxTo: L.me, codeLocked: options.lockCode === true };
+  L.tokens[symbol] = { name: name.trim(), by: L.me, checked: true, mine: true, supply: String(units(supply)), rules };
+  give(L, L.me, symbol, units(supply));
   L.own = symbol;
   sponsor(L);
-  note(L, `You launched ${name.trim()} (${symbol}): ${OWN_SUPPLY.toLocaleString('en-US')} tokens, all yours for now.`);
+  note(L, `You launched ${name.trim()} (${symbol}): ${supply.toLocaleString('en-US')} tokens, all yours for now.`);
 }
+export const ownSupply = (L) => (L.own ? BigInt(L.tokens[L.own].supply) : 0n);
 
 // Send `each` of your own token to every BUN holder at once (no claim needed for them).
 export function airdropToHolders(L, each) {
@@ -294,9 +304,23 @@ export function airdropToHolders(L, each) {
 export function lockTokens(L, token, amount, days, label) {
   if (!Number.isInteger(days) || days < 1 || days > 3650) fail('Pick 1 to 3650 days');
   take(L, L.me, token, amount);
-  L.locks.push({ token, amount: String(amount), days, label, left: days });
+  L.locks.push({ token, amount: String(amount), days, label, left: days, opened: false });
   sponsor(L);
   note(L, `You locked ${fmt(amount)} ${token} for ${days} days (${label}).`);
+}
+
+// A lock whose days ran out can be opened: the coins go back to the wallet.
+export function openLock(L, index) {
+  const l = L.locks[index] ?? fail('No such lock');
+  if (l.opened) fail('Already taken out');
+  if (l.left > 0) fail(`Still locked: ${l.left} days to go`);
+  l.opened = true;
+  give(L, L.me, l.token, BigInt(l.amount));
+  sponsor(L);
+  note(L, `Your lock opened: ${fmt(BigInt(l.amount))} ${l.token} came back to your wallet.`);
+}
+export function lockedOf(L, token) {
+  return L.locks.filter((l) => l.token === token && !l.opened).reduce((t, l) => t + BigInt(l.amount), 0n);
 }
 
 export function makeStakingPool(L, token, rewards) {
@@ -335,22 +359,45 @@ export function unstake(L) {
 }
 
 // Vote: BUN is locked while you vote, so it cannot vote twice.
+// The BUN DAO: anyone holding BUN can make a proposal; BUN holders vote with BUN, which stays locked
+// until the vote ends (so nobody votes twice with the same coins). The friends vote too.
+export const DAO_IDEAS = [
+  { id: 'flavor', title: 'Bake a new flavor: chocolate buns', friends: { yes: 380, no: 120 } },
+  { id: 'sunday', title: 'Open the bakery on Sundays', friends: { yes: 210, no: 260 } },
+  { id: 'school', title: 'Give 100 BUN to the school bake sale', friends: { yes: 400, no: 90 } },
+];
+export const PROPOSE_MIN = 10n; // BUN you must hold to make a proposal
+export function propose(L, ideaId) {
+  if (L.dao) fail('You already made a proposal');
+  const idea = DAO_IDEAS.find((i) => i.id === ideaId) ?? fail('Pick a proposal');
+  if (bal(L, L.me, 'BUN') < units(PROPOSE_MIN)) fail(`Hold at least ${PROPOSE_MIN} BUN to make a proposal`);
+  L.dao = { idea: idea.id, title: idea.title, yes: String(units(idea.friends.yes)), no: String(units(idea.friends.no)), mine: null, locked: '0', ended: false, passed: null };
+  sponsor(L);
+  note(L, `You proposed to the BUN DAO: ${idea.title}.`);
+}
 export function vote(L, choice, amount) {
-  if (!['chocolate', 'strawberry'].includes(choice)) fail('Pick a flavor');
-  if (L.vote.mine) fail('You already voted');
+  const d = L.dao ?? fail('Make a proposal first');
+  if (!['yes', 'no'].includes(choice)) fail('Vote yes or no');
+  if (d.ended) fail('The vote is over');
+  if (d.mine) fail('You already voted');
   take(L, L.me, 'BUN', amount);
-  L.vote.mine = choice;
-  L.vote.locked = String(amount);
-  L.vote[choice === 'chocolate' ? 'yes' : 'no'] = String(BigInt(L.vote[choice === 'chocolate' ? 'yes' : 'no']) + amount);
+  d.mine = choice;
+  d.locked = String(amount);
+  d[choice] = String(BigInt(d[choice]) + amount);
   sponsor(L);
   note(L, `You voted ${choice} with ${fmt(amount)} BUN (locked until the vote ends).`);
 }
 export function endVote(L) {
-  if (!L.vote.mine) fail('Vote first');
-  const back = BigInt(L.vote.locked);
-  L.vote.locked = '0';
+  const d = L.dao ?? fail('Make a proposal first');
+  if (!d.mine) fail('Vote first');
+  if (d.ended) fail('The vote is over');
+  const back = BigInt(d.locked);
+  d.locked = '0';
+  d.ended = true;
+  d.passed = BigInt(d.yes) > BigInt(d.no);
   give(L, L.me, 'BUN', back);
-  note(L, `The vote ended. Your ${fmt(back)} BUN came back.`);
+  note(L, `The vote ended: "${d.title}" ${d.passed ? 'passed' : 'did not pass'}. Your ${fmt(back)} BUN came back.`);
+  return d.passed;
 }
 
 export function markDone(L, id) {
@@ -365,7 +412,9 @@ export function save(L) {
 const DIGITS = /^\d{1,40}$/;
 function wellFormed(L) {
   const obj = (x) => x && typeof x === 'object' && !Array.isArray(x);
-  if (!obj(L.bal) || !obj(L.tokens) || !obj(L.pools) || !obj(L.claims) || !obj(L.done) || !obj(L.vote)) return false;
+  if (!obj(L.bal) || !obj(L.tokens) || !obj(L.pools) || !obj(L.claims) || !obj(L.done)) return false;
+  if (L.dao !== null && L.dao !== undefined && !(obj(L.dao) && DIGITS.test(L.dao.yes) && DIGITS.test(L.dao.no) && DIGITS.test(L.dao.locked))) return false;
+  for (const l of L.locks ?? []) if (!obj(l) || !DIGITS.test(String(l.amount)) || !Number.isInteger(l.left)) return false;
   for (const k of ['log', 'contacts', 'allowances', 'locks', 'stakingPools', 'stakes']) if (!Array.isArray(L[k])) return false;
   for (const who of Object.values(L.bal)) {
     if (!obj(who)) return false;
@@ -380,7 +429,12 @@ function wellFormed(L) {
 export function load(text, me) {
   try {
     const L = JSON.parse(text);
-    if (L?.v === 1 && L.me === me && wellFormed(L)) return L;
+    if (L?.v === 1 && L.me === me && wellFormed(L)) {
+      L.dao ??= null;
+      if (L.vote && DIGITS.test(String(L.vote.locked ?? '0'))) give(L, L.me, 'BUN', BigInt(L.vote.locked ?? '0')); // v1.1 flavor vote: BUN back
+      delete L.vote; // the old flavor vote became the BUN DAO
+      return L;
+    }
   } catch { /* start fresh */ }
   return null;
 }

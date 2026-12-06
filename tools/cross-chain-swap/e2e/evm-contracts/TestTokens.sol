@@ -65,3 +65,17 @@ contract ReenterReceiver {
         try target.refund(otherId) { reentered = true; } catch {}
     }
 }
+
+/// Like USDC: the issuer can freeze an address (it can't send or receive) and pause every transfer.
+contract FreezableToken is TestToken {
+    mapping(address => bool) public frozen;
+    bool public paused;
+    constructor() TestToken("USDC", 6) {}
+    function freeze(address a, bool on) external { frozen[a] = on; }
+    function pause(bool on) external { paused = on; }
+    function _move(address f, address to, uint256 v) internal override {
+        require(!paused, "Pausable: paused");
+        require(!frozen[f] && !frozen[to] && !frozen[msg.sender], "Blacklistable: account is blacklisted");
+        super._move(f, to, v);
+    }
+}

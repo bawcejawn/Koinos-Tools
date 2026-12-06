@@ -79,11 +79,12 @@ valid). Tools not live yet show up by themselves on the book's "Coming soon" pag
 Every step in the book is done inside the book (Carl, 2026-12-06), on a practice chain that lives only in the
 browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
 The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
-never typed in, shown only on "Show my key" or in the backup file, kept in localStorage, and checked against its
+never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
 address on load. The book's CSP allows `connect-src 'self'` only. The key holds nothing real yet: before any real
 coin goes to a guest wallet, encrypt the stored key with a passcode the reader picks (or stop storing it), because
 every page on this origin can read localStorage; that change needs an independent review. No other page may read
-the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06).
+the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
+every link in the book opens a new tab.
 
 ## Quality steps for every pull request
 
@@ -159,6 +160,8 @@ npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an al
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
+npm run test:koincity-stakes # KoinCity stakes page in a browser, with a pretend node in KoinCity's real layout (needs Playwright's Chromium)
+npm run test:liquidity-positions # liquidity positions page in a browser, with a pretend node in A Few Pools' and KoinDX's real layouts (needs Playwright's Chromium)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
