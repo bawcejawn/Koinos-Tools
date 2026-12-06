@@ -71,6 +71,8 @@ already has, and link to it or build on it rather than copy it.
 | 40 | 49 | KOIN price in US dollars: a median across the deepest KOIN/stablecoin pools on A Few Pools and KoinDX, weighted by liquidity, skipping thin or drained pools, showing which pools fed it (read only). | Trading | tool | planned |
 | 41 | 50 | Swap links and swap box: make an afewpools.com swap link with the tokens and amount filled in, or copy the A Few Pools embed snippet for your own site (links only, no code copied). | Trading | tool | planned |
 | 42 | 51 | Pool depth board: reserves of every KOIN pool on A Few Pools and KoinDX, with a warning when a pool drops sharply, like the KOIN/vUSDT drain on 2-3 Dec 2026 (read only). | Trading | tool | planned |
+| 43 | 52 | Token report card: paste any token for one grade (A to F) with plain reasons, made only from checks the hub already has (verified source, token list and look-alikes, owner and upgrade powers, taxes, holder spread, locks, pool depth on A Few Pools first, then KoinDX), plus a Swap on A Few Pools button (read only). | Trading | tool | planned |
+| 44 | 53 | Pay me links: make a "Pay 50 KOIN to @name" link or QR code with a note; the payer checks a preview and pays in their own wallet, and the page shows paid or not paid from the chain. Uses the address book and @nicknames. No server. | Wallet | tool | planned |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
