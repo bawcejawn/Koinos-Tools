@@ -83,6 +83,8 @@ test('template /2 options can only move in holders\' favour, and launch rules en
   assert.match(src, /export const MIN_TEAM_VEST_MS: u64 = 30 \* DAY_MS;/);
   assert.match(src, /args\.limits_end_ms - t <= MAX_LAUNCH_RULE_MS, "the limits must end within 30 days of launch"/);
   assert.match(src, /args\.trading_start_ms <= t \+ MAX_LAUNCH_RULE_MS/);
+  // Before trading opens the owner can only send INTO a pool (no buying their own launch early).
+  assert.match(src, /Arrays\.equal\(args\.from, s\.owner\) && toPool && !fromPool/);
   assert.match(src, /args\.mint_cap <= s\.mint_cap && args\.mint_cap >= s\.minted, "the mint cap can only go down/);
   assert.match(src, /args\.mint_end_ms <= s\.mint_end_ms, "minting can only end sooner/);
   assert.match(src, /args\.tax_burn_bps >= s\.tax_burn_bps, "the burned share of the tax can only go up/);

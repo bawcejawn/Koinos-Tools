@@ -352,6 +352,6 @@ test('a held Koinos Tools launch token gets a finding with every option, and tem
   const calm = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [{ address: W, symbol: 'OPT', decimals: 0, balance: 1n, launch: { ...launch, level: 'ok' } }], allowanceRows: [], activity: { available: true }, failed: [] });
   assert.equal(calm.find((y) => y.kind === 'launch-token').level, 'info', 'an honest launch token is still worth reading, never "ok" by itself');
   const { templateOf } = await import('../../contract-diff/src/templates.js');
-  assert.equal(templateOf('237d14b741295b9cde4659b8f2c5d7168284badc09c76773ec7d2ab848d67c5c').name, 'Koinos Tools token lock, template /2 (build 3)');
+  assert.equal(templateOf('579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6').name, 'Koinos Tools token lock, template /2 (build 3)');
   assert.equal(templateOf('ab'.repeat(32)), null);
 });

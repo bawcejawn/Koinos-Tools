@@ -169,6 +169,9 @@ test('readLaunchForm: every /2 option becomes exact arguments, with room for the
   assert.equal(args.team_amount, '10000000000000');
   assert.equal(args.team_wallet, OTHER);
   assert.equal(args.team_end_ms, String(NOW + 90 * DAY + HOUR), 'an hour of room over the 30-day minimum');
+  // The longest choices stay inside the contract's 10-year limit (a launch past it would revert).
+  const longest = readLaunchForm({ ...ALL, teamDays: '3650', mintDays: '3650' }, NOW).args;
+  assert.ok(Number(longest.team_end_ms) < NOW + 3650 * DAY && Number(longest.mint_end_ms) < NOW + 3650 * DAY);
   assert.equal(args.team_cliff_ms, String(NOW + 30 * DAY + HOUR));
   // Limits are a percent of everything made at launch (supply + team share).
   assert.equal(args.max_wallet, String(110_000_000_000_000n / 100n));

@@ -327,10 +327,11 @@ export class LaunchToken {
       else if (fromPool) buyTax = taxOf(args.value, s.buy_tax_bps);
     }
     const t = now();
-    // Trading start: only the owner (adding the first liquidity) trades with a pool before it.
+    // Trading start: before it, the only pool transfer allowed is the owner sending tokens INTO a pool
+    // (adding the first liquidity). Nobody, not even the owner, can buy from a pool early.
     if ((fromPool || toPool) && t < s.trading_start_ms) {
-      const ownerSide = s.owner.length > 0 && (Arrays.equal(args.from, s.owner) || Arrays.equal(args.to, s.owner));
-      System.require(ownerSide, "trading has not started yet: it opens at " + s.trading_start_ms.toString() + " (ms since 1970)");
+      const ownerAdds = s.owner.length > 0 && Arrays.equal(args.from, s.owner) && toPool && !fromPool;
+      System.require(ownerAdds, "trading has not started yet: it opens at " + s.trading_start_ms.toString() + " (ms since 1970)");
     }
     // Launch limits, until they end. Pools and tax-free addresses skip them.
     const limited = t < s.limits_end_ms && !exempt;

@@ -273,7 +273,7 @@
         token ever made, so burns never make room); a team share held by the token's own address and paid only to
         <code>team_wallet</code> by <code>claim_team</code> (anyone may call it; at least 30 days, optional cliff);
         <code>max_wallet</code> and <code>max_tx</code> (at least 0.1% of the supply, end within 30 days, only loosened);
-        <code>trading_start_ms</code> (within 30 days, only sooner; the owner may trade before it to add liquidity);
+        <code>trading_start_ms</code> (within 30 days, only sooner; before it the owner may only send to a pool, to add liquidity);
         <code>tax_burn_bps</code> (only raised); <code>logo_url</code>, <code>website</code>, <code>description</code>
         (counted in <code>metadata_changes</code>).</p>
       <p>Rules in the code: a fixed supply refuses <code>mint</code> forever; <code>buy_tax_bps</code> and

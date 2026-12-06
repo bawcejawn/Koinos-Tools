@@ -147,16 +147,16 @@
     "stake": {
       "argument": "token_lock.stake_args",
       "return": "token_lock.empty_object",
-      "description": "Stake tokens sent to this contract in the same transaction",
+      "description": "Stake tokens sent to this contract in the same transaction (in a pool with a lock time, only the staker's own wallet may stake, since a stake restarts the lock)",
       "entry_point": 4106941695,
       "read_only": false,
       "entry-point": "0xf4caf4ff",
       "read-only": false
     },
     "unstake": {
-      "argument": "token_lock.stake_args",
+      "argument": "token_lock.unstake_args",
       "return": "token_lock.empty_object",
-      "description": "Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit, giving up unclaimed rewards to the others",
+      "description": "Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit and with accept_forfeit set, giving up unclaimed rewards to the others",
       "entry_point": 1161580635,
       "read_only": false,
       "entry-point": "0x453c505b",
@@ -958,6 +958,35 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              }
+            }
+          },
+          "unstake_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "staker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "accept_forfeit": {
+                "type": "bool",
+                "id": 4
               }
             }
           },

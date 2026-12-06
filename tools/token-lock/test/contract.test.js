@@ -83,6 +83,11 @@ test('the code keeps the promises the page makes', () => {
   const checks = [...src.matchAll(/System\.requireAuthority\(authority\.authorization_type\.contract_call, ([\w.]+)\)/g)].map((m) => m[1]);
   assert.deepEqual(checks.sort(), ['account', 'this.contractId']);
   for (const who of ['args.creator', 'args.admin', 'p.admin', 'args.staker']) assert.ok(src.includes(`this.requireDirect(${who});`), who);
+  // A stake restarts the lock, so in a locked pool only the staker's own wallet may stake (review finding:
+  // otherwise tiny stakes in someone's name could keep them locked forever).
+  assert.match(src, /if \(p\.lock_ms > 0\) this\.requireDirect\(args\.staker\);/);
+  // An early exit gives up rewards only when the call says so.
+  assert.match(src, /System\.require\(args\.accept_forfeit, /);
   // A clean start: initialize refuses an address with data from earlier code, and saves its proof.
   assert.match(src, /already holds data from other code/);
   assert.match(src, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);

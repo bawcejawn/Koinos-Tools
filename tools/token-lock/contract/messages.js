@@ -66,6 +66,8 @@ export const MESSAGES = {
   ],
   fund_pool_args: [[1, 'id', 'uint64'], [2, 'amount', 'uint64'], [3, 'duration_ms', 'uint64']],
   stake_args: [[1, 'id', 'uint64'], [2, 'staker', 'address'], [3, 'amount', 'uint64']],
+  // Template /2: an early exit must say it gives up the unclaimed rewards.
+  unstake_args: [[1, 'id', 'uint64'], [2, 'staker', 'address'], [3, 'amount', 'uint64'], [4, 'accept_forfeit', 'bool']],
   staker_args: [[1, 'id', 'uint64'], [2, 'staker', 'address']],
   stake: [
     [1, 'pool_id', 'uint64'], [2, 'staker', 'address'], [3, 'staked', 'uint64'], [4, 'paid_hi', 'uint64'],
@@ -102,8 +104,8 @@ export const METHODS = [
   ['create_pool', 'create_pool_args', 'uint64', false, 'Start a staking pool (signed by its admin); returns the pool id'],
   ['fund_pool', 'fund_pool_args', 'empty_object', false, 'Admin: add rewards sent in the same transaction, paid out evenly over a time'],
   ['set_pool_admin', 'set_admin_args', 'empty_object', false, 'Admin: hand the pool to another admin'],
-  ['stake', 'stake_args', 'empty_object', false, 'Stake tokens sent to this contract in the same transaction'],
-  ['unstake', 'stake_args', 'empty_object', false, 'Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit, giving up unclaimed rewards to the others'],
+  ['stake', 'stake_args', 'empty_object', false, 'Stake tokens sent to this contract in the same transaction (in a pool with a lock time, only the staker\'s own wallet may stake, since a stake restarts the lock)'],
+  ['unstake', 'unstake_args', 'empty_object', false, 'Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit and with accept_forfeit set, giving up unclaimed rewards to the others'],
   ['claim_rewards', 'staker_args', 'uint64', false, 'Send a staker the rewards earned (anyone may ask; in a pool with early exit, only once the stake\'s lock time is over); returns the amount'],
   ['fund_bonus', 'fund_pool_args', 'empty_object', false, 'Admin: add bonus rewards (the pool\'s second reward token) sent in the same transaction, paid out evenly over a time'],
   ['claim_bonus', 'staker_args', 'uint64', false, 'Send a staker the bonus rewards earned (same rules as claim_rewards); returns the amount'],

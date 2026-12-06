@@ -116,6 +116,30 @@ Builds 1 and 2 were only ever on test chains, but they stay known to the pages s
    page says when the check is incomplete.
 5. **Info, fixed.** The "add rewards" text now shows the real end date (it only moves later).
 
+### Templates /2: token options and staking pool options (pull request 92)
+
+New builds: launch token template /2 (build 4, `9e30f8a7…`) and token lock template /2 (build 3,
+`579fad31…`). Older builds stay recognized. Every new option is shown on the page and in the wallet
+scanner, and every risky power can only go down: minting has a cap and an end date (both only lower), a
+team share sits in the token itself and vests over at least 30 days, launch limits and a trading start end
+within 30 days, the tax burn share only goes up, pool limits only loosen.
+
+An independent review of both contracts and the page code found:
+
+1. **Critical, fixed.** In a pool with a lock time, anyone could stake 1 unit in someone else's name and
+   restart their lock forever. Now only the staker's own wallet can stake in a locked pool. Chain test added.
+2. **Medium, fixed.** An early exit gave up rewards based on the page's clock. The call must now say
+   `accept_forfeit`, which only the warned path sets, so a clock running ahead can't give rewards away.
+3. **Low, fixed in the text.** Rewards given up when no even payout is running wait for the admin's next
+   funding; the page says so.
+4. **Low, fixed in the text.** The team share line now says it is only fixed once the code is locked.
+5. **Low, fixed.** The longest team unlock or minting time (3650 days) went past the contract's 10-year limit.
+6. **Low, fixed.** Before trading opened the owner could also buy from a pool. Now the owner can only send
+   to a pool (add liquidity) before it. Chain test added.
+
+Stress: the token lock's u64 stress part now also runs a decaying payout and a bonus stream of 2^64-1 each
+in one minute, next to dust stakers.
+
 ### Multisig (changed: `6c1f7761…`)
 
 1. **Found by the stress test, fixed.** The Koinos SDK reads arguments and stored records into a 1 KB

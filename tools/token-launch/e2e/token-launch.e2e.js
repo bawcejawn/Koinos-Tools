@@ -595,7 +595,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       assert.match(d.lines.join(' '), /Team share: 100,000 OPT/);
     });
 
-    await tt.test('trading start: before it, nobody but the owner trades with a pool, not even a tax-free address', async () => {
+    await tt.test('trading start: before it, only the owner may add to a pool, nobody buys (not even the owner)', async () => {
       await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_pool', params: { address: RP, enabled: true }, network: 'test' });
       await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_tax_exempt', params: { address: W3, enabled: true }, network: 'test' });
       // The owner adds "liquidity" (sends to the pool) before trading opens: allowed.
@@ -604,6 +604,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       // W3 is tax-free but not the owner: still waits for trading to open.
       await assert.rejects(sendOps(w3, [await op(T4, w3, 'transfer', { from: W3, to: RP, value: '10' })]), /trading has not started yet/);
       await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '10' })]), /trading has not started yet/);
+      // Not even the owner can buy from the pool before trading opens (no sniping your own launch).
+      await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W1, value: '10' })]), /trading has not started yet/);
       // It can only move sooner.
       const later = (await settingsOf(T4)).trading_start_ms + DAY;
       await assert.rejects(sendOps(w1, [await op(T4, w1, 'set_trading_start', { time_ms: String(later) })]), /only open sooner/);

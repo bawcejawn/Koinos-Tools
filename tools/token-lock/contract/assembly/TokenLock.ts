@@ -718,6 +718,9 @@ export class TokenLock {
     const p = this.getPoolOrFail(args.id);
     System.require(isAddress(args.staker), "staker must be an address");
     System.require(!Arrays.equal(args.staker, this.contractId), "the token lock can not stake");
+    // A stake restarts the wallet's lock time, so in a pool with a lock nobody else may stake for it
+    // (otherwise anyone could keep someone else's stake locked forever with tiny stakes).
+    if (p.lock_ms > 0) this.requireDirect(args.staker);
     System.require(p.total_staked <= U64.MAX_VALUE - args.amount, "amount too large");
     this.takeDeposit(p.stake_token, args.amount, "stake", p.id, args.staker);
     const now = this.now();
@@ -774,7 +777,7 @@ export class TokenLock {
   }
 
   // Takes stake back only. Rewards are a separate claim, so a broken reward token can never trap a stake.
-  unstake(args: token_lock.stake_args): token_lock.empty_object {
+  unstake(args: token_lock.unstake_args): token_lock.empty_object {
     this.ready();
     this.enter();
     const p = this.getPoolOrFail(args.id);
@@ -787,6 +790,7 @@ export class TokenLock {
     this.checkpoint(p, s);
     if (now < s.unlock_ms) {
       System.require(p.early_exit, "these staked tokens are locked until " + s.unlock_ms.toString() + " (ms since 1970)");
+      System.require(args.accept_forfeit, "leaving before " + s.unlock_ms.toString() + " (ms since 1970) gives up your unclaimed rewards: confirm you accept that");
       // Leaving early: the unclaimed rewards go back to the others.
       const owed = s.owed;
       const bonusOwed = s.bonus_owed;

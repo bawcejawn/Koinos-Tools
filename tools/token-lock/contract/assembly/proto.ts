@@ -614,6 +614,36 @@ export namespace token_lock {
     amount: u64 = 0;
   }
 
+  export class unstake_args {
+    static encode(message: unstake_args, writer: Writer): void {
+      if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
+      if (message.staker.length != 0) { writer.uint32(18); writer.bytes(message.staker); }
+      if (message.amount != 0) { writer.uint32(24); writer.uint64(message.amount); }
+      if (message.accept_forfeit) { writer.uint32(32); writer.bool(message.accept_forfeit); }
+    }
+
+    static decode(reader: Reader, length: i32): unstake_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new unstake_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.id = reader.uint64(); break;
+          case 2: message.staker = reader.bytes(); break;
+          case 3: message.amount = reader.uint64(); break;
+          case 4: message.accept_forfeit = reader.bool(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    id: u64 = 0;
+    staker: Uint8Array = new Uint8Array(0);
+    amount: u64 = 0;
+    accept_forfeit: bool = false;
+  }
+
   export class staker_args {
     static encode(message: staker_args, writer: Writer): void {
       if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }

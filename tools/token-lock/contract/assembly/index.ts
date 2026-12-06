@@ -78,7 +78,7 @@ switch (call.entry_point) {
     break;
   }
   case 0x453c505b: { // unstake
-    out = Protobuf.encode(contract.unstake(Protobuf.decode<token_lock.stake_args>(call.args, token_lock.stake_args.decode)), token_lock.empty_object.encode);
+    out = Protobuf.encode(contract.unstake(Protobuf.decode<token_lock.unstake_args>(call.args, token_lock.unstake_args.decode)), token_lock.empty_object.encode);
     break;
   }
   case 0x89f9122f: { // claim_rewards

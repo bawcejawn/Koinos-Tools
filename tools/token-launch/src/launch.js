@@ -111,7 +111,8 @@ export function readLaunchForm(form, nowMs = Date.now()) {
     else if (Number.isNaN(cliffDays) || cliffDays > days) problems.push('Team cliff: 0 days up to the unlock time.');
     else {
       // The end gets an hour of room (minimum 30 days at the block's time); the cliff never passes the end.
-      teamEnd = nowMs + days * DAY_MS + HOUR_MS;
+      // An hour of room past the minimum, but never past the contract's 10-year limit.
+      teamEnd = Math.min(nowMs + days * DAY_MS + HOUR_MS, nowMs + MAX_FUTURE_DAYS * DAY_MS - HOUR_MS);
       teamCliff = cliffDays > 0 ? Math.min(nowMs + cliffDays * DAY_MS + HOUR_MS, teamEnd) : 0;
     }
   }
@@ -126,7 +127,7 @@ export function readLaunchForm(form, nowMs = Date.now()) {
     if (mintCap < total) problems.push('Mint cap: at least the supply made at launch (team share included).');
     const days = wholeNumber(form.mintDays, 1, MAX_FUTURE_DAYS);
     if (Number.isNaN(days)) problems.push(`Minting ends after: 1 to ${MAX_FUTURE_DAYS} days.`);
-    else mintEnd = nowMs + days * DAY_MS;
+    else mintEnd = Math.min(nowMs + days * DAY_MS, nowMs + MAX_FUTURE_DAYS * DAY_MS - HOUR_MS);
   }
 
   // Launch limits, as a percent of everything made at launch.
@@ -219,7 +220,7 @@ export function launchSummary(args) {
     `${team > 0n ? amount(args.supply) : 'Every token'} goes to the owner wallet ${args.owner}.${BigInt(args.mint_cap ?? 0) > 0n ? '' : ' No more can ever be made.'}`,
   ];
   if (team > 0n) {
-    lines.push(`Team share: ${amount(team)} stays locked in the token and unlocks bit by bit to ${args.team_wallet}${Number(args.team_cliff_ms) ? `, starting ${dateText(args.team_cliff_ms)}` : ''}, all of it by ${dateText(args.team_end_ms)}. Nobody can release it sooner, not even you.`);
+    lines.push(`Team share: ${amount(team)} stays locked in the token and unlocks bit by bit to ${args.team_wallet}${Number(args.team_cliff_ms) ? `, starting ${dateText(args.team_cliff_ms)}` : ''}, all of it by ${dateText(args.team_end_ms)}. Nobody can release it sooner, not even you${args.lock_code ? '' : ' (once the code is locked; until then the token address\'s key could change the code)'}.`);
   }
   if (BigInt(args.mint_cap ?? 0) > 0n) {
     lines.push(`Mintable: you can make new tokens up to a total of ${amount(args.mint_cap)}, until ${dateText(args.mint_end_ms)}. Everyone sees this. You can lower the cap or end minting early, never raise or extend it.`);
@@ -237,7 +238,7 @@ export function launchSummary(args) {
     lines.push(`Launch limits: ${parts.join(' and ')}, until ${dateText(args.limits_end_ms)}. Then they switch off by themselves. You can only loosen them.`);
   }
   if (Number(args.trading_start_ms ?? 0) > 0) {
-    lines.push(`Trading with pools opens ${dateText(args.trading_start_ms)}. Before that only you can add liquidity. You can only open it sooner.`);
+    lines.push(`Trading with pools opens ${dateText(args.trading_start_ms)}. Before that you can only add liquidity: nobody can buy, not even you. You can only open it sooner.`);
   }
   if (args.logo_url || args.website || args.description) lines.push('Logo link, website and description are saved on chain. Every change you make later is counted and public.');
   lines.push(args.lock_code ? 'The code is locked forever: nobody can ever change it, not even you.' : 'The code is not locked yet: the token address\'s key can upload new code until you lock it.');

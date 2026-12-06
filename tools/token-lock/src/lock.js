@@ -93,8 +93,8 @@ export function describePoolOptions(pool, nowMs = Date.now(), show = (v) => `${v
     : 'Even: rewards are paid at the same rate over the chosen time.');
   if (pool.lockMs > 0n) {
     add('lock', 'Lock time', pool.earlyExit
-      ? `Each stake is locked for ${days(pool.lockMs)} after the wallet's last stake. Leaving earlier is allowed, but gives up all unclaimed rewards to the others, and rewards can be claimed only once the lock time is over.`
-      : `Each stake is locked for ${days(pool.lockMs)} after the wallet's last stake: nobody can take it out sooner. Rewards can be claimed any time.`);
+      ? `Each stake is locked for ${days(pool.lockMs)} after the wallet's own last stake (only the wallet itself can stake in its name here). Leaving earlier is allowed, but gives up all unclaimed rewards: they go to the others while a payout is running, otherwise into the admin's next payout. Rewards can be claimed only once the lock time is over.`
+      : `Each stake is locked for ${days(pool.lockMs)} after the wallet's own last stake (only the wallet itself can stake in its name here): nobody can take it out sooner. Rewards can be claimed any time.`);
   } else {
     add('lock', 'Lock time', 'None: stakes can be taken back at any time.');
   }
@@ -514,11 +514,13 @@ export async function buildAction(kind, params, ctx) {
       const locked = now < (ctx.stake?.unlockMs ?? 0n);
       if (locked && !pool.earlyExit) throw new Error(`Your stake here is locked until ${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}. Nobody can take it out sooner.`);
       if (locked) {
-        lines.push(`You leave before your lock time ends (${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}): ALL your unclaimed rewards in this pool go to the others. This can not be undone.`);
-        return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount) })], lines, oneWay: true };
+        lines.push(`You leave before your lock time ends (${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}): ALL your unclaimed rewards in this pool go to the others (into the running payout, or the admin's next one). This can not be undone.`);
+        return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount), accept_forfeit: true })], lines, oneWay: true };
       }
+      // Without accept_forfeit the contract refuses an early exit, so a clock that runs ahead can never
+      // give rewards away without this warning.
       if ((ctx.stake?.earned ?? 0n) > 0n) lines.push('Your rewards stay in the pool for you: collect them with Collect rewards.');
-      return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount) })], lines };
+      return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount), accept_forfeit: false })], lines };
     }
     case 'claim_rewards': {
       const pool = ctx.pool;

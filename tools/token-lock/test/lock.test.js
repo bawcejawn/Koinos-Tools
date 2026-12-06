@@ -255,10 +255,14 @@ test('pool options: lock time, early exit, decaying funding, bonus and limits th
   const leave = await buildAction('unstake', { amount: '0.00000001' }, ctx({ pool: early, stake: locked }));
   assert.equal(leave.oneWay, true);
   assert.match(leave.lines.join(' '), /ALL your unclaimed rewards in this pool go to the others/);
+  // The contract refuses an early exit unless the call itself accepts the forfeit: only the warned path sets it.
+  assert.equal((await decode(leave.operations[0])).args.accept_forfeit, true);
   await assert.rejects(buildAction('claim_rewards', {}, ctx({ pool: early, stake: locked })), /once your lock time is over/);
   await assert.rejects(buildAction('claim_bonus', {}, ctx({ pool: early, stake: locked })), /once your lock time is over/);
   const after = { ...locked, unlockMs: BigInt(NOW - 1) };
-  assert.equal((await buildAction('unstake', { amount: '0.00000001' }, ctx({ pool: early, stake: after }))).oneWay, undefined);
+  const normal = await buildAction('unstake', { amount: '0.00000001' }, ctx({ pool: early, stake: after }));
+  assert.equal(normal.oneWay, undefined);
+  assert.ok(!(await decode(normal.operations[0])).args.accept_forfeit, 'no forfeit without the warning');
   assert.equal((await buildAction('claim_bonus', {}, ctx({ pool: early, stake: after }))).operations[0].call_contract.entry_point, ENTRY.claim_bonus);
   // Bonus funding: a deposit of the bonus token; only the admin; only pools with a bonus token.
   const fb = await buildAction('fund_bonus', { amount: '1', days: '10' }, ctx({ pool }));

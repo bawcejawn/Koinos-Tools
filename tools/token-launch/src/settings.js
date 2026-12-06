@@ -29,7 +29,7 @@ export const TEMPLATE_CODE = Object.freeze({
   '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe': TEMPLATE_V1,
   // Template /2 (more options, each one-way): capped minting until a date, team share with vesting,
   // wallet and trade limits, trading start, tax burn share, logo/website/description.
-  '7e91e6557c8bdca17884d858ac96301ed56610a8103bca769255ff7d1bd30b4a': TEMPLATE,
+  '9e30f8a74438ac6bad641e759714b484c752b7fb2b065260b8095da2752a9f6d': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
@@ -231,7 +231,7 @@ export function describeOptions(s, nowMs = Date.now()) {
   }
   if (s.team_amount > 0n) {
     const left = s.team_amount - s.team_claimed;
-    add('team', 'Team share', `${amount(s.team_amount)} (${pct(s.team_amount, total)} of all made) for ${s.team_wallet}, unlocking bit by bit from ${dateText(s.team_cliff_ms)} to ${dateText(s.team_end_ms)}. ${left > 0n ? `${amount(left)} still held by the token.` : 'All of it has been sent.'} Nobody can release it sooner.`);
+    add('team', 'Team share', `${amount(s.team_amount)} (${pct(s.team_amount, total)} of all made) for ${s.team_wallet}, unlocking bit by bit from ${dateText(s.team_cliff_ms)} to ${dateText(s.team_end_ms)}. ${left > 0n ? `${amount(left)} still held by the token.` : 'All of it has been sent.'} ${s.code_locked ? 'Nobody can release it sooner.' : 'The code is not locked yet, so the token address\'s key could still change these rules.'}`);
   }
   if (s.buy_tax_bps || s.sell_tax_bps) {
     const burn = s.tax_to ? (s.tax_burn_bps ? `${bpsToPercent(s.tax_burn_bps)} of it is burned, the rest goes to ${s.tax_to}` : `it goes to ${s.tax_to}`) : 'all of it is burned';

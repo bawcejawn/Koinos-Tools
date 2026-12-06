@@ -159,6 +159,13 @@ message stake_args {
   uint64 amount = 3 [jstype = JS_STRING];
 }
 
+message unstake_args {
+  uint64 id = 1 [jstype = JS_STRING];
+  bytes staker = 2 [(koinos.btype) = ADDRESS];
+  uint64 amount = 3 [jstype = JS_STRING];
+  bool accept_forfeit = 4;
+}
+
 message staker_args {
   uint64 id = 1 [jstype = JS_STRING];
   bytes staker = 2 [(koinos.btype) = ADDRESS];
