@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EVM_CHAINS, KOINOS_ADDRESS, EVM_ADDRESS, short, remembered } from '../site/assets/wallet.js';
+import { EVM_CHAINS, KOINOS_ADDRESS, EVM_ADDRESS, STORE_KEY, cachedName, forget, remember, rememberedList, short, remembered } from '../site/assets/wallet.js';
 import { CHAINS } from '../tools/cross-chain-swap/src/chains.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -32,7 +32,11 @@ test('the EVM line names every EVM chain the cross-chain swap supports', () => {
 });
 
 test('text only, public addresses only, and no key handling', () => {
-  assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/);
+  assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|sessionStorage/);
+  // localStorage holds only the three wallet keys (public addresses and a public @name), never anything else
+  const keys = [...code.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1].trim());
+  assert.ok(keys.length >= 2 && keys.every((k) => /^STORE_KEY(\[chain\]|\.name)$/.test(k)), keys.join(', '));
+  assert.deepEqual(Object.values(STORE_KEY), ['koinos-tools.wallet.koinos', 'koinos-tools.wallet.evm', 'koinos-tools.wallet.name']);
   assert.doesNotMatch(code, /signTransaction|sendTransaction|privateKey|eth_sign|personal_sign|getSigner/);
   assert.match(code, /never sees your key or seed phrase/);
   // kondor is loaded from this site only
@@ -62,4 +66,91 @@ test('address boxes the bar may fill exist and are Koinos address boxes', () => 
 test('the header button never replaces a # that carries data (a gift link holds its key there)', () => {
   const code = readFileSync(new URL('../site/assets/wallet.js', import.meta.url), 'utf8');
   assert.match(code, /if \(location\.hash\.includes\('='\)\) own\.scrollIntoView\(\{ block: 'center' \}\);\s*else if \(location\.hash !== `#\$\{own\.id\}`\) location\.hash = own\.id;/);
+});
+
+const memStore = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
+};
+
+test('remember / rememberedList / forget: only public addresses of the right chain, kept until Disconnect', () => {
+  const s = memStore();
+  const k1 = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const k2 = '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz';
+  const e = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  assert.deepEqual(remember('koinos', [k1, 'not an address', k2, k1, e, '<img src=x>', null], s), [k1, k2]);
+  assert.deepEqual(rememberedList('koinos', s), [k1, k2]);
+  assert.equal(remembered('koinos', s), k1);
+  assert.deepEqual(remember('evm', [e, k1], s), [e]);
+  // nothing valid: nothing is written over what is kept
+  assert.deepEqual(remember('koinos', ['junk'], s), []);
+  assert.deepEqual(rememberedList('koinos', s), [k1, k2]);
+  // a tampered store gives back only valid addresses
+  s.setItem(STORE_KEY.koinos, JSON.stringify([k2, '<b>', 5, { a: 1 }]));
+  assert.deepEqual(rememberedList('koinos', s), [k2]);
+  s.setItem(STORE_KEY.koinos, '{bad json');
+  assert.deepEqual(rememberedList('koinos', s), []);
+  // the old one-address format still reads
+  s.setItem(STORE_KEY.koinos, k1);
+  assert.equal(remembered('koinos', s), k1);
+  s.setItem(STORE_KEY.name, JSON.stringify({ address: k1, name: 'carl', at: 1000 }));
+  forget('koinos', s);
+  assert.equal(remembered('koinos', s), '');
+  assert.equal(s.getItem(STORE_KEY.name), null);
+  assert.equal(remembered('evm', s), e);
+  forget('evm', s);
+  assert.equal(remembered('evm', s), '');
+});
+
+test('cachedName: only a fresh, plain @name for this very address is shown', () => {
+  const s = memStore();
+  const k = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  s.setItem(STORE_KEY.name, JSON.stringify({ address: k, name: 'carl', at: 1000 }));
+  assert.equal(cachedName(k, s, 2000), 'carl');
+  assert.equal(cachedName('1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', s, 2000), '');
+  assert.equal(cachedName(k, s, 1000 + 25 * 3600_000), '', 'older than a day');
+  s.setItem(STORE_KEY.name, JSON.stringify({ address: k, name: '<img src=x onerror=alert(1)>', at: 1000 }));
+  assert.equal(cachedName(k, s, 2000), '');
+  s.setItem(STORE_KEY.name, 'nope');
+  assert.equal(cachedName(k, s, 2000), '');
+});
+
+test('every page with its own Connect button asks through the shared wallet (one connection for the whole site)', () => {
+  for (const id of readdirSync(join(root, 'site'))) {
+    const file = join('site', id, 'app.js');
+    if (!existsSync(join(root, file))) continue;
+    const app = read(file);
+    assert.doesNotMatch(app, /kondor\.getAccounts\(|method: 'eth_requestAccounts'/, `${file} must use kondorAccounts() / evmAccounts() from assets/wallet.js`);
+    if (/kondorAccounts\(\)|evmAccounts\(\)/.test(app)) assert.match(app, /from '\.\.\/assets\/wallet\.js'/, file);
+  }
+});
+
+test('the header shows the connection and offers an account switcher, Copy, Share other accounts and Disconnect; a restore is not a click', () => {
+  assert.match(code, /'Connect wallet'/);
+  assert.match(code, /class: 'wallet-dot'/);
+  for (const label of ["'Copy'", "'Share other accounts'", "'Disconnect'", "class: 'account-pick'"]) assert.ok(code.includes(label), label);
+  assert.match(code, /event\.walletRestore = true/);
+  assert.match(read('site/assets/wizard.js'), /if \(!e\.walletRestore\) clickedAt/);
+  // another tab connecting or disconnecting is followed
+  assert.match(code, /addEventListener\('storage'/);
+});
+
+test('the account switcher picks in the page\'s own "your wallet" list too', () => {
+  for (const [page, id] of [['escrow', 'wallet'], ['multisig', 'me'], ['cross-chain-swap', 'koinos-wallet'], ['token-launch', 'owner'], ['dao-voting', 'wallet'], ['token-lock', 'wallet'], ['community-polls', 'wallet']]) {
+    assert.match(read(`site/${page}/index.html`), new RegExp(`<select[^>]*id="${id}"`), `${page} #${id}`);
+  }
+  assert.match(code, /export function switchTo\(chain, address\)/);
+  assert.match(code, /if \(!list\.includes\(address\)\) return false;/);
+});
+
+test('pages never fill a receive address from memory by themselves (review finding, 2026-12-06)', () => {
+  for (const [page, field] of [['pay-links', "\\$\\('to'\\)\\.value = address"], ['gift-links', "\\$\\('claim-to'\\)\\.value = address"]]) {
+    const app = read(`site/${page}/app.js`);
+    assert.match(app, /const remembered = lastAnswerFromMemory\(\);/, page);
+    assert.match(app, new RegExp(`if \\(remembered\\) \\{[\\s\\S]{0,300}\\} else \\{[\\s\\S]{0,120}${field}`), page);
+  }
+  // the quiet flag lives only for the press it was set for, and no "owner" field is ever picked for the person
+  assert.match(code, /button\.dispatchEvent\(event\);[\s\S]{0,200}quiet\[chain\] = false;/);
+  assert.doesNotMatch(code, /PAGE_PICKERS = Object\.freeze\(\[[^\]]*'owner'/);
+  assert.doesNotMatch(code, /location\.reload\(\)/);
 });
