@@ -1,12 +1,13 @@
-// The picture book (site/book/): every live tool is in the story, pages stay short, pictures and
+// The picture book (site/book/): the story opens chapter by chapter, pages stay short, pictures and
 // quizzes are well formed, and the toys' little rules are right.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
-import { escrowStep, manaAfter, MANA_MAX, multisigReady, nextMove, raffleWinner, wordCount } from '../site/book/logic.js';
+import { chapterStatus, escrowStep, manaAfter, MANA_MAX, multisigReady, nextMove, raffleWinner, wordCount } from '../site/book/logic.js';
 import { ACTIONS } from '../site/book/actions.js';
+import { CHAPTER_BONUS } from '../site/book/ledger.js';
 
 const root = new URL('../', import.meta.url);
 const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
@@ -14,10 +15,45 @@ const pages = CHAPTERS.flatMap((c) => c.pages.map((p) => ({ ...p, chapter: c.id 
 const TOYS = ['notebook', 'mana', 'escrow', 'multisig', 'raffle'];
 const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itself
 
-test('every live tool is in the book at least once', () => {
-  const inBook = new Set(pages.flatMap((p) => p.tools));
-  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id)).map((t) => t.id);
-  assert.deepEqual(missing, [], 'add a page for each of these tools to site/book/chapters.js');
+// Carl, 2026-12-06: only beginner-friendly tools join the book, so not every live tool has a page. Those that
+// do must be live (a page about a tool readers cannot open yet would be a dead end).
+test('tools named in the book are live tools', () => {
+  const live = new Set(tools.filter((t) => t.status === 'live').map((t) => t.id));
+  for (const p of pages) for (const id of p.tools) assert.ok(live.has(id), `${p.id}: ${id} is not live`);
+});
+
+test('the story opens chapter by chapter; extra chapters come last, have no steps, and open at the end', () => {
+  const firstExtra = CHAPTERS.findIndex((c) => c.extra);
+  assert.ok(firstExtra > 0);
+  assert.ok(CHAPTERS.slice(firstExtra).every((c) => c.extra), 'extra chapters go after the story');
+  for (const c of CHAPTERS.filter((x) => x.extra)) assert.ok(c.pages.every((p) => !p.action), `${c.id}: extra chapters have no steps`);
+  const none = chapterStatus(CHAPTERS, () => false);
+  assert.equal(none[0].open, true, 'the first chapter is always open');
+  const firstWithSteps = CHAPTERS.findIndex((c) => c.pages.some((p) => p.action));
+  for (const [i, s] of none.entries()) assert.equal(s.open, i <= firstWithSteps && !CHAPTERS[i].extra, `${s.id} with nothing done`);
+  const all = chapterStatus(CHAPTERS, () => true);
+  assert.ok(all.every((s) => s.open && s.complete), 'everything opens when every step is done');
+  // done up to the end of chapter 2: chapter 3 opens, chapter 4 does not
+  const upTo = new Set(CHAPTERS.slice(0, 2).flatMap((c) => c.pages.map((p) => p.id)));
+  const some = chapterStatus(CHAPTERS, (p) => upTo.has(p.id));
+  assert.deepEqual(some.slice(0, 4).map((s) => s.open), [true, true, true, CHAPTERS[2].pages.every((p) => !p.action)]);
+  assert.equal(some[1].complete, true);
+  assert.equal(some[2].complete, CHAPTERS[2].pages.every((p) => !p.action));
+  // a chapter with no steps (the night) completes as soon as it opens
+  assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
+});
+
+test('every chapter bonus belongs to a story chapter, and FLOUR bonuses stay much smaller than BUN', () => {
+  const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
+  let bun = 0n;
+  let flour = 0n;
+  for (const [id, b] of Object.entries(CHAPTER_BONUS)) {
+    assert.ok(ids.has(id), `${id} is a story chapter`);
+    assert.ok(['BUN', 'FLOUR'].includes(b.token));
+    assert.ok(b.amount > 0n && b.amount <= 50n);
+    if (b.token === 'BUN') bun += b.amount; else flour += b.amount;
+  }
+  assert.ok(flour * 10n <= bun, 'much less FLOUR than BUN');
 });
 
 test('pages only name tools that exist in tools.json', () => {

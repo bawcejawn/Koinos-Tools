@@ -176,6 +176,33 @@ function claimAction(id) {
   };
 }
 
+// A chapter's bonus airdrop, shown on the chapter's last page once every step in it is done. Not a step:
+// Next never waits for it, and it stays claimable later (the Chapters list shows "Bonus waiting").
+export function bonusBox(chapterId, ctx) {
+  const id = `bonus-${chapterId}`;
+  const a = AIRDROPS[id];
+  const box = make('section', 'action bonus');
+  box.setAttribute('aria-label', 'Chapter bonus');
+  box.append(make('p', 'action-title', `🎁 ${a.title}`));
+  const body = make('div', 'action-body');
+  const L = ctx.L();
+  if (L.claims[id]) body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+  else {
+    body.append(make('p', 'act-big', `${a.amount} ${a.token} for finishing this chapter`));
+    body.append(btn('Claim my bonus', () => preview(body, [
+      `Claim ${a.amount} ${a.token}: ${a.title}.`,
+      'It opens when you finish the chapter. Each wallet can claim it once.',
+      `Goes to your wallet ${ctx.short(L.me)}.`,
+    ], () => {
+      Ledger.claim(L, id);
+      ctx.commit(true);
+      return `🎉 ${a.amount} ${a.token} bonus is in your wallet!`;
+    })));
+  }
+  box.append(body);
+  return box;
+}
+
 export const ACTIONS = {
   'make-wallet': {
     title: 'Make your guest wallet',
