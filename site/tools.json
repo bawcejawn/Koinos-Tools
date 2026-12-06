@@ -614,9 +614,9 @@
       "tagline": "New contracts and upgrades added every day, by itself",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
-      "summary": "A free daily GitHub Action reads new blocks from public nodes (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
-      "page": null,
+      "status": "live",
+      "summary": "Every 30 minutes the free Pages build reads the newest irreversible blocks from a public node (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {
