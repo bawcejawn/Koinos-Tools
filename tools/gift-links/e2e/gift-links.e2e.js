@@ -198,11 +198,18 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
 
   await t.test('after it expires: no claim, and anyone can send it back to the giver', async () => {
     const k = newGiftKey();
-    const t0 = await now();
-    const args = await proven({ giver: A, token: TKN, amount: String(4n * E8), claim_key: k.address, expires: String(t0 + 15_000), note: '' }, k);
+    // The expiry must still be ahead when the create lands in a block, even on a slow CI machine:
+    // 30 seconds from the later of the chain's head time and the clock.
+    const t0 = Math.max(await now(), Date.now());
+    const args = await proven({ giver: A, token: TKN, amount: String(4n * E8), claim_key: k.address, expires: String(t0 + 30_000), note: '' }, k);
     assert.equal(await raw(alice, [await approve(A, TKN, args.amount), await op('create', args)]), 'ok');
-    const gift = await findGiftByKey({ provider, contract: G, address: k.address });
-    while (await now() < t0 + 16_000) await new Promise((r) => setTimeout(r, 1000));
+    let gift = null;
+    for (let i = 0; i < 10 && !gift; i += 1) {
+      gift = await findGiftByKey({ provider, contract: G, address: k.address });
+      if (!gift) await new Promise((r) => setTimeout(r, 1000));
+    }
+    assert.ok(gift, 'the gift is on the chain');
+    while (await now() <= Number(gift.expires)) await new Promise((r) => setTimeout(r, 1000));
     assert.match(await raw(bob, [await op('claim', { id: String(gift.id), to: B, signature: await signClaim(k.key, { chainId, contract: G, id: gift.id, to: B }) })]), /has expired/);
     await assert.rejects(claimGift({ ...base, signer: bob, link: linkOf(k), to: B }), /Expired/);
     const before = await balance(TKN, A);
