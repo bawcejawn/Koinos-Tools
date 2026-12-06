@@ -80,9 +80,13 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#show');
     await page.waitForSelector('#results:not([hidden])');
     const summary = await page.textContent('#summary');
-    assert.match(summary, /Staked in 1 pool, rewards waiting in 2, 1 lock not claimed yet \(1 ready to claim now\)/);
+    assert.match(summary, /2 KOIN\s*rewards waiting to claim/);
+    assert.match(summary, /1\s*pool with tokens staked/);
+    assert.match(summary, /1\s*lock ready to unlock/);
+    assert.match(summary, /What this means/);
     assert.match(summary, /Checked 12 pools/);
-    assert.match(summary, /1 pool pays in a copy of a real token/);
+    assert.match(summary, /1\s*pool pays in a copied token/);
+    assert.match(await page.getAttribute('#summary a:has-text("A Few Pools")', 'href'), /afewpools\.com\/swap\.html\?.*ref=tools/);
     const cards = page.locator('#stakes .card');
     assert.equal(await cards.count(), 2);
     assert.equal(await cards.nth(0).locator('h3').textContent(), '<b>Free money</b>', 'chain text is shown as text');
@@ -93,6 +97,7 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(locks, /Team.*can be claimed now/);
     assert.doesNotMatch(locks, /Not mine/);
     const order = await page.$$eval('#results a[href^="https://"]', (as) => as.map((a) => new URL(a.href).hostname));
+    assert.ok(order.includes('afewpools.com'), order.join(' '));
     assert.deepEqual(await page.$$eval('#results .actions a', (as) => as.map((a) => a.textContent)), ['Swap on A Few Pools']);
     assert.ok(!order.includes('koincity.com'), 'the closed KoinCity site is never linked');
     assert.equal(await page.getAttribute('#stakes a:has-text("K0IN")', 'href'), `https://koinosscan.com/address/${FAKE.address}`);
@@ -113,7 +118,7 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#locks', LOCAL.locks);
     await page.click('#show');
     await page.waitForSelector('#results:not([hidden])');
-    assert.match(await page.textContent('#summary'), /Staked in 1 pool/);
+    assert.match(await page.textContent('#summary'), /1\s*pool with tokens staked/);
     assert.equal(await page.locator('#stakes a').count(), 0, 'no explorer links off mainnet');
     assert.match(await page.getAttribute('#share', 'href'), /network=local/);
     assert.deepEqual(errors, []);

@@ -234,6 +234,7 @@ export class LocalChain {
         addVotes(block, this.approvedProposals);
         try {
           await this.provider.submitBlock(await this.genesis.signBlock(block));
+          await this.waitForHistory(pending.map((p) => p.transaction));
           return { height, transactions: pending.length };
         } catch (error) {
           const failed = failedTransactionId(error);
@@ -247,6 +248,32 @@ export class LocalChain {
     });
     this.queue = next.catch(() => {});
     return next;
+  }
+
+  // The node's account history service indexes a block a moment after the chain takes it; on a busy
+  // machine (CI) that moment can be many seconds. Like a block explorer that is caught up, wait until
+  // the block's last transaction shows in its payer's history, so the next read sees it (at most 20 s;
+  // a node without the service is skipped). Seen in CI: allowances, portfolio and escrow e2e read an
+  // empty history right after their transaction's block.
+  async waitForHistory(transactions) {
+    const last = transactions[transactions.length - 1];
+    const payer = last?.header?.payer;
+    if (!last?.id || !payer) return;
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+      let answer;
+      try {
+        answer = await this.provider.call('account_history.get_account_history', { address: payer, limit: 10, ascending: false, irreversible: false });
+      } catch {
+        return; // no account history service on this node
+      }
+      if ((answer?.values ?? []).some((v) => v?.trx?.transaction?.id === last.id)) return;
+      if (Date.now() > deadline) {
+        this.log(`Account history has not indexed transaction ${last.id} yet; going on.`);
+        return;
+      }
+      await sleep(100);
+    }
   }
 
   // The pending transactions, oldest first, that fit together in one block: the chain refuses a whole

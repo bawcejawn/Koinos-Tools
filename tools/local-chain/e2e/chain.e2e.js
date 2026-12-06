@@ -68,7 +68,11 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
 
   await t.test('chain info holds no key material', () => {
     const text = JSON.stringify(chain.info);
-    assert.doesNotMatch(text, /priv|wif|secret|seed/i);
+    // Field names only: random base58 addresses can contain "wif" by chance (seen in CI: "...sSktwKwiFe").
+    const keys = [];
+    const walk = (o) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { keys.push(k); walk(v); } };
+    walk(chain.info);
+    for (const k of keys) assert.doesNotMatch(k, /priv|wif|secret|seed|key/i, k);
     assert.ok(!text.includes(genesisKeyHex) && !text.includes(genesisWif));
   });
 
@@ -115,14 +119,10 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
     assert.equal((await token.functions.allowance({ owner: owner.getAddress(), spender })).result?.value, '123');
     const { result } = await token.functions.getAllowances({ owner: owner.getAddress(), start: '', limit: 10, descending: false });
     assert.deepEqual(result.allowances, [{ spender, value: '123' }]);
-    // account_history indexes blocks on its own, a moment after the chain accepts them, and
-    // omits `values` while it has nothing yet: wait for the approve to show up.
-    let names = [];
-    for (let i = 0; i < 20 && !names.includes('token.approve_event'); i++) {
-      if (i) await new Promise((r) => setTimeout(r, 500));
-      const history = await chain.provider.call('account_history.get_account_history', { address: owner.getAddress(), limit: 10, ascending: false });
-      names = (history?.values ?? []).flatMap((v) => v.trx?.receipt?.events?.map((e) => e.name) ?? []);
-    }
+    // The kit waits for account_history to index each block it makes, so the approve is there at once
+    // (no retry here on purpose: tests everywhere read history right after their transaction's block).
+    const history = await chain.provider.call('account_history.get_account_history', { address: owner.getAddress(), limit: 10, ascending: false });
+    const names = (history?.values ?? []).flatMap((v) => v.trx?.receipt?.events?.map((e) => e.name) ?? []);
     assert.ok(names.includes('token.approve_event'), `history events: ${names.join(', ')}`);
   });
 

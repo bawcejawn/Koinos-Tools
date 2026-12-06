@@ -45,6 +45,8 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Looking up a wallet only reads public data. Cancelling is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet, and you see the transaction there before anything is sent.</p>
 
+    <section class="viewer-app" aria-label="The tool">
+    <nav class="wallet-tabs" data-current="allowances" aria-label="Your wallet"></nav>
     <h2>Check a wallet</h2>
     <div class="form">
       <details class="advanced">
@@ -63,7 +65,7 @@
 
       <label for="owner">Wallet address</label>
       <div class="row">
-        <input id="owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <input id="owner" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="connect" type="button" class="secondary">Connect Kondor</button>
       </div>
 
@@ -80,6 +82,7 @@
     <section id="results" hidden>
       <p id="related" class="hint related"></p>
       <h2>Allowances this wallet has given</h2>
+      <div id="report" class="answer"></div>
       <p id="summary"></p>
       <table id="table">
         <thead>
@@ -92,6 +95,7 @@
         <span class="hint">Up to 10 at once, in one transaction.</span>
       </p>
       <ul id="notes" class="notes"></ul>
+    </section>
     </section>
 
     <h2>Code example</h2>

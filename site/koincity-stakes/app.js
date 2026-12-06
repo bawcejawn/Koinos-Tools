@@ -1,9 +1,10 @@
 // KoinCity stakes viewer page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read
 // from the chain (pool titles, token names, symbols) is shown with textContent, never as HTML.
 
-import { MAINNET, MAINNET_CHAIN_ID, checkAddress, readChainId, readKoinCity } from '../lib/tools/koincity-stakes/src/stakes.js';
+import { MAINNET, MAINNET_CHAIN_ID, checkAddress, formatAmount, readChainId, readKoinCity } from '../lib/tools/koincity-stakes/src/stakes.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
+import { afpSwap, nice, report } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -108,18 +109,40 @@ function tokenLink(token, onMainnet) {
 }
 
 function render(v, choice, onMainnet) {
-  const waiting = v.stakes.filter((s) => s.rewards > 0n).length;
-  const staked = v.stakes.filter((s) => s.staked > 0n).length;
-  const open = v.locks.filter((l) => l.words.state !== 'claimed').length;
   const claimable = v.locks.filter((l) => l.words.state === 'claimable').length;
   const copies = v.stakes.filter((s) => s.words.flag.level === 'danger').length;
-  const lines = [el('p', {}, el('strong', { text: v.stakes.length || v.locks.length
-    ? `Staked in ${staked} pool${staked === 1 ? '' : 's'}, rewards waiting in ${waiting}, ${open} lock${open === 1 ? '' : 's'} not claimed yet${claimable ? ` (${claimable} ready to claim now)` : ''}.`
-    : 'Nothing on KoinCity for this address.' }))];
-  lines.push(el('p', { class: 'hint', text: `Checked ${v.poolsChecked} pools.` }));
-  if (copies) lines.push(el('p', { text: `${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token: see the red notes.` }));
-  ui.summary.className = `answer ${copies ? 'danger' : 'good'}`;
-  ui.summary.replaceChildren(...lines);
+  // Rewards waiting, added up per token (real tokens only; copies are counted apart).
+  const sums = new Map();
+  for (const st of v.stakes) {
+    if (st.rewards <= 0n || st.words.flag.level === 'danger' || st.rewardsToken.decimals === null) continue;
+    const key = `${st.rewardsToken.symbol}|${st.rewardsToken.decimals}`;
+    sums.set(key, (sums.get(key) ?? 0n) + st.rewards);
+  }
+  const waitingText = [...sums].map(([k, raw]) => { const [sym, dec] = k.split('|'); return `${nice(formatAmount(raw, Number(dec)))} ${sym}`; });
+  const stakedTotal = v.stakes.filter((st) => st.staked > 0n).length;
+  const items = [
+    { value: waitingText.length ? waitingText.join(' + ') : '0', label: 'rewards waiting to claim', tone: waitingText.length ? 'good' : 'info' },
+    { value: stakedTotal, label: `pool${stakedTotal === 1 ? '' : 's'} with tokens staked`, tone: 'info' },
+    { value: claimable, label: `lock${claimable === 1 ? '' : 's'} ready to unlock`, tone: claimable ? 'good' : 'info' },
+  ];
+  if (copies) items.push({ value: copies, label: `pool${copies === 1 ? ' pays' : 's pay'} in a copied token`, tone: 'bad' });
+  let says = 'This wallet has nothing on KoinCity right now.';
+  let mood = 'info';
+  if (waitingText.length || claimable) {
+    says = `You have ${[waitingText.length ? `${waitingText.join(' and ')} of rewards` : '', claimable ? `${claimable} unlocked lock${claimable === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} ready to take now.`;
+    mood = 'good';
+  } else if (stakedTotal) says = 'Your tokens are staked and working. No rewards are waiting yet: check back later.';
+  if (copies) { says += ` Careful: ${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token, so those rewards are likely worthless.`; mood = 'warn'; }
+  const firstReward = [...sums.keys()][0]?.split('|')[0];
+  report(ui.summary, {
+    items, says, mood,
+    next: [
+      firstReward ? { label: `Swap your ${firstReward} on A Few Pools`, href: afpSwap(firstReward, firstReward === 'KOIN' ? 'VHP' : 'KOIN'), primary: !waitingText.length } : null,
+      { label: 'Check a token is real', href: '../token-list/' },
+    ],
+  });
+  ui.summary.append(el('p', { class: 'hint', text: `Checked ${v.poolsChecked} pools.` }));
+  ui.summary.className = `answer report ${copies ? 'danger' : 'good'}`;
 
   ui.stakes.replaceChildren();
   for (const s of v.stakes) {

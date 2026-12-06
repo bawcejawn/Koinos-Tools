@@ -441,11 +441,11 @@
       "number": 46,
       "name": "KoinCity stakes viewer",
       "icon": "🏙️",
-      "tagline": "See any wallet's KoinCity stakes and rewards",
+      "tagline": "Find leftover stakes and rewards in old KoinCity contracts",
       "kind": "tool",
       "category": "wallet",
       "status": "live",
-      "summary": "Paste any address to see its KoinCity stakes, rewards and locks, read from the chain. Reward tokens that are not on the verified token list are flagged.",
+      "summary": "The KoinCity site is gone; paste any address to see its leftover stakes, rewards and locks in the old KoinCity contracts, read from the chain. Reward tokens that are not on the verified token list are flagged.",
       "page": "koincity-stakes"
     },
     {

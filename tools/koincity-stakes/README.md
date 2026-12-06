@@ -1,6 +1,6 @@
 # KoinCity stakes viewer
 
-Paste any Koinos address and see what it has on KoinCity (its site is closed; the contracts are still on chain): tokens staked in pools,
+Paste any Koinos address and see what it still has in the old KoinCity contracts (the KoinCity site is gone; the contracts stay on chain): tokens staked in pools,
 rewards waiting, rewards claimed, and token locks it receives. Reward tokens are checked against the
 [verified token list](../token-list/), and copies of real tokens are flagged. Read only.
 

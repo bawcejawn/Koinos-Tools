@@ -40,6 +40,8 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan any address: the data is public.</p>
 
+    <section class="viewer-app" aria-label="The tool">
+    <nav class="wallet-tabs" data-current="wallet-scanner" aria-label="Your wallet"></nav>
     <h2>Scan a wallet</h2>
     <div class="form">
       <details class="advanced">
@@ -57,7 +59,7 @@
       </details>
       <label for="owner">Wallet address</label>
       <div class="row">
-        <input id="owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <input id="owner" data-wallet-cta data-wallet-run="scan" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="scan" type="button">Scan</button>
       </div>
       <details>
@@ -94,6 +96,7 @@
         </table>
         <p id="coverage" class="hint"></p>
       </details>
+    </section>
     </section>
 
     <details>

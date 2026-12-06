@@ -40,6 +40,8 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Not advice.</p>
 
+    <section class="viewer-app" aria-label="The tool">
+    <nav class="wallet-tabs" data-current="liquidity-positions" aria-label="Your wallet"></nav>
     <h2>See positions</h2>
     <div class="form">
       <details class="advanced">
@@ -63,7 +65,7 @@
         </div>
       </details>
       <label for="owner">Wallet address</label>
-      <input id="owner" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
+      <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
       <button id="show" type="button">Show positions</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
@@ -79,6 +81,7 @@
       <p class="hint">KoinDX positions are managed on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
       <ul id="notes" class="notes"></ul>
       <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show positions)</span></p>
+    </section>
     </section>
 
     <h2>Code example</h2>

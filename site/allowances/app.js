@@ -9,6 +9,7 @@ import {
 } from '../lib/tools/allowances/src/allowances.js';
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
+import { report } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -154,6 +155,24 @@ function render(view) {
   const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';
   el.summary.textContent = `Wallet ${view.owner} on ${network}. ${view.checked.length} token(s) checked.` +
     (canRevoke() ? '' : ' To cancel, connect this wallet with Kondor.');
+  // Big numbers, what they mean, and the action right here: cancel (Carl, 2026-12-06).
+  const open = view.rows.map((r, i) => [r, i]).filter(([r]) => !r.done);
+  const unlimited = open.filter(([r]) => r.unlimited).length;
+  const reportBox = document.getElementById('report');
+  report(reportBox, {
+    items: [
+      { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length ? 'warn' : 'good' },
+      { value: unlimited, label: 'unlimited (can take everything)', tone: unlimited ? 'bad' : 'good' },
+      { value: view.checked.length, label: 'tokens checked', tone: 'info' },
+    ],
+    says: !open.length ? 'No app or wallet can spend tokens from this wallet. Nothing to do.'
+      : `${open.length === 1 ? 'One app or wallet' : `${open.length} apps or wallets`} can spend tokens from this wallet without asking again${unlimited ? `, ${unlimited} of them with no limit` : ''}. Cancel the ones you no longer use: it costs only a little Mana.`,
+    mood: unlimited ? 'bad' : open.length ? 'warn' : 'good',
+    next: !open.length ? [] : canRevoke()
+      ? [{ label: `Cancel ${Math.min(open.length, MAX_REVOKES_PER_TX) === open.length ? (open.length === 1 ? 'it' : `all ${open.length}`) : `the first ${MAX_REVOKES_PER_TX}`} now`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_PER_TX).map(([, i]) => i)) }]
+      : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
+  });
+  if (reportBox && state.busy) reportBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   for (const [i, row] of view.rows.entries()) {
     const tr = document.createElement('tr');
     tr.dataset.index = String(i);
