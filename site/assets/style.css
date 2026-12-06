@@ -374,3 +374,7 @@ header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); 
 .book-banner span.sub { color: #4a3f66; }
 .book-banner .go { margin-left: auto; font-weight: 700; color: #5b3cc4; white-space: nowrap; }
 @media (max-width: 520px) { .book-banner .go { display: none; } }
+fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .8rem; margin: 0 0 .6rem; display: grid; gap: .3rem; }
+fieldset.network-switch label { font-weight: 400; }
+.afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
+.afp-cta .hint { margin: 0; flex: 1 1 18rem; }

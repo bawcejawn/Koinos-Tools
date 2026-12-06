@@ -13,7 +13,7 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
@@ -383,14 +383,25 @@ export function checkedSigner(signer, check) {
 }
 
 // Builds, dry-runs, signs, checks, sends and waits. Returns { transactionId, blockNumber, rcUsed }.
-export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep }) {
+// rcLimit (optional): a fixed Mana limit instead of the signed dry run. Use it when the transaction carries
+// something the node must not see before it is really sent (the dry run hands the node a signed copy).
+// beforeSend (optional): runs after the wallet signed and before the transaction leaves; throw to stop.
+export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep, rcLimit, beforeSend }) {
   const target = { payer, operations };
   const verify = (tx, extra) => verifyTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer } });
   for (const op of operations) await transaction.pushOperation(op);
   verify(transaction.transaction, {});
-  onStep('estimate');
-  const estimate = await estimateMana(transaction);
+  let estimate;
+  if (rcLimit !== undefined) {
+    const { available } = await getMana(provider, payer);
+    if (available < BigInt(rcLimit)) throw new Error('The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.');
+    await transaction.prepare({ rcLimit: String(rcLimit) });
+    estimate = { rcUsed: BigInt(rcLimit) };
+  } else {
+    onStep('estimate');
+    estimate = await estimateMana(transaction);
+  }
   verify(transaction.transaction, {});
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
@@ -400,6 +411,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
   verify(transaction.transaction, { header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  if (beforeSend) await beforeSend();
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);

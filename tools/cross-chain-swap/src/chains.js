@@ -1,33 +1,77 @@
-// The chains a cross-chain swap can use. TEST NETWORKS ONLY for now (Carl's plan: test networks first): every
-// chain here is a public test network or a chain on this computer, so no real money can be locked by mistake.
-// Each EVM chain needs the swap contract (evm/HtlcSwap.sol) deployed on it once: DEPLOYMENTS holds the address
-// after someone (Carl) deploys it; until then the page asks for the address and checks its code.
+// The chains a cross-chain swap can use: public test networks and chains on this computer, and the mainnets
+// (real money) behind the MAINNET switch below, which is OFF.
+// Each chain needs the swap contract deployed on it once: DEPLOYMENTS holds the address after Carl deploys it.
+// On a test network the page can also take a typed address (it checks the code); on a mainnet it uses only
+// DEPLOYMENTS.
+
+// THE MAINNET SWITCH. Off: no new lock on any mainnet, in the library or on the page. Claim, refund and payOut
+// always work, so turning it off again never traps coins already locked. Turn it on only in a reviewed pull request
+// that also lists Carl's mainnet contracts in DEPLOYMENTS (tests check both).
+export const MAINNET = Object.freeze({ swaps: false });
 
 export const KOINOS = Object.freeze({
-  'koinos-local': Object.freeze({ kind: 'koinos', key: 'koinos-local', label: 'Koinos local test chain', rpc: 'http://127.0.0.1:8280', network: 'test', symbol: 'tKOIN' }),
-  'koinos-custom': Object.freeze({ kind: 'koinos', key: 'koinos-custom', label: 'Koinos test node (custom)', rpc: '', network: 'test', symbol: 'KOIN' }),
+  'koinos-local': Object.freeze({ kind: 'koinos', key: 'koinos-local', label: 'Koinos local test chain', rpc: 'http://127.0.0.1:8280', network: 'test', symbol: 'tKOIN', tokens: {} }),
+  'koinos-custom': Object.freeze({ kind: 'koinos', key: 'koinos-custom', label: 'Koinos test node (custom)', rpc: '', network: 'test', symbol: 'KOIN', tokens: {} }),
+});
+
+// Koinos mainnet: KOIN only for now (it can't be frozen or paused; other Koinos tokens run their own code).
+export const KOINOS_MAINNET = Object.freeze({
+  'koinos-mainnet': Object.freeze({ kind: 'koinos', key: 'koinos-mainnet', label: 'Koinos', rpc: 'https://api.koinos.io', network: 'mainnet', symbol: 'KOIN', tokens: Object.freeze({ KOIN: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' }) }),
 });
 
 // Native coin: token address 0x0000000000000000000000000000000000000000. USDC: Circle's test USDC
 // (developers.circle.com/stablecoins/usdc-contract-addresses, checked 2026-12-05).
 export const EVM = Object.freeze({
-  'evm-11155111': Object.freeze({ kind: 'evm', key: 'evm-11155111', chainId: 11155111, label: 'Ethereum Sepolia (test)', rpc: 'https://ethereum-sepolia-rpc.publicnode.com', symbol: 'SepoliaETH', explorer: 'https://sepolia.etherscan.io', tokens: { USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238' } }),
-  'evm-97': Object.freeze({ kind: 'evm', key: 'evm-97', chainId: 97, label: 'BNB Chain testnet', rpc: 'https://bsc-testnet-rpc.publicnode.com', symbol: 'tBNB', explorer: 'https://testnet.bscscan.com', tokens: {} }),
-  'evm-84532': Object.freeze({ kind: 'evm', key: 'evm-84532', chainId: 84532, label: 'Base Sepolia (test)', rpc: 'https://sepolia.base.org', symbol: 'ETH', explorer: 'https://sepolia.basescan.org', tokens: { USDC: '0x036CbD53842c5426634e7929541eC2318f3dCF7e' } }),
-  'evm-421614': Object.freeze({ kind: 'evm', key: 'evm-421614', chainId: 421614, label: 'Arbitrum Sepolia (test)', rpc: 'https://sepolia-rollup.arbitrum.io/rpc', symbol: 'ETH', explorer: 'https://sepolia.arbiscan.io', tokens: { USDC: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d' } }),
-  'evm-11155420': Object.freeze({ kind: 'evm', key: 'evm-11155420', chainId: 11155420, label: 'OP Sepolia (test)', rpc: 'https://sepolia.optimism.io', symbol: 'ETH', explorer: 'https://sepolia-optimism.etherscan.io', tokens: { USDC: '0x5fd84259d66Cd46123540766Be93DFE6D43130D7' } }),
-  'evm-80002': Object.freeze({ kind: 'evm', key: 'evm-80002', chainId: 80002, label: 'Polygon Amoy (test)', rpc: 'https://rpc-amoy.polygon.technology', symbol: 'POL', explorer: 'https://amoy.polygonscan.com', tokens: { USDC: '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582' } }),
-  'evm-43113': Object.freeze({ kind: 'evm', key: 'evm-43113', chainId: 43113, label: 'Avalanche Fuji (test)', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', symbol: 'AVAX', explorer: 'https://testnet.snowtrace.io', tokens: { USDC: '0x5425890298aed601595a70AB815c96711a31Bc65' } }),
-  'evm-31337': Object.freeze({ kind: 'evm', key: 'evm-31337', chainId: 31337, label: 'EVM local test chain (this computer)', rpc: 'http://127.0.0.1:8545', symbol: 'ETH', explorer: '', tokens: {} }),
+  'evm-11155111': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-11155111', chainId: 11155111, label: 'Ethereum Sepolia (test)', rpc: 'https://ethereum-sepolia-rpc.publicnode.com', symbol: 'SepoliaETH', explorer: 'https://sepolia.etherscan.io', tokens: { USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238' } }),
+  'evm-97': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-97', chainId: 97, label: 'BNB Chain testnet', rpc: 'https://bsc-testnet-rpc.publicnode.com', symbol: 'tBNB', explorer: 'https://testnet.bscscan.com', tokens: {} }),
+  'evm-84532': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-84532', chainId: 84532, label: 'Base Sepolia (test)', rpc: 'https://sepolia.base.org', symbol: 'ETH', explorer: 'https://sepolia.basescan.org', tokens: { USDC: '0x036CbD53842c5426634e7929541eC2318f3dCF7e' } }),
+  'evm-421614': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-421614', chainId: 421614, label: 'Arbitrum Sepolia (test)', rpc: 'https://sepolia-rollup.arbitrum.io/rpc', symbol: 'ETH', explorer: 'https://sepolia.arbiscan.io', tokens: { USDC: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d' } }),
+  'evm-11155420': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-11155420', chainId: 11155420, label: 'OP Sepolia (test)', rpc: 'https://sepolia.optimism.io', symbol: 'ETH', explorer: 'https://sepolia-optimism.etherscan.io', tokens: { USDC: '0x5fd84259d66Cd46123540766Be93DFE6D43130D7' } }),
+  'evm-80002': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-80002', chainId: 80002, label: 'Polygon Amoy (test)', rpc: 'https://rpc-amoy.polygon.technology', symbol: 'POL', explorer: 'https://amoy.polygonscan.com', tokens: { USDC: '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582' } }),
+  'evm-43113': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-43113', chainId: 43113, label: 'Avalanche Fuji (test)', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', symbol: 'AVAX', explorer: 'https://testnet.snowtrace.io', tokens: { USDC: '0x5425890298aed601595a70AB815c96711a31Bc65' } }),
+  'evm-31337': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-31337', chainId: 31337, label: 'EVM local test chain (this computer)', rpc: 'http://127.0.0.1:8545', symbol: 'ETH', explorer: '', tokens: {} }),
 });
 
-// Mainnets are refused on purpose for now (chain ids, so a wallet on one of them is caught).
+// EVM mainnets (real money). USDC: Circle's own USDC (developers.circle.com/stablecoins/usdc-contract-addresses,
+// checked 2026-12-06); BNB Chain has no Circle USDC, so only its own coin. USDC can freeze an address and pause
+// transfers: contract version 2 and the page's checks before each step handle that (see README).
+export const EVM_MAINNET = Object.freeze({
+  'evm-1': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-1', chainId: 1, label: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', symbol: 'ETH', explorer: 'https://etherscan.io', tokens: Object.freeze({ USDC: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' }) }),
+  'evm-56': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-56', chainId: 56, label: 'BNB Chain', rpc: 'https://bsc-rpc.publicnode.com', symbol: 'BNB', explorer: 'https://bscscan.com', tokens: Object.freeze({}) }),
+  'evm-8453': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-8453', chainId: 8453, label: 'Base', rpc: 'https://mainnet.base.org', symbol: 'ETH', explorer: 'https://basescan.org', tokens: Object.freeze({ USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }) }),
+  'evm-42161': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-42161', chainId: 42161, label: 'Arbitrum One', rpc: 'https://arb1.arbitrum.io/rpc', symbol: 'ETH', explorer: 'https://arbiscan.io', tokens: Object.freeze({ USDC: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831' }) }),
+  'evm-10': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-10', chainId: 10, label: 'OP Mainnet', rpc: 'https://mainnet.optimism.io', symbol: 'ETH', explorer: 'https://optimistic.etherscan.io', tokens: Object.freeze({ USDC: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85' }) }),
+  'evm-137': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-137', chainId: 137, label: 'Polygon', rpc: 'https://polygon-rpc.com', symbol: 'POL', explorer: 'https://polygonscan.com', tokens: Object.freeze({ USDC: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359' }) }),
+  'evm-43114': Object.freeze({ kind: 'evm', network: 'mainnet', key: 'evm-43114', chainId: 43114, label: 'Avalanche C-Chain', rpc: 'https://api.avax.network/ext/bc/C/rpc', symbol: 'AVAX', explorer: 'https://snowtrace.io', tokens: Object.freeze({ USDC: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E' }) }),
+});
+
+// Chain ids of EVM mainnets (more than the ones listed), so a node or wallet on one of them is caught when a test
+// network was picked.
 export const EVM_MAINNET_IDS = Object.freeze([1, 56, 137, 8453, 42161, 10, 43114, 250, 100, 324, 59144, 534352]);
 
-// The swap contract on each chain, once deployed (null: not yet; the page then asks for the address).
+// The swap contract on each chain, once deployed: chain key -> address. Empty until Carl deploys (his step).
+// Mainnet swaps use only these addresses.
 export const DEPLOYMENTS = Object.freeze({});
 
-export const CHAINS = Object.freeze({ ...KOINOS, ...EVM });
+export const CHAINS = Object.freeze({ ...KOINOS, ...EVM, ...KOINOS_MAINNET, ...EVM_MAINNET });
+
+export const isMainnet = (chain) => chain?.network === 'mainnet';
+
+/**
+ * Refuses a NEW lock on a mainnet while the switch is off. Claims, refunds and payOut are never refused here, so
+ * coins already locked can always be finished or sent back. The options are for tests only.
+ */
+export function assertCanLock(chain, { swaps = MAINNET.swaps, deployments = DEPLOYMENTS } = {}) {
+  if (!chain || (chain.network !== 'test' && chain.network !== 'mainnet')) throw new Error('Unknown network. Nothing was sent.');
+  if (chain.network === 'mainnet' && !swaps) throw new Error('Mainnet swaps are switched off for now: no real money can be locked here yet. Nothing was sent.');
+  if (chain.network === 'mainnet' && !deployments[chain.key]) throw new Error(`No swap contract is listed for ${chain.label} yet. Nothing was sent.`);
+}
+
+/** The chains one swap may use: all on test networks, or (switch on) all on mainnets that have a listed contract. */
+export function chainsFor(network, { swaps = MAINNET.swaps, deployments = DEPLOYMENTS } = {}) {
+  if (network === 'mainnet' && !swaps) return [];
+  return Object.values(CHAINS).filter((c) => c.network === network && (network === 'test' || deployments[c.key]));
+}
 
 export function chainOf(key) {
   const c = CHAINS[key];

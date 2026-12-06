@@ -9,7 +9,7 @@ const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const page = read('site/cross-chain-swap/index.html');
 const app = read('site/cross-chain-swap/app.js');
-const libs = ['swap.js', 'evm.js', 'koinos.js', 'chains.js', 'keccak.js'].map((f) => read(`tools/cross-chain-swap/src/${f}`));
+const libs = ['swap.js', 'evm.js', 'koinos.js', 'chains.js', 'keccak.js', 'claim.js'].map((f) => read(`tools/cross-chain-swap/src/${f}`));
 
 test('chain, link and person data are shown as text only, and there are no key or seed fields', () => {
   for (const code of [app, ...libs]) {
@@ -23,21 +23,56 @@ test('chain, link and person data are shown as text only, and there are no key o
   assert.match(page, /never asks for a\s+private key or seed phrase/);
 });
 
-test('the swap secret and the offer made are kept only in this browser; the maker trusts them, not a reply link', () => {
-  assert.deepEqual([...new Set([...app.matchAll(/localStorage\.(\w+)\b/g)].map((m) => m[1]))].sort(), ['getItem', 'key', 'length', 'setItem']);
-  assert.match(app, /localStorage\.setItem\(SECRET_KEY\(hashlock\), JSON\.stringify\(made\)\)/);
-  assert.match(app, /const SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';/);
-  assert.doesNotMatch(app, /searchParams\.set\('(secret|s)'/);
-  // saved before the wallet opens, so a lost page still has the secret
-  assert.ok(app.indexOf('saveMade(hashlock, { secret, offer: terms })') < app.indexOf('await lockOn(f.give'));
+test('fix 1: the swap secret is never put in the browser\'s storage; the maker saves a backup before locking', () => {
+  // localStorage keeps only the offer notes (no secret), and removes the old secret entries of version 1
+  assert.deepEqual([...new Set([...app.matchAll(/localStorage\.(\w+)\b/g)].map((m) => m[1]))].sort(), ['getItem', 'key', 'length', 'removeItem', 'setItem']);
+  const sets = [...app.matchAll(/localStorage\.setItem\(([^;]+)\);/g)].map((m) => m[1]);
+  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer })']);
+  assert.doesNotMatch(app, /saveNote\([^)]*secret/);
+  assert.doesNotMatch(app, /indexedDB|document\.cookie|caches\.open/);
+  assert.match(app, /const OLD_SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';/);
+  assert.match(app, /for \(const k of old\) localStorage\.removeItem\(k\);/);
+  assert.doesNotMatch(app, /searchParams\.set\('(secret|s|backup)'/);
+  // the backup is shown (download + copy) at the review, and the lock needs the ticked "I saved my swap backup"
+  const review = app.indexOf('showBackup(backup, hashlock);');
+  const gate = app.indexOf("if (!$('backup-saved').checked) {");
+  const lock = app.indexOf('await lockOn(f.give');
+  assert.ok(review > 0 && review < gate && gate < lock);
+  assert.match(page, /id="backup-download"[^>]*download/);
+  assert.match(page, /data-copy="backup"/);
+  // the maker is whoever loaded the backup, and its terms (not the reply link's) are trusted
+  assert.match(app, /const made = state\.backups\.get\(offer\.hashlock\);/);
   assert.match(app, /if \(isMaker && !sameTerms\(made\.offer, offer\)\) \{\s*throw/);
+  assert.match(app, /const b = await decodeBackup\(text\);/);
 });
 
-test('the taker locks only for one of their own wallets, and unknown tokens need a ticked warning', () => {
+test('the taker locks only for one of their own wallets, after the payment checks, and unknown tokens need a ticked warning', () => {
+  assert.match(app, /const role = isMaker \? 'maker' : isMine\(give, offer\.takerReceive\) \? 'taker' : 'viewer';/);
   assert.match(app, /if \(!isMine\(s\.give, s\.offer\.takerReceive\)\)/);
-  assert.match(app, /'Lock my side', 'take', async \(\) => \{\s*riskAccepted\(\);/);
-  assert.match(app, /'Claim', 'claim-want', async \(\) => \{\s*riskAccepted\(\);/);
+  assert.match(app, /take: async \(\) => \{\s*riskAccepted\(\);/);
+  assert.match(app, /'claim-want': async \(\) => \{\s*riskAccepted\(\);/);
   assert.match(page, /id="risk-box" hidden/);
+  const take = app.slice(app.indexOf('take: async () => {'), app.indexOf("'claim-want': async"));
+  assert.ok(take.indexOf('payableProblems(') < take.indexOf('lockOn('), 'fix 3: a frozen receiver is caught before locking');
+});
+
+test('fix 2 and 3: which buttons show comes from planActions; claims go through the one wrappable claim step', () => {
+  assert.match(app, /const plan = planActions\(/);
+  assert.match(app, /import \{ claimSwap, payOutSwap \} from '\.\.\/lib\/tools\/cross-chain-swap\/src\/claim\.js';/);
+  assert.doesNotMatch(app, /buildEvmClaim/, 'no claim is built outside claim.js');
+  assert.match(app, /'refund-give': async/);
+  assert.match(app, /'refund-want': async/);
+  assert.match(app, /'payout-want': async/);
+});
+
+test('mainnet: the page switch is off and disabled unless chains.js switches mainnet on with contracts listed', () => {
+  assert.match(page, /<input type="radio" name="network" id="net-test" checked>/);
+  assert.match(page, /<input type="radio" name="network" id="net-main" disabled>/);
+  assert.match(page, /<input type="checkbox" id="mainnet-ok" disabled>/);
+  assert.match(app, /return MAINNET\.swaps === true && chainsFor\('mainnet'\)\.length >= 2;/);
+  assert.match(app, /if \(network === 'mainnet' && \(!mainnetReady\(\) \|\| !\$\('mainnet-ok'\)\.checked\)\) \{/);
+  assert.match(app, /assertCanLock\(chain\);\s*if \(!sameAddress\(token, NATIVE\)\)/);
+  assert.match(app, /if \(isMainnet\(chain\) && !\$\('deploy-mainnet-ok'\)\.checked\) throw/);
 });
 
 test('links carry the offer only: never a node, so nobody can point the page at a node that lies', () => {
@@ -99,8 +134,20 @@ test('deploy: the published builds come from this site; the Koinos one is checke
   assert.ok(pages.indexOf('npm run build:htlc-evm') < pages.indexOf('npm run build:site'));
 });
 
-test('the maker records a claim attempt before sending, so a failed claim can be retried', () => {
-  const at = app.indexOf("saveMade(offer.hashlock, { ...saved, claimTried: true })");
-  assert.ok(at > 0 && at < app.indexOf('await claimOrRefund(s.want, offer.want.contract, s.takerLock.id, s.secret'));
-  assert.match(app, /checkTakerLock\(offer, s\.takerLock, s\.wantNow, \{ retry: s\.claimTried \}\)/);
+test('review 2 and 3: "a claim was sent" is kept in memory only, and set only once the claim left the wallet', () => {
+  assert.match(app, /claimTried: isMaker && state\.claimsSent\.has\(offer\.hashlock\)/);
+  assert.match(app, /const mark = \(\) => \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); \};/);
+  assert.match(app, /if \(x === 'send' \|\| x === 'wait'\) mark\(\);/);
+  // EVM: once the wallet was asked, anything but a clear "no" counts as sent (review 2.3)
+  assert.match(app, /if \(!sent && asked && !\/You said no in your wallet\/\.test\(walletError\(e\)\)/);
+  assert.doesNotMatch(app, /claimTried: true/);
+  assert.match(page, /id="claim-sent-box" hidden/);
+  // a first claim passes the backup's offer to the claim step, which checks the lock against it
+  assert.match(app, /s\.secret, retry, marking, backupOffer\(offer\)\);/);
+  assert.match(app, /const b = state\.backups\.get\(offer\.hashlock\);\s*return b \? checkOffer\(\{ makerLock: '1', makerDeadline: 1, \.\.\.b\.offer \}\) : null;/);
+});
+
+test('review 5: a mainnet offer opens even with the switch off (claims and refunds), only a new lock needs it', () => {
+  assert.doesNotMatch(app, /MAINNET \(real money\) offer. Pick/);
+  assert.match(app, /canLock: !mainnet \|\| mainnetReady\(\)/);
 });
