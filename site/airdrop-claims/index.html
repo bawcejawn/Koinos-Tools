@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Airdrop claims · Koinos Tools</title>
-  <meta name="description" content="Type a Koinos address to see every airdrop waiting for it, and claim the tokens with your own wallet. Each airdrop shows when it ends.">
+  <meta name="description" content="Type a Koinos address to see every airdrop waiting for it, and claim the tokens with your own wallet. Or start a first-come airdrop where each claim gets a little less.">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (large token amounts). -->
   <script src="../lib/long/index.js"></script>
@@ -14,24 +14,25 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📥</span><h1>Airdrop claims</h1></div>
     <p class="tagline">Find airdrops waiting for you, and claim them.</p>
-    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Claim in your own Kondor wallet</li><li>Code can never change</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Claim in your own Kondor wallet</li><li>First come: each claim gets less</li><li>Code can never change</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Some airdrops wait in a shared claims contract for each person to claim. Type any address to see every airdrop waiting for it, how much, and when it ends.</p>
+        <p>Some airdrops wait in a shared claims contract for each person to claim. Type any address to see every airdrop waiting for it, how much, and when it ends. Some are open to every wallet, first come: the earlier you claim, the more you get.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
         <p>The sender pays far less Mana, and you choose when to take the tokens. Unclaimed tokens never go back to the sender.</p>
-        <p class="example"><strong>Example:</strong> a project says “claim your airdrop by Friday”. Paste your address, see 250 tokens waiting, and click <strong>Claim</strong>.</p>
+        <p class="example"><strong>Example:</strong> you put 1,000,000 tokens in a first-come airdrop: the first claim gets 100, each next claim a little less, and claim 15,000 gets the last ones.</p>
       </section>
     </div>
 
@@ -40,15 +41,16 @@
       <li>Type your address (or click <strong>Use my Kondor address</strong>) and click <strong>Find claims</strong>.</li>
       <li>Read each airdrop: the token, the amount, whether it passed our checks, and when it ends.</li>
       <li>Click <strong>Claim</strong> (or <strong>Claim all</strong>). Kondor opens: check it says <code>claim</code>, then accept.</li>
-      <li>No KOIN for Mana? Anyone can claim for your address: the tokens still only go to you.</li>
+      <li>No KOIN for Mana? For a list airdrop, anyone can claim for your address: the tokens still only go to you.</li>
+      <li>To give tokens away first come, open <strong>Start a first-come airdrop</strong>, pick the amounts, look at the curve, and accept in Kondor.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Claims are signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet. The page only claims tokens that pass our checks, because a claim runs the token's own code.</p>
-    <p class="hint-inline">To make one, use the <a href="../airdrop/">airdrop tool</a> and pick “Let people claim them”.</p>
+    <p class="hint-inline">To make one for a list of addresses, use the <a href="../airdrop/">airdrop tool</a> and pick “Let people claim them”. For no list, first come, use step 2 below.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Reads <strong>Koinos mainnet</strong> through the public nodes: nothing to set up. You only need Kondor to claim.</p>
     <section class="step-card">
-    <h2>Find claims</h2>
+    <h2>1. Find and claim</h2>
     <div class="form">
       <label for="network">Network</label>
       <select id="network">
@@ -88,6 +90,84 @@
       <button id="claim-all" type="button" hidden>Claim all</button>
       <button id="more" type="button" class="secondary" hidden>Show more</button>
     </section>
+
+    <section id="open-box" hidden>
+      <h3>Open to every wallet (first come)</h3>
+      <p class="hint">Claim with the wallet that should get the tokens: it must sign itself, once per airdrop. The next claim gets the amount shown, then it shrinks.</p>
+      <table>
+        <thead><tr><th>Airdrop</th><th>Next claim gets</th><th>Who can claim</th><th></th></tr></thead>
+        <tbody id="open-rows"></tbody>
+      </table>
+    </section>
+    </section>
+
+    <section class="step-card" data-wizard-param="create">
+    <h2>2. Start a first-come airdrop</h2>
+    <p class="hint">No list needed: any wallet can claim once, until the claims run out. Your tokens go into the shared claims contract in one transaction, and you can never take them back.</p>
+    <div class="form">
+      <label for="fc-token">Token to give away</label>
+      <div class="row">
+        <input id="fc-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="fc-check" type="button" class="secondary">Check token</button>
+      </div>
+      <p id="fc-token-facts" class="hint"></p>
+      <label for="fc-total">Total to give away</label>
+      <input id="fc-total" type="text" inputmode="decimal" placeholder="1000000" autocomplete="off">
+      <fieldset class="choice">
+        <legend>How each claim shrinks</legend>
+        <label><input type="radio" name="fc-mode" value="shrinking" checked> Fixed number of claims: the first gets the most, each next a little less, the last the least</label>
+        <label><input type="radio" name="fc-mode" value="share"> A share of what is left: each claim gets the same percent of what is still there</label>
+      </fieldset>
+      <div id="fc-shrinking">
+        <label for="fc-first">First claim gets</label>
+        <input id="fc-first" type="text" inputmode="decimal" placeholder="100" autocomplete="off">
+        <label for="fc-count">Number of claims</label>
+        <input id="fc-count" type="text" inputmode="numeric" placeholder="15000" autocomplete="off">
+        <p id="fc-range" class="hint"></p>
+      </div>
+      <div id="fc-share" hidden>
+        <label for="fc-rate">Each claim gets this percent of what is left</label>
+        <input id="fc-rate" type="text" inputmode="decimal" placeholder="0.001" autocomplete="off">
+        <label for="fc-max">Most claims (empty = no limit)</label>
+        <input id="fc-max" type="text" inputmode="numeric" placeholder="10000" autocomplete="off">
+      </div>
+      <fieldset class="choice">
+        <legend>Who can claim</legend>
+        <label><input type="radio" name="fc-who" value="anyone" checked> Any wallet, once</label>
+        <label><input type="radio" name="fc-who" value="holders"> Only wallets holding a token (like BUN holders), once</label>
+      </fieldset>
+      <div id="fc-holders" hidden>
+        <label for="fc-hold-token">Token they must hold</label>
+        <input id="fc-hold-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="fc-hold-min">At least this many</label>
+        <input id="fc-hold-min" type="text" inputmode="decimal" placeholder="1" autocomplete="off">
+      </div>
+      <fieldset class="choice">
+        <legend>End date</legend>
+        <label><input type="radio" name="fc-expiry" value="date" checked> Ends on a date (then anyone can burn what is left)</label>
+        <label><input type="radio" name="fc-expiry" value="never"> None: open until every claim is taken</label>
+      </fieldset>
+      <input id="fc-date" type="datetime-local" hidden aria-label="End date">
+      <label for="fc-title">Name people see (optional, plain letters, up to 60)</label>
+      <input id="fc-title" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+      <p class="hint">Network and claims contract: the ones picked in step 1.</p>
+    </div>
+
+    <section id="fc-preview" class="answer" aria-live="polite" hidden>
+      <h3>What each claim gets</h3>
+      <figure class="curve">
+        <div id="fc-chart"></div>
+        <figcaption id="fc-caption"></figcaption>
+      </figure>
+      <table>
+        <thead><tr><th>Claim</th><th>Gets</th><th>Given out by then</th></tr></thead>
+        <tbody id="fc-rows"></tbody>
+      </table>
+      <ul id="fc-facts"></ul>
+    </section>
+    <p id="fc-status" class="result" role="status" aria-live="polite"></p>
+    <button id="fc-start" type="button" disabled>Start it in Kondor</button>
+    <p class="notice">Bots: these rules slow them down but can't stop one person with many wallets. Each wallet claims once, must sign and pay for its own claim, and new wallets need KOIN for Mana. “Only holders” is stronger, but people could pass the token between wallets, so pick a minimum that matters. Nobody can claim in the transaction that opens it, but right after it anyone can, the sender too, so people who watch closely get the biggest claims.</p>
     </section>
     </section>
 
@@ -108,6 +188,11 @@
           checks. To be extra careful, claim with a wallet that holds little KOIN.</li>
         <li>Tokens sent to the claims contract without setting up an airdrop are owed to nobody, and the next airdrop of
           that token can use them. Always use the airdrop tool, which sends and sets up in one transaction.</li>
+        <li><strong>First-come airdrops.</strong> No list: any wallet claims once, for itself (it signs, and no other
+          contract can claim for it). Fixed number of claims: the first gets the amount you set, every next claim gets
+          the same or a little less, and all of them add up to exactly the total. A share of what is left: each claim
+          gets that percent of what is still there, so it shrinks and never quite runs out; set a most-claims limit or
+          an end date. Once no claim is left, what is left over can only be burned, never sent back.</li>
         <li>The contract was uploaded with its code locked: it refuses any new code, any transaction made as itself, and
           any token move it did not start itself. The page reads this from the contract before using it.</li>
       </ul>

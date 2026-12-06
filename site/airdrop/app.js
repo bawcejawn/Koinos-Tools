@@ -787,7 +787,7 @@ async function runClaimSetup() {
       showAudit(again, null);
       throw new Error('The token no longer passes the checks. Nothing was sent.');
     }
-    const info = await checkClaimsContract(node.url, claimsId, node.provider);
+    const info = await checkClaimsContract(node.url, claimsId, node.provider, { tokens: [token], network: node.network });
     let saved = loadClaim(p.id);
     if (saved && saved.contract !== claimsId) throw new Error('This list was already set up with another claims contract. Nothing was sent.');
     if (saved?.progress?.[0]?.status === 'failed') {
