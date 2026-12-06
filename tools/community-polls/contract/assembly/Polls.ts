@@ -17,7 +17,7 @@
 // initialize signed by the contract key comes from that contract (released under MIT for Koinos Tools, 2026-12-05);
 // the reentrancy lock and the direct-call check follow the Koinos Tools DAO voting contract.
 
-import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, Crypto, authority, chain, value } from "@koinos/sdk-as";
 import { polls } from "./proto";
 
 export const TEMPLATE = "koinos-tools-polls/1";
@@ -384,6 +384,8 @@ export class Polls {
   // (it holds nothing). New code only inside an announced window, in a transaction PAID BY THE OWNER WALLET and
   // signed by the poll address's own key; one announcement allows one upload.
   authorize(args: authority.authorize_arguments): authority.authorize_result {
+    // only the chain itself asks; a direct call to authorize can't use up the owner's announcement
+    if (System.getCaller().caller_privilege != chain.privilege.kernel_mode) return new authority.authorize_result(false);
     if (args.type == authority.authorization_type.contract_upload) {
       const a = this.upgrade.get()!.value;
       const now = this._now();

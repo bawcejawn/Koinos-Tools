@@ -54,6 +54,7 @@ test('signing: only through Kondor, and every action goes through the checked li
   assert.equal([...app.matchAll(/await sendPollAction\(/g)].length, 3);
   assert.equal([...app.matchAll(/await deployPoll\(/g)].length, 1);
   // the person's risk tick box is what allows an unverified token, never a constant
+  assert.match(app, /expect: \{ poll: address, owner: settings\.owner, question: item\.question, mode: item\.mode, token: item\.token \}/, 'a vote is refused if the question\'s token changed');
   for (const m of app.matchAll(/allowUnverified: ([^,\n]+)/g)) assert.match(m[1], /\$\('unverified-ok'\)\.checked/);
 });
 

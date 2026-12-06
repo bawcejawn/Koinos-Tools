@@ -48,6 +48,7 @@ test('plain words: totals, rule, advisory note, and the upgrade warning', () => 
   const weighted = describeItem(item({ mode: 1, token: TOKEN, up: '150000000', down: '0', locked: false }), { decimals: 8, symbol: 'TKN' });
   assert.match(weighted.lines[0], /👍 1\.5 TKN \(100%\)/);
   assert.match(weighted.lines.join(' '), /Advisory only: anyone can recount/);
+  assert.match(weighted.lines.join(' '), /can count too much/);
   assert.match(weighted.lines.join(' '), /can still change its rule/);
   assert.equal(describeItem(item({ question: '<b>x</b>‮' })).title, 'Question 1: <b>x</b>?', 'odd characters are replaced; the page shows text only');
 
@@ -92,6 +93,9 @@ test('checks: votes', () => {
   assert.throws(() => v({ choice: 'up', item: normalizeItem({}) }), /No question/);
   assert.throws(() => v({ choice: 'up', expect: { question: 'Other?' } }), /not the one you were shown/);
   assert.throws(() => v({ choice: 'up', expect: { mode: 1 } }), /rule changed/);
+  // the owner switched the token before the first vote: the voter's tick box was for another token
+  assert.throws(() => v({ choice: 'up', item: item({ mode: 1, token: TOKEN }), expect: { mode: 1, token: OTHER } }), /rule changed/);
+  assert.equal(v({ choice: 'up', item: item({ mode: 1, token: TOKEN }), expect: { mode: 1, token: TOKEN } }), 1);
   assert.throws(() => v({ choice: 'up', expect: { poll: OTHER } }), /not the one you were shown/);
   assert.throws(() => v({ choice: 'up', expect: { owner: OTHER } }), /owner changed/);
 });

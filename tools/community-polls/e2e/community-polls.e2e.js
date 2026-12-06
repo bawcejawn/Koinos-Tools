@@ -302,6 +302,14 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.ok(a.poll.upgrade.announcedAt > 0);
     assert.equal(a.poll.upgrade.allowedUntil - a.poll.upgrade.announcedAt, 24 * 3600 * 1000);
     await assert.rejects(act(alice, { action: 'announce_upgrade' }), /Only the poll's owner/);
+    // calling authorize directly (owner pays, poll key co-signs) is refused and can't use up the announcement
+    const direct = { call_contract: { contract_id: P, entry_point: 0x4a2dbd90, args: utils.encodeBase64url(new Uint8Array([0x08, 0x02])) } };
+    const directResult = await raw(bob, [direct], { cosigners: [pollKey] });
+    t.diagnostic(`direct authorize call: ${directResult.slice(0, 120)}`);
+    assert.notEqual(directResult, 'ok');
+    assert.ok((await readPoll({ nodeUrl, provider, address: P })).upgrade.announcedAt > 0, 'still announced');
+    // the poll key can't act as the poll: not even a vote with the poll as voter
+    assert.notEqual(await raw(pollKey, await buildVoteOperations(P, { id: 1n, voter: P, choice: 1 })), 'ok');
     // the poll key alone (paying itself) is refused; the owner alone is refused; a third wallet paying is refused
     assert.notEqual(await raw(pollKey, [u]), 'ok');
     assert.notEqual(await raw(bob, [u]), 'ok');

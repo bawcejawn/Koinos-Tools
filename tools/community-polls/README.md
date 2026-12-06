@@ -13,7 +13,8 @@ down. Page: https://bawcejawn.github.io/Koinos-Tools/community-polls/
 - The owner can hand the role over (offer, then the new wallet accepts).
 - New code needs two keys: the owner announces it (`announce_upgrade`), then within 24 hours ONE upload, paid by
   the owner wallet and signed by the poll address's own key. The page warns everyone while that window is open,
-  and only accepts code whose fingerprint this repo published.
+  and only accepts code whose fingerprint this repo published. Handing over the owner role does not move the poll
+  address's key: a new owner can upgrade only together with whoever holds it (neither can alone).
 
 ## Files
 

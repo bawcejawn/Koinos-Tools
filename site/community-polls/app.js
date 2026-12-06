@@ -282,7 +282,7 @@ function actionButton(label, action, item, ctx, input) {
       const r = await sendPollAction({
         provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, address), poll: address, network: net.network,
         action, id: item.id, choice: args.choice, voter: args.voter,
-        expect: { poll: address, owner: settings.owner, question: item.question, mode: item.mode },
+        expect: { poll: address, owner: settings.owner, question: item.question, mode: item.mode, token: item.token },
         verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
         onStep: (s) => { step = s; say('vote-status', STEPS[s] ?? s); },
       });

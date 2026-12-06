@@ -20,7 +20,7 @@ import { ENTRY, POLLS_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-polls/1';
 // SHA-256 of every community polls build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '71af9a0199c6f157527b41dbad3a6b9b2ac779e697ed1ba46485562700fa8140': TEMPLATE,
+  '5c0ee5a2b7a27bf323e27beb7f094981ea961927b4893c8ccfa59e79724ffc21': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -123,6 +123,7 @@ export function describeItem(item, meta) {
   ];
   if (item.mode === 1) {
     lines.push(`Votes count each wallet's ${meta ? plain(meta.symbol, 12) : item.token} balance when it voted or was last recounted. Advisory only: anyone can recount a voter.`);
+    lines.push('Tokens moved to another wallet after voting can vote again until someone recounts, so this total can count too much. For decisions that matter, use one wallet, one vote or DAO voting.');
   } else lines.push('One wallet, one vote.');
   lines.push(item.locked ? 'Its rule is fixed for good (people have voted).' : 'Nobody has voted yet, so the owner can still change its rule.');
   if (item.link) lines.push(`More: ${plain(item.link)}`);
@@ -211,6 +212,7 @@ export function checkPollAction({ action, network, verified = [], allowUnverifie
   if (!item || item.id === 0n) throw new Error('No question with that number. Nothing was sent.');
   if (expect?.question !== undefined && expect.question !== item.question) throw new Error('This question is not the one you were shown. Read it again. Nothing was sent.');
   if (expect?.mode !== undefined && expect.mode !== item.mode) throw new Error('This question\'s rule changed since it was shown. Read it again. Nothing was sent.');
+  if (expect?.token !== undefined && expect.token !== item.token) throw new Error('This question\'s rule changed since it was shown. Read it again. Nothing was sent.');
   if (action === 'rule') {
     if (item.locked) throw new Error('People already voted on this question, so its rule can\'t change. Ask a new question instead. Nothing was sent.');
     return 0;
