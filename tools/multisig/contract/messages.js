@@ -11,6 +11,9 @@ export const DIR = 'tools/multisig/contract';
 export const NAME = 'multisig';
 export const ABI_EXPORT = 'MULTISIG_ABI';
 export const TITLE = 'Koinos Tools 2-of-3 multisig wallet';
+// The SDK reads arguments and stored records into a 1 KB buffer by default: a proposal with up to 4096 bytes of
+// call arguments needs more, or it could be stored but never read back.
+export const BUFFER_SIZE = 16384;
 
 // [field number, name, type]
 export const MESSAGES = {

@@ -6,7 +6,7 @@
 //
 // messages.js exports: DIR (e.g. 'tools/escrow/contract'), TITLE, PACKAGE, CLASS (the class in assembly/<CLASS>.ts),
 // NAME (file stem: <NAME>.proto, <NAME>-abi.json), ABI_EXPORT (name of the ABI constant in ../src/abi.js;
-// ABI_FILE moves that file, for test contracts),
+// ABI_FILE moves that file, for test contracts; BUFFER_SIZE raises the SDK's 1 KB read buffer),
 // MESSAGES, METHODS, EVENTS. Field types: string, bytes, hex (bytes shown as hex), address, uint32, uint64, bool, msg:<name>,
 // list:<name>, list:address. Each tool's test calls filesFor() and compares with the files on disk.
 
@@ -191,6 +191,7 @@ export function indexFile(m) {
     `import { ${m.CLASS} } from "./${m.CLASS}";`,
     `import { ${PACKAGE} } from "./proto";`,
     '',
+    ...(m.BUFFER_SIZE ? [`// Room for larger arguments and stored records (the SDK's default is 1 KB).`, `System.setSystemBufferSize(${Number(m.BUFFER_SIZE)});`] : []),
     `const contract = new ${m.CLASS}();`,
     'const call = System.getArguments();',
     'let out = new Uint8Array(0);',

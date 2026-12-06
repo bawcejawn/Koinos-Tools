@@ -19,6 +19,8 @@ import {
   SCALE, TEMPLATE, TEMPLATE_SHA256, buildAction, checkLockerAllowances, listLocks, listPools, readLock, readPool, readStake, readToken, readTokenLock, sendAction, setupTokenLock,
 } from '../src/lock.js';
 import { buildSite } from '../../../scripts/build-site.js';
+import { U64_MAX } from '../../local-chain/src/fuzz.js';
+import { launchToken } from '../../token-launch/src/launch.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 
 const PROJECT = 'koinos-tools-token-lock-test';
@@ -27,6 +29,7 @@ const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const WASM = new URL('../contract/build/token-lock.wasm', import.meta.url);
 const PRELOAD = new URL('../contract/build/test-contracts/preload.wasm', import.meta.url);
 const RELAY = new URL('../contract/build/test-contracts/relay.wasm', import.meta.url);
+const LAUNCH_WASM = new URL('../../token-launch/contract/build/launch-token.wasm', import.meta.url);
 const E8 = 10n ** 8n;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -295,6 +298,78 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok((await balance(ALICE, KOIN)) > before - 1n * E8);
     assert.equal(await held(KOIN), p.rewardReserve);
     assert.ok(p.rate > 0n && p.rate <= (2n * E8 * SCALE) / 60_000n);
+  });
+
+  await t.test('stress: u64-max rewards and stakes, a dust staker every block, never more paid than funded', async (tt) => {
+    // Two max-supply tokens made with the launch template (0% tax), so amounts can reach the u64 limit.
+    const launchMax = async (symbol) => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      await launchToken({ provider, nodeUrl, signer: key, bytecode: readFileSync(LAUNCH_WASM), network: 'test',
+        form: { name: `Max ${symbol}`, symbol, decimals: '0', supply: U64_MAX.toString(), owner: ALICE, buyTax: '0', sellTax: '0', taxTo: '', burnTax: true, lockCode: true } });
+      return key.getAddress();
+    };
+    const BIG = await launchMax('BIG');
+    const RWD = await launchMax('RWD');
+    const carol = await chain.newAccount({ koin: '1000', token: '0' });
+    carol.provider = provider;
+    const CAROL = carol.getAddress();
+    const HALF = 2n ** 63n;
+    await raw(alice, [await transferOp(alice, BIG, ALICE, BOB, HALF), await transferOp(alice, BIG, ALICE, CAROL, 100n)]);
+
+    // Refused lock dates: start at the u64 limit, an end past 100 years, a cliff before the start.
+    const now = await headMs();
+    const badLock = async (start, cliff, end) => raw(alice, [await transferOp(alice, BIG, ALICE, LOCKER, 1n),
+      await op(alice, 'create_lock', { token: BIG, beneficiary: ALICE, amount: '1', start_ms: String(start), cliff_ms: String(cliff), end_ms: String(end), title: '', creator: ALICE })]);
+    await assert.rejects(badLock(U64_MAX, U64_MAX, U64_MAX));
+    await assert.rejects(badLock(now, now, now + 101n * 365n * 86_400_000n), /100 years/);
+    await assert.rejects(badLock(now + 60_000n, now, now + 120_000n), /in order/);
+    assert.equal(await held(BIG), 0n);
+
+    await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RWD, title: 'max' })]);
+    const pools = await listPools(provider, LOCKER);
+    const P = pools.find((p) => p.stakeToken === BIG).id;
+    const stake = async (s, who, amount) => raw(s, [await transferOp(s, BIG, who, LOCKER, amount), await op(s, 'stake', { id: String(P), staker: who, amount: String(amount) })]);
+    await stake(carol, CAROL, 1n);
+    await stake(bob, BOB, HALF);
+    // The whole u64 range of rewards over the shortest time.
+    await raw(alice, [await transferOp(alice, RWD, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(P), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    // Not even one more unit fits.
+    await assert.rejects(raw(alice, [await transferOp(alice, RWD, ALICE, LOCKER, 0n), await op(alice, 'fund_pool', { id: String(P), amount: '1', duration_ms: '60000' })]));
+    // A dust staker pokes the pool again and again during the payout (each one rounds a little down).
+    for (let k = 0; k < 10; k++) await stake(carol, CAROL, 1n);
+    let pool = await readPool(provider, LOCKER, P);
+    await sleep(Math.max(0, Number(pool.periodEndMs) - Date.now()) + 2_000);
+    await chain.advanceBlocks(1);
+    const sb = await readStake(provider, LOCKER, P, BOB);
+    const sc = await readStake(provider, LOCKER, P, CAROL);
+    const sum = sb.earned + sc.earned;
+    tt.diagnostic(`funded ${U64_MAX}, earned bob ${sb.earned} + carol ${sc.earned}, left as rounding dust ${U64_MAX - sum}`);
+    assert.ok(sum <= U64_MAX, 'never more than funded');
+    assert.ok(U64_MAX - sum <= 1000n, 'rounding dust stays tiny');
+    // At most 11 units staked next to 2^63: each unit's fair share is under 2 reward units for the whole payout.
+    assert.ok(sc.earned <= 2n * 11n, `a few units of stake earn a few units: ${sc.earned}`);
+    assert.ok(sb.earned <= (U64_MAX * HALF) / (HALF + 1n) + 1n, 'the big staker never gets more than its share');
+    const rb = await balance(BOB, RWD);
+    const rc = await balance(CAROL, RWD);
+    await raw(bob, [await op(bob, 'claim_rewards', { id: String(P), staker: BOB })]);
+    await raw(carol, [await op(carol, 'claim_rewards', { id: String(P), staker: CAROL })]);
+    assert.equal(await balance(BOB, RWD) - rb, sb.earned);
+    assert.equal(await balance(CAROL, RWD) - rc, sc.earned);
+    // A second claim pays nothing more.
+    const again = await balance(BOB, RWD);
+    await raw(bob, [await op(bob, 'claim_rewards', { id: String(P), staker: BOB })]).catch(() => {});
+    assert.equal(await balance(BOB, RWD), again);
+    // Everything staked comes back exactly; the books match the balances.
+    await raw(bob, [await op(bob, 'unstake', { id: String(P), staker: BOB, amount: HALF.toString() })]);
+    await raw(carol, [await op(carol, 'unstake', { id: String(P), staker: CAROL, amount: '11' })]);
+    assert.equal(await balance(BOB, BIG), HALF);
+    assert.equal(await balance(CAROL, BIG), 100n);
+    assert.equal(await held(BIG), 0n);
+    pool = await readPool(provider, LOCKER, P);
+    assert.equal(pool.totalStaked, 0n);
+    assert.equal(await held(RWD), pool.rewardReserve);
+    assert.equal(await balance(LOCKER, RWD), pool.rewardReserve);
+    assert.equal(pool.rewardsPaid + pool.rewardReserve, U64_MAX);
   });
 
   await t.test('a copy whose address held fake records first is refused by initialize and not trusted by the page', async () => {

@@ -123,6 +123,7 @@ Check, and fix anything found, before merging:
 ```sh
 npm test              # all tests, including the secret scan
 npm run check-secrets # secret scan only
+npm run full-check    # EVERY test, one after another, with a plain pass/fail summary in test-results/ (needs Docker; 1-2 hours)
 npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain
