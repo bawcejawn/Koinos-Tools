@@ -8,8 +8,15 @@ the book keeps in the browser. Every page on one site shares that storage.
 - `npm run book:export` writes the site's files to `tools/book-site/out/` (git-ignored). That is the book,
   the wallet bar, the styles, `tools.json` and the pinned koilib/kondor-js/long bundles. Links to tools
   go to https://bawcejawn.github.io/Koinos-Tools/ (`site/book/where.js`).
-- To publish a book change: merge it here, run `npm run book:export`, copy `out/` over the book repo's
-  files on a `claude/*` branch, and open a pull request there. GitHub publishes its `main` branch.
+- Publishing is automatic: the book repo's workflow (`.github/workflows/publish.yml`) checks out this repo's
+  `main`, runs `npm run book:export` and publishes `out/`, every 30 minutes and on every push there.
+- The book is an app: `site/book/app.webmanifest` and its icons (`npm run book:icons` redraws the PNGs from
+  `icon.svg`), "Get the app" and "Share" (`site/book/app.js`). The export adds `sw.js`, which keeps a copy of
+  every file so the book opens without internet; its cache name is a fingerprint of the files, so each new
+  version replaces the old copy. Pages are fetched fresh first, so online readers always get the newest book.
+  It only keeps this site's own files. `npm run test:book-app` checks all of it in a browser.
+- App stores (Google Play, Apple App Store) are not used: they cost money and need Carl's own accounts. The
+  home screen app needs neither.
 - The Koinos Tools Pages build runs `npm run book:forward`, so the old address
   (bawcejawn.github.io/Koinos-Tools/book/) forwards to the new site.
 
