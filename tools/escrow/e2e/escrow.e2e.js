@@ -557,7 +557,8 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await taker.page.click('#deals button:has-text("Take")');
     await waitFor(taker.page, 'deal-status', /Done: you took deal 1/);
     assert.equal(await balance(TKN, B), before + 1250000000n);
-    assert.match(await taker.page.textContent('#deals'), /Done:/);
+    // the page says "Done" first, then redraws the deal card from the chain: wait for the redraw
+    await waitFor(taker.page, 'deals', /Done:/);
     assert.equal(await taker.page.isVisible('#deals .deal'), true, 'a deal just taken stays in sight');
     // the list: open deals only by default, a filter by token symbol
     await taker.page.click('#recent-deals');
