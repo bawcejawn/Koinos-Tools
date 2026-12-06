@@ -10,6 +10,9 @@
 //  - Addresses are checked against their checksum first, so a typo is a plain message, not an empty wallet.
 //  - A time limit on every call, and the next node is tried only when a node fails (no answer, HTTP error).
 //    When the chain itself refuses a call, every node would say the same, so that error is shown at once.
+//  - Public nodes limit bursts. api.koinos.io answers a burst with no CORS header, so the browser only says
+//    "Failed to fetch" (not 429). So when every node failed, the whole round is tried again after a growing,
+//    jittered wait (Retry-After is honoured), and at most MAX_PARALLEL calls run at once per reader.
 //  - Error messages are plain words, and network failures say "No node answered", which the shared
 //    site/assets/errors.js plainError() turns into its one "Could not reach a Koinos node" line.
 //
@@ -50,6 +53,10 @@ export const READ_METHODS = Object.freeze([
 ]);
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_RETRIES = 3; // extra rounds over all nodes after the first
+export const MAX_PARALLEL = 3;
+/** The wait before retry round `attempt` (0, 1, 2...): about 0.5 s, 1 s, 2 s..., give or take a quarter. */
+export const retryWait = (attempt, random = Math.random) => Math.round(500 * 2 ** attempt * (0.75 + random() / 2));
 // KCS-4 balance_of, the same entry point koilib's tokenAbi uses.
 export const BALANCE_OF = 0x5c721497;
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -238,7 +245,10 @@ export function parseUnits(text, decimals = 8) {
  * A read-only client. network: 'mainnet' or 'local' (NETWORKS), or give nodes yourself.
  * Returns { network, nodes, koin, call, headInfo, chainId, accountRc, readContract, balanceOf }.
  */
-export function createReader({ network = 'mainnet', nodes, koin, timeoutMs = DEFAULT_TIMEOUT_MS, fetch: fetchImpl = globalThis.fetch } = {}) {
+export function createReader({
+  network = 'mainnet', nodes, koin, timeoutMs = DEFAULT_TIMEOUT_MS, retries = DEFAULT_RETRIES, parallel = MAX_PARALLEL,
+  fetch: fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random,
+} = {}) {
   const preset = NETWORKS[network];
   if (!preset && !nodes) throw new Error(`Unknown network "${network}". Use mainnet or local, or give nodes.`);
   const list = [...(nodes ?? preset.nodes)];
@@ -267,7 +277,12 @@ export function createReader({ network = 'mainnet', nodes, koin, timeoutMs = DEF
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) throw new ChainError(`${url} answered HTTP ${res.status}.`, 'http');
+    if (!res.ok) {
+      const e = new ChainError(`${url} answered HTTP ${res.status}.`, 'http');
+      const after = Number(res.headers?.get?.('retry-after'));
+      if (Number.isFinite(after) && after > 0) e.retryAfterMs = Math.min(after, 10) * 1000;
+      throw e;
+    }
     let json;
     try {
       json = await res.json();
@@ -279,18 +294,41 @@ export function createReader({ network = 'mainnet', nodes, koin, timeoutMs = DEF
     return json.result ?? {};
   }
 
+  // At most `parallel` calls at once: bursts are what public nodes refuse.
+  let running = 0;
+  const queue = [];
+  async function slot(fn) {
+    if (running >= parallel) await new Promise((r) => queue.push(r));
+    running += 1;
+    try {
+      return await fn();
+    } finally {
+      running -= 1;
+      queue.shift()?.();
+    }
+  }
+
   async function call(method, params = {}) {
     if (!READ_METHODS.includes(method)) throw new ChainError(`${method} is not a read method: this tool only reads the chain.`, 'refused');
-    const failed = [];
-    for (const url of list) {
-      try {
-        return await once(url, method, params);
-      } catch (e) {
-        if (e.kind === 'chain' || e.kind === 'bad-answer') throw e;
-        failed.push(e.message);
+    return slot(async () => {
+      let failed = [];
+      for (let attempt = 0; ; attempt += 1) {
+        failed = [];
+        let wait = 0;
+        for (const url of list) {
+          try {
+            return await once(url, method, params);
+          } catch (e) {
+            if (e.kind === 'chain' || e.kind === 'bad-answer') throw e;
+            failed.push(e.message);
+            wait = Math.max(wait, e.retryAfterMs ?? 0);
+          }
+        }
+        if (attempt >= retries) break;
+        await sleep(wait || retryWait(attempt, random));
       }
-    }
-    throw new ChainError(`No node answered. ${failed.join(' ')}`, 'network');
+      throw new ChainError(`No node answered. ${failed.join(' ')}`, 'network');
+    });
   }
 
   return {

@@ -267,6 +267,7 @@ function appAppJs(tool) {
 
 import { NETWORKS, parseUnits, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { explainError } from '../lib/tools/koilib-fixes/src/index.js';
+import { kondorAccounts } from '../assets/wallet.js';
 import { describeAction } from '../lib/tools/${tool.id}/src/${fileOf(tool.id)}';
 
 const $ = (id) => document.getElementById(id);
@@ -297,10 +298,12 @@ function say(node, text, kind = '') {
 
 const withTimeout = (promise, ms, message) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(message)), ms))]);
 
+// The header's Connect wallet presses this button too (assets/wallet.js). Accounts always come from
+// kondorAccounts(), never from window.kondor directly (tests/wallet-bar.test.js). If this page ever fills a
+// field that RECEIVES coins, skip it when lastAnswerFromMemory() is true (an address from memory).
 ui.connect.addEventListener('click', async () => {
-  if (!window.kondor) return say(ui.walletStatus, 'Kondor is not installed. Get it from the Chrome Web Store, then reload this page.', 'bad');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts(), 120_000, 'Kondor did not answer. Unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.address = accounts?.[0]?.address ?? null;
     if (!state.address) throw new Error('Kondor shared no account.');
     say(ui.walletStatus, \`Connected: \${state.address}\`, 'good');
@@ -449,7 +452,8 @@ export function siteTestJs(tool, type) {
     ? `test('transactions are signed in the person\\'s own wallet only, after a check box', () => {
   assert.doesNotMatch(code(app), /privateKey|fromWif|fromSeed|localStorage|signHash/);
   assert.match(page, /Check before you sign/);
-  assert.match(app, /window\\.kondor\\.getAccounts\\(\\)/);
+  assert.match(app, /kondorAccounts\\(\\)/);
+  assert.doesNotMatch(app, /kondor\\.getAccounts\\(/);
 });`
     : `test('read only: nothing is signed or sent, and reads go through the kit\\'s read-only client', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|fetch\\(/i);

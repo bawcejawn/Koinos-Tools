@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { isNetworkError, plainError, OFFLINE } from '../../../site/assets/errors.js';
 import {
   ChainError, NETWORKS, READ_METHODS, addressBytes, base58Decode, base58Encode, base64urlToBytes, bytesField, bytesToBase64url,
-  concatBytes, createReader, formatUnits, isAddress, parseUnits, readFields, uint64Field, uint64Of,
+  concatBytes, createReader, formatUnits, retryWait, isAddress, parseUnits, readFields, uint64Field, uint64Of,
 } from '../src/chain-read.js';
 
 const KOIN = NETWORKS.mainnet.koin; // a real address with a good checksum
@@ -91,12 +91,60 @@ test('a failing node: the next one is tried; when all fail, one plain network me
   assert.equal((await reader.headInfo()).height, 5);
   assert.deepEqual(calls.map((c) => c.url), ['https://api.koinos.io', 'https://api.koinosblocks.com']);
 
-  const http = createReader({ fetch: fakeFetch(() => new Response('busy', { status: 503 })) });
+  const http = createReader({ sleep: async () => {}, fetch: fakeFetch(() => new Response('busy', { status: 503 })) });
   const e = await http.headInfo().catch((x) => x);
   assert.equal(e.kind, 'network');
   assert.match(e.message, /^No node answered/);
   assert.ok(isNetworkError(e));
   assert.equal(plainError(e), OFFLINE);
+});
+
+test('a burst refused by every node ("Failed to fetch", 429): tried again after growing, jittered waits', async () => {
+  const calls = [];
+  const waits = [];
+  let n = 0;
+  const reader = createReader({
+    sleep: async (ms) => { waits.push(ms); },
+    random: () => 0.5,
+    fetch: fakeFetch(() => {
+      n += 1;
+      if (n <= 4) throw new TypeError('Failed to fetch'); // two rounds over both nodes
+      return ok({ head_topology: { height: '9' } });
+    }, calls),
+  });
+  assert.equal((await reader.headInfo()).height, 9);
+  assert.equal(calls.length, 5);
+  assert.deepEqual(waits, [500, 1000]);
+  assert.equal(retryWait(0, () => 0), 375);
+  assert.equal(retryWait(2, () => 1), 2500);
+
+  const after = [];
+  const limited = createReader({ nodes: ['https://a.example'], sleep: async (ms) => { after.push(ms); }, fetch: fakeFetch(() => {
+    if (after.length === 0) return new Response('slow down', { status: 429, headers: { 'retry-after': '3' } });
+    return ok({ head_topology: { height: '1' } });
+  }) });
+  assert.equal((await limited.headInfo()).height, 1);
+  assert.deepEqual(after, [3000], 'Retry-After is honoured');
+
+  const gaveUp = [];
+  const never = createReader({ retries: 2, sleep: async (ms) => { gaveUp.push(ms); }, fetch: fakeFetch(() => { throw new TypeError('Failed to fetch'); }) });
+  await assert.rejects(never.headInfo(), /^ChainError: No node answered/);
+  assert.equal(gaveUp.length, 2, 'stops after the last retry round');
+});
+
+test('at most 3 calls at once per reader', async () => {
+  let now = 0;
+  let most = 0;
+  const reader = createReader({ fetch: async () => {
+    now += 1;
+    most = Math.max(most, now);
+    await new Promise((r) => setTimeout(r, 5));
+    now -= 1;
+    return ok({ rc: '1' });
+  } });
+  const all = await Promise.all(Array.from({ length: 10 }, () => reader.accountRc(KOIN)));
+  assert.deepEqual(all, Array(10).fill(1n));
+  assert.equal(most, 3);
 });
 
 test('the chain saying no is shown at once, not retried on other nodes', async () => {
@@ -111,7 +159,7 @@ test('the chain saying no is shown at once, not retried on other nodes', async (
 
 test('a time limit on every call', async () => {
   const slow = (url, body, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
-  const reader = createReader({ nodes: ['https://a.example'], timeoutMs: 30, fetch: fakeFetch(slow) });
+  const reader = createReader({ nodes: ['https://a.example'], timeoutMs: 30, retries: 0, fetch: fakeFetch(slow) });
   const e = await reader.headInfo().catch((x) => x);
   assert.equal(e.kind, 'network');
   assert.match(e.message, /No answer within/);
