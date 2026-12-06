@@ -11,7 +11,7 @@ export const FILTERS = Object.freeze({
   verified: { label: 'Verified tokens', test: (r) => r.verified },
   pairs: { label: 'KoinDX pairs', test: (r) => r.isPair },
   upgraded: { label: 'Upgraded', test: (r) => r.upgrades > 0 },
-  unnamed: { label: 'No name yet', test: (r) => !r.label && !r.isToken },
+  unnamed: { label: 'No name yet', test: (r) => !r.label && !r.isToken && r.family?.confidence !== 'likely' },
 });
 
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFKC').trim();
@@ -19,9 +19,11 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFKC').trim();
 /**
  * One row per contract with everything the search and the cards need.
  * labels: address -> { name, source } (from knownLabels in chain-memory/src/summary.js).
+ * families: codeSha256 -> { name, confidence, methods } (auditFamilies in chain-memory/src/summary.js):
+ * the code family's name (item 58) and every function its code answers (item 59).
  */
-export function buildRows(index, labels = new Map()) {
-  const families = familyMap(index);
+export function buildRows(index, labels = new Map(), families = new Map()) {
+  const sameCode = familyMap(index);
   const bySymbol = new Map();
   for (const c of index.contracts) {
     if (!c.token || c.token.symbol === KOINDX_LP_SYMBOL) continue;
@@ -31,20 +33,24 @@ export function buildRows(index, labels = new Map()) {
   return index.contracts.map((c) => {
     const label = labels.get(c.address) ?? null;
     const isPair = c.token?.symbol === KOINDX_LP_SYMBOL;
+    const fam = families.get(c.codeSha256) ?? null;
+    const family = fam && fam.confidence !== 'unknown' ? { name: fam.name, confidence: fam.confidence } : null;
     return {
       address: c.address,
       label: label?.name ?? null,
       verified: label?.source === 'token-list',
-      known: label?.source === 'known-contracts',
+      known: label?.source === 'known-contracts' || label?.source === 'code-audit',
+      family,
+      methods: new Set((fam?.methods ?? []).map((m) => m.toLowerCase())),
       isToken: Boolean(c.token),
       isPair,
       symbol: c.token?.symbol ?? null,
       tokenName: c.token?.name ?? null,
       sameName: c.token && !isPair ? (bySymbol.get(norm(c.token.symbol)) ?? 1) - 1 : 0,
       upgrades: Math.max(0, c.uploads - 1),
-      familySize: families.get(c.codeSha256)?.length ?? 1,
+      familySize: sameCode.get(c.codeSha256)?.length ?? 1,
       firstHeight: c.firstUpload.height,
-      text: [c.address, c.token?.symbol, c.token?.name, label?.name].filter(Boolean).map(norm).join(' '),
+      text: [c.address, c.token?.symbol, c.token?.name, label?.name, family?.name].filter(Boolean).map(norm).join(' '),
     };
   });
 }
@@ -55,7 +61,8 @@ export function score(row, query) {
   if (!q) return 1;
   if (row.address.toLowerCase() === q) return 1000;
   const words = q.split(/\s+/).filter(Boolean);
-  if (!words.every((w) => row.text.includes(w))) return 0;
+  // A word matches the names, or exactly one of the functions the code answers ("transfer", "get_pool").
+  if (!words.every((w) => row.text.includes(w) || row.methods?.has(w))) return 0;
   let s = 10;
   const sym = norm(row.symbol);
   const exactSymbol = Boolean(sym) && sym === q;
@@ -91,6 +98,12 @@ export function blurb(row) {
   if (row.isPair) return 'A KoinDX pool share token (one per KoinDX pair).';
   if (row.verified) return 'On our verified token list.';
   if (row.known) return 'On our known contracts list.';
+  if (row.family?.confidence === 'likely' && !row.isToken) return `Likely ${row.family.name}, going by the functions its code answers.`;
   if (row.isToken) return `Calls itself ${row.tokenName} (${row.symbol}). Not on our verified list.`;
   return 'A contract we have no name for yet.';
+}
+
+/** The functions of a row that a query asked for by name (shown on its card). */
+export function matchedFunctions(row, query) {
+  return norm(query).split(/\s+/).filter((w) => w && row.methods?.has(w));
 }

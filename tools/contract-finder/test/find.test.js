@@ -67,3 +67,31 @@ test('an exact symbol beats a verified token that only contains the letters', ()
   assert.deepEqual(btc.slice(0, 4).map((x) => x.toUpperCase()), ['BTC', 'BTC', 'BTC', 'BTC']);
   assert.equal(find(rows, 'btc').results[0].verified, true, 'the verified BTC first');
 });
+
+// Items 58 and 59: family names and every function each code answers, from the contract audit.
+const audit = read('site/known-contracts/code-audit.json');
+const { auditFamilies } = await import('../../chain-memory/src/summary.js');
+const { matchedFunctions } = await import('../src/find.js');
+const withAudit = buildRows(index, knownLabels({ known: read('site/known-contracts/mainnet.json'), tokenList: read('site/token-list/mainnet.json'), audit }), auditFamilies(audit));
+
+test('a function name finds every contract whose code answers it, and says so', () => {
+  const { results, total } = find(withAudit, 'get_pool', { limit: 100 });
+  const expected = audit.families.filter((f) => f.methods?.includes('get_pool')).reduce((n, f) => n + f.members, 0);
+  assert.equal(total, expected);
+  assert.ok(results.every((r) => r.methods.has('get_pool')));
+  assert.deepEqual(matchedFunctions(results[0], 'get_pool'), ['get_pool']);
+  assert.equal(find(rows, 'get_pool').total, 0, 'without the audit, function names are not searched');
+});
+
+test('family names from the audit: known names label every member, likely ones only describe', () => {
+  const veive = audit.families.find((f) => f.name === 'Veive smart account 1.1.1');
+  const { total, results } = find(withAudit, 'veive', { limit: 500 });
+  assert.ok(total >= veive.members);
+  assert.ok(results.filter((r) => veive.addresses.includes(r.address)).every((r) => r.known));
+  const likely = audit.families.find((f) => f.confidence === 'likely' && !f.tokens);
+  const row = withAudit.find((r) => r.address === likely.addresses[0]);
+  assert.equal(row.known, false);
+  assert.equal(row.family.confidence, 'likely');
+  assert.match(blurb(row), /^Likely /);
+  assert.equal(FILTERS.unnamed.test(row), false, 'a likely name is not "no name yet"');
+});

@@ -587,3 +587,15 @@ body.shell > footer { max-width: 1200px; }
 .same-count { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
 .same-note { margin-top: .75rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
 .same-list { margin: .25rem 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+/* Chain memory: what a contract's code is and every function it answers (items 58, 59) */
+.cm-code { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; background: var(--card); }
+.cm-code.is-known { border-left-color: var(--good); }
+.cm-code.is-likely { border-left-color: var(--accent); }
+.cm-code h4 { margin: 0 0 .35rem; }
+.cm-badge { display: inline-block; font-size: .8rem; padding: .1rem .55rem; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.cm-badge.is-known { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.cm-fn-title { margin: .6rem 0 .3rem; font-weight: 600; }
+.cm-fns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.cm-fns a { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; padding: .15rem .55rem; border-radius: 8px; border: 1px solid var(--border); text-decoration: none; color: var(--text); }
+.cm-fns a:hover, .cm-fns a:focus-visible { border-color: var(--accent); }
+.pill-fn { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; border-color: var(--accent); color: var(--accent); }

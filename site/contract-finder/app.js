@@ -2,8 +2,9 @@
 // list and the verified token list). No node, no wallet, nothing signed or sent. Every text from the chain
 // (token names and symbols) is shown with textContent, never as HTML.
 
-import { knownLabels } from '../lib/tools/chain-memory/src/summary.js';
-import { FILTERS, blurb, buildRows, find } from '../lib/tools/contract-finder/src/find.js';
+import { auditFamilies, knownLabels } from '../lib/tools/chain-memory/src/summary.js';
+import { validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
+import { FILTERS, blurb, buildRows, find, matchedFunctions } from '../lib/tools/contract-finder/src/find.js';
 import { plainError } from '../assets/errors.js';
 
 const DATA = '../lib/chain-memory/mainnet/';
@@ -32,12 +33,13 @@ function badge(text, tone) {
 }
 
 function card(r) {
-  const title = r.label ?? (r.isToken ? `${r.tokenName} (${r.symbol})` : 'Unnamed contract');
+  const title = r.label ?? (r.isToken ? `${r.tokenName} (${r.symbol})` : r.family ? `${r.family.confidence === 'likely' ? 'Likely ' : ''}${r.family.name}` : 'Unnamed contract');
   const badges = el('p', { class: 'meta' });
   if (r.verified) badges.append(badge('✓ Verified token', 'pill-ok'), ' ');
   else if (r.known) badges.append(badge('✓ Known contract', 'pill-ok'), ' ');
   if (r.sameName > 0) badges.append(badge(`⚠ ${r.sameName} other${r.sameName === 1 ? '' : 's'} named ${r.symbol}`, 'pill-warning'), ' ');
   if (r.upgrades > 0) badges.append(badge(`Upgraded ${r.upgrades === 1 ? 'once' : `${n(r.upgrades)} times`}`, 'pill-warning'), ' ');
+  for (const fn of matchedFunctions(r, ui.q.value)) badges.append(badge(`Answers ${fn}`, 'pill-fn'), ' ');
   if (r.familySize > 1) badges.append(badge(`Same code as ${n(r.familySize - 1)} other${r.familySize === 2 ? '' : 's'}`, ''), ' ');
   const href = `../chain-memory/?address=${encodeURIComponent(r.address)}`;
   const actions = el('p', { class: 'finder-actions' }, el('a', { href, text: 'Its whole past' }));
@@ -94,13 +96,16 @@ async function getJson(url) {
 }
 
 try {
-  const [index, known, tokenList] = await Promise.all([
+  const [index, known, tokenList, auditFile] = await Promise.all([
     getJson(`${DATA}contract-index.json`),
     getJson('../known-contracts/mainnet.json').catch(() => null),
     getJson('../token-list/mainnet.json').catch(() => null),
+    getJson('../known-contracts/code-audit.json').catch(() => null),
   ]);
+  // Family names and every function each code answers (items 58, 59); left out when missing or damaged.
+  const audit = auditFile && auditFile.chainId === index?.chainId && !validateAudit(auditFile).length ? auditFile : null;
   if (index?.standard !== 'koinos-contract-index/1' || !Array.isArray(index.contracts)) throw new Error('The chain memory file is damaged.');
-  rows = buildRows(index, knownLabels({ known, tokenList }));
+  rows = buildRows(index, knownLabels({ known, tokenList, audit }), auditFamilies(audit));
   setFilter(filter);
 } catch (e) {
   ui.count.textContent = plainError(e, 'Could not read the chain memory: ');

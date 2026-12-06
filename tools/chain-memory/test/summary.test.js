@@ -95,3 +95,26 @@ test('whoMade: the paying wallet and everything else it uploaded or paid for, ol
   assert.equal(many.others.length, 5);
   assert.ok(many.total > 1000);
 });
+
+test('items 58, 59: the contract audit names families and lists their functions', async () => {
+  const { auditFamilies, namedFamilies } = await import('../src/summary.js');
+  const audit = read('site/known-contracts/code-audit.json');
+  const families = auditFamilies(audit);
+  const named = namedFamilies(index, families);
+  assert.equal(named.total, 329);
+  assert.equal(named.known + named.likely + named.unknown, 329);
+  assert.equal(named.known, audit.families.filter((f) => f.confidence === 'known').length);
+  // Our own lists win over an audit name; audit "known" names label their addresses.
+  const withAudit = knownLabels({ known: read('site/known-contracts/mainnet.json'), tokenList: read('site/token-list/mainnet.json'), audit });
+  assert.match(withAudit.get(LIVE_KOIN).name, /verified token/);
+  const veive = audit.families.find((f) => f.name === 'Veive smart account 1.1.1');
+  assert.equal(withAudit.get(veive.addresses[5]).source, 'code-audit');
+  assert.ok(!audit.families.filter((f) => f.confidence !== 'known').some((f) => withAudit.get(f.addresses[0])?.source === 'code-audit'), 'likely names never become labels');
+  // A lookup carries its family; an ABI path that is not abis/<sha>.json is dropped.
+  const found = lookup(index, uploads, veive.addresses[0], withAudit, families);
+  assert.equal(found.family.name, veive.name);
+  assert.ok(found.family.methods.length > 0);
+  const bad = auditFamilies({ families: [{ ...veive, abi: '../../etc/passwd' }] });
+  assert.equal(bad.get(veive.codeSha256).abi, null);
+  assert.equal(topFamilies(index, withAudit, 1, families)[0].family.confidence, 'likely', 'the biggest family is the KoinDX pool shares, named from their functions');
+});
