@@ -158,6 +158,7 @@ npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an al
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
+npm run test:koincity-stakes # KoinCity stakes page in a browser, with a pretend node in KoinCity's real layout (needs Playwright's Chromium)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)

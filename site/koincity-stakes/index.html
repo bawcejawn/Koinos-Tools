@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>KoinCity stakes viewer · Koinos Tools</title>
+  <meta name="description" content="Paste any Koinos address and see its KoinCity stakes, rewards and token locks, read from the chain. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏙️</span><h1>KoinCity stakes viewer</h1></div>
+    <p class="tagline">See any wallet's KoinCity stakes and rewards.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Straight from the chain</li><li>Fake reward tokens flagged</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Paste any address to see what it has on KoinCity: tokens staked in pools, rewards waiting, and token locks. It reads KoinCity's own contracts on chain.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Rewards you forgot are easy to miss, and a pool can pay in a token that is only a copy of a real one. This page shows both at a glance.</p>
+        <p class="example"><strong>Example:</strong> you staked in a pool last year. Paste your address and see you still have 690 KOIN of rewards to claim.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a wallet address (starts with <strong>1</strong>), or click <strong>Connect wallet</strong>.</li>
+      <li>Click <strong>Show stakes</strong> and wait a few seconds.</li>
+      <li>Red notes mean a reward token is a copy of a real one.</li>
+      <li>To claim or unstake, open the pool on KoinCity. To swap what you claimed, use A Few Pools.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>See stakes</h2>
+    <div class="form">
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+        <div id="contracts-row" hidden>
+          <p class="hint">KoinCity is only on Koinos mainnet. On a test chain, paste the addresses of your own test copies of its two contracts.</p>
+          <label for="staking">Staking contract</label>
+          <input id="staking" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+          <label for="locks">Token lock contract</label>
+          <input id="locks" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
+      <label for="owner">Wallet address</label>
+      <input id="owner" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
+      <button id="show" type="button">Show stakes</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <p id="related" class="hint related"></p>
+      <div id="summary" class="answer"></div>
+      <h3>Stakes</h3>
+      <div id="stakes" class="cards"></div>
+      <h3>Token locks</h3>
+      <div id="locks-out" class="cards"></div>
+      <p class="actions">
+        <a id="swap" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+        <a id="koincity" href="https://koincity.com" target="_blank" rel="noopener noreferrer">Claim or unstake on KoinCity</a>
+      </p>
+      <p class="hint">Also see these stakes on <a href="https://afewpools.com/?view=koincity" target="_blank" rel="noopener noreferrer">A Few Pools</a>.
+        Check a token you were paid in on <a href="https://knodegames.com/trust.html" target="_blank" rel="noopener noreferrer">Knode Games</a>
+        or our <a href="../token-list/">verified token list</a>.</p>
+      <ul id="notes" class="notes"></ul>
+      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show stakes)</span></p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read an address's KoinCity stakes and locks from your own code (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readKoinCity } from 'koinos-tools/tools/koincity-stakes/src/stakes.js';
+
+const tokenList = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const v = await readKoinCity({ url: 'https://api.koinos.io', owner: '1...', tokenList });
+for (const s of v.stakes) console.log(s.words.title, s.words.lines, s.words.flag.text);
+for (const l of v.locks) console.log(l.words.title, l.words.state);</pre></div>
+
+    <details>
+      <summary>More details: how it reads, what already exists, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li><strong>Stakes:</strong> KoinCity's staking contract (<code>1JpcbhG3PtPyDS8yumjoBC4EPHnN9tQVwQ</code>) lists every
+          pool with this address's part in it. The page reads all pools, newest first, 8 at a time, and keeps the ones with
+          tokens staked, rewards waiting or rewards claimed before.</li>
+        <li><strong>Locks:</strong> KoinCity's token lock contract (<code>1FT1D2jLKeeEFcfG5Zo7WKfYNHH9MMeK5N</code>) lists the
+          locks of an address. It lists a lock under the token too, so the page keeps only locks this address receives.</li>
+        <li><strong>Reward tokens</strong> are checked against the <a href="../token-list/">verified token list</a>. Many
+          KoinCity pools name KOIN by its old address (<code>15DJN…</code>); the page says so instead of calling it a copy.</li>
+        <li>Only two read calls are used: <code>chain.get_chain_id</code> and <code>chain.read_contract</code>.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>KoinCity's own site shows your stakes when your wallet is connected. A Few Pools shows them for any address too.
+          This page adds the check of reward tokens against the verified list, and a code API.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies. The message layouts are written in by hand from the contracts' ABIs, so no ABI from the
+        chain is ever turned into code. Code, tests and notes:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koincity-stakes">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

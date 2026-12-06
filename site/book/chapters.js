@@ -105,6 +105,18 @@ export const CHAPTERS = [
         action: 'portfolio',
       },
       {
+        id: 'koincity',
+        text: 'Sam staked coins on KoinCity long ago. Any rewards left? Sam pastes the address and finds a forgotten gift.',
+        scene: { bg: 'town', cast: ['sam:think:wow'], props: ['gift', 'magnifier'], say: 'Rewards!' },
+        tools: ['koincity-stakes'],
+        quiz: {
+          q: 'A pool pays rewards in a copy of KOIN. What is it worth?',
+          options: ['Likely nothing', 'The same as KOIN'],
+          answer: 0,
+          why: 'A copy only looks like KOIN. The viewer marks it in red.',
+        },
+      },
+      {
         id: 'names',
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },

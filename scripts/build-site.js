@@ -50,6 +50,7 @@ export const TOOL_SOURCES = [
   'tools/wallet-history/src',
   'tools/burn-rewards/src',
   'tools/portfolio/src',
+  'tools/koincity-stakes/src',
   'tools/address-book/src',
   'tools/escrow/src',
   'tools/contract-diff/src',
