@@ -99,6 +99,8 @@
     "build:book-sponsor-contract": "npm run build:book-rewards-contract && npm run build:test --prefix tools/book-rewards/contract && npm ci --prefix tools/book-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/book-sponsor/contract",
     "book:export": "npm run build:site && node tools/book-site/src/export.js --out tools/book-site/out",
     "book:forward": "node tools/book-site/src/export.js --forward site/book",
+    "book:icons": "node tools/book-site/src/icons.js",
+    "test:book-app": "node --test tools/book-site/e2e/book-app.e2e.js",
     "test:book-sponsor": "npm run build:book-sponsor-contract && node --test tools/book-sponsor/e2e/book-sponsor.e2e.js",
     "build:multisig-contract": "npm ci --prefix tools/multisig/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/multisig/contract",
     "test:multisig": "npm run build:multisig-contract && npm run build:test --prefix tools/multisig/contract && node --test tools/multisig/e2e/multisig.e2e.js",
