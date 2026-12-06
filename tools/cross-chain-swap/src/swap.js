@@ -111,12 +111,18 @@ export function checkOffer(o, { deployments = DEPLOYMENTS } = {}) {
   if (!DIGITS.test(String(o.makerLock ?? '')) || BigInt(o.makerLock) === 0n) throw new Error('The offer has no lock number.');
   const makerDeadline = Number(o.makerDeadline);
   if (!Number.isSafeInteger(makerDeadline) || makerDeadline <= 0) throw new Error('The offer has no deadline.');
+  const makerReceive = checkAddressFor(want.chain, o.makerReceive, 'maker\'s receiving address');
+  const takerReceive = checkAddressFor(give.chain, o.takerReceive, 'taker\'s receiving address');
+  // both sides on EVM chains: the same address on both would pay the taker's lock to the taker (a pasting mistake)
+  if (CHAINS[give.chain].kind === 'evm' && CHAINS[want.chain].kind === 'evm' && sameAddress(makerReceive, takerReceive)) {
+    throw new Error('The maker\'s and the taker\'s receiving addresses are the same: each side needs its own.');
+  }
   return {
     v: 1,
     give,
     want,
-    makerReceive: checkAddressFor(want.chain, o.makerReceive, 'maker\'s receiving address'),
-    takerReceive: checkAddressFor(give.chain, o.takerReceive, 'taker\'s receiving address'),
+    makerReceive,
+    takerReceive,
     hashlock,
     makerLock: String(BigInt(o.makerLock)),
     makerDeadline,
