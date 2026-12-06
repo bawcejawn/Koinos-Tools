@@ -81,6 +81,9 @@ Written fresh around those parts; no file is copied whole.
 
 ## Item 41: Fair sale with a bonding curve
 
+**Removed 2026-12-06** at Carl's request: the page, contract and tests were taken off the site and out of the
+repo (they are still in git history). The notes below are kept as research.
+
 **What exists.** A web search and a look through the Koinos resources found no bonding-curve or step-price sale
 contract for Koinos. Elsewhere, bonding curves mostly power meme-coin launchpads (a platform that takes fees and
 moves the money into a pool when a target is hit). Carl asked for a simple template, not a launchpad, so this is a

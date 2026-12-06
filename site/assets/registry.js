@@ -1,7 +1,11 @@
 // Shared by the hub page (in the browser) and the tests (in Node).
 // Pure functions only: no network, no DOM.
 
-export const STATUSES = ['planned', 'building', 'live'];
+// removed: taken off the site (Carl's call); kept on the roadmap so later numbers never move.
+export const STATUSES = ['planned', 'building', 'live', 'removed'];
+const SOON = (t) => t.status === 'planned' || t.status === 'building';
+// Every tool the hub shows: live ones in their groups, the rest under Coming soon. Removed ones are left out.
+const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed');
 export const KINDS = ['tool', 'standard', 'research'];
 // Groups on the hub page, in the order they are shown. Each tool names one by its id;
 // short is the word used in the README roadmap's Group column.
@@ -70,6 +74,9 @@ export function validateRegistry(registry) {
     if (tool.page !== null && (typeof tool.page !== 'string' || !ID_PATTERN.test(tool.page))) {
       problems.push(`${where}.page must be null or a folder name under site/`);
     }
+    if (tool.status === 'removed' && tool.page !== null) {
+      problems.push(`${where} is removed, so its page must be null`);
+    }
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
     }
@@ -86,7 +93,7 @@ export function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live' };
+const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live', removed: 'Removed' };
 
 // ---- Hub page (site/index.html) ----
 // Each tool is shown once, in its group. A search box and jump links sit on top, so the page
@@ -161,7 +168,7 @@ export function renderGroups(registry) {
       '</section>',
     ].join('');
   });
-  const soon = hubOrder(registry.tools.filter((t) => t.status !== 'live'));
+  const soon = hubOrder(registry.tools.filter(SOON));
   if (soon.length > 0) {
     groups.push([
       '<section class="group soon" id="group-soon" data-group="soon">',
@@ -186,7 +193,7 @@ export function renderToolbar(registry) {
     `<input type="search" id="hub-search" placeholder="Search, e.g. wallet, token, price, mana" autocomplete="off">`,
     `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
     '</div>',
-    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(registry.tools.length, registry.tools.length)}</p>`,
+    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
   ].join('');
 }
 
@@ -203,11 +210,11 @@ export function renderHub(registry) {
 
 // What a search shows: the tool ids that match, and per group how many match.
 export function filterHub(registry, query) {
-  const ids = new Set(registry.tools.filter((t) => matchesQuery(t, query)).map((t) => t.id));
+  const ids = new Set(onSite(registry).filter((t) => matchesQuery(t, query)).map((t) => t.id));
   const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
     liveIn(registry, c.id).filter((t) => ids.has(t.id)).length]));
-  groups.soon = registry.tools.filter((t) => t.status !== 'live' && ids.has(t.id)).length;
-  return { ids, groups, text: hubCountText(ids.size, registry.tools.length) };
+  groups.soon = registry.tools.filter((t) => SOON(t) && ids.has(t.id)).length;
+  return { ids, groups, text: hubCountText(ids.size, onSite(registry).length) };
 }
 
 // ---- Roadmap page (site/roadmap/) ----
@@ -218,7 +225,7 @@ export function roadmapSummary(registry) {
   const tools = registry.tools;
   const count = (status) => tools.filter((t) => t.status === status).length;
   const next = tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
-  return { total: tools.length, live: count('live'), building: count('building'), planned: count('planned'), next };
+  return { total: tools.length - count('removed'), live: count('live'), building: count('building'), planned: count('planned'), removed: count('removed'), next };
 }
 
 const KIND_LABELS = { tool: 'Tool', standard: 'Standard', research: 'Research' };
@@ -269,7 +276,7 @@ export function renderRoadmap(registry) {
     '<section class="progress-box">',
     `<p class="big">${s.live} of ${s.total} live</p>`,
     `<progress max="${s.total}" value="${s.live}" aria-label="${s.live} of ${s.total} items are live">${s.live} of ${s.total}</progress>`,
-    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span></p>`,
+    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span>${s.removed ? ` <span class="pill pill-removed">Removed ${s.removed}</span>` : ''}</p>`,
     nextLine,
     '</section>',
     filters,
