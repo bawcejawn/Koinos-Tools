@@ -135,7 +135,7 @@ export async function rpc(url, method, params, { fetchFn = globalThis.fetch, tim
 
 // What a launch uses, measured on the local test chain by the end-to-end test (which fails if a new
 // build drifts more than 10% from these). Disk and network depend on the code size, not on the chain.
-export const LAUNCH_USAGE = Object.freeze({ disk: 89_900n, network: 103_300n, compute: 1_300_000n });
+export const LAUNCH_USAGE = Object.freeze({ disk: 90_400n, network: 103_800n, compute: 1_380_000n });
 
 /**
  * The Mana a launch needs on the node at `url` right now: the measured usage times the chain's current
