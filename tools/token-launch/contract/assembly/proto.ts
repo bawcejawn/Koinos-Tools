@@ -370,6 +370,20 @@ export namespace token {
       if (message.sell_tax_bps != 0) { writer.uint32(56); writer.uint32(message.sell_tax_bps); }
       if (message.tax_to.length != 0) { writer.uint32(66); writer.bytes(message.tax_to); }
       if (message.lock_code) { writer.uint32(72); writer.bool(message.lock_code); }
+      if (message.mint_cap != 0) { writer.uint32(80); writer.uint64(message.mint_cap); }
+      if (message.mint_end_ms != 0) { writer.uint32(88); writer.uint64(message.mint_end_ms); }
+      if (message.tax_burn_bps != 0) { writer.uint32(96); writer.uint32(message.tax_burn_bps); }
+      if (message.max_wallet != 0) { writer.uint32(104); writer.uint64(message.max_wallet); }
+      if (message.max_tx != 0) { writer.uint32(112); writer.uint64(message.max_tx); }
+      if (message.limits_end_ms != 0) { writer.uint32(120); writer.uint64(message.limits_end_ms); }
+      if (message.trading_start_ms != 0) { writer.uint32(128); writer.uint64(message.trading_start_ms); }
+      if (message.team_wallet.length != 0) { writer.uint32(138); writer.bytes(message.team_wallet); }
+      if (message.team_amount != 0) { writer.uint32(144); writer.uint64(message.team_amount); }
+      if (message.team_cliff_ms != 0) { writer.uint32(152); writer.uint64(message.team_cliff_ms); }
+      if (message.team_end_ms != 0) { writer.uint32(160); writer.uint64(message.team_end_ms); }
+      if (message.logo_url.length != 0) { writer.uint32(170); writer.string(message.logo_url); }
+      if (message.website.length != 0) { writer.uint32(178); writer.string(message.website); }
+      if (message.description.length != 0) { writer.uint32(186); writer.string(message.description); }
     }
 
     static decode(reader: Reader, length: i32): initialize_args {
@@ -387,6 +401,20 @@ export namespace token {
           case 7: message.sell_tax_bps = reader.uint32(); break;
           case 8: message.tax_to = reader.bytes(); break;
           case 9: message.lock_code = reader.bool(); break;
+          case 10: message.mint_cap = reader.uint64(); break;
+          case 11: message.mint_end_ms = reader.uint64(); break;
+          case 12: message.tax_burn_bps = reader.uint32(); break;
+          case 13: message.max_wallet = reader.uint64(); break;
+          case 14: message.max_tx = reader.uint64(); break;
+          case 15: message.limits_end_ms = reader.uint64(); break;
+          case 16: message.trading_start_ms = reader.uint64(); break;
+          case 17: message.team_wallet = reader.bytes(); break;
+          case 18: message.team_amount = reader.uint64(); break;
+          case 19: message.team_cliff_ms = reader.uint64(); break;
+          case 20: message.team_end_ms = reader.uint64(); break;
+          case 21: message.logo_url = reader.string(); break;
+          case 22: message.website = reader.string(); break;
+          case 23: message.description = reader.string(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -402,6 +430,20 @@ export namespace token {
     sell_tax_bps: u32 = 0;
     tax_to: Uint8Array = new Uint8Array(0);
     lock_code: bool = false;
+    mint_cap: u64 = 0;
+    mint_end_ms: u64 = 0;
+    tax_burn_bps: u32 = 0;
+    max_wallet: u64 = 0;
+    max_tx: u64 = 0;
+    limits_end_ms: u64 = 0;
+    trading_start_ms: u64 = 0;
+    team_wallet: Uint8Array = new Uint8Array(0);
+    team_amount: u64 = 0;
+    team_cliff_ms: u64 = 0;
+    team_end_ms: u64 = 0;
+    logo_url: string = "";
+    website: string = "";
+    description: string = "";
   }
 
   export class token_settings {
@@ -419,6 +461,25 @@ export namespace token {
       if (message.pool_count != 0) { writer.uint32(88); writer.uint32(message.pool_count); }
       if (message.exempt_count != 0) { writer.uint32(96); writer.uint32(message.exempt_count); }
       if (message.max_tax_bps != 0) { writer.uint32(104); writer.uint32(message.max_tax_bps); }
+      if (message.mint_cap != 0) { writer.uint32(112); writer.uint64(message.mint_cap); }
+      if (message.minted != 0) { writer.uint32(120); writer.uint64(message.minted); }
+      if (message.mint_end_ms != 0) { writer.uint32(128); writer.uint64(message.mint_end_ms); }
+      if (message.tax_burn_bps != 0) { writer.uint32(136); writer.uint32(message.tax_burn_bps); }
+      if (message.max_wallet != 0) { writer.uint32(144); writer.uint64(message.max_wallet); }
+      if (message.max_tx != 0) { writer.uint32(152); writer.uint64(message.max_tx); }
+      if (message.limits_end_ms != 0) { writer.uint32(160); writer.uint64(message.limits_end_ms); }
+      if (message.trading_start_ms != 0) { writer.uint32(168); writer.uint64(message.trading_start_ms); }
+      if (message.team_wallet.length != 0) { writer.uint32(178); writer.bytes(message.team_wallet); }
+      if (message.team_amount != 0) { writer.uint32(184); writer.uint64(message.team_amount); }
+      if (message.team_claimed != 0) { writer.uint32(192); writer.uint64(message.team_claimed); }
+      if (message.team_start_ms != 0) { writer.uint32(200); writer.uint64(message.team_start_ms); }
+      if (message.team_cliff_ms != 0) { writer.uint32(208); writer.uint64(message.team_cliff_ms); }
+      if (message.team_end_ms != 0) { writer.uint32(216); writer.uint64(message.team_end_ms); }
+      if (message.logo_url.length != 0) { writer.uint32(226); writer.string(message.logo_url); }
+      if (message.website.length != 0) { writer.uint32(234); writer.string(message.website); }
+      if (message.description.length != 0) { writer.uint32(242); writer.string(message.description); }
+      if (message.launched_ms != 0) { writer.uint32(248); writer.uint64(message.launched_ms); }
+      if (message.metadata_changes != 0) { writer.uint32(256); writer.uint32(message.metadata_changes); }
     }
 
     static decode(reader: Reader, length: i32): token_settings {
@@ -440,6 +501,25 @@ export namespace token {
           case 11: message.pool_count = reader.uint32(); break;
           case 12: message.exempt_count = reader.uint32(); break;
           case 13: message.max_tax_bps = reader.uint32(); break;
+          case 14: message.mint_cap = reader.uint64(); break;
+          case 15: message.minted = reader.uint64(); break;
+          case 16: message.mint_end_ms = reader.uint64(); break;
+          case 17: message.tax_burn_bps = reader.uint32(); break;
+          case 18: message.max_wallet = reader.uint64(); break;
+          case 19: message.max_tx = reader.uint64(); break;
+          case 20: message.limits_end_ms = reader.uint64(); break;
+          case 21: message.trading_start_ms = reader.uint64(); break;
+          case 22: message.team_wallet = reader.bytes(); break;
+          case 23: message.team_amount = reader.uint64(); break;
+          case 24: message.team_claimed = reader.uint64(); break;
+          case 25: message.team_start_ms = reader.uint64(); break;
+          case 26: message.team_cliff_ms = reader.uint64(); break;
+          case 27: message.team_end_ms = reader.uint64(); break;
+          case 28: message.logo_url = reader.string(); break;
+          case 29: message.website = reader.string(); break;
+          case 30: message.description = reader.string(); break;
+          case 31: message.launched_ms = reader.uint64(); break;
+          case 32: message.metadata_changes = reader.uint32(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -459,6 +539,145 @@ export namespace token {
     pool_count: u32 = 0;
     exempt_count: u32 = 0;
     max_tax_bps: u32 = 0;
+    mint_cap: u64 = 0;
+    minted: u64 = 0;
+    mint_end_ms: u64 = 0;
+    tax_burn_bps: u32 = 0;
+    max_wallet: u64 = 0;
+    max_tx: u64 = 0;
+    limits_end_ms: u64 = 0;
+    trading_start_ms: u64 = 0;
+    team_wallet: Uint8Array = new Uint8Array(0);
+    team_amount: u64 = 0;
+    team_claimed: u64 = 0;
+    team_start_ms: u64 = 0;
+    team_cliff_ms: u64 = 0;
+    team_end_ms: u64 = 0;
+    logo_url: string = "";
+    website: string = "";
+    description: string = "";
+    launched_ms: u64 = 0;
+    metadata_changes: u32 = 0;
+  }
+
+  export class limit_minting_args {
+    static encode(message: limit_minting_args, writer: Writer): void {
+      if (message.mint_cap != 0) { writer.uint32(8); writer.uint64(message.mint_cap); }
+      if (message.mint_end_ms != 0) { writer.uint32(16); writer.uint64(message.mint_end_ms); }
+    }
+
+    static decode(reader: Reader, length: i32): limit_minting_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new limit_minting_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.mint_cap = reader.uint64(); break;
+          case 2: message.mint_end_ms = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    mint_cap: u64 = 0;
+    mint_end_ms: u64 = 0;
+  }
+
+  export class tax_burn_args {
+    static encode(message: tax_burn_args, writer: Writer): void {
+      if (message.tax_burn_bps != 0) { writer.uint32(8); writer.uint32(message.tax_burn_bps); }
+    }
+
+    static decode(reader: Reader, length: i32): tax_burn_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new tax_burn_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.tax_burn_bps = reader.uint32(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    tax_burn_bps: u32 = 0;
+  }
+
+  export class limits_args {
+    static encode(message: limits_args, writer: Writer): void {
+      if (message.max_wallet != 0) { writer.uint32(8); writer.uint64(message.max_wallet); }
+      if (message.max_tx != 0) { writer.uint32(16); writer.uint64(message.max_tx); }
+      if (message.limits_end_ms != 0) { writer.uint32(24); writer.uint64(message.limits_end_ms); }
+    }
+
+    static decode(reader: Reader, length: i32): limits_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new limits_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.max_wallet = reader.uint64(); break;
+          case 2: message.max_tx = reader.uint64(); break;
+          case 3: message.limits_end_ms = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    max_wallet: u64 = 0;
+    max_tx: u64 = 0;
+    limits_end_ms: u64 = 0;
+  }
+
+  export class time_args {
+    static encode(message: time_args, writer: Writer): void {
+      if (message.time_ms != 0) { writer.uint32(8); writer.uint64(message.time_ms); }
+    }
+
+    static decode(reader: Reader, length: i32): time_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new time_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.time_ms = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    time_ms: u64 = 0;
+  }
+
+  export class metadata_args {
+    static encode(message: metadata_args, writer: Writer): void {
+      if (message.logo_url.length != 0) { writer.uint32(10); writer.string(message.logo_url); }
+      if (message.website.length != 0) { writer.uint32(18); writer.string(message.website); }
+      if (message.description.length != 0) { writer.uint32(26); writer.string(message.description); }
+    }
+
+    static decode(reader: Reader, length: i32): metadata_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new metadata_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.logo_url = reader.string(); break;
+          case 2: message.website = reader.string(); break;
+          case 3: message.description = reader.string(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    logo_url: string = "";
+    website: string = "";
+    description: string = "";
   }
 
   export class set_taxes_args {

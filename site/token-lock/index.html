@@ -140,9 +140,31 @@
         <input id="pl-reward" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="pl-title">Title</label>
         <input id="pl-title" type="text" placeholder="Stake MYTKN, earn MYTKN" autocomplete="off" maxlength="64">
+        <label for="pl-start">Rewards start in how many days (0 = now, up to 365)</label>
+        <input id="pl-start" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
+        <label for="pl-schedule">Payout</label>
+        <select id="pl-schedule">
+          <option value="even">Even: the same every day</option>
+          <option value="decaying">Decaying: more early, halving step by step</option>
+        </select>
+        <div id="pl-steps-row" hidden>
+          <label for="pl-steps">How many halvings (2 to 8)</label>
+          <input id="pl-steps" type="text" inputmode="numeric" value="4" autocomplete="off" maxlength="1">
+        </div>
+        <label for="pl-lock">Lock each stake for how many days (0 = none, up to 365)</label>
+        <input id="pl-lock" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
+        <label><input id="pl-early" type="checkbox"> Allow leaving early, giving up unclaimed rewards to the others</label>
+        <label for="pl-min">Minimum stake per wallet (empty = none)</label>
+        <input id="pl-min" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="pl-max-wallet">Most per wallet (empty = no limit)</label>
+        <input id="pl-max-wallet" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="pl-max-total">Most in all (empty = no limit)</label>
+        <input id="pl-max-total" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="pl-bonus">Bonus reward token (optional, a second token paid on top)</label>
+        <input id="pl-bonus" type="text" placeholder="1... (empty = none)" autocomplete="off" spellcheck="false" maxlength="40">
         <p class="hint">Your wallet becomes the pool's admin: only you can add rewards, and you can never take rewards or
-          anyone's stake back. Rewards you add are paid out evenly over the days you pick, to everyone staking, by how
-          much each stakes. While nobody stakes, the payout waits.</p>
+          anyone's stake back. Every option is shown to stakers and fixed for good, except the limits, which you can only
+          loosen. While nobody stakes, the payout waits.</p>
         <div class="row">
           <button type="button" id="pl-review" class="secondary">Review</button>
         </div>
@@ -161,6 +183,14 @@
       <div id="act-days-row" hidden>
         <label for="act-days">Pay the rewards over how many days</label>
         <input id="act-days" type="text" inputmode="decimal" value="30" autocomplete="off" maxlength="10">
+      </div>
+      <div id="act-limits-row" hidden>
+        <label for="act-min">New minimum stake (empty = keep, 0 = none)</label>
+        <input id="act-min" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="act-max-wallet">New most per wallet (empty = keep, 0 = no limit)</label>
+        <input id="act-max-wallet" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="act-max-total">New most in all (empty = keep, 0 = no limit)</label>
+        <input id="act-max-total" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
       </div>
       <div id="act-address-row" hidden>
         <label for="act-address" id="act-address-label">Address</label>

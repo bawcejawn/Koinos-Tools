@@ -93,6 +93,15 @@ message create_pool_args {
   bytes stake_token = 2 [(koinos.btype) = ADDRESS];
   bytes reward_token = 3 [(koinos.btype) = ADDRESS];
   string title = 4;
+  uint64 start_ms = 5 [jstype = JS_STRING];
+  uint32 schedule = 6;
+  uint32 decay_steps = 7;
+  uint64 lock_ms = 8 [jstype = JS_STRING];
+  bool early_exit = 9;
+  uint64 min_stake = 10 [jstype = JS_STRING];
+  uint64 max_per_wallet = 11 [jstype = JS_STRING];
+  uint64 max_total = 12 [jstype = JS_STRING];
+  bytes bonus_token = 13 [(koinos.btype) = ADDRESS];
 }
 
 message pool {
@@ -113,6 +122,29 @@ message pool {
   uint64 rewards_paid = 15 [jstype = JS_STRING];
   uint64 created_ms = 16 [jstype = JS_STRING];
   uint64 stakers = 17 [jstype = JS_STRING];
+  uint64 start_ms = 18 [jstype = JS_STRING];
+  uint32 schedule = 19;
+  uint32 decay_steps = 20;
+  uint64 step_ms = 21 [jstype = JS_STRING];
+  uint64 next_step_ms = 22 [jstype = JS_STRING];
+  uint64 lock_ms = 23 [jstype = JS_STRING];
+  bool early_exit = 24;
+  uint64 min_stake = 25 [jstype = JS_STRING];
+  uint64 max_per_wallet = 26 [jstype = JS_STRING];
+  uint64 max_total = 27 [jstype = JS_STRING];
+  uint64 unallocated = 28 [jstype = JS_STRING];
+  uint64 recycled = 29 [jstype = JS_STRING];
+  bytes bonus_token = 30 [(koinos.btype) = ADDRESS];
+  uint64 bonus_rate_hi = 31 [jstype = JS_STRING];
+  uint64 bonus_rate_lo = 32 [jstype = JS_STRING];
+  uint64 bonus_period_end_ms = 33 [jstype = JS_STRING];
+  uint64 bonus_rpt_hi = 34 [jstype = JS_STRING];
+  uint64 bonus_rpt_lo = 35 [jstype = JS_STRING];
+  uint64 bonus_reserve = 36 [jstype = JS_STRING];
+  uint64 bonus_funded = 37 [jstype = JS_STRING];
+  uint64 bonus_paid = 38 [jstype = JS_STRING];
+  uint64 bonus_unallocated = 39 [jstype = JS_STRING];
+  uint64 bonus_recycled = 40 [jstype = JS_STRING];
 }
 
 message fund_pool_args {
@@ -125,6 +157,13 @@ message stake_args {
   uint64 id = 1 [jstype = JS_STRING];
   bytes staker = 2 [(koinos.btype) = ADDRESS];
   uint64 amount = 3 [jstype = JS_STRING];
+}
+
+message unstake_args {
+  uint64 id = 1 [jstype = JS_STRING];
+  bytes staker = 2 [(koinos.btype) = ADDRESS];
+  uint64 amount = 3 [jstype = JS_STRING];
+  bool accept_forfeit = 4;
 }
 
 message staker_args {
@@ -140,6 +179,18 @@ message stake {
   uint64 paid_lo = 5 [jstype = JS_STRING];
   uint64 owed = 6 [jstype = JS_STRING];
   uint64 earned = 7 [jstype = JS_STRING];
+  uint64 unlock_ms = 8 [jstype = JS_STRING];
+  uint64 bonus_paid_hi = 9 [jstype = JS_STRING];
+  uint64 bonus_paid_lo = 10 [jstype = JS_STRING];
+  uint64 bonus_owed = 11 [jstype = JS_STRING];
+  uint64 bonus_earned = 12 [jstype = JS_STRING];
+}
+
+message pool_limits_args {
+  uint64 id = 1 [jstype = JS_STRING];
+  uint64 min_stake = 2 [jstype = JS_STRING];
+  uint64 max_per_wallet = 3 [jstype = JS_STRING];
+  uint64 max_total = 4 [jstype = JS_STRING];
 }
 
 message set_admin_args {

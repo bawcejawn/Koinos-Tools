@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, TOKEN_LOCK_ABI } from '../src/abi.js';
-import { LIMITS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/lock.js';
+import { LIMITS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TEMPLATE_V1 } from '../src/lock.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -37,7 +37,8 @@ test('the ABI marks reads read-only and uses only types it defines', () => {
 });
 
 test('older builds stay recognized; the first build is still listed', () => {
-  assert.equal(TEMPLATE_CODE.ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610, TEMPLATE);
+  assert.equal(TEMPLATE_CODE.ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610, TEMPLATE_V1);
+  assert.equal(TEMPLATE_CODE['8a2f7ef11dccf7e6cf6af75b7dd071e03dd669aba921c45ebcc3e0a93b63f9f6'], TEMPLATE_V1);
   assert.notEqual(TEMPLATE_SHA256, 'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610');
 });
 
@@ -62,9 +63,9 @@ test('the code keeps the promises the page makes', () => {
   assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
   // Tokens leave only through payOut, to a lock's wallet or a staker.
   assert.equal([...src.matchAll(/\.transfer\(/g)].length, 1, 'one transfer call, in payOut');
-  assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claim_rewards');
+  assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claimOf (rewards and bonus)');
   // No re-entry: every method that changes anything takes the guard first and drops it last.
-  for (const name of ['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'set_pool_admin', 'stake', 'unstake', 'claim_rewards']) {
+  for (const name of ['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'fund_bonus', 'set_pool_admin', 'loosen_pool_limits', 'stake', 'unstake', 'claimOf']) {
     const body = src.slice(src.indexOf(`  ${name}(args`), src.indexOf('\n  }\n', src.indexOf(`  ${name}(args`)));
     assert.match(body, /this\.ready\(\);\n\s+this\.enter\(\);/, `${name} takes the guard`);
     assert.match(body, /this\.leave\(\);\n\s+return /, `${name} drops the guard`);
@@ -72,7 +73,7 @@ test('the code keeps the promises the page makes', () => {
   // Actions in a person's name only from the wallet itself, never through another contract the wallet
   // signed a transaction for.
   assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\)/);
-  for (const [name, who] of [['set_beneficiary', 'l.beneficiary'], ['extend_lock', 'l.beneficiary'], ['set_pool_admin', 'p.admin']]) {
+  for (const [name, who] of [['set_beneficiary', 'l.beneficiary'], ['extend_lock', 'l.beneficiary'], ['set_pool_admin', 'p.admin'], ['fund_bonus', 'p.admin'], ['loosen_pool_limits', 'p.admin']]) {
     const body = src.slice(src.indexOf(`  ${name}(args`), src.indexOf('\n  }\n', src.indexOf(`  ${name}(args`)));
     assert.ok(body.includes(`this.requireDirect(${who});`), `${name} requires a direct call`);
     assert.doesNotMatch(body, /System\.requireAuthority/, `${name} uses requireDirect only`);
@@ -82,6 +83,11 @@ test('the code keeps the promises the page makes', () => {
   const checks = [...src.matchAll(/System\.requireAuthority\(authority\.authorization_type\.contract_call, ([\w.]+)\)/g)].map((m) => m[1]);
   assert.deepEqual(checks.sort(), ['account', 'this.contractId']);
   for (const who of ['args.creator', 'args.admin', 'p.admin', 'args.staker']) assert.ok(src.includes(`this.requireDirect(${who});`), who);
+  // A stake restarts the lock, so in a locked pool only the staker's own wallet may stake (review finding:
+  // otherwise tiny stakes in someone's name could keep them locked forever).
+  assert.match(src, /if \(p\.lock_ms > 0\) this\.requireDirect\(args\.staker\);/);
+  // An early exit gives up rewards only when the call says so.
+  assert.match(src, /System\.require\(args\.accept_forfeit, /);
   // A clean start: initialize refuses an address with data from earlier code, and saves its proof.
   assert.match(src, /already holds data from other code/);
   assert.match(src, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);
@@ -91,8 +97,29 @@ test('the code keeps the promises the page makes', () => {
   assert.match(src, /rate >= oldRate/);
   assert.match(src, /the start date can not be in the past/);
   // Unstake never depends on the reward token.
-  const unstake = src.slice(src.indexOf('  unstake('), src.indexOf('  claim_rewards('));
-  assert.doesNotMatch(unstake, /reward_token/);
+  const unstake = src.slice(src.indexOf('  unstake('), src.indexOf('  claimOf('));
+  assert.doesNotMatch(unstake, /reward_token|bonus_token/);
+  // Pool options (template /2): fixed at creation; the admin can only loosen the limits.
+  assert.match(src, /"the minimum stake can only go down"/);
+  assert.match(src, /"the most per wallet can only go up or be removed"/);
+  assert.match(src, /"the most in all can only go up or be removed"/);
+  assert.match(src, /MAX_STAKE_LOCK_MS: u64 = 365 \* 24 \* 3600 \* 1000/);
+  assert.match(src, /MAX_START_DELAY_MS: u64 = 365 \* 24 \* 3600 \* 1000/);
+  assert.match(src, /MAX_DECAY_STEPS: u32 = 8;/);
+  assert.equal(LIMITS.maxStakeLockMs, 365 * 24 * 3600 * 1000);
+  assert.equal(LIMITS.maxDecaySteps, 8);
+  // A locked stake leaves early only in an early-exit pool, and then gives its unclaimed rewards back.
+  assert.match(unstake, /System\.require\(p\.early_exit, "these staked tokens are locked until/);
+  assert.match(unstake, /this\.giveBack\(p, owed, false, now\);/);
+  // Rewards given back count against the same cap as funded ones (no counter can overflow).
+  assert.match(src, /const room = U64\.MAX_VALUE - funded - recycled - waiting;/);
+  // In an early-exit pool rewards wait for the lock time.
+  assert.match(src, /!p\.early_exit \|\| now >= s\.unlock_ms/);
+  // No pool option method can set or move anything the options fixed.
+  for (const field of ['lock_ms', 'early_exit', 'schedule', 'decay_steps', 'start_ms', 'bonus_token']) {
+    const sets = [...src.matchAll(new RegExp(`p\\.${field} = `, 'g'))].length;
+    assert.equal(sets, 1, `${field} is set once, in create_pool`);
+  }
   // Limits match the page.
   assert.match(src, new RegExp(`MAX_LOCK_MS: u64 = 100 \\* 365 \\* 24 \\* 3600 \\* 1000`));
   assert.equal(LIMITS.maxLockMs, 100 * 365 * 24 * 3600 * 1000);

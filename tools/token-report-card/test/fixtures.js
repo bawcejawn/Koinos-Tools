@@ -3,7 +3,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { base58Encode } from '../../upgrade-transparency/src/upgrades.js';
-import { TEMPLATE_SHA256 as LOCK_SHA } from '../../token-lock/src/template.js';
+import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
+
+const LOCK_SHA = Object.keys(LOCK_CODE).at(-1);
 import { MAINNET } from '../src/report.js';
 import { afpOrder } from '../../liquidity-positions/src/positions.js';
 import { transfer } from './fake-node.js';

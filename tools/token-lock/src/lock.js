@@ -17,13 +17,20 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
-import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from './template.js';
 
-// The published builds live in template.js (no dependencies, so read-only tools can use them too).
-export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 };
+import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
+
+export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 };
+export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-export const LIMITS = Object.freeze({ maxLockMs: 100 * 365 * 24 * 3600 * 1000, minRewardMs: 60 * 1000, maxRewardMs: 5 * 365 * 24 * 3600 * 1000, list: 50 });
+const DAY_MS = 24 * 3600 * 1000;
+export const LIMITS = Object.freeze({
+  maxLockMs: 100 * 365 * DAY_MS, minRewardMs: 60 * 1000, maxRewardMs: 5 * 365 * DAY_MS, list: 50,
+  // Pool options (template /2), the same numbers as the contract.
+  maxStartDelayMs: 365 * DAY_MS, maxStakeLockMs: 365 * DAY_MS, minDecaySteps: 2, maxDecaySteps: 8,
+});
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
   local: Object.freeze({ label: 'Local test chain (this computer)', rpc: 'http://127.0.0.1:8280', network: 'test' }),
@@ -57,12 +64,55 @@ export function normalizePool(p = {}) {
     totalStaked: big(p.total_staked), rate: (big(p.rate_hi) << 64n) | big(p.rate_lo), periodEndMs: big(p.period_end_ms),
     lastUpdateMs: big(p.last_update_ms), rewardReserve: big(p.reward_reserve), rewardsFunded: big(p.rewards_funded),
     rewardsPaid: big(p.rewards_paid), createdMs: big(p.created_ms), stakers: big(p.stakers),
+    // Template /2 (0, false or empty on older pools).
+    startMs: big(p.start_ms), decaying: Number(p.schedule ?? 0) === 1, decaySteps: Number(p.decay_steps ?? 0), stepMs: big(p.step_ms),
+    nextStepMs: big(p.next_step_ms), lockMs: big(p.lock_ms), earlyExit: Boolean(p.early_exit), minStake: big(p.min_stake),
+    maxPerWallet: big(p.max_per_wallet), maxTotal: big(p.max_total), unallocated: big(p.unallocated), recycled: big(p.recycled),
+    bonusToken: p.bonus_token ?? '', bonusRate: (big(p.bonus_rate_hi) << 64n) | big(p.bonus_rate_lo), bonusPeriodEndMs: big(p.bonus_period_end_ms),
+    bonusReserve: big(p.bonus_reserve), bonusFunded: big(p.bonus_funded), bonusPaid: big(p.bonus_paid), bonusUnallocated: big(p.bonus_unallocated),
+    bonusRecycled: big(p.bonus_recycled),
   };
+}
+
+const days = (ms) => {
+  const d = Number(ms) / DAY_MS;
+  return Number.isInteger(d) ? `${d} day${d === 1 ? '' : 's'}` : `${Math.round(d * 24 * 10) / 10} hours`;
+};
+
+/**
+ * Every option of a staking pool, in plain words, for the page, the wallet safety scanner and contract
+ * diff: [{ key, label, value }]. show(amount, token) formats an amount (default: base units).
+ */
+export function describePoolOptions(pool, nowMs = Date.now(), show = (v) => `${v} (base units)`) {
+  const out = [];
+  const add = (key, label, value) => out.push({ key, label, value });
+  const now = BigInt(nowMs);
+  if (pool.startMs > now) add('start', 'Start', `Rewards start ${new Date(Number(pool.startMs)).toISOString().slice(0, 16).replace('T', ' ')} UTC. You can stake before.`);
+  add('schedule', 'Payout', pool.decaying
+    ? `Decaying: each time the admin adds rewards, the payout rate halves ${pool.decaySteps} times over the chosen time, so early stakers get more.`
+    : 'Even: rewards are paid at the same rate over the chosen time.');
+  if (pool.lockMs > 0n) {
+    add('lock', 'Lock time', pool.earlyExit
+      ? `Each stake is locked for ${days(pool.lockMs)} after the wallet's own last stake (only the wallet itself can stake in its name here). Leaving earlier is allowed, but gives up all unclaimed rewards: they go to the others while a payout is running, otherwise into the admin's next payout. Rewards can be claimed only once the lock time is over.`
+      : `Each stake is locked for ${days(pool.lockMs)} after the wallet's own last stake (only the wallet itself can stake in its name here): nobody can take it out sooner. Rewards can be claimed any time.`);
+  } else {
+    add('lock', 'Lock time', 'None: stakes can be taken back at any time.');
+  }
+  const limits = [];
+  if (pool.minStake > 0n) limits.push(`at least ${show(pool.minStake, pool.stakeToken)} per wallet`);
+  if (pool.maxPerWallet > 0n) limits.push(`at most ${show(pool.maxPerWallet, pool.stakeToken)} per wallet`);
+  if (pool.maxTotal > 0n) limits.push(`at most ${show(pool.maxTotal, pool.stakeToken)} in all`);
+  add('limits', 'Limits', limits.length ? `${limits.join(', ')}. The admin can only loosen them.` : 'None.');
+  if (pool.bonusToken) add('bonus', 'Bonus token', `A second reward, ${pool.bonusToken}, paid evenly and claimed on its own.`);
+  add('admin', 'Admin', 'Can add rewards, loosen the limits and hand the pool over. Can never take rewards or stakes, stop a payout or change the options above.');
+  return out;
 }
 
 export const SCALE = 10n ** 18n;
 /** Rewards a pool pays per day right now, in base units (rate is per ms, in 10^18ths). */
 export const rewardsPerDay = (pool) => (pool.rate * 86_400_000n) / SCALE;
+/** Bonus rewards a pool pays per day right now, in base units. */
+export const bonusPerDay = (pool) => ((pool.bonusRate ?? 0n) * 86_400_000n) / SCALE;
 
 /** What a lock is, in plain words: { kind, status } */
 export function describeLock(lock, nowMs) {
@@ -125,7 +175,8 @@ export async function readTokenLock({ provider, nodeUrl }, locker) {
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
-  const oldBuild = Boolean(knownTemplate) && state.codeSha256 !== TEMPLATE_SHA256;
+  // Only the first build has the problem OLD_BUILD_WARNING describes; build 2 is template /1 without pool options.
+  const oldBuild = state.codeSha256 === FIRST_BUILD;
   const base = { exists: true, isTokenLock: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, oldBuild, sealed, proven: false };
   if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a token lock published by Koinos Tools.' };
   const { result } = await lockContract(locker, provider).functions.get_info({});
@@ -203,7 +254,10 @@ export async function readPool(provider, locker, id) {
 
 export async function readStake(provider, locker, id, staker) {
   const { result } = await lockContract(locker, provider).functions.get_stake({ id: String(id), staker });
-  return { staked: big(result?.staked), earned: big(result?.earned), owed: big(result?.owed) };
+  return {
+    staked: big(result?.staked), earned: big(result?.earned), owed: big(result?.owed),
+    unlockMs: big(result?.unlock_ms), bonusEarned: big(result?.bonus_earned), bonusOwed: big(result?.bonus_owed),
+  };
 }
 
 /** { symbol, name, decimals } of a token, read with the built-in token ABI. */
@@ -321,9 +375,97 @@ export async function buildAction(kind, params, ctx) {
       const stakeToken = address(params.stakeToken, 'Stake token');
       const rewardToken = address(params.rewardToken, 'Reward token');
       const t = title(params.title);
+      const whole = (v, label, min, max) => {
+        const x = String(v ?? '').trim() || '0';
+        if (!/^\d{1,4}$/.test(x) || Number(x) < min || Number(x) > max) throw new Error(`${label}: a whole number from ${min} to ${max}.`);
+        return Number(x);
+      };
+      const optAmount = (v, label) => {
+        const x = String(v ?? '').trim();
+        if (!x) return 0n;
+        try {
+          return parseAmount(x, dec);
+        } catch (e) {
+          throw new Error(`${label}: ${e.message}`);
+        }
+      };
+      const startDays = whole(params.startDays, 'Start in (days)', 0, 365);
+      const decaying = params.schedule === 'decaying';
+      const steps = decaying ? whole(params.decaySteps || '4', 'Halvings', LIMITS.minDecaySteps, LIMITS.maxDecaySteps) : 0;
+      const lockDays = whole(params.lockDays, 'Lock time (days)', 0, 365);
+      const earlyExit = Boolean(params.earlyExit) && lockDays > 0;
+      const minStake = optAmount(params.minStake, 'Minimum stake');
+      const maxPerWallet = optAmount(params.maxPerWallet, 'Most per wallet');
+      const maxTotal = optAmount(params.maxTotal, 'Most in all');
+      if (maxPerWallet > 0n && maxPerWallet < minStake) throw new Error('Most per wallet: at least the minimum stake.');
+      if (maxTotal > 0n && (maxTotal < minStake || (maxPerWallet > 0n && maxTotal < maxPerWallet))) throw new Error('Most in all: at least the most per wallet.');
+      const bonusText = String(params.bonusToken ?? '').trim();
+      const bonusToken = bonusText ? address(bonusText, 'Bonus token') : '';
+      if (bonusToken && bonusToken === rewardToken) throw new Error('Bonus token: must differ from the reward token.');
+      // The start gets an hour of room, so a start "in 365 days" still passes at the block's time.
+      const startMs = startDays > 0 ? now + BigInt(startDays * DAY_MS) - 3_600_000n : 0n;
+      const lockMs = BigInt(lockDays * DAY_MS);
+      const pool = {
+        startMs, decaying, decaySteps: steps, lockMs, earlyExit, minStake, maxPerWallet, maxTotal, bonusToken, stakeToken,
+      };
+      const lines = [`Start a staking pool: people stake ${stakeToken} and earn ${rewardToken}. Your wallet is its admin: you add the rewards, and you can never take them or anyone's stake back.`];
+      for (const o of describePoolOptions(pool, Number(now), (v) => show(v))) if (o.key !== 'admin') lines.push(`${o.label}: ${o.value}`);
+      lines.push('These options are fixed for good once the pool starts, except the limits, which you can only loosen.');
       return {
-        operations: [await op('create_pool', { admin: wallet, stake_token: stakeToken, reward_token: rewardToken, title: t })],
-        lines: [`Start a staking pool: people stake ${stakeToken} and earn ${rewardToken}. Your wallet is its admin: you add the rewards, and you can never take them or anyone's stake back.`],
+        operations: [await op('create_pool', {
+          admin: wallet, stake_token: stakeToken, reward_token: rewardToken, title: t, start_ms: String(startMs), schedule: decaying ? 1 : 0,
+          decay_steps: steps, lock_ms: String(lockMs), early_exit: earlyExit, min_stake: String(minStake), max_per_wallet: String(maxPerWallet),
+          max_total: String(maxTotal), bonus_token: bonusToken,
+        })],
+        lines,
+      };
+    }
+    case 'fund_bonus': {
+      const pool = ctx.pool;
+      if (!pool) throw new Error('Open the pool first.');
+      if (!pool.bonusToken) throw new Error('This pool has no bonus token.');
+      if (pool.admin !== wallet) throw new Error('Only the pool\'s admin can add rewards. Connect that wallet.');
+      const amount = amountOf(params.amount);
+      const d = Number(String(params.days ?? '').trim());
+      if (!(d > 0)) throw new Error('Days: how many days to pay the bonus over (for example 30).');
+      const ms = BigInt(Math.round(d * 86_400_000));
+      if (ms < BigInt(LIMITS.minRewardMs) || ms > BigInt(LIMITS.maxRewardMs)) throw new Error('Days: from 1 minute (0.0007) to 5 years (1825).');
+      return {
+        operations: [await transfer(pool.bonusToken, amount), await op('fund_bonus', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
+        lines: [rewardLine(show(amount), d, pool.bonusPeriodEndMs, now > pool.startMs ? now : pool.startMs, ms).replace('of rewards', 'of bonus rewards')],
+        deposit: { token: pool.bonusToken, amount },
+      };
+    }
+    case 'claim_bonus': {
+      const pool = ctx.pool;
+      if (!pool) throw new Error('Open the pool first.');
+      if (pool.earlyExit && now < (ctx.stake?.unlockMs ?? 0n)) throw new Error(`Rewards in this pool can be claimed once your lock time is over (${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}).`);
+      if ((ctx.stake?.bonusEarned ?? 0n) <= 0n) throw new Error('No bonus rewards to collect yet.');
+      return { operations: [await op('claim_bonus', { id: String(pool.id), staker: wallet })], lines: ['Collect the bonus rewards you have earned.'] };
+    }
+    case 'loosen_pool_limits': {
+      const pool = ctx.pool;
+      if (!pool) throw new Error('Open the pool first.');
+      if (pool.admin !== wallet) throw new Error('Only the pool\'s admin can change the limits. Connect that wallet.');
+      const pick = (v, nowValue, label) => {
+        const x = String(v ?? '').trim();
+        if (!x) return nowValue;
+        try {
+          return parseAmount(x, dec);
+        } catch (e) {
+          throw new Error(`${label}: ${e.message}`);
+        }
+      };
+      const min = pick(params.minStake, pool.minStake, 'Minimum stake');
+      const most = pick(params.maxPerWallet, pool.maxPerWallet, 'Most per wallet');
+      const all = pick(params.maxTotal, pool.maxTotal, 'Most in all');
+      const looser = (old, v) => (old === 0n ? v === 0n : v === 0n || v >= old);
+      if (min > pool.minStake) throw new Error('The minimum stake can only go down.');
+      if (!looser(pool.maxPerWallet, most) || !looser(pool.maxTotal, all)) throw new Error('The most per wallet and in all can only go up, or be removed (0).');
+      return {
+        operations: [await op('loosen_pool_limits', { id: String(pool.id), min_stake: String(min), max_per_wallet: String(most), max_total: String(all) })],
+        lines: [`Set the pool's limits to: minimum ${show(min)}, most per wallet ${most ? show(most) : 'none'}, most in all ${all ? show(all) : 'none'}. They can never be made tighter again.`],
+        oneWay: true,
       };
     }
     case 'fund_pool': {
@@ -335,9 +477,14 @@ export async function buildAction(kind, params, ctx) {
       if (!(days > 0)) throw new Error('Days: how many days to pay the rewards over (for example 30).');
       const ms = BigInt(Math.round(days * 86_400_000));
       if (ms < BigInt(LIMITS.minRewardMs) || ms > BigInt(LIMITS.maxRewardMs)) throw new Error('Days: from 1 minute (0.0007) to 5 years (1825).');
+      const from = now > (pool.startMs ?? 0n) ? now : pool.startMs;
+      if (pool.decaying && pool.periodEndMs > from) throw new Error(`A decaying pool can get new rewards only after its payout ends (${new Date(Number(pool.periodEndMs)).toLocaleString()}).`);
+      const line = pool.decaying
+        ? `Send ${show(amount)} of rewards to the pool${pool.unallocated > 0n ? ` (plus ${show(pool.unallocated)} given back by early leavers)` : ''}, paid out over ${days} day(s) from ${new Date(Number(from)).toLocaleString()}, the rate halving ${pool.decaySteps} times, so early stakers get more. You can not take them back.`
+        : rewardLine(show(amount), days, pool.periodEndMs, from, ms);
       return {
         operations: [await transfer(pool.rewardToken, amount), await op('fund_pool', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
-        lines: [rewardLine(show(amount), days, pool.periodEndMs, now, ms)],
+        lines: [line],
         deposit: { token: pool.rewardToken, amount },
       };
     }
@@ -347,7 +494,13 @@ export async function buildAction(kind, params, ctx) {
       const amount = amountOf(params.amount);
       return {
         operations: [await transfer(pool.stakeToken, amount), await op('stake', { id: String(pool.id), staker: wallet, amount: String(amount) })],
-        lines: [`Stake ${show(amount)} in pool ${pool.id}. You can take it back at any time.`],
+        lines: [
+          `Stake ${show(amount)} in pool ${pool.id}.`,
+          (pool.lockMs ?? 0n) > 0n
+            ? `Your whole stake in this pool is then locked until about ${new Date(Number((now > pool.startMs ? now : pool.startMs) + pool.lockMs)).toLocaleString()}${pool.earlyExit ? ' (you may leave sooner, but you give up your unclaimed rewards)' : ': nobody can take it out sooner, not even you'}.`
+            : 'You can take it back at any time.',
+          ...((pool.minStake ?? 0n) > 0n && (ctx.stake?.staked ?? 0n) + amount < pool.minStake ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
+        ],
         deposit: { token: pool.stakeToken, amount },
       };
     }
@@ -358,12 +511,21 @@ export async function buildAction(kind, params, ctx) {
       if (amount > (ctx.stake?.staked ?? 0n)) throw new Error('That is more than your wallet has staked here.');
       // Rewards are collected separately, so a broken reward token can never stop a stake coming back.
       const lines = [`Take ${show(amount)} back from pool ${pool.id}.`];
+      const locked = now < (ctx.stake?.unlockMs ?? 0n);
+      if (locked && !pool.earlyExit) throw new Error(`Your stake here is locked until ${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}. Nobody can take it out sooner.`);
+      if (locked) {
+        lines.push(`You leave before your lock time ends (${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}): ALL your unclaimed rewards in this pool go to the others (into the running payout, or the admin's next one). This can not be undone.`);
+        return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount), accept_forfeit: true })], lines, oneWay: true };
+      }
+      // Without accept_forfeit the contract refuses an early exit, so a clock that runs ahead can never
+      // give rewards away without this warning.
       if ((ctx.stake?.earned ?? 0n) > 0n) lines.push('Your rewards stay in the pool for you: collect them with Collect rewards.');
-      return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount) })], lines };
+      return { operations: [await op('unstake', { id: String(pool.id), staker: wallet, amount: String(amount), accept_forfeit: false })], lines };
     }
     case 'claim_rewards': {
       const pool = ctx.pool;
       if (!pool) throw new Error('Open the pool first.');
+      if (pool.earlyExit && now < (ctx.stake?.unlockMs ?? 0n)) throw new Error(`Rewards in this pool can be claimed once your lock time is over (${new Date(Number(ctx.stake.unlockMs)).toLocaleString()}).`);
       if ((ctx.stake?.earned ?? 0n) <= 0n) throw new Error('No rewards to collect yet.');
       return { operations: [await op('claim_rewards', { id: String(pool.id), staker: wallet })], lines: ['Collect the rewards you have earned.'] };
     }
@@ -392,7 +554,8 @@ export function rewardLine(amountText, days, periodEndMs, nowMs, durationMs) {
     : `Send ${amountText} of rewards to the pool, paid out evenly over ${days} day(s) to everyone staking, until ${when}. You can not take them back.`;
 }
 
-export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'stake', 'unstake', 'claim_rewards', 'set_pool_admin']);
+export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'stake', 'unstake', 'claim_rewards', 'set_pool_admin',
+  'fund_bonus', 'claim_bonus', 'loosen_pool_limits']);
 
 // ---------- checking what the wallet signs ----------
 

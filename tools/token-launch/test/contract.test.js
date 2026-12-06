@@ -46,7 +46,11 @@ test('the build is pinned: wasm.sha256 is the newest published template, and the
   assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}"`));
   assert.match(src, new RegExp(`export const MAX_TAX_BPS: u32 = ${MAX_TAX_BPS};`));
   assert.match(src, /taxes can only go down, never up/);
-  assert.match(src, /mint\(args: token\.mint_args\): token\.empty_object \{\n\s+System\.fail\(/);
+  // A fixed-supply token (mint_cap 0) refuses mint before anything else; a mintable one needs the owner,
+  // the end date and the cap.
+  assert.match(src, /mint\(args: token\.mint_args\): token\.empty_object \{\n\s+const r = this\.ready\(\);\n\s+System\.require\(r\.mint_cap > 0, "this token has a fixed supply/);
+  assert.match(src, /System\.require\(now\(\) < s\.mint_end_ms, "minting has ended for good/);
+  assert.match(src, /args\.value <= s\.mint_cap - s\.minted/);
   const pkg = JSON.parse(read('package.json'));
   assert.deepEqual(pkg.devDependencies, { '@koinos/sdk-as': '1.5.1', assemblyscript: '0.27.29' });
   const lock = JSON.parse(read('package-lock.json'));
@@ -63,12 +67,34 @@ test('the token list knows the template code, so the airdrop audit and token che
 
 test('the contract source has no hidden powers', () => {
   const src = read('assembly/LaunchToken.ts');
-  for (const word of ['pause', 'blacklist', 'blocklist', 'freeze', 'max_wallet']) assert.doesNotMatch(src.toLowerCase().replace(/\/\/.*$/gm, ''), new RegExp(word), word);
+  for (const word of ['pause', 'blacklist', 'blocklist', 'freeze']) assert.doesNotMatch(src.toLowerCase().replace(/\/\/.*$/gm, ''), new RegExp(word), word);
   // Owner checks go through requireOwner, which needs the owner's authority AND a direct call (no other
   // contract inside a transaction the owner signed).
   assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, s\.owner\), "the owner must call the token directly/);
-  for (const m of ['set_taxes', 'set_tax_to', 'lock_code', 'transfer_ownership']) {
+  for (const m of ['set_taxes', 'set_tax_to', 'lock_code', 'transfer_ownership', 'limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start', 'set_metadata']) {
     assert.match(src, new RegExp(`${m}\\([^)]*\\): token\\.empty_object \\{\\n\\s+const s = this\\.requireOwner\\(\\);`), m);
   }
   assert.match(src, /setFlag\([^)]*\): token\.empty_object \{\n\s+const s = this\.requireOwner\(\);/);
+});
+
+test('template /2 options can only move in holders\' favour, and launch rules end within 30 days', () => {
+  const src = read('assembly/LaunchToken.ts');
+  assert.match(src, /export const MAX_LAUNCH_RULE_MS: u64 = 30 \* DAY_MS;/);
+  assert.match(src, /export const MIN_TEAM_VEST_MS: u64 = 30 \* DAY_MS;/);
+  assert.match(src, /args\.limits_end_ms - t <= MAX_LAUNCH_RULE_MS, "the limits must end within 30 days of launch"/);
+  assert.match(src, /args\.trading_start_ms <= t \+ MAX_LAUNCH_RULE_MS/);
+  // Before trading opens the owner can only send INTO a pool (no buying their own launch early).
+  assert.match(src, /Arrays\.equal\(args\.from, s\.owner\) && toPool && !fromPool/);
+  assert.match(src, /args\.mint_cap <= s\.mint_cap && args\.mint_cap >= s\.minted, "the mint cap can only go down/);
+  assert.match(src, /args\.mint_end_ms <= s\.mint_end_ms, "minting can only end sooner/);
+  assert.match(src, /args\.tax_burn_bps >= s\.tax_burn_bps, "the burned share of the tax can only go up/);
+  assert.match(src, /"the wallet limit can only go up or be removed"/);
+  assert.match(src, /args\.limits_end_ms <= s\.limits_end_ms, "the limits can only end sooner/);
+  assert.match(src, /args\.time_ms <= s\.trading_start_ms, "trading can only open sooner/);
+  // The team share held by the token can only leave through claim_team, to the team wallet.
+  assert.match(src, /!Arrays\.equal\(args\.from, this\.contractId\), "the team share held by the token leaves only through claim_team"/);
+  assert.match(src, /!Arrays\.equal\(args\.owner, this\.contractId\), "the token's own address can't approve/);
+  assert.match(src, /this\.credit\(s\.team_wallet, amount\);/);
+  // A limit is never below 0.1% of the supply (no trap where nobody can buy).
+  assert.match(src, /export const MIN_LIMIT_DIVISOR: u64 = 1000;/);
 });

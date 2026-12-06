@@ -53,7 +53,7 @@ test('the library adds no checks of its own: it reads through the other tools on
   for (const tool of ['wallet-scanner', 'token-list', 'token-launch', 'token-holders', 'token-lock', 'liquidity-positions', 'swap-quote']) {
     assert.match(lib, new RegExp(`from '\\.\\./\\.\\./${tool}/src/`), tool);
   }
-  assert.match(lib, /token-lock\/src\/template\.js'/, 'not lock.js, which needs koilib');
+  assert.match(lib, /token-lock\/src\/builds\.js'/, 'not lock.js, which needs koilib');
 });
 
 test('the site build copies the library and everything it imports', () => {

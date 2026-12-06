@@ -21,7 +21,7 @@ import { buildKnowledge, checkFiles, loadSiteFiles, lookUpContract, MAINNET_CHAI
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { describeLaunchToken, readLaunchToken, bpsToPercent } from '../../token-launch/src/settings.js';
 import { formatAmount, newProgress, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
-import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/template.js';
+import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
 import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/src/positions.js';
 import { readKoindxPair, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
