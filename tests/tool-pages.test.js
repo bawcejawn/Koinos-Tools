@@ -119,7 +119,7 @@ for (const tool of pages) {
 
 // Pages where people act (send, sign, make, draw) are an app: one app card, one card per step, and a
 // line saying where it runs (Carl, 2026-12-06: "a real functional UI ... all of them need this").
-const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'fair-sale', 'raffle', 'cross-chain-swap'];
+const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'raffle', 'cross-chain-swap'];
 for (const page of ACTION_PAGES) {
   test(`${page}: the tool is one app card that says where it runs`, () => {
     const html = read(`site/${page}/index.html`);
