@@ -6,6 +6,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ADDRESS, DEFAULT_NODES, checkAvailable, cleanName, lookupEverywhere, nameProblem, nameWarnings, namesOf } from '../lib/tools/names/src/names.js';
 import { NETWORKS, createName, describeError } from '../lib/tools/names/src/create.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (a) => `https://koinosscan.com/address/${encodeURIComponent(a)}`;
@@ -187,7 +188,7 @@ $('connect').addEventListener('click', async () => {
   say('create-status', 'Waiting for Kondor… pick an account in the Kondor window.');
   const hint = setTimeout(() => say('create-status', 'Waiting for Kondor… If no Kondor window opened, Kondor is not installed or is locked: install it, unlock it, reload this page.'), 8000);
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;

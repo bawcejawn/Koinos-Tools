@@ -51,7 +51,7 @@ export const LIMITS = Object.freeze({
   allowancePages: 20, // so at most 1000 spenders per token
   tokens: 60, // tokens checked per wallet
   contracts: 60, // other contracts looked up (spenders and contracts used)
-  concurrency: 4, // reads at once (public nodes rate-limit)
+  concurrency: 3, // reads at once (public nodes rate-limit)
   timeoutMs: 15_000,
 });
 
@@ -80,22 +80,41 @@ export class NodeSaid extends Error {
   }
 }
 
-// One read call. HTTP 429 (too many requests) is retried after a pause, like upgrades.js does.
-export async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = LIMITS.timeoutMs, retries = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+// One read call. A busy public node is asked again after a growing pause (with a little jitter, so
+// parallel reads do not all come back at once). In a browser, api.koinos.io's "too many requests"
+// answer carries no CORS header, so the page never sees HTTP 429: fetch just throws a TypeError
+// ("Failed to fetch"). That is retried the same way, as are 502, 503 and 504 (Carl saw every token
+// check fail with "Failed to fetch", 2026-12-06). A node error (NodeSaid) and a timeout are not retried.
+export const RETRY_STATUS = Object.freeze([429, 502, 503, 504]);
+export const retryWait = (attempt, random = Math.random) => Math.round(500 * 2 ** attempt * (0.75 + random() / 2));
+
+export async function rpc(url, method, params, { fetchFn = globalThis.fetch, timeoutMs = LIMITS.timeoutMs, retries = 4, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random } = {}) {
   if (!READ_METHODS.includes(method)) throw new Error(`not a read call: ${method}`);
   for (let attempt = 0; ; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
     try {
-      const res = await fetchFn(url, {
+      res = await fetchFn(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
         signal: controller.signal,
       });
-      if (res.status === 429 && attempt < retries) {
+    } catch (e) {
+      clearTimeout(timer);
+      if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
+      // No answer at all (busy node without CORS headers, or a network blip): wait and ask again.
+      if (attempt < retries) {
+        await sleep(retryWait(attempt, random));
+        continue;
+      }
+      throw new Error('the node did not answer (it may be busy); try again in a minute');
+    }
+    try {
+      if (RETRY_STATUS.includes(res.status) && attempt < retries) {
         const after = Number(res.headers?.get?.('retry-after'));
-        await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 10) * 1000 : 1000 * 2 ** attempt);
+        await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 10) * 1000 : retryWait(attempt, random));
         continue;
       }
       if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
@@ -583,7 +602,20 @@ export function buildFindings(report) {
   } else if (a && !a.complete) {
     f.push({ level: 'info', kind: 'coverage', title: `Only the newest ${a.scanned} history entries were read.`, detail: 'Allowances and tokens from older activity may be missing. KOIN and VHP are always checked.' });
   }
+  // Reads the node did not answer are not findings about the wallet: one calm "scan again" line
+  // (Carl, 2026-12-06: orange "Could not check token ... Failed to fetch" looked like real problems).
+  const retry = (report.failed ?? []).filter((x) => x.retry);
+  if (retry.length) {
+    f.push({
+      level: 'info',
+      kind: 'retry',
+      title: `${retry.length} check${retry.length === 1 ? '' : 's'} did not load: the node was busy.`,
+      detail: 'This is not a problem with the wallet. Click Scan again in a minute to finish the scan.',
+      addresses: retry.map((x) => x.address).filter((a, i, all) => a && all.indexOf(a) === i),
+    });
+  }
   for (const x of report.failed ?? []) {
+    if (x.retry) continue;
     f.push({ level: 'warning', kind: 'failed', title: `Could not check ${x.what}.`, detail: x.message, address: x.address });
   }
   if (report.skipped) {
@@ -598,8 +630,11 @@ export function buildFindings(report) {
 export function verdict(findings) {
   const worst = findings.reduce((w, x) => (rank(x.level) < rank(w) ? x.level : w), 'ok');
   const count = (level) => findings.filter((x) => x.level === level).length;
+  const retry = findings.find((x) => x.kind === 'retry');
   if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now.` };
   if (worst === 'warning') return { level: 'warning', text: `Nothing urgent, but ${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.` };
+  // Never an all-clear while some reads did not load.
+  if (retry) return { level: 'incomplete', text: 'Nothing found so far, but the scan did not finish. Click Scan again.' };
   return { level: 'ok', text: 'No problems found in what we could check.' };
 }
 
@@ -624,7 +659,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
 
   onProgress({ step: 'self' });
   const self = await lookUpContract(url, owner, knowledge, opts);
-  if (self.error) failed.push({ what: 'whether this address is a contract', message: self.error, address: owner });
+  if (self.error) failed.push({ what: 'whether this address is a contract', message: self.error, address: owner, retry: true });
 
   onProgress({ step: 'history' });
   const activity = await readActivity(url, owner, { maxEntries: max.historyEntries, pageSize: max.historyPage, ...opts });
@@ -646,7 +681,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
       // A contract that moved tokens but answers no symbol is not a token: not a failure.
-      if (!(error instanceof NodeSaid)) failed.push({ what: `token ${address}`, message: t.error, address });
+      if (!(error instanceof NodeSaid)) failed.push({ what: `token ${address}`, message: t.error, address, retry: true });
       t.notToken = error instanceof NodeSaid;
       onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
       return t;
@@ -658,7 +693,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
-      failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address });
+      failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address, retry: !(error instanceof NodeSaid) });
     }
     if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
     onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });

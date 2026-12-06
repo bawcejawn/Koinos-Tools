@@ -8,6 +8,7 @@ import {
   UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, escrows: {}, createReviewed: null, reviewedArgs: null, armed: null };
@@ -230,7 +231,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('setup-status', 'Waiting for Kondor…');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));

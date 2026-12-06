@@ -67,7 +67,13 @@ safety notices hold only the "never asks for a key" line and what is special to 
 `site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
 connect button it opens that step and presses it; elsewhere it connects itself and fills
-`input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
+`input[data-wallet-fill="koinos"]`. The connection is remembered across pages, tabs and reloads until
+Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The header shows the short address
+(or @name), an account switcher, Copy, Share other accounts and Disconnect. Pages never call
+`kondor.getAccounts()` or `eth_requestAccounts` themselves: they use `kondorAccounts()` / `evmAccounts()` from
+`site/assets/wallet.js`, which on load reconnects the page's own step from memory with no pop-up. Public nodes
+rate-limit bursts with no CORS header, so a browser read sees only "Failed to fetch": retry those with
+growing waits, and show a failed read as "did not load, scan again", never as a finding.
 `tests/wallet-bar.test.js` checks it. The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
@@ -177,6 +183,7 @@ npm run build:site    # copy browser bundles and tool code into site/lib/ (git-i
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
 npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
+npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)

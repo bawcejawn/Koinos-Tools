@@ -83,6 +83,7 @@
     "test:known-contracts": "node --test tools/known-contracts/e2e/known-contracts.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
+    "test:wallet-connect": "node --test tests/e2e/wallet-connect.e2e.js",
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",

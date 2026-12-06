@@ -5,6 +5,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
 const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
@@ -166,7 +167,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('launch-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));

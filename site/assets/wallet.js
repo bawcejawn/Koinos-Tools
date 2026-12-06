@@ -2,19 +2,31 @@
 // which chain: Kondor for Koinos, MetaMask (or a similar wallet) for the EVM chains the cross-chain
 // swap supports. Wallets sign; this site never sees a key and has no key field.
 //
-// On a page that has its own connect button (pages that send), the header button opens that step
-// and presses it, so the page and the header never disagree. On other pages the header connects
-// by itself, shows the address, and fills the page's address box (input[data-wallet-fill]) when it
-// is empty. Only the public address is kept, in this tab's sessionStorage, so the next page in the
-// same tab can fill it too. Text only: addresses are shown with textContent.
+// Carl (2026-12-06): connecting "signs out on every click and doesn't feel connected". So:
+// - The connection is remembered across pages, tabs and reloads, until "Disconnect". Only the
+//   PUBLIC addresses Kondor or MetaMask shared are kept (localStorage, this site only; the picture
+//   book lives on its own site, so its guest wallet never shares this storage).
+// - The header shows the state at a glance: "👛 Connect wallet", or a green dot with the short
+//   address (and the wallet's @name on mainnet, when it has one), with an account switcher (every
+//   account the wallet shared, no new pop-up), Copy, Share other accounts and
+//   Disconnect in the panel.
+// - Pages with their own connect button ask for accounts through kondorAccounts() / evmAccounts()
+//   below. On load, a remembered connection presses that button quietly, so the page is connected
+//   too, with no wallet pop-up. A click by the person always asks the wallet again (so a second
+//   account can be shared, as the launch and gift pages need).
+// - Other pages get their address box (input[data-wallet-fill]) filled.
+// Text only: addresses are shown with textContent.
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 export const EVM_CHAINS = ['Ethereum', 'Base', 'BNB Chain', 'Arbitrum', 'OP', 'Polygon', 'Avalanche'];
 export const KONDOR_URL = 'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl';
 export const METAMASK_URL = 'https://metamask.io/download/';
-const KEY = { koinos: 'koinos-tools.wallet.koinos', evm: 'koinos-tools.wallet.evm' };
+export const STORE_KEY = Object.freeze({ koinos: 'koinos-tools.wallet.koinos', evm: 'koinos-tools.wallet.evm', name: 'koinos-tools.wallet.name' });
+const PATTERN = { koinos: KOINOS_ADDRESS, evm: EVM_ADDRESS };
+const MAX_ACCOUNTS = 20;
 const WAIT_MS = 120_000;
+const NAME_TTL_MS = 24 * 3600_000;
 
 export const short = (a) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
@@ -28,15 +40,39 @@ function make(tag, props = {}, ...kids) {
   return node;
 }
 
-export function remembered(chain, store = globalThis.sessionStorage) {
+const storage = () => {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+};
+
+/** Every remembered address of a chain (public addresses only; anything else is dropped). */
+export function rememberedList(chain, store = storage()) {
   try {
-    const a = store?.getItem(KEY[chain]) ?? '';
-    return (chain === 'koinos' ? KOINOS_ADDRESS : EVM_ADDRESS).test(a) ? a : '';
-  } catch { return ''; }
+    const raw = store?.getItem(STORE_KEY[chain]) ?? '';
+    let list;
+    try { list = JSON.parse(raw); } catch { list = raw; }
+    if (!Array.isArray(list)) list = [list];
+    return [...new Set(list.filter((a) => typeof a === 'string' && PATTERN[chain].test(a)))].slice(0, MAX_ACCOUNTS);
+  } catch { return []; }
 }
 
-function remember(chain, address) {
-  try { globalThis.sessionStorage?.setItem(KEY[chain], address); } catch { /* private mode: fine */ }
+/** The remembered (first) address of a chain, or ''. */
+export const remembered = (chain, store = storage()) => rememberedList(chain, store)[0] ?? '';
+
+/** Keeps the public addresses a wallet shared. Returns what was kept. */
+export function remember(chain, addresses, store = storage()) {
+  const list = [...new Set((Array.isArray(addresses) ? addresses : [addresses]).filter((a) => typeof a === 'string' && PATTERN[chain].test(a)))].slice(0, MAX_ACCOUNTS);
+  try {
+    if (list.length) store?.setItem(STORE_KEY[chain], JSON.stringify(list));
+  } catch { /* storage blocked: works for this page only */ }
+  return list;
+}
+
+/** Disconnect: forget the addresses (and the @name) of a chain. */
+export function forget(chain, store = storage()) {
+  try {
+    store?.removeItem(STORE_KEY[chain]);
+    if (chain === 'koinos') store?.removeItem(STORE_KEY.name);
+  } catch { /* nothing kept */ }
 }
 
 const withTimeout = (p, message) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(message)), WAIT_MS))]);
@@ -53,17 +89,50 @@ function loadKondor() {
   return kondorLoading;
 }
 
-export async function connectKoinos() {
+// A page's connect button pressed by this file on load (or right after the header connected) gets
+// the remembered accounts, with no wallet pop-up. Used up by the first ask.
+const quiet = { koinos: false, evm: false };
+
+/**
+ * What every page's "Connect Kondor" asks: Kondor's accounts, [{ address, name }]. Remembers them
+ * and updates the header. A quiet press (see above) answers from memory.
+ */
+export async function kondorAccounts() {
+  if (quiet.koinos) {
+    quiet.koinos = false;
+    const known = rememberedList('koinos');
+    if (known.length) return known.map((address) => ({ address, name: '' }));
+  }
   const kondor = await loadKondor();
-  const accounts = await withTimeout(kondor.getAccounts(), 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+  const accounts = await kondor.getAccounts();
+  const list = remember('koinos', (Array.isArray(accounts) ? accounts : []).map((a) => a?.address));
+  if (list.length) connected('koinos', list[0]);
+  return accounts;
+}
+
+/** Same for MetaMask (or a similar wallet): the accounts it shares, [address]. */
+export async function evmAccounts() {
+  if (quiet.evm) {
+    quiet.evm = false;
+    const known = rememberedList('evm');
+    if (known.length) return known;
+  }
+  if (!window.ethereum?.request) throw new Error('No MetaMask (or similar) wallet found. Install one, reload this page and try again.');
+  const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  const list = remember('evm', Array.isArray(accounts) ? accounts : []);
+  if (list.length) connected('evm', list[0]);
+  return accounts;
+}
+
+export async function connectKoinos() {
+  const accounts = await withTimeout(kondorAccounts(), 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
   const address = accounts?.find((a) => KOINOS_ADDRESS.test(a?.address ?? ''))?.address;
   if (!address) throw new Error('Kondor shared no account. Open Kondor, add or unlock an account, then try again.');
   return address;
 }
 
 async function connectEvm() {
-  if (!window.ethereum?.request) throw new Error('No MetaMask (or similar) wallet found. Install one, reload this page and try again.');
-  const accounts = await withTimeout(window.ethereum.request({ method: 'eth_requestAccounts' }), 'The wallet did not answer. Unlock it and try again.');
+  const accounts = await withTimeout(evmAccounts(), 'The wallet did not answer. Unlock it and try again.');
   const address = accounts?.find((a) => EVM_ADDRESS.test(a ?? ''));
   if (!address) throw new Error('The wallet shared no account.');
   return address;
@@ -71,6 +140,42 @@ async function connectEvm() {
 
 // The page's own connect button, if it has one.
 const pageButton = (chain) => document.getElementById(chain === 'koinos' ? (document.getElementById('connect-kondor') ? 'connect-kondor' : 'connect') : 'connect-evm');
+
+// Presses the page's own connect button so it answers from memory. Not a click by the person: the
+// step guide (wizard.js) does not jump to a step for it. Waits while the page is still busy loading.
+// The page's "your wallet" picker (pages that send and list every shared account).
+export const PAGE_PICKERS = Object.freeze(['wallet', 'me', 'koinos-wallet', 'owner']);
+
+// Picks the account in use in the page's own "your wallet" list, once the page has filled it.
+function pickOnPage(address, { always = false, tries = 20 } = {}) {
+  for (const id of PAGE_PICKERS) {
+    const select = document.getElementById(id);
+    if (!(select instanceof HTMLSelectElement)) continue;
+    if (![...select.options].some((o) => o.value === address)) {
+      if (tries > 0) setTimeout(() => pickOnPage(address, { always, tries: tries - 1 }), 200);
+      return;
+    }
+    if (select.value === address || (select.value && !always)) return;
+    select.value = address;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+}
+
+function pressQuietly(chain, button, { always = false, tries = 50 } = {}) {
+  if (!button.isConnected) return;
+  if (button.disabled) {
+    if (tries > 0) setTimeout(() => pressQuietly(chain, button, { always, tries: tries - 1 }), 300);
+    return;
+  }
+  quiet[chain] = true;
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+  event.walletRestore = true;
+  button.dispatchEvent(event);
+  setTimeout(() => { quiet[chain] = false; }, 2000);
+  const address = remembered(chain);
+  if (chain === 'koinos' && address) pickOnPage(address, { always });
+}
 
 // Fills the page's address box. A box with data-wallet-run="<button id>" then presses that button, so
 // a person who connects sees their own data at once (Carl, 2026-12-06: no pasting). On load, a
@@ -101,57 +206,204 @@ function addConnectPrompts() {
       note.textContent = `Showing ${short(address)}. Type another address below to look it up instead.`;
       note.title = address;
     };
-    button.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button')?.click());
+    button.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button.connect')?.click());
     document.addEventListener('koinos-tools:wallet', (e) => { if (e.detail?.chain === 'koinos') showMine(e.detail.address); });
     document.addEventListener('koinos-tools:wallet-error', (e) => { note.textContent = e.detail?.message ?? 'Could not connect.'; });
     at.before(box);
   }
 }
 
+// ---- the header ----
+
+const views = {}; // chain -> { show(address), clear() }
+let summaryLabel = null;
+
+// The header's own summary line: what everyone sees without opening the panel.
+function updateSummary() {
+  if (!summaryLabel) return;
+  const k = remembered('koinos');
+  const e = remembered('evm');
+  const bar = summaryLabel.closest('details.wallet-bar');
+  if (!k && !e) {
+    bar?.classList.remove('connected');
+    summaryLabel.replaceChildren(make('span', { 'aria-hidden': 'true', text: '👛 ' }), 'Connect wallet');
+    summaryLabel.title = '';
+    return;
+  }
+  bar?.classList.add('connected');
+  const name = k ? cachedName(k) : '';
+  const text = k ? (name ? `@${name}` : short(k)) : short(e);
+  summaryLabel.replaceChildren(make('span', { class: 'wallet-dot', 'aria-hidden': 'true' }), make('span', { class: 'sr-only', text: 'Wallet connected: ' }), text);
+  summaryLabel.title = [k, e].filter(Boolean).join(' · ');
+  const more = rememberedList('koinos').length;
+  if (more > 1) summaryLabel.append(make('span', { class: 'hint wallet-more', text: ` (${more} accounts)` }));
+}
+
+// Called when a wallet shares accounts, from the header or from a page's own button.
+function connected(chain, address) {
+  views[chain]?.show(address);
+  updateSummary();
+  if (chain === 'koinos') lookUpName(address);
+}
+
+/**
+ * Makes one of the already shared accounts the one in use: it goes first in the list, the header
+ * shows it, and the page follows (its own connect step from memory, or its address box).
+ */
+export function switchTo(chain, address) {
+  const list = rememberedList(chain);
+  if (!list.includes(address)) return false;
+  remember(chain, [address, ...list.filter((a) => a !== address)]);
+  connected(chain, address);
+  const own = pageButton(chain);
+  if (own) pressQuietly(chain, own, { always: true });
+  else if (chain === 'koinos') fillPage(address, { replace: true });
+  return true;
+}
+
+// ---- the wallet's @name (Koinos Nicknames on mainnet), kept a day; any failure shows no name ----
+
+const NAME_TEXT = /^[a-z0-9][a-z0-9.\-_]{0,31}$/;
+
+export function cachedName(address, store = storage(), now = Date.now()) {
+  try {
+    const n = JSON.parse(store?.getItem(STORE_KEY.name) ?? 'null');
+    return n && n.address === address && typeof n.name === 'string' && NAME_TEXT.test(n.name) && now - n.at < NAME_TTL_MS ? n.name : '';
+  } catch { return ''; }
+}
+
+let nameAsked = '';
+// Only where the page's own rules let it read the public node (some pages read nothing at all).
+const pageMayRead = () => {
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? '';
+  const src = /connect-src([^;]*)/.exec(csp)?.[1] ?? '';
+  return !csp || /\shttps:(\s|$)|https:\/\/api\.koinos\.io/.test(src);
+};
+
+async function lookUpName(address) {
+  if (nameAsked === address || !pageMayRead()) return;
+  nameAsked = address;
+  try {
+    const n = JSON.parse(storage()?.getItem(STORE_KEY.name) ?? 'null');
+    if (n && n.address === address && Date.now() - n.at < NAME_TTL_MS) return;
+  } catch { /* look it up */ }
+  try {
+    const names = await import(new URL('../lib/tools/names/src/names.js', import.meta.url).href);
+    const r = await names.namesOf('https://api.koinos.io', address, { timeoutMs: 8000 });
+    const name = typeof r?.main === 'string' && NAME_TEXT.test(r.main) ? r.main : '';
+    storage()?.setItem(STORE_KEY.name, JSON.stringify({ address, name, at: Date.now() }));
+    if (remembered('koinos') === address) {
+      updateSummary();
+      views.koinos?.show(address);
+    }
+  } catch { /* no name: the short address is shown */ }
+}
+
+function copyButton(getText) {
+  const b = make('button', { type: 'button', class: 'secondary small copy-address' }, 'Copy');
+  b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(getText());
+      b.textContent = 'Copied';
+    } catch {
+      b.textContent = 'Copy failed';
+    }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+  });
+  return b;
+}
+
 function row(chain, title, who, use, getUrl, getText) {
   const state = make('span', { class: 'wallet-address', 'aria-live': 'polite' });
-  const button = make('button', { type: 'button', class: 'secondary', 'data-chain': chain }, chain === 'koinos' ? 'Connect Kondor' : 'Connect MetaMask');
+  const button = make('button', { type: 'button', class: 'connect', 'data-chain': chain }, chain === 'koinos' ? 'Connect Kondor' : 'Connect MetaMask');
   const get = make('a', { href: getUrl, rel: 'noopener', target: '_blank' }, getText);
+  let current = '';
+  const copy = copyButton(() => current);
+  const change = make('button', { type: 'button', class: 'secondary small change-account', title: 'Ask the wallet again, to share other accounts' }, 'Share other accounts');
+  const off = make('button', { type: 'button', class: 'secondary small disconnect' }, 'Disconnect');
+  // Switch between accounts the wallet already shared, with no new pop-up (Carl, 2026-12-06).
+  const pick = make('select', { class: 'account-pick', 'aria-label': 'Use this account' });
+  const when = make('span', { class: 'row when-connected' }, pick, copy, change, off);
   const box = make('div', { class: 'wallet-row', 'data-chain': chain },
     make('p', {}, make('strong', { text: title }), ` · ${who}`),
     make('p', { class: 'hint', text: use }),
-    make('div', { class: 'row' }, button, state, get));
+    make('div', { class: 'row' }, button, state, when, get));
   const show = (address) => {
+    current = address;
+    box.classList.add('connected');
     state.className = 'wallet-address ok';
-    state.textContent = `Connected: ${short(address)}`;
+    const name = chain === 'koinos' ? cachedName(address) : '';
+    state.textContent = `Connected: ${name ? `@${name} · ` : ''}${short(address)}`;
     state.title = address;
-    button.textContent = 'Connected';
+    const list = rememberedList(chain);
+    pick.replaceChildren(...list.map((a) => {
+      const o = make('option', { value: a, text: short(a), title: a });
+      if (a === address) o.selected = true;
+      return o;
+    }));
+    pick.hidden = list.length < 2;
+    button.hidden = true;
+    when.hidden = false;
+    get.hidden = true;
   };
+  const clear = () => {
+    current = '';
+    box.classList.remove('connected');
+    state.className = 'wallet-address';
+    state.textContent = 'Not connected.';
+    state.title = '';
+    button.hidden = false;
+    when.hidden = true;
+    get.hidden = false;
+  };
+  views[chain] = { show, clear };
   const known = remembered(chain);
-  if (known && !pageButton(chain)) show(known);
-  button.addEventListener('click', async () => {
-    const own = pageButton(chain);
-    if (own) {
-      // the page connects (and keeps its own state); open its step and press its button
-      // A # that carries data (like a gift link's key, #gift=...) is kept: only scroll to the button then.
-      if (location.hash.includes('=')) own.scrollIntoView({ block: 'center' });
-      else if (location.hash !== `#${own.id}`) location.hash = own.id;
-      own.click();
-      state.className = 'wallet-address';
-      state.textContent = 'Opened in the page below.';
-      document.querySelector('details.wallet-bar')?.removeAttribute('open');
-      return;
-    }
+  if (known) show(known);
+  else clear();
+
+  const connect = async () => {
     button.disabled = true;
+    change.disabled = true;
     state.className = 'wallet-address';
     state.textContent = 'Check your wallet…';
     try {
       const address = chain === 'koinos' ? await connectKoinos() : await connectEvm();
-      remember(chain, address);
       show(address);
-      if (chain === 'koinos') fillPage(address, { replace: true });
+      const own = pageButton(chain);
+      if (own) {
+        // the page has its own connect step: connect it too (from memory, no second pop-up) and open it
+        if (location.hash.includes('=')) own.scrollIntoView({ block: 'center' });
+        else if (location.hash !== `#${own.id}`) location.hash = own.id;
+        pressQuietly(chain, own, { always: true });
+      } else if (chain === 'koinos') {
+        fillPage(address, { replace: true });
+      }
     } catch (e) {
+      const known = remembered(chain);
+      if (known) show(known);
+      else clear();
       state.className = 'wallet-address bad';
-      state.textContent = e?.message ?? String(e);
+      state.textContent = String(e?.message ?? e).slice(0, 200);
       document.dispatchEvent(new CustomEvent('koinos-tools:wallet-error', { detail: { chain, message: state.textContent } }));
     } finally {
       button.disabled = false;
+      change.disabled = false;
     }
+  };
+  pick.addEventListener('change', () => {
+    const chosen = pick.value;
+    const list = rememberedList(chain);
+    if (!list.includes(chosen)) return;
+    switchTo(chain, chosen);
+  });
+  button.addEventListener('click', connect);
+  change.addEventListener('click', connect);
+  off.addEventListener('click', () => {
+    forget(chain);
+    clear();
+    updateSummary();
+    // A page that connected itself holds the old account: start it fresh.
+    if (pageButton(chain)) location.reload();
   });
   return box;
 }
@@ -159,16 +411,39 @@ function row(chain, title, who, use, getUrl, getText) {
 export function startWalletBar() {
   const header = document.querySelector('body > header');
   if (!header || header.querySelector('details.wallet-bar')) return null;
+  summaryLabel = make('span', { class: 'wallet-summary' });
   const bar = make('details', { class: 'wallet-bar' },
-    make('summary', {}, make('span', { 'aria-hidden': 'true', text: '👛 ' }), 'Connect wallet'),
+    make('summary', {}, summaryLabel),
     make('div', { class: 'wallet-panel' },
-      make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase.' }),
+      make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase. It remembers only your public address, on this device, until you press Disconnect.' }),
       row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
       row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps (test networks for now).', METAMASK_URL, 'Get MetaMask')));
   header.append(bar);
+  updateSummary();
   addConnectPrompts();
   const known = remembered('koinos');
-  if (known) fillPage(known);
+  if (known) lookUpName(known);
+  // After the page's own script is ready: connect its own step from memory, or fill its address box.
+  const restore = () => {
+    for (const chain of ['koinos', 'evm']) {
+      const address = remembered(chain);
+      const own = pageButton(chain);
+      if (address && own) pressQuietly(chain, own);
+    }
+    if (known && !pageButton('koinos')) fillPage(known);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(restore, 0));
+  else setTimeout(restore, 0);
+  // Another tab connected or disconnected: follow it.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORE_KEY.koinos && e.key !== STORE_KEY.evm && e.key !== STORE_KEY.name) return;
+    for (const chain of ['koinos', 'evm']) {
+      const a = remembered(chain);
+      if (a) views[chain]?.show(a);
+      else views[chain]?.clear();
+    }
+    updateSummary();
+  });
   return bar;
 }
 

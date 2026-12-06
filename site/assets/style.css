@@ -367,6 +367,13 @@ header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); 
 .wallet-address { overflow-wrap: anywhere; }
 .wallet-address.ok { color: var(--good, #1a7f37); font-weight: 600; }
 .wallet-address.bad { color: var(--bad, #cf222e); }
+.wallet-row [hidden] { display: none !important; }
+details.wallet-bar.connected { border-color: var(--good, #1a7f37); background: #e9f7ef; }
+details.wallet-bar.connected > summary { color: var(--good, #1a7f37); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.wallet-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: var(--good, #1a7f37); box-shadow: 0 0 0 3px rgba(26, 127, 55, .18); vertical-align: middle; }
+.wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
+.wallet-row select.account-pick { width: auto; min-width: 11rem; }
+.wallet-row button.small { padding: .3rem .7rem; font-size: .9rem; }
 /* Hub: the way into the book */
 .book-banner { display: flex; align-items: center; gap: .9rem; text-decoration: none; color: inherit; margin: 1rem 0 0;
   background: linear-gradient(120deg, #fff1d6, #efe6ff); border: 2px solid #e7d8ff; border-radius: 18px; padding: .8rem 1.1rem; }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  KNOWN_APPS, LEVELS, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge,
+  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge,
   encodeMessage, formatAmount, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
@@ -114,12 +114,14 @@ test('a node that fails part way never gives an all-clear', async () => {
   chain.fail = { 'chain.read_contract': 'http' };
   const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
   assert.notEqual(r.verdict.level, 'ok');
-  assert.ok(r.findings.filter((x) => x.kind === 'failed').length >= 2);
+  // A node that breaks is one calm "scan again" line, not orange findings about the wallet.
+  assert.equal(r.findings.filter((x) => x.kind === 'retry').length, 1);
+  assert.ok(r.findings.find((x) => x.kind === 'retry').addresses.length >= 2);
 
   const broken = busyChain();
   broken.fail = { 'chain.invoke_system_call': 'http' };
   const r2 = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(broken) });
-  assert.ok(r2.findings.some((x) => x.kind === 'failed' && /whether this address is a contract/.test(x.title)));
+  assert.ok(r2.findings.some((x) => x.kind === 'retry' && x.addresses.includes(W)));
   // A spender that could not be looked up is not called safe.
   assert.equal(r2.findings.find((x) => x.kind === 'allowance' && x.address === KOINDX).level, 'warning');
 });
@@ -132,7 +134,7 @@ test('history that breaks part way is reported, with what was found so far', asy
     if (JSON.parse(init.body).method === 'account_history.get_account_history' && ++n > 1) return { ok: false, status: 502, json: async () => ({}) };
     return base(url, init);
   };
-  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, limits: { historyPage: 2 } });
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, limits: { historyPage: 2 }, sleep: async () => {} });
   assert.ok(r.findings.some((x) => x.kind === 'coverage' && /failed part way/.test(x.title)));
   assert.equal(r.verdict.level, 'danger');
 });
@@ -219,6 +221,50 @@ test('rpc: only read calls, and a busy node (429) is asked again', async () => {
   const r = await rpc(URL_, 'chain.get_chain_id', {}, { fetchFn, sleep: async () => {} });
   assert.deepEqual(r, { chain_id: 'x' });
   assert.equal(n, 3);
+});
+
+test('rpc: a busy node that answers without CORS headers ("Failed to fetch") is asked again, then fails in plain words', async () => {
+  let n = 0;
+  const waits = [];
+  const flaky = async () => { if (++n < 3) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => ({ result: { chain_id: 'x' } }) }; };
+  assert.deepEqual(await rpc(URL_, 'chain.get_chain_id', {}, { fetchFn: flaky, sleep: async (ms) => waits.push(ms), random: () => 0.5 }), { chain_id: 'x' });
+  assert.equal(n, 3);
+  assert.deepEqual(waits, [500, 1000]); // growing waits
+  // 502/503/504 are retried too.
+  let m = 0;
+  const gateway = async () => (++m < 2 ? { ok: false, status: 503, headers: { get: () => null }, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ result: {} }) });
+  await rpc(URL_, 'chain.get_chain_id', {}, { fetchFn: gateway, sleep: async () => {} });
+  assert.equal(m, 2);
+  // Never answering: gives up after the retries, with a plain message.
+  let k = 0;
+  const down = async () => { k += 1; throw new TypeError('Failed to fetch'); };
+  await assert.rejects(rpc(URL_, 'chain.get_chain_id', {}, { fetchFn: down, sleep: async () => {} }), /did not answer \(it may be busy\)/);
+  assert.equal(k, 5);
+  // A node error is an answer, not retried.
+  let e = 0;
+  const said = async () => { e += 1; return { ok: true, status: 200, json: async () => ({ error: { message: 'no' } }) }; };
+  await assert.rejects(rpc(URL_, 'chain.get_chain_id', {}, { fetchFn: said, sleep: async () => {} }), NodeSaid);
+  assert.equal(e, 1);
+});
+
+test('reads that never load give one calm "scan again" line, never orange findings and never an all-clear', async () => {
+  const chain = { tokens: {}, contracts: {}, history: { [W]: [] } };
+  const base = fakeNode(chain);
+  // Token reads fail like a rate-limited browser fetch; everything else works.
+  const fetchFn = async (url, init) => {
+    if (JSON.parse(init.body).method === 'chain.read_contract') throw new TypeError('Failed to fetch');
+    return base(url, init);
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, sleep: async () => {} });
+  assert.equal(r.findings.filter((x) => x.kind === 'failed').length, 0);
+  const retry = r.findings.filter((x) => x.kind === 'retry');
+  assert.equal(retry.length, 1);
+  assert.equal(retry[0].level, 'info');
+  assert.match(retry[0].title, /2 checks did not load/);
+  assert.match(retry[0].detail, /not a problem with the wallet/);
+  assert.deepEqual(retry[0].addresses, MAINNET_BASE_TOKENS);
+  assert.equal(r.verdict.level, 'incomplete');
+  assert.match(r.verdict.text, /Scan again/);
 });
 
 test('a contract address: says what it is and who may change it', async () => {

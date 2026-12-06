@@ -14,6 +14,7 @@ import {
 } from '../lib/tools/airdrop-claims/src/claims.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
+import { kondorAccounts, remembered } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -161,7 +162,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('Waiting for Kondor… pick an account in the Kondor window.');
   try {
-    const accounts = await window.kondor.getAccounts();
+    const accounts = await kondorAccounts();
     const a = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).find((x) => ADDRESS.test(String(x)));
     if (!a) throw new Error('Kondor did not share an account.');
     $('address').value = a;
@@ -254,7 +255,10 @@ function kondorSigner(address, claimsId) {
 
 async function connectedAddress() {
   if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.');
-  const accounts = await window.kondor.getAccounts();
+  // The wallet connected in the header (remembered across pages) signs, with no new pop-up.
+  const known = remembered('koinos');
+  if (known) return known;
+  const accounts = await kondorAccounts();
   const a = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).find((x) => ADDRESS.test(String(x)));
   if (!a) throw new Error('Kondor did not share an account.');
   return a;

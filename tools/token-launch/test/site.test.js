@@ -24,7 +24,7 @@ test('the page: pinned local scripts only, the import map hash matches, no key o
 test('the page shows data only as text and imports only this repo\'s code', () => {
   const app = read('site/token-launch/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(token-launch|koilib-fixes)\/src\//);
+  for (const m of app.matchAll(/from '([^']+)'/g)) if (m[1] !== '../assets/wallet.js') assert.match(m[1], /^\.\.\/lib\/tools\/(token-launch|koilib-fixes)\/src\//); // the shared wallet connection
   // the code it uploads is checked against the pinned fingerprint before use
   assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
   // one-way actions need a tick

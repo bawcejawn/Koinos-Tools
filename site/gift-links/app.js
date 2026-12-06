@@ -16,6 +16,7 @@ import { KOIN as KOIN_MAINNET } from '../lib/tools/pay-links/src/request.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -124,7 +125,7 @@ $('connect').addEventListener('click', async () => {
   }
   say(status, 'Waiting for Kondor… pick an account in the Kondor window.');
   try {
-    const accounts = await window.kondor.getAccounts().catch((e) => { throw fromWallet(e); });
+    const accounts = await kondorAccounts().catch((e) => { throw fromWallet(e); });
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
