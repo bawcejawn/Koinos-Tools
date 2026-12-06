@@ -1,6 +1,6 @@
 // "Sam's Big Koinos Day": the story, one chapter at a time. Readers do every step themselves,
 // inside the book: make a wallet, claim airdrops, swap, add and remove liquidity on A Few Pools,
-// launch a token, airdrop it, lock and stake.
+// launch a token, airdrop it, lock and stake, and run the BUN DAO.
 //
 // HOW TO ADD A CHAPTER (or a page):
 //  1. Add an object to CHAPTERS below (chapters show in this order).
@@ -13,6 +13,8 @@
 //              page (test). The real tool is linked in small print under the page ("The real tool").
 //     - action (optional): a "Your turn" step from ACTIONS in actions.js. The reader does it right
 //              here in the book; Next waits until it is done (or skipped, where skipping is allowed).
+//     - also (optional): [{ href, label }] links to Carl's sites (A Few Pools, Knode Games), https only.
+//              They open in a new tab. Links only: never copy code from those projects.
 //     - quiz (optional): { q, options: [2 to 4 short answers], answer: index of the right one, why }
 //     - toy (optional): one of TOYS in toys.js, a small pretend version to play with.
 //  3. Tools still being built are added by themselves to the "Coming soon" page at the end (from
@@ -81,6 +83,7 @@ export const CHAPTERS = [
         text: 'Doing things on Koinos uses Mana, like energy. New wallets have none. So the book pays your Mana for you!',
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['bolt'] },
         tools: ['mana-calculator'],
+        also: [{ href: 'https://knodegames.com/mana.html', label: '⚡ Knode Games Mana tool' }],
         toy: 'mana',
       },
       {
@@ -121,6 +124,7 @@ export const CHAPTERS = [
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },
         tools: ['names'],
+        also: [{ href: 'https://knodegames.com/names.html', label: '🏷️ Knode Games names' }],
         action: 'name',
       },
       {
@@ -148,6 +152,7 @@ export const CHAPTERS = [
         text: 'First, a safety check. Like a doctor, the scanner looks for risky things in your wallet.',
         scene: { bg: 'home', cast: ['sam:phone'], props: ['shield', 'magnifier'] },
         tools: ['wallet-scanner'],
+        also: [{ href: 'https://knodegames.com/trust.html', label: '🛡️ Knode Games trust check' }],
         action: 'scan',
       },
       {
@@ -195,6 +200,7 @@ export const CHAPTERS = [
         text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
+        also: [{ href: 'https://afewpools.com/swap.html?in=KOIN&out=UP&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
       },
       {
@@ -211,9 +217,10 @@ export const CHAPTERS = [
       },
       {
         id: 'add-liquidity',
-        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in the A Few Pools pool. You earn a share of swap fees!',
+        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in A Few Pools. You get a share of swap fees!',
         scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
         tools: [],
+        also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
         action: 'add-liquidity',
       },
       {
@@ -299,7 +306,7 @@ export const CHAPTERS = [
       },
       {
         id: 'stake',
-        text: 'Make a staking pool: people park your coin and earn rewards. Then try one yourself: stake BUN, wait a week, collect.',
+        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake BUN, wait a week, collect.',
         scene: { bg: 'bakery', cast: ['sam:happy', 'ana:cheer'], props: ['coins', 'lock'] },
         tools: ['token-lock'],
         action: 'stake',
@@ -317,13 +324,6 @@ export const CHAPTERS = [
         scene: { bg: 'bakery', cast: ['sam:point', 'ana:wave', 'lee:stand'], props: ['keys'] },
         tools: ['multisig'],
         toy: 'multisig',
-      },
-      {
-        id: 'vote',
-        text: 'New flavor? BUN holders vote! Your BUN is locked while you vote, so nobody can vote twice.',
-        scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave'], props: ['ballot'] },
-        tools: ['dao-voting'],
-        action: 'vote',
       },
       {
         id: 'poll',
@@ -353,6 +353,27 @@ export const CHAPTERS = [
     ],
   },
   {
+    id: 'bun-dao',
+    title: 'The BUN DAO',
+    emoji: '🗳️',
+    pages: [
+      {
+        id: 'dao',
+        text: 'A DAO is a club where the members decide together. In the BUN DAO, anyone holding BUN can make a proposal. Make one!',
+        scene: { bg: 'town', cast: ['sam:point', 'mia:wave', 'lee:stand'], props: ['ballot'], say: 'Your idea?' },
+        tools: ['dao-voting'],
+        action: 'dao',
+      },
+      {
+        id: 'vote',
+        text: 'Now BUN holders vote yes or no. Your BUN is locked while you vote, so nobody can vote twice. Then count the votes!',
+        scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave', 'kim:cheer'], props: ['ballot'] },
+        tools: ['dao-voting'],
+        action: 'vote',
+      },
+    ],
+  },
+  {
     id: 'evening',
     title: 'Who keeps it running?',
     emoji: '🌙',
@@ -362,6 +383,7 @@ export const CHAPTERS = [
         text: 'Many computers keep the notebook going. They are called nodes. The health board shows if they are well.',
         scene: { bg: 'night', cast: ['sam:point'], props: ['server', 'heart'] },
         tools: ['health-board'],
+        also: [{ href: 'https://knodegames.com/node.html', label: '🖥️ Knode Games node check' }],
       },
       {
         id: 'node-list',
@@ -451,7 +473,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'recap',
-        text: 'What a day! You made a wallet, earned coins, stayed safe, traded, filled a pool and launched your own coin.',
+        text: 'What a day! You made a wallet, got coins, stayed safe, traded, filled a pool and launched your own coin.',
         scene: { bg: 'night', cast: ['sam:cheer:happy', 'jo:wave'], props: ['buns'] },
         tools: [],
         quiz: {

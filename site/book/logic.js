@@ -46,3 +46,10 @@ export function raffleWinner(blockId, entries) {
 export function wordCount(text) {
   return String(text).trim().split(/\s+/).filter(Boolean).length;
 }
+
+// Sam's next move: often the same one again (a little run of it), then something new, at random.
+export function nextMove(moves, last, random = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n) {
+  if (last && random(100) < 40) return last;
+  const others = moves.filter((m) => m !== last);
+  return others[random(others.length)];
+}

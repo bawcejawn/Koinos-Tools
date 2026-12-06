@@ -209,3 +209,20 @@ a.real-tool .try-icon { font-size: 1rem; }
 }
 .preview, .perm, .act-table, .act-addr, .key-box, .act-field input { color: #1c1c22; }
 .act-say.flash { margin: 0 0 .5rem; width: fit-content; }
+
+/* v1.2: key safety check, copy buttons, what-now notes, partner links, locks */
+.key-check { background: #fff4f4; border: 2px solid #f3b4b4; border-radius: 12px; padding: .6rem .8rem; margin: .5rem 0; display: grid; gap: .4rem; color: #1c1c22; }
+.act-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .95rem; }
+.act-check input { width: 1.2rem; height: 1.2rem; margin-top: .1rem; flex: none; }
+.act-col { display: grid; gap: .4rem; }
+.act-col .act-btn { text-align: left; }
+.act-next { margin: .6rem 0 0; padding: .5rem .7rem; background: #fff8e1; border-radius: 10px; color: #5a4300; font-size: .95rem; }
+.ws-copy { border: 0; background: #ece6ff; border-radius: 8px; padding: .1rem .45rem; cursor: pointer; font: inherit; font-size: .85rem; }
+.ws-coin.locked { background: #fff1d6; color: #7a4b00; }
+.real-tools.also .act-link { margin-right: .6rem; }
+.act-link { overflow-wrap: anywhere; }
+.act-field select { font: inherit; padding: .4rem .5rem; border-radius: 8px; border: 1px solid #cfc6ef; background: #fff; color: #1c1c22; }
+@media (prefers-color-scheme: dark) {
+  .act-next { background: #3a3220; color: #ffe7a8; }
+  .ws-copy { background: #3a3160; color: #fff; }
+}

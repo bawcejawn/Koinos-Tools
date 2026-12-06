@@ -236,12 +236,70 @@ test('locks, staking and voting', () => {
   L.waitWeek(l);
   assert.equal(L.unstake(l), L.parseAmount('0.4'), '1% a week for 2 weeks on 20 BUN');
   assert.equal(l.locks[0].left, 365 - 14);
-  assert.throws(() => L.vote(l, 'vanilla', L.units(1)), /Pick a flavor/);
-  L.vote(l, 'chocolate', L.units(10));
-  assert.throws(() => L.vote(l, 'strawberry', L.units(10)), /already voted/);
-  const before = L.balanceOf(l, ME, 'BUN');
-  L.endVote(l);
-  assert.equal(L.balanceOf(l, ME, 'BUN'), before + L.units(10));
+});
+
+test('locks open only when their days are up, and the wallet bar can count what is locked', () => {
+  const l = L.newLedger(ME);
+  L.createToken(l, 'Sam Cakes', 'CAKE');
+  L.lockTokens(l, 'CAKE', L.units(1000), 7, 'team coins');
+  assert.equal(L.lockedOf(l, 'CAKE'), L.units(1000));
+  assert.throws(() => L.openLock(l, 0), /Still locked: 7 days/);
+  assert.throws(() => L.openLock(l, 5), /No such lock/);
+  L.waitWeek(l);
+  L.openLock(l, 0);
+  assert.equal(L.balanceOf(l, ME, 'CAKE'), L.units(1_000_000));
+  assert.equal(L.lockedOf(l, 'CAKE'), 0n);
+  assert.throws(() => L.openLock(l, 0), /Already taken out/);
+});
+
+test('launch options: supply choices, taxes 0 to 10%, code lock', () => {
+  const l = L.newLedger(ME);
+  assert.throws(() => L.createToken(l, 'Big Coin', 'BIG', { supply: 5n }), /supply choices/);
+  assert.throws(() => L.createToken(l, 'Big Coin', 'BIG', { buyTaxBps: 1001 }), /0% to 10%/);
+  assert.throws(() => L.createToken(l, 'Big Coin', 'BIG', { sellTaxBps: -1 }), /0% to 10%/);
+  L.createToken(l, 'Big Coin', 'BIG', { supply: 1_000_000_000n, buyTaxBps: 250, sellTaxBps: 500, lockCode: true });
+  assert.equal(L.balanceOf(l, ME, 'BIG'), L.units(1_000_000_000));
+  assert.equal(L.ownSupply(l), L.units(1_000_000_000));
+  assert.deepEqual(l.tokens.BIG.rules, { buyTaxBps: '250', sellTaxBps: '500', taxTo: ME, codeLocked: true });
+});
+
+test('the BUN DAO: holders propose, vote with locked BUN, and the count decides', () => {
+  const l = L.newLedger(ME);
+  assert.throws(() => L.propose(l, 'flavor'), /Hold at least 10 BUN/);
+  assert.throws(() => L.vote(l, 'yes', L.units(1)), /proposal first/);
+  L.claim(l, 'welcome');
+  assert.throws(() => L.propose(l, 'nope'), /Pick a proposal/);
+  L.propose(l, 'sunday');
+  assert.throws(() => L.propose(l, 'flavor'), /already made/);
+  assert.throws(() => L.endVote(l), /Vote first/);
+  assert.throws(() => L.vote(l, 'maybe', L.units(1)), /yes or no/);
+  L.vote(l, 'yes', L.units(10));
+  assert.throws(() => L.vote(l, 'no', L.units(10)), /already voted/);
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(90), 'the vote locks 10 BUN');
+  // friends: 210 yes, 260 no; your 10 yes is not enough
+  assert.equal(L.endVote(l), false);
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(100), 'BUN back when the vote ends');
+  assert.throws(() => L.endVote(l), /over/);
+  assert.throws(() => L.vote(l, 'yes', L.units(1)), /over/);
+  const k = L.newLedger(ME);
+  L.claim(k, 'welcome');
+  L.propose(k, 'school');
+  L.vote(k, 'no', L.units(10));
+  assert.equal(L.endVote(k), true, '400 yes beats 90 + 10 no');
+});
+
+test('an older saved book (with the flavor vote) still loads, and its locked BUN comes back', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  const old = JSON.parse(L.save(l));
+  delete old.dao;
+  old.vote = { yes: '0', no: '0', mine: 'chocolate', locked: String(L.units(10)) };
+  old.bal[ME].BUN = String(L.units(90));
+  const back = L.load(JSON.stringify(old), ME);
+  assert.ok(back);
+  assert.equal(back.dao, null);
+  assert.equal(back.vote, undefined);
+  assert.equal(L.balanceOf(back, ME, 'BUN'), L.units(100));
 });
 
 test('saved practice comes back only for the same wallet', () => {

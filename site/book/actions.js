@@ -32,6 +32,63 @@ function input(value, attrs = {}) {
   for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
   return i;
 }
+function check(labelText) {
+  const l = make('label', 'act-check');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  l.append(box, make('span', null, labelText));
+  return { label: l, box };
+}
+// Every outside link opens in a new tab, so the reader never loses their place in the book.
+export function outLink(href, text) {
+  const a = make('a', 'act-link', text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+export const KONDOR_STORE = 'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl';
+
+async function copyText(text, said, okText) {
+  try {
+    await navigator.clipboard.writeText(text);
+    said.className = 'act-say good';
+    said.textContent = okText;
+  } catch {
+    said.className = 'act-say oops';
+    said.textContent = 'Copy did not work here. Select the text and copy it by hand.';
+  }
+}
+
+// The secret key is shown only after two safety checks are ticked, with a Copy button, and it hides
+// itself after a minute. This is the only place in the book that reads the key.
+function keyReveal(anchor, ctx, done) {
+  anchor.parentNode.querySelectorAll('.key-check, .key-box').forEach((n) => n.remove());
+  const gate = make('div', 'key-check');
+  gate.append(make('p', 'act-say oops', '🔐 Your key is the one thing that controls your coins. Anyone who sees it can take them.'));
+  const c1 = check('Nobody can see my screen right now.');
+  const c2 = check('I will never type it into a website or send it to anyone, not even "support".');
+  const reveal = btn('👁️ I am ready: show it', () => {
+    const key = ctx.wallet().wif;
+    const box = make('div', 'key-box');
+    const said = make('p', 'act-say');
+    box.append(make('p', 'act-say oops', 'Secret! It hides again in one minute.'), make('code', 'act-addr', key));
+    const row = make('div', 'act-row');
+    row.append(btn('📋 Copy key', () => copyText(key, said, 'Copied. Paste it only into Kondor or your backup, then copy something else.'), 'act-btn secondary'));
+    if (done) row.append(btn(done.label, () => { box.remove(); done.run(); }, 'act-btn secondary'));
+    row.append(btn('Hide', () => box.remove(), 'act-btn secondary'));
+    box.append(row, said);
+    gate.replaceWith(box);
+    setTimeout(() => box.remove(), 60_000);
+  });
+  reveal.disabled = true;
+  const update = () => { reveal.disabled = !(c1.box.checked && c2.box.checked); };
+  c1.box.addEventListener('change', update);
+  c2.box.addEventListener('change', update);
+  gate.append(c1.label, c2.label, reveal, btn('Not now', () => gate.remove(), 'act-btn secondary'));
+  anchor.after(gate);
+}
+
 const err = (e) => (e instanceof Ledger.LedgerError ? e.message : `Something went wrong: ${e?.message ?? e}`);
 
 // The book sets this before it draws a step: rerender() and flash() after a step succeeds.
@@ -122,6 +179,7 @@ function claimAction(id) {
 export const ACTIONS = {
   'make-wallet': {
     title: 'Make your guest wallet',
+    after: 'Your address is in the wallet bar at the top. Tap 📋 there to copy it. Next: back up your key.',
     done: (ctx) => Boolean(ctx.wallet()),
     render(root, ctx) {
       const w = ctx.wallet();
@@ -144,6 +202,7 @@ export const ACTIONS = {
 
   backup: {
     title: 'Back up your key',
+    after: 'Keep the backup private. If this browser is cleared, the backup brings your wallet back (in Kondor).',
     skippable: true,
     done: (ctx) => Boolean(ctx.wallet()?.backedUp || ctx.wallet()?.kondor),
     render(root, ctx) {
@@ -163,13 +222,7 @@ export const ACTIONS = {
         ctx.setWallet({ ...w, backedUp: true });
         ctx.rerender();
       });
-      const show = btn('👁️ Show my key', () => {
-        root.querySelector('.key-box')?.remove();
-        const box = make('div', 'key-box');
-        box.append(make('p', 'act-say oops', 'Secret! Do not show this to anyone, and never paste it into a website.'), make('code', 'act-addr', w.wif));
-        box.append(btn('I wrote it down', () => { ctx.setWallet({ ...ctx.wallet(), backedUp: true }); ctx.rerender(); }, 'act-btn secondary'), btn('Hide', () => box.remove(), 'act-btn secondary'));
-        show.after(box);
-      }, 'act-btn secondary');
+      const show = btn('👁️ Show my key', () => keyReveal(row, ctx, { label: 'I wrote it down', run: () => { ctx.setWallet({ ...ctx.wallet(), backedUp: true }); ctx.rerender(); } }), 'act-btn secondary');
       row.append(download, show);
       root.append(row);
       if (w.backedUp) root.append(make('p', 'act-say good', '✓ Backed up. Check the file is in your Downloads, and keep it somewhere safe.'));
@@ -278,6 +331,7 @@ export const ACTIONS = {
   },
 
   revoke: {
+    after: 'The Copycat app can no longer touch your BUN. Check your permissions now and then, like locking your door.',
     title: 'Cancel the risky permission',
     done: (ctx) => Boolean(ctx.L()) && !ctx.L().allowances.some((a) => a.owner === ctx.L().me),
     render(root, ctx) {
@@ -327,6 +381,7 @@ export const ACTIONS = {
 
   swap: {
     title: 'Swap BUN for FLOUR on A Few Pools',
+    after: 'Your new FLOUR is in your wallet (see the bar at the top). The pool now holds a bit more BUN and a bit less FLOUR, so the price moved.',
     done: (ctx) => Boolean(ctx.L()?.done.swap),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -340,7 +395,7 @@ export const ACTIONS = {
         } catch (e) { q.textContent = err(e); }
       };
       amount.addEventListener('input', show);
-      root.append(field('BUN to swap', amount), q, make('p', 'act-hint', '🏊 Best price: the BUN/FLOUR pool on A Few Pools (fee 0.3%).'));
+      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR.`), field('BUN to swap', amount), q, make('p', 'act-hint', '🏊 Best price: the BUN/FLOUR pool on A Few Pools (fee 0.3%).'));
       root.append(btn('💱 Swap', () => {
         let a;
         try { a = parseAmount(amount.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
@@ -358,6 +413,7 @@ export const ACTIONS = {
 
   'add-liquidity': {
     title: 'Add liquidity on A Few Pools',
+    after: 'Your BUN and FLOUR are in the A Few Pools pool now, not in your wallet. Your pool share (🏊 in the bar) gets a share of the swap fees. Next page: take some back out.',
     done: (ctx) => Boolean(ctx.L()?.done.lp),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -370,12 +426,12 @@ export const ACTIONS = {
         try { flour.textContent = `+ about ${fmt((parseAmount(bun.value) * BigInt(p.r[1])) / BigInt(p.r[0]))} FLOUR (the pool keeps ${ratio} BUN for each FLOUR)`; } catch (e) { flour.textContent = err(e); }
       };
       bun.addEventListener('input', show);
-      root.append(field('BUN to put in', bun), flour);
+      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR. A Few Pools takes both, in the pool's ratio.`), field('BUN to put in', bun), flour);
       root.append(btn('🏊 Add to the pool', () => {
         let a;
         try { a = parseAmount(bun.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const b = (a * BigInt(p.r[1])) / BigInt(p.r[0]) + 1n;
-        preview(root, [`Put ${fmt(a)} BUN and about ${fmt(b)} FLOUR into the A Few Pools BUN/FLOUR pool.`, 'You get pool shares. They earn a part of every swap fee.', 'You can take your coins back out any time.'], () => {
+        preview(root, [`Put ${fmt(a)} BUN and about ${fmt(b)} FLOUR into the A Few Pools BUN/FLOUR pool.`, 'You get pool shares: a share of the swap fees in this pool.', 'You can take your coins back out any time.'], () => {
           const r = Ledger.addLiquidity(L, L.me, 'BUN', 'FLOUR', a, b);
           Ledger.markDone(L, 'lp');
           ctx.commit(true);
@@ -388,6 +444,7 @@ export const ACTIONS = {
 
   'remove-liquidity': {
     title: 'Remove liquidity',
+    after: 'The BUN and FLOUR you took out are back in your wallet, with their share of the fees.',
     done: (ctx) => Boolean(ctx.L()?.done.unlp),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -396,7 +453,7 @@ export const ACTIONS = {
       if (shares <= 0n) return root.append(make('p', 'act-say oops', 'You have no pool shares yet.'), btn('Go add liquidity', () => ctx.goTo('add-liquidity'), 'act-btn secondary'));
       const row = make('div', 'act-row');
       for (const pct of [25n, 50n, 100n]) {
-        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools BUN/FLOUR pool.`, 'You get both BUN and FLOUR back, plus the fees your share earned.'], () => {
+        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools BUN/FLOUR pool.`, 'You get both BUN and FLOUR back, with your share of the swap fees.'], () => {
           const out = Ledger.removeLiquidity(L, L.me, 'BUN', 'FLOUR', (shares * pct) / 100n);
           Ledger.markDone(L, 'unlp');
           ctx.commit(true);
@@ -411,45 +468,93 @@ export const ACTIONS = {
     title: 'Move to a real wallet (optional)',
     skippable: true,
     done: (ctx) => Boolean(ctx.wallet()?.kondor),
+    after: 'Your coins live on the chain, not in the book. Kondor (or Koin Vault) can now use the same address in any Koinos app.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const w = ctx.wallet();
-      if (w.kondor) return root.append(make('p', 'act-say good', `✓ Kondor connected: ${ctx.short(w.kondor)}. The warning is gone.`));
-      const steps = make('ol', 'act-steps');
-      for (const s of ['Install Kondor from the Chrome Web Store (or Koin Vault on your phone).', 'In Kondor, choose Import account and paste your key (press "Show my key" on the backup page).', 'Come back here and press Connect Kondor.']) steps.append(make('li', null, s));
       const said = make('p', 'act-say');
-      root.append(steps, btn('🔐 Connect Kondor', async () => {
+      if (w.kondor === w.address) return root.append(make('p', 'act-say good', `✓ Kondor is connected with your guest wallet ${ctx.short(w.address)}. The warning is gone.`));
+      if (w.kondor) root.append(make('p', 'act-say oops', `Kondor is connected, but with another account (${ctx.short(w.kondor)}). Your book coins are in ${ctx.short(w.address)}. Do step 2 to bring that account into Kondor, then connect again.`));
+      const steps = make('ol', 'act-steps');
+      const s1 = make('li', null, 'Get Kondor for Chrome (or Koin Vault on your phone): ');
+      s1.append(outLink(KONDOR_STORE, 'Kondor in the Chrome Web Store'));
+      const s2 = make('li', null, 'In Kondor, choose Import account (or Add account, then Import) and paste your key. ');
+      const copyKey = btn('🔑 Show and copy my key', () => keyReveal(s2, ctx), 'act-btn secondary small');
+      s2.append(copyKey);
+      const s3 = make('li', null, 'Unlock Kondor, then press Connect Kondor here. ');
+      s3.append(btn('🔐 Connect Kondor', async () => {
         said.className = 'act-say';
         said.textContent = 'Check Kondor…';
         try {
           const address = await ctx.connectKondor();
           ctx.setWallet({ ...ctx.wallet(), kondor: address });
-          said.className = 'act-say good';
-          said.textContent = address === w.address ? '✓ Connected, and it is your guest wallet. Well done!' : `✓ Connected Kondor ${ctx.short(address)}. Your book coins stay in the guest wallet for now.`;
+          ctx.flash(address === w.address ? '🎉 Connected, and it is your guest wallet. Well done!' : `Connected Kondor ${ctx.short(address)}, which is another account.`);
           ctx.rerender();
         } catch (e) {
           said.className = 'act-say oops';
           said.textContent = err(e);
         }
-      }), said, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until a real wallet is connected.'));
+      }));
+      steps.append(s1, s2, s3);
+      root.append(steps, said, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until Kondor holds your guest wallet, or your key is backed up.'));
     },
   },
 
   'create-token': {
     title: 'Launch your own coin',
     done: (ctx) => Boolean(ctx.L()?.own),
+    after: 'Your coin is in your wallet (see the bar at the top). Next: share it with an airdrop, lock some, and open a staking pool.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      if (L.own) return root.append(make('p', 'act-say good', `✓ You launched ${L.tokens[L.own].name} (${L.own}).`));
+      if (L.own) {
+        const t = L.tokens[L.own];
+        const r = t.rules ?? { buyTaxBps: '0', sellTaxBps: '0', codeLocked: false };
+        const pct = (bps) => `${Number(bps) / 100}%`;
+        return root.append(make('p', 'act-say good', `✓ You launched ${t.name} (${L.own}).`), table([
+          ['Supply', `${fmt(BigInt(t.supply))}, fixed forever`],
+          ['Buy tax', `${pct(r.buyTaxBps)} (paid when someone buys from a pool)`],
+          ['Sell tax', `${pct(r.sellTaxBps)} (paid when someone sells to a pool)`],
+          ['Taxes go to', 'your wallet'],
+          ['Code', r.codeLocked ? 'locked forever: nobody can change it' : 'you can still lower the taxes'],
+        ], ['Your coin\'s rules', '']));
+      }
       const name = input('Sam Cakes', { 'aria-label': 'Coin name', maxlength: '24' });
       const sym = input('CAKE', { 'aria-label': 'Coin symbol', maxlength: '8' });
       sym.addEventListener('input', () => { sym.value = sym.value.toUpperCase(); });
-      root.append(field('Name', name), field('Symbol', sym), make('p', 'act-hint', `Supply: ${Ledger.OWN_SUPPLY.toLocaleString('en-US')}, fixed forever. No tax. Made from the checked launch template. Next: airdrop it, lock some, and open a staking pool.`));
+      const supply = document.createElement('select');
+      supply.setAttribute('aria-label', 'Supply');
+      for (const n of Ledger.SUPPLY_CHOICES) {
+        const o = make('option', null, n.toLocaleString('en-US'));
+        o.value = String(n);
+        if (n === Ledger.OWN_SUPPLY) o.selected = true;
+        supply.append(o);
+      }
+      const buyTax = input('0', { inputmode: 'decimal', 'aria-label': 'Buy tax percent' });
+      const sellTax = input('0', { inputmode: 'decimal', 'aria-label': 'Sell tax percent' });
+      const lockCode = check('Lock the code forever (nobody, not even you, can change the rules)');
+      const taxRow = make('div', 'act-row');
+      taxRow.append(field('Buy tax %', buyTax), field('Sell tax %', sellTax));
+      root.append(field('Name', name), field('Symbol', sym), field('How many coins, ever', supply), taxRow, lockCode.label,
+        make('p', 'act-hint', 'Taxes: 0% to 10%. Most coins use 0%. After launch they can only go down.'));
+      const toBps = (text) => {
+        if (!/^\d{1,2}(\.\d)?$/.test(String(text).trim())) throw new Ledger.LedgerError('Taxes: a number from 0 to 10, like 0, 2 or 2.5');
+        return Math.round(Number(text) * 100);
+      };
       root.append(btn('🚀 Launch', () => {
-        try { Ledger.checkNewToken(name.value, sym.value, Object.keys(L.tokens)); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
-        preview(root, [`Make a new coin: ${name.value.trim()} (${sym.value}).`, `${Ledger.OWN_SUPPLY.toLocaleString('en-US')} coins, all sent to you. Nobody can ever make more.`, 'Code: the checked launch template, the same one anyone can verify.'], () => {
-          Ledger.createToken(L, name.value, sym.value);
+        let opts;
+        try {
+          Ledger.checkNewToken(name.value, sym.value, Object.keys(L.tokens));
+          opts = { supply: BigInt(supply.value), buyTaxBps: toBps(buyTax.value), sellTaxBps: toBps(sellTax.value), lockCode: lockCode.box.checked };
+          if (opts.buyTaxBps > 1000 || opts.sellTaxBps > 1000) throw new Ledger.LedgerError('Taxes go from 0% to 10%');
+        } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
+        preview(root, [
+          `Make a new coin: ${name.value.trim()} (${sym.value}).`,
+          `${opts.supply.toLocaleString('en-US')} coins, all sent to you. Nobody can ever make more.`,
+          `Buy tax ${opts.buyTaxBps / 100}%, sell tax ${opts.sellTaxBps / 100}%.${opts.lockCode ? ' Code locked forever.' : ''}`,
+          'Code: the checked launch template, the same one anyone can verify.',
+        ], () => {
+          Ledger.createToken(L, name.value, sym.value, opts);
           ctx.commit(true);
           return `🎉 ${sym.value} is born! It is in your wallet.`;
         });
@@ -466,7 +571,7 @@ export const ACTIONS = {
       if (L.done.drop) return root.append(make('p', 'act-say good', L.done.drop === 'kept' ? '✓ You kept your coins.' : '✓ Airdrop sent!'));
       const to = Ledger.holders(L, 'BUN').filter((h) => h !== L.me);
       root.append(make('p', 'act-hint', `${to.length} wallets hold BUN: ${to.join(', ')}. They get it straight away, no claim needed.`));
-      const each = input('1000', { inputmode: 'decimal', 'aria-label': 'Coins for each holder' });
+      const each = input(String(Ledger.ownSupply(L) / units(1000) < 1000n ? Ledger.ownSupply(L) / units(1000) : 1000n), { inputmode: 'decimal', 'aria-label': 'Coins for each holder' });
       root.append(field(`${L.own} for each holder`, each));
       const row = make('div', 'act-row');
       row.append(btn('🎁 Send the airdrop', () => {
@@ -486,21 +591,36 @@ export const ACTIONS = {
   lock: {
     title: 'Lock some of your coins',
     done: (ctx) => (ctx.L()?.locks.length ?? 0) > 0,
+    after: 'Your locked coins are not in your wallet now: they sit in the token lock contract, where anyone can see them. When the days run out, come back here and press Take out.',
     render(root, ctx) {
       if (needWallet(root, ctx) || needToken(root, ctx)) return;
       const L = ctx.L();
-      for (const l of L.locks) root.append(make('p', 'act-say good', `🔒 ${fmt(BigInt(l.amount))} ${l.token} locked: ${l.left} of ${l.days} days left (${l.label}).`));
-      const amount = input('100000', { inputmode: 'decimal', 'aria-label': 'Coins to lock' });
+      if (L.locks.length) {
+        root.append(table(L.locks.map((l) => [
+          `${fmt(BigInt(l.amount))} ${l.token}`,
+          l.opened ? 'taken out ✓' : l.left > 0 ? `🔒 ${l.left} of ${l.days} days to go` : '🔓 open now',
+        ]), ['In the token lock', 'Status']));
+        L.locks.forEach((l, i) => {
+          if (!l.opened && l.left === 0) {
+            root.append(btn(`Take out ${fmt(BigInt(l.amount))} ${l.token}`, () => preview(root, [`Take ${fmt(BigInt(l.amount))} ${l.token} out of the token lock, back to your wallet.`], () => {
+              Ledger.openLock(L, i);
+              ctx.commit(true);
+              return '🎉 Back in your wallet.';
+            }), 'act-btn secondary'));
+          }
+        });
+      }
+      const tenth = Ledger.ownSupply(L) / units(10);
+      const amount = input(String(tenth), { inputmode: 'decimal', 'aria-label': 'Coins to lock' });
       const days = input('365', { inputmode: 'numeric', 'aria-label': 'Days' });
       root.append(field(`${L.own} to lock`, amount), field('For how many days', days));
       root.append(btn('🔒 Lock them', () => {
         let a;
         try { a = parseAmount(amount.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const d = Number(days.value);
-        preview(root, [`Lock ${fmt(a)} ${L.own} for ${d} days in the token lock.`, 'Nobody, not even you, can take them out early. Anyone can see the lock.'], () => {
+        preview(root, [`Lock ${fmt(a)} ${L.own} for ${d} days in the token lock.`, 'Nobody, not even you, can take them out early. Anyone can see the lock.', 'When the days are up, you take them out on this page.'], () => {
           Ledger.lockTokens(L, L.own, a, d, 'team coins');
           ctx.commit(true);
-          ctx.rerender();
           return '🎉 Locked. Buyers can trust you will not dump them.';
         });
       }));
@@ -509,14 +629,16 @@ export const ACTIONS = {
 
   stake: {
     title: 'Staking pools',
+    after: 'Your staking pool holds its rewards in the staking contract. People who stake your coin get them bit by bit. Your own BUN and reward are back in your wallet.',
     done: (ctx) => (ctx.L()?.stakingPools.length ?? 0) > 0 && Boolean(ctx.L()?.done.unstake),
     render(root, ctx) {
       if (needWallet(root, ctx) || needToken(root, ctx)) return;
       const L = ctx.L();
       if (L.stakingPools.length === 0) {
         root.append(make('p', 'act-title', `1. Make a staking pool for ${L.own}`));
-        return root.append(btn('🌱 Make it (10,000 coins of rewards)', () => preview(root, [`Make a staking pool for ${L.own}.`, `Put in ${fmt(units(10_000))} ${L.own} as rewards for people who stake.`], () => {
-          Ledger.makeStakingPool(L, L.own, units(10_000));
+        const rewards = Ledger.ownSupply(L) / 100n;
+        return root.append(btn(`🌱 Make it (${fmt(rewards)} ${L.own} of rewards)`, () => preview(root, [`Make a staking pool for ${L.own}.`, `Put in ${fmt(rewards)} ${L.own} (1% of your coins) as rewards for people who stake.`, 'People who stake your coin share these rewards over time.'], () => {
+          Ledger.makeStakingPool(L, L.own, rewards);
           ctx.commit(true);
           ctx.rerender();
           return '🎉 Your staking pool is open.';
@@ -526,6 +648,7 @@ export const ACTIONS = {
       const staked = L.stakes.reduce((t, s) => t + BigInt(s.amount), 0n);
       const weeks = L.stakes[0]?.weeks ?? 0;
       if (L.done.unstake) return root.append(make('p', 'act-say good', '✓ You staked, waited and collected your reward.'));
+      root.append(make('p', 'act-hint', 'On the real chain, rewards follow real time. Nobody can skip weeks: the skip button is only here to practice.'));
       if (staked === 0n) {
         return root.append(btn('Stake 20 BUN', () => preview(root, ['Stake 20 BUN in the bakery staking pool.', 'Take it back any time, with rewards.'], () => {
           Ledger.stake(L, units(20));
@@ -536,34 +659,63 @@ export const ACTIONS = {
       }
       root.append(make('p', 'act-big', `Staked: ${fmt(staked)} BUN · ${weeks} week${weeks === 1 ? '' : 's'}`));
       const row = make('div', 'act-row');
-      row.append(btn('⏩ Wait a week', () => { Ledger.waitWeek(L); ctx.commit(); ctx.rerender(); }, 'act-btn secondary'), btn('Collect', () => preview(root, ['Take your BUN out of the bakery staking pool, with its rewards.'], () => {
+      row.append(btn('⏩ Practice only: skip a week', () => { Ledger.waitWeek(L); ctx.commit(); ctx.rerender(); }, 'act-btn secondary'), btn('Collect', () => preview(root, ['Take your BUN out of the bakery staking pool, with its rewards.'], () => {
         const r = Ledger.unstake(L);
         Ledger.markDone(L, 'unstake');
         ctx.commit(true);
         ctx.rerender();
-        return `🎉 You earned ${fmt(r)} BUN!`;
+        return `🎉 Your reward: ${fmt(r)} BUN!`;
       })));
       root.append(row);
     },
   },
 
-  vote: {
-    title: 'Vote on the new flavor',
-    done: (ctx) => Boolean(ctx.L()?.vote.mine),
+  dao: {
+    title: 'Make a proposal to the BUN DAO',
+    done: (ctx) => Boolean(ctx.L()?.dao),
+    after: 'Your proposal is open. Turn the page to vote on it.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      if (L.vote.mine) {
-        root.append(make('p', 'act-say good', `✓ You voted ${L.vote.mine}.`));
-        if (BigInt(L.vote.locked) > 0n) root.append(btn('End the vote and get my BUN back', () => { Ledger.endVote(L); ctx.commit(true); ctx.rerender(); }, 'act-btn secondary'));
-        return;
+      if (L.dao) return root.append(make('p', 'act-say good', `✓ Your proposal: ${L.dao.title}`));
+      root.append(make('p', 'act-hint', `Anyone holding ${Ledger.PROPOSE_MIN} BUN or more can make a proposal. You hold ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN. Pick one:`));
+      const list = make('div', 'act-col');
+      for (const idea of Ledger.DAO_IDEAS) {
+        list.append(btn(`📜 ${idea.title}`, () => preview(root, [`Propose to the BUN DAO: ${idea.title}.`, 'BUN holders vote yes or no. The side with more BUN wins.'], () => {
+          Ledger.propose(L, idea.id);
+          ctx.commit(true);
+          return '🎉 Proposal made!';
+        }), 'act-btn secondary'));
+      }
+      root.append(list);
+    },
+  },
+
+  vote: {
+    title: 'Vote in the BUN DAO',
+    done: (ctx) => Boolean(ctx.L()?.dao?.ended),
+    after: 'The DAO decided. On mainnet, the result is on the chain for everyone to see, and the BUN you voted with comes back when the vote ends.',
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      const d = L.dao;
+      if (!d) return root.append(make('p', 'act-say oops', 'Make a proposal first.'), btn('Go to the BUN DAO', () => ctx.goTo('dao'), 'act-btn secondary'));
+      const total = BigInt(d.yes) + BigInt(d.no);
+      const yesPct = total > 0n ? Number((BigInt(d.yes) * 100n) / total) : 0;
+      const bar = make('progress', 'act-meter');
+      bar.max = 100;
+      bar.value = yesPct;
+      root.append(make('p', 'act-title', `📜 ${d.title}`), make('p', 'act-big', `👍 ${fmt(BigInt(d.yes))} BUN · 👎 ${fmt(BigInt(d.no))} BUN`), bar);
+      if (d.ended) return root.append(make('p', 'act-say good', d.passed ? '🎉 It passed! The bakery will do it.' : 'It did not pass this time. That is how a DAO works: the BUN holders decided.'));
+      if (d.mine) {
+        return root.append(make('p', 'act-say good', `✓ You voted ${d.mine} with ${fmt(BigInt(d.locked))} BUN (locked while the vote is open).`),
+          btn('🏁 End the vote and count', () => { const passed = Ledger.endVote(L); ctx.flash(passed ? '🎉 It passed!' : 'It did not pass.'); ctx.commit(true); ctx.rerender(); }, 'act-btn'));
       }
       const row = make('div', 'act-row');
-      for (const [choice, icon] of [['chocolate', '🍫'], ['strawberry', '🍓']]) {
-        row.append(btn(`${icon} ${choice}`, () => preview(root, [`Vote ${choice} with 10 BUN.`, 'Your 10 BUN is locked until the vote ends, then it comes back.'], () => {
+      for (const [choice, icon] of [['yes', '👍'], ['no', '👎']]) {
+        row.append(btn(`${icon} Vote ${choice}`, () => preview(root, [`Vote ${choice} with 10 BUN.`, 'Your 10 BUN is locked until the vote ends, then it comes back.'], () => {
           Ledger.vote(L, choice, units(10));
           ctx.commit(true);
-          ctx.rerender();
           return '🗳️ Voted!';
         })));
       }

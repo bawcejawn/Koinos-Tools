@@ -79,11 +79,12 @@ valid). Tools not live yet show up by themselves on the book's "Coming soon" pag
 Every step in the book is done inside the book (Carl, 2026-12-06), on a practice chain that lives only in the
 browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
 The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
-never typed in, shown only on "Show my key" or in the backup file, kept in localStorage, and checked against its
+never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
 address on load. The book's CSP allows `connect-src 'self'` only. The key holds nothing real yet: before any real
 coin goes to a guest wallet, encrypt the stored key with a passcode the reader picks (or stop storing it), because
 every page on this origin can read localStorage; that change needs an independent review. No other page may read
-the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06).
+the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
+every link in the book opens a new tab.
 
 ## Quality steps for every pull request
 
