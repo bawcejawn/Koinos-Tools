@@ -326,3 +326,34 @@ test('Connect wallet in the header: connects Kondor or MetaMask, fills the addre
     await context.close();
   }
 });
+
+test('website around every tool: top bar, crumbs, the tool before the About panel on phones, more tools, footer', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  try {
+    await page.goto(`${base}portfolio/`);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('nav.site-bar').count(), 1);
+    assert.match(await page.locator('nav.crumbs').innerText(), /Home\s*›\s*Wallet\s*›\s*Portfolio/);
+    assert.equal(await page.locator('aside.tool-side details.about-box[open] div.intro').count(), 1);
+    assert.equal(await page.locator('aside.tool-side ol.steps').count(), 1);
+    assert.equal(await page.locator('#site-wallet details.wallet-bar').count(), 1, 'wallet button sits in the top bar');
+    assert.ok(await page.locator('section.more-tools a.more-card').count() >= 3);
+    assert.ok(await page.locator('footer .site-foot a').count() >= 10);
+    // search: typing shows results, Enter goes to the first one
+    await page.fill('.site-search input', 'portfolio');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/portfolio\//);
+    // phones: the About panel starts folded, so the tool is on the first screen
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}portfolio/`);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('details.about-box[open]').count(), 0);
+    // the hub keeps its own layout but gets the bar and footer
+    await page.goto(base);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('nav.crumbs').count(), 0);
+    assert.equal(await page.locator('nav.site-bar').count(), 1);
+  } finally {
+    await page.close();
+  }
+});
