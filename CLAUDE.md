@@ -32,6 +32,10 @@ Windows.
   numbered one after the last with no gaps), mark it `building` when its pull request opens, and
   switch it to `live` (with its `page`) in the pull request that builds it. Keep its id, name and
   number stable. `tests/roadmap.test.js` checks all of this.
+- Roadmap kinds: `tool`, `standard`, `research`, `guide`, and `upgrade` (a numbered change to a tool we
+  already have, named in its `upgrades` field; once live its `page` is that tool's page and the hub shows no
+  card of its own, so no tool is listed twice). Items 58 to 107 are Carl's picks from
+  `docs/chain-memory/next-100.md` (2026-12-06); the other ideas there are phase 2.
 - Before building an item, check whether something like it already exists in the Koinos community
   (official repos, docs.koinos.io/resources, npm, GitHub topic `koinos`). Say what was found, and
   link to or build on it instead of copying.
