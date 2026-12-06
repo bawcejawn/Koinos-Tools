@@ -184,6 +184,18 @@ export const CHAPTERS = [
         action: 'look-up',
       },
       {
+        id: 'chain-memory',
+        text: 'Koinos remembers every contract ever made. Jo shows Sam four coins all called BTC. Only the past tells them apart.',
+        scene: { bg: 'chain', cast: ['sam:think:wow', 'jo:point'], props: ['blocks', 'magnifier'], say: 'Four BTCs?' },
+        tools: ['chain-memory'],
+        quiz: {
+          q: 'Two coins have the same name. How do you know which is real?',
+          options: ['Pick the cheaper one', 'Look up its address and history'],
+          answer: 1,
+          why: 'Anyone can copy a name. The address and its past cannot be copied.',
+        },
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },

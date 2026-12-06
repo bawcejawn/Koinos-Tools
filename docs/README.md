@@ -17,6 +17,9 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 
 ## Research
 
+- [Chain memory](research/chain-memory.md): what exists for a list of every Koinos contract, what the
+  whole-chain scan found, and how the chain memory page reads it (item 34).
+
 - [What A Few Pools can give Koinos Tools](research/a-few-pools-reuse.md): what Carl's A Few Pools
   repo already has for each item on the build list, what needs cleanup, and the license rule.
 - [Sources for the new tools](research/new-tools-sources.md): what A Few Pools, Knode Games and the

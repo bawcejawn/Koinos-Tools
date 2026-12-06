@@ -1,7 +1,8 @@
 # Chain memory (data)
 
-Every contract ever uploaded to Koinos mainnet, as open files. This is the data for roadmap item 34
-(Chain memory); its page comes in the pull request that builds that item.
+Every contract ever uploaded to Koinos mainnet, as open files, and a page to look any contract up:
+<https://bawcejawn.github.io/Koinos-Tools/chain-memory/> (roadmap item 34). The site serves the files at
+`https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/` (copied there by `npm run build:site`).
 
 Made by Carl's whole-chain scan on his own node (`npm run contract-scan`, read only), up to block
 **41,649,700**. All of it is public chain data: no keys, no private wallets, no node address.
@@ -16,13 +17,16 @@ Headline numbers: **180** contracts were upgraded at least once; **329** differe
 answer like a token, of which **664** are KoinDX pool shares and **309** are other tokens.
 
 ```js
-import { loadMemory, summarize } from './src/memory.js'; // Node.js 22+
-console.log(summarize(loadMemory()));
+import { loadMemory, summarize } from './src/memory.js'; // Node.js 22+ (reads the files)
+import { lookup } from './src/summary.js';                // pure functions, also used by the page
+const { index, uploads } = loadMemory();
+console.log(summarize({ index, uploads }), lookup(index, uploads, '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'));
 ```
 
 - Tests: `npm test` checks the files agree with each other (same contracts, upload counts, first uploads),
   are from mainnet, hold every token on our verified token list, and that the numbers in this README and in
   `docs/chain-memory/next-100.md` match the data.
+- `npm run test:chain-memory`: the page in a real browser (overview, look-ups, nothing read from outside the site).
 - To bring it up to date: [prompt 7](../../docs/chain-memory/learn-koinos-prompts.md) (Carl's node carries
   on from where the scan stopped).
 - The KOIN with the most uploads history is not always the live one: KOIN and VHP each have an old genesis

@@ -193,6 +193,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "chain-memory",
+  "page": "chain-memory",
+  "name": "Chain memory",
+  "icon": "🧠",
+  "tagline": "Every contract ever uploaded to Koinos, in one place",
+  "category": "developer"
+ },
+ {
   "id": "burn-rewards",
   "page": "burn-rewards",
   "name": "Burn and block reward calculator",
