@@ -387,6 +387,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       if (e.tax > 0n) { if (m.taxTo) m.bal.set(m.taxTo, b(m.taxTo) + e.tax); else m.supply -= e.tax; }
     };
     const holders = [W1, W2, W3, RP, TAXW];
+    // The contract's own words for each refusal the model predicts, so an unrelated failure can't pass as one.
+    const WHY = { 'from and to must differ': /must differ/, 'own address': /own address/, 'amount too large': /amount too large/, keep: /keep \d+ more/, insufficient: /insufficient balance/, 'not authorized': /not authorized/ };
     const checkChain = async (label) => {
       let sum = 0n;
       for (const h of holders) {
@@ -451,12 +453,12 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
             ? await viaRelay('transfer', { from, to, value: value.toString() })
             : (await t3(signers[from]).transfer({ from, to, value: value.toString() }, { onlyOperation: true })).operation;
           const run = sendOps(kind === 'pool' ? relayKey : signers[from], [op]);
-          if (typeof want === 'string') { await assert.rejects(run, undefined, `${label}: ${value} ${from}->${to} should fail (${want})`); tally.refused++; } else { await run; applyTransfer(from, to, want); tally.passed++; }
+          if (typeof want === 'string') { await assert.rejects(run, WHY[want], `${label}: ${value} ${from}->${to} should fail (${want})`); tally.refused++; } else { await run; applyTransfer(from, to, want); tally.passed++; }
         } else if (kind === 'burn') {
           const from = rng.pick([W1, W2]);
           const value = rng.edgeAmount(b(from));
           const run = sendOps(signers[from], [(await t3(signers[from]).burn({ from, value: value.toString() }, { onlyOperation: true })).operation]);
-          if (b(from) < value) await assert.rejects(run, undefined, label);
+          if (b(from) < value) await assert.rejects(run, /insufficient balance/, label);
           else { await run; m.bal.set(from, b(from) - value); m.supply -= value; }
         } else if (kind === 'allowance') {
           // W approves the relay for X, then the relay pulls Y from W to someone.
@@ -470,7 +472,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
           // The relay can't use the wallet's signature: zero always fails, more than the allowance fails.
           if (y === 0n || y > x) want = 'not authorized';
           const run = sendOps(relayKey, [await viaRelay('transfer', { from, to, value: y.toString() })]);
-          if (typeof want === 'string') await assert.rejects(run, undefined, `${label}: pull ${y} of ${x}`);
+          if (typeof want === 'string') await assert.rejects(run, WHY[want], `${label}: pull ${y} of ${x}`);
           else { await run; applyTransfer(from, to, want); m.allow.set(`${from}>${RP}`, x - y); }
           const left = BigInt((await t3().allowance({ owner: from, spender: RP })).result?.value ?? '0');
           assert.equal(left, m.allow.get(`${from}>${RP}`), `${label}: allowance left`);

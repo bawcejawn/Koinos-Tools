@@ -273,11 +273,12 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     const before = (await current()).proposalCount;
     for (let k = 0; k < 20; k++) await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: `big ${k} ${'x'.repeat(60)}`, calls: [big(820), big(820), big(820), big(820), big(816)], life_ms: life })]);
     const page = await msFns().get_proposals({ start: '0', limit: 20 });
-    assert.ok(page.result.proposals.length >= 1 && page.result.proposals.length <= 20, 'a page stops before it gets too big');
+    assert.ok(page.result.proposals.length >= 1 && page.result.proposals.length < 20, 'a page stops before it gets too big');
     tt.diagnostic(`a page of the biggest proposals holds ${page.result.proposals.length}`);
     assert.equal((await readProposal(provider, MS, before + 1n)).calls.length, 5, 'the biggest proposal reads back');
     const listed = await listProposals(provider, MS);
     assert.equal(BigInt(listed.length), before + 20n > 100n ? 100n : before + 20n);
+    assert.deepEqual(listed.slice(0, 20).map((p) => p.id), Array.from({ length: 20 }, (_, k) => before + 20n - BigInt(k)), 'every big proposal is listed, newest first, none hidden');
     for (let k = 0; k < 20; k++) await raw(alice, [await op(alice, 'cancel', { id: String(before + 1n + BigInt(k)), owner: ALICE })]);
 
     // An old-style token that answers "false": the wallet marks the proposal done, the page says no tokens moved.
@@ -287,7 +288,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await raw(ftKey, [{ upload_contract: { contract_id: FT, bytecode: utils.encodeBase64url(readFileSync(FALSE_TOKEN)), abi: '' } }]);
     await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'false token', calls: [await transferCall(FT, MS, EVE, 5)], life_ms: life })]);
     const fp = await newest();
-    await assert.rejects(act(bob, 'approve', {}, { proposal: fp }), /reported no transfer/);
+    await assert.rejects(act(bob, 'approve', {}, { proposal: fp }), /balance of .* did not change: that token answered "no"/);
     assert.equal((await readProposal(provider, MS, fp.id)).status, 1, 'the contract itself can not tell: it is marked done');
 
     // Seeded random run: propose / approve / revoke / cancel by owners and a stranger, checked against a model.

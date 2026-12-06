@@ -444,7 +444,7 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         ok = b.locked > 0n;
         if (ok) { bal.set(who, bal.get(who) + b.locked); b.locked = 0n; b.choice = 0; }
       }
-      if (ok) { assert.equal(r, 'ok', `step ${i}`); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} should be refused`); tally.refused++; }
+      if (ok) { assert.equal(r, 'ok', `step ${i}`); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} should be refused`); assert.doesNotMatch(r, /mana|nonce|rc_limit|rc limit|timeout/i, `step ${i}: refused for an unrelated reason`); tally.refused++; }
       if (i % 8 === 7) {
         const p = await readProposal({ provider, address: D2, id: 1n });
         const want = totals();

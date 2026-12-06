@@ -84,8 +84,8 @@ test('the code keeps the promises the page makes', () => {
   assert.equal(LIMITS.maxLifeMs, 30 * 86_400_000);
   assert.match(src, /MAX_CALLS: u32 = 5;/);
   assert.equal(LIMITS.maxCalls, 5);
-  assert.match(src, /MAX_ARGS_BYTES: i32 = 8192;/);
-  assert.equal(LIMITS.maxArgsBytes, 8192);
+  assert.match(src, /MAX_ARGS_BYTES: i32 = 4096;/);
+  assert.equal(LIMITS.maxArgsBytes, 4096);
   assert.match(src, /MAX_TOTAL_ARGS_BYTES: i32 = 4096;/);
   assert.equal(LIMITS.maxTotalArgsBytes, 4096);
   assert.match(body('propose'), /total <= MAX_TOTAL_ARGS_BYTES/);

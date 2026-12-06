@@ -125,13 +125,15 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.equal(noOwnerUnlocked.level, 'warning');
   const burn = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ taxTo: '' }) }) }));
   assert.match(burn.lines.join(' '), /burned/);
-  assert.doesNotMatch(burn.lines.join(' '), /first build/);
+  assert.doesNotMatch(burn.lines.join(' '), /first build|older build/);
   // The first build (owner actions also passed through another app's contract) is still known, with a note.
   const old = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23' }) }));
   assert.equal(old.level, 'warning', 'the first build is raised to a warning while it still has an owner');
   assert.match(old.lines.join(' '), /first build of the template: an app the owner signs/);
   const second = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4' }) }));
   assert.doesNotMatch(second.lines.join(' '), /first build/);
+  assert.match(second.lines.join(' '), /older build of the template: its taxes round down/);
+  assert.equal(second.level, 'info');
   // No owner, taxes on, tax-free list kept: said plainly (a former owner may have kept a tax-free wallet).
   const kept = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '' }) }) }));
   assert.match(kept.lines.join(' '), /stay tax-free forever/);

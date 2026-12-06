@@ -40,11 +40,22 @@ they are missing, downloads the newest Koinos Tools, and runs every test, one af
 
 It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that
 failed, and saves `%USERPROFILE%\Koinos-Tools\test-results\summary.md`. If a test fails, send that file
-and the failed test's `.log` file from the same folder. If Docker Desktop was just installed, the line
+and the failed test's `.log` file from the same folder. Copy them somewhere else first: pasting the line
+again replaces the whole `Koinos-Tools` folder, logs included. If Docker Desktop was just installed, the line
 stops and asks for a restart: restart, open Docker Desktop once, then paste the line again.
 
 On a PC that already has the repo: `npm run full-check` (add `-- --only escrow,multisig` for just some,
 or `-- --from multisig` to finish a run that stopped).
+
+## Second review
+
+A seventh reviewer then read every change in this pull request. It found no critical or high problem,
+one medium (the multisig "nothing moved" check missed tokens with the older `token.transfer` event name;
+fixed as described below) and seven low ones, all fixed: the stress tests now check the contract's
+exact refusal words, the multisig page-size test checks every big proposal is listed, a confirmed airdrop
+batch whose block is final no longer waits for a missing receipt, build 2 of the launch token now gets an
+"older build" note, the full-check runner handles Windows folder names with `#` or `%`, and the secret
+scan skips the test logs.
 
 ## What "hard edge testing" covered
 
@@ -100,7 +111,7 @@ Builds 1 and 2 were only ever on test chains, but they stay known to the pages s
    our launch token) use the chain's check. Only lock tokens you trust, and prefer verified tokens.
 2. **Low, documented.** A token that charges a fee to the sender on payout would make claims fail.
    Fee tokens are already refused on deposit.
-3. **Low, measured.** Rounding dust: 55 units of 2^64-1 in the stress run. It stays in the contract.
+3. **Low, measured.** Rounding dust: under 100 units of 2^64-1 in the stress runs. It stays in the contract.
 4. **Low, open (page).** Anyone can make hundreds of tiny locks to slow the page's allowance check. The
    page says when the check is incomplete.
 5. **Info, fixed.** The "add rewards" text now shows the real end date (it only moves later).
@@ -110,11 +121,12 @@ Builds 1 and 2 were only ever on test chains, but they stay known to the pages s
 1. **Found by the stress test, fixed.** The Koinos SDK reads arguments and stored records into a 1 KB
    buffer by default. A proposal with more than about 1 KB of call data could be saved but never read
    back, so it could not be approved or cancelled. The wallet now has a 16 KB buffer, a proposal's calls
-   may hold at most 4096 bytes in all, and a page of proposals stops before it gets too big. The page
+   may hold at most 4096 bytes in all (and 4096 per call), and a page of proposals stops before it gets too big. The page
    reads proposals one at a time if a page read fails, so no proposal can hide behind a big one.
 2. **Medium, fixed in the page.** An old-style token that answers "false" instead of failing makes a
-   proposal look done when nothing moved. The page now checks the transfer events after the second
-   approval and says plainly if no tokens moved.
+   proposal look done when nothing moved. After the second approval the page now looks for each token's
+   transfer event (new and old event names) and, where one is missing, compares the wallet's balance
+   before and after. It says plainly when nothing moved, and only then suggests proposing again.
 3. **Info, fixed.** The wallet's own history now shows its proposals.
 4. Accepted, documented: an owner can be a contract; DEX routers can't pull from the wallet without an
    approval; the second approver pays the Mana for the calls.

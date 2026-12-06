@@ -242,6 +242,13 @@ export function describeLaunchToken(info) {
       raise('warning');
       lines.push('It uses the first build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
     }
+  }
+  if (info.codeSha256 !== TEMPLATE_SHA256) {
+    raise('info');
+    lines.push('It uses an older build of the template: its taxes round down (tiny sells can skip them), and tokens sent to the token\'s own address can be moved by whoever holds that address\'s key.');
+  }
+  if (s.owner) {
+    // what the owner can do is listed above
   } else if (s.code_locked && info.uploadNeedsContract) {
     lines.push('Nobody owns it any more and its code is locked: its taxes and lists can never change.');
     if (s.exempt_count > 0 && (s.buy_tax_bps > 0 || s.sell_tax_bps > 0)) {

@@ -436,7 +436,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         }
       }
       const r = await raw(s, ops);
-      if (ok) { assert.equal(r, 'ok', `step ${i} ${kind} by ${actor}`); await after(); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} ${kind} by ${actor} should be refused`); tally.refused++; }
+      if (ok) { assert.equal(r, 'ok', `step ${i} ${kind} by ${actor}`); await after(); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} ${kind} by ${actor} should be refused`); assert.doesNotMatch(r, /mana|nonce|rc_limit|rc limit|timeout/i, `step ${i}: refused for an unrelated reason`); tally.refused++; }
       if (i % 10 === 9) {
         for (const who of [A, B, C, ESC]) for (const tk of tokens) assert.equal(await balance(tk, who), b(who, tk), `step ${i}: ${who} ${tk}`);
         for (const tk of tokens) {

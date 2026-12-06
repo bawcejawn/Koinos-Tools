@@ -25,11 +25,11 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '6c1f77611e5f0fc116c5f48ad19765f85c009177acbc4f849ac7db3e1dc43e93': TEMPLATE, // never on mainnet before this build: older test builds dropped
+  '6ef3e83d3b75062ce496ba73a5417c6a3a47594d942075c2c73a496ee9bdd2c7': TEMPLATE, // never on mainnet before this build: older test builds dropped
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 8192, maxTotalArgsBytes: 4096, list: 20 });
+export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 4096, maxTotalArgsBytes: 4096, list: 20 });
 export const STATUS = Object.freeze({ 0: 'waiting', 1: 'done', 2: 'cancelled' });
 // KOIN's address on mainnet (a page shortcut; any token address can be typed).
 export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
@@ -324,7 +324,7 @@ export async function buildAction(kind, params, ctx) {
       } catch {
         throw new Error('Arguments: base64 bytes (from the app or developer that gave you this call).');
       }
-      if (bytes.length > LIMITS.maxArgsBytes) throw new Error('Arguments: too long (at most 8192 bytes).');
+      if (bytes.length > LIMITS.maxArgsBytes) throw new Error('Arguments: too long (at most 4096 bytes).');
       const call = { contract_id: contract, entry_point: entry, args: utils.encodeBase64url(bytes) };
       return {
         ...(await propose([call], title(params.title, 'Custom call'), [`Propose a call to contract ${contract} (entry point 0x${entry.toString(16).padStart(8, '0')}, ${bytes.length} bytes).`, 'The other owners will see it as an unknown call. Only use this when you know exactly what it does.'])),
@@ -489,11 +489,20 @@ export async function sendAction({ provider, nodeUrl, signer, wallet, built, net
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: me } });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
+  // Balances before, for the token sends this approval runs (an old token may answer "no" instead of failing).
+  const expect = [...new Set(built.expectTransfers ?? [])];
+  const before = new Map();
+  for (const tk of expect) before.set(tk, await readBalance(provider, tk, wallet).catch(() => null));
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
   onStep('confirm');
-  const missing = missingTransfers(built.expectTransfers, sent.receipt);
-  if (missing.length) {
-    throw new Error(`The proposal ran and is marked done, but ${missing.join(', ')} reported no transfer: the tokens may not have moved (some old tokens answer "no" instead of failing). Check the wallet's balance, and propose the send again if needed.`);
+  const noEvent = missingTransfers(expect, sent.receipt);
+  const stuck = [];
+  for (const tk of noEvent) {
+    const after = await readBalance(provider, tk, wallet).catch(() => null);
+    if (before.get(tk) !== null && after !== null && after === before.get(tk)) stuck.push(tk);
+  }
+  if (stuck.length) {
+    throw new Error(`The proposal ran and is marked done, but the wallet's balance of ${stuck.join(', ')} did not change: that token answered "no" instead of sending. Nothing of it moved. You can propose the send again.`);
   }
   return sent;
 }
@@ -504,7 +513,7 @@ export function missingTransfers(expect = [], receipt) {
   const events = receipt.events ?? [];
   const left = [...expect];
   for (const e of events) {
-    if (!/(^|\.)transfer_event$/.test(String(e?.name ?? ''))) continue;
+    if (!/(^|\.)transfer(_event)?$/.test(String(e?.name ?? ''))) continue;
     const i = left.indexOf(e.source);
     if (i >= 0) left.splice(i, 1);
   }

@@ -215,6 +215,7 @@ test('missingTransfers: a token send that emitted no transfer event is reported 
   assert.deepEqual(missingTransfers([T], undefined), []);
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'token.transfer_event' }] }), []);
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'koinos.contracts.token.transfer_event' }] }), []);
+  assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'token.transfer' }] }), [], 'older KCS-1/2 event name');
   assert.deepEqual(missingTransfers([T], { events: [{ source: U, name: 'token.transfer_event' }] }), [T]);
   assert.deepEqual(missingTransfers([T, T], { events: [{ source: T, name: 'token.transfer_event' }] }), [T], 'two sends need two events');
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'token.approve_event' }] }), [T]);

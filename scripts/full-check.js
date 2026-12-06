@@ -11,6 +11,7 @@
 // (that folder is git-ignored). The exit code is 0 only when everything passed.
 import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -97,12 +98,12 @@ function runOne(name, logFile) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const scripts = JSON.parse(readFileSync(new URL('package.json', `file://${ROOT}`), 'utf8')).scripts;
+  const scripts = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
   const runs = planRuns(scripts, opts);
   if (opts.list) { console.log(runs.join('\n')); return; }
   const problems = checkTools();
   if (problems.length) { console.error(`\n${problems.join('\n')}\n`); process.exitCode = 1; return; }
-  const dir = `${ROOT}test-results/`;
+  const dir = join(ROOT, 'test-results') + (process.platform === 'win32' ? '\\' : '/');
   mkdirSync(dir, { recursive: true });
   const started = new Date();
   const results = [];

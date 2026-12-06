@@ -290,7 +290,10 @@ export async function resolveUnknown({ provider, sender, progress }) {
         waiting = true;
       }
     } else if (found.reverted === null) {
-      waiting = true; // no receipt from this node: not settled
+      // No receipt from this node. A batch already confirmed (with a receipt) whose block is now final is done;
+      // anything else is not settled yet.
+      if (notFinal && found.blockNumber <= head.irreversible) progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, final: true };
+      else waiting = true;
     } else {
       progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, final: found.blockNumber <= head.irreversible, error: undefined };
     }
