@@ -37,7 +37,7 @@ test('signing: only through Kondor, and the page sends only what the library che
   assert.match(app, /window\.kondor\.getSigner\(address\)/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(app, /\.send\(|submit_transaction/);
-  assert.match(lib, /verify\(transaction\.transaction, \{ header \}\)/);
+  assert.match(lib, /transaction\.transaction = await signedAsBuilt\(transaction\.transaction, target, \{ chainId, network, header: rcChanged/);
   assert.match(lib, /checkNetwork\(provider, network\)/);
 });
 

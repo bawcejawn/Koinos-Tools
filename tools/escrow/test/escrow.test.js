@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, buildCancelOperations, buildCreateOperations, buildDeployOperations, buildTakeOperations,
   createSummary, describeDeal, describeError, formatAmount, normalizeDeal, parseAmount, readCreateForm, timeLeft, verifyTransaction,
+  checkedSigner, signedAsBuilt,
 } from '../src/escrow.js';
+import { Transaction } from 'koilib';
 
 const A = '1K7BPMXh4syFdHfD7MFfTx2iFKjT7r7Tht';
 const B = '18dpnf6eA7JvDH27is3UXC4vgwakjCbbAE';
@@ -123,6 +125,35 @@ test('what the wallet signed must be exactly what was built', () => {
   refused({ ...tx, operations: [{ call_contract: { ...operations[0].call_contract, contract_id: B } }] }, {}, /operations were changed/);
   refused({ ...tx, header: { ...header, rc_limit: '999' } }, { header }, /changed its rc_limit/);
   assert.throws(() => verifyTransaction(tx, { payer: B, operations }), /Nothing was sent/);
+});
+
+test('Kondor writes the operations its own way: kept when the signed id is ours, refused otherwise', async () => {
+  const operations = buildDeployOperations(ESC, new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+  const built = await Transaction.prepareTransaction({ header: { chain_id: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', rc_limit: '1000', nonce: 'KAE=', payer: ESC }, operations: JSON.parse(JSON.stringify(operations)) });
+  const target = { payer: ESC, operations };
+  // the same operations, written another way: keys in another order, base64 with padding, a default field left out
+  const u = operations[0].upload_contract;
+  const rewritten = { upload_contract: { authorizes_upload_contract: true, abi: u.abi, bytecode: `${u.bytecode.replace(/-/g, '+').replace(/_/g, '/')}${'='.repeat((4 - (u.bytecode.length % 4)) % 4)}`, contract_id: ESC, authorizes_transaction_application: true, authorizes_call_contract: true } };
+  const kondor = { ...built, operations: [rewritten], signatures: ['sig'] };
+  assert.throws(() => verifyTransaction(kondor, target, {}), /operations were changed/, 'plain text compare refuses it');
+  const kept = await signedAsBuilt(kondor, target, { header: built.header });
+  assert.deepEqual(kept.operations, operations, 'our own operations go out');
+  assert.equal(kept.id, built.id);
+  assert.deepEqual(kept.signatures, ['sig']);
+  // other operations shown under OUR id: the signature covers our id, so our operations are what goes out
+  const shown = await signedAsBuilt({ ...kondor, operations: [{ call_contract: { contract_id: ESC, entry_point: 1, args: '' } }] }, target, {});
+  assert.deepEqual(shown.operations, operations);
+  // a wallet that signed other operations has another id, so the rebuilt one never matches
+  const other = await Transaction.prepareTransaction({ header: { ...built.header, operation_merkle_root: undefined }, operations: [{ upload_contract: { ...u, authorizes_upload_contract: false } }] });
+  await assert.rejects(signedAsBuilt({ ...other, operations: [rewritten], signatures: ['sig'] }, target, {}), /operations were changed/);
+  await assert.rejects(signedAsBuilt({ ...kondor, id: undefined }, target, {}), /operations were changed/);
+  // header changes are still refused before anything else
+  await assert.rejects(signedAsBuilt({ ...kondor, header: { ...kondor.header, payer: A } }, target, {}), /another account pays/);
+  // the checked signer hands koilib the transaction with our operations
+  const signer = checkedSigner({ getAddress: () => ESC, signTransaction: async () => kondor }, (tx) => signedAsBuilt(tx, target, {}));
+  assert.deepEqual((await signer.signTransaction(built)).operations, operations);
+  const plain = checkedSigner({ getAddress: () => ESC, signTransaction: async (tx) => ({ ...tx, signatures: ['s'] }) }, () => undefined);
+  assert.deepEqual((await plain.signTransaction(built)).signatures, ['s'], 'a check that returns nothing keeps the signed copy');
 });
 
 test('errors in plain words', () => {
