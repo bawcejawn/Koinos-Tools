@@ -254,7 +254,7 @@ has) checked against a model of what each link was paid. The independent review 
 3. **Medium, fixed.** A token's symbol and name are one short plain line; a token that calls itself KOIN
    but is not the real KOIN is flagged in red.
 4. **Low, fixed.** The payee paying itself, and a tax taken back out of the payee, no longer count.
-5. **Low, fixed.** A part-paid link now sends only what is left (it used to send the full amount again).
+5. **Found while testing, fixed.** A part-paid link now sends only what is left (it used to send the full amount again).
 6. **Low, fixed.** Link ids are unbiased; fast tests now cover every wallet-tamper check.
 
 A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
