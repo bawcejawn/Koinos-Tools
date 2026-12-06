@@ -124,7 +124,8 @@ export function assertListedLockToken(chain, lock) {
 /**
  * Sends one Koinos action after checking the network and the contract. chain: the chain picked (default: a test
  * chain); the node must be on that network. A NEW lock on mainnet needs the mainnet switch on (chains.js), and KOIN
- * (or another token listed for the chain). Claim and refund always go, so locked coins are never trapped.
+ * (or another token listed for the chain). Claim and refund are never stopped by the switch; on mainnet they only
+ * touch locks of a listed token (KOIN): a lock someone made directly with another token is not handled here.
  * action: 'lock' { args } | 'claim' { id, secret } | 'refund' { id }.
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
  */

@@ -19,7 +19,7 @@
 // Nothing here sees a private key: Kondor (Koinos) or the person's EIP-1193 wallet (EVM) signs.
 
 import { CLAIM_SAFETY_MIN, checkTakerLock, secretMatches } from './swap.js';
-import { PAY_GAS, buildEvmClaim, buildEvmPayOut, canReceive, evmNow, payGas, readEvmHtlc, readEvmLock, sendEvmTx } from './evm.js';
+import { PAY_CHECK_GAS, buildEvmClaim, buildEvmPayOut, canReceive, evmNow, readEvmHtlc, readEvmLock, sendEvmTx } from './evm.js';
 
 const MINUTE = 60_000;
 
@@ -63,11 +63,11 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
     if (p.length) stop(p);
     const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
     if (!pay.ok && !secretPublic) stop([pay.reason, 'Don\'t claim now: your secret would become public while you can\'t be paid. Wait, and refund after your own deadline.']);
-    // the contract gives the payment a fixed PAY_GAS: a token that needs more than half of it would leave the
+    // the contract gives the payment a fixed PAY_GAS: a token that needs more than half of it might leave the
     // payment waiting, so a first claim is refused (stress-test review F4)
     if (pay.ok && !secretPublic) {
-      const g = await payGas(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
-      if (g === null || g * 2n > PAY_GAS) stop([`This token's payment needs ${g === null ? 'an unknown amount of' : `${g}`} gas, more than the swap contract safely gives it. Don't claim now: wait, and refund after your own deadline.`]);
+      const fits = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount, gas: PAY_CHECK_GAS });
+      if (!fits.ok) stop(['This payment needs more gas than the swap contract safely gives it, so it might not be paid at once. Don\'t claim now: wait, and refund after your own deadline.']);
     }
     const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain), onStep });
     onStep('confirm');

@@ -113,3 +113,26 @@ contract BrokenBalanceToken {
         allowance[f][msg.sender] -= v; balances[f] -= v; balances[to] += v; return true;
     }
 }
+
+/// A token whose transfer answers false (and moves nothing).
+contract ReturnsFalseToken is TestToken {
+    constructor() TestToken("NO", 18) {}
+    function transfer(address, uint256) external pure override returns (bool) { return false; }
+}
+
+/// A token whose transfer, once switched on, reverts with a huge answer (250 KB), to run the caller out of gas.
+contract LoudToken is TestToken {
+    bool public loud;
+    constructor() TestToken("LOUD", 18) {}
+    function setLoud(bool on) external { loud = on; }
+    function transfer(address to, uint256 v) external override returns (bool) {
+        if (loud) { assembly { revert(0, 250000) } }
+        _move(msg.sender, to, v);
+        return true;
+    }
+}
+
+/// A receiver that refuses coins with a huge answer (300 KB).
+contract LoudReceiver {
+    receive() external payable { assembly { revert(0, 300000) } }
+}

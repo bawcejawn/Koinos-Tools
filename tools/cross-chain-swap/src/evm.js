@@ -9,10 +9,10 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  'f5a9d359b6c690234028ca28b1fe30d65c46d73db66ebf43f9e6da5d56d9dc8a': 'koinos-tools-htlc/2',
+  '0d8e6269808d83a85387bf20f213ef58a4b493fbf702289f08be40ba81cb205f': 'koinos-tools-htlc/2',
 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
-export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_estimateGas', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
+export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
 const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const U256 = 2n ** 256n - 1n;
 
@@ -164,27 +164,13 @@ export async function readEvmLock(url, contract, id, opts) {
  * the payment as the swap contract (eth_call: nothing is sent, and the secret is never shown). USDC refuses a
  * frozen address and every payment while paused. Returns { ok } or { ok: false, reason }. Use amount 0 before
  * anything is locked (USDC still checks a frozen address), and the locked amount before a claim.
+ * gas: run the read with this gas limit (PAY_CHECK_GAS: does the payment fit in half the contract's payment gas?).
  */
-/**
- * Gas the payment of a claim would use (eth_estimateGas of the transfer, sent as the swap contract: no secret).
- * Answers null if the node can't estimate it (the payment would fail: canReceive says why).
- */
-export async function payGas(url, { contract, token, to, amount }, opts) {
-  const tx = sameAddress(token, NATIVE)
-    ? { from: contract, to, value: `0x${BigInt(amount).toString(16)}` }
-    : { from: contract, to: token, data: `${SEL.transfer}${addrWord(to)}${word(amount)}` };
-  try {
-    return BigInt(await rpc(url, 'eth_estimateGas', [tx], opts));
-  } catch (e) {
-    if (/did not answer|Could not reach|HTTP|not JSON/.test(e.message)) throw e;
-    return null;
-  }
-}
-
-export async function canReceive(url, { contract, token, to, amount }, opts) {
+export async function canReceive(url, { contract, token, to, amount, gas }, opts) {
   const tx = sameAddress(token, NATIVE)
     ? { from: contract, to, value: `0x${BigInt(amount).toString(16)}`, data: '0x' }
     : { from: contract, to: token, data: `${SEL.transfer}${addrWord(to)}${word(amount)}` };
+  if (gas !== undefined) tx.gas = `0x${BigInt(gas).toString(16)}`;
   const refused = (why) => ({ ok: false, reason: `The ${sameAddress(token, NATIVE) ? 'chain' : 'token'} would not pay ${to} right now (${why}). The address may be frozen by the token's issuer, or the token's transfers paused.` });
   try {
     const out = await rpc(url, 'eth_call', [tx, 'latest'], opts);
@@ -246,8 +232,11 @@ export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
 export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fixed PAY_GAS for the payment
-// The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must fit in half of it.
+// The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must work as a read
+// (eth_call) with half of it, plus the 21,000 every transaction costs. A read, not eth_estimateGas: on Arbitrum an
+// estimate also counts the cost of posting to Ethereum, which a payment inside the contract never pays.
 export const PAY_GAS = 200_000n;
+export const PAY_CHECK_GAS = PAY_GAS / 2n + 21_000n;
 export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
 export const buildEvmClaim = (contract, id, secret, chain) => ({
   to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? CLAIM_GAS,

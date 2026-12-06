@@ -469,7 +469,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
   });
 
   await t.test('stress review: a payment gets fixed gas, so a griefer can only make it wait, never fail the claim', async () => {
-    const { selector: sel, payGas, PAY_GAS } = await import('../src/evm.js');
+    const { selector: sel, PAY_CHECK_GAS } = await import('../src/evm.js');
     const addr = (a) => a.slice(2).toLowerCase().padStart(64, '0');
     const num = (v) => BigInt(v).toString(16).padStart(64, '0');
     const deadlineMs = async () => (await evmNow(evm.url)) + 24 * HOUR;
@@ -502,17 +502,16 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const s3 = newSecret();
     const h3 = await hashOf(s3);
     const id3 = await lockToken(G, h3);
-    const gas = await payGas(evm.url, { contract: E, token: G, to: EA, amount: 10n ** 18n });
-    t.diagnostic(`greedy token payment: ${gas} gas`);
-    assert.ok(gas * 2n > PAY_GAS, `${gas} gas`);
-    assert.equal((await payGas(evm.url, { contract: E, token: USDC, to: EA, amount: 0n })) * 2n < PAY_GAS, true, 'a normal token fits easily');
+    assert.equal((await canReceive(evm.url, { contract: E, token: G, to: EA, amount: 10n ** 18n })).ok, true, 'it does pay, with enough gas');
+    assert.equal((await canReceive(evm.url, { contract: E, token: G, to: EA, amount: 10n ** 18n, gas: PAY_CHECK_GAS })).ok, false, 'but not within half the payment gas');
+    assert.equal((await canReceive(evm.url, { contract: E, token: USDC, to: EA, amount: 0n, gas: PAY_CHECK_GAS })).ok, true, 'a normal token fits easily');
     let asked = 0;
     const counting = { request: async (r) => { asked += 1; return walletFor(EA).request(r); } };
     const gOffer = checkOffer({
       v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: '1' }, want: { chain: 'evm-31337', contract: E, token: G, amount: String(10n ** 18n) },
       makerReceive: EA, takerReceive: B, hashlock: h3, makerLock: '1', makerDeadline: (await evmNow(evm.url)) + 48 * HOUR,
     });
-    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: id3, secret: s3, offer: gOffer, url: evm.url, wallet: counting, from: EA }), /needs \d+ gas.*Don't claim now.*Nothing was sent/);
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: id3, secret: s3, offer: gOffer, url: evm.url, wallet: counting, from: EA }), /needs more gas than the swap contract safely gives it.*Don't claim now.*Nothing was sent/);
     assert.equal(asked, 0);
     assert.equal((await readEvmLock(evm.url, E, id3)).state, 1);
     // and if it turns greedy after the check (it burns all its gas), the claim still counts and the payment waits
@@ -533,6 +532,40 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await evm.send(EVM_DEPLOYER, { to: BB, data: `${sel('setBroken(bool)')}${num(0)}` });
     assert.equal(await reverted(evm.send(EC, buildEvmPayOut(E, id4))), 'ok');
     assert.equal((await readEvmLock(evm.url, E, id4)).payout, 1);
+
+    // F3: a transfer that answers false, or reverts with a huge answer, and a receiver that does: all wait
+    const NO = await evm.deploy(EVM_DEPLOYER, T.ReturnsFalseToken);
+    const s5 = newSecret();
+    const id5 = await lockToken(NO, await hashOf(s5));
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, id5, s5))), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id5)).payout, 2);
+    const LOUD = await evm.deploy(EVM_DEPLOYER, T.LoudToken);
+    const s6 = newSecret();
+    const id6 = await lockToken(LOUD, await hashOf(s6));
+    await evm.send(EVM_DEPLOYER, { to: LOUD, data: `${sel('setLoud(bool)')}${num(1)}` });
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, id6, s6))), 'ok', 'a 250 KB answer is not copied');
+    assert.equal((await readEvmLock(evm.url, E, id6)).payout, 2);
+    const LR = await evm.deploy(EVM_DEPLOYER, T.LoudReceiver);
+    const s7 = newSecret();
+    const id7 = await lockNative(LR, await hashOf(s7));
+    assert.equal(await reverted(evm.send(EC, buildEvmClaim(E, id7, s7))), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id7)).payout, 2);
+
+    // the gas boundary: find the lowest gas limit a claim of a normal token goes through with, and check it is PAID
+    // there (a gas limit that passes the contract's check never starves the payment)
+    const s8 = newSecret();
+    const id8 = await lockToken(USDC, await hashOf(s8), 5n * 10n ** 6n);
+    const claimData = buildEvmClaim(E, id8, s8).data;
+    const passes = async (g) => {
+      try { await evm.raw('eth_call', [{ from: EC, to: E, data: claimData, gas: `0x${g.toString(16)}` }, 'latest']); return true; } catch { return false; }
+    };
+    let lo = 21_000n;
+    let hi = 600_000n;
+    assert.equal(await passes(hi), true);
+    while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (await passes(mid)) hi = mid; else lo = mid; }
+    t.diagnostic(`lowest gas a USDC claim goes through with: ${hi}`);
+    assert.equal(await reverted(evm.send(EC, { ...buildEvmClaim(E, id8, s8), gas: `0x${hi.toString(16)}` })), 'ok');
+    assert.equal((await readEvmLock(evm.url, E, id8)).payout, 1, 'paid at the boundary, not waiting');
   });
 
   await t.test('fix 2: the claim step refuses a first claim with less than 3 hours left, before the wallet opens', async () => {
