@@ -58,9 +58,9 @@ async function open(width, height, hash = '') {
 }
 
 const B = (page, text) => page.click(`.action button:has-text("${text}")`);
-const sign = async (page) => {
+const sign = async (page, mana = /Mana: paid by the book sponsor/) => {
   await page.waitForSelector('.preview');
-  assert.match(await page.textContent('.preview'), /Mana: paid by the book sponsor/);
+  assert.match(await page.textContent('.preview'), mana);
   await page.click('.preview .go');
   await page.waitForSelector('.preview', { state: 'detached' });
 };
@@ -95,6 +95,19 @@ const DO = {
   revoke: async (p) => { await B(p, 'Cancel it'); await sign(p); },
   'fake-coin': async (p) => p.click('.act-btn:text-is("K0IN")'),
   'claim-flour': async (p) => { await B(p, 'Claim it'); await sign(p); },
+  'pay-link': async (p) => { await B(p, 'Scan and pay'); await sign(p); },
+  'gift-link': async (p) => { await B(p, 'Make the gift link'); await sign(p); },
+  'split-bill': async (p) => {
+    assert.match(await p.textContent('.act-table'), /You.*Not paid yet/);
+    await B(p, 'Pay my share');
+    await sign(p);
+  },
+  'tip-jar': async (p) => { await B(p, '2 BUN'); await sign(p); },
+  'wallet-proof': async (p) => {
+    assert.match(await p.textContent('.action'), /Koinos wallet proof/);
+    await B(p, 'Sign the note');
+    await sign(p, /No Mana: nothing is sent to the chain/);
+  },
   'early-bird': async (p) => {
     assert.match(await p.textContent('.act-table'), /#4.*You/);
     await B(p, 'Claim it');
