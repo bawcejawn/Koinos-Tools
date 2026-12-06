@@ -392,3 +392,4 @@ fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; p
 fieldset.network-switch label { font-weight: 400; }
 .afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
 .afp-cta .hint { margin: 0; flex: 1 1 18rem; }
+.swap-frame { border: 0; max-width: 100%; }

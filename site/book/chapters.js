@@ -212,8 +212,14 @@ export const CHAPTERS = [
         text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?in=KOIN&out=UP&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
+      },
+      {
+        id: 'swap-link',
+        text: 'Mia wants to swap too. Sam makes a swap link and sends it. Mia taps it, and A Few Pools opens, ready to go.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['tag'], say: 'Tap this!' },
+        tools: ['swap-links'],
       },
       {
         id: 'koin-price',

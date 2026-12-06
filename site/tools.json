@@ -492,9 +492,9 @@
       "tagline": "Make a link that opens a ready-made swap on A Few Pools",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "Pick two tokens and an amount to make a link that opens that swap on A Few Pools, or copy the snippet that puts the A Few Pools swap box on your own site. Links only: the swap itself happens on afewpools.com.",
-      "page": null
+      "page": "swap-links"
     },
     {
       "id": "pool-depth",
