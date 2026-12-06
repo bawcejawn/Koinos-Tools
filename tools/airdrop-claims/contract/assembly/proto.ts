@@ -70,6 +70,8 @@ export namespace claims {
       if (message.max_recipients_per_call != 0) { writer.uint32(32); writer.uint32(message.max_recipients_per_call); }
       if (message.min_expiry_ms != 0) { writer.uint32(40); writer.uint64(message.min_expiry_ms); }
       if (message.max_expiry_ms != 0) { writer.uint32(48); writer.uint64(message.max_expiry_ms); }
+      if (message.max_claims != 0) { writer.uint32(56); writer.uint32(message.max_claims); }
+      if (message.max_rate_ppm != 0) { writer.uint32(64); writer.uint32(message.max_rate_ppm); }
     }
 
     static decode(reader: Reader, length: i32): contract_info {
@@ -84,6 +86,8 @@ export namespace claims {
           case 4: message.max_recipients_per_call = reader.uint32(); break;
           case 5: message.min_expiry_ms = reader.uint64(); break;
           case 6: message.max_expiry_ms = reader.uint64(); break;
+          case 7: message.max_claims = reader.uint32(); break;
+          case 8: message.max_rate_ppm = reader.uint32(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -96,6 +100,8 @@ export namespace claims {
     max_recipients_per_call: u32 = 0;
     min_expiry_ms: u64 = 0;
     max_expiry_ms: u64 = 0;
+    max_claims: u32 = 0;
+    max_rate_ppm: u32 = 0;
   }
 
   export class campaign {
@@ -114,6 +120,12 @@ export namespace claims {
       if (message.status != 0) { writer.uint32(96); writer.uint32(message.status); }
       if (message.created != 0) { writer.uint32(104); writer.uint64(message.created); }
       if (message.opened != 0) { writer.uint32(112); writer.uint64(message.opened); }
+      if (message.mode != 0) { writer.uint32(120); writer.uint32(message.mode); }
+      if (message.first_amount != 0) { writer.uint32(128); writer.uint64(message.first_amount); }
+      if (message.max_claims != 0) { writer.uint32(136); writer.uint32(message.max_claims); }
+      if (message.rate_ppm != 0) { writer.uint32(144); writer.uint32(message.rate_ppm); }
+      if (message.eligible_token.length != 0) { writer.uint32(154); writer.bytes(message.eligible_token); }
+      if (message.min_holding != 0) { writer.uint32(160); writer.uint64(message.min_holding); }
     }
 
     static decode(reader: Reader, length: i32): campaign {
@@ -136,6 +148,12 @@ export namespace claims {
           case 12: message.status = reader.uint32(); break;
           case 13: message.created = reader.uint64(); break;
           case 14: message.opened = reader.uint64(); break;
+          case 15: message.mode = reader.uint32(); break;
+          case 16: message.first_amount = reader.uint64(); break;
+          case 17: message.max_claims = reader.uint32(); break;
+          case 18: message.rate_ppm = reader.uint32(); break;
+          case 19: message.eligible_token = reader.bytes(); break;
+          case 20: message.min_holding = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -156,6 +174,12 @@ export namespace claims {
     status: u32 = 0;
     created: u64 = 0;
     opened: u64 = 0;
+    mode: u32 = 0;
+    first_amount: u64 = 0;
+    max_claims: u32 = 0;
+    rate_ppm: u32 = 0;
+    eligible_token: Uint8Array = new Uint8Array(0);
+    min_holding: u64 = 0;
   }
 
   export class create_args {
@@ -166,6 +190,12 @@ export namespace claims {
       if (message.expires != 0) { writer.uint32(32); writer.uint64(message.expires); }
       if (message.title.length != 0) { writer.uint32(42); writer.string(message.title); }
       if (message.expected_id != 0) { writer.uint32(48); writer.uint64(message.expected_id); }
+      if (message.mode != 0) { writer.uint32(56); writer.uint32(message.mode); }
+      if (message.first_amount != 0) { writer.uint32(64); writer.uint64(message.first_amount); }
+      if (message.max_claims != 0) { writer.uint32(72); writer.uint32(message.max_claims); }
+      if (message.rate_ppm != 0) { writer.uint32(80); writer.uint32(message.rate_ppm); }
+      if (message.eligible_token.length != 0) { writer.uint32(90); writer.bytes(message.eligible_token); }
+      if (message.min_holding != 0) { writer.uint32(96); writer.uint64(message.min_holding); }
     }
 
     static decode(reader: Reader, length: i32): create_args {
@@ -180,6 +210,12 @@ export namespace claims {
           case 4: message.expires = reader.uint64(); break;
           case 5: message.title = reader.string(); break;
           case 6: message.expected_id = reader.uint64(); break;
+          case 7: message.mode = reader.uint32(); break;
+          case 8: message.first_amount = reader.uint64(); break;
+          case 9: message.max_claims = reader.uint32(); break;
+          case 10: message.rate_ppm = reader.uint32(); break;
+          case 11: message.eligible_token = reader.bytes(); break;
+          case 12: message.min_holding = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -192,6 +228,12 @@ export namespace claims {
     expires: u64 = 0;
     title: string = "";
     expected_id: u64 = 0;
+    mode: u32 = 0;
+    first_amount: u64 = 0;
+    max_claims: u32 = 0;
+    rate_ppm: u32 = 0;
+    eligible_token: Uint8Array = new Uint8Array(0);
+    min_holding: u64 = 0;
   }
 
   export class recipient {

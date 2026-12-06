@@ -47,3 +47,19 @@ period they expire and lock forever") and "a confident burn address".
 **What was reused from this site**: the audit gate and list parsing of the [airdrop tool](airdrop-sources.md)
 (item 31), its nonce-pinned recovery (`resolveUnknown`, `findInBlocks`), and the generator pattern of the
 token launch template (messages.js → AssemblyScript, .proto and ABI, no protoc).
+
+## First-come airdrops with shrinking amounts (Carl, 2026-12-06)
+
+Carl asked for claims whose amount depends on the order they come in: a fixed number of claims where the
+first gets a set amount and each next one less (the last the least), or each claim getting a fixed percent of
+what is left. Checked first (2026-12-06):
+
+- Koinos: the known claim contracts (the KOIN snapshot claim, joticajulian's
+  [wkoin-claim](https://awesome.ecosyste.ms/projects/github.com%2Fjoticajulian%2Fwkoin-claim)) pay fixed amounts
+  from a list. Nothing on Koinos found that shrinks the amount by claim order.
+- Elsewhere, first-come "faucet" drops are a known bot target (see
+  [Airdrops: Giving Money Away Is Harder Than It Seems](https://arxiv.org/html/2312.02752)): one wallet can
+  pretend to be many. So the contract adds one claim per wallet, a signature and a direct call from the
+  claiming wallet, and an optional "holders of token X only" rule; the page says plainly what these can't stop.
+
+Built into the shared claims contract as build 2 (`mode` 1 and 2), our own code, MIT.

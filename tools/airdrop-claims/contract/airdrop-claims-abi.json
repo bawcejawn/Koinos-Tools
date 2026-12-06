@@ -84,7 +84,7 @@
     "claim": {
       "argument": "claims.claim_args",
       "return": "claims.empty_object",
-      "description": "Send an address its tokens (anyone can pay for it; the tokens only go to that address)",
+      "description": "Send an address its tokens (list: anyone can pay for it, the tokens only go to that address; first come: the address itself, once)",
       "entry_point": 3709549617,
       "read_only": false,
       "entry-point": "0xdd1b3c31",
@@ -93,7 +93,7 @@
     "burn_expired": {
       "argument": "claims.id_args",
       "return": "claims.empty_object",
-      "description": "After the end date: burn the unclaimed tokens with the token's own burn (anyone can call)",
+      "description": "After the end date (or once a first-come airdrop has no claims left): burn what is left with the token's own burn (anyone can call)",
       "entry_point": 2163246850,
       "read_only": false,
       "entry-point": "0x80f08702",
@@ -186,6 +186,14 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "max_claims": {
+                "type": "uint32",
+                "id": 7
+              },
+              "max_rate_ppm": {
+                "type": "uint32",
+                "id": 8
               }
             }
           },
@@ -276,6 +284,39 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "mode": {
+                "type": "uint32",
+                "id": 15
+              },
+              "first_amount": {
+                "type": "uint64",
+                "id": 16,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_claims": {
+                "type": "uint32",
+                "id": 17
+              },
+              "rate_ppm": {
+                "type": "uint32",
+                "id": 18
+              },
+              "eligible_token": {
+                "type": "bytes",
+                "id": 19,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "min_holding": {
+                "type": "uint64",
+                "id": 20,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -316,6 +357,39 @@
               "expected_id": {
                 "type": "uint64",
                 "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "mode": {
+                "type": "uint32",
+                "id": 7
+              },
+              "first_amount": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_claims": {
+                "type": "uint32",
+                "id": 9
+              },
+              "rate_ppm": {
+                "type": "uint32",
+                "id": 10
+              },
+              "eligible_token": {
+                "type": "bytes",
+                "id": 11,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "min_holding": {
+                "type": "uint64",
+                "id": 12,
                 "options": {
                   "jstype": "JS_STRING"
                 }

@@ -89,7 +89,12 @@ test('creator-only actions need the creator to call directly, not only to have s
   const src = readFileSync(new URL('../contract/assembly/AirdropClaims.ts', import.meta.url), 'utf8');
   // A plain wallet's signature authorizes every contract in its transaction: checkAccountAuthority alone
   // would let a dApp the creator signs for change their draft.
-  assert.equal((src.match(/System\.checkAccountAuthority\(/g) ?? []).length, 1, 'only inside requireCreator');
+  // Two places: requireCreator, and a first-come claim (the claiming wallet itself, also directly).
+  assert.equal((src.match(/System\.checkAccountAuthority\(/g) ?? []).length, 2, 'only inside requireCreator and the first-come claim');
+  const claim = /\n  claim\(args[\s\S]*?\n  \}/.exec(src)[0];
+  const direct = claim.indexOf('System.require(caller.length == 0,');
+  assert.ok(direct > 0 && direct < claim.indexOf('System.checkAccountAuthority(args.address)'), 'first-come claim: direct call checked first');
+  assert.ok(claim.indexOf('!this.entries.has(k)') > 0, 'first-come claim: once per wallet');
   const helper = /requireCreator\(creator: Uint8Array, message: string\): void \{([\s\S]*?)\n  \}/.exec(src)[1];
   assert.match(helper, /System\.getCaller\(\)\.caller/);
   assert.match(helper, /caller\.length == 0 \|\| Arrays\.equal\(caller, creator\)/);
@@ -97,4 +102,18 @@ test('creator-only actions need the creator to call directly, not only to have s
     const body = new RegExp(`\\n  ${method}\\(args[\\s\\S]*?\\n  \\}`).exec(src)[0];
     assert.match(body, /this\.requireCreator\(/, method);
   }
+});
+
+test('first-come rules the page promises are in the contract', async () => {
+  const { FIRST_COME } = await import('../src/claims.js');
+  assert.match(src, new RegExp(`export const MAX_CLAIMS: u32 = ${FIRST_COME.maxClaims};`));
+  assert.match(src, new RegExp(`export const MAX_RATE_PPM: u32 = ${FIRST_COME.maxRatePpm};`));
+  assert.match(src, /const PPM: u64 = 1000000;/);
+  // A first-come airdrop has no list; leftovers only burn once no claim is left (never back to the creator).
+  assert.match(src, /System\.require\(c\.mode == LIST, "a first-come airdrop has no list"\);/);
+  assert.match(src, /System\.require\(finished\(c\), "this airdrop has not ended yet"\);/);
+  // The holders' token is asked before anything is written, and the airdrop is read again afterwards.
+  const claim = /\n  claim\(args[\s\S]*?\n  \}/.exec(src)[0];
+  assert.ok(claim.indexOf('balanceOf(c.eligible_token') < claim.indexOf('this.entries.put(k, e)'));
+  assert.ok(claim.indexOf('const again = this.mustGet(args.id)') > claim.indexOf('balanceOf(c.eligible_token'));
 });

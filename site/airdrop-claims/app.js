@@ -4,13 +4,15 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { MAINNET_CHAIN_ID, NETWORKS, parseNodeUrl } from '../lib/tools/allowances/src/allowances.js';
-import { auditToken, loadSiteFiles } from '../lib/tools/airdrop/src/audit.js';
-import { formatAmount } from '../lib/tools/airdrop/src/plan.js';
+import { assertSameCode, auditToken, loadSiteFiles } from '../lib/tools/airdrop/src/audit.js';
+import { formatAmount, parseAmount } from '../lib/tools/airdrop/src/plan.js';
 import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import {
-  CLAIMS_CONTRACTS, burnExpiredOperation, cancelOperation, checkClaimsContract, claimOperation, describeClaim, describeExpiry, readCampaign, readClaims,
+  CLAIMS_CONTRACTS, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
+  firstComeSchedule, isFirstCome, nextAmount, percentToPpm, planFirstComeTransaction, ppmToPercent, readCampaign, readClaims, readFirstCome, readInfo,
+  shrinkingFirstRange,
 } from '../lib/tools/airdrop-claims/src/claims.js';
-import { RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
+import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 
 const $ = (id) => document.getElementById(id);
@@ -37,8 +39,9 @@ function say(text, kind = '') {
 
 function setBusy(on) {
   state.busy = on;
-  for (const id of ['find', 'connect', 'network', 'claim-all', 'burn', 'cancel', 'more']) $(id).disabled = on;
+  for (const id of ['find', 'connect', 'network', 'claim-all', 'burn', 'cancel', 'more', 'fc-check']) $(id).disabled = on;
   for (const b of document.querySelectorAll('button.claim')) b.disabled = on;
+  $('fc-start').disabled = on || !fc.ready;
 }
 
 async function pickNode() {
@@ -61,8 +64,8 @@ async function pickNode() {
     claimsId = $('contract').value.trim();
     if (!ADDRESS.test(claimsId)) throw new Error('Type the claims contract address for this test chain.');
   }
-  await checkClaimsContract(urls[0], claimsId, provider, { network });
-  return { provider, url: urls[0], network, chainId, claimsId };
+  const info = await checkClaimsContract(urls[0], claimsId, provider, { network });
+  return { provider, url: urls[0], network, chainId, claimsId, firstCome: info.firstCome === true };
 }
 
 async function node() {
@@ -75,6 +78,9 @@ function reset() {
   state.tokens.clear();
   $('claims-box').hidden = true;
   $('campaign-box').hidden = true;
+  $('open-box').hidden = true;
+  fc.token = null;
+  fcPreview();
 }
 
 function showRows() {
@@ -108,6 +114,7 @@ const STATE_WORDS = {
   ended: 'Ended: can no longer be claimed',
   cancelled: 'Cancelled by the sender',
   'not-open': 'Not open yet',
+  'all-taken': 'Every claim is taken',
 };
 
 async function headTime() {
@@ -179,6 +186,7 @@ async function find() {
     const n = await node();
     state.address = address;
     const r = await readClaims(n.provider, n.claimsId, address);
+    await showOpen().catch(() => {});
     state.claims = r.claims;
     state.next = r.more ? r.next : null;
     $('more').hidden = !r.more;
@@ -258,15 +266,22 @@ async function claim(list) {
   try {
     const n = await node();
     const payer = await connectedAddress();
-    // Every token is checked again right before: a claim runs the token's code.
+    if (list.some((c) => isFirstCome(c.campaign)) && payer !== state.address) {
+      throw new Error(`A first-come airdrop can only be claimed by the wallet itself. Pick ${state.address} in Kondor, or look up the address Kondor uses.`);
+    }
+    // Every token is checked again right before: a claim runs the token's code (and the holders' token's).
     for (const c of list) {
-      state.tokens.delete(c.campaign.token);
-      if (!(await tokenFacts(c.campaign.token)).pass) throw new Error(`The token of airdrop #${c.campaign.id} no longer passes our checks. Nothing was claimed.`);
+      for (const token of [c.campaign.token, c.campaign.eligibleToken].filter(Boolean)) {
+        state.tokens.delete(token);
+        if (!(await tokenFacts(token)).pass) throw new Error(`A token of airdrop #${c.campaign.id} no longer passes our checks. Nothing was claimed.`);
+      }
     }
     const operations = [];
     for (const c of list) operations.push(await claimOperation(n.claimsId, c.campaign.id, state.address));
     say(`Kondor opens: check it says claim${list.length > 1 ? ` (${list.length} claims)` : ''}, then accept.${payer !== state.address ? ' You pay the Mana; the tokens go to the address you looked up.' : ''}`);
-    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations, rcLimit: claimRcLimit(list.length) });
+    const rcLimit = list.some((c) => isFirstCome(c.campaign)) ? RC_FIRST_COME_CLAIM * BigInt(list.length) + 500_000n : claimRcLimit(list.length);
+    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations, rcLimit });
+    await showOpen().catch(() => {});
     const fresh = (await readClaims(n.provider, n.claimsId, state.address, { max: 100000 })).claims;
     const byId = new Map(fresh.map((x) => [String(x.campaign.id), x]));
     state.claims = state.claims.map((x) => byId.get(String(x.campaign.id)) ?? x);
@@ -281,7 +296,7 @@ async function claim(list) {
 
 $('claim-all').addEventListener('click', async () => {
   const now = await headTime().catch(() => Date.now());
-  const ready = state.claims.filter((c) => describeClaim(c, now).state === 'ready' && state.tokens.get(c.campaign.token)?.pass);
+  const ready = state.claims.filter((c) => describeClaim(c, now).state === 'ready' && !isFirstCome(c.campaign) && state.tokens.get(c.campaign.token)?.pass);
   await claim(ready.slice(0, MAX_PER_TX));
 });
 
@@ -301,12 +316,17 @@ async function showCampaign(id) {
     const facts = [
       `Token: ${t.symbol} (${c.token}) — ${t.pass ? 'passed our checks' : 'did NOT pass our checks'}${t.pass && t.upgrade ? `. ${t.upgrade} So whoever can replace the token's code could still move these tokens.` : ''}`,
       `Status: ${c.status === 'open' ? 'open for claims' : c.status === 'draft' ? 'being set up (not open yet)' : 'cancelled (the tokens went back to the sender)'}`,
-      `${c.recipients} addresses, ${c.claims} claimed so far`,
+      isFirstCome(c) ? firstComeWords(c, t) : `${c.recipients} addresses, ${c.claims} claimed so far`,
       `Total ${formatAmount(c.total, t.decimals)} ${t.symbol}; claimed ${formatAmount(c.claimed, t.decimals)}; burned ${formatAmount(c.burned, t.decimals)}; waiting ${formatAmount(left, t.decimals)}`,
       e.text,
       `Sender: ${c.creator}`,
     ];
     $('campaign-facts').replaceChildren(...facts.map((f) => el('li', { text: f })));
+    if (isFirstCome(c) && c.eligibleToken) {
+      const h = await tokenFacts(c.eligibleToken);
+      facts.splice(1, 0, `Only wallets holding at least ${formatAmount(c.minHolding, h.decimals)} ${h.symbol} (${c.eligibleToken}) can claim — ${h.pass ? 'passed our checks' : 'did NOT pass our checks'}`);
+      $('campaign-facts').replaceChildren(...facts.map((f) => el('li', { text: f })));
+    }
     $('burn').hidden = !(c.status === 'open' && e.kind === 'ended' && left > 0n && t.pass);
     $('cancel').hidden = c.status !== 'draft';
   } catch (error) {
@@ -353,6 +373,279 @@ $('burn').addEventListener('click', async () => {
     await showCampaign(c.id);
   }
 });
+
+// ---- first-come airdrops: the list of open ones, and starting one ----
+
+function firstComeWords(c, t) {
+  const next = nextAmount(c);
+  const rule = c.mode === 'shrinking'
+    ? `First come, ${c.maxClaims.toLocaleString('en-US')} claims: the first got ${formatAmount(c.firstAmount, t.decimals)} ${t.symbol}, each next a little less`
+    : `First come: each claim gets ${ppmToPercent(c.ratePpm)} of what is left${c.maxClaims ? `, at most ${c.maxClaims.toLocaleString('en-US')} claims` : ''}`;
+  return `${rule}. ${c.claims.toLocaleString('en-US')} claimed so far${next > 0n ? `; the next claim gets ${formatAmount(next, t.decimals)} ${t.symbol}` : '; no claims left'}.`;
+}
+
+// Open first-come airdrops (newest first), each with a Claim button for the address typed in step 1.
+async function showOpen() {
+  const n = await node();
+  if (!n.firstCome) {
+    $('open-box').hidden = true;
+    return;
+  }
+  const list = await readFirstCome(n.provider, n.claimsId, { nowMs: await headTime() });
+  const body = $('open-rows');
+  body.replaceChildren();
+  for (const { campaign: c, next } of list.slice(0, 20)) {
+    const t = await tokenFacts(c.token);
+    const h = c.eligibleToken ? await tokenFacts(c.eligibleToken) : null;
+    const pass = t.pass && (!h || h.pass);
+    const name = el('td', {}, el('strong', { text: `#${c.id}` }),
+      pass && c.title ? el('span', { text: ` "${c.title}" (name chosen by the sender)` }) : '', el('br'),
+      el('span', { class: t.pass ? 'ok' : 'bad', text: t.pass ? `✓ ${t.symbol}: passed our checks` : `✗ ${t.symbol}: did not pass our checks` }), el('br'),
+      el('span', { class: 'hint', text: c.mode === 'shrinking' ? `${(c.maxClaims - c.claims).toLocaleString('en-US')} of ${c.maxClaims.toLocaleString('en-US')} claims left` : `Each claim: ${ppmToPercent(c.ratePpm)} of what is left` }));
+    const who = el('td', { text: h ? `Holders of at least ${formatAmount(c.minHolding, h.decimals)} ${h.symbol}${h.pass ? '' : ' (that token did not pass our checks)'}` : 'Any wallet, once' });
+    const action = el('td');
+    if (pass) {
+      const b = el('button', { type: 'button', class: 'claim', text: 'Claim' });
+      b.addEventListener('click', () => {
+        if (!ADDRESS.test(state.address ?? '')) {
+          say('Type your address (or click Use my Kondor address) and click Find claims first.', 'bad');
+          return;
+        }
+        claim([{ campaign: c, amount: next, claimed: false }]);
+      });
+      action.append(b);
+    } else action.append(el('span', { class: 'bad', text: 'This page will not claim it.' }));
+    body.append(el('tr', {}, name, el('td', { text: `${formatAmount(next, t.decimals)} ${t.symbol}` }), who, action));
+  }
+  $('open-box').hidden = list.length === 0;
+}
+
+const fc = { token: null, hold: null, plan: null, ready: false, timer: null };
+const radio = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
+
+function fcSay(text, kind = '') {
+  $('fc-status').className = `result ${kind}`.trim();
+  $('fc-status').textContent = text;
+}
+
+function fcToggle() {
+  $('fc-shrinking').hidden = radio('fc-mode') !== 'shrinking';
+  $('fc-share').hidden = radio('fc-mode') !== 'share';
+  $('fc-holders').hidden = radio('fc-who') !== 'holders';
+  $('fc-date').hidden = radio('fc-expiry') !== 'date';
+}
+
+// A token for this form: its facts, checked once (the same audit as the airdrop tool).
+async function fcFacts(id, label) {
+  const token = $(id).value.trim();
+  if (!ADDRESS.test(token) || !utils.isChecksumAddress(token)) throw new Error(`${label}: type a valid token address.`);
+  const t = await tokenFacts(token);
+  if (!t.pass) throw new Error(`${label} ${token} did not pass our checks, so this page will not use it.`);
+  return { token, ...t };
+}
+
+$('fc-check').addEventListener('click', async () => {
+  if (state.busy) return;
+  setBusy(true);
+  fcSay('Checking the token…');
+  try {
+    fc.token = await fcFacts('fc-token', 'The token');
+    $('fc-token-facts').textContent = `✓ ${fc.token.symbol}: passed our checks (${fc.token.decimals} decimals).${fc.token.upgrade ? ` ${fc.token.upgrade}` : ''}`;
+    fcSay('');
+  } catch (error) {
+    fc.token = null;
+    $('fc-token-facts').textContent = '';
+    fcSay(String(error?.message ?? error), 'bad');
+  } finally {
+    setBusy(false);
+    fcPreview();
+  }
+});
+
+// The form -> checked settings (amounts in the smallest unit). Throws plain words.
+async function fcSettings() {
+  if (!fc.token || fc.token.token !== $('fc-token').value.trim()) throw new Error('Type the token and click Check token.');
+  const d = fc.token.decimals;
+  const amount = (id, what) => {
+    try {
+      return parseAmount($(id).value, d);
+    } catch (e) {
+      throw new Error(`${what}: ${e.message}.`);
+    }
+  };
+  const whole = (id, what, empty = null) => {
+    const v = $(id).value.trim().replace(/[,_ ]/g, '');
+    if (v === '' && empty !== null) return empty;
+    if (!/^\d{1,6}$/.test(v)) throw new Error(`${what}: type a whole number.`);
+    return Number(v);
+  };
+  const total = amount('fc-total', 'Total');
+  const out = { total };
+  if (radio('fc-mode') === 'shrinking') {
+    Object.assign(out, { mode: 'shrinking', maxClaims: whole('fc-count', 'Number of claims') });
+    out.firstAmount = amount('fc-first', 'First claim');
+  } else {
+    Object.assign(out, { mode: 'share', ratePpm: percentToPpm($('fc-rate').value), maxClaims: whole('fc-max', 'Most claims', 0) });
+  }
+  if (radio('fc-who') === 'holders') {
+    const holdId = $('fc-hold-token').value.trim();
+    if (!fc.hold || fc.hold.token !== holdId) fc.hold = await fcFacts('fc-hold-token', 'The token they must hold');
+    out.eligibleToken = fc.hold.token;
+    try {
+      out.minHolding = parseAmount($('fc-hold-min').value, fc.hold.decimals);
+    } catch (e) {
+      throw new Error(`At least this many: ${e.message}.`);
+    }
+  }
+  return checkFirstCome(out);
+}
+
+function fcRange() {
+  $('fc-range').textContent = '';
+  if (!fc.token || radio('fc-mode') !== 'shrinking') return;
+  try {
+    const total = parseAmount($('fc-total').value, fc.token.decimals);
+    const n = Number($('fc-count').value.trim().replace(/[,_ ]/g, ''));
+    if (!Number.isSafeInteger(n) || n < 2) return;
+    const r = shrinkingFirstRange(total, n);
+    const f = (v) => formatAmount(v, fc.token.decimals);
+    $('fc-range').textContent = r
+      ? `With ${n.toLocaleString('en-US')} claims, the first claim can be from ${f(r.min)} (everyone the same) to ${f(r.max)} (the last gets almost nothing).`
+      : 'That total is too small for that many claims.';
+  } catch { /* not filled in yet */ }
+}
+
+function fcPreview() {
+  clearTimeout(fc.timer);
+  fc.timer = setTimeout(async () => {
+    fc.ready = false;
+    $('fc-start').disabled = true;
+    fcRange();
+    let s;
+    try {
+      s = await fcSettings();
+    } catch (error) {
+      $('fc-preview').hidden = true;
+      if (fc.token) fcSay(String(error?.message ?? error), 'warn');
+      return;
+    }
+    fcSay('');
+    draw(s);
+    fc.ready = !state.busy;
+    $('fc-start').disabled = !fc.ready;
+  }, 250);
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, text = '') {
+  const n = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  if (text) n.textContent = text;
+  return n;
+}
+
+// The curve: amount per claim (up) by claim number (across), with a dot to hover on each sample.
+function draw(s) {
+  const t = fc.token;
+  const f = (v) => formatAmount(v, t.decimals);
+  const r = firstComeSchedule(s, { points: 80 });
+  const W = 640;
+  const H = 240;
+  const L = 70;
+  const R = 16;
+  const T = 14;
+  const B = 34;
+  const maxY = Number(r.first) || 1;
+  const maxX = Math.max(1, r.claims - 1);
+  const x = (claim) => L + ((claim - 1) / maxX) * (W - L - R);
+  const y = (amount) => T + (1 - Number(amount) / maxY) * (H - T - B);
+  const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Amount per claim, from ${f(r.first)} for the first claim to ${f(r.last)} for claim ${r.claims.toLocaleString('en-US')}` });
+  for (const frac of [0, 0.5, 1]) {
+    const gy = y(maxY * frac);
+    chart.append(svg('line', { x1: L, x2: W - R, y1: gy, y2: gy, class: 'grid' }));
+    chart.append(svg('text', { x: L - 6, y: gy + 4, 'text-anchor': 'end', class: 'tick' }, frac === 0 ? '0' : f(BigInt(Math.round(maxY * frac)))));
+  }
+  const line = r.points.map((p) => `${x(p.claim).toFixed(1)},${y(p.amount).toFixed(1)}`).join(' ');
+  if (r.points.length) {
+    chart.append(svg('polygon', { points: `${x(1)},${y(0)} ${line} ${x(r.points.at(-1).claim)},${y(0)}`, class: 'area' }));
+    chart.append(svg('polyline', { points: line, class: 'line' }));
+  }
+  for (const p of r.points) {
+    const dot = svg('circle', { cx: x(p.claim), cy: y(p.amount), r: 5, class: 'dot', tabindex: 0 });
+    dot.append(svg('title', {}, `Claim ${p.claim.toLocaleString('en-US')} gets ${f(p.amount)} ${t.symbol}`));
+    chart.append(dot);
+  }
+  chart.append(svg('text', { x: L, y: H - 10, class: 'tick' }, 'claim 1'));
+  chart.append(svg('text', { x: W - R, y: H - 10, 'text-anchor': 'end', class: 'tick' }, `claim ${r.claims.toLocaleString('en-US')}`));
+  $('fc-chart').replaceChildren(chart);
+  $('fc-caption').textContent = `Each dot is one claim (hover for its amount). Amount in ${t.symbol} per claim.`;
+  // Example claims: the first few, then spread out, and the last.
+  const picks = new Map();
+  const sample = r.points;
+  for (const p of [sample[0], sample[1], sample[2], sample[Math.floor(sample.length / 4)], sample[Math.floor(sample.length / 2)], sample[Math.floor((3 * sample.length) / 4)], sample.at(-1)]) {
+    if (p) picks.set(p.claim, p);
+  }
+  $('fc-rows').replaceChildren(...[...picks.values()].sort((a, b) => a.claim - b.claim).map((p) => el('tr', {},
+    el('td', { text: p.claim === 1 ? '1st' : p.claim === r.claims ? `${p.claim.toLocaleString('en-US')} (last)` : p.claim.toLocaleString('en-US') }),
+    el('td', { text: `${f(p.amount)} ${t.symbol}` }),
+    el('td', { text: `${f(p.given)} ${t.symbol}` }))));
+  const facts = [
+    `${r.claims.toLocaleString('en-US')}${s.mode === 1 || s.maxClaims ? '' : ' or more'} claims in all; the first gets ${f(r.first)} ${t.symbol}, the last ${f(r.last)}.`,
+    r.half ? `Half of the ${f(s.total)} ${t.symbol} is gone after ${r.half.toLocaleString('en-US')} claims${r.ninety ? `, 90% after ${r.ninety.toLocaleString('en-US')}` : ''}.` : '',
+    r.left > 0n ? `${f(r.left)} ${t.symbol} would be left after the last claim shown: it can only be burned, never sent back to you.` : 'Every token is given out, exactly.',
+    s.eligibleToken ? `Only wallets holding at least ${formatAmount(s.minHolding, fc.hold.decimals)} ${fc.hold.symbol} can claim.` : 'Any wallet can claim, once.',
+  ].filter(Boolean);
+  $('fc-facts').replaceChildren(...facts.map((x) => el('li', { text: x })));
+  $('fc-preview').hidden = false;
+}
+
+for (const id of ['fc-total', 'fc-first', 'fc-count', 'fc-rate', 'fc-max', 'fc-hold-token', 'fc-hold-min']) $(id).addEventListener('input', fcPreview);
+for (const name of ['fc-mode', 'fc-who', 'fc-expiry']) {
+  for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => { fcToggle(); fcPreview(); });
+}
+$('fc-token').addEventListener('input', () => { fc.token = null; $('fc-token-facts').textContent = ''; fcPreview(); });
+
+$('fc-start').addEventListener('click', async () => {
+  if (state.busy || !fc.ready) return;
+  setBusy(true);
+  try {
+    const n = await node();
+    if (!n.firstCome) throw new Error('This claims contract is an older build without first-come airdrops.');
+    const s = await fcSettings();
+    const creator = await connectedAddress();
+    // The claims contract is checked again with this airdrop's tokens (allowances it gave before it was sealed).
+    await checkClaimsContract(n.url, n.claimsId, n.provider, { network: n.network, tokens: [fc.token.token, ...(s.eligibleToken ? [s.eligibleToken] : [])] });
+    const now = await headTime();
+    let expires = 0;
+    if (radio('fc-expiry') === 'date') {
+      const ms = new Date($('fc-date').value).getTime();
+      if (!Number.isFinite(ms)) throw new Error('Pick the end date.');
+      expires = checkExpiry(ms, now, 1);
+    }
+    const info = await readInfo(n.provider, n.claimsId);
+    const plan = await planFirstComeTransaction({
+      contract: n.claimsId, token: fc.token.token, creator, nextId: info.nextId, title: $('fc-title').value.trim(), expires,
+      mode: s.mode === 1 ? 'shrinking' : 'share', total: s.total, firstAmount: s.firstAmount, maxClaims: s.maxClaims, ratePpm: s.ratePpm,
+      eligibleToken: s.eligibleToken, minHolding: s.minHolding,
+    });
+    // The token (and the holders' token) must still run the code that passed the checks.
+    await assertSameCode({ url: n.url, token: fc.token.token, codeSha256: fc.token.codeSha256 });
+    if (s.eligibleToken) await assertSameCode({ url: n.url, token: fc.hold.token, codeSha256: fc.hold.codeSha256 });
+    fcSay(`Kondor opens: check it sends ${formatAmount(s.total, fc.token.decimals)} ${fc.token.symbol} to ${n.claimsId}, then create and open. You can never take them back.`);
+    await sendOperations({ provider: n.provider, signer: kondorSigner(creator, n.claimsId), network: n.network, operations: plan.transactions[0], rcLimit: RC_FIRST_COME_CREATE });
+    const link = new URL(location.href);
+    link.search = '';
+    link.searchParams.set('id', String(plan.id));
+    if (n.network !== 'mainnet') link.searchParams.set('contract', n.claimsId);
+    fcSay(`Started: airdrop #${plan.id} is open. Share this link: ${link.href}`, 'ok');
+    await showOpen().catch(() => {});
+  } catch (error) {
+    fcSay(String(error?.message ?? error), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+fcToggle();
 
 // Links: ?address=1...&id=N&network=local&contract=1...&node=http... fill the form. Reading starts by
 // itself only on mainnet or the local chain, never for a node named in the link (it could be anyone's).

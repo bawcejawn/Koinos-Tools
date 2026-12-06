@@ -5,6 +5,7 @@ anyone types an address to see every airdrop waiting for it.
 
 - **Claim page:** https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/
 - **Set one up:** the [airdrop page](https://bawcejawn.github.io/Koinos-Tools/airdrop/), step 4, "Let people claim them"
+  (a list), or the claim page's step 2, "Start a first-come airdrop" (no list; each claim gets less)
 - **Research and choices:** [docs/research/airdrop-claims-sources.md](../../docs/research/airdrop-claims-sources.md)
 
 | Folder | What it is |
@@ -50,6 +51,31 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
    survives sealing and would let the spender take tokens. The pages read the address's history up to the
    sealing upload and refuse a claims contract with any such allowance, and refuse a claim airdrop of a
    token that can't list its allowances (send to everyone instead).
+
+10. **First-come airdrops (build 2, no list).** `create` with `mode` 1 or 2, then `open`, in the same
+    transaction as the send. Any wallet may then claim once.
+    - Mode 1, *shrinking*: `max_claims` claims (2 to 100,000); the first gets `first_amount`, every next claim
+      gets the same or a little less (a straight line rounded to whole units), the last the least, and all of
+      them add up to exactly the total. `first_amount` must be at least total / claims, and small enough that
+      the last claim still gets at least 1 unit. Claim k gets `a - ceil(k*P/Q)` (+1 for claims 1..R), with
+      `P = 2*(n*a - total)`, `Q = n*(n-1)` and R the units left over; `src/claims.js` does the same math, and
+      the end-to-end test checks the chain pays exactly what the page shows.
+    - Mode 2, *a share of what is left*: each claim gets `rate_ppm` millionths of what is left (10 = 0.001%,
+      up to 10%), so it shrinks and never runs out by itself; `max_claims` (0 = no limit) or the end date
+      stops it.
+    - Anti-bot: one claim per wallet per airdrop; the claiming wallet must sign, and must call directly (no
+      contract can claim, so nobody can claim for many wallets they don't control, or for someone else).
+      Optional `eligible_token` + `min_holding`: only wallets holding at least that much of a token claim. The
+      balance is read at claim time, so people could pass the token from wallet to wallet; a minimum that
+      costs something to hold helps.
+    - Once no claim is left (all claims made, or a share would be 0), `burn_expired` burns what is left, as
+      after an end date. Nothing ever goes back to the creator, and a first-come airdrop can't be cancelled.
+    - `get_claim` for an address that has not claimed shows what the next claim gets.
+
+**Builds.** Build 2 (`koinos-tools-airdrop-claims/2`, the current `wasm.sha256`) adds first-come airdrops.
+Build 1 (`cd206f85…`, lists only) is still recognized by `buildOf()` in `src/claims.js`: the pages use it for
+lists and say it has no first-come airdrops. The early build `60e2eea0…` (before rule 8) is refused. None of
+them is on mainnet.
 
 **Things to know**
 
