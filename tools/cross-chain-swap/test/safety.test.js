@@ -279,3 +279,99 @@ test('review 2.2: an EVM claim sends its own gas limit, much higher on Arbitrum'
   assert.equal(BigInt(buildEvmClaim(EVM_HTLC, 1, HASH, CHAINS['evm-42161']).gas), 8_000_000n);
   assert.equal(BigInt(buildEvmClaim(EVM_HTLC, 1, HASH, CHAINS['evm-421614']).gas), 8_000_000n);
 });
+
+// ---------- stress-test review (2026-12-06) ----------
+
+test('stress F1: on Koinos mainnet a claim or refund only touches a lock holding a listed token (KOIN)', async () => {
+  const { assertListedLockToken } = await import('../src/koinos.js');
+  const main = CHAINS['koinos-mainnet'];
+  assert.doesNotThrow(() => assertListedLockToken(main, { token: KOIN }));
+  assert.throws(() => assertListedLockToken(main, { token: TAKER_KOINOS }), /not allowed on Koinos mainnet.*KOIN only.*Nothing was sent/);
+  assert.throws(() => assertListedLockToken(main, null), /not allowed/);
+  assert.doesNotThrow(() => assertListedLockToken(CHAINS['koinos-local'] ?? { network: 'test' }, { token: TAKER_KOINOS }), 'test chains allow any token');
+  // the check runs for both claim and refund, right after the lock is read and before anything is built
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/koinos.js', import.meta.url), 'utf8');
+  assert.match(src, /action === 'claim' \|\| action === 'refund'\) \{\s*const l = await readKoinosLock\([^)]*\);\s*(\/\/[^\n]*\s*)?assertListedLockToken\(chain, l\);/);
+});
+
+test('stress F4: the payment check runs as a read with half the contract\'s payment gas, and never sends the secret', async () => {
+  const { canReceive, PAY_CHECK_GAS, PAY_GAS } = await import('../src/evm.js');
+  assert.equal(PAY_CHECK_GAS, PAY_GAS / 2n + 21_000n);
+  const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const saved = globalThis.fetch;
+  const seen = [];
+  let answer = { result: `0x${'0'.repeat(63)}1` };
+  globalThis.fetch = async (_u, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body);
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, ...answer }) };
+  };
+  try {
+    assert.deepEqual(await canReceive('http://x', { contract: EVM_HTLC, token: USDC, to: MAKER_EVM, amount: 5n, gas: PAY_CHECK_GAS }), { ok: true });
+    assert.equal(seen[0].method, 'eth_call');
+    assert.deepEqual({ from: seen[0].params[0].from, to: seen[0].params[0].to, gas: seen[0].params[0].gas }, { from: EVM_HTLC, to: USDC, gas: `0x${PAY_CHECK_GAS.toString(16)}` });
+    assert.match(seen[0].params[0].data, /^0xa9059cbb/);
+    assert.ok(!JSON.stringify(seen[0]).includes(SECRET.replace(/^0x/, '')), 'no secret in the check');
+    await canReceive('http://x', { contract: EVM_HTLC, token: USDC, to: MAKER_EVM, amount: 5n });
+    assert.equal(seen[1].params[0].gas, undefined, 'without gas: the node\'s own limit');
+    answer = { error: { message: 'out of gas' } };
+    assert.equal((await canReceive('http://x', { contract: EVM_HTLC, token: USDC, to: MAKER_EVM, amount: 5n, gas: PAY_CHECK_GAS })).ok, false);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});
+
+test('stress F4: a first claim is refused before the wallet opens when the payment needs more than half the contract\'s payment gas', async (t) => {
+  const { claimSwap } = await import('../src/claim.js');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const build = new URL('../evm/build/HtlcSwap.json', import.meta.url);
+  if (!existsSync(build)) { t.skip('build the EVM contract first (npm run build:htlc-evm)'); return; }
+  const runtime = JSON.parse(readFileSync(build, 'utf8')).runtime;
+  const evm = CHAINS['evm-31337'];
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0)].join('')}`;
+  let fits;
+  const saved = globalThis.fetch;
+  globalThis.fetch = async (_u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const reply = (x) => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, ...x }) });
+    if (method === 'eth_getBlockByNumber') return reply({ result: { timestamp: `0x${(NOW / 1000).toString(16)}` } });
+    if (method === 'eth_getCode') return reply({ result: runtime });
+    if (method === 'eth_call' && params[0].from && params[0].gas) return reply(fits);
+    if (method === 'eth_call' && params[0].from) return reply({ result: `0x${word(1)}` });
+    if (method === 'eth_call') return reply({ result: lockWords });
+    throw new Error(`unexpected ${method}`);
+  };
+  const asked = [];
+  const wallet = { request: async ({ method }) => { asked.push(method); throw new Error('the wallet must not open'); } };
+  const usdcOffer = { ...offer, want: { ...offer.want, token: USDC, amount: '5' } };
+  const claim = (extra = {}) => claimSwap({ chain: evm, contract: EVM_HTLC, id: 1n, secret: SECRET, offer: usdcOffer, url: 'http://x', wallet, from: MAKER_EVM, ...extra });
+  try {
+    fits = { error: { message: 'out of gas' } };
+    await assert.rejects(claim(), /needs more gas than the swap contract safely gives it.*Don't claim now.*Nothing was sent/);
+    assert.deepEqual(asked, [], 'the wallet never opened');
+    // a payment that fits goes on, to the chain check before the wallet
+    fits = { result: `0x${word(1)}` };
+    await assert.rejects(claim(), /Could not reach/, 'past the payment checks');
+    // with the secret already public, the gas check does not stop the claim (the payment may wait and be retried)
+    fits = { error: { message: 'out of gas' } };
+    await assert.rejects(claim({ secretPublic: true, offer: undefined }), /Could not reach/);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});
+
+test('stress F2/F3: the contract pays with fixed gas, copying at most 32 bytes of any answer, and any odd token behaviour leaves the payment waiting or stops the claim', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sol = readFileSync(new URL('../evm/HtlcSwap.sol', import.meta.url), 'utf8');
+  const { PAY_GAS, CLAIM_GAS } = await import('../src/evm.js');
+  assert.match(sol, new RegExp(`PAY_GAS = ${PAY_GAS}`), 'evm.js PAY_GAS matches the contract');
+  assert.match(sol, /_boundedCall\(to, PAY_GAS, amount, ""\)/);
+  assert.match(sol, /_boundedCall\(token, PAY_GAS, 0, /);
+  assert.match(sol, /staticcall\(BALANCE_GAS, token/);
+  assert.doesNotMatch(sol.slice(sol.indexOf('function _tryPay'), sol.indexOf('function _pay(')), /\.call\{|\.staticcall\(/, 'no call that copies a whole answer');
+  assert.match(sol, /require\(gasleft\(\) > /, 'a claim sent with too little gas reverts instead of leaving the payment waiting');
+  assert.ok(BigInt(CLAIM_GAS) >= PAY_GAS * 2n, 'a claim carries enough gas for the payment');
+});
