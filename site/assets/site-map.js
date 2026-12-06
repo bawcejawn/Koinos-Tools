@@ -375,5 +375,13 @@ export const TOOLS = [
   "icon": "✍️",
   "tagline": "Prove a wallet is yours with a signed message, no coins moved",
   "category": "wallet"
+ },
+ {
+  "id": "chain-memory-refresh",
+  "page": "chain-memory",
+  "name": "Chain memory keeps itself fresh",
+  "icon": "🔄",
+  "tagline": "New contracts and upgrades added every day, by itself",
+  "category": "developer"
  }
 ];
