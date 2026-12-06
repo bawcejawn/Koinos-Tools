@@ -140,7 +140,7 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .jump a.chip .n { color: var(--muted); margin-left: .15rem; }
 .jump a.chip[hidden], .group[hidden], .tool-card[hidden] { display: none; }
 .hub-count { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
-.group { scroll-margin-top: 9.5rem; }
+.group { scroll-margin-top: 12rem; } /* below the site bar and the sticky hub search bar, which wraps taller on some fonts */
 /* Phones: the jump links wrap onto two lines, so every group stays in sight. */
 
 /* Token list page */
