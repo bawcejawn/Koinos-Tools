@@ -182,6 +182,12 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'token-grades',
+        text: 'Sam sees every coin on Koinos at once, each with a grade. Green A coins on one side, red F coins on the other. Sam taps A.',
+        scene: { bg: 'market', cast: ['sam:point'], props: ['chart', 'check'], say: 'All of them!' },
+        tools: ['token-grades'],
+      },
+      {
         id: 'known-contracts',
         text: 'A long address pops up. What is it? Look it up. A known name helps. An unknown one means: slow down and check twice.',
         scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'Who is this?' },

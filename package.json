@@ -114,7 +114,9 @@
     "build:polls-contract": "npm ci --prefix tools/community-polls/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/community-polls/contract",
     "test:community-polls": "npm run build:polls-contract && node --test tools/community-polls/e2e/community-polls.e2e.js",
     "new-tool": "node tools/kit/scaffold/new-tool.js",
-    "test:kit": "node --test tools/kit/e2e/new-tool.e2e.js"
+    "test:kit": "node --test tools/kit/e2e/new-tool.e2e.js",
+    "token-grades": "node tools/token-grades/src/cli.js",
+    "test:token-grades": "node --test tools/token-grades/e2e/token-grades.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

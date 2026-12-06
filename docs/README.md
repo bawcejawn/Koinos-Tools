@@ -49,6 +49,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Pay and trust tools](research/pay-and-trust-tools.md): what exists for a token report card, payment
   links, gift links, bill splitting, tip buttons and wallet ownership proofs, and how each is built here
   (items 52 to 57).
+- [Every token, graded](research/token-grades.md): nothing else grades every token; rolling grades from the report card (item 64).
 
 ## Upstream proposals
 
