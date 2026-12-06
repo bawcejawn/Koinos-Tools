@@ -208,6 +208,18 @@ export const CHAPTERS = [
     emoji: '🛒',
     pages: [
       {
+        id: 'pay-link',
+        text: 'A customer wants a loaf. Sam shows a QR code: Pay 5 KOIN for one loaf. The customer scans it, checks it and pays. Sam\'s phone says Paid!',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'lee:cheer'], props: ['buns', 'phonebig'], say: 'Paid!' },
+        tools: ['pay-links'],
+        quiz: {
+          q: 'Why is a pay link safer than typing an address?',
+          options: ['Nobody types the address or amount, so nothing goes to the wrong place', 'It is faster to type'],
+          answer: 0,
+          why: 'The link carries the address and amount. You only check them and say yes in your wallet.',
+        },
+      },
+      {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },

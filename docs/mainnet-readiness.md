@@ -28,6 +28,7 @@ before anything went to mainnet.
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
 | Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
 | Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
+| Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
 run on a real local chain, and the full test suite green in CI.
@@ -237,6 +238,27 @@ caps how much it can spend in a day.
 
 The local test chain now leaves a transaction out of a block when the chain refuses it at block time, as a
 real block producer does (before, the whole block failed).
+
+### Pay me links (item 53, no contract)
+
+One KCS-4 transfer with the memo `pay:<id>`, checked field by field before and after the wallet signs. The
+local-chain test ends with a seeded random run (part payments, noise with other memos, more than the payer
+has) checked against a model of what each link was paid. The independent review found:
+
+1. **High, fixed.** One delivery could count for two transfer calls in the same transaction (or two links),
+   and a call that named the payee first and another wallet last was read as paying the payee (the token
+   keeps the last copy of a field). Now every transaction's deliveries are shared out once, repeated fields
+   are refused, and token events keep the last copy of a field too.
+2. **Medium, fixed.** Only the newest 500 history entries are searched: if that is not the whole history,
+   Pay stops until the person ticks "I asked them: it is not paid yet".
+3. **Medium, fixed.** A token's symbol and name are one short plain line; a token that calls itself KOIN
+   but is not the real KOIN is flagged in red.
+4. **Low, fixed.** The payee paying itself, and a tax taken back out of the payee, no longer count.
+5. **Found while testing, fixed.** A part-paid link now sends only what is left (it used to send the full amount again).
+6. **Low, fixed.** Link ids are unbiased; fast tests now cover every wallet-tamper check.
+
+A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
+block itself (never the one from sending).
 
 ### Allowance revoke and names
 

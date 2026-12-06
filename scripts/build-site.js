@@ -23,6 +23,9 @@ export const BUNDLES = [
   ['kondor-js', '1.3.0', ['dist/kondor.min.js', 'dist/kondor.min.js.LICENSE.txt', 'LICENSE']],
   // The Koinos Nicknames contract's ABI (MIT), handed to Kondor so it shows a name's mint in words.
   ['@koinosbox/contracts', '3.0.0', ['assembly/nicknames/nicknames-abi.json', 'LICENSE']],
+  // QR codes for Pay me links (MIT, Kazuhiko Arase). No dependencies. The package ships no LICENSE file:
+  // its license is the comment block at the top of the file, copied to LICENSE by the build.
+  ['qrcode-generator', '2.0.4', ['dist/qrcode.mjs'], { licenseFromHeader: 'dist/qrcode.mjs' }],
 ];
 
 // Tool code the pages import (every .js file in these folders, nothing else).
@@ -70,6 +73,7 @@ export const TOOL_SOURCES = [
   'tools/book-rewards/src',
   'tools/book-sponsor/src',
   'tools/token-report-card/src',
+  'tools/pay-links/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
@@ -91,7 +95,7 @@ export const BUILT_CODE = [
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
   rmSync(out, { recursive: true, force: true });
   const copied = [];
-  for (const [name, version, files] of BUNDLES) {
+  for (const [name, version, files, extra = {}] of BUNDLES) {
     const dir = join(root, 'node_modules', name);
     const pkgFile = join(dir, 'package.json');
     if (!existsSync(pkgFile)) throw new Error(`${name} is not installed: run "npm ci" first`);
@@ -102,6 +106,14 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       mkdirSync(dirname(target), { recursive: true });
       cpSync(join(dir, file), target);
       copied.push(`${name}/${file.split('/').pop()}`);
+    }
+    if (extra.licenseFromHeader) {
+      const header = readFileSync(join(dir, extra.licenseFromHeader), 'utf8').split('\n');
+      const end = header.findIndex((line) => !line.startsWith('//'));
+      const text = header.slice(0, end).map((line) => line.replace(/^\/\/ ?/, '')).join('\n');
+      if (!/MIT license/i.test(text)) throw new Error(`${name}: no MIT license in the header of ${extra.licenseFromHeader}`);
+      writeFileSync(join(out, name, 'LICENSE'), `${text.trim()}\n`);
+      copied.push(`${name}/LICENSE`);
     }
   }
   for (const source of TOOL_SOURCES) {

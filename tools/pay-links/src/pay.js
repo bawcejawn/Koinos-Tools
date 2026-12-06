@@ -1,0 +1,191 @@
+// Paying a Pay me link: ONE token transfer from the payer to the payee, with the request's memo, signed in
+// the payer's own wallet (Kondor). This file never sees a private key: the wallet signs, the page sends.
+//
+// Safety steps (the same pattern as names and the allowance checker):
+//  1. The link is checked (request.js), the node is on the network picked, the payer is the connected wallet.
+//  2. The operation is built here with koilib's BUILT-IN token ABI (never one from the chain):
+//     transfer { from: payer, to: payee, value: the amount in raw units, memo: "pay:<id>" }.
+//  3. A dry run (koilib fixes, broadcast: false) sizes the Mana limit. Every transaction the wallet hands
+//     back, the dry run's too, is checked field by field against what was built.
+//  4. Sent; after the block, the payee's history shows the payment (findPayment). A node's history can
+//     lag behind its blocks, so until it catches up the transfer event in the block's receipt counts,
+//     added to what history already showed before paying (confirmedBy: 'history' or 'block').
+
+import { Contract, Serializer, Transaction, utils } from 'koilib';
+import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, findPayment, memoFor } from './request.js';
+import { decodeTokenEvent } from '../../wallet-history/src/history.js';
+
+export const NETWORKS = Object.freeze({
+  mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
+  local: Object.freeze({ label: 'Local test chain (this computer)', rpc: 'http://127.0.0.1:8280', network: 'test' }),
+});
+
+const REFUSE = 'The transaction is not the payment that was built';
+const U64 = 2n ** 64n - 1n;
+const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.tokenAbi.types);
+if (utils.tokenAbi.methods.transfer.entry_point !== TRANSFER_ENTRY) throw new Error('koilib token ABI changed: transfer entry point');
+
+/** The transfer operation for a payment. Pure: nothing is signed or sent. */
+export async function buildPayOperation({ token, from, to, raw, id }) {
+  const value = BigInt(raw);
+  if (value <= 0n || value > U64) throw new Error('The amount must be more than 0.');
+  if (from === to) throw new Error('This link asks you to pay yourself. Nothing was sent.');
+  const contract = new Contract({ id: token, abi: utils.tokenAbi });
+  const { operation } = await contract.functions.transfer({ from, to, value: value.toString(), memo: memoFor(id) }, { onlyOperation: true });
+  return operation;
+}
+
+/**
+ * Throws unless tx is exactly one transfer of `raw` units of `token` from `from` to `to` with memo
+ * "pay:<id>", paid by `from`, on the expected chain.
+ * expect: { chainId, network, operation (compared exactly), header (fields that must not change) }.
+ */
+export async function verifyPayTransaction(tx, { token, from, to, raw, id }, expect = {}) {
+  const refuse = (why) => {
+    throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
+  };
+  const h = tx?.header ?? {};
+  if (h.payer !== from) refuse('another account pays for it');
+  if (h.payee && h.payee !== from) refuse('another account is its payee');
+  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
+  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (expect.header) {
+    for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
+      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
+    }
+  }
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 1) refuse('it must have exactly one operation');
+  const op = ops[0];
+  const call = op?.call_contract;
+  if (!call || Object.keys(op).length !== 1) refuse('the operation is not a contract call');
+  if (Object.keys(call).some((k) => !['contract_id', 'entry_point', 'args'].includes(k))) refuse('the operation has extra parts');
+  if (call.contract_id !== token) refuse('it calls another contract');
+  if (Number(call.entry_point) !== TRANSFER_ENTRY) refuse('it is not a transfer');
+  let args;
+  try {
+    args = await tokenSerializer.deserialize(call.args, 'token.transfer_args');
+  } catch {
+    refuse('its details cannot be read');
+  }
+  if (args.from !== from) refuse('it is not from your wallet');
+  if (args.to !== to) refuse('it goes to another address');
+  if (String(args.value ?? '0') !== BigInt(raw).toString()) refuse('it has another amount');
+  if ((args.memo ?? '') !== memoFor(id)) refuse('it has another memo');
+  if (expect.operation && call.args !== expect.operation.call_contract.args) refuse('the operation was changed');
+}
+
+async function checkNetwork(provider, network) {
+  const chainId = await provider.getChainId();
+  if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
+  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
+  return chainId;
+}
+
+/**
+ * Pays `request` (checked, from request.js) from `payer`, signed by `signer` (the payer's wallet), sent
+ * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
+ * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), status, paid, rcUsed, confirmedBy }.
+ */
+export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
+  if (signer.getAddress() !== payer) throw new Error('The connected wallet is not the wallet that pays. Nothing was sent.');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const before = await findPayment(nodeUrl, request, raw, readOptions);
+  if (before.status === 'paid') throw new Error('This request is already paid. Nothing was sent.');
+  // A long history is only searched back so far: an older payment could be missed. The person must say
+  // they know it is not paid yet (allowUnchecked) before paying.
+  if (!before.complete && !allowUnchecked) throw new Error(`Only the newest ${before.searched} entries of the receiver's history could be checked, so an older payment may be missed. Ask them if it is still unpaid, tick the box, then pay. Nothing was sent.`);
+  // Part paid already: send only what is left. The page shows that amount first (due); if the chain now
+  // says something else, stop so the person sees the new amount before signing.
+  const due = BigInt(raw) - before.paid;
+  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check, read the box again, then pay. Nothing was sent.');
+  const target = { token: request.token, from: payer, to: request.to, raw: due, id: request.id };
+
+  const operation = await buildPayOperation(target);
+  const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };
+  const checkedSigner = {
+    getAddress: () => signer.getAddress(),
+    async signTransaction(tx) {
+      const signed = await signer.signTransaction(tx);
+      await verifyPayTransaction(signed ?? tx, target, expect);
+      return signed;
+    },
+  };
+  const transaction = new Transaction({ signer: checkedSigner, provider, options: { chainId, payer } });
+  await transaction.pushOperation(operation);
+  await verifyPayTransaction(transaction.transaction, target, expect);
+
+  onStep('estimate');
+  const estimate = await estimateMana(transaction);
+  await verifyPayTransaction(transaction.transaction, target, expect);
+  const header = { ...transaction.transaction.header };
+  const id = transaction.transaction.id;
+  onStep('sign');
+  const signed = await transaction.sign();
+  if (signed && signed !== transaction.transaction) transaction.transaction = signed;
+  if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
+  await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
+  if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+
+  onStep('send');
+  const receipt = await transaction.send({ broadcast: true });
+  if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
+  onStep('wait');
+  const { blockId, blockNumber } = await transaction.wait('byBlock', waitMs);
+  onStep('confirm');
+  // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
+  let after;
+  for (let i = 0; i < confirmTries; i += 1) {
+    after = await findPayment(nodeUrl, request, raw, readOptions);
+    if (after.status === 'paid') break;
+    if (i + 1 < confirmTries) await sleep(confirmPauseMs);
+  }
+  const result = { transactionId: transaction.transaction.id, blockNumber, sent: due, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
+  if (after.status === 'paid' || after.payments.some((p) => p.txId === result.transactionId)) {
+    return { ...result, status: after.status, paid: after.paid, confirmedBy: 'history' };
+  }
+  // The receipt the block itself holds (not the one from sending, which the mempool made).
+  const inBlock = await blockReceipt(provider, blockId, result.transactionId);
+  const paid = before.paid + arrivedInReceipt(inBlock, target);
+  const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
+  return { ...result, status, paid, confirmedBy: 'block' };
+}
+
+/** The receipt of transaction `id` as stored with block `blockId`, or null. */
+export async function blockReceipt(provider, blockId, id) {
+  if (!blockId) return null;
+  const answer = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
+  const receipts = answer?.block_items?.[0]?.receipt?.transaction_receipts;
+  return (Array.isArray(receipts) ? receipts : []).find((r) => r?.id === id) ?? null;
+}
+
+/** What the token's transfer events in a receipt say arrived from the payer at the payee (raw units). */
+export function arrivedInReceipt(receipt, { token, from, to, raw }) {
+  if (!receipt || receipt.reverted) return 0n;
+  const sum = (Array.isArray(receipt.events) ? receipt.events : [])
+    .filter((e) => e?.source === token)
+    .map((e) => decodeTokenEvent(e.name, e.data))
+    .filter((ev) => ev?.kind === 'transfer' && ev.from === from && ev.to === to)
+    .reduce((s, ev) => s + ev.value, 0n);
+  return sum < raw ? sum : raw;
+}
+
+// Plain words for an error while paying. step is the last onStep() value.
+export function describeError(error, step) {
+  const message = String(error?.message ?? error);
+  if (error?.name === 'SubmitUnknownError') return message;
+  if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
+  if ((step === 'wait' || step === 'confirm') && !/refused|reverted/i.test(message)) {
+    return 'The payment was sent, but the node did not confirm it in time. Press Check again in a minute before paying again.';
+  }
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
+    return 'You said no in Kondor. Nothing was sent.';
+  }
+  return explainError(error)?.message ?? message;
+}
