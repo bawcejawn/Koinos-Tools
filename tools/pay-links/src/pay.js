@@ -27,21 +27,21 @@ const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.toke
 if (utils.tokenAbi.methods.transfer.entry_point !== TRANSFER_ENTRY) throw new Error('koilib token ABI changed: transfer entry point');
 
 /** The transfer operation for a payment. Pure: nothing is signed or sent. */
-export async function buildPayOperation({ token, from, to, raw, id }) {
+export async function buildPayOperation({ token, from, to, raw, id, memo }) {
   const value = BigInt(raw);
   if (value <= 0n || value > U64) throw new Error('The amount must be more than 0.');
-  if (from === to) throw new Error('This link asks you to pay yourself. Nothing was sent.');
+  if (from === to) throw new Error(memo === undefined ? 'This link asks you to pay yourself. Nothing was sent.' : 'That is your own wallet. Nothing was sent.');
   const contract = new Contract({ id: token, abi: utils.tokenAbi });
-  const { operation } = await contract.functions.transfer({ from, to, value: value.toString(), memo: memoFor(id) }, { onlyOperation: true });
+  const { operation } = await contract.functions.transfer({ from, to, value: value.toString(), memo: memo ?? memoFor(id) }, { onlyOperation: true });
   return operation;
 }
 
 /**
  * Throws unless tx is exactly one transfer of `raw` units of `token` from `from` to `to` with memo
- * "pay:<id>", paid by `from`, on the expected chain.
+ * "pay:<id>" (or `memo` when given: gift links send "gift:<note>"), paid by `from`, on the expected chain.
  * expect: { chainId, network, operation (compared exactly), header (fields that must not change) }.
  */
-export async function verifyPayTransaction(tx, { token, from, to, raw, id }, expect = {}) {
+export async function verifyPayTransaction(tx, { token, from, to, raw, id, memo }, expect = {}) {
   const refuse = (why) => {
     throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
   };
@@ -73,7 +73,7 @@ export async function verifyPayTransaction(tx, { token, from, to, raw, id }, exp
   if (args.from !== from) refuse('it is not from your wallet');
   if (args.to !== to) refuse('it goes to another address');
   if (String(args.value ?? '0') !== BigInt(raw).toString()) refuse('it has another amount');
-  if ((args.memo ?? '') !== memoFor(id)) refuse('it has another memo');
+  if ((args.memo ?? '') !== (memo ?? memoFor(id))) refuse('it has another memo');
   if (expect.operation && call.args !== expect.operation.call_contract.args) refuse('the operation was changed');
 }
 

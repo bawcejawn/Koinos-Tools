@@ -114,8 +114,9 @@ Check, and fix anything found, before merging:
   code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
   files on this site. `tests/browser-abi-safety.test.js` lists every file allowed to decode.
 - Web pages: all text shown from chain or user data is escaped; no key or seed input fields;
-  transactions are signed only in the user's wallet (the one exception is the picture book's guest wallet,
-  below); no third-party scripts beyond what the tool
+  transactions are signed only in the user's wallet (two exceptions: the picture book's guest wallet, below,
+  and a gift link's free claim, signed by the one-time gift key in the link and paid by the gift contract; Carl
+  approved keeping gift links, 2026-12-06); no third-party scripts beyond what the tool
   needs, pinned to an exact version.
 - Transaction-building code: the independent review passed, amounts and units (satoshi vs KOIN)
   are checked, and every test ran on the local test chain only.

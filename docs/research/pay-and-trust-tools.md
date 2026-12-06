@@ -76,6 +76,12 @@ wallet, and both see Paid.
 
 ## Item 54: Gift links
 
+**Update (Carl, 2026-12-06): gifts just arrive.** "Gifts and tips shouldn't need to be claimed. They should
+just arrive with an informative note." The default is now a plain token transfer to the friend's address or @name
+with the memo `gift:<note>`, signed and paid by the giver; the friend's history and "Gifts I got" show it with
+the note. Gift links stay only for a friend with no wallet yet. Prior art: every Koinos wallet can send a transfer
+with a memo, but none shows a gift with its note; this adds the convention and the reading side.
+
 **Real-world use.** A birthday card with a QR code for 20 KOIN. A streamer drops a gift link in chat
 for the first viewer to grab. A friend who is new to Koinos gets their first tokens without sending
 anyone an address first.
