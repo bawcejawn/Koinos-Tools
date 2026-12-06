@@ -138,7 +138,7 @@ test('KoinCity actions on a local chain', { timeout: 15 * 60_000 }, async (t) =>
       };
       // kondor-js on the page would replace it with the real extension bridge: keep the pretend one.
       Object.defineProperty(window, 'kondor', { get: () => fake, set: () => {}, configurable: false });
-      sessionStorage.setItem('koinos-tools.wallet.koinos', address);
+      localStorage.setItem('koinos-tools.wallet.koinos', JSON.stringify([address])); // remembered like a connected wallet (assets/wallet.js)
     }, A);
     await page.goto(`http://127.0.0.1:${port}/koincity-stakes/?network=local`);
     await page.fill('#staking', staking);
