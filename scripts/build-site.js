@@ -78,6 +78,8 @@ export const TOOL_SOURCES = [
   'tools/split-bill/src',
   'tools/tip-jar/src',
   'tools/wallet-proof/src',
+  // The starter kit's shared browser code (read-only chain client) for tools made with npm run new-tool.
+  'tools/kit/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
