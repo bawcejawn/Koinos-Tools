@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Known contracts list · Koinos Tools</title>
+  <meta name="description" content="Names and code fingerprints of well-known Koinos contracts, in one open file anyone can read.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏷️</span><h1>Known contracts list</h1></div>
+    <p class="tagline">Names and fingerprints of well-known contracts.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Open JSON file</li><li>Checked every week</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One open file that names well-known Koinos contracts, like the A Few Pools pool contract, and records the code each one ran when it was last checked.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>An address is 34 letters nobody can read. A name tells you what you are about to sign, and the fingerprint shows when a contract's code changed.</p>
+        <p class="example"><strong>Example:</strong> your wallet asks you to sign a call to 17JXK…DebR. Paste it here: it is the A Few Pools pool contract.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste an address, or type a name like <code>A Few Pools</code>, in the box below.</li>
+      <li>Read the name, project and fingerprint of each match.</li>
+      <li>Click <strong>Check against the chain</strong> to see if each contract still runs the listed code.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+
+    <h2>Look up a contract</h2>
+    <div class="form">
+      <label for="query">Address, name or project</label>
+      <input id="query" type="text" placeholder="1... or a name" autocomplete="off" spellcheck="false">
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+        <p class="hint">These contracts are on Koinos mainnet. A test chain shows every one as "not on this chain".</p>
+      </details>
+      <button id="check" type="button">Check against the chain</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="list" class="cards"></div>
+    <p><a href="mainnet.json" download>Download the list (mainnet.json)</a>. The format: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/known-contracts">koinos-known-contracts/1</a>.</p>
+
+    <h2>Code example</h2>
+    <p>Label an address in your own app (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { findKnown, validateKnown, SITE_URL } from 'koinos-tools/tools/known-contracts/src/known.js';
+
+const list = await (await fetch(SITE_URL)).json();
+if (validateKnown(list).length) throw new Error('damaged list');
+console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name); // A Few Pools pool contract</pre></div>
+
+    <details>
+      <summary>More details: what is in it, how it is kept right</summary>
+      <h3>What is in it</h3>
+      <ul>
+        <li>A Few Pools (pool contract and Baskets) first, then KoinDX, Trade Koinos and KoinCity. The A Few Pools Roadmap
+          votes contract is added once it is on mainnet.</li>
+        <li>Each entry: address, name, project, kind, site, code fingerprint (SHA-256 of the code on chain), whether its owner
+          updates it often, and the day it was checked.</li>
+      </ul>
+      <h3>How it is kept right</h3>
+      <ul>
+        <li>A GitHub workflow reads every fingerprint from mainnet on every change to the list and every Monday (read only).
+          It fails when a contract is gone, or changed code without being marked as updated often.</li>
+        <li>The wallet safety scanner, wallet history and preview before signing show these names.</li>
+        <li>Tokens have their own list: the <a href="../token-list/">verified token list</a>. Upgrades are watched by
+          <a href="../upgrade-transparency/">upgrade transparency</a>.</li>
+      </ul>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

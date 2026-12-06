@@ -18,6 +18,7 @@ import {
   encodeField1, mapLimit, upgradeRule, validateWatchlist, GET_CONTRACT_METADATA,
 } from '../../upgrade-transparency/src/upgrades.js';
 import { checkToken, decodeField1, tierOf, validateList } from '../../token-list/src/token-list.js';
+import { validateKnown } from '../../known-contracts/src/known.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -339,6 +340,7 @@ export const SITE_FILES = Object.freeze({
   tokenList: 'token-list/mainnet.json',
   sourceIndex: 'source-verification/records/index.json',
   watchlist: 'upgrade-transparency/watchlist.json',
+  knownContracts: 'known-contracts/mainnet.json',
 });
 
 // Checks each file before it is used. A damaged file is left out (and named in notes), never trusted.
@@ -348,13 +350,14 @@ export function checkFiles(files) {
   const problems = {
     tokenList: (x) => validateList(x),
     watchlist: (x) => validateWatchlist(x),
+    knownContracts: (x) => validateKnown(x),
     sourceIndex: (x) => (x?.standard === 'koinos-source-verification/1' && Array.isArray(x.records) &&
       x.records.every((r) => /^[0-9a-f]{64}$/.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && Array.isArray(r.deployments)) ? [] : ['not a record index']),
   };
   for (const [key, check] of Object.entries(problems)) {
     if (files?.[key] === undefined || files[key] === null) continue;
     if (check(files[key]).length === 0) ok[key] = files[key];
-    else notes.push(`The ${key === 'tokenList' ? 'token list' : key === 'watchlist' ? 'upgrade watch list' : 'source verification list'} could not be used (it is damaged), so it was left out.`);
+    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
   }
   return { files: ok, notes };
 }
@@ -380,9 +383,10 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * Builds the lookups from the site's files. Each one is optional, and is used only when it is for
  * the chain the node is on.
  * tokenList: site/token-list/mainnet.json; sourceIndex: site/source-verification/records/index.json;
- * watchlist: site/upgrade-transparency/watchlist.json; apps: [{ address, name }].
+ * watchlist: site/upgrade-transparency/watchlist.json; knownContracts: site/known-contracts/mainnet.json;
+ * apps: [{ address, name }].
  */
-export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, apps = [], notes = [] } = {}) {
+export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, apps = [], notes = [] } = {}) {
   const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
   const onMainnet = chainId === MAINNET_CHAIN_ID;
   const k = {
@@ -401,6 +405,9 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
       k.watch.set(c.address, c);
       k.names.set(c.address, c.name);
     }
+  }
+  if (forThisChain(knownContracts)) {
+    for (const c of knownContracts.contracts ?? []) if (!k.names.has(c.address)) k.names.set(c.address, c.name);
   }
   if (onMainnet) for (const app of apps) if (!k.names.has(app.address)) k.names.set(app.address, app.name);
   for (const t of k.tokenList?.tokens ?? []) {
