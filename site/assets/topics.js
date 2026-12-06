@@ -27,7 +27,7 @@ export const TOPICS = {
   ],
   developer: [
     { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research'] },
-    { id: 'contracts', label: 'Read and check contracts', ids: ['abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
+    { id: 'contracts', label: 'Read and check contracts', ids: ['chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],
 };
