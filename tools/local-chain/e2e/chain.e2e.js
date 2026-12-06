@@ -68,7 +68,11 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
 
   await t.test('chain info holds no key material', () => {
     const text = JSON.stringify(chain.info);
-    assert.doesNotMatch(text, /priv|wif|secret|seed/i);
+    // Field names only: random base58 addresses can contain "wif" by chance (seen in CI: "...sSktwKwiFe").
+    const keys = [];
+    const walk = (o) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { keys.push(k); walk(v); } };
+    walk(chain.info);
+    for (const k of keys) assert.doesNotMatch(k, /priv|wif|secret|seed|key/i, k);
     assert.ok(!text.includes(genesisKeyHex) && !text.includes(genesisWif));
   });
 
