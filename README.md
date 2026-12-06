@@ -5,6 +5,10 @@ MIT licensed: anyone may use, copy and build on everything here.
 
 **Website:** https://bawcejawn.github.io/Koinos-Tools/ (one hub page that links to every tool's page)
 
+**New to crypto?** Read the picture book [Sam's Big Koinos Day](https://bawcejawn.github.io/Koinos-Tools/book/):
+one day of everyday life on a blockchain, with every tool in it, quizzes and toys to play with
+([story file](site/book/chapters.js)).
+
 The first users are two community projects, [A Few Pools](https://afewpools.com) and Knode Games,
 but every tool and standard here is meant for any wallet, dapp or node operator.
 
@@ -92,7 +96,7 @@ that follow the token launch template, added on 2026-12-05.
 
 | Folder | What goes there |
 |---|---|
-| `site/` | The website (GitHub Pages). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`. |
+| `site/` | The website (GitHub Pages). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`; `site/book/` is the picture book. |
 | `tools/` | Code for each tool, one folder per tool. |
 | `standards/` | Written standards, one folder per standard. |
 | `docs/` | How-to guides and research notes. |

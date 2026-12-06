@@ -332,3 +332,13 @@ details.advanced label { display: block; margin-top: .4rem; }
 .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .2rem 1.1rem 1rem; min-width: 0; }
 .step-card > h2, .step-card > h3 { font-size: 1.15rem; margin: .8rem 0 .5rem; padding-bottom: .45rem; border-bottom: 1px solid var(--border); }
 .step-card .form { max-width: none; }
+
+/* Hub: the way into the book */
+.book-banner { display: flex; align-items: center; gap: .9rem; text-decoration: none; color: inherit; margin: 1rem 0 0;
+  background: linear-gradient(120deg, #fff1d6, #efe6ff); border: 2px solid #e7d8ff; border-radius: 18px; padding: .8rem 1.1rem; }
+.book-banner:hover, .book-banner:focus-visible { border-color: var(--accent); }
+.book-banner .book-emoji { font-size: 2.2rem; line-height: 1; }
+.book-banner strong { display: block; font-size: 1.15rem; color: #2a1d6b; }
+.book-banner span.sub { color: #4a3f66; }
+.book-banner .go { margin-left: auto; font-weight: 700; color: #5b3cc4; white-space: nowrap; }
+@media (max-width: 520px) { .book-banner .go { display: none; } }
