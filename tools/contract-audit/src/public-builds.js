@@ -89,6 +89,17 @@ export async function githubBuilds(token, log = console.log) {
   }
   const found = [];
   for (const repo of [...repos].sort()) {
+    // wasm files kept in the repo itself (default branch), as many Koinos projects do.
+    try {
+      const info = await getJson(`https://api.github.com/repos/${repo}`, headers);
+      const tree = await getJson(`https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(info.default_branch)}?recursive=1`, headers);
+      const files = (tree.tree ?? []).filter((t) => t.type === 'blob' && t.path.endsWith('.wasm') && t.size <= MAX_FILE).slice(0, 60);
+      for (const f of files) {
+        const url = `https://raw.githubusercontent.com/${repo}/${tree.sha}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
+        const bytes = await getBytes(url);
+        found.push({ codeSha256: sha(bytes), source: 'github', where: repo, version: tree.sha.slice(0, 12), file: f.path, url: `https://github.com/${repo}/blob/${tree.sha}/${f.path}` });
+      }
+    } catch (e) { log(`${repo} files: ${e.message}`); }
     try {
       const releases = await getJson(`https://api.github.com/repos/${repo}/releases?per_page=50`, headers);
       for (const rel of releases) {
