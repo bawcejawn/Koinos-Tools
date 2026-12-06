@@ -2,7 +2,7 @@
 // list and the verified token list). No node, no wallet, nothing signed or sent. Every text from the
 // chain (token names and symbols) is shown with textContent, never as HTML.
 
-import { KOINOS_ADDRESS, knownLabels, latestUploads, lookup, mostUpgraded, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
+import { KOINOS_ADDRESS, knownLabels, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
 import { report } from '../assets/viewer.js';
 import { plainError } from '../assets/errors.js';
 
@@ -105,6 +105,21 @@ function familyText(f) {
   return 'no name yet';
 }
 
+// Bars of new contracts per bucket of blocks. Heights are set through the style object (allowed by the
+// page's CSP, which only forbids inline style attributes in the HTML).
+function timeline(index) {
+  const buckets = newContractsOverTime(index, 20);
+  const max = Math.max(1, ...buckets.map((b) => b.count));
+  const box = $('timeline');
+  box.setAttribute('aria-label', `New contracts over time: ${buckets.map((b) => b.count).join(', ')}`);
+  box.replaceChildren(...buckets.map((b) => {
+    const bar = el('span', { class: b.count ? 'bar' : 'bar empty', title: `Blocks ${n(b.from)} to ${n(b.to)}: ${n(b.count)} new contracts` });
+    bar.style.height = `${Math.max(2, Math.round((b.count / max) * 100))}%`;
+    return bar;
+  }));
+  $('timeline-end').textContent = `Block ${n(index.scannedTo)}`;
+}
+
 function overview() {
   const { index, uploads, labels } = memory;
   const s = summarize(index, uploads);
@@ -117,6 +132,7 @@ function overview() {
     ],
     says: `Up to block ${n(s.scannedTo)}. Most contracts are copies: the 4 biggest codes are used by ${n(s.biggestFamilies.reduce((a, b) => a + b, 0))} contracts.`,
   });
+  timeline(index);
   ui.families.replaceChildren(...topFamilies(index, labels, 10).map((f) => el('li', {},
     el('strong', { text: `${n(f.count)} contracts` }), ' ',
     el('span', { text: `· ${familyText(f)} ` }),

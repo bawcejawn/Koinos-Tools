@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, knownLabels, latestUploads, lookup, mostUpgraded, parseUploads, topFamilies } from '../src/summary.js';
+import { describe, knownLabels, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, topFamilies } from '../src/summary.js';
 import { loadMemory } from '../src/memory.js';
 
 const { index, uploads } = loadMemory();
@@ -53,4 +53,14 @@ test('lookup: a contract, its history, its code family and same-name tokens; nul
   assert.ok(pair.familySize > 1 && pair.sameCode.length === 5);
   assert.deepEqual(pair.sharedSymbol, [], 'pool shares all share one symbol by design: not flagged');
   assert.equal(lookup(index, uploads, '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', labels), null);
+});
+
+test('new contracts over time: every contract in one bucket, buckets cover block 1 to the end', () => {
+  const b = newContractsOverTime(index, 20);
+  assert.equal(b.length, 20);
+  assert.equal(b[0].from, 1);
+  assert.equal(b.at(-1).to, index.scannedTo);
+  assert.equal(b.reduce((s, x) => s + x.count, 0), index.contracts.length);
+  assert.ok(b.some((x) => x.count === 0), 'the quiet months show as empty bars');
+  assert.deepEqual(newContractsOverTime({ scannedTo: 10, contracts: [{ firstUpload: { height: 10 } }, { firstUpload: { height: 1 } }] }, 2).map((x) => x.count), [1, 1]);
 });

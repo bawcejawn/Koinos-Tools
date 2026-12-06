@@ -104,3 +104,12 @@ export function lookup(index, uploads, address, labels = new Map()) {
       : [],
   };
 }
+
+/** New contracts per bucket of blocks, from block 1 to the end of the scan: [{ from, to, count }]. */
+export function newContractsOverTime(index, buckets = 20) {
+  const end = Math.max(1, index.scannedTo);
+  const size = Math.ceil(end / buckets);
+  const out = Array.from({ length: buckets }, (_, i) => ({ from: i * size + 1, to: Math.min(end, (i + 1) * size), count: 0 }));
+  for (const c of index.contracts) out[Math.min(buckets - 1, Math.floor((c.firstUpload.height - 1) / size))].count += 1;
+  return out;
+}

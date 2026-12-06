@@ -455,3 +455,9 @@ a.tip-button { display: inline-block; padding: 10px 18px; border-radius: 999px; 
 
 /* Prove I own this wallet: the exact message the wallet will sign, line by line. */
 .message-preview { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; background: var(--bg, transparent); border: 1px dashed var(--border); border-radius: 8px; padding: .6rem .8rem; }
+
+/* Chain memory: new contracts over time, as bars. */
+.timeline { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: .5rem; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+.timeline .bar { flex: 1; min-width: 4px; background: var(--accent); border-radius: 4px 4px 0 0; opacity: .85; }
+.timeline .bar.empty { background: var(--border); }
+.timeline-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; margin-top: .25rem; }
