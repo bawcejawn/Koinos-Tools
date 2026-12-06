@@ -399,5 +399,13 @@ export const TOOLS = [
   "icon": "🕵️",
   "tagline": "See who made a token and what else they made",
   "category": "trading"
+ },
+ {
+  "id": "whole-chain-look-alikes",
+  "page": "token-list",
+  "name": "Look-alikes from the whole chain",
+  "icon": "👯",
+  "tagline": "Every same-name token on Koinos, flagged",
+  "category": "wallet"
  }
 ];

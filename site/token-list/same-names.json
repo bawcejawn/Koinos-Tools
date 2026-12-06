@@ -1,0 +1,425 @@
+{
+ "standard": "koinos-same-names/1",
+ "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
+ "scannedTo": 41649700,
+ "names": [
+  {
+   "look": "test",
+   "symbols": [
+    "TEST",
+    "test"
+   ],
+   "count": 7,
+   "verified": null,
+   "tokens": [
+    "14C91o1BV1pcw6P1ypLsRK49no6aeaa4mM",
+    "1P1vP9BqpwWBV5iR42bFbn9h3yJzzwoSsJ",
+    "1JjW9cVw2FYKt7R5HNPV84GTx7UmpB9qbN",
+    "13jxR1nd2ARk4onyLSfbYZWTZ5iwCMKypY",
+    "14V54WndE7ALFUwEQHkitY4khLX6c1x7jo",
+    "1Jax29u5sfk8wTDkNfPxwfxDb3XFLqqtNV",
+    "17EUtHnGNiWxMF843T3DizYxVhG4qQ6WbE"
+   ]
+  },
+  {
+   "look": "btc",
+   "symbols": [
+    "BTC"
+   ],
+   "count": 4,
+   "verified": null,
+   "famous": "Bitcoin",
+   "tokens": [
+    "1HZEzcttxD2HKVXdAHJwipLzix4NENMVjK",
+    "1BzymN6NwNyQszkEPkmSjnCLxpLpxHF4p7",
+    "15zQzktjXHPRstPYB9dqs6jUuCUCVvMGB9",
+    "1d3dVkB81rnbb2a8AkaYpZNpzVAiXiM1b"
+   ]
+  },
+  {
+   "look": "eth",
+   "symbols": [
+    "ETH"
+   ],
+   "count": 4,
+   "verified": null,
+   "famous": "Ether",
+   "tokens": [
+    "18fboAsEEhjiSyMhPpDSmx96mi9RfEYJKj",
+    "15VPnHQgm9yTWGuxCmfsPABJYnDNFymkTM",
+    "15twURbNdh6S7GVXhqVs6MoZAhCfDSdoyd",
+    "15BEMp96DiBLELEEfV7PTw81g3rkVkAA9J"
+   ]
+  },
+  {
+   "look": "vhp",
+   "symbols": [
+    "VHP"
+   ],
+   "count": 4,
+   "verified": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+   "tokens": [
+    "1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9",
+    "1Gov26MjgHcRP95p8WaqVNBRLVmZSThkxP",
+    "18tWNU7E4yuQzz7hMVpceb9ixmaWLVyQsr",
+    "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq"
+   ]
+  },
+  {
+   "look": "btk",
+   "symbols": [
+    "BTK"
+   ],
+   "count": 3,
+   "verified": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+   "tokens": [
+    "16QqxFiift3FhBBaNCJiGoZUivx44Seqxe",
+    "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+    "1LyRi4h71o4DaBNhqrtoYgDtF4MoC5E38y"
+   ]
+  },
+  {
+   "look": "faith",
+   "symbols": [
+    "FAITH"
+   ],
+   "count": 3,
+   "verified": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+   "tokens": [
+    "1NhT8kYCg5C5sSajHX1gKfVCeeZL98hts8",
+    "15Rvm1urRjFSbviHD2fmXRN9BtB8RYiMUf",
+    "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy"
+   ]
+  },
+  {
+   "look": "koindx",
+   "symbols": [
+    "KOINDX"
+   ],
+   "count": 3,
+   "verified": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+   "tokens": [
+    "1PH8jiyioLBU1AVzzdtD5rM5mimSorsS6x",
+    "17oHq4xTmEoceS9mR1245bwoMWTiQ3uUAt",
+    "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg"
+   ]
+  },
+  {
+   "look": "moon",
+   "symbols": [
+    "MOON"
+   ],
+   "count": 3,
+   "verified": null,
+   "tokens": [
+    "1Epd6EyPogoyJUZbxrSxJE4og7qWHtRqz6",
+    "1NrhbhTxtVyV9z8q5zorpmUonBEHh9R49N",
+    "15gB7Ys89xXZHutRXbjnkxr8djyzHzknpb"
+   ]
+  },
+  {
+   "look": "new",
+   "symbols": [
+    "NEW"
+   ],
+   "count": 3,
+   "verified": null,
+   "tokens": [
+    "1LwygBTmBzPWGYM9ZHcohXqtpV6t7BAeSk",
+    "1AiV1fsSZWPYxk9Xfr6a4hDDERkeEo9onY",
+    "1QF1Fmc24PAKGJqky7X3BWFxkkY6Rt7rwu"
+   ]
+  },
+  {
+   "look": "67",
+   "symbols": [
+    "67"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "12V1SfuyDFKPtycuMfpssCWYvFKxqd3DKG",
+    "1Hwvi2x7CmjH1nFCFfjvsSNjF8y5Wa2eZm"
+   ]
+  },
+  {
+   "look": "aikoin",
+   "symbols": [
+    "AIKOIN"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "112Eybuv6HiWtVhZwUs1WG1ocuZDBhcV6p",
+    "1P1kenScHbRM1wXZZiXPoTAmV6cxVbnRm1"
+   ]
+  },
+  {
+   "look": "baii",
+   "symbols": [
+    "BALL"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1FwQPfY5Jt3u7aooMo8vz6yfJy5ZvtKcmi",
+    "1NmHL22nsqGmmZ9QHJs7kXbMh9jksFbBqm"
+   ]
+  },
+  {
+   "look": "bav",
+   "symbols": [
+    "BAV"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1NsteofDzG2cY4gZ8hipGXpLo16rM2p7p5",
+    "1MJfUzw1mKHdNKGnyJHk8YSWQXeBXs7YSG"
+   ]
+  },
+  {
+   "look": "big",
+   "symbols": [
+    "BIG"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1GrYfQXrLEqUKxSztcp2pYBvSNprvzhcLX",
+    "18h7ZVJXeuGuG5csK4qFCvHh4ksn9ej8aH"
+   ]
+  },
+  {
+   "look": "byd",
+   "symbols": [
+    "BYD"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "18HfXTEeHMq7eg3jQBTViKLFBpgECUE1z5",
+    "1AujNYGVv8ub8ADLNB7q1MxthWZqB2z35D"
+   ]
+  },
+  {
+   "look": "dandy",
+   "symbols": [
+    "Dandy"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1FUW3YzVDK5WgRB3hokq9C9g89cQ6gHF3T",
+    "1FKYr6eqfZ89MPmVDEBEee5E61aTXjRmPx"
+   ]
+  },
+  {
+   "look": "dhands",
+   "symbols": [
+    "dHands"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1QG6umSDBoLfNTD5gtsZx3xknM9NDuKFsE",
+    "12K5SqTTvxemiE85QomLRLjtaNBmKMR2fL"
+   ]
+  },
+  {
+   "look": "drgn",
+   "symbols": [
+    "DRGN"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1KLRhG34L1iFdqfxLodC3pMe65YCe4S7BS",
+    "1FWZWjnzczSt8YmXrKxpSNrpQ42UUPLjzV"
+   ]
+  },
+  {
+   "look": "gim",
+   "symbols": [
+    "GLM"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1H6r1HNwDW8B1sgKThi1cxwLVTruXwYcax",
+    "1FoU8mTaC5KyaL8o9CcQqqnsQZjvrxCzEs"
+   ]
+  },
+  {
+   "look": "ioi",
+   "symbols": [
+    "lol"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "18ytLoHiYXYTgt5JJRd6MmYPCTmKqySqeu",
+    "12LmDZSTfa5jFN5zWeLLRqugFJwkp1Rey7"
+   ]
+  },
+  {
+   "look": "koin",
+   "symbols": [
+    "KOIN"
+   ],
+   "count": 2,
+   "verified": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+   "tokens": [
+    "15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL",
+    "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
+   ]
+  },
+  {
+   "look": "nbsa",
+   "symbols": [
+    "NBSA"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1H8MMyCVBPpkKiRCvZ6beETz7VKHfegrVS",
+    "125gBeE6gcw9Rr3ujCcdZudJhUhimQ4yFn"
+   ]
+  },
+  {
+   "look": "noik",
+   "symbols": [
+    "NOIK"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1GxUYvtvfg6h3JfPGt333K8choowzWRabD",
+    "1BgdpYKHNMCQPw2gM2BoxupmWvUY76HpNC"
+   ]
+  },
+  {
+   "look": "owiciix",
+   "symbols": [
+    "OWLCLIX"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1NeqEVtfJreWatGwaPtqmhZharXYstvJ1A",
+    "1NtSEMPMrHcAP9aU7o2SCSzXe7go68DaK8"
+   ]
+  },
+  {
+   "look": "pnut",
+   "symbols": [
+    "Pnut",
+    "PNUT"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "13L5wEVPe4BnMD1Z9gM7etu5f1tf2t9mAq",
+    "1MWFRb7LQXvjfruxUujoxbY9qgMyzHitmt"
+   ]
+  },
+  {
+   "look": "pump",
+   "symbols": [
+    "PUMP",
+    "Pump"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "19S82WC8pJzmjrUXmA2Lgit9P7PYNVX5Ym",
+    "14WB87LsicEGnt452GAXNJE9CNo3L6Fkvv"
+   ]
+  },
+  {
+   "look": "pussy",
+   "symbols": [
+    "PUSSY"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1FpxzDTTuwktBi4xK7WncevmfzGTGNeiQz",
+    "19JBnstqKwsyL5KSfW13NgTvjJsoR5eru3"
+   ]
+  },
+  {
+   "look": "quack",
+   "symbols": [
+    "QUACK"
+   ],
+   "count": 2,
+   "verified": "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q",
+   "tokens": [
+    "18mKEwwiAnZBfN7KHbyzo3xmEDH7m7Xg92",
+    "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q"
+   ]
+  },
+  {
+   "look": "stewie",
+   "symbols": [
+    "STEWIE"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "19bbwAGVQLsTmTSoWanmrQ4w4VfyB8cwwK",
+    "1P4AxjEwA1s6CFRaqA7RzLGs8KRPMhZNep"
+   ]
+  },
+  {
+   "look": "tkn",
+   "symbols": [
+    "TKN"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1LnmquvXUKPS18dFszBCvkLD9WiBsUt8eq",
+    "12ro5syahUzeCimFdeF2wN4tcgNU3osozD"
+   ]
+  },
+  {
+   "look": "usdt",
+   "symbols": [
+    "USDT"
+   ],
+   "count": 2,
+   "verified": null,
+   "famous": "Tether (USDT)",
+   "tokens": [
+    "19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH",
+    "14MjxccMUZrtBPXnNkuAC5MLtPev2Zsk3N"
+   ]
+  },
+  {
+   "look": "vapor",
+   "symbols": [
+    "VAPOR"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1KTasVrqvMBofMANKMCT3HMya16sfZPLFB",
+    "1EWf7YrKt8Yz153rxmVkhXcHPDhMBQcynU"
+   ]
+  },
+  {
+   "look": "war",
+   "symbols": [
+    "WAR"
+   ],
+   "count": 2,
+   "verified": null,
+   "tokens": [
+    "1LDtHJm1a5mvimFmZ2aPKRLRoqMXxru5nx",
+    "172SajSD4xP2PEmg64p9K8DNqTSQhDD9xz"
+   ]
+  }
+ ]
+}

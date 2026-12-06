@@ -83,3 +83,23 @@ gives a plain warning. It is not part of the grade: one wallet with several toke
 
 **Safety.** Read only, through the same read-only RPC guard (the transaction store read was added to its list).
 Payers are checked as addresses before they are kept or shown, and shown as text.
+
+## Item 63: Look-alikes from the whole chain
+
+**What exists.** Our token list's look-alike check compares a token's symbol with the verified tokens only,
+and its `lookalikes` section names five copies someone checked by hand. Token checkers on other chains flag
+"same name as a known token" the same way. Nothing listed every Koinos token that shares a name (2026-12-06).
+
+**What we built.** `tools/token-list/src/same-names.js` builds `site/token-list/same-names.json` from chain
+memory: every name (read the way people read it, `look()`) that two or more tokens share, and any token named
+after a famous coin from another chain (Bitcoin, Ether, USDT, USDC and others). KoinDX pool share tokens are left
+out (one per pair by design). `checkToken()` uses it when the list carries it as `list.sameNames`: plain
+warnings ("3 other tokens on Koinos also call themselves BTC. None of them is on our verified list."), and a
+token named ETH, USDT or USDC becomes a look-alike of the bridged vETH, vUSDT or vUSDC. The wallet scanner's site
+files include it, so the scanner, report card, portfolio, history, address check, transaction explainer and
+airdrop audit all use it; the token list page shows every shared name as a chip. The repo keeps a copy built
+from its chain memory (a test checks it is current), and the Pages build rebuilds it from the refreshed memory
+every 30 minutes.
+
+**Safety.** No network. A missing or damaged file is left out (validated before use), and every name and
+address is shown as text.

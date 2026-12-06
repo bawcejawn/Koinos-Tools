@@ -10,6 +10,8 @@
 // (bawcejawn/A-Few-Pools commit d85bee9c9fb6d6d5ac883615d56756d09e369b58), released here under MIT
 // by its author, Carl (bawcejawn), and rewritten and extended for this repo.
 
+import { sameNameCheck } from './same-names.js';
+
 export const STANDARD = 'koinos-token-list/1';
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const CHAINS = ['koinos', 'ethereum', 'solana'];
@@ -216,14 +218,18 @@ export function checkToken(list, token) {
   const known = (list.lookalikes ?? []).find((l) => l.chain === 'koinos' && l.address === address);
   if (known) return { status: 'known-lookalike', lookalike: known, real: verifiedTokens.find((t) => t.address === known.looksLike), warnings };
   const shownSymbol = symbol ?? entry?.symbol;
+  // Look-alikes from the whole chain (item 63): only when the list carries the same-names file.
+  const sameName = shownSymbol !== undefined ? sameNameCheck(list, address, shownSymbol) : null;
+  const extra = sameName ? { sameName } : {};
   if (shownSymbol !== undefined) {
     if (hasHiddenLetters(shownSymbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
+    warnings.push(...(sameName?.warnings ?? []));
     const key = look(shownSymbol);
-    const real = key ? verifiedTokens.find((t) => look(t.symbol) === key) : undefined;
-    if (real) return { status: 'lookalike', real, token: entry, warnings };
+    const real = (key ? verifiedTokens.find((t) => look(t.symbol) === key) : undefined) ?? sameName?.bridged ?? undefined;
+    if (real) return { status: 'lookalike', real, token: entry, warnings, ...extra };
   }
-  if (entry) return { status: 'listed', token: entry, warnings };
-  return { status: 'unknown', warnings };
+  if (entry) return { status: 'listed', token: entry, warnings, ...extra };
+  return { status: 'unknown', warnings, ...extra };
 }
 
 // Searches a list by what someone typed: an address, a symbol or part of a name.

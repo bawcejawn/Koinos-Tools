@@ -577,3 +577,13 @@ body.shell > footer { max-width: 1200px; }
 .maker-trail li.is-token::before { background: #b26a00; border-color: #b26a00; }
 .maker-trail li.is-known::before { background: var(--good); border-color: var(--good); }
 .maker-block { display: inline-block; min-width: 8.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Token list: same name, different token (item 63) */
+.same-names { margin: 2rem 0; }
+.same-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.same-chip { display: inline-flex; align-items: baseline; gap: .35rem; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font: inherit; }
+.same-chip:hover, .same-chip:focus-visible { border-color: var(--accent); }
+.same-chip.is-famous { border: 2px solid #b26a00; }
+.same-chip.has-verified strong::after { content: " ✓"; color: var(--good); }
+.same-count { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
+.same-note { margin-top: .75rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
+.same-list { margin: .25rem 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
