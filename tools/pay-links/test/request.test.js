@@ -1,0 +1,175 @@
+// Pay me links: links, amounts, notes, and finding a payment in the payee's history (pretend node).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { argsBase64, encodeMessage } from '../../wallet-scanner/src/scanner.js';
+import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
+import {
+  KOIN, LIMITS, checkPayee, checkRequest, cleanNote, findPayment, formatAmount, memoFor, newRequestId, parseAmount, paymentsIn,
+  readRequestLink, readRequestToken, readTransferArgs, requestLink,
+} from '../src/request.js';
+import { readEntry } from '../../wallet-history/src/history.js';
+import { addressFrom } from '../../token-report-card/test/fixtures.js';
+
+const SAM = addressFrom('pay-sam');
+const JO = addressFrom('pay-jo');
+const MIA = addressFrom('pay-mia');
+const OTHER_TOKEN = addressFrom('pay-token');
+const ID = 'AbCdEfGh1234';
+const E8 = 100000000n;
+const enc = (t) => new TextEncoder().encode(t);
+
+export async function transferArgs(from, to, value, memo) {
+  const fields = [[1, await addressBytes(from)], [2, await addressBytes(to)], [3, BigInt(value)]];
+  if (memo !== undefined && memo !== null) fields.push([4, enc(memo)]);
+  return argsBase64(encodeMessage(fields));
+}
+const eventData = async (from, to, value) => argsBase64(encodeMessage([[1, await addressBytes(from)], [2, await addressBytes(to)], [3, BigInt(value)]]));
+
+/** A history entry: one transfer call with its event (arrived may be less, like a taxed token). */
+export async function payEntry(seq, { token = KOIN, from = JO, to = SAM, value = 50n * E8, memo = memoFor(ID), arrived = value, reverted = false, eventName = 'token.transfer_event' } = {}) {
+  return {
+    seq_num: String(seq),
+    trx: {
+      transaction: { id: `0x1220${String(seq).padStart(64, '0')}`, header: { payer: from }, operations: [{ call_contract: { contract_id: token, entry_point: 0x27f576ca, args: await transferArgs(from, to, value, memo) } }] },
+      receipt: { reverted, events: reverted ? [] : [{ source: token, name: eventName, data: await eventData(from, to, arrived), impacted: [to, from] }] },
+    },
+  };
+}
+
+function historyNode(history, { chainId = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', names = {}, token = { symbol: 'KOIN', name: 'Koin', decimals: 8 } } = {}) {
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    calls.push({ method, params });
+    let result;
+    if (method === 'chain.get_chain_id') result = { chain_id: chainId };
+    else if (method === 'account_history.get_account_history') {
+      const list = [...(history[params.address] ?? [])].sort((a, b) => Number(b.seq_num) - Number(a.seq_num));
+      const before = params.seq_num === undefined ? Infinity : Number(params.seq_num);
+      result = { values: list.filter((e) => Number(e.seq_num) <= before).slice(0, params.limit) };
+    } else if (method === 'chain.read_contract') {
+      const e = params.entry_point;
+      if (e === 0xb76a7ca1) result = { result: argsBase64(encodeMessage([[1, enc(token.symbol)]])) };
+      else if (e === 0x82a3537f) result = { result: argsBase64(encodeMessage([[1, enc(token.name)]])) };
+      else if (e === 0xee80fd2f) result = { result: argsBase64(encodeMessage([[1, BigInt(token.decimals)]])) };
+      else {
+        // Nicknames get_address: answer from `names`.
+        const name = Object.keys(names).find((n) => Buffer.from(params.args, 'base64').toString('latin1').includes(n));
+        result = name ? { result: argsBase64(encodeMessage([[1, await addressBytes(names[name])]])) } : {};
+      }
+    } else throw new Error(method);
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  };
+  return { fetchFn, calls };
+}
+
+test('request ids are 12 base58 letters from the random source', () => {
+  const id = newRequestId();
+  assert.match(id, /^[1-9A-HJ-NP-Za-km-z]{12}$/);
+  assert.notEqual(newRequestId(), id);
+  assert.equal(newRequestId((n) => new Uint8Array(n)), '111111111111');
+  assert.equal(memoFor(ID), 'pay:AbCdEfGh1234');
+});
+
+test('amounts: typed text to raw units and back, with plain errors', () => {
+  assert.equal(parseAmount('50', 8), 50n * E8);
+  assert.equal(parseAmount('12.5', 8), 1_250_000_000n);
+  assert.equal(parseAmount('1,000.00000001', 8), 100_000_000_001n);
+  assert.equal(parseAmount('7', 0), 7n);
+  assert.throws(() => parseAmount('0', 8), /more than 0/);
+  assert.throws(() => parseAmount('0.000000001', 8), /8 decimal places/);
+  assert.throws(() => parseAmount('-1', 8), /as a number/);
+  assert.throws(() => parseAmount('1e5', 8), /as a number/);
+  assert.throws(() => parseAmount('184467440737.09551616', 8), /too big/);
+  assert.equal(formatAmount(1_250_000_000n, 8), '12.5');
+  assert.equal(formatAmount(50n * E8, 8), '50');
+  assert.equal(formatAmount(1n, 8), '0.00000001');
+  assert.equal(formatAmount(7n, 0), '7');
+});
+
+test('notes are one line of plain text, capped', () => {
+  assert.equal(cleanNote('  Bread\n and\tbuns  '), 'Bread and buns');
+  assert.equal(cleanNote('a‮b​c'), 'a b c');
+  assert.equal(cleanNote('x'.repeat(500)).length, LIMITS.note);
+  assert.equal(cleanNote('<img src=x>'), '<img src=x>', 'kept as text: the page shows it with textContent');
+});
+
+test('links round-trip, and damaged links are refused in plain words', async () => {
+  const req = await checkRequest({ to: SAM, name: '@Sam-Bakery', amount: '50', note: 'Bread for Friday', id: ID });
+  assert.equal(req.token, KOIN);
+  assert.equal(req.name, 'sam-bakery');
+  const link = requestLink(req);
+  assert.equal(link, `https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=${SAM}&name=sam-bakery&amount=50&note=Bread+for+Friday&id=${ID}`);
+  assert.deepEqual(await readRequestLink(new URL(link).search), req);
+  const other = await checkRequest({ to: SAM, token: OTHER_TOKEN, amount: '1.5', id: ID });
+  assert.match(requestLink(other, 'http://127.0.0.1:8080/pay-links/#x'), new RegExp(`^http://127\\.0\\.0\\.1:8080/pay-links/\\?to=${SAM}&token=${OTHER_TOKEN}&amount=1\\.5&id=${ID}$`));
+  assert.equal(await readRequestLink(''), null, 'no request in the link: the page opens on "make a link"');
+  await assert.rejects(readRequestLink(`to=${SAM}&amount=5&id=short`), /request number/);
+  await assert.rejects(readRequestLink(`to=${SAM.slice(0, -1)}X&amount=5&id=${ID}`), /typo/);
+  await assert.rejects(readRequestLink(`to=hello&amount=5&id=${ID}`), /not a Koinos address/);
+  await assert.rejects(readRequestLink(`to=${SAM}&amount=5e3&id=${ID}`), /not a plain number/);
+  await assert.rejects(readRequestLink(`to=${SAM}&to=${JO}&amount=5&id=${ID}`), /appears twice/);
+  await assert.rejects(readRequestLink(`to=${SAM}&amount=5&id=${ID}&name=a`), /not a valid name/);
+  await assert.rejects(readRequestLink(`to=${SAM}&amount=5&id=${ID}&note=${'x'.repeat(400)}`), /too long/);
+});
+
+test('transfer arguments are read by hand, memo included', async () => {
+  assert.deepEqual(readTransferArgs(await transferArgs(JO, SAM, 5n, 'pay:x')), { from: JO, to: SAM, value: 5n, memo: 'pay:x' });
+  assert.equal(readTransferArgs(await transferArgs(JO, SAM, 5n)).memo, '');
+  assert.equal(readTransferArgs('!!!'), null);
+  assert.equal(readTransferArgs(argsBase64(encodeMessage([[3, 5n]]))), null, 'no addresses');
+  const badUtf8 = argsBase64(encodeMessage([[1, await addressBytes(JO)], [2, await addressBytes(SAM)], [3, 5n], [4, Uint8Array.from([0xff, 0xfe])]]));
+  assert.equal(readTransferArgs(badUtf8).memo, '');
+});
+
+test('a payment is found only with the right token, payee, memo, and a transaction that did not fail', async () => {
+  const want = { token: KOIN, payee: SAM, memo: memoFor(ID) };
+  const read = async (opts) => paymentsIn(readEntry(await payEntry(1, opts)), want);
+  assert.deepEqual(await read({}), [{ from: JO, sent: 50n * E8, arrived: 50n * E8, txId: `0x1220${'1'.padStart(64, '0')}` }]);
+  assert.deepEqual(await read({ memo: 'pay:Other1234567' }), []);
+  assert.deepEqual(await read({ memo: null }), [], 'no memo');
+  assert.deepEqual(await read({ to: MIA }), []);
+  assert.deepEqual(await read({ token: OTHER_TOKEN }), []);
+  assert.deepEqual(await read({ reverted: true }), []);
+  assert.equal((await read({ arrived: 45n * E8 }))[0].arrived, 45n * E8, 'a taxed token: what arrived counts');
+  assert.equal((await read({ eventName: 'token.transfer' }))[0].arrived, 50n * E8, 'older event name');
+});
+
+test('findPayment: unpaid, part paid, paid; pages through the history; read calls only', async () => {
+  const req = await checkRequest({ to: SAM, amount: '50', id: ID });
+  const other = await Promise.all(Array.from({ length: 150 }, (_, i) => payEntry(i + 10, { memo: 'pay:Someone12345', value: 1n })));
+  let node = historyNode({ [SAM]: other });
+  let r = await findPayment('https://api.koinos.io', req, 50n * E8, { fetchFn: node.fetchFn });
+  assert.deepEqual([r.status, r.paid, r.searched, r.complete], ['unpaid', 0n, 150, true]);
+  assert.ok(node.calls.every((c) => c.method === 'account_history.get_account_history'));
+  node = historyNode({ [SAM]: [await payEntry(1, { value: 20n * E8 }), ...other] });
+  r = await findPayment('https://api.koinos.io', req, 50n * E8, { fetchFn: node.fetchFn });
+  assert.deepEqual([r.status, r.paid], ['part', 20n * E8], 'the oldest entry is found on the second page');
+  node = historyNode({ [SAM]: [await payEntry(1, { value: 20n * E8 }), await payEntry(500, { from: MIA, value: 30n * E8 }), ...other] });
+  r = await findPayment('https://api.koinos.io', req, 50n * E8, { fetchFn: node.fetchFn });
+  assert.equal(r.status, 'paid');
+  assert.deepEqual(r.payments.map((p) => p.from), [MIA, JO]);
+  r = await findPayment('https://api.koinos.io', req, 50n * E8, { fetchFn: node.fetchFn, maxEntries: 50 });
+  assert.deepEqual([r.status, r.searched, r.complete], ['part', 50, false], 'only the newest entries when limited');
+});
+
+test('payee: a moved @name is caught, the link address is kept', async () => {
+  const req = await checkRequest({ to: SAM, name: 'sam-bakery', amount: '5', id: ID });
+  let node = historyNode({}, { names: { 'sam-bakery': SAM } });
+  assert.deepEqual(await checkPayee('https://api.koinos.io', req, { fetchFn: node.fetchFn }), { address: SAM, name: 'sam-bakery', nameNow: SAM, nameMoved: false });
+  node = historyNode({}, { names: { 'sam-bakery': MIA } });
+  const moved = await checkPayee('https://api.koinos.io', req, { fetchFn: node.fetchFn });
+  assert.equal(moved.nameMoved, true);
+  assert.equal(moved.address, SAM);
+  const local = await checkPayee('http://127.0.0.1:8280', req, { chainId: 'local', fetchFn: node.fetchFn });
+  assert.equal(local.nameNow, null, 'names are looked up on mainnet only');
+});
+
+test('the token is read from the chain, and the amount checked against its decimals', async () => {
+  const req = await checkRequest({ to: SAM, amount: '12.5', id: ID });
+  const node = historyNode({});
+  const t = await readRequestToken('https://api.koinos.io', req, { fetchFn: node.fetchFn });
+  assert.deepEqual([t.symbol, t.decimals, t.raw], ['KOIN', 8, 1_250_000_000n]);
+  const zero = historyNode({}, { token: { symbol: 'PTS', name: 'Points', decimals: 0 } });
+  await assert.rejects(readRequestToken('https://api.koinos.io', req, { fetchFn: zero.fetchFn }), /0 decimal places/);
+});

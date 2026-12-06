@@ -99,7 +99,8 @@ export function readEntry(entry) {
     const r = trx.receipt ?? {};
     const header = t.header ?? {};
     const ops = (Array.isArray(t.operations) ? t.operations : []).slice(0, LIMITS.operations).map((op) => {
-      if (op?.call_contract) return { kind: 'call', contract: String(op.call_contract.contract_id ?? ''), entryPoint: Number(op.call_contract.entry_point ?? 0) >>> 0 };
+      // args (base64, capped) lets other tools read a call's details, like a transfer's memo (pay links).
+      if (op?.call_contract) return { kind: 'call', contract: String(op.call_contract.contract_id ?? ''), entryPoint: Number(op.call_contract.entry_point ?? 0) >>> 0, args: typeof op.call_contract.args === 'string' ? op.call_contract.args.slice(0, 4096) : '' };
       if (op?.upload_contract) return { kind: 'upload', contract: String(op.upload_contract.contract_id ?? '') };
       if (op?.set_system_call || op?.set_system_contract) return { kind: 'system' };
       return { kind: 'other' };
