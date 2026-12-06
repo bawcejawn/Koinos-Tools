@@ -126,5 +126,11 @@ test('tip jar page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#tip-status'), /appears twice/);
     assert.equal(await page.isDisabled('#tip-now'), true);
     await page.close();
+    // A suggested amount the token can't pay (too many decimal places) is caught when the jar opens.
+    const tiny = await open(`${base}?to=${SAM}&amounts=1,0.000000001`, koin());
+    await tiny.page.waitForSelector('#tip-status.bad');
+    assert.match(await tiny.page.textContent('#tip-status'), /decimal places/);
+    assert.equal(await tiny.page.isDisabled('#tip-now'), true);
+    await tiny.page.close();
   });
 });

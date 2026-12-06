@@ -22,13 +22,17 @@ const AMOUNT = /^\d{1,20}(\.\d{1,18})?$/;
 export function readAmounts(text) {
   const list = String(text ?? '').split(/[\s,;]+/).map((a) => a.trim()).filter(Boolean);
   if (list.length === 0) return [...DEFAULT_AMOUNTS];
-  if (list.length > LIMITS.amounts) throw new Error(`Suggest at most ${LIMITS.amounts} amounts.`);
   const out = [];
   for (const a of list) {
     if (!AMOUNT.test(a) || !/[1-9]/.test(a)) throw new Error(`"${cleanNote(a, 20)}" is not an amount. Use plain numbers like 1, 5, 10.`);
-    const clean = a.includes('.') ? a.replace(/0+$/, '').replace(/\.$/, '') : a;
+    // One way to write each amount: no leading zeros, no trailing zeros after the point ("010" and "10.0" are 10).
+    const [whole, frac = ''] = a.split('.');
+    const w = whole.replace(/^0+(?=\d)/, '');
+    const f = frac.replace(/0+$/, '');
+    const clean = f ? `${w}.${f}` : w;
     if (!out.includes(clean)) out.push(clean);
   }
+  if (out.length > LIMITS.amounts) throw new Error(`Suggest at most ${LIMITS.amounts} amounts.`);
   return out;
 }
 

@@ -3,7 +3,7 @@
 // Everything from a link, the chain, the address book or the person is shown with textContent only.
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
-import { KOIN, MAINNET_CHAIN_ID, parseAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
+import { KOIN, MAINNET_CHAIN_ID, checkPayee, parseAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
 import { buttonSnippet, buttonText, checkJar, jarLink, markdownSnippet, readJarLink, tipPayLink, tipRequest } from '../lib/tools/tip-jar/src/tip.js';
 import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
@@ -146,13 +146,17 @@ async function openJar(jar) {
   say('tip-status', 'Reading the chain…');
   try {
     const url = rpc();
-    await checkNode(url);
+    const chainId = await checkNode(url);
     state.token = await readRequestToken(url, { token: jar.token, amount: jar.amounts[0] });
     const t = state.token;
+    for (const a of jar.amounts) parseAmount(a, t.decimals); // every button must be payable
+    // The link's @name is only a label: on mainnet it is looked up again, and a mismatch is shown in red.
+    const payee = await checkPayee(url, jar, { chainId }).catch(() => ({ nameMoved: false }));
     const notKoin = jar.token !== KOIN && network() === 'mainnet';
     $('jar-head').replaceChildren(
       el('p', { class: 'big' }, el('strong', { text: `🫙 ${buttonText(jar, t.symbol)}` })),
       el('p', { class: 'hint', text: `Tips go to ${jar.name ? `@${jar.name}, ` : ''}${jar.to}` }),
+      payee.nameMoved ? el('p', { class: 'finding level-danger', text: `@${jar.name} belongs to ${payee.nameNow ?? 'nobody'}, not to the address in this link. Tips go to the address in the link (${jar.to}). Do not tip unless you trust it.` }) : null,
       notKoin ? el('p', { class: 'finding level-warning', text: t.fakeKoin ? `This token calls itself ${t.symbol}, but it is NOT the real KOIN.` : `Not KOIN: ${t.name} (${t.symbol}), ${jar.token}. Check it on the token report card first.` }) : null,
     );
     $('amount-buttons').replaceChildren(...jar.amounts.map((a) => {

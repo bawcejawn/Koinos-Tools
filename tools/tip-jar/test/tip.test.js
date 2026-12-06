@@ -14,6 +14,8 @@ test('readAmounts: plain numbers, default 1 5 10, no doubles, at most 4', () => 
   assert.deepEqual(readAmounts(''), DEFAULT_AMOUNTS);
   assert.deepEqual(readAmounts('2, 5;  20 2.50'), ['2', '5', '20', '2.5']);
   assert.deepEqual(readAmounts('5 5.0 5'), ['5']);
+  assert.deepEqual(readAmounts('010 10 0.50 1 2'), ['10', '0.5', '1', '2'], 'one way to write each amount; doubles removed before counting');
+  assert.deepEqual(readAmounts('1 1 1 1 1 2'), ['1', '2']);
   assert.throws(() => readAmounts('1 2 3 4 5'), /at most 4/);
   assert.throws(() => readAmounts('0'), /not an amount/);
   assert.throws(() => readAmounts('-1'), /not an amount/);
