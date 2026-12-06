@@ -873,23 +873,23 @@ export const ACTIONS = {
   },
 
   'gift-link': {
-    title: 'Send Lee a birthday gift link',
-    after: 'On the real Gift links page, the link holds a one-time gift key. Lee claims it into Lee\'s own wallet, and you can take it back until then.',
+    title: 'Send Lee a birthday gift',
+    after: 'On the real Gift links page, the gift goes straight to Lee\'s wallet with your note. Lee does nothing, and Lee\'s wallet history shows who it is from.',
     done: (ctx) => Boolean(ctx.L()?.done.gift),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      if (L.done.gift) return root.append(make('p', 'act-say good', '✓ Lee claimed your gift: 3 BUN. Happy birthday, Lee!'));
-      root.append(make('p', 'act-big', '🎁 A gift of 3 BUN for @lee'));
-      root.append(btn('🎁 Make the gift link', () => preview(root, [
-        'Put 3 BUN in a gift. Whoever has the link can claim it.',
-        'Share the link only with Lee, like cash in a card.',
-        'Until Lee claims it, you can take it back.',
+      if (L.done.gift) return root.append(make('p', 'act-say good', '✓ Lee got your gift: 3 BUN, with your note "Happy birthday, Lee!"'));
+      root.append(make('p', 'act-big', '🎁 3 BUN for @lee: "Happy birthday, Lee!"'));
+      root.append(btn('🎁 Send the gift', () => preview(root, [
+        'Send 3 BUN from your wallet to @lee.',
+        'With the note "Happy birthday, Lee!" Anyone can read it on the chain.',
+        'It arrives at once. Lee has nothing to claim.',
       ], () => {
         Ledger.send(L, '@lee', 'BUN', units(3));
         Ledger.markDone(L, 'gift');
         ctx.commit(true);
-        return '🎉 Lee opened the card and claimed 3 BUN!';
+        return '🎉 Lee\'s wallet says: Gift of 3 BUN from you, "Happy birthday, Lee!"';
       })));
     },
   },

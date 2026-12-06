@@ -23,7 +23,7 @@ const EVM_HTLC = '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB';
 const MAKER_EVM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
 const SECRET = '01'.repeat(32);
 const HASH = createHash('sha256').update(Buffer.from(SECRET, 'hex')).digest('hex');
-const KOIN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'; // the live KOIN contract on mainnet
 const USDC_ETH = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 
 const terms = () => ({
@@ -161,7 +161,7 @@ test('mainnet offers: same network on both sides, the listed contracts only, and
   assert.equal(checkOffer(main, { deployments }).want.token, USDC_ETH);
   assert.throws(() => checkOffer(main), /not the one listed/, 'nothing is listed yet');
   assert.throws(() => checkOffer({ ...main, want: { ...main.want, contract: MAKER_EVM } }, { deployments }), /not the one listed/);
-  assert.throws(() => checkOffer({ ...main, give: { ...main.give, token: KOIN_TOKEN } }, { deployments }), /not one this page allows on mainnet/);
+  assert.throws(() => checkOffer({ ...main, give: { ...main.give, token: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' } }, { deployments }), /not one this page allows on mainnet/); // the old system KOIN is not allowed
   assert.throws(() => checkOffer({ ...main, want: { ...main.want, token: MAKER_EVM } }, { deployments }), /not one this page allows on mainnet/);
   assert.throws(() => checkOffer({ ...main, want: offer.want }, { deployments }), /test network and the other on a mainnet/);
 });

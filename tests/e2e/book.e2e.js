@@ -96,7 +96,7 @@ const DO = {
   'fake-coin': async (p) => p.click('.act-btn:text-is("K0IN")'),
   'claim-flour': async (p) => { await B(p, 'Claim it'); await sign(p); },
   'pay-link': async (p) => { await B(p, 'Scan and pay'); await sign(p); },
-  'gift-link': async (p) => { await B(p, 'Make the gift link'); await sign(p); },
+  'gift-link': async (p) => { await B(p, 'Send the gift'); await sign(p); },
   'split-bill': async (p) => {
     assert.match(await p.textContent('.act-table'), /You.*Not paid yet/);
     await B(p, 'Pay my share');

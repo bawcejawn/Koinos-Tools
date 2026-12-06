@@ -421,6 +421,23 @@ export async function describe(item, owner, ctx) {
     out.title = `Received ${list(got)}${from.length === 1 ? ` from ${nameOf(ctx, from[0], owner)}` : from.length > 1 ? ` from ${from.length} addresses` : ''}${got.every((g) => g.minted) ? ' (newly created)' : ''}`;
   }
 
+  // A gift (gift links: a transfer whose memo is "gift:<note>"): say so, and show the giver's note.
+  if (out.tags.includes('received') || out.tags.includes('sent')) {
+    // only a gift call whose token really moved, between the same two wallets, in the same direction
+    const matching = (op, g) => out.moves.find((m) => m.token.address === op.contract
+      && ((m.direction === 'in' && g.to === owner && m.other === g.from) || (m.direction === 'out' && g.from === owner && m.other === g.to)));
+    const found = calls.map((op) => ({ g: giftTransfer(op), op })).find(({ g, op }) => g && matching(op, g));
+    if (found) {
+      const move = matching(found.op, found.g);
+      out.tags.push('gift');
+      out.title = `🎁 ${out.title.replace(/^Received /, 'Gift of ').replace(/^Sent /, 'Sent a gift of ')}`;
+      if (found.g.note) out.lines.unshift(`Note: “${found.g.note}”`);
+      if (move.direction === 'in' && move.token.check && move.token.check.status !== 'verified' && !isFake(move.token)) {
+        warn('warning', 'This gift is in a token that is not verified: it may be worthless. Never follow links in its note.');
+      }
+    }
+  }
+
   for (const a of approvals) {
     out.tags.push('approval');
     const who = nameOf(ctx, a.spender, owner);
@@ -468,6 +485,38 @@ export async function describe(item, owner, ctx) {
   }
   if (out.paidBy) out.lines.push(`Mana was paid by ${nameOf(ctx, out.paidBy, owner)}, not by you.`);
   return out;
+}
+
+const TRANSFER_ENTRY = 0x27f576ca; // KCS-4 transfer(from = 1, to = 2, value = 3, memo = 4)
+export const GIFT_MEMO = 'gift:';
+
+/**
+ * A transfer call with a gift memo ("gift:<note>"): { from, to, note } or null. The note is one plain line
+ * (control and invisible characters removed), at most 100 characters: it is shown as text only.
+ */
+export function giftTransfer(op) {
+  if (op?.kind !== 'call' || op.entryPoint !== TRANSFER_ENTRY) return null;
+  let f;
+  try {
+    f = decodeFields(base64ToBytes(op.args ?? ''));
+  } catch {
+    return null;
+  }
+  if ([1, 2, 4].some((n) => (f[n]?.length ?? 0) !== 1)) return null;
+  const addr = (n) => (f[n][0] instanceof Uint8Array && f[n][0].length === 25 ? base58Encode(f[n][0]) : null);
+  let memo;
+  try {
+    memo = new TextDecoder('utf-8', { fatal: true }).decode(f[4][0]);
+  } catch {
+    return null;
+  }
+  if (!memo.startsWith(GIFT_MEMO) || !addr(1) || !addr(2)) return null;
+  const note = memo.slice(GIFT_MEMO.length)
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u061c\u180e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+  return { from: addr(1), to: addr(2), note };
 }
 
 // "swap on KoinDX swap (periphery)" / "function 0x1234abcd on 1abc…"
