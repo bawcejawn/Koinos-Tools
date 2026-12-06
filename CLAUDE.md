@@ -72,7 +72,12 @@ safety notices hold only the "never asks for a key" line and what is special to 
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
 connect button it opens that step and presses it; elsewhere it connects itself and fills
 `input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
-`tests/wallet-bar.test.js` checks it. The hub's
+`tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
+website with the tool"): a top bar with a menu per group, a search box and the wallet button; "Home › Group ›
+Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
+list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
+(`tests/shell.test.js` fails until you do). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
