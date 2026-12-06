@@ -9,7 +9,7 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  'b8c3f4890bc626416af8974636b1381782689a798fb1798f990fb7c60a22db9f': 'koinos-tools-htlc/2',
+  'dc3b88407cbb5931438c9fd3aa706d1def2a564aac04a4039236e5552989394a': 'koinos-tools-htlc/3',
 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
 export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
@@ -39,6 +39,11 @@ export const SEL = Object.freeze({
   approve: selector('approve(address,uint256)'),
   decimals: selector('decimals()'),
   symbol: selector('symbol()'),
+  feeFor: selector('feeFor(address,uint256)'),
+  feeTo: selector('feeTo()'),
+  feeCap: selector('feeCap(address)'),
+  feesOwed: selector('feesOwed(address)'),
+  sendFees: selector('sendFees(address)'),
 });
 export const LOCKED_TOPIC = topic('Locked(uint256,address,address,address,uint256,bytes32,uint64)');
 
@@ -139,10 +144,13 @@ export async function readEvmHtlc(url, address, opts) {
 
 export const STATE = Object.freeze({ 1: 'locked', 2: 'claimed', 3: 'refunded' });
 
-/** One lock (contract version 2). Times in ms (the contract keeps seconds). payout: 1 paid, 2 waiting (payOut). */
+/**
+ * One lock (contract version 3). Times in ms (the contract keeps seconds). payout: 1 paid, 2 waiting (payOut).
+ * fee: fixed when locked; the receiver gets amount - fee.
+ */
 export async function readEvmLock(url, contract, id, opts) {
   const w = words(await call(url, contract, `${SEL.getLock}${word(id)}`, opts));
-  if (w.length !== 11) throw new Error('No lock with that number.');
+  if (w.length !== 12) throw new Error('No lock with that number.');
   return {
     id: BigInt(id),
     sender: wordAddr(w[0]),
@@ -156,7 +164,36 @@ export async function readEvmLock(url, contract, id, opts) {
     state: Number(BigInt(`0x${w[8]}`)),
     secret: /^0+$/.test(w[9]) ? '' : w[9],
     payout: Number(BigInt(`0x${w[10]}`)),
+    fee: BigInt(`0x${w[11]}`),
   };
+}
+
+/** The swap fee a new lock of `amount` of `token` would pay on this contract (0.15%, capped per token). */
+export async function readEvmFee(url, contract, token, amount, opts) {
+  return BigInt(await call(url, contract, `${SEL.feeFor}${addrWord(token)}${word(amount)}`, opts));
+}
+
+/** Where this contract sends fees (NATIVE address: no fee), and the cap for one token. */
+export async function readEvmFeeConfig(url, contract, token = NATIVE, opts) {
+  const to = wordAddr(words(await call(url, contract, SEL.feeTo, opts))[0] ?? '0'.repeat(64));
+  const cap = BigInt(await call(url, contract, `${SEL.feeCap}${addrWord(token)}`, opts));
+  const owed = BigInt(await call(url, contract, `${SEL.feesOwed}${addrWord(token)}`, opts));
+  return { to: sameAddress(to, NATIVE) ? null : to, cap, owed };
+}
+
+/**
+ * The swap contract's constructor arguments: fee address (null: no fee) and caps [[token, most fee per lock], ...]
+ * (token NATIVE = the chain's own coin). ABI: (address, address[], uint256[]).
+ */
+export function encodeFeeConfig({ to = null, caps = [] } = {}) {
+  const feeTo = to ? checkEvmAddress(to, 'fee address') : NATIVE;
+  if (!Array.isArray(caps) || caps.length > 20) throw new Error('At most 20 fee caps.');
+  const tokens = caps.map(([t]) => (sameAddress(t, NATIVE) ? NATIVE : checkEvmAddress(t, 'cap token address')));
+  const amounts = caps.map(([, v]) => BigInt(v));
+  if (amounts.some((v) => v <= 0n)) throw new Error('Each fee cap must be more than 0.');
+  if (new Set(tokens.map((t) => t.toLowerCase())).size !== tokens.length) throw new Error('Each token gets one fee cap.');
+  const n = tokens.length;
+  return [addrWord(feeTo), word(0x60), word(0x60 + 32 * (1 + n)), word(n), ...tokens.map(addrWord), word(n), ...amounts.map(word)].join('');
 }
 
 /**
@@ -231,7 +268,7 @@ export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
-export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fixed PAY_GAS for the payment
+export const CLAIM_GAS = '0xf4240'; // 1000000: the claim, plus the contract's fixed PAY_GAS for the payment and the fee
 // The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must work as a read
 // (eth_call) with half of it, plus the 21,000 every transaction costs. A read, not eth_estimateGas: on Arbitrum an
 // estimate also counts the cost of posting to Ethereum, which a payment inside the contract never pays.
@@ -243,6 +280,7 @@ export const buildEvmClaim = (contract, id, secret, chain) => ({
 });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
+export const buildEvmSendFees = (contract, token) => ({ to: contract, data: `${SEL.sendFees}${addrWord(token)}`, value: '0x0' });
 
 /**
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
@@ -299,14 +337,16 @@ export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000
 }
 
 /**
- * Puts the swap contract on a TEST network (mainnets are refused): the wallet sends the published build, then
- * the new contract's code is checked against RUNTIME_CODE. bytecode: the creation code from evm/build/HtlcSwap.json.
+ * Puts the swap contract on a chain: the wallet sends the published build with its fee settings, then the new
+ * contract's code is checked against RUNTIME_CODE and its fee settings are read back. bytecode: the creation code
+ * from evm/build/HtlcSwap.json. fee: { to, caps: [[token, most fee per lock]] } (see encodeFeeConfig); none: no fee.
  */
-export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, fee = {}, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
   if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
+  const args = encodeFeeConfig(fee);
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
-  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, data: bytecode, value: '0x0', chainId: hexChain(chain) }] });
+  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, data: `${bytecode}${args}`, value: '0x0', chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
   onStep('wait');
   const r = await waitForReceipt(url, hash, waitMs, sleep);
@@ -314,7 +354,9 @@ export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, waitMs
   onStep('confirm');
   const h = await readEvmHtlc(url, r.contractAddress);
   if (!h.ok) throw new Error(`Sent, but the new contract does not read back as expected: ${h.reason}`);
-  return { hash, address: h.address, receipt: r };
+  const set = await readEvmFeeConfig(url, h.address);
+  if (!(fee.to ? set.to && sameAddress(set.to, fee.to) : set.to === null)) throw new Error('Sent, but the new contract\'s fee address does not read back as expected.');
+  return { hash, address: h.address, receipt: r, feeTo: set.to };
 }
 
 /** The lock number from a lock transaction's receipt. */

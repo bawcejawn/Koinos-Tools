@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/2), EVM side
+/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/3), EVM side
 /// @notice The other-chain half of a swap with Koinos (an "atomic swap"):
 ///  - The sender locks coins (the chain's own coin, or a token) for one receiver, with a hashlock: the SHA-256
 ///    of a 32-byte secret, and a deadline.
@@ -12,9 +12,14 @@ pragma solidity 0.8.28;
 ///    transfers; a contract receiver can refuse coins). The claim is still recorded, so the swap stays fair for the
 ///    other side, and the payment waits in the contract: anyone can retry it with payOut, and it can only ever go to
 ///    the receiver. A frozen receiver can't send it elsewhere: the freeze is respected, and nobody else is trapped.
-///  - No owner, no fee, no upgrade. Tokens that keep a fee on transfers are refused.
+///  - A swap fee: the receiver of a lock gets the amount less 0.15% (FEE_BPS), capped per token (feeCap, in the
+///    token's own units, set once when the contract is put on a chain). The fee is fixed when the lock is made, taken
+///    only when it is claimed (a refund pays none), and sent to feeTo in the claim itself, so the claimer pays the gas
+///    and the fee address never has to send anything. If sending the fee fails, it waits in feesOwed and anyone can
+///    send it on with sendFees. feeTo = address(0): no fee.
+///  - No owner and no upgrade: feeTo and the caps can never change. Tokens that keep a fee on transfers are refused.
 ///  - Version 2: version 1 reverted a claim whose payment failed, which still showed the secret (it is in the
-///    transaction) and let the other side take both halves of the swap.
+///    transaction) and let the other side take both halves of the swap. Version 3 adds the swap fee.
 /// Built on the ideas of Koinos Atomic Swaps by fbslo (github.com/fbslo/koinos-atomic-swaps, MIT).
 
 interface IERC20 {
@@ -22,7 +27,12 @@ interface IERC20 {
 }
 
 contract HtlcSwap {
-    string public constant TEMPLATE = "koinos-tools-htlc/2";
+    string public constant TEMPLATE = "koinos-tools-htlc/3";
+    uint256 public constant FEE_BPS = 15; // 0.15% of each lock, paid by its receiver
+    // Kept in storage, not as immutables, so every copy of the contract runs the same code (pages check the code).
+    address public feeTo;
+    mapping(address => uint256) public feeCap; // the most fee one lock pays, in the token's units; 0 = no cap
+    mapping(address => uint256) public feesOwed; // fees whose sending failed: anyone sends them on with sendFees
     uint256 public constant MIN_LOCK = 1 hours;
     uint256 public constant MAX_LOCK = 30 days;
 
@@ -46,6 +56,7 @@ contract HtlcSwap {
         uint8 state;
         bytes32 secret;
         uint8 payout; // claimed locks: PAID, or WAITING until payOut succeeds
+        uint256 fee; // fixed when locked: the receiver gets amount - fee
     }
 
     uint256 public lockCount;
@@ -57,6 +68,29 @@ contract HtlcSwap {
     event Refunded(uint256 indexed id);
     event PayoutWaiting(uint256 indexed id);
     event PaidOut(uint256 indexed id);
+    event FeePaid(uint256 indexed id, address token, uint256 fee);
+    event FeeOwed(uint256 indexed id, address token, uint256 fee);
+    event FeesSent(address token, uint256 amount);
+
+    /// @param feeTo_ where fees go (address(0): no fee). capTokens / caps: the most fee one lock of that token pays
+    /// (address(0) = the chain's own coin). Both are set once, here, and never change.
+    constructor(address feeTo_, address[] memory capTokens, uint256[] memory caps) {
+        require(capTokens.length == caps.length && capTokens.length <= 20, "caps: one per token, at most 20");
+        require(feeTo_ != address(this), "bad fee address");
+        feeTo = feeTo_;
+        for (uint256 i = 0; i < capTokens.length; i++) {
+            require(caps[i] > 0 && feeCap[capTokens[i]] == 0, "caps: each more than 0, each token once");
+            feeCap[capTokens[i]] = caps[i];
+        }
+    }
+
+    /// @notice The fee a new lock of `amount` of `token` would pay (0.15%, at most the token's cap).
+    function feeFor(address token, uint256 amount) public view returns (uint256 fee) {
+        if (feeTo == address(0)) return 0;
+        fee = (amount / 10000) * FEE_BPS + ((amount % 10000) * FEE_BPS) / 10000;
+        uint256 cap = feeCap[token];
+        if (cap != 0 && fee > cap) fee = cap;
+    }
 
     modifier once() {
         require(!busy, "busy: try again");
@@ -72,7 +106,7 @@ contract HtlcSwap {
 
     /// @notice Lock `amount` of `token` (address(0) for the chain's own coin, sent as the value) for `receiver`.
     function lock(address receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline) external payable once returns (uint256 id) {
-        require(receiver != address(0) && receiver != msg.sender && receiver != address(this), "bad receiver");
+        require(receiver != address(0) && receiver != msg.sender && receiver != address(this) && receiver != feeTo, "bad receiver");
         require(amount > 0, "the amount must be more than 0");
         require(deadline >= block.timestamp + MIN_LOCK, "the deadline must be at least 1 hour away");
         require(deadline <= block.timestamp + MAX_LOCK, "the deadline can be at most 30 days away");
@@ -87,7 +121,7 @@ contract HtlcSwap {
             require(got == amount, "this token did not deliver the full amount (a fee on transfers?): it can't be used here");
         }
         id = ++lockCount;
-        locks[id] = Lock(msg.sender, receiver, token, amount, hashlock, deadline, uint64(block.timestamp), 0, LOCKED, bytes32(0), 0);
+        locks[id] = Lock(msg.sender, receiver, token, amount, hashlock, deadline, uint64(block.timestamp), 0, LOCKED, bytes32(0), 0, feeFor(token, amount));
         emit Locked(id, msg.sender, receiver, token, amount, hashlock, deadline);
     }
 
@@ -103,12 +137,29 @@ contract HtlcSwap {
         l.secret = secret;
         l.closedAt = uint64(block.timestamp);
         emit Claimed(id, secret);
-        if (_tryPay(l.token, l.receiver, l.amount)) {
+        if (_tryPay(l.token, l.receiver, l.amount - l.fee)) {
             l.payout = PAID;
         } else {
             l.payout = WAITING;
             emit PayoutWaiting(id);
         }
+        if (l.fee > 0) {
+            if (_tryPay(l.token, feeTo, l.fee)) {
+                emit FeePaid(id, l.token, l.fee);
+            } else {
+                feesOwed[l.token] += l.fee;
+                emit FeeOwed(id, l.token, l.fee);
+            }
+        }
+    }
+
+    /// @notice Anyone: send fees that could not be sent in their claim on to feeTo (they can go nowhere else).
+    function sendFees(address token) external once {
+        uint256 owed = feesOwed[token];
+        require(owed > 0, "no fees waiting for that token");
+        feesOwed[token] = 0;
+        emit FeesSent(token, owed);
+        _pay(token, feeTo, owed);
     }
 
     /// @notice Anyone: retry a claimed lock's waiting payment. It can only go to the lock's receiver.
@@ -117,7 +168,7 @@ contract HtlcSwap {
         require(l.state == CLAIMED && l.payout == WAITING, "no waiting payment for that lock");
         l.payout = PAID;
         emit PaidOut(id);
-        _pay(l.token, l.receiver, l.amount);
+        _pay(l.token, l.receiver, l.amount - l.fee);
     }
 
     /// @notice Anyone, from the deadline on: the sender gets the coins back.

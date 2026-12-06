@@ -19,10 +19,10 @@ export const CLAIM_RC_MIN = 5_000_000n;
 
 const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
-export const TEMPLATE = 'koinos-tools-htlc/1';
+export const TEMPLATE = 'koinos-tools-htlc/2';
 // SHA-256 of every Koinos lock contract build this repo published. The newest equals contract/wasm.sha256.
 export const TEMPLATE_CODE = Object.freeze({
-  '7b600ca7dcd5a362eabba72de8a3f3cbcb7aa3218bef8d72105b88627ba54aba': TEMPLATE,
+  '0d17aa1f65113957bcfecfa08d9ace08f4ce0e5ea004f55b6267d3151df51842': TEMPLATE, // version 2: the swap fee
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -41,7 +41,7 @@ export async function readKoinosHtlc({ nodeUrl, provider, address }) {
     return { ok: false, reason: 'This lock contract was not deployed the safe way: its key could still act for it. Don\'t use it.' };
   }
   const { result } = await htlcContract(address, provider).functions.get_info({});
-  return { ok: true, address, template, lockCount: BigInt(result?.lock_count ?? 0) };
+  return { ok: true, address, template, lockCount: BigInt(result?.lock_count ?? 0), feeTo: result?.fee_to || null };
 }
 
 export function normalizeKoinosLock(l = {}) {
@@ -57,7 +57,30 @@ export function normalizeKoinosLock(l = {}) {
     closedAt: Number(l.closed_at ?? 0),
     state: Number(l.state ?? 0),
     secret: hex(l.secret),
+    fee: BigInt(l.fee ?? 0), // fixed when locked: the receiver gets amount - fee
   };
+}
+
+/** The swap fee a new lock of `amount` of `token` would pay on this contract (0.15%, capped per token). */
+export async function readKoinosFee({ provider, address, token, amount }) {
+  const { result } = await htlcContract(address, provider).functions.fee_for({ token, amount: String(amount) });
+  return BigInt(result?.value ?? 0);
+}
+
+/** Fee settings for a deploy: { to, caps: [[token, most fee per lock]] }; none: no fee. Checked. */
+export function feeSettings({ to = null, caps = [] } = {}) {
+  if (to !== null && !ADDRESS.test(String(to))) throw new Error('The fee address must be a Koinos address.');
+  if (!Array.isArray(caps) || caps.length > 20) throw new Error('At most 20 fee caps.');
+  const seen = new Set();
+  const out = caps.map(([token, cap]) => {
+    if (!ADDRESS.test(String(token))) throw new Error('Each fee cap needs a token address.');
+    if (seen.has(token)) throw new Error('Each token gets one fee cap.');
+    seen.add(token);
+    const v = BigInt(cap);
+    if (v <= 0n || v > 2n ** 64n - 1n) throw new Error('Each fee cap must be more than 0.');
+    return { token, cap: String(v) };
+  });
+  return { fee_to: to ?? '', caps: out, set: true };
 }
 
 export async function readKoinosLock({ provider, address, id }) {
@@ -96,8 +119,11 @@ export async function buildKoinosRefundOperations(htlc, id) {
   return clone([(await htlcContract(htlc).functions.refund({ id: String(id) }, { onlyOperation: true })).operation]);
 }
 
-export function buildKoinosDeployOperations(htlc, bytecode) {
-  return [{
+// Upload, then set the fees in the same transaction (signed by the contract key): no lock can come in between.
+export async function buildKoinosDeployOperations(htlc, bytecode, fee = {}) {
+  const settings = feeSettings(fee);
+  const setFees = (await htlcContract(htlc).functions.set_fees(settings, { onlyOperation: true })).operation;
+  return clone([{
     upload_contract: {
       contract_id: htlc,
       bytecode: utils.encodeBase64url(bytecode),
@@ -106,7 +132,7 @@ export function buildKoinosDeployOperations(htlc, bytecode) {
       authorizes_transaction_application: true,
       authorizes_upload_contract: true,
     },
-  }];
+  }, setFees]);
 }
 
 /**
@@ -183,7 +209,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
  * Deploys the shared lock contract from a NEW, empty account. network 'mainnet' is Carl's own step (the page asks
  * for a ticked confirmation); Claude never runs it.
  */
-export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, network = 'test', waitMs = 90_000, onStep = () => {} }) {
+export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, fee = {}, network = 'test', waitMs = 90_000, onStep = () => {} }) {
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
@@ -191,9 +217,11 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, ne
   const htlc = signer.getAddress();
   if ((await readContractState(nodeUrl, htlc)).exists) throw new Error('This address already has a contract. Use a NEW, empty account. Nothing was sent.');
   await checkSetupAccount(provider, htlc, { network });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: htlc, operations: clone(buildKoinosDeployOperations(htlc, bytecode)), waitMs, onStep });
+  const operations = await buildKoinosDeployOperations(htlc, bytecode, fee);
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: htlc, operations, waitMs, onStep });
   const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
   if (!h.ok) throw new Error(`Sent, but the contract does not read back as expected: ${h.reason}`);
+  if ((h.feeTo ?? null) !== (fee.to ?? null)) throw new Error('Sent, but the contract\'s fee address does not read back as expected.');
   return { htlc, ...sent };
 }
 

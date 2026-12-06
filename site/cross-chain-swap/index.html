@@ -192,6 +192,10 @@
         <label for="deploy-account">New Koinos account (becomes the contract; Koinos only)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
         <label><input id="deploy-confirm" type="checkbox"> I understand a new Koinos account used for this can never be used for anything else</label>
+        <label for="deploy-fee-to">Fee address on this chain (gets 0.15% of each claimed lock; leave empty for no fee). It only receives: it never has to send or pay anything.</label>
+        <input id="deploy-fee-to" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+        <label for="deploy-fee-caps">Most fee per lock, one token per line, in whole tokens (like <code>native 0.005</code> or <code>USDC-address 15</code>). Tokens not listed pay 0.15% with no cap. These never change once the contract is on the chain.</label>
+        <textarea id="deploy-fee-caps" rows="3" spellcheck="false" maxlength="2000"></textarea>
         <label><input id="deploy-mainnet-ok" type="checkbox"> I am putting it on a mainnet with real money (only for a chain marked MAINNET)</label>
         <div class="row"><button type="button" id="deploy">Put it on the chain</button></div>
       </div>

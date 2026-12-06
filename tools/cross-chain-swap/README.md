@@ -30,10 +30,10 @@ a node chosen by someone else could show a lock that does not exist.
 
 | Path | What it is |
 |---|---|
-| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/1`). One shared contract per network; no owner, no fee, code can never change. |
+| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/2`). One shared contract per network; no owner, a 0.15% swap fee capped per token (set once in the deploy transaction), code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
-| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/2`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
+| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/3`): native coin and ERC-20, no owner, a 0.15% swap fee capped per token (set once at deploy), fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
 | `evm/build.js`, `evm/runtime.sha256` | Pinned solc build; fingerprint of the deployed code. Pages accept only contracts whose code matches. |
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
 | `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |
@@ -116,6 +116,26 @@ The stress-test review (2026-12-06) added four more:
 Known limits: an EVM wallet signs and sends in one step, so a wallet window left open for hours can still send a
 late claim (the page says to confirm right away). Wallets that simulate transactions may show the claim to their
 own service before you confirm.
+
+## The swap fee (2026-12-06)
+
+Carl's rule: each person pays 0.15% of what they receive, capped per token at about $15, so a whole swap pays at
+most about $30. The fee:
+
+- is fixed in each lock when it is made (`fee` in the lock), and taken only when the lock is claimed. A refund
+  pays none.
+- goes to the fee address in the claim itself, so the person claiming pays the gas (or Mana) and the fee address
+  never sends or pays anything. On EVM, if sending the fee fails (a frozen fee address), it waits in `feesOwed` and
+  anyone can send it on with `sendFees(token)`; it can go nowhere else. The receiver is paid either way.
+- has a cap per token in that token's own units (a contract can't read dollar prices): for example `native 0.005`
+  and `<USDC address> 15`. Tokens not listed pay 0.15% with no cap.
+- is set once, when the contract is put on a chain, and never changes (EVM: constructor arguments, kept in
+  storage so every copy runs the same code; Koinos: `set_fees` in the deploy transaction, signed by the contract
+  key, before any lock is possible). No fee address means no fee (the test contracts in the end-to-end test).
+- can't be paid to itself: the fee address can't be a lock's receiver.
+
+The page shows each side's fee before anyone signs. Versions: EVM `koinos-tools-htlc/3`, Koinos
+`koinos-tools-htlc/2`. Older builds are no longer accepted by the page (none were ever on a mainnet).
 
 ## The mainnet switch (off)
 

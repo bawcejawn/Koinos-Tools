@@ -10,7 +10,7 @@ import { describeError, formatAmount } from '../lib/tools/escrow/src/escrow.js';
 import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
 import {
   NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
-  readEvmLock, readEvmToken, sameAddress, sendEvmTx,
+  readEvmFee, readEvmLock, readEvmToken, sameAddress, sendEvmTx,
 } from '../lib/tools/cross-chain-swap/src/evm.js';
 import * as koinos from '../lib/tools/cross-chain-swap/src/koinos.js';
 import { claimSwap, payOutSwap } from '../lib/tools/cross-chain-swap/src/claim.js';
@@ -19,7 +19,7 @@ import {
   makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
 
-const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
+const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosFee, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
 // backups: hashlock -> { secret, offer }, in this page's memory only (gone when the tab closes, by design).
 // claimsSent: hashlocks whose claim this page's wallet sent (or the person ticked that one was sent), in memory only.
@@ -139,6 +139,12 @@ async function tokenMeta(chain, token) {
   const m = await readEvmToken(chain.rpc, chain, token);
   return { symbol: plain(m.symbol, 12), decimals: m.decimals, native: m.native };
 }
+
+// The swap fee a lock of `amount` would pay on this contract (0.15% of what its receiver gets, capped per token).
+const feeOn = (chain, contract, token, amount) => (chain.kind === 'koinos'
+  ? readKoinosFee({ provider: kProvider(chain.rpc), address: contract, token, amount })
+  : readEvmFee(chain.rpc, contract, token, amount));
+const feeText = (fee, meta) => (fee > 0n ? `, less the 0.15% swap fee of ${amountText(fee, meta)}` : '');
 
 const nowOn = (chain) => (chain.kind === 'koinos' ? chainNow(kProvider(chain.rpc)) : evmNow(chain.rpc));
 
@@ -373,7 +379,9 @@ async function readMakeForm() {
     { chain: want, contract: wantContract, token: wantToken, to: makerReceive, amount: 0n },
   ]);
   if (p.length) throw new Error(`${p.join(' ')} Nothing was sent.`);
-  return { give, want, giveToken, wantToken, giveContract, wantContract, giveMeta, wantMeta, giveAmount, wantAmount, makerReceive, takerReceive, sender };
+  const giveFee = await feeOn(give, giveContract, giveToken, giveAmount);
+  const wantFee = await feeOn(want, wantContract, wantToken, wantAmount);
+  return { give, want, giveToken, wantToken, giveContract, wantContract, giveMeta, wantMeta, giveAmount, wantAmount, giveFee, wantFee, makerReceive, takerReceive, sender };
 }
 
 const makeKey = (f) => JSON.stringify([f.give.key, f.give.rpc, f.giveContract, f.giveToken, String(f.giveAmount), f.want.key, f.want.rpc, f.wantContract, f.wantToken, String(f.wantAmount), f.makerReceive, f.takerReceive, f.sender]);
@@ -394,7 +402,8 @@ $('make').addEventListener('click', async () => {
   if (state.armed?.what !== 'make' || state.armed.key !== key) {
     $('make-review').replaceChildren(el('ul', {},
       el('li', { text: `You lock ${amountText(f.giveAmount, f.giveMeta)} on ${f.give.label} now, for ${f.takerReceive}, for 48 hours.` }),
-      el('li', { text: `You get ${amountText(f.wantAmount, f.wantMeta)} on ${f.want.label}, at ${f.makerReceive}, once they lock it and you claim it.` }),
+      el('li', { text: `You get ${amountText(f.wantAmount, f.wantMeta)}${feeText(f.wantFee, f.wantMeta)} on ${f.want.label}, at ${f.makerReceive}, once they lock it and you claim it.` }),
+      ...(f.giveFee > 0n ? [el('li', { text: `They get ${amountText(f.giveAmount - f.giveFee, f.giveMeta)} (your ${amountText(f.giveAmount, f.giveMeta)} less their 0.15% swap fee). Each side pays its own fee, taken when it claims; a refund pays none.` })] : []),
       el('li', { text: 'If they never lock, you get your coins back after 48 hours (press Refund).' })));
     // the secret and its backup, made now, so the person saves the backup BEFORE anything is locked
     const secret = newSecret();
@@ -521,6 +530,9 @@ async function openSwap(text) {
   state.swap = {
     offer, give, want, makerLock, takerLock: takerLockRead, role, secret: isMaker ? made.secret : '', claimTried: isMaker && state.claimsSent.has(offer.hashlock), canLock: !mainnet || mainnetReady(),
     giveMeta: await tokenMeta(give, offer.give.token), wantMeta: await tokenMeta(want, offer.want.token),
+    // fees: fixed in each lock when it was made; before the taker's lock exists, what the contract would charge
+    giveFee: makerLock?.fee ?? await feeOn(give, offer.give.contract, offer.give.token, BigInt(offer.give.amount)),
+    wantFee: takerLockRead?.fee ?? await feeOn(want, offer.want.contract, offer.want.token, BigInt(offer.want.amount)),
     giveNow: await nowOn(give), wantNow: await nowOn(want),
   };
   showSwap();
@@ -570,9 +582,9 @@ function showSwap() {
     s.role === 'maker' ? 'You are the maker (you made this offer; your swap backup is loaded).'
       : s.role === 'taker' ? 'You are the taker (someone sent you this offer).'
         : 'You are looking at this swap (none of your connected wallets is the taker, and no swap backup is loaded).',
-    `Maker gives ${amountText(BigInt(offer.give.amount), s.giveMeta)} on ${s.give.label}, to ${offer.takerReceive}.`,
+    `Maker gives ${amountText(BigInt(offer.give.amount), s.giveMeta)} on ${s.give.label}, to ${offer.takerReceive}${feeText(s.giveFee, s.giveMeta)}.`,
     `Token: ${tokenText(s.give, offer.give.token)}`,
-    `Taker gives ${amountText(BigInt(offer.want.amount), s.wantMeta)} on ${s.want.label}, to ${offer.makerReceive}.`,
+    `Taker gives ${amountText(BigInt(offer.want.amount), s.wantMeta)} on ${s.want.label}, to ${offer.makerReceive}${feeText(s.wantFee, s.wantMeta)}.`,
     `Token: ${tokenText(s.want, offer.want.token)}`,
     `1. Maker's lock ${offer.makerLock}: ${STATE_WORDS[s.makerLock.state] ?? 'not found'}; deadline in ${timeLeft(s.makerLock.deadline - s.giveNow)}.${waitingText(s.makerLock)}`,
     s.takerLock
@@ -742,6 +754,22 @@ async function loadBuild(chain) {
   return build.bytecode;
 }
 
+// The deploy's fee settings: a fee address (empty: no fee) and caps, one per line: "native 0.005" or
+// "<token address> 15" (whole tokens; read with the token's decimals).
+async function readFeeSettings(chain) {
+  const to = $('deploy-fee-to').value.trim();
+  if (!to) return {};
+  checkAddressFor(chain.key, to, 'fee address');
+  const caps = [];
+  for (const line of $('deploy-fee-caps').value.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    const [tok, amount, extra] = line.split(/\s+/);
+    if (!amount || extra) throw new Error(`Fee caps: write one per line, a token and an amount, like "native 0.005". Not: ${line}`);
+    const token = checkTokenFor(chain.key, tok);
+    caps.push([token, parseUnits(amount, (await tokenMeta(chain, token)).decimals, chain.kind)]);
+  }
+  return { to, caps };
+}
+
 // After a deploy: fill the new address in for the side whose chain it is.
 function fillContract(key, address) {
   for (const side of ['give', 'want']) {
@@ -766,11 +794,11 @@ $('deploy').addEventListener('click', async () => {
       if (!window.kondor || !account || !state.kondor.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
       if (!$('deploy-confirm').checked) throw new Error('Tick "I understand…" first.');
       if (account === $('koinos-wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
-      const r = await deployKoinosHtlc({ provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(account), bytecode: await loadBuild(chain), network: chain.network, onStep });
+      const r = await deployKoinosHtlc({ provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(account), bytecode: await loadBuild(chain), fee: await readFeeSettings(chain), network: chain.network, onStep });
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. ${fillContract(chain.key, r.htlc)}`, 'ok');
     } else {
       if (!state.evm || !window.ethereum) throw new Error('Connect MetaMask first (section 1).');
-      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), onStep });
+      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), fee: await readFeeSettings(chain), onStep });
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.address}. ${fillContract(chain.key, r.address)}`, 'ok');
     }
   } catch (e) {

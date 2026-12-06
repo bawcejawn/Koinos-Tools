@@ -17,6 +17,18 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_lock(Protobuf.decode<htlc.lock_id_args>(call.args, htlc.lock_id_args.decode)), htlc.lock.encode);
     break;
   }
+  case 0x00a0cfb2: { // get_fees
+    out = Protobuf.encode(contract.get_fees(), htlc.fees.encode);
+    break;
+  }
+  case 0xf4628c5e: { // fee_for
+    out = Protobuf.encode(contract.fee_for(Protobuf.decode<htlc.fee_for_args>(call.args, htlc.fee_for_args.decode)), htlc.uint64.encode);
+    break;
+  }
+  case 0x5a37b73a: { // set_fees
+    out = Protobuf.encode(contract.set_fees(Protobuf.decode<htlc.fees>(call.args, htlc.fees.decode)), htlc.empty_object.encode);
+    break;
+  }
   case 0x0c030586: { // lock
     out = Protobuf.encode(contract.lock(Protobuf.decode<htlc.lock_args>(call.args, htlc.lock_args.decode)), htlc.lock.encode);
     break;

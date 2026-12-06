@@ -183,7 +183,7 @@ test('deploy: refused on a mainnet before the wallet is asked; a contract with o
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: made, eth_getCode: '0x6001' }, async () => {
     const w = fakeWallet();
     await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000', sleep: async () => {} }), /not a swap contract published by Koinos Tools/);
-    assert.deepEqual(w.asked.at(-1), { from: A, data: '0x6000', value: '0x0', chainId: '0xaa36a7' }); // a create: no `to`
+    assert.deepEqual(w.asked.at(-1), { from: A, data: `0x6000${(await import('../src/evm.js')).encodeFeeConfig({})}`, value: '0x0', chainId: '0xaa36a7' }); // a create: no `to`
   });
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { ...made, to: B, contractAddress: null } }, async () => {
     await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000', sleep: async () => {} }), /did not create a contract/);
@@ -195,7 +195,7 @@ test('deploy: refused on a mainnet before the wallet is asked; a contract with o
 const ETHEREUM = CHAINS['evm-1'];
 const word = (v) => BigInt(v).toString(16).padStart(64, '0');
 const lockWords = (payout) => `0x${[
-  word(`0x${A.slice(2)}`), word(`0x${B.slice(2)}`), word(0), word(5), H, word(1_900_000_000), word(1_800_000_000), word(1_800_000_100), word(2), '01'.repeat(32), word(payout),
+  word(`0x${A.slice(2)}`), word(`0x${B.slice(2)}`), word(0), word(5), H, word(1_900_000_000), word(1_800_000_000), word(1_800_000_100), word(2), '01'.repeat(32), word(payout), word(7),
 ].join('')}`;
 
 test('v2: payOut is encoded, and a lock reads back with its payout (paid, or waiting for a frozen or paused token)', async () => {
@@ -209,14 +209,15 @@ test('v2: payOut is encoded, and a lock reads back with its payout (paid, or wai
     assert.equal(l.state, 2);
     assert.equal(l.secret, '01'.repeat(32));
     assert.equal(l.deadline, 1_900_000_000_000);
+    assert.equal(l.fee, 7n, 'version 3: the fee fixed when locked');
   }
-  // the version 1 layout (10 words) is refused: the page only works with version 2 contracts
+  // older layouts (version 2: 11 words) are refused: the page only works with version 3 contracts
   await assert.rejects(readEvmLock('http://x', HTLC, 1, fakeNode({ eth_call: lockWords(1).slice(0, -64) })), /No lock/);
 });
 
 test('v2 only: the pages accept the version 2 code and nothing else', async () => {
   const { RUNTIME_CODE: R } = await import('../src/evm.js');
-  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/2']);
+  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/3']);
 });
 
 test('mainnet chains: the node must be that mainnet; a test network picked never talks to a mainnet node', async () => {
@@ -262,4 +263,18 @@ test('fix 3: canReceive asks the token (eth_call, as the swap contract) whether 
   // the chain's own coin: a call that sends the coins from the swap contract to the address
   await canReceive('http://x', { contract: HTLC, token: NATIVE, to: B, amount: 7n }, { fetchFn: node(false) });
   assert.deepEqual(seen.at(-1), { from: HTLC, to: B, value: '0x7', data: '0x' });
+});
+
+test('v3 fees: the constructor arguments are the fee address and the caps, ABI-encoded and checked', async () => {
+  const { encodeFeeConfig } = await import('../src/evm.js');
+  const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  const w = (hex) => hex.match(/.{64}/g);
+  // no fee: address(0) and two empty lists
+  assert.deepEqual(w(encodeFeeConfig({})), [word(0), word(0x60), word(0x80), word(0), word(0)]);
+  const enc = w(encodeFeeConfig({ to: B, caps: [[NATIVE, 5n * 10n ** 15n], [USDC, 15_000_000n]] }));
+  assert.deepEqual(enc, [word(`0x${B.slice(2)}`), word(0x60), word(0xc0), word(2), word(0), word(BigInt(USDC)), word(2), word(5n * 10n ** 15n), word(15_000_000n)]);
+  assert.throws(() => encodeFeeConfig({ to: 'nope' }), /fee address/);
+  assert.throws(() => encodeFeeConfig({ to: B, caps: [[USDC, 0n]] }), /more than 0/);
+  assert.throws(() => encodeFeeConfig({ to: B, caps: [[USDC, 1n], [USDC.toLowerCase(), 2n]] }), /one fee cap/);
+  assert.throws(() => encodeFeeConfig({ to: B, caps: Array.from({ length: 21 }, (_, i) => [`0x${String(i + 1).padStart(40, '0')}`, 1n]) }), /At most 20/);
 });

@@ -18,6 +18,33 @@
       "entry-point": "0xa85f2c13",
       "read-only": true
     },
+    "get_fees": {
+      "argument": "htlc.empty_object",
+      "return": "htlc.fees",
+      "description": "Where fees go and the cap for each token (set once, when the contract is put on the chain)",
+      "entry_point": 10538930,
+      "read_only": true,
+      "entry-point": "0x00a0cfb2",
+      "read-only": true
+    },
+    "fee_for": {
+      "argument": "htlc.fee_for_args",
+      "return": "htlc.uint64",
+      "description": "The fee a new lock of this amount of this token would pay",
+      "entry_point": 4100099166,
+      "read_only": true,
+      "entry-point": "0xf4628c5e",
+      "read-only": true
+    },
+    "set_fees": {
+      "argument": "htlc.fees",
+      "return": "htlc.empty_object",
+      "description": "Once, in the deploy transaction (signed by the contract key): where fees go and the caps; needed before any lock",
+      "entry_point": 1513600826,
+      "read_only": false,
+      "entry-point": "0x5a37b73a",
+      "read-only": false
+    },
     "lock": {
       "argument": "htlc.lock_args",
       "return": "htlc.lock",
@@ -239,6 +266,69 @@
                 "options": {
                   "(btype)": "HEX"
                 }
+              },
+              "fee": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "fee_cap": {
+            "fields": {
+              "token": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "cap": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "fees": {
+            "fields": {
+              "fee_to": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "caps": {
+                "type": "fee_cap",
+                "id": 2,
+                "rule": "repeated"
+              },
+              "set": {
+                "type": "bool",
+                "id": 3
+              }
+            }
+          },
+          "fee_for_args": {
+            "fields": {
+              "token": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -287,6 +377,17 @@
               "max_days": {
                 "type": "uint32",
                 "id": 3
+              },
+              "fee_to": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "fee_bps": {
+                "type": "uint32",
+                "id": 5
               }
             }
           }

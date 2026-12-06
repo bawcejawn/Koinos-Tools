@@ -214,7 +214,7 @@ test('claim step: a first claim to an address the token would not pay is refused
   const evm = CHAINS['evm-31337'];
   const word = (v) => BigInt(v).toString(16).padStart(64, '0');
   const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
-  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0)].join('')}`;
+  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0), word(0)].join('')}`;
   const saved = globalThis.fetch;
   globalThis.fetch = async (_u, init) => {
     const { method, params } = JSON.parse(init.body);
@@ -331,7 +331,7 @@ test('stress F4: a first claim is refused before the wallet opens when the payme
   const evm = CHAINS['evm-31337'];
   const word = (v) => BigInt(v).toString(16).padStart(64, '0');
   const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
-  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0)].join('')}`;
+  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0), word(0)].join('')}`;
   let fits;
   const saved = globalThis.fetch;
   globalThis.fetch = async (_u, init) => {
