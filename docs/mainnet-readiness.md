@@ -29,6 +29,7 @@ before anything went to mainnet.
 | Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
 | Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
 | Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
+| Gift links (`tools/gift-links`) | **Pass** (after its review fixes) | Carl's upload of the gift contract (Advanced, "Set up the gift contract") |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
 run on a real local chain, and the full test suite green in CI.
@@ -259,6 +260,36 @@ has) checked against a model of what each link was paid. The independent review 
 
 A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
 block itself (never the one from sending).
+
+### Gift links (item 54, new contract `koinos-tools-gifts/1`)
+
+The escrow's safety patterns (lock first, fee tokens refused, direct calls only, sealed code). The chain test
+covers make, claim, take back, expiry, a claim copied from the network and pointed at another wallet, a relay
+contract, a fee token, the deploy key, and a seeded random run that checks the contract always holds every
+open gift. The independent review found:
+
+1. **Critical, fixed.** Anyone could put a decoy gift (for example a fake token named KOIN) on someone else's
+   gift key; the claimer's page would then claim the decoy and run the fake token's code in a transaction the
+   claimer signed. Now the gift key must sign the gift put on it (giver, token, amount, expiry, this chain and
+   contract), each key opens one gift ever, and the page claims exactly the gift it showed.
+2. **High, fixed.** A giver could gift a fake token. On mainnet, making or claiming a gift in a token that is not
+   on the verified list now needs a tick on "I understand the risk"; the token address is always shown, and
+   nobody but the giver is offered to send back an expired unverified gift.
+3. **Medium, fixed.** The header's Connect wallet replaced the link's `#`, losing the gift key on reload
+   (`site/assets/wallet.js` now keeps a `#` that carries data).
+4. **Low, fixed.** The key leaves the address bar once the gift is claimed; the page says the giver can take a
+   gift back until a claim lands; a token's own error text is labelled as the token's.
+
+**Free to claim (2026-12-06).** The giver adds 0.2 KOIN and the gift contract pays its claim's Mana, so a wallet with
+no KOIN can claim. The chain test claims a TKN and a KOIN gift to an address that never had anything (about 6 and
+3 million Mana used), and checks that the contract refuses to pay for: another key as payee, two signatures, a Mana
+limit under 0.1 KOIN, over 0.5 KOIN or over what the giver added, a nonce other than the key's first, a claim signed
+for another wallet, padded arguments, an extra operation, a take-back, a plain KOIN transfer, and a gift with no
+KOIN added. One paid try per gift; a used or tried try keeps the 0.2 KOIN in the contract (KOIN spent as Mana can't
+move until it refills), otherwise it goes back to the giver. The browser test claims with no wallet app at all. A free claim the token refuses (a test token that freezes
+transfers) is turned away by the node before any block, so nothing is paid and the link claims for free later; addresses with a typo (bad checksum) are refused by the
+page and the contract. The KOIN address is set once by `initialize`; the page refuses any other than the real KOIN on
+mainnet, but on test networks it trusts the address given at deploy (the local kit has no name service to ask).
 
 ### Allowance revoke and names
 

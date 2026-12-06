@@ -25,7 +25,7 @@ test('every page loads the wallet bar once', () => {
 
 test('the EVM line names every EVM chain the cross-chain swap supports', () => {
   for (const c of Object.values(CHAINS)) {
-    if (c.kind !== 'evm' || c.chainId === 31337) continue; // the local test chain is not a public chain
+    if (c.kind !== 'evm' || [31337, 31338].includes(c.chainId)) continue; // the local test chains are not public chains
     assert.ok(EVM_CHAINS.some((name) => c.label.startsWith(name)), `${c.label} is missing from EVM_CHAINS`);
   }
   assert.match(code, /Only for cross-chain swaps/);
@@ -57,4 +57,9 @@ test('address boxes the bar may fill exist and are Koinos address boxes', () => 
   for (const [id, box] of Object.entries({ 'wallet-history': 'owner', 'wallet-scanner': 'owner', portfolio: 'owners', 'mana-calculator': 'who', 'burn-rewards': 'who', 'local-chain': 'fund-address', allowances: 'owner', 'airdrop-claims': 'address' })) {
     assert.match(read(`site/${id}/index.html`), new RegExp(`id="${box}"[^>]*data-wallet-fill="koinos"`), id);
   }
+});
+
+test('the header button never replaces a # that carries data (a gift link holds its key there)', () => {
+  const code = readFileSync(new URL('../site/assets/wallet.js', import.meta.url), 'utf8');
+  assert.match(code, /if \(location\.hash\.includes\('='\)\) own\.scrollIntoView\(\{ block: 'center' \}\);\s*else if \(location\.hash !== `#\$\{own\.id\}`\) location\.hash = own\.id;/);
 });

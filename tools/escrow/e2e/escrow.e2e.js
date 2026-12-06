@@ -470,6 +470,9 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const newKey = await chain.newAccount({ koin: '500', token: '0' });
     const NEW = newKey.getAddress();
     const keys = { [NEW]: newKey, [A]: alice, [B]: bob };
+    // The seeded random run above can leave Alice with less than the 12.5 TKN this deal gives
+    // (seed 1945909211 did): top her up so the page test never depends on the random seed.
+    await chain.fund(A, { koin: '10', token: '100' });
 
     // A stand-in for the Kondor extension: the page talks to window.kondor; this one signs in Node.js
     // with the test keys (memory only) and hands back plain JSON, like the real extension.
@@ -554,7 +557,8 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await taker.page.click('#deals button:has-text("Take")');
     await waitFor(taker.page, 'deal-status', /Done: you took deal 1/);
     assert.equal(await balance(TKN, B), before + 1250000000n);
-    assert.match(await taker.page.textContent('#deals'), /Done:/);
+    // the page says "Done" first, then redraws the deal card from the chain: wait for the redraw
+    await waitFor(taker.page, 'deals', /Done:/);
     assert.equal(await taker.page.isVisible('#deals .deal'), true, 'a deal just taken stays in sight');
     // the list: open deals only by default, a filter by token symbol
     await taker.page.click('#recent-deals');

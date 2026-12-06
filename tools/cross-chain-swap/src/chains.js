@@ -30,6 +30,8 @@ export const EVM = Object.freeze({
   'evm-80002': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-80002', chainId: 80002, label: 'Polygon Amoy (test)', rpc: 'https://rpc-amoy.polygon.technology', symbol: 'POL', explorer: 'https://amoy.polygonscan.com', tokens: { USDC: '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582' } }),
   'evm-43113': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-43113', chainId: 43113, label: 'Avalanche Fuji (test)', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', symbol: 'AVAX', explorer: 'https://testnet.snowtrace.io', tokens: { USDC: '0x5425890298aed601595a70AB815c96711a31Bc65' } }),
   'evm-31337': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-31337', chainId: 31337, label: 'EVM local test chain (this computer)', rpc: 'http://127.0.0.1:8545', symbol: 'ETH', explorer: '', tokens: {} }),
+  // a second local EVM chain, to try a swap between two EVM chains (no Koinos side) on one computer
+  'evm-31338': Object.freeze({ kind: 'evm', network: 'test', key: 'evm-31338', chainId: 31338, label: 'EVM local test chain 2 (this computer)', rpc: 'http://127.0.0.1:8546', symbol: 'ETH', explorer: '', tokens: {} }),
 });
 
 // EVM mainnets (real money). USDC: Circle's own USDC (developers.circle.com/stablecoins/usdc-contract-addresses,

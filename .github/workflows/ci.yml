@@ -822,6 +822,76 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:pay-links
 
+  split-bill:
+    # The split the bill page in a real browser, against a pretend node: split a bill, open it, see who
+    # has paid, and each "Pay my share" opening the right Pay me link. Read only.
+    name: Split the bill page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:split-bill
+
+  tip-jar:
+    # The tip jar page in a real browser, against a pretend node: make a button (the snippet escaped, one
+    # line, no script), open a jar, pick an amount and land on the right Pay me link. Read only.
+    name: Tip jar page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:tip-jar
+
+  wallet-proof:
+    # Prove I own this wallet in a real browser, with a stand-in Kondor that signs with a key made for the
+    # test: ask, sign, check, and every tampered proof caught. No chain needed.
+    name: Wallet proof page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:wallet-proof
+
+  gift-links:
+    # Gift links: the gift contract built with the pinned compiler (the build must match
+    # tools/gift-links/contract/wasm.sha256), then on a real local chain in Docker: make, claim, take back,
+    # expiry, a claim copied from the network pointed at another wallet, a relay contract, a fee token, the
+    # deploy key locked out, a seeded random run; then the page in a real browser. Linux only.
+    name: Gift links end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:gift-links
+
   health-board:
     # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,
     # producers from real blocks, the scheduled check's files), then its web page in a real browser,

@@ -8,6 +8,13 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   stress tests and independent reviews found, the one line that runs every test on Windows, and the
   order to put things on mainnet.
 
+## Chain memory
+
+- [The next 100 ideas](chain-memory/next-100.md): what Carl's whole-chain scan found, and 100 ideas for
+  Koinos Tools, highest priority first, for Carl to pick from (not on the roadmap yet).
+- [Prompts to teach Claude Code Koinos](chain-memory/learn-koinos-prompts.md): paste-ready prompts that
+  make Claude Code learn the repo, Koinos and every contract in the scan, and keep the scan fresh.
+
 ## Research
 
 - [What A Few Pools can give Koinos Tools](research/a-few-pools-reuse.md): what Carl's A Few Pools

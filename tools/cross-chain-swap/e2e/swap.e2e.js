@@ -41,6 +41,7 @@ import { reverted, startEvmChain } from './evm-chain.js';
 const PROJECT = 'koinos-tools-cross-chain-swap-test';
 const RPC_PORT = 8530;
 const EVM_PORT = 8545; // the page's built-in "EVM local test chain"
+const EVM2_PORT = 8546; // the page's built-in "EVM local test chain 2"
 const WASM = new URL('../contract/build/htlc.wasm', import.meta.url);
 const EVM_BUILD = new URL('../evm/build/HtlcSwap.json', import.meta.url);
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -67,8 +68,11 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
   const runDir = mkdtempSync(join(tmpdir(), 'cross-chain-swap-test-'));
   const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
   const evm = await startEvmChain({ port: EVM_PORT, log: (m) => t.diagnostic(`evm: ${m}`) });
+  // a second EVM chain (another chain id), for swaps with no Koinos side
+  const evm2 = await startEvmChain({ port: EVM2_PORT, chainId: 31338, log: (m) => t.diagnostic(`evm2: ${m}`) });
   t.after(async () => {
     evm.stop();
+    evm2.stop();
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
   });
@@ -80,6 +84,8 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
   const TKN = info.testToken.address;
   const evmChain = { ...EVM['evm-31337'], rpc: evm.url };
   assert.equal(Number(BigInt(await evm.raw('eth_chainId'))), 31337);
+  const evmChain2 = { ...EVM['evm-31338'], rpc: evm2.url };
+  assert.equal(Number(BigInt(await evm2.raw('eth_chainId'))), 31338);
 
   const deployer = await chain.newAccount({ koin: '500', token: '0' });
   const alice = await chain.newAccount({ koin: '1000', token: '1000' });
@@ -114,6 +120,14 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     },
   });
   const sendEvm = (account, tx) => sendEvmTx({ wallet: walletFor(account), url: evm.url, chain: evmChain, from: account, tx });
+  const walletFor2 = (account) => ({
+    request: async ({ method, params }) => {
+      if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account];
+      if (method === 'wallet_switchEthereumChain') return null;
+      return evm2.raw(method, params);
+    },
+  });
+  const sendEvm2 = (account, tx) => sendEvmTx({ wallet: walletFor2(account), url: evm2.url, chain: evmChain2, from: account, tx });
 
   // ---------- deploy ----------
   let H; // the Koinos lock contract
@@ -121,6 +135,8 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
   const T = buildEvmTestContracts();
   let USDC;
   let USDT;
+  let E2; // the EVM swap contract on the second EVM chain
+  let USDC2;
   await t.test('deploy: Koinos from a new account (the safe way), EVM from a development account', async () => {
     const r = await deployKoinosHtlc({ provider, nodeUrl, signer: deployer, bytecode });
     H = r.htlc;
@@ -141,6 +157,11 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       await mint(USDT, who, 1_000_000n * 10n ** 6n);
     }
     assert.deepEqual(await readEvmToken(evm.url, evmChain, USDC), { address: (await readEvmToken(evm.url, evmChain, USDC)).address, symbol: 'USDC', decimals: 6, native: false });
+    // the second EVM chain: the same contract and a USDC there
+    E2 = await evm2.deploy(EVM_DEPLOYER, evmBuild.bytecode);
+    assert.equal((await readEvmHtlc(evm2.url, E2)).ok, true);
+    USDC2 = await evm2.deploy(EVM_DEPLOYER, `${T.TestToken}${enc('USDC', 6)}`);
+    for (const who of [EA, EB, EC]) await evm2.send(EVM_DEPLOYER, { to: USDC2, data: `0x40c10f19${who.slice(2).padStart(64, '0')}${(1_000_000n * 10n ** 6n).toString(16).padStart(64, '0')}` });
     // a contract with other code is refused
     assert.match((await readEvmHtlc(evm.url, USDC)).reason, /not a swap contract/);
     assert.match((await readEvmHtlc(evm.url, EA)).reason, /No contract/);
@@ -217,6 +238,36 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await sendEvm(EA, buildEvmClaim(E, idA, revealed));
     assert.equal(await readEvmBalance(evm.url, USDT, EA), usdtA + 100n * 10n ** 6n);
     assert.equal(await readEvmBalance(evm.url, USDT, E), 0n);
+  });
+
+  await t.test('no Koinos side: Alice gives 0.3 ETH on one EVM chain, Bob gives 50 USDC on another', async () => {
+    const secret = newSecret();
+    const hashlock = await hashOf(secret);
+    const r = await sendEvm(EA, buildEvmLock(E, { receiver: EB, token: NATIVE, amount: 3n * E18 / 10n, hashlock, deadlineMs: (await evmNow(evm.url)) + 48 * HOUR }));
+    const idA = lockIdFromReceipt(r.receipt, E);
+    const offer = checkOffer({
+      v: 1, give: { chain: 'evm-31337', contract: E, token: NATIVE, amount: String(3n * E18 / 10n) }, want: { chain: 'evm-31338', contract: E2, token: USDC2, amount: String(50n * 10n ** 6n) },
+      makerReceive: EA, takerReceive: EB, hashlock, makerLock: String(idA), makerDeadline: (await readEvmLock(evm.url, E, idA)).deadline,
+    });
+    assert.deepEqual(checkMakerLock(offer, await readEvmLock(evm.url, E, idA), await evmNow(evm.url)), []);
+    // Bob locks on the second chain, for Alice, ending well before Alice's lock
+    await sendEvm2(EB, buildEvmApprove(USDC2, E2, 50n * 10n ** 6n));
+    const idB = lockIdFromReceipt((await sendEvm2(EB, buildEvmLock(E2, { receiver: EA, token: USDC2, amount: 50n * 10n ** 6n, hashlock, deadlineMs: takerDeadline(offer.makerDeadline, await evmNow(evm2.url)) }))).receipt, E2);
+    const lockB = await readEvmLock(evm2.url, E2, idB);
+    assert.deepEqual(checkTakerLock(offer, lockB, await evmNow(evm2.url)), []);
+    // Alice claims on the second chain with the claim step (the same one a page uses)
+    const usdcA = await readEvmBalance(evm2.url, USDC2, EA);
+    const done = await claimSwap({ chain: evmChain2, contract: E2, id: idB, secret, offer, url: evm2.url, wallet: walletFor2(EA), from: EA });
+    assert.equal(done.payout, 'paid');
+    assert.equal(await readEvmBalance(evm2.url, USDC2, EA), usdcA + 50n * 10n ** 6n);
+    // Bob reads the secret there and claims Alice's ETH on the first chain
+    const revealed = await secretFromTakerLock(offer, await readEvmLock(evm2.url, E2, idB));
+    assert.equal(revealed, secret);
+    const ethB = await readEvmBalance(evm.url, NATIVE, EB);
+    await claimSwap({ chain: evmChain, contract: E, id: idA, secret: revealed, secretPublic: true, url: evm.url, wallet: walletFor(EC), from: EC });
+    assert.equal(await readEvmBalance(evm.url, NATIVE, EB), ethB + 3n * E18 / 10n, 'anyone may send the claim; Bob is paid');
+    // a claim on the wrong chain for the offer is refused
+    await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, offer, url: evm.url, wallet: walletFor(EA), from: EA }), /not the chain and swap contract of your offer/);
   });
 
   await t.test('Koinos refusals: wrong secret, bad deadlines, wrong signer, refund too early, twice', async () => {
@@ -645,17 +696,25 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
         signer.provider = provider;
         return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
       });
-      await page.exposeFunction('__evm', async (method, paramsJson) => {
+      // the wallet follows wallet_switchEthereumChain between the two local EVM chains, as MetaMask does
+      await page.exposeFunction('__evm', async (method, paramsJson, chainHex) => {
         const params = JSON.parse(paramsJson);
         if (method === 'eth_sendTransaction' && params[0].from.toLowerCase() !== evmAccount) throw new Error('wrong account');
-        return JSON.stringify(await evm.raw(method, params));
+        const node = BigInt(chainHex) === 31338n ? evm2 : evm;
+        return JSON.stringify(await node.raw(method, params));
       });
       await page.addInitScript((account) => {
+        let chainHex = '0x7a69';
         window.ethereum = {
           request: async ({ method, params }) => {
             if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
-            if (method === 'wallet_switchEthereumChain') return null;
-            return JSON.parse(await window.__evm(method, JSON.stringify(params ?? [])));
+            if (method === 'wallet_switchEthereumChain') {
+              if (!['0x7a69', '0x7a6a'].includes(params[0].chainId)) throw new Error('unknown chain');
+              chainHex = params[0].chainId;
+              return null;
+            }
+            if (method === 'eth_chainId') return chainHex;
+            return JSON.parse(await window.__evm(method, JSON.stringify(params ?? []), chainHex));
           },
           on: () => {},
         };
@@ -672,13 +731,14 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       return { page, errors };
     };
     const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
-    const setNodes = async (page, contracts = true) => {
+    // contracts: [the one on the chain the maker gives, the one on the chain the maker wants]
+    const setNodes = async (page, contracts = [H, E]) => {
       await page.click('summary:has-text("Nodes and contracts")');
       await page.fill('#koinos-rpc', nodeUrl);
       await page.fill('#evm-rpc', evm.url);
       if (contracts) {
-        await page.fill('#koinos-contract', H);
-        await page.fill('#evm-contract', E);
+        await page.fill('#give-contract', contracts[0]);
+        await page.fill('#want-contract', contracts[1]);
       }
     };
     const connect = async (page) => {
@@ -735,7 +795,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     // someone else (Carol) who got the link forwarded can't lock: the maker's coins go to Bob, not to her
     const other = await openPage(C, EC);
     await other.page.goto(`${offerLink}&steps=all`);
-    await setNodes(other.page, false);
+    await setNodes(other.page, null);
     await connect(other.page);
     await other.page.click('#open');
     await waitFor(other.page, 'swap-box', /not one of your connected wallets/);
@@ -746,7 +806,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     // 2. the taker (Bob) opens the link, checks Alice's lock, locks 0.25 ETH for Alice
     const taker = await openPage(B, EB);
     await taker.page.goto(`${offerLink}&steps=all`);
-    await setNodes(taker.page, false);
+    await setNodes(taker.page, null);
     await connect(taker.page);
     await taker.page.click('#open');
     await waitFor(taker.page, 'swap-box', /You are the taker/);
@@ -782,7 +842,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const ethA = await readEvmBalance(evm.url, NATIVE, EA);
     const back = await openPage(A, EA);
     await back.page.goto(`${replyLink}&steps=all`);
-    await setNodes(back.page, false);
+    await setNodes(back.page, null);
     await connect(back.page);
     await back.page.click('#open');
     await waitFor(back.page, 'swap-box', /You are looking at this swap/);
@@ -823,7 +883,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     keys[fresh.getAddress()] = fresh;
     const dep = await openPage([A, fresh.getAddress()], EA);
     await dep.page.goto(`${base}/cross-chain-swap/?steps=all`);
-    await setNodes(dep.page, false);
+    await setNodes(dep.page, null);
     await dep.page.click('#connect-kondor');
     await waitFor(dep.page, 'kondor-status', /2 accounts shared/);
     await dep.page.click('#connect-evm');
@@ -838,15 +898,74 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await dep.page.selectOption('#deploy-account', fresh.getAddress());
     await dep.page.click('#deploy');
     await waitFor(dep.page, 'deploy-status', /Done: the swap contract on Koinos local test chain is/);
-    assert.equal(await dep.page.inputValue('#koinos-contract'), fresh.getAddress());
+    assert.equal(await dep.page.inputValue('#give-chain'), 'koinos-local');
+    assert.equal(await dep.page.inputValue('#give-contract'), fresh.getAddress(), 'filled in for the side on that chain');
     assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: fresh.getAddress() })).ok, true);
+    await dep.page.selectOption('#want-chain', 'evm-31337');
     await dep.page.selectOption('#deploy-chain', 'evm-31337');
     await dep.page.click('#deploy');
     await waitFor(dep.page, 'deploy-status', /Done: the swap contract on EVM local test chain/);
-    const newEvm = await dep.page.inputValue('#evm-contract');
+    const newEvm = await dep.page.inputValue('#want-contract');
     assert.notEqual(newEvm.toLowerCase(), E.toLowerCase());
     assert.equal((await readEvmHtlc(evm.url, newEvm)).ok, true);
     assert.deepEqual(dep.errors, []);
+
+    // 6. no Koinos side: ETH on one EVM chain for USDC on another, only MetaMask connected
+    const press = async (page, label, done) => {
+      for (let i = 0; i < 4; i += 1) {
+        if (await page.isVisible('#risk-ok') && !(await page.isChecked('#risk-ok'))) await page.check('#risk-ok');
+        await page.click(`#actions button:text-is("${label}")`);
+        try {
+          await waitFor(page, 'action-status', done);
+          return;
+        } catch {
+          // the first press arms the button; press again
+        }
+      }
+      throw new Error(`${label}: ${await page.textContent('#action-status')}`);
+    };
+    const m2 = await openPage([], EA);
+    await m2.page.goto(`${base}/cross-chain-swap/?steps=all`);
+    await setNodes(m2.page, [E, E2]);
+    await m2.page.click('#connect-evm');
+    await waitFor(m2.page, 'evm-status', /Connected/);
+    await m2.page.selectOption('#give-chain', 'evm-31337');
+    await m2.page.fill('#give-token', '');
+    await m2.page.fill('#give-amount', '0.1');
+    await m2.page.selectOption('#want-chain', 'evm-31338');
+    await m2.page.fill('#want-token', USDC2);
+    await m2.page.fill('#want-amount', '20');
+    await m2.page.fill('#maker-receive', EA);
+    await m2.page.fill('#taker-receive', EB);
+    await m2.page.click('#make');
+    await waitFor(m2.page, 'make-status', /Read the summary/);
+    assert.match(await m2.page.textContent('#make-review'), /You lock 0\.1 ETH on EVM local test chain \(this computer\) now/);
+    await m2.page.check('#backup-saved');
+    await m2.page.click('#make');
+    await waitFor(m2.page, 'make-status', /Done: your coins are locked/);
+    const link2 = await m2.page.textContent('#share-link');
+    const t2 = await openPage([], EB);
+    await t2.page.goto(`${link2}&steps=all`);
+    await setNodes(t2.page, null);
+    await t2.page.click('#connect-evm');
+    await waitFor(t2.page, 'evm-status', /Connected/);
+    await t2.page.click('#open');
+    await waitFor(t2.page, 'swap-box', /You are the taker/);
+    await press(t2.page, 'Lock my side', /Done: your coins are locked/);
+    const reply2 = await t2.page.textContent('#share-link');
+    const usdcA2 = await readEvmBalance(evm2.url, USDC2, EA);
+    await m2.page.fill('#link', reply2);
+    await m2.page.click('#open');
+    await m2.page.waitForSelector('#actions button:text-is("Claim")');
+    await press(m2.page, 'Claim', /Done: you got the coins/);
+    assert.equal(await readEvmBalance(evm2.url, USDC2, EA), usdcA2 + 20n * 10n ** 6n, 'Alice got 20 USDC on the second chain');
+    const ethB2 = await readEvmBalance(evm.url, NATIVE, EB);
+    await t2.page.click('#open');
+    await t2.page.waitForSelector('#actions button:text-is("Claim")');
+    await press(t2.page, 'Claim', /Done: the maker's coins went to/);
+    assert.ok((await readEvmBalance(evm.url, NATIVE, EB)) > ethB2 + E18 / 10n - E18 / 100n, 'Bob got 0.1 ETH on the first chain (less gas)');
+    assert.deepEqual(m2.errors, []);
+    assert.deepEqual(t2.errors, []);
 
     // a broken or tampered link is refused in plain words
     await taker.page.fill('#link', `${base}/cross-chain-swap/?offer=eyJ2IjoxfQ`);

@@ -98,13 +98,13 @@ export function setContext(ctx) {
 }
 
 // "Check before you sign": plain words, who pays the Mana, Continue / Cancel.
-export function preview(root, lines, onGo) {
+export function preview(root, lines, onGo, { mana = true } = {}) {
   root.querySelector('.preview')?.remove();
   const box = make('div', 'preview');
   box.append(make('p', 'preview-title', '📝 Check before you sign'));
   const ul = make('ul');
   for (const line of lines) ul.append(make('li', null, line));
-  box.append(ul, make('p', 'preview-mana', '⚡ Mana: paid by the book sponsor. Free for you.'));
+  box.append(ul, make('p', 'preview-mana', mana ? '⚡ Mana: paid by the book sponsor. Free for you.' : '⚡ No Mana: nothing is sent to the chain.'));
   const row = make('div', 'act-row');
   const said = make('p', 'act-say');
   said.setAttribute('aria-live', 'polite');
@@ -845,6 +845,118 @@ export const ACTIONS = {
         })));
       }
       root.append(row);
+    },
+  },
+
+  // ---- The Pay & Gift family: each pays (or signs) inside the book, like the real pages. ----
+
+  'pay-link': {
+    title: 'Pay the bakery\'s QR code',
+    after: 'On the real Pay me links page, the bakery\'s phone reads the chain and shows Paid by itself.',
+    done: (ctx) => Boolean(ctx.L()?.done.pay),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      if (L.done.pay) return root.append(make('p', 'act-say good', '✓ Paid! The bakery\'s phone says Paid.'));
+      root.append(make('p', 'act-big', '📱 Pay 5 BUN to @bakery: one loaf'), make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN.`));
+      root.append(btn('📷 Scan and pay', () => preview(root, [
+        'Send 5 BUN to @bakery (the address in the QR code).',
+        'Note: one loaf. The note stays in the link.',
+        `From your wallet ${ctx.short(L.me)}.`,
+      ], () => {
+        Ledger.send(L, Ledger.BAKERY, 'BUN', units(5));
+        Ledger.markDone(L, 'pay');
+        ctx.commit(true);
+        return '🎉 Paid! The bakery\'s phone says Paid.';
+      })));
+    },
+  },
+
+  'gift-link': {
+    title: 'Send Lee a birthday gift link',
+    after: 'On the real Gift links page, the link holds a one-time gift key. Lee claims it into Lee\'s own wallet, and you can take it back until then.',
+    done: (ctx) => Boolean(ctx.L()?.done.gift),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      if (L.done.gift) return root.append(make('p', 'act-say good', '✓ Lee claimed your gift: 3 BUN. Happy birthday, Lee!'));
+      root.append(make('p', 'act-big', '🎁 A gift of 3 BUN for @lee'));
+      root.append(btn('🎁 Make the gift link', () => preview(root, [
+        'Put 3 BUN in a gift. Whoever has the link can claim it.',
+        'Share the link only with Lee, like cash in a card.',
+        'Until Lee claims it, you can take it back.',
+      ], () => {
+        Ledger.send(L, '@lee', 'BUN', units(3));
+        Ledger.markDone(L, 'gift');
+        ctx.commit(true);
+        return '🎉 Lee opened the card and claimed 3 BUN!';
+      })));
+    },
+  },
+
+  'split-bill': {
+    title: 'Pay your share of lunch',
+    after: 'On the real Split the bill page, everyone sees a tick next to each name that has paid, read from the chain.',
+    done: (ctx) => Boolean(ctx.L()?.done.split),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      const rows = [['@mia', '4 BUN', '✅ Paid'], ['@ana', '4 BUN', '✅ Paid'], ['You', '4 BUN', L.done.split ? '✅ Paid' : '○ Not paid yet']];
+      root.append(make('p', 'act-hint', 'Mia paid 12 BUN for lunch for three and sent one bill link. Ana already paid.'), table(rows, ['Who', 'Share', 'Paid?']));
+      if (L.done.split) return root.append(make('p', 'act-say good', '✓ Everyone has paid. Thanks!'));
+      root.append(btn('🧾 Pay my share', () => preview(root, [
+        'Send 4 BUN to @mia: your share of lunch.',
+        'The bill link then shows a tick next to your name.',
+      ], () => {
+        Ledger.send(L, '@mia', 'BUN', units(4));
+        Ledger.markDone(L, 'split');
+        ctx.commit(true);
+        return '🎉 Paid! Everyone has paid now.';
+      })));
+    },
+  },
+
+  'tip-jar': {
+    title: 'Tip the singer',
+    after: 'The tip went straight to Kim\'s wallet. On a real website the tip button is one plain link that anyone can paste.',
+    done: (ctx) => Boolean(ctx.L()?.done.tip),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      if (L.done.tip) return root.append(make('p', 'act-say good', '✓ You tipped @kim. Kim says thank you!'));
+      root.append(make('p', 'act-big', '🫙 Tip @kim in BUN'), make('p', 'act-hint', 'Pick an amount:'));
+      const row = make('div', 'act-row');
+      for (const n of [1, 2, 5]) {
+        row.append(btn(`${n} BUN`, () => preview(root, [`Send ${n} BUN to @kim as a tip.`, 'It goes straight to Kim\'s wallet, with nobody in between.'], () => {
+          Ledger.send(L, '@kim', 'BUN', units(n));
+          Ledger.markDone(L, 'tip');
+          ctx.commit(true);
+          return `🎉 You tipped ${n} BUN!`;
+        }), 'act-btn secondary'));
+      }
+      root.append(row);
+    },
+  },
+
+  'wallet-proof': {
+    title: 'Prove the wallet is yours',
+    after: 'The host checked your signature and saw their own code in it, so they know the wallet is yours. On the real page, only sign messages that start with "Koinos wallet proof".',
+    done: (ctx) => Boolean(ctx.L()?.done.proof),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      if (L.done.proof) return root.append(make('p', 'act-say good', '✓ Proven! The host sent your prize.'));
+      const message = ['Koinos wallet proof', `Wallet: ${L.me}`, 'Note: for the bake-off host', 'Challenge: Bun8Cake', 'Signing this moves no coins and gives no access to the wallet.'];
+      root.append(make('p', 'act-hint', 'The host sent you a challenge code: Bun8Cake. Here is the note you sign:'), make('pre', 'act-addr', message.join('\n')));
+      root.append(btn('✍️ Sign the note', () => preview(root, [
+        'Sign the note above with your wallet.',
+        'No coins move. It is not a transaction.',
+        'Your key never leaves your wallet: only the signature is shared.',
+      ], () => {
+        Ledger.markDone(L, 'proof');
+        ctx.commit(true);
+        return '✅ Proven: the host saw their code, signed by your wallet.';
+      }, { mana: false })));
     },
   },
 };

@@ -417,7 +417,7 @@
       "number": 44,
       "name": "Cross-chain swaps",
       "icon": "🌉",
-      "tagline": "Swap Koinos tokens for coins on other chains",
+      "tagline": "Swap coins between chains, like Koinos, Ethereum or Base",
       "kind": "tool",
       "category": "trading",
       "status": "live",
@@ -539,10 +539,10 @@
       "icon": "🎁",
       "tagline": "Send KOIN or a token as a link anyone can claim",
       "category": "wallet",
-      "summary": "Put KOIN or a token into a small gift contract and share a secret link or QR code. Whoever opens it first claims the gift in their own wallet; if nobody claims it by a date you pick, you take it back. Part of the Pay me links family: pick people from your address book or by @nickname.",
+      "summary": "Put KOIN or a token in a gift and share its link or QR code. Whoever has the link claims it to their own wallet; a one-time gift key in the link signs the claim, so nobody watching can redirect it. You can take it back until it is claimed, and after it expires anyone can send it back to you. Part of the Pay me links family.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "gift-links"
     },
     {
       "id": "split-bill",
@@ -551,10 +551,10 @@
       "icon": "🧾",
       "tagline": "One link, everyone pays their share, see who has paid",
       "category": "wallet",
-      "summary": "Enter a total, a note and who is in (from your address book or by @nickname) to get one Pay me link. Each person pays their share in their own wallet, and the page shows who has paid by reading the chain. No server.",
+      "summary": "Enter a total, a note and who is in (from your address book or by @nickname) to get one bill link. Each person taps their name and pays their share on the Pay me links page in their own wallet, and the page shows who has paid by reading the chain. No server.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "split-bill"
     },
     {
       "id": "tip-jar",
@@ -563,10 +563,10 @@
       "icon": "🫙",
       "tagline": "A one-line tip button for any website",
       "category": "wallet",
-      "summary": "Copy one line onto your website or app to show a Tip button. A visitor picks an amount, checks a preview and tips in their own wallet; the button shows the thank-you once the tip is on chain. No server, no account.",
+      "summary": "Copy one line onto your website or app to show a Tip button. A visitor picks an amount, checks a preview and tips in their own wallet; the Pay me links page shows Paid once the tip is on chain. No server, no account.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "tip-jar"
     },
     {
       "id": "wallet-proof",
@@ -577,8 +577,8 @@
       "category": "wallet",
       "summary": "Sign a short message in your own wallet to prove you control an address, without sending anything or paying Mana. Share the proof as a link; anyone can check it on a verify page. Good for giveaways, support and trading face to face.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "wallet-proof"
     }
   ]
 }

@@ -128,7 +128,9 @@ function row(chain, title, who, use, getUrl, getText) {
     const own = pageButton(chain);
     if (own) {
       // the page connects (and keeps its own state); open its step and press its button
-      if (location.hash !== `#${own.id}`) location.hash = own.id;
+      // A # that carries data (like a gift link's key, #gift=...) is kept: only scroll to the button then.
+      if (location.hash.includes('=')) own.scrollIntoView({ block: 'center' });
+      else if (location.hash !== `#${own.id}`) location.hash = own.id;
       own.click();
       state.className = 'wallet-address';
       state.textContent = 'Opened in the page below.';
@@ -162,7 +164,7 @@ export function startWalletBar() {
     make('div', { class: 'wallet-panel' },
       make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase.' }),
       row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
-      row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps with Koinos (test networks for now).', METAMASK_URL, 'Get MetaMask')));
+      row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps (test networks for now).', METAMASK_URL, 'Get MetaMask')));
   header.append(bar);
   addConnectPrompts();
   const known = remembered('koinos');
