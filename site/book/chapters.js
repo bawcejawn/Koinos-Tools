@@ -232,6 +232,18 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'split-bill',
+        text: 'Lunch with friends! Lee pays 12 KOIN for the whole table, then sends one link. Sam and Ana each tap their name and pay 4 KOIN back.',
+        scene: { bg: 'market', cast: ['lee:phone:happy', 'sam:cheer'], props: ['buns', 'phonebig'], say: 'All paid!' },
+        tools: ['split-bill'],
+        quiz: {
+          q: 'How does Lee know who has paid?',
+          options: ['The bill link shows a tick next to each name, read from the chain', 'Lee has to ask everyone'],
+          answer: 0,
+          why: 'Each share is paid with its own number in the memo, so the page can find it on the chain.',
+        },
+      },
+      {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },

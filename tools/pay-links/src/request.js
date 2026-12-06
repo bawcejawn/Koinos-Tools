@@ -205,36 +205,51 @@ export function readTransferArgs(args) {
  *  - the payee paying itself never counts.
  */
 export function paymentsIn(item, { token, payee, memo }) {
-  if (item?.kind !== 'tx' || item.reverted) return [];
+  return paymentsInMany(item, { token, payee, memos: [memo] })[0];
+}
+
+/**
+ * paymentsIn for several memos at once (a split bill's shares): one transaction's deliveries and outflows
+ * are shared out once across every memo, so a tax taken from the receiver is never taken off twice.
+ * Returns one list of payments per memo, in the order given.
+ */
+export function paymentsInMany(item, { token, payee, memos }) {
+  const out = memos.map(() => []);
+  if (item?.kind !== 'tx' || item.reverted) return out;
   const calls = [];
   for (const op of item.operations ?? []) {
     if (op.kind !== 'call' || op.contract !== token || op.entryPoint !== TRANSFER_ENTRY) continue;
     const a = readTransferArgs(op.args);
     if (a && a.to === payee && a.from !== payee) calls.push(a);
   }
-  if (!calls.some((a) => a.memo === memo)) return [];
+  if (!calls.some((a) => memos.includes(a.memo))) return out;
   const delivered = new Map(); // sender -> what its transfer events delivered to the payee
-  let out = 0n; // what left the payee in this transaction
+  let left = 0n; // what left the payee in this transaction
   for (const e of item.events ?? []) {
     if (e.source !== token) continue;
     const ev = decodeTokenEvent(e.name, e.data);
     if (ev?.kind !== 'transfer') continue;
     if (ev.to === payee && ev.from !== payee) delivered.set(ev.from, (delivered.get(ev.from) ?? 0n) + ev.value);
-    else if (ev.from === payee && ev.to !== payee) out += ev.value;
+    else if (ev.from === payee && ev.to !== payee) left += ev.value;
   }
   const found = [];
   for (const a of calls) {
-    const left = delivered.get(a.from) ?? 0n;
-    const got = left < a.value ? left : a.value;
-    delivered.set(a.from, left - got);
-    if (a.memo === memo) found.push({ from: a.from, sent: a.value, arrived: got, txId: item.id });
+    const have = delivered.get(a.from) ?? 0n;
+    const got = have < a.value ? have : a.value;
+    delivered.set(a.from, have - got);
+    const i = memos.indexOf(a.memo);
+    if (i >= 0) {
+      const p = { from: a.from, sent: a.value, arrived: got, txId: item.id };
+      out[i].push(p);
+      found.push(p);
+    }
   }
   for (const p of found) {
-    const take = out < p.arrived ? out : p.arrived;
+    const take = left < p.arrived ? left : p.arrived;
     p.arrived -= take;
-    out -= take;
+    left -= take;
   }
-  return found;
+  return out;
 }
 
 /**
