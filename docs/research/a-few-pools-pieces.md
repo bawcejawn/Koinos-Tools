@@ -39,7 +39,7 @@ check that `initialize` is signed by the contract key is the part Carl released 
 
 ## Item 46: KoinCity stakes viewer
 
-**What exists.** [KoinCity](https://koincity.com) runs staking pools (stake one token, earn another) and token locks
+**What exists.** KoinCity (its site has since closed) ran staking pools (stake one token, earn another) and token locks
 on Koinos mainnet. Its own site shows a wallet's stakes once that wallet is connected. A Few Pools shows KoinCity
 stakes for any address (`afewpools.com/?view=koincity`). Nothing checks the reward tokens against a verified list,
 and there is no open code API for it.
@@ -126,3 +126,22 @@ A Few Pools' code. Real answers from all four pools were captured on mainnet (20
 - Spot reserves, read now. The fair price tool averages over time but no mainnet pool offers that yet.
 - A Few Pools first in the list and the buttons (Swap on A Few Pools). A test chain takes pasted test copies
   of both kinds of pool.
+
+## Item 50: Swap links and swap box
+
+**What exists.** A Few Pools has its own swap page and a swap box made to sit in other sites
+(afewpools.com/embed.html). Both read the tokens and amount from the web address. We found no page that helps
+people make these links without typing token addresses.
+
+**What we reuse.** Nothing from A Few Pools' code. Only its public link format, read from its site
+(2026-12-06): `from`, `to` (a symbol or a token address), `amount`, and `theme` for the box. The token list is
+A Few Pools' official tokens, each checked against this site's verified token list.
+
+**Design, and why.**
+
+- Links only. The page reads no chain, signs nothing, and the swap always happens on afewpools.com in the
+  visitor's own wallet. So it has no test chain choice; the swap quote page covers test chains.
+- Tokens are written as addresses, never symbols, so a look-alike token can never be swapped in by name.
+- The box snippet is a sandboxed frame (it may run its page and open afewpools.com in a new tab, nothing
+  more). On this page the box loads only after a click, so nothing comes from afewpools.com unasked.
+- The picture book's swap link now uses the same format (it had the wrong names `in` and `out`).

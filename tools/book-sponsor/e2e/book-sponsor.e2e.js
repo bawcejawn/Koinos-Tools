@@ -17,9 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { BOOK_TOKENS, REWARD_TOKEN_ABI, buildClaim, setupRewardToken } from '../../book-rewards/src/rewards.js';
+import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
+import { encodeNonce, getNonces } from '../../fast-tx-research/src/back-to-back.js';
+import { BOOK_TOKENS, REWARD_TOKEN_ABI, buildClaim, hasClaimed, setupRewardToken } from '../../book-rewards/src/rewards.js';
 import {
-  BOOK_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildSponsoredClaim, buildWithdraw, checkSettings, readSponsor, setupSponsor,
+  BOOK_SPONSOR_ABI, CLAIM_ENTRY, MIN_RC_FLOOR, TEMPLATE, TEMPLATE_SHA256, buildSponsoredClaim, buildWithdraw, checkSettings, readSponsor, setupSponsor,
   verifySponsoredClaim, wouldSponsor,
 } from '../src/sponsor.js';
 
@@ -457,5 +459,202 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await bad.waitForFunction(() => /fingerprint does not match/.test(document.getElementById('status').textContent));
     assert.equal(await bad.isDisabled('#bun-setup'), true);
     assert.equal(await bad.isDisabled('#flour-setup'), true);
+  });
+
+  // Hard edge tests before mainnet (thread "Stress-test every contract before mainnet"). Seeded: a failure
+  // replays with STRESS_SEED=<the printed seed>. STRESS_STEPS sets the random run's length.
+  await t.test('stress: worst-case Mana, padded claims, floods, races for the last claim, random claims (seeded)', async () => {
+    const rng = makeRng(stressSeed());
+    t.diagnostic(`stress seed ${rng.seed}`);
+    const STEPS = Number(process.env.STRESS_STEPS || 30);
+
+    // A second sponsor at the lowest Mana limit the page allows, for the biggest reward token there can be:
+    // 10 airdrops with the longest ids, the longest name and symbol, and the biggest amounts.
+    const long = (i) => `${String(i).padStart(2, '0')}-${'x'.repeat(21)}`;
+    const drops = Array.from({ length: 10 }, (_, i) => ({ id: long(i), amount: 10n ** 12n + BigInt(i), needs_balance: 0n, max_claims: U64_MAX - 1n }));
+    drops[1] = { ...drops[1], needs_balance: 1n }; // holders only: the costliest check for the sponsor
+    drops[2] = { ...drops[2], max_claims: 1n }; // one claim only: the race below
+    drops[9] = { ...drops[9], amount: U64_MAX - 10n ** 13n }; // fills the supply in one claim
+    const bigSettings = { name: 'W'.repeat(32), symbol: 'WWWWWWWWWW', decimals: 18, drops };
+    // A token whose second claim lands the supply exactly on the u64 maximum, and whose third would pass it.
+    const edgeDrops = [{ id: 'a', amount: U64_MAX - 5n, needs_balance: 0n, max_claims: 0n }, { id: 'b', amount: 5n, needs_balance: 0n, max_claims: 0n }, { id: 'c', amount: 6n, needs_balance: 0n, max_claims: 0n }];
+    const EDGE = (await setupRewardToken({ provider, nodeUrl, signer: await funded('500'), bytecode: rewardBytes, settings: { name: 'Edge', symbol: 'EDGE', decimals: 0, drops: edgeDrops }, network: 'test' })).wallet;
+    const BIG = (await setupRewardToken({ provider, nodeUrl, signer: await funded('500'), bytecode: rewardBytes, settings: bigSettings, network: 'test' })).wallet;
+    const bigInfo = (await new Contract({ id: BIG, abi: REWARD_TOKEN_ABI, provider }).functions.get_reward_info({})).result;
+    assert.equal(bigInfo.drops.length, 10, 'the biggest token info still reads back');
+    const s2Key = await funded('500');
+    const S2 = s2Key.getAddress();
+    const s2Min = MIN_RC_FLOOR;
+    await setupSponsor({ provider, nodeUrl, signer: s2Key, bytecode, settings: { koin: KOIN, owner: OWNER, tokens: [BIG, BUN, FLOUR, EDGE], min_rc: s2Min, max_rc: 3n * s2Min }, network: 'test' });
+    await raw(owner, [(await chain.koin.functions.transfer({ from: OWNER, to: S2, value: String(50n * E8) }, { onlyOperation: true })).operation]);
+
+    const claimArgs = async (account, drop) => Buffer.from(await new Serializer(REWARD_TOKEN_ABI.koilib_types).serialize({ account, drop }, 'token.claim_args'));
+    // A claim paid by `sponsor`. args: the claim's raw argument bytes (to try padded ones). wait: false leaves it
+    // in the mempool (blocks paused).
+    const claimTx = async (who, { sponsor = S2, token = BIG, drop, account = who.getAddress(), rc = s2Min, args, nonce, rawNonce, wait = true }) => {
+      const tx = new Transaction({ signer: who, provider, options: { payer: sponsor, payee: who.getAddress(), rcLimit: String(rc) } });
+      await tx.pushOperation({ call_contract: { contract_id: token, entry_point: CLAIM_ENTRY, args: utils.encodeBase64url(args ?? await claimArgs(account, drop)) } });
+      if (nonce !== undefined) await tx.prepare({ rcLimit: String(rc), nonce: encodeNonce(nonce) });
+      if (rawNonce !== undefined) await tx.prepare({ rcLimit: String(rc), nonce: utils.encodeBase64url(rawNonce) });
+      const receipt = await tx.send();
+      if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+      if (wait) await tx.wait('byBlock', 60_000);
+      return { receipt, tx };
+    };
+    const refusedBy = async (sponsor, promise, pattern = /authoriz/i) => {
+      const before = await rcOf(sponsor);
+      await assert.rejects(promise, (e) => {
+        assert.doesNotMatch(e.message, /^reverted/, 'it got into a block: the sponsor paid');
+        assert.match(e.message, pattern);
+        return true;
+      });
+      assert.ok(await rcOf(sponsor) >= before, 'the sponsor paid nothing');
+    };
+    const bigBal = (who) => bal(BIG, who);
+
+    // 1. Worst case at the lowest Mana limit: a holders-only claim on the biggest token fits, with room to spare.
+    const w = reader();
+    const first = await claimTx(w, { drop: long(0) });
+    const worst = await claimTx(w, { drop: long(1) });
+    const used = [first, worst].map((x) => BigInt(x.receipt.rc_used));
+    t.diagnostic(`biggest token: claim ${used[0]} rc, holders-only claim ${used[1]} rc, limit ${s2Min}`);
+    // Mana prices move with the chain's resource market: keep a quarter of min_rc spare at least.
+    for (const u of used) assert.ok(u * 4n < s2Min * 3n, `a claim leaves a quarter of min_rc spare (${u})`);
+
+    // 2. Padded or reshaped claim arguments: same meaning, other bytes. The sponsor refuses every one.
+    const p = reader();
+    const P = p.getAddress();
+    const good = await claimArgs(P, long(0));
+    const pads = {
+      'an unknown field after the claim': Buffer.concat([good, Buffer.from([0x18, 0x01])]),
+      'the drop twice': Buffer.concat([good, Buffer.from([0x12, long(0).length]), Buffer.from(long(0))]),
+      'a long-form length': Buffer.concat([Buffer.from([0x0a, 0x99, 0x00]), good.subarray(2)]),
+      'fields swapped': Buffer.concat([good.subarray(27), good.subarray(0, 27)]),
+      'a trailing zero byte': Buffer.concat([good, Buffer.from([0x00])]),
+    };
+    for (const [what, args] of Object.entries(pads)) {
+      await refusedBy(S2, claimTx(p, { args }), /authoriz|trap|parse|decode|invalid/i).catch((e) => assert.fail(`${what}: ${e.message}`));
+    }
+    // A padded nonce: the right number, plus bytes the chain would keep and charge to the sponsor.
+    const nonceOf = async (who) => (await getNonces(provider, who)).chain;
+    const n1 = (await nonceOf(P)) + 1n;
+    const enc = Buffer.from(utils.decodeBase64url(encodeNonce(n1)));
+    const padded = {
+      'an unknown field': Buffer.concat([enc, Buffer.from([0xa0, 0x01, 0x01])]),
+      'a long blob': Buffer.concat([enc, Buffer.from([0xa2, 0x01, 0x80, 0x05]), Buffer.alloc(640, 7)]),
+      'a long-form number': Buffer.from([0x28, Number(n1) | 0x80, 0x00]),
+    };
+    for (const [what, rawNonce] of Object.entries(padded)) {
+      await refusedBy(S2, claimTx(p, { drop: long(0), rawNonce }), /authoriz/i).catch((e) => assert.fail(`nonce with ${what}: ${e.message}`));
+    }
+    assert.equal(await nonceOf(P), n1 - 1n, 'nothing landed');
+    await claimTx(p, { drop: long(0) });
+    assert.equal(await bigBal(P), drops[0].amount);
+
+    // 3. One wallet floods the mempool with the same claim (back-to-back nonces) before a block: at most one is
+    //    ever paid for, and none gets into a block as a failure.
+    await chain.pauseBlocks();
+    const f = reader();
+    const F = f.getAddress();
+    const s2Before = await rcOf(S2);
+    const flood = [];
+    try {
+      for (let i = 0; i < 6; i++) {
+        const { next } = await getNonces(provider, F);
+        flood.push(await claimTx(f, { drop: long(0), nonce: next, wait: false }).then(() => 'in', (e) => `refused: ${e.message.slice(0, 80)}`));
+      }
+    } finally {
+      await chain.advanceBlocks(3);
+      await chain.resumeBlocks();
+    }
+    const floodDropped = chain.takeDropped();
+    t.diagnostic(`flood of 6 identical claims: ${flood.join(' | ')}; left out of the block: ${floodDropped.length}`);
+    // Only the wallet's next nonce is paid for: the copies never even get into the mempool.
+    assert.ok(flood.slice(1).every((x) => /^refused: .*authoriz/i.test(x)), 'every copy is refused at once');
+    assert.deepEqual(floodDropped, []);
+    assert.equal(flood[0], 'in');
+    assert.equal(await bigBal(F), drops[0].amount, 'claimed once');
+    const spent = s2Before - await rcOf(S2);
+    assert.ok(spent < 2n * used[0], `the sponsor paid for one claim only (${spent})`);
+    await chain.advanceBlocks(61); // releases what the mempool reserved
+
+    // 4. Race for the last claim: three wallets send the one-claim airdrop into the same block.
+    await chain.pauseBlocks();
+    const racers = [reader(), reader(), reader()];
+    const s2BeforeRace = await rcOf(S2);
+    const sent = [];
+    try {
+      for (const r of racers) sent.push(await claimTx(r, { drop: long(2), wait: false }).then(() => 'in', (e) => `refused: ${e.message.slice(0, 80)}`));
+    } finally {
+      await chain.advanceBlocks(3);
+      await chain.resumeBlocks();
+    }
+    const raceDropped = chain.takeDropped();
+    t.diagnostic(`race for the last claim: ${sent.join(' | ')}; left out of the block: ${raceDropped.length}`);
+    const winners = [];
+    for (const r of racers) if (await bigBal(r.getAddress()) > 0n) winners.push(r);
+    assert.equal(winners.length, 1, 'exactly one wallet got the last claim');
+    assert.ok(s2BeforeRace - await rcOf(S2) < 2n * used[0], 'the sponsor paid for one claim only');
+    assert.equal(raceDropped.length, sent.filter((x) => x === 'in').length - 1, 'the losers were left out, not added as failures');
+    for (const r of racers) if (!winners.includes(r)) assert.equal(await nonceOf(r.getAddress()), 0n, 'a loser has no transaction on the chain');
+    await chain.advanceBlocks(61);
+
+    // 5. A claim whose coins would overflow the supply: the token refuses it, so the sponsor must not pay.
+    const o1 = reader();
+    await claimTx(o1, { drop: long(9) });
+    const o2 = reader();
+    assert.equal(await wouldSponsor(provider, S2, { token: BIG, account: o2.getAddress(), drop: long(9) }), false, 'would_sponsor: no');
+    await refusedBy(S2, claimTx(o2, { drop: long(9) }), /authoriz|overflow/i);
+    // Exactly at the edge: up to the u64 maximum is paid for, one more is not.
+    const e1 = reader();
+    const e2 = reader();
+    await claimTx(e1, { token: EDGE, drop: 'a' });
+    assert.equal(await wouldSponsor(provider, S2, { token: EDGE, account: e2.getAddress(), drop: 'c' }), false);
+    await refusedBy(S2, claimTx(e2, { token: EDGE, drop: 'c' }), /authoriz|overflow/i);
+    assert.equal(await wouldSponsor(provider, S2, { token: EDGE, account: e2.getAddress(), drop: 'b' }), true);
+    await claimTx(e2, { token: EDGE, drop: 'b' });
+    assert.equal(await bal(EDGE, e2.getAddress()), 5n);
+
+    // 6. Random claims against a model: who claimed what, caps, holders-only, Mana limits in and out of range.
+    const pool = [reader(), reader(), reader(), reader(), reader(), reader(), w, p];
+    const model = new Map(); // `${token}|${drop}|${address}` -> true
+    const balances = new Map(); // `${token}|${address}` -> bigint
+    const counts = new Map(); // `${token}|${drop}` -> claims made in this run
+    const TOKENS = { [BUN]: BOOK_TOKENS.BUN.drops, [FLOUR]: [] }; // FLOUR's only airdrop is full already
+    for (const [tok, list] of [[BUN, BOOK_TOKENS.BUN.drops]]) {
+      for (const r of pool) {
+        balances.set(`${tok}|${r.getAddress()}`, await bal(tok, r.getAddress()));
+        for (const d of list) if (await hasClaimed(provider, tok, r.getAddress(), d.id)) model.set(`${tok}|${d.id}|${r.getAddress()}`, true);
+      }
+    }
+    let paid = 0;
+    let refusedCount = 0;
+    for (let step = 0; step < STEPS; step++) {
+      const r = rng.pick(pool);
+      const R = r.getAddress();
+      const token = rng.pick([BUN, BUN, FLOUR]);
+      const drop = rng.pick([...TOKENS[token].map((d) => d.id), 'market', 'nope']);
+      const rc = rng.next() < 0.6 ? rng.big(s2Min, 3n * s2Min) : rng.pick([s2Min - 1n, s2Min, s2Min + 1n, 3n * s2Min, 3n * s2Min + 1n]);
+      const d = TOKENS[token].find((x) => x.id === drop);
+      const bKey = `${token}|${R}`;
+      const ok = Boolean(d) && rc >= s2Min && rc <= 3n * s2Min && !model.get(`${token}|${drop}|${R}`) &&
+        (balances.get(bKey) ?? 0n) >= d.needs_balance;
+      if (ok) {
+        await claimTx(r, { token, drop, rc });
+        model.set(`${token}|${drop}|${R}`, true);
+        balances.set(bKey, (balances.get(bKey) ?? 0n) + d.amount);
+        counts.set(`${token}|${drop}`, (counts.get(`${token}|${drop}`) ?? 0) + 1);
+        paid++;
+      } else {
+        await refusedBy(S2, claimTx(r, { token, drop, rc }));
+        refusedCount++;
+      }
+    }
+    t.diagnostic(`random run: ${paid} claims paid, ${refusedCount} refused before any block`);
+    assert.deepEqual(chain.takeDropped(), [], 'nothing was left out of a block');
+    for (const [key, want] of balances) {
+      const [tok, who] = key.split('|');
+      assert.equal(await bal(tok, who), want, `balance of ${who}`);
+    }
   });
 });

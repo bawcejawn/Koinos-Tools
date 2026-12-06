@@ -8,9 +8,12 @@
 //    nothing padded into its arguments;
 //  - the claim is for the payee's own wallet, the payee is a plain wallet (no code) and the transaction's only
 //    signature is the payee's;
-//  - the claim will work: not claimed yet, the airdrop is not full, and the wallet holds what it needs
+//  - the claim will work: not claimed yet, the airdrop is not full, the supply has room, and the wallet holds what it needs
 //    (it asks the token), so the sponsor never pays for a claim that fails;
-//  - the Mana limit the transaction sets is between min_rc and max_rc.
+//  - the Mana limit the transaction sets is between min_rc and max_rc;
+//  - it is the reader's next transaction by chain state (its nonce is the chain's + 1), so one wallet can not queue
+//    many copies of a claim in the mempool, each holding back some of the sponsor's Mana;
+//  - nothing padded anywhere: the transaction is byte for byte what its fields encode to, under 1 KB.
 // Each wallet can claim each airdrop once, so each wallet costs the sponsor a few claims at most. The
 // sponsor's Mana comes from the KOIN it holds and refills over about 5 days, which caps what it can
 // spend in a day no matter how many wallets someone makes.
@@ -22,7 +25,8 @@
 // Proof of a clean start: initialize refuses unless the info record is empty, and saves its own transaction
 // id and block height (the same check as the other Koinos Tools templates).
 
-import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol, system_calls, system_call_ids } from "@koinos/sdk-as";
+import { env } from "@koinos/sdk-as/assembly/env";
 import { sponsor } from "./proto";
 
 export const TEMPLATE = "koinos-tools-book-sponsor/1";
@@ -35,6 +39,7 @@ const CLAIM: u32 = 0xdd1b3c31;
 const HAS_CLAIMED: u32 = 0x880256dd;
 const GET_REWARD_INFO: u32 = 0x389e6a48;
 const BALANCE_OF: u32 = 0x5c721497;
+const TOTAL_SUPPLY: u32 = 0xb0da3934;
 const TRANSFER: u32 = 0x27f576ca;
 
 function isAddress(a: Uint8Array): bool {
@@ -54,6 +59,38 @@ function isSignedBy(address: Uint8Array): bool {
     if (Arrays.equal(Crypto.addressFromPublicKey(publicKey!), address)) return true;
   }
   return false;
+}
+
+// A nonce (koinos value_type with uint64_value) as a number; none: 0.
+function nonceValue(bytes: Uint8Array | null): u64 {
+  if (bytes == null || bytes.length == 0) return 0;
+  return Protobuf.decode<value.value_type>(bytes, value.value_type.decode).uint64_value;
+}
+
+// The nonce exactly as protobuf writes a uint64 value_type: no extra fields or padding. (The chain keeps the
+// nonce bytes as given and charges them to the payer, so padding would make the sponsor pay for junk.)
+function canonicalNonce(bytes: Uint8Array): bool {
+  if (bytes.length < 2 || bytes.length > 11) return false;
+  const v = Protobuf.decode<value.value_type>(bytes, value.value_type.decode);
+  return Arrays.equal(Protobuf.encode(v, value.value_type.encode), bytes);
+}
+
+// The transaction exactly as the chain holds it must be what its decoded form encodes to: no unknown fields or
+// padding anywhere (the chain charges every byte to the payer before the claim runs, so extra bytes could make a
+// claim run out of Mana and fail at the sponsor's cost). Read raw with the get_transaction system call; a
+// transaction over 1 KB does not fit and is refused (a claim is about 250 bytes).
+const RAW_TX = new Uint8Array(1024);
+const RAW_LEN = new Uint32Array(1);
+function transactionIsExact(tx: protocol.transaction): bool {
+  const args = Protobuf.encode(new system_calls.get_transaction_arguments(), system_calls.get_transaction_arguments.encode);
+  const code = env.invokeSystemCall(
+    system_call_ids.system_call_id.get_transaction, RAW_TX.dataStart as u32, RAW_TX.length, args.dataStart as u32, args.byteLength,
+    RAW_LEN.dataStart as u32
+  );
+  if (code != 0 || RAW_LEN[0] > <u32>RAW_TX.length) return false;
+  const r = new system_calls.get_transaction_result();
+  r.value = tx;
+  return Arrays.equal(Protobuf.encode(r, system_calls.get_transaction_result.encode), RAW_TX.slice(0, RAW_LEN[0]));
 }
 
 function hasAddress(list: Array<Uint8Array>, a: Uint8Array): bool {
@@ -88,6 +125,11 @@ export class BookSponsor {
       const d = info.drops[k];
       if (d.id != drop) continue;
       if (d.max_claims != 0 && d.claims >= d.max_claims) return false;
+
+      // The token refuses a claim that would take its supply past the u64 maximum.
+      const sup = System.call(tokenAddress, TOTAL_SUPPLY, Protobuf.encode(new sponsor.empty_object(), sponsor.empty_object.encode));
+      if (sup.code != 0 || sup.res.object == null) return false;
+      if (Protobuf.decode<sponsor.uint64>(sup.res.object!, sponsor.uint64.decode).value > u64.MAX_VALUE - d.amount) return false;
 
       const c = new sponsor.claim_args();
       c.account = account;
@@ -127,6 +169,11 @@ export class BookSponsor {
     if (!this.isPlainWallet(h.payee)) return false;
     if (tx.signatures.length != 1 || !isSignedBy(h.payee)) return false;
     if (h.rc_limit < i.min_rc || h.rc_limit > i.max_rc) return false;
+    // Only the reader's NEXT transaction by chain state: one sponsored claim per wallet waits in the mempool at a
+    // time. Without this, one wallet could queue many copies of a claim (back-to-back nonces); each reserves Mana
+    // of the sponsor until it expires, and only the first can ever be applied.
+    if (!canonicalNonce(h.nonce) || nonceValue(h.nonce) != nonceValue(System.getAccountNonce(h.payee)) + 1) return false;
+    if (!transactionIsExact(tx)) return false;
     if (tx.operations.length != 1) return false;
     const op = tx.operations[0];
     if (op.call_contract == null || op.upload_contract != null || op.set_system_call != null || op.set_system_contract != null) return false;

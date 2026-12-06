@@ -160,6 +160,9 @@ export class RewardToken {
     if (args.start.length > 0) {
       System.require(isAddress(args.start), "start must be an address");
       key.set(args.start, 25);
+    } else if (args.descending) {
+      // Descending with no start: begin after the last spender of this owner.
+      for (let b = 25; b < 50; b++) key[b] = 0xff;
     }
     const result = new token.get_allowances_return();
     result.owner = args.owner;
