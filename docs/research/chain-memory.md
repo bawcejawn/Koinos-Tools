@@ -45,3 +45,20 @@ long gap is caught up over a few runs.
 if it is mainnet, valid, not older than the repo copy and holds every contract the repo copy has; a node that
 sends the wrong number of blocks or blocks out of order is refused. If the step fails, the site is published
 with the repo's copy and the next run carries on.
+
+## Item 61: Contract finder
+
+**What exists.** Koinos block explorers search by address or transaction id; KoinDX and A Few Pools search
+their own token lists. Nothing searched every contract on chain by symbol or name, or showed all the
+contracts that share a symbol side by side (web search and the koinos GitHub organisation, 2026-12-06).
+
+**What we built.** A search page over Chain memory (`tools/contract-finder/src/find.js`, pure functions): every
+word typed must match the address, token symbol, token name or a name from our checked lists. Order: an exact
+address, then verified tokens and known contracts, then exact symbols, then the rest, oldest first; KoinDX pool
+share tokens after real tokens. Each result shows "Verified", "N others named X", upgrades and same-code
+counts, and opens the contract's past in Chain memory. Filters: tokens, verified, KoinDX pairs, upgraded, no
+name yet. Search by function name comes when the contract audit's family data is on the site.
+
+**What we learned.** Four contracts call themselves BTC and exactly one is on our verified list; KOIN has the
+live contract and the old genesis one. A search that puts the verified one first with the others flagged is the
+simplest guard against buying a look-alike.

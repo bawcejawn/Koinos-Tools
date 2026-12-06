@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract finder · Koinos Tools</title>
+  <meta name="description" content="Find any Koinos contract by token symbol, name or address, with the real one marked and look-alikes flagged.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔎</span><h1>Contract finder</h1></div>
+    <p class="tagline">Find any Koinos contract by name, symbol or what it does.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Every contract on Koinos</li><li>Instant, as you type</li><li>Read only</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A search box for the whole Koinos chain. Type a token's symbol or name, a project, or an address, and see every contract that matches, with the real one marked.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Anyone can make a token with any name. A search that shows every match at once makes copies easy to spot, before you buy or approve anything.</p>
+        <p class="example"><strong>Example:</strong> you want "BTC" on Koinos. Search it: four contracts call themselves BTC, and only one of them is on our verified list.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Type a symbol, a name or an address in the big box.</li>
+      <li>Look for the green "Verified" badge and the orange "same name" warning.</li>
+      <li>Tap a result to see its whole past in Chain memory.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. It searches this site's own files.</p>
+
+    <section class="finder" aria-label="Search every contract">
+      <label for="q" class="finder-label">Search every contract on Koinos</label>
+      <input id="q" class="finder-box" type="search" placeholder="Try KOIN, BTC, pool, A Few Pools…" autocomplete="off" spellcheck="false">
+      <p class="finder-try">Try: <button type="button" class="chip" data-try="KOIN">KOIN</button> <button type="button" class="chip" data-try="BTC">BTC</button> <button type="button" class="chip" data-try="USDT">USDT</button> <button type="button" class="chip" data-try="A Few Pools">A Few Pools</button> <button type="button" class="chip" data-try="nicknames">nicknames</button></p>
+      <div id="filters" class="filters" role="group" aria-label="Show only"></div>
+      <p id="count" class="finder-count" role="status" aria-live="polite">Loading every contract…</p>
+      <ol id="results" class="finder-results"></ol>
+      <button id="more" type="button" class="secondary" hidden>Show more</button>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Search the same way in your own app (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { buildRows, find } from 'koinos-tools/tools/contract-finder/src/find.js';
+
+const base = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+const index = await (await fetch(base + 'contract-index.json')).json();
+const { results } = find(buildRows(index), 'BTC', { filter: 'tokens' });
+console.log(results.map((r) =&gt; `${r.symbol} ${r.address} (${r.sameName} others with this name)`));</pre></div>
+
+    <details>
+      <summary>More details: what it searches, how results are ordered</summary>
+      <ul>
+        <li>It searches every contract in <a href="../chain-memory/">Chain memory</a>: addresses, token symbols and names, and
+          names from our checked lists (the <a href="../known-contracts/">known contracts list</a> and the
+          <a href="../token-list/">verified token list</a>).</li>
+        <li>Order: an exact address first, then verified tokens and known contracts, then exact symbols, then the rest, oldest
+          first. KoinDX pool share tokens come after real tokens.</li>
+        <li>A token's own name is what it says about itself, not a check. "Same name" counts other contracts using the same
+          symbol (KoinDX pool shares all share one symbol, so they are not counted).</li>
+        <li>Not a block explorer: it finds contracts, not blocks or transactions.</li>
+      </ul>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

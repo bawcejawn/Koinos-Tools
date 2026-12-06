@@ -383,5 +383,13 @@ export const TOOLS = [
   "icon": "🔄",
   "tagline": "New contracts and upgrades added every day, by itself",
   "category": "developer"
+ },
+ {
+  "id": "contract-finder",
+  "page": "contract-finder",
+  "name": "Contract finder",
+  "icon": "🔎",
+  "tagline": "Find any Koinos contract by name, symbol or what it does",
+  "category": "developer"
  }
 ];

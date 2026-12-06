@@ -82,6 +82,7 @@ export const TOOL_SOURCES = [
   // The starter kit's shared browser code (read-only chain client) for tools made with npm run new-tool.
   'tools/kit/src',
   'tools/chain-memory/src',
+  'tools/contract-finder/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
