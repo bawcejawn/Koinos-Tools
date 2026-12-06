@@ -188,6 +188,8 @@ npm run test:raffle   # raffle end to end: lock and draw with real blocks of a l
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
 npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)
+npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
+npm run test:community-polls # community polls end to end: set up, questions, votes, recounts, owner hand-over, two-key upgrade, its page (needs Docker)
 npm run test:multisig # multisig end to end: set up, propose, approve and send, swap an owner, every rule and attack, its page (needs Docker)
 ```
 
