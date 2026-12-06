@@ -170,3 +170,14 @@ test('the hub has a "Support this project" spot; a tip address, once set, must b
   assert.ok(validateRegistry({ ...good(), donate: { koinos: '<script>' } }).some((p) => p.includes('donate')));
   assert.ok(validateRegistry({ ...good(), donate: { koinos: '0xabc' } }).some((p) => p.includes('donate')));
 });
+
+test('the hub\'s tip address is Carl\'s real Koinos address (checksum ok) with a Send a tip button to the tip jar', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { utils } = await import('koilib');
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  assert.equal(registry.donate.koinos, '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB'); // Carl, 2026-12-06
+  assert.equal(utils.isChecksumAddress(registry.donate.koinos), true);
+  const hub = readFileSync(new URL('../site/assets/hub.js', import.meta.url), 'utf8');
+  assert.match(hub, /tip\.href = `\.\/tip-jar\/\?to=\$\{encodeURIComponent\(address\)\}/);
+  assert.doesNotMatch(hub.slice(hub.indexOf('function showTipAddress'), hub.indexOf('try {')), /innerHTML/);
+});
