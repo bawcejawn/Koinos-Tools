@@ -291,7 +291,9 @@ export function cachedName(address, store = storage(), now = Date.now()) {
 
 let nameAsked = '';
 // Only where the page's own rules let it read the public node (some pages read nothing at all).
+// Never from a local preview or a local test chain page: those read only what they are asked to.
 const pageMayRead = () => {
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).get('network') === 'local') return false;
   const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? '';
   const src = /connect-src([^;]*)/.exec(csp)?.[1] ?? '';
   return !csp || /\shttps:(\s|$)|https:\/\/api\.koinos\.io/.test(src);

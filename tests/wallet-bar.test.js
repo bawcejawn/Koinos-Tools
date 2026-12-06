@@ -154,3 +154,8 @@ test('pages never fill a receive address from memory by themselves (review findi
   assert.doesNotMatch(code, /PAGE_PICKERS = Object\.freeze\(\[[^\]]*'owner'/);
   assert.doesNotMatch(code, /location\.reload\(\)/);
 });
+
+test('the @name look-up never leaves a local preview or a local test chain page', () => {
+  assert.match(code, /if \(\/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\) \|\| new URLSearchParams\(location\.search\)\.get\('network'\) === 'local'\) return false;/);
+  assert.match(code, /async function lookUpName\(address\) \{\n  if \(nameAsked === address \|\| !pageMayRead\(\)\) return;/);
+});
