@@ -7,6 +7,7 @@ import {
   MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, isAddress, isComplete, newProgress, oldestReadTime, readChainId, readMore, readToken, summarize, toFile,
 } from '../lib/tools/token-holders/src/holders.js';
 import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 
@@ -185,6 +186,9 @@ async function loadList() {
     const data = await res.json();
     if (validateList(data).length) throw new Error('bad list');
     list = data;
+    // Every same-name token on chain (item 63), when the file is there and valid.
+    const same = await fetch('../token-list/same-names.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (same && same.chainId === list.chainId && !validateSameNames(same).length) list.sameNames = same;
     const verified = list.tokens.filter((t) => tierOf(t) === 'verified');
     $('pick').replaceChildren(el('option', { value: '', text: 'Choose…' }), ...verified.map((t) => el('option', { value: t.address, text: `${t.symbol} (${t.name})` })));
   } catch {

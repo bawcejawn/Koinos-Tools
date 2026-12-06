@@ -60,7 +60,7 @@ test('the site build copies the scanner, and the lists it reads are on the site'
 
 test('the scanner imports nothing but this repo\'s own dependency-free files', () => {
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(imports.sort(), ['../../contract-audit/src/lookup.js', '../../contract-diff/src/templates.js', '../../known-contracts/src/known.js', '../../token-launch/src/settings.js', '../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
+  assert.deepEqual(imports.sort(), ['../../contract-audit/src/lookup.js', '../../contract-diff/src/templates.js', '../../known-contracts/src/known.js', '../../token-launch/src/settings.js', '../../token-list/src/same-names.js', '../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
   // Those files and everything they import in turn: dependency-free (no koilib, Kondor or Node.js parts).
   const seen = new Set();
   const walk = (file) => {

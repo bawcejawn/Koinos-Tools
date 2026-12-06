@@ -19,6 +19,7 @@ import {
 } from '../../upgrade-transparency/src/upgrades.js';
 import { checkToken, decodeField1, tierOf, validateList } from '../../token-list/src/token-list.js';
 import { validateKnown } from '../../known-contracts/src/known.js';
+import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
@@ -364,6 +365,7 @@ export const SITE_FILES = Object.freeze({
   watchlist: 'upgrade-transparency/watchlist.json',
   knownContracts: 'known-contracts/mainnet.json',
   codeAudit: 'known-contracts/code-audit.json',
+  sameNames: 'token-list/same-names.json', // every token on chain that shares a name (item 63)
 });
 
 // Checks each file before it is used. A damaged file is left out (and named in notes), never trusted.
@@ -375,13 +377,14 @@ export function checkFiles(files) {
     watchlist: (x) => validateWatchlist(x),
     knownContracts: (x) => validateKnown(x),
     codeAudit: (x) => validateAudit(x),
+    sameNames: (x) => validateSameNames(x),
     sourceIndex: (x) => (x?.standard === 'koinos-source-verification/1' && Array.isArray(x.records) &&
       x.records.every((r) => /^[0-9a-f]{64}$/.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && Array.isArray(r.deployments)) ? [] : ['not a record index']),
   };
   for (const [key, check] of Object.entries(problems)) {
     if (files?.[key] === undefined || files[key] === null) continue;
     if (check(files[key]).length === 0) ok[key] = files[key];
-    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list', codeAudit: 'code audit file' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
+    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list', codeAudit: 'code audit file', sameNames: 'same-name token list' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
   }
   return { files: ok, notes };
 }
@@ -410,12 +413,14 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * watchlist: site/upgrade-transparency/watchlist.json; knownContracts: site/known-contracts/mainnet.json;
  * apps: [{ address, name }].
  */
-export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, apps = [], notes = [] } = {}) {
+export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, apps = [], notes = [] } = {}) {
   const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
   const onMainnet = chainId === MAINNET_CHAIN_ID;
+  const list = forThisChain(tokenList) ? tokenList : null;
   const k = {
     chainId,
-    tokenList: forThisChain(tokenList) ? tokenList : null,
+    // checkToken() reads list.sameNames: every token on chain that shares a name.
+    tokenList: list && sameNames && sameNames.chainId === chainId ? { ...list, sameNames } : list,
     watch: new Map(),
     names: new Map(),
     // Source records name code, not addresses: a record is valid on any chain.

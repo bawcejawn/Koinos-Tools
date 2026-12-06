@@ -48,7 +48,8 @@ export function judgeToken(facts, files = {}) {
   const add = (id, level, title, detail = '', action) => checks.push({ id, level, title, detail, ...(action && { action }) });
   const { address, chainId, info, state } = facts;
   const onMainnet = chainId === MAINNET_CHAIN_ID;
-  const tokenList = files.tokenList ?? null;
+  // With the same-names file, a token named after a famous coin or sharing a name is checked too (item 63).
+  const tokenList = files.tokenList && files.sameNames?.chainId === files.tokenList.chainId ? { ...files.tokenList, sameNames: files.sameNames } : files.tokenList ?? null;
   const sourceIndex = files.sourceIndex ?? null;
   let checkedBy = null;
 

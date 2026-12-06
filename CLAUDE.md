@@ -242,6 +242,7 @@ npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local 
 npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)
 npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
+npm run token-list:same-names # every token on chain that shares a name or borrows a famous coin's name, from chain memory, into site/token-list/same-names.json
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)

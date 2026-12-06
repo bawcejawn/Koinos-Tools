@@ -127,6 +127,9 @@ jobs:
         run: >-
           npm run chain-memory:refresh -- --out site/lib/chain-memory/mainnet
           --previous "$BASE/lib/chain-memory/mainnet/"
+      - name: Same-name tokens from the refreshed chain memory (no network)
+        continue-on-error: true
+        run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

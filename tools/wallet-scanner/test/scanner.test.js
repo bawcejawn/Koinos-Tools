@@ -371,7 +371,7 @@ test('loadSiteFiles reads the five lists, and names the ones it could not read',
     return { ok: true, json: async () => ({ from: href }) };
   };
   const { files: got, notes } = await loadSiteFiles('https://example.org/site/', { fetchFn });
-  assert.deepEqual(Object.keys(got).sort(), ['codeAudit', 'knownContracts', 'sourceIndex', 'tokenList']);
+  assert.deepEqual(Object.keys(got).sort(), ['codeAudit', 'knownContracts', 'sameNames', 'sourceIndex', 'tokenList']);
   assert.equal(notes.length, 1);
   assert.match(notes[0], /watchlist.json \(HTTP 404\)/);
   assert.ok(seen.every((h) => h.startsWith('https://example.org/site/')));

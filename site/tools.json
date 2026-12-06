@@ -652,9 +652,9 @@
       "tagline": "Every same-name token on Koinos, flagged",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "The token list and wallet scanner learn every token on chain that shares a famous name (4 BTC, 4 ETH, 2 USDT...), so look-alikes are flagged everywhere.",
-      "page": null,
+      "status": "live",
+      "summary": "Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed every 30 minutes.",
+      "page": "token-list",
       "upgrades": "token-list"
     },
     {
