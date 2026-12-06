@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Sam's Big Koinos Day: a picture book · Koinos Tools</title>
   <meta name="description" content="A picture book you play: make a wallet, collect coins, swap, add liquidity on A Few Pools and launch your own coin, all inside the book. Every Koinos Tools page is in it.">
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="./book.css">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="theme-color" content="#5b3cc4">
+  <meta name="apple-mobile-web-app-title" content="Sam's Book">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
   <script type="module" src="./book.js"></script>
+  <script type="module" src="./app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body class="book-page">
