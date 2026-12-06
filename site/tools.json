@@ -563,10 +563,10 @@
       "icon": "🫙",
       "tagline": "A one-line tip button for any website",
       "category": "wallet",
-      "summary": "Copy one line onto your website or app to show a Tip button. A visitor picks an amount, checks a preview and tips in their own wallet; the button shows the thank-you once the tip is on chain. No server, no account.",
+      "summary": "Copy one line onto your website or app to show a Tip button. A visitor picks an amount, checks a preview and tips in their own wallet; the Pay me links page shows Paid once the tip is on chain. No server, no account.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "tip-jar"
     },
     {
       "id": "wallet-proof",

@@ -127,3 +127,25 @@ can see who has paid.
   shares always add up to the total exactly.
 - Up to 20 people per bill, so the link still fits in a chat message. Anyone can pay any share: the
   page does not know who is who, and says so.
+
+## Item 56: Tip jar
+
+**Real-world use.** A streamer puts "Buy me a coffee" under their stream, a blogger at the end of a
+post, a developer in a GitHub README. A fan taps it, picks 5 KOIN and tips from their own wallet.
+
+**What exists.**
+- Ko-fi, Buy Me a Coffee and Patreon do tip buttons with card payments, on their servers, for a fee.
+- Crypto tip widgets on other chains (for example on Ethereum and Solana) usually load a script on
+  the site, which then runs with the site's own powers.
+- Koinos: we found no tip button. Pay me links (item 53) already do one payment request.
+
+**How it is built.**
+- The "one line" is a plain link styled as a button (and a Markdown line for READMEs). No script runs
+  on the site it sits on, so it works on sites with a strict Content Security Policy and can't read or
+  change them. Everything in it is escaped, and its look is inline so it needs no stylesheet.
+- The link opens the tip page with the jar's address, @name, title and up to four suggested amounts.
+  The visitor picks one; that makes a new Pay me request (its own request number) and opens it on the
+  Pay me links page, where the reviewed payment code shows the preview and the visitor pays in Kondor.
+  The tip jar builds no transaction.
+- Carl wants the button on A Few Pools too: A Few Pools pastes the same line (a link to this page), so
+  nothing of A Few Pools' code is shared and nothing of ours runs there.
