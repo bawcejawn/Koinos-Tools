@@ -85,6 +85,16 @@ function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
 }
 
+// A Koinos address whose last 4 bytes are its checksum (the first 4 bytes of sha256(sha256(first 21 bytes))), so a
+// mistyped address, which nobody can own, never receives a gift.
+function isChecksumAddress(a: Uint8Array): bool {
+  if (!isAddress(a)) return false;
+  const h1 = System.hash(Crypto.multicodec.sha2_256, a.slice(0, 21))!;
+  const h2 = System.hash(Crypto.multicodec.sha2_256, h1.slice(2))!;
+  for (let i = 0; i < 4; i++) if (h2[2 + i] != a[21 + i]) return false;
+  return true;
+}
+
 function idKey(id: u64): Uint8Array {
   const k = new Uint8Array(8);
   for (let i = 0; i < 8; i++) k[i] = u8((id >> (u64(56) - u64(i) * 8)) & 0xff);
@@ -376,7 +386,7 @@ export class Gifts {
     System.require(isAddress(args.claim_key), "claim_key must be the address of the gift's key");
     System.require(!Arrays.equal(args.claim_key, args.giver) && !Arrays.equal(args.claim_key, this.contractId), "the gift key must be a new key, made for this gift");
     System.require(args.amount > 0, "the amount must be more than 0");
-    System.require(args.mana_koin == 0 || args.mana_koin >= MIN_MANA_KOIN, "to pay its claim's Mana a gift needs at least 0.2 KOIN (or 0 for none)");
+    System.require(args.mana_koin == 0 || (args.mana_koin >= MIN_MANA_KOIN && args.mana_koin <= MAX_RC), "to pay its claim's Mana a gift takes 0.2 to 0.5 KOIN (or 0 for none)");
     const koin = this._koin();
     System.require(validNote(args.note), "note: at most 100 plain characters");
     const now = this._now();
@@ -426,7 +436,7 @@ export class Gifts {
     const g = this._get(args.id);
     System.require(g.state == OPEN, "this gift is already claimed or taken back");
     System.require(this._now() < g.expires, "this gift has expired: it can only go back to the giver now");
-    System.require(isAddress(args.to), "to must be a Koinos address");
+    System.require(isChecksumAddress(args.to), "to must be a Koinos address (check it for typos)");
     System.require(!Arrays.equal(args.to, this.contractId), "the gift contract can't receive a gift");
     System.require(args.signature.length == 65, "the claim must carry the gift key's signature");
     System.require(this._signedBy(args.signature, this._claimDigest(g.id, args.to), g.claim_key), "this claim was not signed with the gift's key (wrong link, or it was signed for another wallet)");
@@ -532,7 +542,7 @@ export class Gifts {
     if (tx.signatures.length != 1 || !isSignedBy(h.payee) || !this._isPlainWallet(h.payee)) return false;
     if (!transactionIsExact(tx)) return false;
     // the claim itself will pass: a real wallet, and the gift key signed this claim
-    if (!isAddress(c.to) || Arrays.equal(c.to, this.contractId)) return false;
+    if (!isChecksumAddress(c.to) || Arrays.equal(c.to, this.contractId)) return false;
     return this._signedBy(c.signature, this._claimDigest(g.id, c.to), g.claim_key);
   }
 

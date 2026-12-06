@@ -22,7 +22,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🎁</span><h1>Gift links</h1></div>
     <p class="tagline">Send KOIN or a token as a link anyone can claim.</p>
-    <ul class="facts" aria-label="At a glance"><li>No address needed</li><li>Free to claim: no KOIN needed</li><li>Take it back until claimed</li><li>Link or QR code</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>No address needed</li><li>Can be free to claim</li><li>Take it back until claimed</li><li>Link or QR code</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -91,7 +91,7 @@
           <label for="note">Note (optional, public on the chain)</label>
           <input id="note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
           <label><input id="pay-mana" type="checkbox" checked> Free to claim: add 0.2 KOIN so my friend needs no KOIN</label>
-          <p class="hint">Claiming costs a little Mana, and Mana comes from KOIN. With this ticked, the gift pays its own claim, so a brand-new wallet can claim it. If your friend claims from a wallet that pays its own Mana, or you take the gift back, the 0.2 KOIN comes back to you.</p>
+          <p class="hint">Claiming costs a little Mana, and Mana comes from KOIN. With this ticked, the gift pays its own claim, so a brand-new wallet can claim it. Once a free claim is tried, the 0.2 KOIN stays in the gift contract as Mana. If you take the gift back before that, it comes back to you.</p>
           <p id="make-risk-row" hidden><label><input id="make-risk-ok" type="checkbox"> I understand this token is not on the verified token list</label></p>
         </div>
         <p class="actions"><button id="make-gift" type="button">Make the gift</button></p>
@@ -118,6 +118,7 @@
         <p id="risk-row" hidden><label><input id="risk-ok" type="checkbox"> I understand the risk of a token that is not verified</label></p>
         <p class="actions"><button id="claim" type="button" disabled>Claim to my wallet</button></p>
         <p id="claim-how" class="hint"></p>
+        <p class="actions"><button id="use-kondor" type="button" class="secondary" hidden>Claim with my own Kondor instead</button></p>
         <p class="hint">Until your claim is in a block, the giver can still take the gift back.</p>
         <p id="open-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">No wallet yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and paste its address above. Want to give a gift yourself? <a href="./">Make your own</a>.</p>

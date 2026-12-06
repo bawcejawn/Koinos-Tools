@@ -30,7 +30,7 @@ export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'f7fdb95b03d57e60f21f4d93b2823fa41520db3d18e0fffade6caa53114f365b': TEMPLATE,
+  '212c66a4bdc4952770d2b11e533f8fc16be9a8c8aeba3f4599b0144fcb5f5653': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -60,6 +60,28 @@ const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
 export { formatAmount, parseAmount, timeLeft, unverifiedTokens, MAINNET_CHAIN_ID, ENTRY, GIFTS_ABI, UNVERIFIED_RISK };
+
+/** True for a Koinos address with a matching checksum (a typo almost never passes). */
+export function validAddress(address) {
+  try {
+    return ADDRESS.test(String(address)) && utils.isChecksumAddress(String(address));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Can this gift be claimed for free right now? Its key must not have sent a transaction yet (one paid try per gift)
+ * and the gift contract must have the Mana. Returns { ok, reason }.
+ */
+export async function freeClaimReady({ provider, contract, gift }) {
+  const rcLimit = freeClaimRcLimit(gift?.manaKoin);
+  if (rcLimit === 0n) return { ok: false, reason: 'The giver added no KOIN for the claim\'s Mana.' };
+  if (BigInt(await provider.getNonce(gift.claimKey)) !== 0n) return { ok: false, reason: 'This gift\'s free claim was already tried and did not go through.' };
+  const { available } = await getMana(provider, contract);
+  if (available < rcLimit) return { ok: false, reason: 'The gift contract is low on Mana right now (it refills over a few hours).' };
+  return { ok: true, reason: '' };
+}
 
 /** The Mana limit a free claim of this gift sets: as much as the contract allows (it pays only what is used). */
 export function freeClaimRcLimit(manaKoin) {
@@ -178,6 +200,7 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   };
   if (!ADDRESS.test(info.koin)) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was never set up (its KOIN address is missing). Don\'t use it.' };
   const chainId = await provider.getChainId().catch(() => '');
+  if (!chainId) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'The node did not say which chain it is on. Try again.' };
   if (chainId === MAINNET_CHAIN_ID && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
   return { ok: true, codeSha256: state.codeSha256, template, info };
 }
@@ -372,6 +395,7 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
 export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
+  if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });
@@ -402,6 +426,7 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
 export async function claimGiftFree({ provider, nodeUrl, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !nodeUrl) throw new TypeError('provider and nodeUrl are required');
   if (!ADDRESS.test(String(to))) throw new Error('Type or pick the wallet the gift goes to. Nothing was sent.');
+  if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   if (to === link.contract) throw new Error('The gift contract can\'t receive a gift. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -416,13 +441,10 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   const words = describeGift(gift, null, await chainNow(provider));
   if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
   if (!words.free) throw new Error('This gift has no KOIN for its Mana: claim it from a wallet with KOIN (Kondor). Nothing was sent.');
+  const ready = await freeClaimReady({ provider, contract: link.contract, gift });
+  if (!ready.ok) throw new Error(`${ready.reason} Claim it from a wallet with KOIN (Kondor). Nothing was sent.`);
   const nonce = await provider.getNextNonce(link.address);
-  if (BigInt(await provider.getNonce(link.address)) !== 0n) {
-    throw new Error('The gift already paid for one claim try, which did not go through. Claim it from a wallet with KOIN (Kondor). Nothing was sent.');
-  }
   const rcLimit = freeClaimRcLimit(gift.manaKoin);
-  const { available } = await getMana(provider, link.contract);
-  if (available < rcLimit) throw new Error('The gift contract is low on Mana right now (it refills over a few hours). Try again later, or claim from a wallet with KOIN. Nothing was sent.');
   const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
   const operations = await buildClaimOperations(link.contract, { id: gift.id, to, signature });
   const keySigner = new Signer({ privateKey: toHex(link.key), provider, chainId });
@@ -436,8 +458,16 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   onStep('sign');
   await transaction.sign();
   onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The contract refused it: ${(receipt.logs ?? []).join('; ')}`);
+  let receipt;
+  try {
+    receipt = await transaction.send({ broadcast: true });
+  } catch (e) {
+    // the node refused it (it would revert): it never reached a block, so nothing was paid and the free try stays
+    let why = String(e?.message ?? e);
+    try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
+    throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
+  }
+  if (receipt?.reverted) throw new Error(`The free claim was sent but failed (${(receipt.logs ?? []).join('; ')}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');

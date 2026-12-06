@@ -286,7 +286,10 @@ no KOIN can claim. The chain test claims a TKN and a KOIN gift to an address tha
 limit under 0.1 KOIN, over 0.5 KOIN or over what the giver added, a nonce other than the key's first, a claim signed
 for another wallet, padded arguments, an extra operation, a take-back, a plain KOIN transfer, and a gift with no
 KOIN added. One paid try per gift; a used or tried try keeps the 0.2 KOIN in the contract (KOIN spent as Mana can't
-move until it refills), otherwise it goes back to the giver. The browser test claims with no wallet app at all.
+move until it refills), otherwise it goes back to the giver. The browser test claims with no wallet app at all. A free claim the token refuses (a test token that freezes
+transfers) is turned away by the node before any block, so nothing is paid and the link claims for free later; addresses with a typo (bad checksum) are refused by the
+page and the contract. The KOIN address is set once by `initialize`; the page refuses any other than the real KOIN on
+mainnet, but on test networks it trusts the address given at deploy (the local kit has no name service to ask).
 
 ### Allowance revoke and names
 

@@ -18,6 +18,7 @@ import { makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { FREEZE_TOKEN_ABI } from '../../escrow/e2e/contracts/freeze-token/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey,
@@ -407,13 +408,65 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const keySigner = new Signer({ privateKey: Buffer.from(k.key).toString('hex'), provider, chainId });
     const move = (await new Contract({ id: KOIN, abi: utils.tokenAbi }).functions.transfer({ from: k.address, to: A, value: '1' }, { onlyOperation: true })).operation;
     assert.equal(await raw(keySigner, [move]), 'ok');
-    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: B }), /already paid for one claim try/);
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: B }), /already tried/);
     assert.notEqual(await paidClaim({ key: k, id: gift.id, to: B, nonce: 2 }), 'ok');
     // take back: the KOIN for Mana stays in the contract (its key has sent a transaction)
     const heldKoin = await balance(KOIN, G);
     const r = await takeBackGift({ ...base, signer: alice, contract: G, id: gift.id });
     assert.equal(r.gift.manaUsed, true);
     assert.equal(await balance(KOIN, G), heldKoin);
+  });
+
+  await t.test('a free claim the token refuses is never sent: nothing is spent and the free try stays for later', async () => {
+    const FRZ = await deployTest('freeze-token', FREEZE_TOKEN_ABI);
+    const frz = new Contract({ id: FRZ, abi: FREEZE_TOKEN_ABI, provider });
+    const frzOp = async (fn, args) => (await frz.functions[fn](args, { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [await frzOp('mint', { to: A, value: String(10n * E8) })]), 'ok');
+    const k = newGiftKey();
+    const args = await proven({ giver: A, token: FRZ, amount: String(3n * E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' }, k);
+    args.mana_koin = String(MIN_MANA_KOIN);
+    assert.equal(await raw(alice, [await op('create', args)]), 'ok'); // the test token has no approve: the giver's signature is enough
+    const gift = await findGiftByKey({ provider, contract: G, address: k.address });
+    assert.equal(gift.manaKoin, MIN_MANA_KOIN);
+    assert.equal(await raw(alice, [await frzOp('set_frozen', { value: true })]), 'ok');
+    const to = newGiftKey().address;
+    const heldKoin = await balance(KOIN, G);
+    const rc = BigInt(await provider.getAccountRc(G));
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to }), /refused \(transfers are frozen\).*Nothing was sent/);
+    await new Promise((r) => setTimeout(r, 6000)); // a few blocks
+    assert.equal(BigInt(await provider.getNonce(k.address).catch(() => 0)), 0n, 'the node never took the claim');
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'open');
+    assert.equal(await balance(KOIN, G), heldKoin);
+    assert.ok(BigInt(await provider.getAccountRc(G)) >= rc, 'the contract paid no Mana');
+    // once the token works again, the same link claims for free
+    assert.equal(await raw(alice, [await frzOp('set_frozen', { value: false })]), 'ok');
+    const r = await claimGiftFree({ ...base, link: linkOf(k), to });
+    assert.equal(r.gift.state, 'claimed');
+    assert.equal(r.gift.manaUsed, true);
+    assert.equal(await balance(FRZ, to), 3n * E8);
+  });
+
+  await t.test('a claim to an address with a typo, and more KOIN for Mana than one claim can use, are refused', async () => {
+    const { k, gift } = await giftWith({ token: TKN, amount: '1' });
+    // change one byte of a real address: still 25 bytes, but the checksum no longer matches
+    const bytes = utils.decodeBase58(B);
+    bytes[5] ^= 1;
+    const typo = utils.encodeBase58(bytes);
+    await assert.rejects(claimGiftFree({ ...base, link: linkOf(k), to: typo }), /typo/);
+    await assert.rejects(claimGift({ ...base, signer: bob, link: linkOf(k), to: typo }), /typo/);
+    // koilib refuses to encode such an address, so the claim is encoded by hand (the contract checks the address
+    // before the signature, so any 65 bytes do)
+    const varint = (n) => { const out = []; let v = BigInt(n); do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v); return out; };
+    const claimArgs = Uint8Array.from([0x08, ...varint(gift.id), 0x12, 25, ...bytes, 0x1a, 65, ...new Array(65).fill(1)]);
+    const rawClaim = { call_contract: { contract_id: G, entry_point: 0xdd1b3c31, args: utils.encodeBase64url(claimArgs) } };
+    assert.match(await raw(bob, [rawClaim]), /check it for typos/);
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'open');
+    const k2 = newGiftKey();
+    const args = await proven({ giver: A, token: KOIN, amount: String(E8), claim_key: k2.address, expires: String(await now() + 3_600_000), note: '' }, k2);
+    args.mana_koin = String(MAX_RC + 1n);
+    assert.match(await raw(alice, [await op('create', args)]), /0\.2 to 0\.5 KOIN/);
+    args.mana_koin = String(MIN_MANA_KOIN - 1n);
+    assert.match(await raw(alice, [await op('create', args)]), /0\.2 to 0\.5 KOIN/);
   });
 
   await t.test('stress: seeded random gifts, claims and take-backs; the contract always holds every open gift', async () => {
@@ -428,7 +481,10 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const start = await held();
     const model = { ...start };
     for (const g of (await gifts().functions.get_gifts({ start: '0', limit: 50, descending: true })).result?.gifts ?? []) {
-      if (g.state === 1) open.set(BigInt(g.id), { token: g.token, amount: BigInt(g.amount), mana: BigInt(g.mana_koin ?? 0), giver: g.giver, key: null });
+      if (g.state !== 1 || ![KOIN, TKN].includes(g.token)) continue;
+      // a gift whose key already sent a transaction keeps its KOIN for Mana when taken back
+      const tried = BigInt(await provider.getNonce(g.claim_key).catch(() => 0)) > 0n;
+      open.set(BigInt(g.id), { token: g.token, amount: BigInt(g.amount), mana: tried ? 0n : BigInt(g.mana_koin ?? 0), giver: g.giver, key: null });
     }
     for (let step = 0; step < steps; step += 1) {
       const who = rng.pick(people);

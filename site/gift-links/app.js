@@ -9,7 +9,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, describeError, describeGift,
-  findGiftByKey, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens,
+  findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET } from '../lib/tools/pay-links/src/request.js';
@@ -20,7 +20,7 @@ import { plainError } from '../assets/errors.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null };
+const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null, free: { ok: false, reason: '' }, useKondor: false };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -208,7 +208,7 @@ $('make-gift').addEventListener('click', async () => {
     const steps = {
       check: 'Checking the gift contract and the token…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
-      sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift. Copy the link above first, then accept…`,
+      sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading your gift back from the chain…',
@@ -289,15 +289,26 @@ async function takeBack(id) {
 function updateClaimButton() {
   const words = state.gift ? describeGift(state.gift, state.meta, Date.now()) : null;
   const riskOk = $('risk-row').hidden || $('risk-ok').checked;
-  // a free gift needs only an address; otherwise Kondor signs and pays
-  const free = Boolean(words?.free);
+  // a free gift needs only an address; otherwise (or if the person picks it) Kondor signs and pays
+  const free = Boolean(words?.free && state.free.ok && !state.useKondor);
   $('claim').textContent = free ? 'Claim for free' : 'Claim to my wallet';
-  $('claim-how').textContent = !words?.canClaim ? '' : free
-    ? 'Free: the giver paid the Mana. Paste any Koinos address you own (or connect Kondor). You sign nothing.'
-    : 'Claiming uses a little Mana, which comes from KOIN: connect Kondor with a wallet that holds some KOIN.';
-  $('claim').disabled = !((free || state.connected) && words?.canClaim && riskOk && ADDRESS.test($('claim-to').value.trim()) && !state.busy);
+  $('use-kondor').hidden = !(words?.free && state.free.ok && !state.useKondor);
+  const to = $('claim-to').value.trim();
+  const typo = ADDRESS.test(to) && !validAddress(to);
+  let how = '';
+  if (words?.canClaim) {
+    if (free) how = 'Free: the giver paid the Mana. Paste any Koinos address you own (or connect Kondor). You sign nothing.';
+    else how = `${words.free && !state.free.ok ? `${state.free.reason} ` : ''}Claiming uses a little Mana, which comes from KOIN: connect Kondor with a wallet that holds some KOIN.`;
+    if (typo) how = 'That address has a typo (its checksum does not match). Copy it again.';
+  }
+  $('claim-how').textContent = how;
+  $('claim').disabled = !((free || state.connected) && words?.canClaim && riskOk && validAddress(to) && !state.busy);
 }
 $('claim-to').addEventListener('input', updateClaimButton);
+$('use-kondor').addEventListener('click', () => {
+  state.useKondor = true;
+  updateClaimButton();
+});
 $('risk-ok').addEventListener('change', updateClaimButton);
 
 async function openLink(link) {
@@ -322,6 +333,7 @@ async function openLink(link) {
     state.gift = gift;
     state.meta = await readTokenMeta(url, p, gift.token).catch(() => null);
     const words = describeGift(gift, state.meta, await chainNow(p));
+    state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
     box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
     box.replaceChildren(
@@ -348,7 +360,7 @@ $('claim').addEventListener('click', async () => {
   const to = $('claim-to').value.trim();
   try {
     const { rpc: url, network } = net();
-    const free = describeGift(state.gift, state.meta, Date.now()).free;
+    const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && !state.useKondor;
     const steps = {
       check: 'Checking the gift…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
@@ -372,6 +384,8 @@ $('claim').addEventListener('click', async () => {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
   } catch (e) {
     say('open-status', describeError(e, step), 'bad');
+    // a free try that failed is used up: offer Kondor from now on
+    if (state.gift && state.link) state.free = await freeClaimReady({ provider: provider(), contract: state.link.contract, gift: state.gift }).catch(() => ({ ok: false, reason: '' }));
   } finally {
     state.busy = false;
     updateClaimButton();

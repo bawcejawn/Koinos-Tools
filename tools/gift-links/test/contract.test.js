@@ -117,6 +117,12 @@ test('the gift pays only for one good claim of itself, signed by its own key alo
   ]) assert.match(pays, rule);
   assert.match(src, /const CLAIM: u32 = 0xdd1b3c31;/);
   assert.equal(ENTRY.claim, 0xdd1b3c31);
+  assert.match(pays, /if \(!isChecksumAddress\(c\.to\) \|\| Arrays\.equal\(c\.to, this\.contractId\)\) return false;/);
+});
+
+test('a claim refuses an address with a typo: the last 4 bytes must be its double-sha256 checksum', () => {
+  assert.match(src, /function isChecksumAddress\(a: Uint8Array\): bool \{\s*if \(!isAddress\(a\)\) return false;\s*const h1 = System\.hash\(Crypto\.multicodec\.sha2_256, a\.slice\(0, 21\)\)!;\s*const h2 = System\.hash\(Crypto\.multicodec\.sha2_256, h1\.slice\(2\)\)!;\s*for \(let i = 0; i < 4; i\+\+\) if \(h2\[2 \+ i\] != a\[21 \+ i\]\) return false;/);
+  assert.match(body('claim'), /System\.require\(isChecksumAddress\(args\.to\), "to must be a Koinos address \(check it for typos\)"\);/);
 });
 
 test('the KOIN a giver adds for Mana: at least 0.2 KOIN; kept as Mana once a paid claim used or tried it, otherwise back to the giver', () => {
@@ -125,7 +131,7 @@ test('the KOIN a giver adds for Mana: at least 0.2 KOIN; kept as Mana once a pai
   assert.match(src, new RegExp(`export const MIN_MANA_KOIN: u64 = ${MIN_MANA_KOIN.toLocaleString('en').replace(/,/g, '_')};`));
   assert.ok(MIN_MANA_KOIN >= MIN_RC && MIN_RC < MAX_RC);
   const create = body('create');
-  assert.match(create, /args\.mana_koin == 0 \|\| args\.mana_koin >= MIN_MANA_KOIN/);
+  assert.match(create, /args\.mana_koin == 0 \|\| \(args\.mana_koin >= MIN_MANA_KOIN && args\.mana_koin <= MAX_RC\)/);
   assert.match(create, /if \(g\.mana_koin > 0\) this\._pull\(koin, g\.giver, g\.mana_koin\);/);
   const claim = body('claim');
   assert.match(claim, /System\.getTransactionField\("header\.payer"\)/);
