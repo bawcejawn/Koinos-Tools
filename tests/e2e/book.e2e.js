@@ -65,10 +65,23 @@ const sign = async (page) => {
   await page.waitForSelector('.preview', { state: 'detached' });
 };
 
+// "Show my key" asks two safety questions first; the key shows only when both are ticked.
+async function showKey(p) {
+  await B(p, 'Show my key');
+  const ready = p.locator('.key-check button:has-text("I am ready")');
+  assert.equal(await ready.isDisabled(), true);
+  const boxes = p.locator('.key-check input[type=checkbox]');
+  await boxes.nth(0).check();
+  assert.equal(await ready.isDisabled(), true, 'both boxes are needed');
+  await boxes.nth(1).check();
+  await ready.click();
+  await p.waitForSelector('.key-box code');
+}
+
 // How a reader does each "Your turn" step.
 const DO = {
   'make-wallet': async (p) => B(p, 'Make my wallet'),
-  backup: async (p) => { await B(p, 'Show my key'); await B(p, 'I wrote it down'); },
+  backup: async (p) => { await showKey(p); await B(p, 'I wrote it down'); },
   'claim-welcome': async (p) => { await B(p, 'Claim it'); await sign(p); },
   history: async () => {},
   portfolio: async () => {},
@@ -93,10 +106,16 @@ const DO = {
   stake: async (p) => {
     await B(p, 'Make it'); await sign(p);
     await B(p, 'Stake 20 BUN'); await sign(p);
-    await B(p, 'Wait a week');
+    await B(p, 'skip a week');
     await B(p, 'Collect'); await sign(p);
   },
-  vote: async (p) => { await B(p, 'chocolate'); await sign(p); },
+  dao: async (p) => { await B(p, 'Open the bakery on Sundays'); await sign(p); },
+  vote: async (p) => {
+    await B(p, 'Vote yes'); await sign(p);
+    assert.equal(await p.isDisabled('#next'), true, 'the vote must be counted first');
+    await B(p, 'End the vote');
+    assert.match(await p.textContent('.action'), /did not pass|passed/);
+  },
 };
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -130,12 +149,14 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
             assert.equal(await page.isDisabled('#next'), false, `${sp.id}: Next opens once the step is done`);
           }
         }
+        const sameTab = await page.$$eval('a[href]:not([download])', (as) => as.filter((a) => a.target !== '_blank').map((a) => a.href));
+        assert.deepEqual(sameTab, [], `page ${i + 1}: every link opens a new tab`);
         if (i < TOTAL - 1) await page.click('#next');
       }
       assert.equal(await page.isDisabled('#next'), true);
       const end = await page.textContent('.words');
       assert.match(end, /The end/);
-      assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps`)); // Kondor skipped
+      assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
       for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
@@ -161,11 +182,17 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
 
     await page.goto(`${base}book/#backup`);
     await page.waitForSelector('.action');
-    await B(page, 'Show my key');
+    await showKey(page);
     assert.match(await page.textContent('.key-box'), /Secret!/);
     assert.match(await page.textContent('.key-box code'), /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    await B(page, 'Copy key');
+    await page.waitForFunction(() => /Copied/.test(document.querySelector('.key-box')?.textContent ?? ''));
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.textContent('.key-box code'));
     await B(page, 'Hide');
     assert.equal(await page.locator('.key-box').count(), 0);
+    await page.click('.ws-copy');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), address, 'the wallet bar copies the address');
     const [download] = await Promise.all([page.waitForEvent('download'), B(page, 'Download backup')]);
     assert.match(download.suggestedFilename(), /^koinos-guest-wallet-1\w{5}\.txt$/);
     const text = readFileSync(await download.path(), 'utf8');
@@ -195,6 +222,30 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     const strip = await page.textContent('#wallet-strip');
     assert.ok(strip.includes(address.slice(0, 5)), strip);
     assert.doesNotMatch(strip, /BUN 100/);
+    assert.deepEqual(problems, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('back with a wallet, the book picks up where you left off; old stars do not overcount', async () => {
+  const { context, page, problems } = await open(1280, 900, '#make-wallet');
+  try {
+    await B(page, 'Make my wallet');
+    await page.goto(`${base}book/#claim-welcome`);
+    await page.waitForSelector('.action');
+    await page.evaluate(() => localStorage.setItem('koinos-tools.book.v1', JSON.stringify({
+      ...JSON.parse(localStorage.getItem('koinos-tools.book.v1')),
+      stars: ['old-quiz-1', 'old-quiz-2', 'old-quiz-3', 'secret-words'],
+    })));
+    await page.goto(`${base}book/`);
+    await page.waitForSelector('.spread');
+    assert.equal(await page.evaluate(() => location.hash), '#claim-welcome');
+    assert.match(await page.textContent('#stars'), /⭐ 1 of/);
+    await page.click('#prev');
+    await page.goto(`${base}book/#start`);
+    await page.waitForSelector('.spread');
+    assert.match(await page.textContent('.words'), /Continue on page/);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();
@@ -231,15 +282,17 @@ test('a damaged saved wallet is not trusted; steps that need an earlier step say
   }
 });
 
-test('tapping Sam plays a new move each time', async () => {
+test('tapping Sam plays a move each time: sometimes the same again, then something new', async () => {
   const { context, page } = await open(390, 844, '#meet-sam');
   try {
     const seen = new Set();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 14; i++) {
       await page.click('.art');
-      seen.add(await page.$eval('.art', (a) => [...a.classList].find((c) => c.startsWith('move-'))));
+      const move = await page.$eval('.art', (a) => [...a.classList].find((c) => c.startsWith('move-')));
+      assert.ok(move, 'a move plays on every tap');
+      seen.add(move);
     }
-    assert.equal(seen.size, 4, [...seen].join());
+    assert.ok(seen.size >= 3, [...seen].join());
     await page.focus('.art');
     await page.keyboard.press('Enter');
     assert.ok(await page.$eval('.art', (a) => [...a.classList].some((c) => c.startsWith('move-'))));
