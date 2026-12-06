@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import {
   BOOK_TOKENS, ENTRY, REWARD_TOKEN_ABI, TEMPLATE, TEMPLATE_SHA256, buildClaim, checkSettings, hasClaimed, readRewardToken, setupRewardToken,
 } from '../src/rewards.js';
@@ -375,5 +376,159 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
   await t.test('the entry points the book uses match the contract', () => {
     assert.equal(ENTRY.claim, 0xdd1b3c31);
     assert.equal(ENTRY.initialize, 0x470ebe82);
+  });
+
+  // Hard edge tests before mainnet (thread "Stress-test every contract before mainnet"). Seeded: a failure
+  // replays with STRESS_SEED=<the printed seed>. STRESS_STEPS sets the random run's length.
+  await t.test('stress: random claims, sends, allowances and burns at the u64 edges, checked against a model (seeded)', async () => {
+    const rng = makeRng(stressSeed());
+    t.diagnostic(`stress seed ${rng.seed}`);
+    const STEPS = Number(process.env.STRESS_STEPS || 80);
+    const HALF = 2n ** 63n;
+    const drops = [
+      { id: 'one', amount: 1n, needs_balance: 0n, max_claims: 0n },
+      { id: 'half', amount: HALF, needs_balance: 0n, max_claims: 2n }, // two claims would take the supply to 2^64: the second overflows unless burns made room
+      { id: 'rich', amount: 5n, needs_balance: HALF, max_claims: 0n },
+      { id: 'near', amount: HALF - 2n, needs_balance: 0n, max_claims: 0n }, // the second claim overflows
+    ];
+    const S = (await setupRewardToken({ provider, nodeUrl, signer: await fresh('500'), bytecode, settings: { name: 'Stress', symbol: 'STR', decimals: 0, drops }, network: 'test' })).wallet;
+    const pKey = await fresh();
+    const PX = pKey.getAddress();
+    await raw(pKey, [upload(PX, readFileSync(PROXY), false)]);
+    const actors = [await fresh(), await fresh(), await fresh(), await fresh()];
+    const ADDR = actors.map((a) => a.getAddress());
+    const anyone = [...ADDR, PX, S];
+
+    // The model.
+    const bal = new Map(ADDR.map((a) => [a, 0n]));
+    const allow = new Map(); // `${owner}|${spender}` -> bigint
+    const claimed = new Set();
+    const claims = new Map(drops.map((d) => [d.id, 0n]));
+    let supplyM = 0n;
+    const b = (a) => bal.get(a) ?? 0n;
+    const al = (o, s) => allow.get(`${o}|${s}`) ?? 0n;
+
+    // What the token should do: null (works) or the refusal it gives. viaProxy: the proxy contract is the caller.
+    // Through a contract, only an allowance counts: the SDK's checkAccountAuthority refuses a plain wallet's
+    // signature when another contract is the caller.
+    const spendOk = (from, signer, value, viaProxy) => {
+      if (viaProxy) return al(from, PX) >= value ? 'allowance' : null;
+      return signer === from ? 'signature' : null;
+    };
+    const predict = (kind, x) => {
+      if (kind === 'claim') {
+        const d = drops.find((y) => y.id === x.drop);
+        if (!d) return /no airdrop with that id/;
+        if (claimed.has(`${d.id}|${x.signer}`)) return /already claimed/;
+        if (d.max_claims !== 0n && claims.get(d.id) >= d.max_claims) return /fully claimed/;
+        if (d.needs_balance > 0n && b(x.signer) < d.needs_balance) return /already hold this token/;
+        if (supplyM > U64_MAX - d.amount) return /supply would overflow/;
+        return null;
+      }
+      if (kind === 'transfer') {
+        if (x.from === x.to) return /must differ/;
+        if (x.to === S) return /token itself/;
+        if (x.value === 0n) return /send more than 0/;
+        if (!spendOk(x.from, x.signer, x.value, x.viaProxy)) return /not authorized/;
+        if (b(x.from) < x.value) return /insufficient balance/;
+        return null;
+      }
+      if (kind === 'burn') {
+        if (x.value === 0n) return /burn more than 0/;
+        if (!spendOk(x.from, x.signer, x.value, x.viaProxy)) return /not authorized/;
+        if (b(x.from) < x.value) return /insufficient balance/;
+        return null;
+      }
+      if (kind === 'approve') {
+        if (x.owner === x.spender) return /must differ/;
+        if (x.signer !== x.owner) return /not authorized/;
+        return null;
+      }
+      throw new Error(kind);
+    };
+    const apply = (kind, x) => {
+      if (kind === 'claim') {
+        const d = drops.find((y) => y.id === x.drop);
+        claimed.add(`${d.id}|${x.signer}`);
+        claims.set(d.id, claims.get(d.id) + 1n);
+        supplyM += d.amount;
+        bal.set(x.signer, b(x.signer) + d.amount);
+      } else if (kind === 'transfer' || kind === 'burn') {
+        if (spendOk(x.from, x.signer, x.value, x.viaProxy) === 'allowance') allow.set(`${x.from}|${PX}`, al(x.from, PX) - x.value);
+        bal.set(x.from, b(x.from) - x.value);
+        if (kind === 'transfer') bal.set(x.to, b(x.to) + x.value);
+        else supplyM -= x.value;
+      } else if (kind === 'approve') {
+        allow.set(`${x.owner}|${x.spender}`, x.value);
+      }
+    };
+
+    const tally = { passed: 0, refused: 0 };
+    for (let step = 0; step < STEPS; step++) {
+      const si = rng.int(0, actors.length - 1);
+      const signer = actors[si];
+      const SIGNER = ADDR[si];
+      const kind = rng.pick(['claim', 'claim', 'transfer', 'transfer', 'transfer', 'burn', 'approve', 'approve']);
+      const proxied = kind !== 'claim' && kind !== 'approve' && rng.next() < 0.4;
+      let x;
+      let operation;
+      if (kind === 'claim') {
+        x = { signer: SIGNER, drop: rng.pick([...drops.map((d) => d.id), 'nope']) };
+        operation = await buildClaim({ token: S, account: SIGNER, drop: x.drop });
+      } else if (kind === 'approve') {
+        x = { signer: SIGNER, owner: rng.next() < 0.8 ? SIGNER : rng.pick(ADDR), spender: rng.next() < 0.6 ? PX : rng.pick(ADDR), value: rng.edgeAmount(b(SIGNER)) };
+        operation = await op(S, signer, 'approve', { owner: x.owner, spender: x.spender, value: String(x.value) });
+      } else {
+        const from = rng.next() < 0.7 ? SIGNER : rng.pick(ADDR);
+        x = { signer: SIGNER, from, to: rng.pick(anyone), value: rng.edgeAmount(b(from)), viaProxy: proxied };
+        if (kind === 'burn') delete x.to;
+        const args = kind === 'transfer' ? { from: x.from, to: x.to, value: String(x.value) } : { from: x.from, value: String(x.value) };
+        operation = proxied
+          ? await viaProxy(PX, S, kind, args, kind === 'transfer' ? 'token.transfer_args' : 'token.burn_args')
+          : await op(S, signer, kind, args);
+      }
+      const want = predict(kind, x);
+      const what = `step ${step}: ${kind} ${JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}`;
+      if (want) {
+        await assert.rejects(raw(signer, [operation]), want, what);
+        tally.refused++;
+      } else {
+        await raw(signer, [operation]).catch((e) => assert.fail(`${what}: ${e.message}`));
+        apply(kind, x);
+        tally.passed++;
+      }
+    }
+    t.diagnostic(`random run: ${tally.passed} worked, ${tally.refused} refused as expected`);
+    assert.ok(tally.passed > 0 && tally.refused > 0);
+
+    // The chain matches the model: every balance, the supply (= the sum of balances), every allowance, and the
+    // allowance lists in both directions.
+    let sum = 0n;
+    for (const a of anyone) {
+      assert.equal(await balance(S, a), b(a), `balance of ${a}`);
+      sum += b(a);
+    }
+    assert.equal(await supply(S), supplyM);
+    assert.equal(supplyM, sum, 'the supply is the sum of the balances');
+    for (const o of ADDR) {
+      const want = [...ADDR, PX].filter((s) => s !== o && allow.has(`${o}|${s}`)).map((s) => [s, al(o, s)]);
+      const sorted = [...want].sort((p, q) => Buffer.compare(Buffer.from(utils.decodeBase58(p[0])), Buffer.from(utils.decodeBase58(q[0]))));
+      const up = (await fns(S).get_allowances({ owner: o, limit: 100 })).result?.allowances ?? [];
+      assert.deepEqual(up.map((y) => [y.spender, BigInt(y.value ?? '0')]), sorted, `allowances of ${o}`);
+      const down = (await fns(S).get_allowances({ owner: o, limit: 100, descending: true })).result?.allowances ?? [];
+      assert.deepEqual(down.map((y) => [y.spender, BigInt(y.value ?? '0')]), [...sorted].reverse(), `allowances of ${o}, newest first`);
+      // One page of 1 at a time, both ways: nothing skipped or listed twice at page edges.
+      for (const descending of [false, true]) {
+        const walked = [];
+        let start;
+        for (;;) {
+          const page = (await fns(S).get_allowances({ owner: o, limit: 1, descending, ...(start && { start }) })).result?.allowances ?? [];
+          if (page.length === 0) break;
+          walked.push(page[0].spender);
+          start = page[0].spender;
+        }
+        assert.deepEqual(walked, (descending ? [...sorted].reverse() : sorted).map((x) => x[0]), `paged allowances of ${o}`);
+      }
+    }
   });
 });
