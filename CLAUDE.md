@@ -181,6 +181,7 @@ npm run test:layout   # every page in a real browser at desktop and phone width,
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
+npm run test:pay-links # pay me links end to end: real payments with a memo on a local chain, a tampering wallet caught, plus its page (needs Docker)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
 npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)
 npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)

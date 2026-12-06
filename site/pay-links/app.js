@@ -1,0 +1,354 @@
+// Pay me links page. Making a link reads the chain only. Paying builds ONE token transfer here, has the
+// payer's own Kondor wallet sign it, checks what was signed, and sends it. This file never sees a private
+// key. Everything from a link, the chain, the address book or the person is shown with textContent only.
+// The address book (koinos-tools.address-book.v1) is read and written in ONE place: bookStorage().
+
+import { utils } from 'koilib';
+import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import {
+  KOIN, MAINNET_CHAIN_ID, checkPayee, checkRequest, findPayment, formatAmount, memoFor, newRequestId, readChainId,
+  readRequestLink, readRequestToken, requestLink,
+} from '../lib/tools/pay-links/src/request.js';
+import { NETWORKS, describeError, payRequest } from '../lib/tools/pay-links/src/pay.js';
+import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
+import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
+import { plainError } from '../assets/errors.js';
+
+const $ = (id) => document.getElementById(id);
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
+const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null };
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(id, text, kind = '') {
+  const box = $(id);
+  box.className = `result${kind ? ` ${kind}` : ''}`;
+  box.textContent = text;
+}
+
+const net = () => NETWORKS[$('network').value] ?? NETWORKS.mainnet;
+const params = new URLSearchParams(location.search);
+
+// ---- the address book: the only place this page touches localStorage ----
+
+function bookStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+async function readBookNow() {
+  const storage = bookStorage();
+  return storage ? (await loadBook(storage)).book : { entries: [] };
+}
+
+async function fillContacts() {
+  const book = await readBookNow();
+  const pick = $('contacts');
+  pick.replaceChildren(el('option', { value: '', text: 'Pick a saved address…' }), ...book.entries.map((e) => el('option', { value: e.address, text: `${e.label} (${e.address.slice(0, 6)}…${e.address.slice(-4)})` })));
+  $('contacts-row').hidden = book.entries.length === 0;
+}
+
+// ---- make a link ----
+
+$('contacts').addEventListener('change', () => {
+  if ($('contacts').value) $('to').value = $('contacts').value;
+});
+$('token-pick').addEventListener('change', () => {
+  $('token-row').hidden = $('token-pick').value !== 'other';
+});
+
+// KOIN on the chain picked: the real KOIN on mainnet, the test chain's own KOIN elsewhere.
+async function koinOn(url, chainId) {
+  if (chainId === MAINNET_CHAIN_ID) return KOIN;
+  const local = await readSystemAddress(url, 'koin');
+  if (!local) throw new Error('This test chain has no KOIN contract.');
+  return local;
+}
+
+$('make-link').addEventListener('click', async () => {
+  if (state.busy) return;
+  state.busy = true;
+  $('make-link').disabled = true;
+  $('made').hidden = true;
+  try {
+    const { rpc: url } = net();
+    say('make-status', 'Checking…');
+    const chainId = await readChainId(url);
+    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    const who = await resolveInput($('to').value, { url, chainId });
+    const token = $('token-pick').value === 'KOIN' ? await koinOn(url, chainId) : $('token').value.trim();
+    const req = await checkRequest({ to: who.address, name: who.name ?? '', token, amount: $('amount').value, note: $('note').value, id: newRequestId() });
+    const info = await readRequestToken(url, req); // the amount must fit the token's decimals
+    req.amount = formatAmount(info.raw, info.decimals);
+    const base = new URL('./', location.href);
+    const link = requestLink(req, base.href).replace('?', $('network').value === 'local' ? '?network=local&' : '?');
+    showLink(link, `Pay ${req.amount} ${info.symbol} to ${req.name ? `@${req.name}` : `${req.to.slice(0, 8)}…`}${req.note ? `: ${req.note}` : ''}`);
+    say('make-status', 'Your link is ready. Send it or show the QR code. Nothing was signed or sent.', 'ok');
+  } catch (error) {
+    say('make-status', plainError(error), 'bad');
+  } finally {
+    state.busy = false;
+    $('make-link').disabled = false;
+  }
+});
+
+function showLink(link, title) {
+  $('made-title').textContent = title;
+  $('made-link').textContent = link;
+  $('made-open').href = link;
+  drawQr(link);
+  $('made').hidden = false;
+}
+
+// The QR code is drawn on a canvas from the library's module grid (no HTML from the library).
+function drawQr(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const canvas = $('qr');
+  const n = qr.getModuleCount();
+  const quiet = 4;
+  const cell = Math.floor(canvas.width / (n + quiet * 2));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000000';
+  const offset = Math.floor((canvas.width - cell * n) / 2);
+  for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (qr.isDark(r, c)) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+  $('qr-download').href = canvas.toDataURL('image/png');
+}
+
+// ---- pay a link ----
+
+async function openRequest(req) {
+  state.request = req;
+  $('make').hidden = true;
+  $('pay').hidden = false;
+  const { rpc: url } = net();
+  say('paid-status', 'Reading the chain…');
+  try {
+    const chainId = await readChainId(url);
+    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a test chain.');
+    state.token = await readRequestToken(url, req);
+    state.payee = await checkPayee(url, req, { chainId });
+    showRequest(req);
+    await showPayeeChecks(url, chainId, req);
+    await refreshPaid();
+  } catch (error) {
+    say('paid-status', plainError(error, 'Could not read this request: '), 'bad');
+  }
+}
+
+function showRequest(req) {
+  const t = state.token;
+  const who = req.name ? `@${req.name}` : 'this address';
+  $('request').replaceChildren(
+    el('p', { class: 'big' }, el('strong', { text: `Pay ${req.amount} ${t.symbol} to ${who}` })),
+    req.note ? el('p', { text: `“${req.note}”` }) : null,
+    el('p', { class: 'hint', text: `Address: ${req.to}` }),
+    el('p', { class: 'hint', text: `Token: ${t.name} (${t.symbol}), ${req.token}` }),
+  );
+}
+
+async function showPayeeChecks(url, chainId, req) {
+  const box = $('payee-checks');
+  box.replaceChildren();
+  const add = (level, text) => box.append(el('li', { class: `finding level-${level}`, text }));
+  if (state.payee.nameMoved) add('danger', `@${req.name} now points to ${state.payee.nameNow ?? 'nobody'}, not to the address in this link. The payment goes to the address in the link (${req.to}). Ask the person if that is still right.`);
+  if (req.token !== KOIN && chainId === MAINNET_CHAIN_ID) add('warning', 'This link asks for a token other than KOIN. Check it on the token report card first.');
+  try {
+    const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
+    const report = await checkAddress(req.to, { url, chainId, book: await readBookNow(), knowledge: makeKnowledge({ chainId, files, notes }) });
+    for (const f of report.findings.filter((x) => x.level !== 'info')) add(f.level, f.text);
+  } catch {
+    add('warning', 'Could not run the safety check on this address.');
+  }
+}
+
+async function refreshPaid() {
+  const req = state.request;
+  const { rpc: url } = net();
+  say('paid-status', 'Looking for the payment…');
+  const r = await findPayment(url, req, state.token.raw);
+  state.paid = r;
+  const t = state.token;
+  if (r.status === 'paid') {
+    const p = r.payments[0];
+    say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (first from ${p.from}).`, 'ok');
+  } else if (r.status === 'part') {
+    say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${req.amount} ${t.symbol} so far.`, 'warn');
+  } else {
+    say('paid-status', `Not paid yet.${r.complete ? '' : ` (Checked the newest ${r.searched} entries of the receiver's history.)`}`);
+  }
+  updatePayButton();
+}
+
+function updatePayButton() {
+  const ready = state.connected && state.request && state.token && state.paid && state.paid.status !== 'paid' && !state.busy;
+  $('pay-now').disabled = !ready;
+  if (!ready) {
+    $('preview').hidden = true;
+    return;
+  }
+  const t = state.token;
+  const req = state.request;
+  $('preview-lines').replaceChildren(
+    el('li', { text: `You send ${req.amount} ${t.symbol} from ${state.connected}.` }),
+    el('li', { text: `To ${req.to}${req.name ? ` (@${req.name})` : ''}.` }),
+    el('li', { text: `With the public memo "${memoFor(req.id)}". The note is not sent.` }),
+    el('li', { text: 'You also spend a little Mana (it refills by itself). Nothing else is signed.' }),
+  );
+  $('preview').hidden = false;
+}
+
+function fromWallet(error) {
+  const e = error instanceof Error ? error : new Error(String(error));
+  e.fromWallet = true;
+  return e;
+}
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(timer));
+}
+
+// The header's Connect wallet presses this button too (site/assets/wallet.js), on either view.
+const walletStatus = () => ($('pay').hidden ? 'make-status' : 'pay-status');
+$('connect').addEventListener('click', async () => {
+  if (!window.kondor) {
+    say(walletStatus(), 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
+    return;
+  }
+  say(walletStatus(), 'Waiting for Kondor… pick an account in the Kondor window.');
+  try {
+    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
+    if (!address) throw new Error('Kondor did not share an account.');
+    state.connected = address;
+    $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
+    if ($('pay').hidden) {
+      if (!$('to').value.trim()) $('to').value = address; // "pay me": the connected wallet gets paid
+      say('make-status', 'Connected. Your address is filled in as the one that gets paid.', 'ok');
+    } else {
+      say('pay-status', 'Connected. Read the box above, then press Pay.', 'ok');
+    }
+    updatePayButton();
+  } catch (e) {
+    say(walletStatus(), describeError(e, 'connect'), 'bad');
+  }
+});
+
+// Kondor's signer, handed plain data (the extension cannot receive class instances) and koilib's built-in
+// token ABI for this token, so Kondor shows "transfer" with its details in words.
+function kondorSigner(address, token) {
+  const inner = window.kondor.getSigner(address);
+  const abi = JSON.parse(JSON.stringify(utils.tokenAbi));
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      try {
+        return JSON.parse(JSON.stringify(await inner.signTransaction(JSON.parse(JSON.stringify(transaction)), { [token]: abi })));
+      } catch (error) {
+        throw fromWallet(error);
+      }
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+$('pay-now').addEventListener('click', async () => {
+  if (state.busy || $('pay-now').disabled) return;
+  state.busy = true;
+  $('pay-now').disabled = true;
+  let step = 'start';
+  const t = state.token;
+  const steps = {
+    check: 'Checking the request and the network…',
+    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    sign: `Kondor opens again: this is the real one. Check it says transfer ${state.request.amount} ${t.symbol}, and accept…`,
+    send: 'Sending…',
+    wait: 'Sent. Waiting for the next block…',
+    confirm: 'Looking for your payment on the chain…',
+  };
+  try {
+    const { rpc: url, network } = net();
+    const r = await payRequest({
+      provider: new TimeoutProvider([url]), nodeUrl: url, signer: kondorSigner(state.connected, state.request.token),
+      payer: state.connected, request: state.request, raw: t.raw, network,
+      onStep: (s) => { step = s; say('pay-status', steps[s] ?? s); },
+    });
+    const box = $('pay-status');
+    box.className = 'result ok';
+    box.replaceChildren(`Paid ${state.request.amount} ${t.symbol} (block ${r.blockNumber}). `);
+    if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
+    else box.append(`Transaction ${r.transactionId}.`);
+    await refreshPaid();
+  } catch (e) {
+    say('pay-status', describeError(e, step), 'bad');
+  } finally {
+    state.busy = false;
+    updatePayButton();
+  }
+});
+
+$('check').addEventListener('click', () => refreshPaid().catch((e) => say('paid-status', plainError(e), 'bad')));
+
+$('save-payee').addEventListener('click', async () => {
+  const storage = bookStorage();
+  if (!storage || !state.request) return;
+  try {
+    const { book } = await loadBook(storage);
+    const old = book.entries.find((e) => e.address === state.request.to);
+    if (old) {
+      say('pay-status', `Already in your address book as "${old.label}".`, 'ok');
+      return;
+    }
+    const label = state.request.name ? `@${state.request.name}` : `Paid via link ${state.request.id}`;
+    const next = await saveEntry(book, { address: state.request.to, label, note: state.request.note });
+    storeBook(storage, next);
+    say('pay-status', `Saved as "${label}" in your address book (this browser only).`, 'ok');
+  } catch (e) {
+    say('pay-status', plainError(e), 'bad');
+  }
+});
+
+// ---- start ----
+
+if (params.get('network') === 'local') {
+  $('network').value = 'local';
+  $('network').closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
+}
+function showWhere() {
+  const main = $('network').value === 'mainnet';
+  $('where').className = `where ${main ? 'good' : 'unsure'}`;
+  $('where').textContent = main ? 'Payments on Koinos mainnet, paid in your own Kondor wallet.' : 'Practice on the local test chain on this computer. Nothing here is real money.';
+}
+$('network').addEventListener('change', showWhere);
+showWhere();
+fillContacts();
+readRequestLink(params)
+  .then((req) => { if (req) return openRequest(req); return null; })
+  .catch((error) => {
+    $('make').hidden = true;
+    $('pay').hidden = false;
+    say('paid-status', `${error.message} Nothing can be paid from this link.`, 'bad');
+    $('connect').disabled = true;
+  });

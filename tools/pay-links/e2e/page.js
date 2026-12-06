@@ -1,1 +1,131 @@
-export async function pageTests(t) { t.skip('page comes next'); }
+// The Pay me links page in a real browser (Chromium), against the local chain of pay-links.e2e.js.
+// The page's "Local test chain" node (127.0.0.1:8280) is answered by the test chain; Kondor is a stand-in
+// that signs with the payer's test key (memory only). Nothing reaches the internet.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { findPayment, readRequestLink } from '../src/request.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const PAGE_NODE = 'http://127.0.0.1:8280';
+
+export async function pageTests(t, { url, KOIN, sam, jo }) {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}/pay-links/`;
+
+  async function open(query, signer) {
+    const context = await browser.newContext();
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const page = await context.newPage();
+    const problems = [];
+    const signed = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
+    page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (!['127.0.0.1'].includes(u.hostname) && u.protocol !== 'data:') problems.push(`left this computer: ${r.url()}`);
+    });
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
+      return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
+    });
+    await page.exposeFunction('testWalletSign', async (txJson, abisJson) => {
+      signed.push(JSON.parse(abisJson));
+      return JSON.stringify(await signer.signTransaction(JSON.parse(txJson)));
+    });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => [{ name: 'test', address: ${JSON.stringify(signer.getAddress())} }],
+        getSigner: (address) => ({
+          getAddress: () => address,
+          signTransaction: async (tx, abis) => JSON.parse(await window.testWalletSign(JSON.stringify(tx), JSON.stringify(abis ?? {}))),
+        }),
+      };`,
+    }));
+    await page.goto(site + query);
+    return { page, problems, signed, context };
+  }
+
+  let link;
+  await t.test('Sam makes a link: Connect fills the address, the link and QR code appear', async () => {
+    const { page, problems, context } = await open('?network=local', sam);
+    assert.equal(await page.getAttribute('details.advanced', 'open'), '');
+    assert.equal(await page.isHidden('#pay'), true);
+    await page.click('#connect'); // the same button the header's Connect wallet presses
+    await page.waitForFunction(() => /Connected/.test(document.getElementById('make-status').textContent));
+    assert.equal(await page.inputValue('#to'), sam.getAddress());
+    await page.fill('#amount', '0.0000000001');
+    await page.click('#make-link');
+    await page.waitForFunction(() => /8 decimal places/.test(document.getElementById('make-status').textContent));
+    await page.fill('#amount', '2.50');
+    await page.fill('#note', 'Two loaves <b>fresh</b>');
+    await page.click('#make-link');
+    await page.waitForSelector('#made:not([hidden])');
+    link = await page.textContent('#made-link');
+    assert.match(await page.textContent('#made-title'), /^Pay 2\.5 \S+ to 1\S+…: Two loaves <b>fresh<\/b>$/);
+    assert.equal(await page.locator('#made b').count(), 0, 'the note is text');
+    const req = await readRequestLink(new URL(link).searchParams);
+    assert.deepEqual([req.to, req.token, req.amount, req.note], [sam.getAddress(), KOIN, '2.5', 'Two loaves <b>fresh</b>']);
+    assert.match(link, /\?network=local&to=/);
+    assert.match(await page.getAttribute('#qr-download', 'href'), /^data:image\/png;base64,/);
+    await page.click('#made button.copy');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('Jo opens the link, checks the preview, pays in Kondor, and sees Paid', async () => {
+    const { page, problems, signed, context } = await open(new URL(link).search, jo);
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    assert.match(await page.textContent('#request'), /^Pay 2\.5 \S+ to this address“Two loaves <b>fresh<\/b>”Address: 1/);
+    assert.equal(await page.isDisabled('#pay-now'), true, 'connect first');
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    const preview = await page.textContent('#preview');
+    assert.match(preview, new RegExp(`You send 2\\.5 \\S+ from ${jo.getAddress()}`));
+    assert.match(preview, new RegExp(`To ${sam.getAddress()}`));
+    assert.match(preview, /public memo "pay:[1-9A-HJ-NP-Za-km-z]{12}"\. The note is not sent/);
+    await page.click('#pay-now');
+    await page.waitForFunction(() => /Paid:/.test(document.getElementById('paid-status').textContent), null, { timeout: 120_000 });
+    assert.match(await page.textContent('#pay-status'), /^Paid 2\.5 \S+ \(block \d+\)\. Transaction 0x/);
+    assert.equal(signed.length, 2, 'the free test run, then the real one');
+    assert.ok(signed[1][KOIN]?.methods?.transfer, 'Kondor was given the built-in token ABI');
+    assert.equal(await page.isDisabled('#pay-now'), true, 'a paid link cannot be paid again');
+    const req = await readRequestLink(new URL(link).searchParams);
+    assert.equal((await findPayment(url, req, 250_000_000n)).status, 'paid');
+    // Save the payee: the address book of this browser.
+    await page.click('#save-payee');
+    await page.waitForFunction(() => /Saved as "Paid via link/.test(document.getElementById('pay-status').textContent));
+    await page.click('#save-payee');
+    await page.waitForFunction(() => /Already in your address book/.test(document.getElementById('pay-status').textContent));
+    // The make view now offers the saved contact.
+    await page.goto(`${site}?network=local`);
+    await page.waitForSelector('#contacts-row:not([hidden])');
+    await page.selectOption('#contacts', sam.getAddress());
+    assert.equal(await page.inputValue('#to'), sam.getAddress());
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('a damaged link pays nothing and says why', async () => {
+    const bad = new URL(link);
+    bad.searchParams.set('id', 'x');
+    const { page, problems, context } = await open(bad.search, jo);
+    await page.waitForFunction(() => /request number in this link is damaged/.test(document.getElementById('paid-status').textContent));
+    assert.equal(await page.isDisabled('#connect'), true);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+}

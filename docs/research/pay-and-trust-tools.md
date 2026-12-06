@@ -42,3 +42,34 @@ code and on the page, so anyone can see why a token got its grade.
   price). A Few Pools is read and shown first, then KoinDX, and the main button is "Swap on A Few Pools".
   There is no swap button for an F.
 - Read only: no wallet, no key, nothing sent. The page shows chain text with textContent only.
+
+## Item 53: Pay me links
+
+**Real-world use.** A bakery prints one QR code, "5 KOIN, one loaf", at its stall. A friend sends
+"Pay 12 KOIN to @jo for pizza" in a chat. The payer opens the link, checks a preview, pays in their own
+wallet, and both see Paid.
+
+**What exists.**
+- Other chains: Solana Pay (a link and QR format with a reference key to find the payment), EIP-681
+  links on Ethereum, Stellar payment requests in wallets like Scopuly, and payment links in custodial
+  apps. Venmo and Cash App do the same with accounts on a server.
+- Koinos: we found no payment link or QR format. Wallets show an address QR code only (no amount,
+  no way to see it was paid). The KCS-4 token standard has a `memo` field on `transfer`, which koilib's
+  built-in token ABI already supports.
+
+**How it is built.**
+- The link holds everything (address, @name, token, amount, note, a 12-letter random request number),
+  so there is no server and nothing to keep online. The note never goes on the chain.
+- Paying is one ordinary token transfer with the memo `pay:<request number>`, like Solana Pay's
+  reference key, but with the memo field every Koinos token already has. Any wallet that can set a memo
+  could pay a link by hand.
+- Paid or not is read from the payee's account history: a transfer of that token, to that address,
+  with that memo, in a transaction that did not fail. What the token's own transfer event says arrived
+  is what counts, so a token with a tax shows "part paid" honestly.
+- The page reuses the address book (pick a saved contact; the payee is checked for look-alike
+  addresses of saved contacts; save a payee), @names (a link made with @sam shows a red warning if
+  @sam later points to another wallet, and the payment still goes to the link's address), and the same
+  safety steps as every sending page: koilib's built-in token ABI only, a free dry run for the Mana,
+  every signed transaction checked field by field, a paid request refused a second time.
+- QR codes come from qrcode-generator 2.0.4 (MIT, Kazuhiko Arase, no dependencies, pinned), drawn on a
+  canvas from its module grid so no HTML from the library reaches the page.
