@@ -10,11 +10,12 @@ import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '.
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-const state = { accounts: [], busy: false, code: { token: null, sponsor: null }, koin: null };
+const state = { accounts: [], busy: false, code: { token: null, sponsor: null }, lockedUntil: {}, verified: null };
+const SENT_STEPS = new Set(['send', 'wait', 'confirm']);
 const STEPS = {
   check: 'Checking the network and the new account…',
   estimate: 'Kondor opens for a free test run. Accept it…',
-  sign: 'Kondor opens again: the real one. Check it says Upload contract, and accept…',
+  sign: 'Kondor opens again: the real one. Check it says Upload contract with the fingerprint under For developers, and accept…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',
   confirm: 'Reading it back and checking its set-up on the chain…',
@@ -99,20 +100,60 @@ function kondorSigner(address) {
 }
 
 function fillAccounts() {
-  for (const select of document.querySelectorAll('select.account')) {
+  for (const select of [...document.querySelectorAll('select.account'), $('owner')]) {
     const before = select.value;
-    select.replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }));
+    select.replaceChildren(el('option', { value: '', text: select.id === 'owner' ? 'Pick your main wallet' : 'Pick the NEW account' }));
     for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
     if (state.accounts.some((a) => a.address === before)) select.value = before;
   }
+}
+
+// After a set-up was sent but not confirmed, its button waits 2 minutes, so a retry can not send it twice.
+const locked = (id) => (state.lockedUntil[id] ?? 0) > Date.now();
+function lockAfterSend(id, step) {
+  if (!SENT_STEPS.has(step)) return;
+  state.lockedUntil[id] = Date.now() + 120_000;
+  setTimeout(() => setBusy(state.busy), 121_000);
 }
 
 function setBusy(busy) {
   state.busy = busy;
   $('connect').disabled = busy;
   $('check').disabled = busy;
-  for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code.token;
-  $('sponsor-setup').disabled = busy || !state.code.sponsor;
+  for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code.token || locked(b.id);
+  $('sponsor-setup').disabled = busy || !state.code.sponsor || locked('sponsor-setup');
+}
+
+// The account for one step must be a NEW one: not the owner, not picked in another step, never used to send.
+async function checkNewAccount(provider, account, selectId) {
+  if (!account) throw new Error('Connect Kondor, share the NEW account, and pick it.');
+  if (account === $('owner').value) throw new Error('That is your main wallet. Pick the NEW account made for this step: it becomes a contract forever.');
+  for (const other of document.querySelectorAll('select.account')) {
+    if (other.id !== selectId && other.value === account) throw new Error('That account is picked in another step. Each step needs its own NEW account.');
+  }
+  for (const id of ['bun-address', 'flour-address']) {
+    if ($(id).value.trim() === account) throw new Error('That account is already set up as a coin. Pick the NEW account made for this step.');
+  }
+  const nonce = Number(await provider.getNonce(account).catch(() => 0));
+  if (nonce > 0) throw new Error('That account has sent transactions before. Use a brand-new account made for this step.');
+}
+
+// Tokens to check for allowances besides KOIN, VHP and the account's history: the verified list on mainnet.
+async function tokensToCheck() {
+  if ($('network').value !== 'mainnet') return [];
+  if (!state.verified) {
+    state.verified = [];
+    try {
+      const res = await fetch('../token-list/mainnet.json');
+      if (res.ok) {
+        const list = await res.json();
+        for (const t of Array.isArray(list?.tokens) ? list.tokens : []) {
+          if (ADDRESS.test(String(t?.address)) && (!t.tier || t.tier === 'verified')) state.verified.push(t.address);
+        }
+      }
+    } catch { /* KOIN, VHP and the account's history are still checked */ }
+  }
+  return state.verified.slice(0, 90);
 }
 
 $('connect').addEventListener('click', async () => {
@@ -153,16 +194,14 @@ for (const button of document.querySelectorAll('button.setup')) {
     const symbol = button.dataset.token;
     const lower = symbol.toLowerCase();
     const account = $(`${lower}-account`).value;
-    if (!account) {
-      say(`${lower}-status`, 'Connect Kondor, share the NEW account, and pick it.', 'bad');
-      return;
-    }
     let step = 'start';
     setBusy(true);
     try {
       const { provider, nodeUrl, net } = conn();
+      await checkNewAccount(provider, account, `${lower}-account`);
       const done = await setupRewardToken({
         provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.token, settings: BOOK_TOKENS[symbol], network: net.network,
+        extraTokens: await tokensToCheck(),
         onStep: (s) => { step = s; say(`${lower}-status`, STEPS[s] ?? s); },
       });
       say(`${lower}-status`, `Done: ${symbol} is at ${done.wallet}. Its rules are locked forever.`, 'ok');
@@ -170,6 +209,7 @@ for (const button of document.querySelectorAll('button.setup')) {
       addDone(symbol, done.wallet);
     } catch (e) {
       say(`${lower}-status`, describeError(e, step), 'bad');
+      lockAfterSend(button.id, step);
     } finally {
       setBusy(false);
     }
@@ -182,21 +222,24 @@ $('sponsor-setup').addEventListener('click', async () => {
   let step = 'start';
   setBusy(true);
   try {
-    if (!account) throw new Error('Connect Kondor, share the NEW "Book sponsor" account, and pick it.');
+    const owner = $('owner').value;
+    if (!owner) throw new Error('Pick your main wallet as the owner (Connect Kondor and share it).');
     const tokens = [$('bun-address').value.trim(), $('flour-address').value.trim()].filter(Boolean);
     const minRc = parseAmount($('min-rc').value.trim(), 8);
     const maxRc = parseAmount($('max-rc').value.trim(), 8);
     const { provider, nodeUrl, net } = conn();
+    await checkNewAccount(provider, account, 'sponsor-account');
     const koin = koinAddress(net);
     const done = await setupSponsor({
-      provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.sponsor, network: net.network,
-      settings: { koin, owner: $('owner').value.trim(), tokens, min_rc: minRc, max_rc: maxRc },
+      provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.sponsor, network: net.network, extraTokens: await tokensToCheck(),
+      settings: { koin, owner, tokens, min_rc: minRc, max_rc: maxRc },
       onStep: (s) => { step = s; say('sponsor-status', STEPS[s] ?? s); },
     });
     say('sponsor-status', `Done: the sponsor is at ${done.wallet}. Now send it KOIN from your main wallet: its Mana comes from that KOIN.`, 'ok');
     addDone('Sponsor', done.wallet);
   } catch (e) {
     say('sponsor-status', describeError(e, step), 'bad');
+    lockAfterSend('sponsor-setup', step);
   } finally {
     setBusy(false);
   }
@@ -205,6 +248,7 @@ $('sponsor-setup').addEventListener('click', async () => {
 // ---------- check ----------
 
 $('check').addEventListener('click', async () => {
+  if (state.busy) return;
   const address = $('check-address').value.trim();
   if (!ADDRESS.test(address)) {
     say('check-status', 'Paste a Koinos address first.', 'bad');
@@ -213,19 +257,21 @@ $('check').addEventListener('click', async () => {
   setBusy(true);
   say('check-status', 'Reading the chain…');
   try {
-    const { provider, nodeUrl } = conn();
+    const { provider, nodeUrl, net } = conn();
+    const on = ` (read from ${net.label})`;
     const token = await readRewardToken({ provider, nodeUrl }, address);
     if (token.isRewardToken) {
       if (!token.proven) throw new Error(token.reason);
       const i = token.info;
-      say('check-status', `✅ ${i.name} (${i.symbol}): a proven Koinos Tools reward token. Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.`, 'ok');
+      say('check-status', `✅ ${i.name} (${i.symbol}): a proven Koinos Tools reward token. Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.${on}`, 'ok');
       return;
     }
     const sponsor = await readSponsor({ provider, nodeUrl }, address);
     if (sponsor.isSponsor) {
       if (!sponsor.proven) throw new Error(sponsor.reason);
       const i = sponsor.info;
-      say('check-status', `✅ A proven book sponsor. Pays for claims of ${i.tokens.join(' and ')}, ${formatAmount(i.minRc, 8)} to ${formatAmount(i.maxRc, 8)} KOIN of Mana each. Owner: ${i.owner}.`, 'ok');
+      if (net.network === 'mainnet' && i.koin !== MAINNET_KOIN) throw new Error(`Not OK: this sponsor uses ${i.koin} as KOIN, not the real KOIN contract.`);
+      say('check-status', `✅ A proven book sponsor. Pays for claims of ${i.tokens.join(' and ')}, ${formatAmount(i.minRc, 8)} to ${formatAmount(i.maxRc, 8)} KOIN of Mana each. Owner: ${i.owner}. KOIN contract: ${i.koin}.${on}`, 'ok');
       return;
     }
     throw new Error(sponsor.reason ?? token.reason ?? 'This is not a book coin or sponsor.');

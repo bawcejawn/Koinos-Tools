@@ -362,7 +362,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
       if (!signer) throw new Error(`no test key for ${address}`);
       return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
     });
-    const accounts = JSON.stringify([['BUN token', bunAcc], ['FLOUR token', flourAcc], ['Book sponsor', sponsorAcc], ['Main', owner]].map(([name, k]) => ({ name, address: k.getAddress() })));
+    const accounts = JSON.stringify([['BUN token', bunAcc], ['FLOUR token', flourAcc], ['Book sponsor', sponsorAcc], ['<b>Main</b>', owner]].map(([name, k]) => ({ name, address: k.getAddress() })));
     await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
       contentType: 'text/javascript',
       body: `window.kondor = {
@@ -384,10 +384,18 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await page.waitForFunction(() => !document.getElementById('bun-setup').disabled && !document.getElementById('sponsor-setup').disabled);
     await page.click('#connect');
     await statusIs('status', /Connected/);
+    // Kondor account names are shown as text, never as HTML.
+    assert.equal(await page.locator('#owner b').count(), 0);
+    assert.match(await page.locator('#owner').textContent(), /<b>Main<\/b>/);
+    await page.selectOption('#owner', OWNER);
+
+    // The main wallet, or an account picked in another step, is refused before Kondor opens.
+    await page.selectOption('#bun-account', OWNER);
+    await page.click('#bun-setup');
+    await statusIs('bun-status', /That is your main wallet/);
 
     // The sponsor first: refused, because BUN and FLOUR are not set up yet.
     await page.selectOption('#sponsor-account', sponsorAcc.getAddress());
-    await page.fill('#owner', OWNER);
     await page.fill('#koin-address', KOIN);
     await page.fill('#bun-address', OWNER);
     await page.click('#sponsor-setup');
@@ -396,6 +404,9 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await page.selectOption('#bun-account', bunAcc.getAddress());
     await page.click('#bun-setup');
     await statusIs('bun-status', /Done: BUN is at/);
+    await page.selectOption('#flour-account', bunAcc.getAddress());
+    await page.click('#flour-setup');
+    await statusIs('flour-status', /picked in another step|already set up as a coin/);
     await page.selectOption('#flour-account', flourAcc.getAddress());
     await page.click('#flour-setup');
     await statusIs('flour-status', /Done: FLOUR is at/);
@@ -403,6 +414,16 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(await page.inputValue('#flour-address'), flourAcc.getAddress());
 
     // Mana limits below the floor are refused in plain words.
+    await page.selectOption('#sponsor-account', flourAcc.getAddress());
+    await page.click('#sponsor-setup');
+    await statusIs('sponsor-status', /picked in another step|already set up as a coin/);
+    await page.selectOption('#sponsor-account', sponsorAcc.getAddress());
+    for (const bad of ['1,5', '-1', 'abc']) {
+      await page.fill('#min-rc', bad);
+      await page.click('#sponsor-setup');
+      await page.waitForFunction(() => document.getElementById('sponsor-status').className.includes('bad'));
+      assert.doesNotMatch(await page.textContent('#sponsor-status'), /Done/);
+    }
     await page.fill('#min-rc', '0.01');
     await page.click('#sponsor-setup');
     await statusIs('sponsor-status', /at least/);
@@ -423,10 +444,18 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await statusIs('check-status', /Bun Coin \(BUN\): a proven Koinos Tools reward token/);
     await page.fill('#check-address', sponsorAcc.getAddress());
     await page.click('#check');
-    await statusIs('check-status', /A proven book sponsor/);
+    await statusIs('check-status', /A proven book sponsor.*KOIN contract: .*read from/);
     await page.fill('#check-address', OWNER);
     await page.click('#check');
     await page.waitForFunction(() => document.getElementById('check-status').className.includes('bad'));
     assert.deepEqual(errors, []);
+
+    // Code with the wrong fingerprint: setting up stays off.
+    const bad = await browser.newPage();
+    await bad.route('**/lib/book-rewards/reward-token.wasm', (route) => route.fulfill({ contentType: 'application/wasm', body: Buffer.from('not the template') }));
+    await bad.goto(`${base}book-setup/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
+    await bad.waitForFunction(() => /fingerprint does not match/.test(document.getElementById('status').textContent));
+    assert.equal(await bad.isDisabled('#bun-setup'), true);
+    assert.equal(await bad.isDisabled('#flour-setup'), true);
   });
 });
