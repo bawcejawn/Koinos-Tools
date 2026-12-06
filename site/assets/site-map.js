@@ -407,5 +407,13 @@ export const TOOLS = [
   "icon": "👯",
   "tagline": "Every same-name token on Koinos, flagged",
   "category": "wallet"
+ },
+ {
+  "id": "token-grades",
+  "page": "token-grades",
+  "name": "Every token, graded",
+  "icon": "🎓",
+  "tagline": "A grade for every token on Koinos, in one list",
+  "category": "trading"
  }
 ];

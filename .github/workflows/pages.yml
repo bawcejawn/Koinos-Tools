@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/) and the chain memory (site/chain-memory/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/) and the token grades (site/token-grades/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -130,6 +130,17 @@ jobs:
       - name: Same-name tokens from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
+      # READ ONLY: grades the next 20 tokens (oldest grade first) with the token report card, starting from the
+      # list the site published last time (site/token-grades/). Stops after 5 minutes. If it fails, the site is
+      # still published with the repo's list (every token, no grades yet) and the next run carries on.
+      - name: Token grades, the next few tokens (read only)
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: >-
+          npm run token-grades -- --memory site/lib/chain-memory/mainnet --out site/token-grades/grades.json
+          --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

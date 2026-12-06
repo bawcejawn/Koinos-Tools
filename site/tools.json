@@ -665,9 +665,9 @@
       "tagline": "A grade for every token on Koinos, in one list",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists.",
-      "page": null
+      "page": "token-grades"
     },
     {
       "id": "new-on-koinos",

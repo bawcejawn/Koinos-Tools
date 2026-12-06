@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Every token, graded · Koinos Tools</title>
+  <meta name="description" content="The token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎓</span><h1>Every token, graded</h1></div>
+    <p class="tagline">A grade for every token on Koinos, in one list.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Every token on Koinos</li><li>Re-checked every few hours</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every token ever made on Koinos, each with a grade from A to F. The grade comes from the token report card: who holds it, what its code can do, whether it copies another name, and whether it has a pool.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Hundreds of tokens exist, and many are tests, copies or abandoned. One list shows the solid ones and the risky ones at a glance, before you buy anything.</p>
+        <p class="example"><strong>Example:</strong> you hear about a new token in a chat. You type its name here, see a D with "a few wallets hold almost all of it", and decide to stay away.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Tap a grade on the wall to see only those tokens (tap again to see all).</li>
+      <li>Type a name, symbol or address to find one token.</li>
+      <li>Press <strong>Full report card</strong> for every reason behind a grade.</li>
+      <li>Found a good one with a pool? Press <strong>Swap on A Few Pools</strong>.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads a list published on this site.</p>
+
+    <section class="grades-app" aria-label="Every token, graded">
+      <div id="wall" class="grade-wall" role="group" aria-label="Show tokens with this grade"></div>
+      <div id="spread" class="grade-spread" aria-hidden="true"></div>
+      <div class="grade-tools">
+        <label class="sr-only" for="find">Find a token</label>
+        <input id="find" type="search" placeholder="Find a token: name, symbol or address" autocomplete="off" spellcheck="false" maxlength="60">
+        <label class="check-inline"><input id="pool-only" type="checkbox"> Only tokens with a pool</label>
+        <label for="sort">Sort</label>
+        <select id="sort">
+          <option value="grade">Best grade first</option>
+          <option value="name">Name</option>
+          <option value="new">Newest first</option>
+        </select>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite">Loading the list…</p>
+      <ol id="tokens" class="grade-list" hidden></ol>
+      <button id="more" type="button" class="secondary" hidden>Show more</button>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://bawcejawn.github.io/Koinos-Tools/token-grades/grades.json');
+const { tokens } = await res.json();
+// Each token: { address, symbol, name, letter ('A'..'F', missing = not graded yet), score, worst, pool, checkedAt }
+console.log(tokens.filter((t) =&gt; t.letter === 'A').map((t) =&gt; t.symbol));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The token list comes from chain memory: every contract on Koinos mainnet that answers like a token (KoinDX pool shares left out).</li>
+        <li>Every 30 minutes the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
+        <li>This page only reads <code>grades.json</code> from this site. It never reads the chain, signs or sends anything.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos explorers list tokens but do not grade them, and swap sites show only the tokens they list. Nothing else grades every token on the chain. Code and tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-grades">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
