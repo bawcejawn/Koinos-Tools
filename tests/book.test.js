@@ -16,7 +16,8 @@ const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itse
 
 test('every live tool is in the book at least once', () => {
   const inBook = new Set(pages.flatMap((p) => p.tools));
-  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id)).map((t) => t.id);
+  // A live upgrade lives on the page of the tool it upgrades, so that tool's book page covers it.
+  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.kind === 'upgrade' ? t.upgrades : t.id)).map((t) => t.id);
   assert.deepEqual(missing, [], 'add a page for each of these tools to site/book/chapters.js');
 });
 

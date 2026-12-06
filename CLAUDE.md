@@ -191,6 +191,8 @@ npm run test:pool-depth # pool depth page in a browser, with a pretend node givi
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
+npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; the Pages build runs it every 30 minutes)
+npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)

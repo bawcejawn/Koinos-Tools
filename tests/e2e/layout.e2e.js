@@ -91,7 +91,8 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 });
 
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed');
+  // A live upgrade has no card of its own: it lives on the page of the tool it upgrades.
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && !(t.kind === 'upgrade' && t.status === 'live'));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
