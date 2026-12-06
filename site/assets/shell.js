@@ -179,7 +179,7 @@ function siteFooter() {
 }
 
 export function startShell() {
-  if (document.body.classList.contains('shell') || document.body.classList.contains('book')) return;
+  if (document.body.classList.contains('shell') || document.body.classList.contains('book') || document.body.classList.contains('book-page')) return;
   const tool = currentTool();
   document.body.classList.add('shell');
   document.body.prepend(topBar(tool));

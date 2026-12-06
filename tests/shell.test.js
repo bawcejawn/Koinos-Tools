@@ -56,3 +56,9 @@ test('shell writes text only (no innerHTML) and fetches nothing', () => {
 test('every page gets the shell through wallet.js', () => {
   assert.match(read('site/assets/wallet.js'), /^import '\.\/shell\.js';/m);
 });
+
+test('the picture book keeps its own look: no site menus there', () => {
+  assert.match(read('site/book/index.html'), /<body class="book-page"/);
+  assert.match(read('site/assets/shell.js'), /contains\('book-page'\)/);
+  assert.match(read('site/assets/style.css'), /body:not\(\.book\):not\(\.book-page\)/);
+});

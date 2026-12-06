@@ -22,6 +22,9 @@ export const TOOLS_SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
 export const SHARED = [
   ['assets/style.css', 'assets/style.css'],
   ['assets/wallet.js', 'assets/wallet.js'],
+  // wallet.js imports the site shell; it skips the book's page, but the import must resolve
+  ['assets/shell.js', 'assets/shell.js'],
+  ['assets/site-map.js', 'assets/site-map.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

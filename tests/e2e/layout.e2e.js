@@ -327,6 +327,35 @@ test('Connect wallet in the header: connects Kondor or MetaMask, fills the addre
   }
 });
 
+test('Connect wallet: flip between the wallet\'s accounts without disconnecting', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const K1 = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const K2 = '1BdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  await context.addInitScript(([a, b]) => { window.kondor = { getAccounts: async () => [{ address: a, name: 'Main' }, { address: b, name: 'Savings' }] }; }, [K1, K2]);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}wallet-scanner/`);
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="koinos"] button');
+    await page.waitForFunction((k) => document.querySelector('#owner').value === k, K1);
+    assert.equal(await page.textContent('.wallet-bar-label'), '1AdzuX…grc9');
+    const pick = '.wallet-row[data-chain="koinos"] select.wallet-switch';
+    assert.equal(await page.isVisible(pick), true, 'two accounts: the switch shows');
+    assert.match(await page.textContent(pick), /Savings · 1BdzuX…grc9/);
+    await page.selectOption(pick, K2);
+    await page.waitForFunction((k) => document.querySelector('#owner').value === k, K2);
+    assert.equal(await page.textContent('.wallet-bar-label'), '1BdzuX…grc9');
+    // the next page keeps the account picked, and still offers the switch
+    await page.goto(`${base}wallet-history/`);
+    await page.waitForFunction((k) => document.querySelector('#owner').value === k, K2);
+    assert.equal(await page.inputValue(pick), K2);
+    assert.equal(await page.textContent('.wallet-bar-label'), '1BdzuX…grc9');
+  } finally {
+    await context.close();
+  }
+});
+
 test('website around every tool: top bar, crumbs, the tool before the About panel on phones, more tools, footer', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
