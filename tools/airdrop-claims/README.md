@@ -42,6 +42,14 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
    code, refuses transactions as the contract, and allows a token move only when this contract itself is
    the direct caller. `create` refuses to work otherwise. The pages also check the code fingerprint and
    the three switches from the chain before they use a claims contract.
+8. **Only the creator, directly.** `create`, `add_recipients`, `open` and `cancel` need the creator's
+   signature AND a direct call (from the transaction, or from the creator's own contract). A wallet's
+   signature covers every contract in its transaction, so without this a dApp the creator signs for could
+   add itself to their unfinished list.
+9. **No allowance from before the seal.** An allowance the contract address's key gave before the upload
+   survives sealing and would let the spender take tokens. The pages read the address's history up to the
+   sealing upload and refuse a claims contract with any such allowance, and refuse a claim airdrop of a
+   token that can't list its allowances (send to everyone instead).
 
 **Things to know**
 
@@ -60,6 +68,6 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
 
 Not done yet. `CLAIMS_CONTRACTS.mainnet` in `src/claims.js` is empty, so both pages say claim airdrops are
 not live on mainnet. The upload uses `deployOperation()` (all three switches on) from a new, empty Kondor
-account; an upload button on the claim page will follow once the token launch page's Kondor upload flow
+account that has never been used for anything else (never approve anything with it); an upload button on the claim page will follow once the token launch page's Kondor upload flow
 is merged, and its steps will be written here click by click. After the upload, its address goes into
 `CLAIMS_CONTRACTS.mainnet` in a pull request.

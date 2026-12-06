@@ -61,7 +61,7 @@ async function pickNode() {
     claimsId = $('contract').value.trim();
     if (!ADDRESS.test(claimsId)) throw new Error('Type the claims contract address for this test chain.');
   }
-  await checkClaimsContract(urls[0], claimsId, provider);
+  await checkClaimsContract(urls[0], claimsId, provider, { network });
   return { provider, url: urls[0], network, chainId, claimsId };
 }
 
