@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Signer } from 'koilib';
 import { ENTRY } from '../src/abi.js';
 import {
-  checkSetupProof, MAINNET_CHAIN_ID, TEMPLATE_SHA256, SCALE, buildAction, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
+  checkSetupProof, MAINNET_CHAIN_ID, TEMPLATE_SHA256, SCALE, bonusPerDay, buildAction, describePoolOptions, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
   verifyActionTransaction, verifySetupTransaction,
 } from '../src/lock.js';
 
@@ -191,4 +191,102 @@ test('rewardLine says the real end date: it only ever moves later, like the cont
   assert.match(shorter, /Together with the rewards still unpaid/);
   assert.doesNotMatch(shorter, /never moves earlier/);
   assert.doesNotMatch(longer + fresh + shorter, /start again over this new time/);
+});
+
+const BONUS = addr();
+const decode = async (op) => {
+  const { Contract } = await import('koilib');
+  const { TOKEN_LOCK_ABI } = await import('../src/abi.js');
+  const c = new Contract({ id: LOCKER, abi: TOKEN_LOCK_ABI });
+  return c.decodeOperation(op);
+};
+
+test('create_pool: every option becomes an exact argument and is said in plain words', async () => {
+  const built = await buildAction('create_pool', {
+    stakeToken: TOKEN, rewardToken: OTHER, title: 'Options', startDays: '7', schedule: 'decaying', decaySteps: '3', lockDays: '30', earlyExit: true,
+    minStake: '10', maxPerWallet: '1000', maxTotal: '50000', bonusToken: BONUS,
+  }, ctx());
+  const { args } = await decode(built.operations[0]);
+  assert.equal(args.start_ms, String(NOW + 7 * DAY - 3_600_000));
+  assert.equal(args.schedule, 1);
+  assert.equal(args.decay_steps, 3);
+  assert.equal(args.lock_ms, String(30 * DAY));
+  assert.equal(args.early_exit, true);
+  assert.equal(args.min_stake, '1000000000');
+  assert.equal(args.max_per_wallet, '100000000000');
+  assert.equal(args.max_total, '5000000000000');
+  assert.equal(args.bonus_token, BONUS);
+  const text = built.lines.join(' ');
+  assert.match(text, /Rewards start/);
+  assert.match(text, /Decaying: .*halves 3 times/);
+  assert.match(text, /locked for 30 days.*Leaving earlier is allowed, but gives up all unclaimed rewards/);
+  assert.match(text, /at least 10 TKN per wallet, at most 1,000 TKN per wallet, at most 50,000 TKN in all\. The admin can only loosen them/);
+  assert.match(text, /Bonus token/);
+  assert.match(text, /fixed for good/);
+  // Defaults: everything off.
+  const plain = await decode((await buildAction('create_pool', { stakeToken: TOKEN, rewardToken: OTHER, title: '' }, ctx())).operations[0]);
+  assert.deepEqual([plain.args.start_ms, plain.args.schedule ?? 0, plain.args.decay_steps ?? 0, plain.args.lock_ms, plain.args.early_exit ?? false, plain.args.bonus_token ?? ''], ['0', 0, 0, '0', false, '']);
+  // Early exit without a lock time means nothing: it is off.
+  const noLock = await decode((await buildAction('create_pool', { stakeToken: TOKEN, rewardToken: OTHER, earlyExit: true }, ctx())).operations[0]);
+  assert.equal(noLock.args.early_exit ?? false, false);
+});
+
+test('create_pool: options outside the limits are refused in plain words', async () => {
+  const base = { stakeToken: TOKEN, rewardToken: OTHER };
+  const cases = [
+    [{ startDays: '366' }, /Start in/], [{ lockDays: '366' }, /Lock time/], [{ schedule: 'decaying', decaySteps: '1' }, /Halvings/],
+    [{ schedule: 'decaying', decaySteps: '9' }, /Halvings/], [{ minStake: '10', maxPerWallet: '5' }, /at least the minimum/],
+    [{ maxPerWallet: '10', maxTotal: '5' }, /Most in all/], [{ bonusToken: OTHER }, /differ from the reward token/], [{ bonusToken: 'x' }, /Bonus token/],
+    [{ minStake: '1.123456789' }, /Minimum stake/],
+  ];
+  for (const [change, why] of cases) await assert.rejects(buildAction('create_pool', { ...base, ...change }, ctx()), why, JSON.stringify(change));
+});
+
+test('pool options: lock time, early exit, decaying funding, bonus and limits that only loosen', async () => {
+  const pool = normalizePool({ id: '2', admin: WALLET, stake_token: TOKEN, reward_token: OTHER, lock_ms: String(30 * DAY), min_stake: '100', max_per_wallet: '1000', max_total: '0', bonus_token: BONUS });
+  const locked = { staked: 500n, earned: 9n, unlockMs: BigInt(NOW + DAY), bonusEarned: 3n };
+  // A hard lock: no early way out, rewards can be collected.
+  await assert.rejects(buildAction('unstake', { amount: '0.00000001' }, ctx({ pool, stake: locked })), /locked until/);
+  assert.ok(await buildAction('claim_rewards', {}, ctx({ pool, stake: locked })));
+  const stakeLines = (await buildAction('stake', { amount: '0.000001' }, ctx({ pool }))).lines.join(' ');
+  assert.match(stakeLines, /locked until about .*nobody can take it out sooner/);
+  // Early exit: leaving is a one-way step that gives up rewards; claims wait for the lock time.
+  const early = { ...pool, earlyExit: true };
+  const leave = await buildAction('unstake', { amount: '0.00000001' }, ctx({ pool: early, stake: locked }));
+  assert.equal(leave.oneWay, true);
+  assert.match(leave.lines.join(' '), /ALL your unclaimed rewards in this pool go to the others/);
+  await assert.rejects(buildAction('claim_rewards', {}, ctx({ pool: early, stake: locked })), /once your lock time is over/);
+  await assert.rejects(buildAction('claim_bonus', {}, ctx({ pool: early, stake: locked })), /once your lock time is over/);
+  const after = { ...locked, unlockMs: BigInt(NOW - 1) };
+  assert.equal((await buildAction('unstake', { amount: '0.00000001' }, ctx({ pool: early, stake: after }))).oneWay, undefined);
+  assert.equal((await buildAction('claim_bonus', {}, ctx({ pool: early, stake: after }))).operations[0].call_contract.entry_point, ENTRY.claim_bonus);
+  // Bonus funding: a deposit of the bonus token; only the admin; only pools with a bonus token.
+  const fb = await buildAction('fund_bonus', { amount: '1', days: '10' }, ctx({ pool }));
+  assert.deepEqual(fb.deposit, { token: BONUS, amount: 100_000_000n });
+  assert.match(fb.lines.join(' '), /bonus rewards/);
+  await assert.rejects(buildAction('fund_bonus', { amount: '1', days: '10' }, ctx({ pool: { ...pool, bonusToken: '' } })), /no bonus token/);
+  await assert.rejects(buildAction('fund_bonus', { amount: '1', days: '10' }, ctx({ pool: { ...pool, admin: OTHER } })), /admin/);
+  // A decaying pool takes new rewards only once its payout has ended.
+  const decaying = { ...pool, decaying: true, decaySteps: 4, periodEndMs: BigInt(NOW + DAY) };
+  await assert.rejects(buildAction('fund_pool', { amount: '1', days: '10' }, ctx({ pool: decaying })), /only after its payout ends/);
+  assert.match((await buildAction('fund_pool', { amount: '1', days: '10' }, ctx({ pool: { ...decaying, periodEndMs: 0n } }))).lines.join(' '), /halving 4 times/);
+  // Limits only loosen.
+  await assert.rejects(buildAction('loosen_pool_limits', { minStake: '0.00000101' }, ctx({ pool })), /only go down/);
+  await assert.rejects(buildAction('loosen_pool_limits', { maxPerWallet: '0.00000999' }, ctx({ pool })), /only go up/);
+  await assert.rejects(buildAction('loosen_pool_limits', { maxTotal: '1' }, ctx({ pool })), /only go up/, 'no limit can not become a limit');
+  const loose = await buildAction('loosen_pool_limits', { minStake: '0', maxPerWallet: '0' }, ctx({ pool }));
+  assert.equal(loose.oneWay, true);
+  const { args } = await decode(loose.operations[0]);
+  assert.deepEqual([args.min_stake, args.max_per_wallet, args.max_total], ['0', '0', '0']);
+});
+
+test('describePoolOptions and bonusPerDay', () => {
+  const pool = normalizePool({ id: '3', start_ms: String(NOW + DAY), schedule: 1, decay_steps: 5, lock_ms: String(DAY / 2), bonus_token: BONUS, bonus_rate_lo: String(SCALE) });
+  const o = describePoolOptions(pool, NOW);
+  assert.deepEqual(o.map((x) => x.key), ['start', 'schedule', 'lock', 'limits', 'bonus', 'admin']);
+  assert.match(o[2].value, /12 hours/);
+  assert.match(o[5].value, /never take rewards or stakes/);
+  assert.equal(bonusPerDay(pool), 86_400_000n);
+  const old = describePoolOptions(normalizePool({ id: '4' }), NOW).map((x) => x.key);
+  assert.deepEqual(old, ['schedule', 'lock', 'limits', 'admin'], 'a pool from an older build reads as even, no lock, no limits');
 });

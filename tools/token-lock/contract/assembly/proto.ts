@@ -371,6 +371,15 @@ export namespace token_lock {
       if (message.stake_token.length != 0) { writer.uint32(18); writer.bytes(message.stake_token); }
       if (message.reward_token.length != 0) { writer.uint32(26); writer.bytes(message.reward_token); }
       if (message.title.length != 0) { writer.uint32(34); writer.string(message.title); }
+      if (message.start_ms != 0) { writer.uint32(40); writer.uint64(message.start_ms); }
+      if (message.schedule != 0) { writer.uint32(48); writer.uint32(message.schedule); }
+      if (message.decay_steps != 0) { writer.uint32(56); writer.uint32(message.decay_steps); }
+      if (message.lock_ms != 0) { writer.uint32(64); writer.uint64(message.lock_ms); }
+      if (message.early_exit) { writer.uint32(72); writer.bool(message.early_exit); }
+      if (message.min_stake != 0) { writer.uint32(80); writer.uint64(message.min_stake); }
+      if (message.max_per_wallet != 0) { writer.uint32(88); writer.uint64(message.max_per_wallet); }
+      if (message.max_total != 0) { writer.uint32(96); writer.uint64(message.max_total); }
+      if (message.bonus_token.length != 0) { writer.uint32(106); writer.bytes(message.bonus_token); }
     }
 
     static decode(reader: Reader, length: i32): create_pool_args {
@@ -383,6 +392,15 @@ export namespace token_lock {
           case 2: message.stake_token = reader.bytes(); break;
           case 3: message.reward_token = reader.bytes(); break;
           case 4: message.title = reader.string(); break;
+          case 5: message.start_ms = reader.uint64(); break;
+          case 6: message.schedule = reader.uint32(); break;
+          case 7: message.decay_steps = reader.uint32(); break;
+          case 8: message.lock_ms = reader.uint64(); break;
+          case 9: message.early_exit = reader.bool(); break;
+          case 10: message.min_stake = reader.uint64(); break;
+          case 11: message.max_per_wallet = reader.uint64(); break;
+          case 12: message.max_total = reader.uint64(); break;
+          case 13: message.bonus_token = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -393,6 +411,15 @@ export namespace token_lock {
     stake_token: Uint8Array = new Uint8Array(0);
     reward_token: Uint8Array = new Uint8Array(0);
     title: string = "";
+    start_ms: u64 = 0;
+    schedule: u32 = 0;
+    decay_steps: u32 = 0;
+    lock_ms: u64 = 0;
+    early_exit: bool = false;
+    min_stake: u64 = 0;
+    max_per_wallet: u64 = 0;
+    max_total: u64 = 0;
+    bonus_token: Uint8Array = new Uint8Array(0);
   }
 
   export class pool {
@@ -414,6 +441,29 @@ export namespace token_lock {
       if (message.rewards_paid != 0) { writer.uint32(120); writer.uint64(message.rewards_paid); }
       if (message.created_ms != 0) { writer.uint32(128); writer.uint64(message.created_ms); }
       if (message.stakers != 0) { writer.uint32(136); writer.uint64(message.stakers); }
+      if (message.start_ms != 0) { writer.uint32(144); writer.uint64(message.start_ms); }
+      if (message.schedule != 0) { writer.uint32(152); writer.uint32(message.schedule); }
+      if (message.decay_steps != 0) { writer.uint32(160); writer.uint32(message.decay_steps); }
+      if (message.step_ms != 0) { writer.uint32(168); writer.uint64(message.step_ms); }
+      if (message.next_step_ms != 0) { writer.uint32(176); writer.uint64(message.next_step_ms); }
+      if (message.lock_ms != 0) { writer.uint32(184); writer.uint64(message.lock_ms); }
+      if (message.early_exit) { writer.uint32(192); writer.bool(message.early_exit); }
+      if (message.min_stake != 0) { writer.uint32(200); writer.uint64(message.min_stake); }
+      if (message.max_per_wallet != 0) { writer.uint32(208); writer.uint64(message.max_per_wallet); }
+      if (message.max_total != 0) { writer.uint32(216); writer.uint64(message.max_total); }
+      if (message.unallocated != 0) { writer.uint32(224); writer.uint64(message.unallocated); }
+      if (message.recycled != 0) { writer.uint32(232); writer.uint64(message.recycled); }
+      if (message.bonus_token.length != 0) { writer.uint32(242); writer.bytes(message.bonus_token); }
+      if (message.bonus_rate_hi != 0) { writer.uint32(248); writer.uint64(message.bonus_rate_hi); }
+      if (message.bonus_rate_lo != 0) { writer.uint32(256); writer.uint64(message.bonus_rate_lo); }
+      if (message.bonus_period_end_ms != 0) { writer.uint32(264); writer.uint64(message.bonus_period_end_ms); }
+      if (message.bonus_rpt_hi != 0) { writer.uint32(272); writer.uint64(message.bonus_rpt_hi); }
+      if (message.bonus_rpt_lo != 0) { writer.uint32(280); writer.uint64(message.bonus_rpt_lo); }
+      if (message.bonus_reserve != 0) { writer.uint32(288); writer.uint64(message.bonus_reserve); }
+      if (message.bonus_funded != 0) { writer.uint32(296); writer.uint64(message.bonus_funded); }
+      if (message.bonus_paid != 0) { writer.uint32(304); writer.uint64(message.bonus_paid); }
+      if (message.bonus_unallocated != 0) { writer.uint32(312); writer.uint64(message.bonus_unallocated); }
+      if (message.bonus_recycled != 0) { writer.uint32(320); writer.uint64(message.bonus_recycled); }
     }
 
     static decode(reader: Reader, length: i32): pool {
@@ -439,6 +489,29 @@ export namespace token_lock {
           case 15: message.rewards_paid = reader.uint64(); break;
           case 16: message.created_ms = reader.uint64(); break;
           case 17: message.stakers = reader.uint64(); break;
+          case 18: message.start_ms = reader.uint64(); break;
+          case 19: message.schedule = reader.uint32(); break;
+          case 20: message.decay_steps = reader.uint32(); break;
+          case 21: message.step_ms = reader.uint64(); break;
+          case 22: message.next_step_ms = reader.uint64(); break;
+          case 23: message.lock_ms = reader.uint64(); break;
+          case 24: message.early_exit = reader.bool(); break;
+          case 25: message.min_stake = reader.uint64(); break;
+          case 26: message.max_per_wallet = reader.uint64(); break;
+          case 27: message.max_total = reader.uint64(); break;
+          case 28: message.unallocated = reader.uint64(); break;
+          case 29: message.recycled = reader.uint64(); break;
+          case 30: message.bonus_token = reader.bytes(); break;
+          case 31: message.bonus_rate_hi = reader.uint64(); break;
+          case 32: message.bonus_rate_lo = reader.uint64(); break;
+          case 33: message.bonus_period_end_ms = reader.uint64(); break;
+          case 34: message.bonus_rpt_hi = reader.uint64(); break;
+          case 35: message.bonus_rpt_lo = reader.uint64(); break;
+          case 36: message.bonus_reserve = reader.uint64(); break;
+          case 37: message.bonus_funded = reader.uint64(); break;
+          case 38: message.bonus_paid = reader.uint64(); break;
+          case 39: message.bonus_unallocated = reader.uint64(); break;
+          case 40: message.bonus_recycled = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -462,6 +535,29 @@ export namespace token_lock {
     rewards_paid: u64 = 0;
     created_ms: u64 = 0;
     stakers: u64 = 0;
+    start_ms: u64 = 0;
+    schedule: u32 = 0;
+    decay_steps: u32 = 0;
+    step_ms: u64 = 0;
+    next_step_ms: u64 = 0;
+    lock_ms: u64 = 0;
+    early_exit: bool = false;
+    min_stake: u64 = 0;
+    max_per_wallet: u64 = 0;
+    max_total: u64 = 0;
+    unallocated: u64 = 0;
+    recycled: u64 = 0;
+    bonus_token: Uint8Array = new Uint8Array(0);
+    bonus_rate_hi: u64 = 0;
+    bonus_rate_lo: u64 = 0;
+    bonus_period_end_ms: u64 = 0;
+    bonus_rpt_hi: u64 = 0;
+    bonus_rpt_lo: u64 = 0;
+    bonus_reserve: u64 = 0;
+    bonus_funded: u64 = 0;
+    bonus_paid: u64 = 0;
+    bonus_unallocated: u64 = 0;
+    bonus_recycled: u64 = 0;
   }
 
   export class fund_pool_args {
@@ -551,6 +647,11 @@ export namespace token_lock {
       if (message.paid_lo != 0) { writer.uint32(40); writer.uint64(message.paid_lo); }
       if (message.owed != 0) { writer.uint32(48); writer.uint64(message.owed); }
       if (message.earned != 0) { writer.uint32(56); writer.uint64(message.earned); }
+      if (message.unlock_ms != 0) { writer.uint32(64); writer.uint64(message.unlock_ms); }
+      if (message.bonus_paid_hi != 0) { writer.uint32(72); writer.uint64(message.bonus_paid_hi); }
+      if (message.bonus_paid_lo != 0) { writer.uint32(80); writer.uint64(message.bonus_paid_lo); }
+      if (message.bonus_owed != 0) { writer.uint32(88); writer.uint64(message.bonus_owed); }
+      if (message.bonus_earned != 0) { writer.uint32(96); writer.uint64(message.bonus_earned); }
     }
 
     static decode(reader: Reader, length: i32): stake {
@@ -566,6 +667,11 @@ export namespace token_lock {
           case 5: message.paid_lo = reader.uint64(); break;
           case 6: message.owed = reader.uint64(); break;
           case 7: message.earned = reader.uint64(); break;
+          case 8: message.unlock_ms = reader.uint64(); break;
+          case 9: message.bonus_paid_hi = reader.uint64(); break;
+          case 10: message.bonus_paid_lo = reader.uint64(); break;
+          case 11: message.bonus_owed = reader.uint64(); break;
+          case 12: message.bonus_earned = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -579,6 +685,41 @@ export namespace token_lock {
     paid_lo: u64 = 0;
     owed: u64 = 0;
     earned: u64 = 0;
+    unlock_ms: u64 = 0;
+    bonus_paid_hi: u64 = 0;
+    bonus_paid_lo: u64 = 0;
+    bonus_owed: u64 = 0;
+    bonus_earned: u64 = 0;
+  }
+
+  export class pool_limits_args {
+    static encode(message: pool_limits_args, writer: Writer): void {
+      if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
+      if (message.min_stake != 0) { writer.uint32(16); writer.uint64(message.min_stake); }
+      if (message.max_per_wallet != 0) { writer.uint32(24); writer.uint64(message.max_per_wallet); }
+      if (message.max_total != 0) { writer.uint32(32); writer.uint64(message.max_total); }
+    }
+
+    static decode(reader: Reader, length: i32): pool_limits_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new pool_limits_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.id = reader.uint64(); break;
+          case 2: message.min_stake = reader.uint64(); break;
+          case 3: message.max_per_wallet = reader.uint64(); break;
+          case 4: message.max_total = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    id: u64 = 0;
+    min_stake: u64 = 0;
+    max_per_wallet: u64 = 0;
+    max_total: u64 = 0;
   }
 
   export class set_admin_args {

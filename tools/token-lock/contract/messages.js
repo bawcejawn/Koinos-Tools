@@ -42,13 +42,27 @@ export const MESSAGES = {
   lock_list: [[1, 'locks', 'list:lock']],
 
   // Staking pools with rewards.
-  create_pool_args: [[1, 'admin', 'address'], [2, 'stake_token', 'address'], [3, 'reward_token', 'address'], [4, 'title', 'string']],
+  create_pool_args: [
+    [1, 'admin', 'address'], [2, 'stake_token', 'address'], [3, 'reward_token', 'address'], [4, 'title', 'string'],
+    // Options added in template /2 (0 or empty = off). Fixed when the pool starts, except the limits, which
+    // the admin can only loosen.
+    [5, 'start_ms', 'uint64'], [6, 'schedule', 'uint32'], [7, 'decay_steps', 'uint32'], [8, 'lock_ms', 'uint64'],
+    [9, 'early_exit', 'bool'], [10, 'min_stake', 'uint64'], [11, 'max_per_wallet', 'uint64'], [12, 'max_total', 'uint64'],
+    [13, 'bonus_token', 'address'],
+  ],
   pool: [
     [1, 'id', 'uint64'], [2, 'admin', 'address'], [3, 'stake_token', 'address'], [4, 'reward_token', 'address'],
     [5, 'title', 'string'], [6, 'total_staked', 'uint64'], [7, 'rate_hi', 'uint64'], [8, 'rate_lo', 'uint64'],
     [9, 'period_end_ms', 'uint64'], [10, 'last_update_ms', 'uint64'], [11, 'rpt_hi', 'uint64'], [12, 'rpt_lo', 'uint64'],
     [13, 'reward_reserve', 'uint64'], [14, 'rewards_funded', 'uint64'], [15, 'rewards_paid', 'uint64'],
     [16, 'created_ms', 'uint64'], [17, 'stakers', 'uint64'],
+    // Template /2.
+    [18, 'start_ms', 'uint64'], [19, 'schedule', 'uint32'], [20, 'decay_steps', 'uint32'], [21, 'step_ms', 'uint64'],
+    [22, 'next_step_ms', 'uint64'], [23, 'lock_ms', 'uint64'], [24, 'early_exit', 'bool'], [25, 'min_stake', 'uint64'],
+    [26, 'max_per_wallet', 'uint64'], [27, 'max_total', 'uint64'], [28, 'unallocated', 'uint64'], [29, 'recycled', 'uint64'],
+    [30, 'bonus_token', 'address'], [31, 'bonus_rate_hi', 'uint64'], [32, 'bonus_rate_lo', 'uint64'], [33, 'bonus_period_end_ms', 'uint64'],
+    [34, 'bonus_rpt_hi', 'uint64'], [35, 'bonus_rpt_lo', 'uint64'], [36, 'bonus_reserve', 'uint64'], [37, 'bonus_funded', 'uint64'],
+    [38, 'bonus_paid', 'uint64'], [39, 'bonus_unallocated', 'uint64'], [40, 'bonus_recycled', 'uint64'],
   ],
   fund_pool_args: [[1, 'id', 'uint64'], [2, 'amount', 'uint64'], [3, 'duration_ms', 'uint64']],
   stake_args: [[1, 'id', 'uint64'], [2, 'staker', 'address'], [3, 'amount', 'uint64']],
@@ -56,7 +70,11 @@ export const MESSAGES = {
   stake: [
     [1, 'pool_id', 'uint64'], [2, 'staker', 'address'], [3, 'staked', 'uint64'], [4, 'paid_hi', 'uint64'],
     [5, 'paid_lo', 'uint64'], [6, 'owed', 'uint64'], [7, 'earned', 'uint64'],
+    // Template /2.
+    [8, 'unlock_ms', 'uint64'], [9, 'bonus_paid_hi', 'uint64'], [10, 'bonus_paid_lo', 'uint64'], [11, 'bonus_owed', 'uint64'],
+    [12, 'bonus_earned', 'uint64'],
   ],
+  pool_limits_args: [[1, 'id', 'uint64'], [2, 'min_stake', 'uint64'], [3, 'max_per_wallet', 'uint64'], [4, 'max_total', 'uint64']],
   set_admin_args: [[1, 'id', 'uint64'], [2, 'admin', 'address']],
   pool_list: [[1, 'pools', 'list:pool']],
 
@@ -85,8 +103,11 @@ export const METHODS = [
   ['fund_pool', 'fund_pool_args', 'empty_object', false, 'Admin: add rewards sent in the same transaction, paid out evenly over a time'],
   ['set_pool_admin', 'set_admin_args', 'empty_object', false, 'Admin: hand the pool to another admin'],
   ['stake', 'stake_args', 'empty_object', false, 'Stake tokens sent to this contract in the same transaction'],
-  ['unstake', 'stake_args', 'empty_object', false, 'Take staked tokens back, with rewards earned (signed by the staker)'],
-  ['claim_rewards', 'staker_args', 'uint64', false, 'Send a staker the rewards earned (anyone may ask); returns the amount'],
+  ['unstake', 'stake_args', 'empty_object', false, 'Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit, giving up unclaimed rewards to the others'],
+  ['claim_rewards', 'staker_args', 'uint64', false, 'Send a staker the rewards earned (anyone may ask; in a pool with early exit, only once the stake\'s lock time is over); returns the amount'],
+  ['fund_bonus', 'fund_pool_args', 'empty_object', false, 'Admin: add bonus rewards (the pool\'s second reward token) sent in the same transaction, paid out evenly over a time'],
+  ['claim_bonus', 'staker_args', 'uint64', false, 'Send a staker the bonus rewards earned (same rules as claim_rewards); returns the amount'],
+  ['loosen_pool_limits', 'pool_limits_args', 'empty_object', false, 'Admin: lower the minimum stake, or raise or remove the most per wallet and in all (never tighter)'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set up once, right after upload (signed by the lock address); locks the code forever'],
 ];
 

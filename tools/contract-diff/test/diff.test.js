@@ -185,3 +185,24 @@ test('readCurrent: chain fingerprint and rights; ABI from the matching upload, e
   assert.ok(other.abi.methods.mint);
   assert.deepEqual(await readCurrent('http://fake', ADDR, { fetchFn: fakeNode([]).fetchFn }), { exists: false });
 });
+
+test('Koinos Tools template builds are named, and a newer template lists the options it adds', () => {
+  const flags = { upload: true };
+  const v1 = { codeSha256: '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe', size: 1, flags, abi: null };
+  const v2 = { codeSha256: '7e91e6557c8bdca17884d858ac96301ed56610a8103bca769255ff7d1bd30b4a', size: 2, flags, abi: null };
+  const up = compareVersions(v1, v2);
+  assert.equal(up.templates.a.template, 'koinos-tools-launch-token/1');
+  assert.equal(up.templates.b.build, 4);
+  const text = up.notes.join(' ');
+  assert.match(text, /template \/1 \(build 3\) became Koinos Tools launch token, template \/2 \(build 4\)/);
+  assert.match(text, /capped minting/);
+  assert.match(text, /Team share/);
+  assert.doesNotMatch(text, /Options the newer one offers:.*Fixed supply: every token/, 'only what is new is listed as new');
+  const lock = compareVersions({ codeSha256: '8a2f7ef11dccf7e6cf6af75b7dd071e03dd669aba921c45ebcc3e0a93b63f9f6', flags }, { codeSha256: '237d14b741295b9cde4659b8f2c5d7168284badc09c76773ec7d2ab848d67c5c', flags });
+  assert.match(lock.notes.join(' '), /token lock, template \/1 \(build 2\) became .*template \/2 \(build 3\).*early exit/);
+  const same = compareVersions(v2, v2);
+  assert.match(same.notes.join(' '), /It is the Koinos Tools launch token, template \/2 \(build 4\)\. Its options/);
+  const other = compareVersions({ codeSha256: 'ab'.repeat(32), flags }, { codeSha256: 'cd'.repeat(32), flags });
+  assert.deepEqual(other.templates, { a: null, b: null });
+  assert.doesNotMatch(other.notes.join(' '), /Koinos Tools/);
+});

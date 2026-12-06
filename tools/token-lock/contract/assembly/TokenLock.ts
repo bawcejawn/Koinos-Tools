@@ -1,4 +1,4 @@
-// Koinos Tools token lock (template "koinos-tools-token-lock/1"). MIT licensed.
+// Koinos Tools token lock (template "koinos-tools-token-lock/2"). MIT licensed.
 //
 // One contract that holds tokens under fixed, public rules that nobody can change:
 //  - Locks: tokens (or pool shares, for a liquidity lock) that unlock all at once on a date, or bit by bit
@@ -6,8 +6,16 @@
 //    Locks can not be cancelled or shortened. Only the lock's wallet (beneficiary) can hand the lock to
 //    another wallet, or keep an all-at-once lock locked for longer.
 //  - Staking pools: anyone can start a pool for a stake token and a reward token. The pool's admin adds
-//    rewards, paid out evenly over a time to everyone staking, in proportion to what they stake. The admin
+//    rewards, paid out over a time to everyone staking, in proportion to what they stake. The admin
 //    can NOT take rewards or stakes back, or stop a payout. While nobody stakes, the payout clock waits.
+//    Pool options (template /2), fixed when the pool is made and shown by get_pool:
+//      - a start date (rewards are paid from then; staking may begin before);
+//      - a schedule: even, or decaying (the payout rate halves 2 to 8 times over the time; more early);
+//      - a lock time per stake (up to 1 year from a wallet's last stake). With "early exit" a wallet may
+//        still leave early, but gives up its unclaimed rewards, which go back into the payout for the
+//        others; and it can claim rewards only once its lock time is over;
+//      - a minimum stake, a most per wallet and a most in all. The admin can only loosen these;
+//      - a bonus token: a second reward token with its own even payout, claimed on its own.
 //  - No owner. The code is locked when it is set up: after initialize, authorize() refuses everything,
 //    so the key of the lock's address can never upload new code or move tokens held here.
 //
@@ -27,7 +35,10 @@ import { System, Storage, Protobuf, Arrays, Crypto, Token, authority, value } fr
 import { u128 } from "as-bignum/assembly";
 import { token_lock } from "./proto";
 
-export const TEMPLATE = "koinos-tools-token-lock/1";
+export const TEMPLATE = "koinos-tools-token-lock/2";
+export const MAX_START_DELAY_MS: u64 = 365 * 24 * 3600 * 1000; // a pool can start at most 1 year ahead
+export const MAX_STAKE_LOCK_MS: u64 = 365 * 24 * 3600 * 1000; // a stake can be locked at most 1 year
+export const MAX_DECAY_STEPS: u32 = 8;
 export const MAX_LOCK_MS: u64 = 100 * 365 * 24 * 3600 * 1000; // a lock can end at most 100 years ahead
 export const MIN_REWARD_MS: u64 = 60 * 1000; // rewards are paid over 1 minute ...
 export const MAX_REWARD_MS: u64 = 5 * 365 * 24 * 3600 * 1000; // ... to 5 years
@@ -441,21 +452,48 @@ export class TokenLock {
     return p!;
   }
 
-  // Bring a pool's reward counter up to `now`. While nobody stakes, the payout end moves later by the
-  // idle time, so no reward is lost to an empty pool.
+  // Bring a pool's reward counters up to `now`. Before the start date nothing moves. While nobody stakes,
+  // the payout ends (and a decaying pool's next halving) move later by the idle time, so no reward is lost
+  // to an empty pool.
   update(p: token_lock.pool, now: u64): void {
     if (now <= p.last_update_ms) return;
+    const from = p.last_update_ms;
     if (p.total_staked == 0) {
-      if (p.period_end_ms > p.last_update_ms) p.period_end_ms += now - p.last_update_ms;
+      const idle = now - from;
+      if (p.period_end_ms > from) {
+        p.period_end_ms += idle;
+        if (p.schedule == 1 && p.next_step_ms > from) p.next_step_ms += idle;
+      }
+      if (p.bonus_period_end_ms > from) p.bonus_period_end_ms += idle;
       p.last_update_ms = now;
       return;
     }
-    const t = now < p.period_end_ms ? now : p.period_end_ms;
-    if (t > p.last_update_ms) {
-      const add = u128.muldiv(hiLo(p.rate_hi, p.rate_lo), u128.fromU64(t - p.last_update_ms), u128.fromU64(p.total_staked));
-      const rpt = hiLo(p.rpt_hi, p.rpt_lo) + add;
-      p.rpt_hi = rpt.hi;
-      p.rpt_lo = rpt.lo;
+    const total = u128.fromU64(p.total_staked);
+    // Main rewards, segment by segment: a decaying rate halves at each step.
+    const end = now < p.period_end_ms ? now : p.period_end_ms;
+    let t0 = from;
+    let rate = hiLo(p.rate_hi, p.rate_lo);
+    let rpt = hiLo(p.rpt_hi, p.rpt_lo);
+    while (t0 < end) {
+      let segEnd = end;
+      if (p.schedule == 1 && p.next_step_ms > t0 && p.next_step_ms < segEnd) segEnd = p.next_step_ms;
+      rpt = rpt + u128.muldiv(rate, u128.fromU64(segEnd - t0), total);
+      t0 = segEnd;
+      if (p.schedule == 1 && t0 == p.next_step_ms && t0 < p.period_end_ms) {
+        rate = rate >> 1;
+        p.next_step_ms += p.step_ms;
+      }
+    }
+    p.rate_hi = rate.hi;
+    p.rate_lo = rate.lo;
+    p.rpt_hi = rpt.hi;
+    p.rpt_lo = rpt.lo;
+    // Bonus rewards: always even.
+    const bEnd = now < p.bonus_period_end_ms ? now : p.bonus_period_end_ms;
+    if (bEnd > from) {
+      const b = hiLo(p.bonus_rpt_hi, p.bonus_rpt_lo) + u128.muldiv(hiLo(p.bonus_rate_hi, p.bonus_rate_lo), u128.fromU64(bEnd - from), total);
+      p.bonus_rpt_hi = b.hi;
+      p.bonus_rpt_lo = b.lo;
     }
     p.last_update_ms = now;
   }
@@ -464,7 +502,7 @@ export class TokenLock {
     return join(idKey(id), staker);
   }
 
-  // Move a stake's earned rewards into `owed`, at the pool's current counter.
+  // Move a stake's earned rewards (main and bonus) into `owed`, at the pool's current counters.
   checkpoint(p: token_lock.pool, s: token_lock.stake): void {
     const rpt = hiLo(p.rpt_hi, p.rpt_lo);
     const paid = hiLo(s.paid_hi, s.paid_lo);
@@ -475,6 +513,15 @@ export class TokenLock {
     }
     s.paid_hi = rpt.hi;
     s.paid_lo = rpt.lo;
+    const brpt = hiLo(p.bonus_rpt_hi, p.bonus_rpt_lo);
+    const bpaid = hiLo(s.bonus_paid_hi, s.bonus_paid_lo);
+    if (s.staked > 0 && brpt > bpaid) {
+      const earned = u128.muldiv(u128.fromU64(s.staked), brpt - bpaid, SCALE);
+      const sum = u128.fromU64(s.bonus_owed) + earned;
+      s.bonus_owed = sum > u128.fromU64(U64.MAX_VALUE) ? U64.MAX_VALUE : sum.toU64();
+    }
+    s.bonus_paid_hi = brpt.hi;
+    s.bonus_paid_lo = brpt.lo;
   }
 
   getStake(id: u64, staker: Uint8Array): token_lock.stake {
@@ -499,6 +546,22 @@ export class TokenLock {
     System.require(isContract(args.reward_token), "the reward token must be a token contract");
     System.require(!Arrays.equal(args.stake_token, this.contractId) && !Arrays.equal(args.reward_token, this.contractId), "the token lock is not a token");
     System.require(validText(args.title, 0, 64), "title: up to 64 plain letters, numbers, spaces or signs");
+    if (args.bonus_token.length > 0) {
+      System.require(isContract(args.bonus_token) && !Arrays.equal(args.bonus_token, this.contractId), "the bonus token must be a token contract");
+      System.require(!Arrays.equal(args.bonus_token, args.reward_token), "the bonus token must differ from the reward token");
+    }
+    const now = this.now();
+    System.require(args.start_ms == 0 || args.start_ms <= now + MAX_START_DELAY_MS, "a pool can start at most 1 year ahead");
+    System.require(args.schedule <= 1, "schedule: 0 = even, 1 = decaying");
+    if (args.schedule == 1) {
+      System.require(args.decay_steps >= 2 && args.decay_steps <= MAX_DECAY_STEPS, "a decaying payout halves 2 to 8 times");
+    } else {
+      System.require(args.decay_steps == 0, "an even payout has no halvings");
+    }
+    System.require(args.lock_ms <= MAX_STAKE_LOCK_MS, "a stake can be locked at most 1 year");
+    System.require(!args.early_exit || args.lock_ms > 0, "early exit needs a lock time");
+    System.require(args.max_per_wallet == 0 || args.max_per_wallet >= args.min_stake, "the most per wallet must be at least the minimum stake");
+    System.require(args.max_total == 0 || (args.max_total >= args.min_stake && (args.max_per_wallet == 0 || args.max_total >= args.max_per_wallet)), "the most in all must be at least the most per wallet");
     const id = i.pool_count + 1;
     i.pool_count = id;
     this.info.put(i);
@@ -508,12 +571,35 @@ export class TokenLock {
     p.stake_token = args.stake_token;
     p.reward_token = args.reward_token;
     p.title = args.title;
-    p.created_ms = this.now();
-    p.last_update_ms = p.created_ms;
+    p.created_ms = now;
+    p.start_ms = args.start_ms > now ? args.start_ms : now;
+    p.last_update_ms = p.start_ms;
+    p.schedule = args.schedule;
+    p.decay_steps = args.decay_steps;
+    p.lock_ms = args.lock_ms;
+    p.early_exit = args.early_exit;
+    p.min_stake = args.min_stake;
+    p.max_per_wallet = args.max_per_wallet;
+    p.max_total = args.max_total;
+    p.bonus_token = args.bonus_token;
     this.pools.put(idKey(id), p);
     this.poolEvent(p);
     this.leave();
     return u64v(id);
+  }
+
+  // Rewards not paid out yet carry over. New rewards can never slow down or shorten the payout that is
+  // running: the end is the later of the old end and start + duration, and the rate must not fall.
+  // `amount` includes rewards given back by early leavers (unallocated). Returns the new rate.
+  evenRate(oldRate: u128, oldEnd: u64, from: u64, amount: u64, duration: u64): u128 {
+    const running = oldEnd > from;
+    let left = u128.Zero;
+    if (running) left = oldRate * u128.fromU64(oldEnd - from);
+    const end = running && oldEnd > from + duration ? oldEnd : from + duration;
+    const rate = (u128.fromU64(amount) * SCALE + left) / u128.fromU64(end - from);
+    System.require(rate > u128.Zero, "too few rewards for that time");
+    System.require(!running || rate >= oldRate, "these rewards would slow down the payout that is running: add more, or pick a shorter time");
+    return rate;
   }
 
   fund_pool(args: token_lock.fund_pool_args): token_lock.empty_object {
@@ -522,27 +608,72 @@ export class TokenLock {
     const p = this.getPoolOrFail(args.id);
     this.requireDirect(p.admin);
     System.require(args.duration_ms >= MIN_REWARD_MS && args.duration_ms <= MAX_REWARD_MS, "pay rewards over 1 minute to 5 years");
+    System.require(args.amount > 0 || p.unallocated > 0, "the amount must be more than 0");
     System.require(p.rewards_funded <= U64.MAX_VALUE - args.amount, "this pool can not take more rewards");
-    this.takeDeposit(p.reward_token, args.amount, "rewards", p.id, p.admin);
+    const fresh = p.rewards_funded + args.amount;
+    System.require(p.recycled <= U64.MAX_VALUE - fresh && p.unallocated <= U64.MAX_VALUE - fresh - p.recycled, "this pool can not take more rewards");
+    if (args.amount > 0) this.takeDeposit(p.reward_token, args.amount, "rewards", p.id, p.admin);
     const now = this.now();
     this.update(p, now);
-    // Rewards not paid out yet carry over into the new period. rate * remaining <= rewards left * SCALE.
-    // New rewards can never slow down or shorten the payout that is running: the end is the later of the
-    // old end and now + duration, and the rate per ms must not fall.
-    const oldRate = hiLo(p.rate_hi, p.rate_lo);
-    const running = p.period_end_ms > now;
-    let left = u128.Zero;
-    if (running) left = oldRate * u128.fromU64(p.period_end_ms - now);
-    const end = running && p.period_end_ms > now + args.duration_ms ? p.period_end_ms : now + args.duration_ms;
-    const rate = (u128.fromU64(args.amount) * SCALE + left) / u128.fromU64(end - now);
-    System.require(rate > u128.Zero, "too few rewards for that time");
-    System.require(!running || rate >= oldRate, "these rewards would slow down the payout that is running: add more, or pick a shorter time");
-    p.rate_hi = rate.hi;
-    p.rate_lo = rate.lo;
-    p.period_end_ms = end;
-    p.last_update_ms = now;
+    const from = now > p.start_ms ? now : p.start_ms;
+    const amount = args.amount + p.unallocated;
+    if (p.schedule == 1) {
+      // A decaying payout starts fresh: rate r for the first step, r/2 the next, ... (sum <= amount).
+      System.require(p.period_end_ms <= from, "a decaying pool can get new rewards only after its payout has ended");
+      const steps = p.decay_steps;
+      const step = args.duration_ms / (steps as u64);
+      System.require(step > 0, "too short for that many halvings");
+      const parts = u128.fromU64((1 << steps) - 1) * u128.fromU64(step);
+      const rate = (u128.fromU64(amount) * SCALE / parts) * u128.fromU64(1 << (steps - 1));
+      System.require(rate > u128.Zero, "too few rewards for that time");
+      p.rate_hi = rate.hi;
+      p.rate_lo = rate.lo;
+      p.step_ms = step;
+      p.next_step_ms = from + step;
+      p.period_end_ms = from + step * (steps as u64);
+    } else {
+      const end = p.period_end_ms > from && p.period_end_ms > from + args.duration_ms ? p.period_end_ms : from + args.duration_ms;
+      const rate = this.evenRate(hiLo(p.rate_hi, p.rate_lo), p.period_end_ms, from, amount, args.duration_ms);
+      p.rate_hi = rate.hi;
+      p.rate_lo = rate.lo;
+      p.period_end_ms = end;
+    }
+    p.last_update_ms = now > p.last_update_ms ? now : p.last_update_ms;
     p.rewards_funded += args.amount;
+    p.recycled += p.unallocated;
+    p.unallocated = 0;
     p.reward_reserve += args.amount;
+    this.pools.put(idKey(p.id), p);
+    this.poolEvent(p);
+    this.leave();
+    return new token_lock.empty_object();
+  }
+
+  fund_bonus(args: token_lock.fund_pool_args): token_lock.empty_object {
+    this.ready();
+    this.enter();
+    const p = this.getPoolOrFail(args.id);
+    this.requireDirect(p.admin);
+    System.require(p.bonus_token.length > 0, "this pool has no bonus token");
+    System.require(args.duration_ms >= MIN_REWARD_MS && args.duration_ms <= MAX_REWARD_MS, "pay rewards over 1 minute to 5 years");
+    System.require(args.amount > 0 || p.bonus_unallocated > 0, "the amount must be more than 0");
+    System.require(p.bonus_funded <= U64.MAX_VALUE - args.amount, "this pool can not take more bonus rewards");
+    const fresh = p.bonus_funded + args.amount;
+    System.require(p.bonus_recycled <= U64.MAX_VALUE - fresh && p.bonus_unallocated <= U64.MAX_VALUE - fresh - p.bonus_recycled, "this pool can not take more bonus rewards");
+    if (args.amount > 0) this.takeDeposit(p.bonus_token, args.amount, "bonus", p.id, p.admin);
+    const now = this.now();
+    this.update(p, now);
+    const from = now > p.start_ms ? now : p.start_ms;
+    const end = p.bonus_period_end_ms > from && p.bonus_period_end_ms > from + args.duration_ms ? p.bonus_period_end_ms : from + args.duration_ms;
+    const rate = this.evenRate(hiLo(p.bonus_rate_hi, p.bonus_rate_lo), p.bonus_period_end_ms, from, args.amount + p.bonus_unallocated, args.duration_ms);
+    p.bonus_rate_hi = rate.hi;
+    p.bonus_rate_lo = rate.lo;
+    p.bonus_period_end_ms = end;
+    p.last_update_ms = now > p.last_update_ms ? now : p.last_update_ms;
+    p.bonus_funded += args.amount;
+    p.bonus_recycled += p.bonus_unallocated;
+    p.bonus_unallocated = 0;
+    p.bonus_reserve += args.amount;
     this.pools.put(idKey(p.id), p);
     this.poolEvent(p);
     this.leave();
@@ -563,6 +694,24 @@ export class TokenLock {
     return new token_lock.empty_object();
   }
 
+  // The admin can only make it easier to join: a lower minimum, a higher (or no) most.
+  loosen_pool_limits(args: token_lock.pool_limits_args): token_lock.empty_object {
+    this.ready();
+    this.enter();
+    const p = this.getPoolOrFail(args.id);
+    this.requireDirect(p.admin);
+    System.require(args.min_stake <= p.min_stake, "the minimum stake can only go down");
+    System.require(p.max_per_wallet == 0 ? args.max_per_wallet == 0 : (args.max_per_wallet == 0 || args.max_per_wallet >= p.max_per_wallet), "the most per wallet can only go up or be removed");
+    System.require(p.max_total == 0 ? args.max_total == 0 : (args.max_total == 0 || args.max_total >= p.max_total), "the most in all can only go up or be removed");
+    p.min_stake = args.min_stake;
+    p.max_per_wallet = args.max_per_wallet;
+    p.max_total = args.max_total;
+    this.pools.put(idKey(p.id), p);
+    this.poolEvent(p);
+    this.leave();
+    return new token_lock.empty_object();
+  }
+
   stake(args: token_lock.stake_args): token_lock.empty_object {
     this.ready();
     this.enter();
@@ -571,16 +720,57 @@ export class TokenLock {
     System.require(!Arrays.equal(args.staker, this.contractId), "the token lock can not stake");
     System.require(p.total_staked <= U64.MAX_VALUE - args.amount, "amount too large");
     this.takeDeposit(p.stake_token, args.amount, "stake", p.id, args.staker);
-    this.update(p, this.now());
+    const now = this.now();
+    this.update(p, now);
     const s = this.getStake(p.id, args.staker);
     this.checkpoint(p, s);
     if (!this.stakes.has(this.stakeKey(p.id, args.staker))) p.stakers += 1;
     s.staked += args.amount;
     p.total_staked += args.amount;
+    System.require(s.staked >= p.min_stake, "below this pool's minimum stake of " + p.min_stake.toString() + " (in base units)");
+    System.require(p.max_per_wallet == 0 || s.staked <= p.max_per_wallet, "over this pool's most per wallet of " + p.max_per_wallet.toString() + " (in base units)");
+    System.require(p.max_total == 0 || p.total_staked <= p.max_total, "over this pool's most in all of " + p.max_total.toString() + " (in base units)");
+    // The lock time counts from the wallet's last stake (and never from before the pool starts).
+    if (p.lock_ms > 0) s.unlock_ms = (now > p.start_ms ? now : p.start_ms) + p.lock_ms;
     this.stakes.put(this.stakeKey(p.id, args.staker), s);
     this.pools.put(idKey(p.id), p);
     this.leave();
     return new token_lock.empty_object();
+  }
+
+  // Rewards an early leaver gives up go back into the payout: into the running even payout's rate, or,
+  // if none is running (or the pool decays), kept for the admin's next funding. Recycled rewards count
+  // against the same 2^64 - 1 cap as funded ones, so the counters can never overflow.
+  giveBack(p: token_lock.pool, amount: u64, bonus: bool, now: u64): void {
+    if (amount == 0) return;
+    const funded = bonus ? p.bonus_funded : p.rewards_funded;
+    const recycled = bonus ? p.bonus_recycled : p.recycled;
+    const waiting = bonus ? p.bonus_unallocated : p.unallocated;
+    const end = bonus ? p.bonus_period_end_ms : p.period_end_ms;
+    const room = U64.MAX_VALUE - funded - recycled - waiting;
+    const add = amount < room ? amount : room;
+    if (!bonus && p.schedule == 0 && end > now && add > 0) {
+      const extra = u128.fromU64(add) * SCALE / u128.fromU64(end - now);
+      if (extra > u128.Zero) {
+        const r = hiLo(p.rate_hi, p.rate_lo) + extra;
+        p.rate_hi = r.hi;
+        p.rate_lo = r.lo;
+        p.recycled += add;
+        return;
+      }
+    }
+    if (bonus && end > now && add > 0) {
+      const extra = u128.fromU64(add) * SCALE / u128.fromU64(end - now);
+      if (extra > u128.Zero) {
+        const r = hiLo(p.bonus_rate_hi, p.bonus_rate_lo) + extra;
+        p.bonus_rate_hi = r.hi;
+        p.bonus_rate_lo = r.lo;
+        p.bonus_recycled += add;
+        return;
+      }
+    }
+    if (bonus) p.bonus_unallocated += add;
+    else p.unallocated += add;
   }
 
   // Takes stake back only. Rewards are a separate claim, so a broken reward token can never trap a stake.
@@ -592,8 +782,19 @@ export class TokenLock {
     const s = this.getStake(p.id, args.staker);
     System.require(args.amount > 0, "the amount must be more than 0");
     System.require(args.amount <= s.staked, "that is more than this wallet has staked");
-    this.update(p, this.now());
+    const now = this.now();
+    this.update(p, now);
     this.checkpoint(p, s);
+    if (now < s.unlock_ms) {
+      System.require(p.early_exit, "these staked tokens are locked until " + s.unlock_ms.toString() + " (ms since 1970)");
+      // Leaving early: the unclaimed rewards go back to the others.
+      const owed = s.owed;
+      const bonusOwed = s.bonus_owed;
+      s.owed = 0;
+      s.bonus_owed = 0;
+      this.giveBack(p, owed, false, now);
+      this.giveBack(p, bonusOwed, true, now);
+    }
     s.staked -= args.amount;
     p.total_staked -= args.amount;
     this.stakes.put(this.stakeKey(p.id, args.staker), s);
@@ -603,23 +804,42 @@ export class TokenLock {
     return new token_lock.empty_object();
   }
 
-  claim_rewards(args: token_lock.staker_args): token_lock.uint64 {
+  claimOf(args: token_lock.staker_args, bonus: bool): token_lock.uint64 {
     this.ready();
     this.enter();
     const p = this.getPoolOrFail(args.id);
     const s = this.getStake(p.id, args.staker);
-    this.update(p, this.now());
+    const now = this.now();
+    this.update(p, now);
     this.checkpoint(p, s);
-    const pay = s.owed < p.reward_reserve ? s.owed : p.reward_reserve;
-    System.require(pay > 0, "no rewards to claim yet");
-    s.owed -= pay;
-    p.reward_reserve -= pay;
-    p.rewards_paid += pay;
+    // In a pool with early exit, rewards wait for the lock time: otherwise leaving early would cost nothing.
+    System.require(!p.early_exit || now >= s.unlock_ms, "rewards in this pool can be claimed once the stake's lock time is over");
+    const owed = bonus ? s.bonus_owed : s.owed;
+    const reserve = bonus ? p.bonus_reserve : p.reward_reserve;
+    const pay = owed < reserve ? owed : reserve;
+    System.require(pay > 0, bonus ? "no bonus rewards to claim yet" : "no rewards to claim yet");
+    if (bonus) {
+      s.bonus_owed -= pay;
+      p.bonus_reserve -= pay;
+      p.bonus_paid += pay;
+    } else {
+      s.owed -= pay;
+      p.reward_reserve -= pay;
+      p.rewards_paid += pay;
+    }
     this.stakes.put(this.stakeKey(p.id, args.staker), s);
     this.pools.put(idKey(p.id), p);
-    this.payOut(p.reward_token, args.staker, pay, "rewards", p.id);
+    this.payOut(bonus ? p.bonus_token : p.reward_token, args.staker, pay, bonus ? "bonus" : "rewards", p.id);
     this.leave();
     return u64v(pay);
+  }
+
+  claim_rewards(args: token_lock.staker_args): token_lock.uint64 {
+    return this.claimOf(args, false);
+  }
+
+  claim_bonus(args: token_lock.staker_args): token_lock.uint64 {
+    return this.claimOf(args, true);
   }
 
   get_pool(args: token_lock.id_args): token_lock.pool {
@@ -650,6 +870,7 @@ export class TokenLock {
     this.update(p, this.now());
     this.checkpoint(p, s);
     s.earned = s.owed < p.reward_reserve ? s.owed : p.reward_reserve;
+    s.bonus_earned = s.bonus_owed < p.bonus_reserve ? s.bonus_owed : p.bonus_reserve;
     return s;
   }
 }
