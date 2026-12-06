@@ -66,6 +66,7 @@
     "burn-rewards": "node tools/burn-rewards/src/cli.js",
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:koincity-stakes": "node --test tools/koincity-stakes/e2e/koincity-stakes.e2e.js",
+    "test:liquidity-positions": "node --test tools/liquidity-positions/e2e/liquidity-positions.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
