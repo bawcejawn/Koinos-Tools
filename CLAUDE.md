@@ -32,6 +32,10 @@ Windows.
   numbered one after the last with no gaps), mark it `building` when its pull request opens, and
   switch it to `live` (with its `page`) in the pull request that builds it. Keep its id, name and
   number stable. `tests/roadmap.test.js` checks all of this.
+- Roadmap kinds: `tool`, `standard`, `research`, `guide`, and `upgrade` (a numbered change to a tool we
+  already have, named in its `upgrades` field; once live its `page` is that tool's page and the hub shows no
+  card of its own, so no tool is listed twice). Items 58 to 107 are Carl's picks from
+  `docs/chain-memory/next-100.md` (2026-12-06); the other ideas there are phase 2.
 - Before building an item, check whether something like it already exists in the Koinos community
   (official repos, docs.koinos.io/resources, npm, GitHub topic `koinos`). Say what was found, and
   link to or build on it instead of copying.
@@ -87,9 +91,11 @@ The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made 
 never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
 address on load. The book's CSP allows `connect-src 'self'` only. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
-`tools/book-site` exports it (`npm run book:export`), a pull request to `sams-koinos-book/sams-koinos-book.github.io`
-publishes it, and the Koinos Tools Pages build turns the old `book/` address into a forwarding page
-(`npm run book:forward`). After every book change merged here, publish it there too. Never add another page to the
+`tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
+every 30 minutes, so a merge here is all it takes to publish. The Koinos Tools Pages build turns the old `book/`
+address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
+it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
+on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
 book's site. No other page may read
 the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
 every link in the book opens a new tab.
@@ -220,6 +226,8 @@ npm run test:book-rewards # book reward token end to end: set up, claims once pe
 npm run build:book-sponsor-contract # build the picture book's Mana sponsor (and the reward token it pays claims for)
 npm run book:export   # the picture book's own site (sams-koinos-book.github.io) into tools/book-site/out/
 npm run book:forward  # (Pages build only) turn site/book/ into a page that forwards to the book's own site
+npm run book:icons    # redraw the book app's PNG icons from site/book/icon.svg (needs Playwright's Chromium)
+npm run test:book-app # the book as an app in a browser: install details, opens offline after one visit, Get the app, Share (needs Playwright's Chromium)
 npm run test:book-sponsor # book Mana sponsor end to end: new wallets with no KOIN claim, the sponsor pays for nothing else (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)
 npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)

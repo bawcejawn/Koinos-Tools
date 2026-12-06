@@ -11,6 +11,7 @@
 // /assets/, /lib/ and /tools.json there. Links to the tools go to the Koinos Tools site (where.js).
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,10 +54,15 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   mkdirSync(out, { recursive: true });
   const written = [];
   for (const file of readdirSync(join(site, 'book'))) {
-    let text = readFileSync(join(site, 'book', file), 'utf8');
-    if (file === 'where.js') text = text.replace("export const TOOLS_BASE = '../';", `export const TOOLS_BASE = '${TOOLS_SITE}';`);
-    if (file === 'index.html') text = text.replace('<a class="back" href="../"', `<a class="back" href="${TOOLS_SITE}"`);
-    writeFileSync(join(out, file), text);
+    if (file === 'where.js') {
+      const text = readFileSync(join(site, 'book', file), 'utf8')
+        .replace("export const TOOLS_BASE = '../';", `export const TOOLS_BASE = '${TOOLS_SITE}';`)
+        .replace('export const OWN_SITE = false;', 'export const OWN_SITE = true;');
+      writeFileSync(join(out, file), text);
+    } else if (file === 'index.html') {
+      const text = readFileSync(join(site, 'book', file), 'utf8').replace('<a class="back" href="../"', `<a class="back" href="${TOOLS_SITE}"`);
+      writeFileSync(join(out, file), text);
+    } else cpSync(join(site, 'book', file), join(out, file)); // pictures stay byte for byte
     written.push(file);
   }
   for (const [from, to] of SHARED) {
@@ -69,11 +75,51 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
     cpSync(join(lib, f), join(out, 'lib', f));
     written.push(`lib/${f}`);
   }
+  writeFileSync(join(out, 'sw.js'), serviceWorker(out, written));
+  written.push('sw.js');
   writeFileSync(join(out, 'README.md'), README);
   writeFileSync(join(out, 'LICENSE'), readFileSync(join(root, 'LICENSE'), 'utf8'));
   writeFileSync(join(out, '.nojekyll'), '');
   written.push('README.md', 'LICENSE', '.nojekyll');
   return written.sort();
+}
+
+// The offline copy (the book as an app). Its name carries a fingerprint of every file, so each new version of
+// the book makes a new copy and the old one is deleted. Pages are fetched fresh first and the copy is used
+// only without internet, so readers always get the newest book when online. Only this site's own files are
+// kept: nothing from other sites, and never the guest wallet (it lives in localStorage, not in requests).
+export function serviceWorker(out, files) {
+  const keep = files.filter((f) => !f.startsWith('.') && f !== 'sw.js').sort();
+  const hash = createHash('sha256');
+  for (const f of keep) hash.update(f).update('\0').update(readFileSync(join(out, f))).update('\0');
+  const version = hash.digest('hex').slice(0, 16);
+  return `// Made by tools/book-site (npm run book:export). Do not edit.
+const CACHE = 'sams-book-${version}';
+const FILES = ${JSON.stringify(['./', ...keep.map((f) => `./${f}`)], null, 2)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys()
+    .then((names) => Promise.all(names.filter((n) => n.startsWith('sams-book-') && n !== CACHE).map((n) => caches.delete(n))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(fetch(request).then((response) => {
+    if (response.ok && response.type === 'basic') {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  }).catch(async () => (await caches.match(request, { ignoreSearch: true }))
+    ?? (request.mode === 'navigate' ? caches.match('./index.html') : Response.error())));
+});
+`;
 }
 
 export const FORWARD_HTML = `<!DOCTYPE html>

@@ -5,8 +5,12 @@
 export const STATUSES = ['planned', 'building', 'live', 'removed'];
 const SOON = (t) => t.status === 'planned' || t.status === 'building';
 // Every tool the hub shows: live ones in their groups, the rest under Coming soon. Removed ones are left out.
-const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed');
-export const KINDS = ['tool', 'standard', 'research'];
+// A live upgrade lives on the page of the tool it upgrades, so the hub shows no card of its own for it.
+export const isLiveUpgrade = (t) => t.kind === 'upgrade' && t.status === 'live';
+const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
+// upgrade: a numbered change to a tool we already have (names that tool in `upgrades`), so the hub
+// never gets a second tool for the same job. guide: a plain-words how-to page.
+export const KINDS = ['tool', 'standard', 'research', 'guide', 'upgrade'];
 // Groups on the hub page, in the order they are shown. Each tool names one by its id;
 // short is the word used in the README roadmap's Group column.
 export const CATEGORIES = [
@@ -80,7 +84,19 @@ export function validateRegistry(registry) {
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
     }
+    if ((tool.kind === 'upgrade') !== (tool.upgrades !== undefined)) {
+      problems.push(`${where}: an upgrade names the tool it upgrades in "upgrades", and only an upgrade has that field`);
+    }
   });
+  // An upgrade names a tool that is not itself an upgrade, and once live it uses that tool's page.
+  for (const tool of registry.tools.filter((t) => t?.kind === 'upgrade' && t.upgrades !== undefined)) {
+    const target = registry.tools.find((t) => t?.id === tool.upgrades);
+    if (!target || target.kind === 'upgrade' || target.status === 'removed') {
+      problems.push(`${tool.id} upgrades "${tool.upgrades}", which must be a tool on the list (not an upgrade, not removed)`);
+    } else if (tool.status === 'live' && tool.page !== target.page) {
+      problems.push(`${tool.id} is a live upgrade, so its page must be the page of ${target.id} (${target.page})`);
+    }
+  }
   return problems;
 }
 
@@ -99,7 +115,7 @@ const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live
 // Each tool is shown once, in its group. A search box and jump links sit on top, so the page
 // stays easy to use with 100+ tools. Status is a small badge on the card, not its own section.
 
-const KIND_BADGES = { standard: 'Standard', research: 'Research' };
+const KIND_BADGES = { standard: 'Standard', research: 'Research', guide: 'Guide', upgrade: 'Upgrade' };
 const SOON_LABELS = { planned: 'Coming soon', building: 'Being built' };
 
 // The words a search looks in: name, summary, group and kind. Lowercase.
@@ -153,7 +169,7 @@ export function renderCards(registry) {
 }
 
 function liveIn(registry, categoryId) {
-  return hubOrder(registry.tools.filter((t) => t.category === categoryId && t.status === 'live'));
+  return hubOrder(registry.tools.filter((t) => t.category === categoryId && t.status === 'live' && !isLiveUpgrade(t)));
 }
 
 // One section per group that has live tools, in CATEGORIES order, then one folded "Coming soon"
@@ -228,7 +244,7 @@ export function roadmapSummary(registry) {
   return { total: tools.length - count('removed'), live: count('live'), building: count('building'), planned: count('planned'), removed: count('removed'), next };
 }
 
-const KIND_LABELS = { tool: 'Tool', standard: 'Standard', research: 'Research' };
+const KIND_LABELS = { tool: 'Tool', standard: 'Standard', research: 'Research', guide: 'Guide', upgrade: 'Upgrade' };
 
 function groupOf(tool) {
   return CATEGORIES.find((c) => c.id === tool.category);

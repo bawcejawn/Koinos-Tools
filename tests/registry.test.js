@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CATEGORIES, escapeHtml, filterHub, hubCountText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -43,7 +43,7 @@ test('README roadmap shows each tool\'s group', () => {
   }
 });
 
-const onSite = registry.tools.filter((t) => t.status !== 'removed');
+const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
 
 test('hub groups tools by category, in group order, and skips empty groups', () => {
   const html = renderGroups(registry);
@@ -73,13 +73,13 @@ test('hub page loads the hub script and the tool list container', () => {
 test('the hub shows every tool exactly once (Carl: no duplicate "ready" section)', () => {
   const html = renderHub(registry);
   for (const tool of registry.tools) {
-    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' ? 0 : 1, tool.id);
+    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' || isLiveUpgrade(tool) ? 0 : 1, tool.id);
   }
   assert.equal(html.match(/<article/g).length, onSite.length);
   assert.ok(!html.includes('Ready to use now'));
   // every live tool's card is a link to its page (the whole card is clickable); koilib fixes, which
   // Carl could not find, is one
-  for (const tool of registry.tools.filter((t) => t.status === 'live')) {
+  for (const tool of registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t))) {
     assert.ok(html.includes(`<h3><a href="./${tool.page}/">${escapeHtml(tool.name)}</a></h3>`), tool.id);
     assert.ok(html.includes(`<p>${escapeHtml(tool.tagline)}</p>`), `${tool.id}: the card shows its one-line tagline`);
   }
@@ -169,4 +169,30 @@ test('the hub has a "Support this project" spot; a tip address, once set, must b
   assert.deepEqual(validateRegistry({ ...good(), donate: { koinos: '1KoinosAddressxxxxxxxxxxxxxx' } }), []);
   assert.ok(validateRegistry({ ...good(), donate: { koinos: '<script>' } }).some((p) => p.includes('donate')));
   assert.ok(validateRegistry({ ...good(), donate: { koinos: '0xabc' } }).some((p) => p.includes('donate')));
+});
+
+test('an upgrade names the tool it upgrades, and once live it shares that page and has no hub card', () => {
+  const base = good().tools[0];
+  const tool = { ...base, status: 'live', page: 'a-tool' };
+  const up = { ...base, id: 'a-tool-more', number: 2, name: 'A, more', kind: 'upgrade', upgrades: 'a-tool' };
+  assert.deepEqual(validateRegistry({ tools: [tool, up] }), []);
+  assert.deepEqual(validateRegistry({ tools: [tool, { ...up, status: 'live', page: 'a-tool' }] }), []);
+  assert.match(validateRegistry({ tools: [tool, { ...up, status: 'live', page: 'elsewhere' }] }).join(), /must be the page of a-tool/);
+  assert.match(validateRegistry({ tools: [tool, { ...up, upgrades: 'nothing' }] }).join(), /upgrades "nothing"/);
+  assert.match(validateRegistry({ tools: [tool, { ...up, upgrades: undefined }] }).join(), /names the tool it upgrades/);
+  assert.match(validateRegistry({ tools: [{ ...tool, upgrades: 'a-tool' }] }).join(), /only an upgrade has that field/);
+  assert.match(validateRegistry({ tools: [tool, { ...up, id: 'u2', number: 3 }, { ...up, upgrades: 'u2' }] }).join(), /not an upgrade/);
+  // Planned: shown under Coming soon with an Upgrade badge. Live: no card of its own, not counted.
+  const planned = renderHub({ tools: [tool, up] });
+  assert.match(planned, /data-id="a-tool-more"[\s\S]*>Upgrade</);
+  const live = { tools: [tool, { ...up, status: 'live', page: 'a-tool' }] };
+  assert.ok(!renderHub(live).includes('data-id="a-tool-more"'));
+  assert.match(renderHub(live), /Showing all 1 tools\./);
+  assert.equal(filterHub(live, '').ids.size, 1);
+});
+
+test('every upgrade on the real list names a real tool', () => {
+  for (const t of registry.tools.filter((x) => x.kind === 'upgrade')) {
+    assert.ok(registry.tools.some((x) => x.id === t.upgrades && x.kind !== 'upgrade'), `${t.id} upgrades ${t.upgrades}`);
+  }
 });
