@@ -188,28 +188,39 @@ test('mainnet switch, Koinos: a new lock is refused before the node or the walle
 test('claim step: the checks before a claim, in plain words', async () => {
   const { claimProblems } = await import('../src/claim.js');
   const lock = theirs();
-  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW }), []);
-  assert.match((await claimProblems({ lock, secret: '02'.repeat(32), now: NOW })).join(' '), /does not open/);
-  assert.match((await claimProblems({ lock: theirs({ state: 2 }), secret: SECRET, now: NOW })).join(' '), /already claimed/);
-  assert.match((await claimProblems({ lock: theirs({ state: 3 }), secret: SECRET, now: NOW })).join(' '), /refunded/);
-  assert.match((await claimProblems({ lock: null, secret: SECRET, now: NOW })).join(' '), /not found/);
+  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW, offer }), []);
+  assert.match((await claimProblems({ lock, secret: '02'.repeat(32), now: NOW, offer })).join(' '), /does not open/);
+  assert.match((await claimProblems({ lock: theirs({ state: 2 }), secret: SECRET, now: NOW, offer })).join(' '), /already claimed/);
+  assert.match((await claimProblems({ lock: theirs({ state: 3 }), secret: SECRET, now: NOW, offer })).join(' '), /refunded/);
+  assert.match((await claimProblems({ lock: null, secret: SECRET, now: NOW, offer })).join(' '), /not found/);
   const soon = theirs({ deadline: NOW + 3 * HOUR - 1 });
-  assert.match((await claimProblems({ lock: soon, secret: SECRET, now: NOW })).join(' '), /less than 3 hours/);
+  assert.match((await claimProblems({ lock: soon, secret: SECRET, now: NOW, offer })).join(' '), /less than 3 hours/);
+  // review finding 6: a first claim (secret private) must match the maker's own offer, field by field
+  assert.match((await claimProblems({ lock, secret: SECRET, now: NOW })).join(' '), /needs the offer from your swap backup/);
+  assert.match((await claimProblems({ lock: theirs({ receiver: EVM_HTLC }), secret: SECRET, now: NOW, offer })).join(' '), /pays someone else/);
+  assert.match((await claimProblems({ lock: theirs({ amount: 1n }), secret: SECRET, now: NOW, offer })).join(' '), /another amount/);
+  assert.match((await claimProblems({ lock: theirs({ token: MAKER_EVM }), secret: SECRET, now: NOW, offer })).join(' '), /another token/);
   assert.deepEqual(await claimProblems({ lock: soon, secret: SECRET, now: NOW, secretPublic: true }), [], 'a public secret: claim right away');
   assert.match((await claimProblems({ lock: soon, secret: SECRET, now: soon.deadline, secretPublic: true })).join(' '), /deadline has passed/);
 });
 
-test('claim step: a first claim to an address the token would not pay is refused before the wallet opens (fix 3)', async () => {
+test('claim step: a first claim to an address the token would not pay is refused before the wallet opens (fix 3)', async (t) => {
   const { claimSwap } = await import('../src/claim.js');
+  // the claim step checks the contract's code first: this needs the EVM build (npm run build:htlc-evm; CI's e2e job)
+  const { existsSync, readFileSync } = await import('node:fs');
+  const build = new URL('../evm/build/HtlcSwap.json', import.meta.url);
+  if (!existsSync(build)) { t.skip('build the EVM contract first (npm run build:htlc-evm)'); return; }
+  const runtime = JSON.parse(readFileSync(build, 'utf8')).runtime;
   const evm = CHAINS['evm-31337'];
   const word = (v) => BigInt(v).toString(16).padStart(64, '0');
   const USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
-  const lockWords = `0x${[word(`0x${MAKER_EVM.slice(2)}`), word(`0x${EVM_HTLC.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0)].join('')}`;
+  const lockWords = `0x${[word(`0x${EVM_HTLC.slice(2)}`), word(`0x${MAKER_EVM.slice(2)}`), word(BigInt(USDC)), word(5), HASH, word(Math.floor((NOW + 24 * HOUR) / 1000)), word(1), word(0), word(1), '00'.repeat(32), word(0)].join('')}`;
   const saved = globalThis.fetch;
   globalThis.fetch = async (_u, init) => {
     const { method, params } = JSON.parse(init.body);
     const reply = (x) => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, ...x }) });
     if (method === 'eth_getBlockByNumber') return reply({ result: { timestamp: `0x${(NOW / 1000).toString(16)}` } });
+    if (method === 'eth_getCode') return reply({ result: runtime });
     if (method === 'eth_call' && params[0].from) return reply({ error: { message: 'execution reverted: Blacklistable: account is blacklisted' } });
     if (method === 'eth_call') return reply({ result: lockWords });
     throw new Error(`unexpected ${method}`);
@@ -217,11 +228,29 @@ test('claim step: a first claim to an address the token would not pay is refused
   const asked = [];
   const wallet = { request: async ({ method }) => { asked.push(method); throw new Error('the wallet must not open'); } };
   try {
-    await assert.rejects(claimSwap({ chain: evm, contract: EVM_HTLC, id: 1n, secret: SECRET, url: 'http://x', wallet, from: MAKER_EVM }), /would not pay .*blacklisted.*Don't claim now.*Nothing was sent/);
+    const usdcOffer = { ...offer, want: { ...offer.want, token: USDC, amount: '5' } };
+    await assert.rejects(claimSwap({ chain: evm, contract: EVM_HTLC, id: 1n, secret: SECRET, offer: usdcOffer, url: 'http://x', wallet, from: MAKER_EVM }), /would not pay .*blacklisted.*Don't claim now.*Nothing was sent/);
     assert.deepEqual(asked, []);
     // with the secret already public, the claim goes on (version 2 records it; the payment waits)
     await assert.rejects(claimSwap({ chain: evm, contract: EVM_HTLC, id: 1n, secret: SECRET, secretPublic: true, url: 'http://x', wallet, from: MAKER_EVM }), /Could not reach/, 'it went past the payment check, on to the chain check');
   } finally {
     globalThis.fetch = saved;
   }
+});
+
+// ---------- findings of the independent review (2026-12-06) ----------
+
+test('review 1: once the maker\'s own lock was claimed (the secret is public), the maker may claim at once, whatever time is left', () => {
+  const p = plan({ makerLock: lockOf({ state: 2 }), takerLock: theirs({ deadline: NOW + HOUR }) });
+  assert.deepEqual(ids(p), ['claim-want']);
+  assert.match(p.warnings.join(' '), /already claimed, so your secret is public: claim now/);
+  assert.doesNotMatch(p.warnings.join(' '), /Don't claim/);
+});
+
+test('review 5: with the mainnet switch off, a mainnet offer still opens: no new lock, but claims and refunds stay', () => {
+  const off = plan({ role: 'taker', canLock: false });
+  assert.deepEqual(ids(off), []);
+  assert.match(off.warnings.join(' '), /switched off.*Claims and refunds still work/);
+  assert.deepEqual(ids(plan({ role: 'taker', canLock: false, takerLock: theirs({ state: 2, payout: 1 }) })), ['claim-give']);
+  assert.deepEqual(ids(plan({ role: 'viewer', canLock: false, makerLock: lockOf({ deadline: NOW }) })), ['refund-give']);
 });

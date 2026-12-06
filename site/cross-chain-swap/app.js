@@ -16,22 +16,23 @@ import * as koinos from '../lib/tools/cross-chain-swap/src/koinos.js';
 import { claimSwap, payOutSwap } from '../lib/tools/cross-chain-swap/src/claim.js';
 import {
   backupFileName, checkAddressFor, checkMakerLock, checkOffer, checkTokenFor, decodeBackup, decodeOffer, encodeBackup, encodeOffer, hashOf, knownToken,
-  makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, takerDeadline, timeLeft,
+  makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
 
 const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
 // backups: hashlock -> { secret, offer }, in this page's memory only (gone when the tab closes, by design).
-const state = { kondor: [], evm: '', busy: false, armed: null, swap: null, backups: new Map(), network: 'test' };
+// claimsSent: hashlocks whose claim this page's wallet sent (or the person ticked that one was sent), in memory only.
+const state = { kondor: [], evm: '', busy: false, armed: null, swap: null, backups: new Map(), claimsSent: new Set(), network: 'test' };
 const plain = (t, max = 40) => String(t ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
 
-// What the maker made, WITHOUT the secret, so "Your offers in this browser" can list them: the terms and whether a
-// claim was tried. Never trusted for a claim: the terms come from the swap backup (the taker writes reply links,
-// and other pages on this site share this storage).
+// What the maker made, WITHOUT the secret, so "Your offers in this browser" can list them. Never trusted for a
+// claim: the terms come from the swap backup (the taker writes reply links, and other pages on this site share
+// this storage). Whether a claim was tried is kept in memory only, for the same reason.
 const NOTE_PREFIX = 'koinos-tools:cross-chain-swap:offer:';
 const OLD_SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';
 function saveNote(hashlock, note) {
-  localStorage.setItem(`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer, claimTried: note.claimTried === true }));
+  localStorage.setItem(`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer }));
 }
 function loadNote(hashlock) {
   try {
@@ -243,14 +244,18 @@ async function lockOn(chain, contract, { sender, receiver, token, amount, hashlo
 }
 
 // The claim step is one function in tools/cross-chain-swap/src/claim.js (easy for another app to wrap).
-// secretPublic: the secret is already on a chain (the taker's claim, or the maker's retry).
-function claim(chain, contract, id, secret, secretPublic, onStep) {
+// secretPublic: the secret is already on a chain (the taker's claim, or the maker's retry). offer: the terms from
+// the maker's swap backup (a first claim must pay exactly these).
+function claim(chain, contract, id, secret, secretPublic, onStep, offer) {
   if (chain.kind === 'koinos') {
     const payer = koinosWallet();
-    return claimSwap({ chain, contract, id, secret, secretPublic, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(payer), koinos });
+    return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(payer), koinos });
   }
-  return claimSwap({ chain, contract, id, secret, secretPublic, onStep, url: chain.rpc, wallet: window.ethereum, from: evmWallet() });
+  return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, url: chain.rpc, wallet: window.ethereum, from: evmWallet() });
 }
+// The maker's offer for a first claim: the backup's terms (checked equal to the link's by sameTerms in openSwap),
+// with the lock number and deadline the chain shows.
+const backupOffer = (offer) => (state.backups.has(offer.hashlock) ? offer : null);
 
 async function refund(chain, contract, id, onStep) {
   if (chain.kind === 'koinos') {
@@ -489,7 +494,10 @@ async function openSwap(text) {
   const { offer, takerLock } = parseLink(text);
   // Mainnet offers open only while the switch is on and "Real money" is picked; claims and refunds of locks made
   // before a switch-off still work from "Get coins back" (lock numbers), which never needs the switch.
-  if (isMainnet(CHAINS[offer.give.chain]) && state.network !== 'mainnet') throw new Error('This is a MAINNET (real money) offer. Pick "Real money" at the top first.');
+  // A mainnet offer opens whatever the switch says, so its locks can always be claimed or refunded; only a NEW
+  // lock needs the switch (canLock below, and assertCanLock in the library).
+  const mainnet = isMainnet(CHAINS[offer.give.chain]);
+  if (mainnet && state.network !== 'mainnet') say('network-status', 'This is a MAINNET (real money) swap.', 'bad');
   const give = chainView(offer.give.chain);
   const want = chainView(offer.want.chain);
   // the contracts named in a link must run the code published here, on the chains the page reaches
@@ -506,7 +514,7 @@ async function openSwap(text) {
   }
   const role = isMaker ? 'maker' : isMine(give, offer.takerReceive) ? 'taker' : 'viewer';
   state.swap = {
-    offer, give, want, makerLock, takerLock: takerLockRead, role, secret: isMaker ? made.secret : '', claimTried: isMaker && loadNote(offer.hashlock)?.claimTried === true,
+    offer, give, want, makerLock, takerLock: takerLockRead, role, secret: isMaker ? made.secret : '', claimTried: isMaker && state.claimsSent.has(offer.hashlock), canLock: !mainnet || mainnetReady(),
     giveMeta: await tokenMeta(give, offer.give.token), wantMeta: await tokenMeta(want, offer.want.token),
     giveNow: await nowOn(give), wantNow: await nowOn(want),
   };
@@ -642,22 +650,19 @@ function runAction(id) {
       const fresh = await readLock(s.want, offer.want.contract, s.takerLock.id);
       const q = planActions({ ...s, takerLock: fresh, wantNow: await nowOn(s.want), takerProblems: [] });
       if (!q.actions.some((a) => a.id === 'claim-want')) throw new Error(`${q.warnings.join(' ')} Nothing was sent.`);
-      // From the wallet on, the secret may become public even if the claim fails: a retry is then allowed until the deadline.
-      const retry = s.claimTried;
-      saveNote(offer.hashlock, { offer, claimTried: true });
+      // Once the claim has left the wallet, the secret may be public even if the claim fails: a retry is then
+      // allowed until the deadline. Marked only from the 'send' / 'wait' step on (a "no" in the wallet is no claim).
+      const retry = secretMayBePublic(s);
+      let sent = false;
+      const marking = (x) => { if (x === 'send' || x === 'wait') { sent = true; state.claimsSent.add(offer.hashlock); } step(x); };
       try {
-        const r = await claim(s.want, offer.want.contract, s.takerLock.id, s.secret, retry, step);
-        s.claimTried = true;
+        const r = await claim(s.want, offer.want.contract, s.takerLock.id, s.secret, retry, marking, backupOffer(offer));
         return r.payout === 'waiting'
           ? 'Claimed: the swap counts, and the taker can now claim theirs. But the token refused to pay you right now (frozen or paused): press "Retry" later.'
           : `Done: you got the coins at ${offer.makerReceive}. The taker can now claim theirs.`;
       } catch (e) {
-        if (/Nothing was sent/.test(String(e?.message))) {
-          if (!retry) saveNote(offer.hashlock, { offer, claimTried: false });
-          throw e;
-        }
-        s.claimTried = true;
-        throw new Error(`${walletError(e)} If your claim reached the chain and failed there, your secret is public now: press Claim again `
+        if (!sent) throw e;
+        throw new Error(`${walletError(e)} Your claim was sent, so your secret may be public now: press Claim again `
           + `right away while the taker's lock is still open (${timeLeft(fresh.deadline - await nowOn(s.want))} left).`);
       }
     },
@@ -665,7 +670,7 @@ function runAction(id) {
       const fresh = await readLock(s.want, offer.want.contract, s.takerLock.id);
       const secret = await secretFromTakerLock(offer, fresh);
       if (!secret) throw new Error('The secret is not public yet. Nothing was sent.');
-      const r = await claim(s.give, offer.give.contract, offer.makerLock, secret, true, step);
+      const r = await claim(s.give, offer.give.contract, offer.makerLock, secret, true, step, null);
       return r.payout === 'waiting'
         ? 'Claimed: the swap is complete, but the token refused to pay right now (frozen or paused). Press "Retry" later.'
         : `Done: the maker's coins went to ${offer.takerReceive}.`;
@@ -680,6 +685,9 @@ function runAction(id) {
 
 function showActions() {
   const s = state.swap;
+  // the maker can say a claim was already sent (another browser, or before a reload): the secret may be public
+  $('claim-sent-box').hidden = !(s.role === 'maker' && s.takerLock?.state === 1);
+  $('claim-sent').checked = state.claimsSent.has(s.offer.hashlock);
   const plan = planActions({ ...s, takerProblems: s.role === 'taker' && !s.takerLock ? takerProblems(s) : [] });
   for (const w of plan.warnings) $('swap-box').append(el('p', { class: 'warn', text: w }));
   const out = plan.actions.map((a) => actionButton(a.label, a.id, runAction(a.id), a.secondary));
@@ -798,6 +806,16 @@ $('load-backup').addEventListener('click', async () => {
   } catch (e) {
     say('backup-status', e.message, 'bad');
   }
+});
+
+$('claim-sent').addEventListener('change', () => {
+  const s = state.swap;
+  if (!s) return;
+  if ($('claim-sent').checked) state.claimsSent.add(s.offer.hashlock);
+  else state.claimsSent.delete(s.offer.hashlock);
+  s.claimTried = state.claimsSent.has(s.offer.hashlock);
+  disarm();
+  showSwap();
 });
 
 for (const id of ['net-test', 'net-main']) $(id).addEventListener('change', () => setNetwork($('net-main').checked ? 'mainnet' : 'test'));

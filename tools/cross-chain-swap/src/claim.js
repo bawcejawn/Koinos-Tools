@@ -2,11 +2,14 @@
 // (A Few Pools, Carl's other project, plans to show these swaps on its own page and add its fee around a claim that
 // succeeded. That fee is not built here: a wrapper calls claimSwap, and acts on its result.)
 //
-//   const r = await claimSwap({ chain, contract, id, secret, wallet | signer, ... });
+//   const r = await claimSwap({ chain, contract, id, secret, offer, wallet | signer, ... });
 //   r = { chain, contract, id, hash?, lock, payout: 'paid' | 'waiting' }
 //
 // Before the wallet opens it checks, from the chain itself:
+//  - the contract runs the published swap code (EVM: RUNTIME_CODE; Koinos: TEMPLATE_CODE, in sendKoinosAction);
 //  - the lock is open, and the secret opens its hashlock;
+//  - a first claim (the maker's): the lock pays exactly what the maker's offer asks (pass `offer`, from the maker's
+//    swap backup, never from a link): receiver, token, amount and hashlock (checkTakerLock);
 //  - first claims (the secret is not public yet) need CLAIM_SAFETY_HOURS left: a claim that lands late fails but
 //    still shows the secret (fix 2). Pass secretPublic: true when the secret is already on a chain (the taker's
 //    claim, or the maker's retry): then any time before the deadline will do;
@@ -15,16 +18,22 @@
 //    secret public, the claim goes ahead anyway: contract version 2 records it and the payment waits for payOut.
 // Nothing here sees a private key: Kondor (Koinos) or the person's EIP-1193 wallet (EVM) signs.
 
-import { CLAIM_SAFETY_MIN, secretMatches } from './swap.js';
-import { buildEvmClaim, buildEvmPayOut, canReceive, evmNow, readEvmLock, sendEvmTx } from './evm.js';
+import { CLAIM_SAFETY_MIN, checkTakerLock, secretMatches } from './swap.js';
+import { buildEvmClaim, buildEvmPayOut, canReceive, evmNow, readEvmHtlc, readEvmLock, sendEvmTx } from './evm.js';
 
 const MINUTE = 60_000;
 
 /** The checks before a claim, as a list of problems in plain words (empty = fine). Pure: tested on its own. */
-export async function claimProblems({ lock, secret, now, secretPublic = false }) {
+export async function claimProblems({ lock, secret, now, secretPublic = false, offer }) {
   const p = [];
   if (!lock || lock.id === 0n) return ['That lock was not found on the chain.'];
   if (lock.state !== 1) return [lock.state === 2 ? 'That lock was already claimed.' : 'That lock was refunded or closed.'];
+  if (!secretPublic) {
+    // the secret is still private: claim only a lock that pays what the maker's own offer asks
+    if (!offer) return ['A first claim needs the offer from your swap backup.'];
+    const terms = checkTakerLock(offer, lock, now, { retry: true }).filter((x) => !/too soon/.test(x));
+    if (terms.length) return terms;
+  }
   if (!(await secretMatches(secret, lock.hashlock))) p.push('The secret does not open this lock.');
   if (now >= lock.deadline) p.push('Its deadline has passed: it can only be refunded now.');
   else if (!secretPublic && lock.deadline - now < CLAIM_SAFETY_MIN * MINUTE) {
@@ -38,12 +47,14 @@ export async function claimProblems({ lock, secret, now, secretPublic = false })
  * signer } and koinos (this repo's src/koinos.js module, passed in so this file loads without koilib).
  * Throws in plain words, with "Nothing was sent." when the wallet never opened.
  */
-export async function claimSwap({ chain, contract, id, secret, secretPublic = false, onStep = () => {}, url, wallet, from, provider, nodeUrl, signer, koinos }) {
+export async function claimSwap({ chain, contract, id, secret, secretPublic = false, offer, onStep = () => {}, url, wallet, from, provider, nodeUrl, signer, koinos }) {
   const stop = (p) => { throw new Error(`${p.join(' ')} Nothing was sent.`); };
   if (chain.kind === 'evm') {
     onStep('check');
+    const code = await readEvmHtlc(url, contract);
+    if (!code.ok) stop([code.reason]);
     const lock = await readEvmLock(url, contract, id);
-    const p = await claimProblems({ lock, secret, now: await evmNow(url), secretPublic });
+    const p = await claimProblems({ lock, secret, now: await evmNow(url), secretPublic, offer });
     if (p.length) stop(p);
     const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
     if (!pay.ok && !secretPublic) stop([pay.reason, 'Don\'t claim now: your secret would become public while you can\'t be paid. Wait, and refund after your own deadline.']);
@@ -56,7 +67,7 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
   const r = await koinos.sendKoinosAction({
     provider, nodeUrl, signer, htlc: contract, action: 'claim', id, secret, chain, onStep,
     check: async (l, now) => {
-      problems = await claimProblems({ lock: l, secret, now, secretPublic });
+      problems = await claimProblems({ lock: l, secret, now, secretPublic, offer });
       if (problems.length) stop(problems);
     },
   });
@@ -65,6 +76,8 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
 
 /** EVM: retries a claimed lock's waiting payment (anyone may; it only goes to the receiver). */
 export async function payOutSwap({ chain, contract, id, url, wallet, from, onStep = () => {} }) {
+  const code = await readEvmHtlc(url, contract);
+  if (!code.ok) throw new Error(`${code.reason} Nothing was sent.`);
   const lock = await readEvmLock(url, contract, id);
   if (lock.state !== 2 || lock.payout !== 2) throw new Error('That lock has no waiting payment. Nothing was sent.');
   const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });

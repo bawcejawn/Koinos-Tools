@@ -11,6 +11,9 @@ import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/seal
 import { ENTRY, HTLC_ABI } from './abi.js';
 import { assertCanLock } from './chains.js';
 
+// The Mana limit of a claim (measured on a local chain: well under this; see e2e/swap.e2e.js).
+export const CLAIM_RC_LIMIT = 30_000_000n;
+
 const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
 export const TEMPLATE = 'koinos-tools-htlc/1';
@@ -135,7 +138,13 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   } else {
     throw new Error('Unknown action.');
   }
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  // A claim carries the secret: no signed dry run (it would hand the node a signed claim it could send late), a
+  // fixed Mana limit instead, and the checks run again after the wallet signed (a wallet window left open for hours).
+  const claimOptions = action === 'claim' ? {
+    rcLimit: CLAIM_RC_LIMIT,
+    beforeSend: async () => { await check(await readKoinosLock({ provider, address: htlc, id }), await chainNow(provider)); },
+  } : {};
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, ...claimOptions });
   onStep('confirm');
   const lock = action === 'lock'
     ? await findKoinosLock({ provider, address: htlc, sender: me, hashlock: args.hashlock })

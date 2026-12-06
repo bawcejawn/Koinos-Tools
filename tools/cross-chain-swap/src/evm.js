@@ -226,7 +226,10 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
   };
 }
 export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' });
-export const buildEvmClaim = (contract, id, secret) => ({ to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0' });
+// A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
+// node to estimate it: that would show the secret to the wallet's node before the person confirms.
+export const CLAIM_GAS = '0x61a80'; // 400000
+export const buildEvmClaim = (contract, id, secret) => ({ to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
@@ -276,7 +279,7 @@ export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000
   if ([SEL.lock, SEL.approve].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
-  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, data: tx.data, value: tx.value, chainId: hexChain(chain) }] });
+  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
   onStep('wait');
   const r = await waitForReceipt(url, hash, waitMs, sleep);

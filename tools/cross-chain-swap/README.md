@@ -81,6 +81,13 @@ An independent review (2026-12-05) found three things to settle before real mone
 
 Still true on any chain: if a token's issuer freezes the swap contract itself, its payments wait until unfrozen.
 
+Also from the independent review (2026-12-06): a first claim must match the maker's backup terms inside
+`claimSwap` too; "a claim was sent" is kept in memory only (or ticked by the person), never in shared storage; once
+the maker's own lock was claimed, the maker may claim at once; a Koinos claim skips the signed dry run (the node
+would hold a signed claim it could send late) and re-checks the deadline after the wallet signs; an EVM claim sends
+its own gas limit, so the wallet need not show the secret to a node to estimate it. Mainnet allows only listed
+tokens: a token that reverts in odd ways could still make a claim fail, so adding one needs a review.
+
 ## The mainnet switch (off)
 
 `MAINNET.swaps` in `src/chains.js` is `false`. While off: no new lock on any mainnet (the library refuses, the

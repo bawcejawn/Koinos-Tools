@@ -245,14 +245,19 @@ export const backupFileName = (hashlock) => `koinos-swap-backup-${String(hashloc
 
 /**
  * What the page offers now, decided from the chains alone. s: { role: 'maker' (the backup is loaded) | 'taker' |
- * 'viewer', offer, makerLock, takerLock (null: none yet), giveNow, wantNow (each chain's time, ms), claimTried,
- * takerProblems (the taker's checks before locking, from the page) }.
+ * 'viewer', offer, makerLock, takerLock (null: none yet), giveNow, wantNow (each chain's time, ms), claimTried (this
+ * page's wallet sent a claim, or the person ticked that one was sent), takerProblems (the taker's checks before
+ * locking, from the page), canLock (false: no new lock, the mainnet switch is off) }.
  * Returns { actions: [{ id, label, secondary? }], warnings: [text], next: text }.
  * - Anyone may refund an open lock once its deadline passed (it can only go back to its sender), so there is
  *   always a way back, even for a maker who lost the backup.
- * - The maker claims only with CLAIM_SAFETY_HOURS left (or right away again after a tried claim).
+ * - The maker claims only with CLAIM_SAFETY_HOURS left, unless the secret may already be public: a claim was tried,
+ *   or the maker's own lock was claimed (then the maker must claim at once, whatever time is left).
  * - A claimed lock whose payment waits (a frozen or paused token) gets "Retry the payment".
  */
+/** The maker's secret may already be public: a claim was sent, or the maker's own lock was claimed with it. */
+export const secretMayBePublic = (s) => s.claimTried === true || s.makerLock?.state === 2;
+
 export function planActions(s) {
   const actions = [];
   const warnings = [];
@@ -261,11 +266,14 @@ export function planActions(s) {
   const takerOpen = t?.state === 1;
   const add = (id, label, secondary = false) => actions.push({ id, label, ...(secondary ? { secondary: true } : {}) });
   if (s.role === 'taker' && !t && makerOpen) {
-    if (s.takerProblems?.length) warnings.push(`Don't lock: ${s.takerProblems.join(' ')}`);
+    if (s.canLock === false) warnings.push('Mainnet swaps are switched off for now: no new lock can be made. Claims and refunds still work.');
+    else if (s.takerProblems?.length) warnings.push(`Don't lock: ${s.takerProblems.join(' ')}`);
     else add('take', 'Lock my side');
   }
   if (s.role === 'maker' && takerOpen) {
-    const p = checkTakerLock(offer, t, s.wantNow, { retry: s.claimTried });
+    const secretPublic = secretMayBePublic(s);
+    const p = checkTakerLock(offer, t, s.wantNow, { retry: secretPublic });
+    if (m?.state === 2 && !p.length) warnings.push('Your own lock was already claimed, so your secret is public: claim now.');
     if (!p.length) add('claim-want', 'Claim');
     else if (p.length === 1 && p[0] === TOO_LATE) {
       warnings.push(`Don't claim: ${TOO_LATE} A claim that arrives late still shows your secret, and the taker could take both sides. `

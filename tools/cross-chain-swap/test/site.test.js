@@ -27,7 +27,7 @@ test('fix 1: the swap secret is never put in the browser\'s storage; the maker s
   // localStorage keeps only the offer notes (no secret), and removes the old secret entries of version 1
   assert.deepEqual([...new Set([...app.matchAll(/localStorage\.(\w+)\b/g)].map((m) => m[1]))].sort(), ['getItem', 'key', 'length', 'removeItem', 'setItem']);
   const sets = [...app.matchAll(/localStorage\.setItem\(([^;]+)\);/g)].map((m) => m[1]);
-  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer, claimTried: note.claimTried === true })']);
+  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer })']);
   assert.doesNotMatch(app, /saveNote\([^)]*secret/);
   assert.doesNotMatch(app, /indexedDB|document\.cookie|caches\.open/);
   assert.match(app, /const OLD_SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';/);
@@ -134,8 +134,16 @@ test('deploy: the published builds come from this site; the Koinos one is checke
   assert.ok(pages.indexOf('npm run build:htlc-evm') < pages.indexOf('npm run build:site'));
 });
 
-test('the maker records a claim attempt (no secret) before the wallet opens, so a failed claim can be retried', () => {
-  const at = app.indexOf('saveNote(offer.hashlock, { offer, claimTried: true });');
-  assert.ok(at > 0 && at < app.indexOf('await claim(s.want, offer.want.contract, s.takerLock.id, s.secret, retry, step)'));
-  assert.match(app, /claimTried: isMaker && loadNote\(offer\.hashlock\)\?\.claimTried === true/);
+test('review 2 and 3: "a claim was sent" is kept in memory only, and set only once the claim left the wallet', () => {
+  assert.match(app, /claimTried: isMaker && state\.claimsSent\.has\(offer\.hashlock\)/);
+  assert.match(app, /const marking = \(x\) => \{ if \(x === 'send' \|\| x === 'wait'\) \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); \} step\(x\); \};/);
+  assert.doesNotMatch(app, /claimTried: true/);
+  assert.match(page, /id="claim-sent-box" hidden/);
+  // a first claim passes the backup's offer to the claim step, which checks the lock against it
+  assert.match(app, /s\.secret, retry, marking, backupOffer\(offer\)\);/);
+});
+
+test('review 5: a mainnet offer opens even with the switch off (claims and refunds), only a new lock needs it', () => {
+  assert.doesNotMatch(app, /MAINNET \(real money\) offer. Pick/);
+  assert.match(app, /canLock: !mainnet \|\| mainnetReady\(\)/);
 });
