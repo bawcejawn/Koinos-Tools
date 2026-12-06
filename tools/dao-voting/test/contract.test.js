@@ -78,3 +78,15 @@ test('a vote counts only after its tokens arrived; a withdraw clears the ballot 
   assert.match(src, /if \(s\.pass_bps >= 10000\) p\.result = p\.yes > 0 && p\.no == 0 \? PASSED : REJECTED;/, '100% means nobody voted no');
   assert.match(body('withdraw'), /if \(now < p\.end\) \{\s*\/\/[^\n]*\n\s*this\._requireAuthority\(args\.voter, "voter"\);\s*this\._untally/);
 });
+
+test('actions for a person accept only a direct call or the person\'s own smart wallet, never another contract', () => {
+  const src = readFileSync(new URL('../contract/assembly/DaoVoting.ts', import.meta.url), 'utf8');
+  assert.match(src, /_requireAuthority\(account: Uint8Array, who: string\): void \{\s*const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\),/);
+  assert.doesNotMatch(src.replace(/_requireAuthority\(account[\s\S]*?\n {2}\}\n/, ''), /System\.checkAuthority\(/, 'every authority check goes through _requireAuthority');
+});
+
+test('the page code refuses set-up accounts that sent anything, and deposits into an address with allowances', () => {
+  const lib = readFileSync(new URL('../src/dao.js', import.meta.url), 'utf8');
+  assert.match(lib, /await checkSetupAccount\(provider, /);
+  assert.match(lib, /await assertNoAllowances\(provider, /);
+});

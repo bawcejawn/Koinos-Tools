@@ -24,6 +24,7 @@ const PROJECT = 'koinos-tools-token-launch-test';
 const RPC_PORT = 8460;
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const WASM = new URL('../contract/build/launch-token.wasm', import.meta.url);
+const RELAY = new URL('../contract/build/test-contracts/relay.wasm', import.meta.url);
 const E8 = 10n ** 8n;
 
 // A Few Pools' pool contract, used with its owner's permission (2026-12-05) as a test fixture only, the same way
@@ -106,7 +107,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode, form, network: 'mainnet' }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
-    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode: changed, form, network: 'test' }), /not a build published/);
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: tokenKey, bytecode: changed, form, network: 'test' }), /not the current build published/);
   });
 
   let launched;
@@ -180,6 +181,27 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // A wallet can't be marked as a pool (that would let the owner tax ordinary people's transfers).
     await assert.rejects(send(owner, [[tokenFns(owner).set_pool, { address: stranger.getAddress(), enabled: true }]]), /only a contract/);
     await assert.rejects(send(owner, [[tokenFns(owner).set_tax_to, { address: TOKEN }]]), /not the token address/);
+  });
+
+  await t.test('a dApp contract the owner signs a transaction for can not use the owner actions', async () => {
+    // A test "dApp": a call to it with [address][entry][args] makes that call, inside the owner's transaction.
+    const relayKey = await chain.newAccount({ koin: '100', token: '0' });
+    const RELAY_ID = relayKey.getAddress();
+    await chain.send([{ upload_contract: { contract_id: RELAY_ID, bytecode: utils.encodeBase64url(readFileSync(RELAY)), abi: '' } }], [relayKey]);
+    const via = async (name, args) => {
+      const { operation } = await tokenFns(owner)[name](args, { onlyOperation: true });
+      const entry = Buffer.alloc(4);
+      entry.writeUInt32BE(operation.call_contract.entry_point);
+      const a = Buffer.concat([Buffer.from(utils.decodeBase58(TOKEN)), entry, Buffer.from(utils.decodeBase64url(operation.call_contract.args))]);
+      return { call_contract: { contract_id: RELAY_ID, entry_point: 1, args: utils.encodeBase64url(a) } };
+    };
+    const thief = relayKey.getAddress();
+    for (const [name, args] of [['transfer_ownership', { address: thief }], ['set_tax_to', { address: thief }], ['set_tax_exempt', { address: thief, enabled: true }]]) {
+      await assert.rejects(chain.send([await via(name, args)], [owner]), /directly from their own wallet/, name);
+    }
+    const s = (await readLaunchToken(url, TOKEN)).settings;
+    assert.equal(s.owner, OWNER);
+    assert.equal(s.tax_to, taxWallet);
   });
 
   // A real A Few Pools pool contract: the launch token against TKN.
@@ -354,7 +376,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         }),
       };`,
     }));
-    await page.goto(`${base}/token-launch/?network=local&rpc=${encodeURIComponent(url)}`);
+    await page.goto(`${base}/token-launch/?steps=all&network=local&rpc=${encodeURIComponent(url)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.fill('#name', 'Page Token');
     await page.fill('#symbol', 'PAGE');

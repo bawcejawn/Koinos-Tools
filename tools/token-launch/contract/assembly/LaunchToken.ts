@@ -383,6 +383,11 @@ export class LaunchToken {
   requireOwner(): token.token_settings {
     const s = this.ready();
     System.require(s.owner.length > 0, "this token has no owner any more: its settings can never change");
+    // Only the owner's own transaction (or its own smart wallet), never another contract: a wallet's
+    // signature authorizes every contract in the transaction it signs, so without this a dApp the owner
+    // signs for could take ownership or send the tax to itself.
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, s.owner), "the owner must call the token directly from their own wallet, not through another contract");
     System.requireAuthority(authority.authorization_type.contract_call, s.owner);
     return s;
   }

@@ -9,52 +9,55 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Wallet history in plain words</h1>
-    <p>What happened to a wallet, newest first, in sentences anyone can read.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📜</span><h1>Wallet history in plain words</h1></div>
+    <p class="tagline">Everything a wallet did, in plain sentences.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Save as a spreadsheet</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that reads a Koinos wallet's activity from the chain and tells it as a story: "You sent 5 KOIN to
-      …", "You received 20 VHP", "You swapped 10 KOIN for 300 KAN on KoinDX", "You allowed an app to spend your
-      KOIN", "This one failed". It is not another block explorer: each line links to an explorer and to the
-      <a href="../tx-explainer/">transaction explainer</a> when you want every detail.</p>
-
-    <h2>Why it matters</h2>
-    <p>Explorers show raw transactions, which are hard to read. To spot a payment you did not make, a token you
-      never asked for, or an allowance you forgot, you need to see what happened from your wallet's side, in
-      words. You can also save it as a spreadsheet for your records or taxes.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A wallet’s activity told as sentences: “You sent 5 KOIN to …”, “You swapped 10 KOIN for 300 KAN”, “This one failed”. Each line links to the details.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Explorers show raw data. In plain words you quickly spot a payment you did not make, a token you never asked for, or an approval you forgot.</p>
+        <p class="example"><strong>Example:</strong> tax time. Paste your address, click <strong>Show older</strong> until you reach January, then <strong>Save as spreadsheet</strong> and open it in Excel.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
-      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+    <ol class="steps">
+      <li>Paste a wallet address (starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
       <li>Click <strong>Show history</strong>. The newest 25 entries appear.</li>
-      <li>Click <strong>Show older</strong> to read further back. Use <strong>Show only</strong> to see just money
-        in, money out, swaps, allowances or failed transactions.</li>
-      <li>Click <strong>Save as spreadsheet</strong> to download what is shown as a CSV file (opens in Excel).</li>
+      <li>Click <strong>Show older</strong> to go back further. Use <strong>Show only</strong> to filter.</li>
+      <li>Click <strong>Save as spreadsheet</strong> to download a CSV file (opens in Excel).</li>
     </ol>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
-      Anyone can read any address: the chain is public.</p>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Anyone can read any address: the chain is public.</p>
 
     <h2>Read a wallet's history</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <label for="owner">Wallet address</label>
       <div class="row">
-        <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <input id="owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="show" type="button">Show history</button>
       </div>
     </div>

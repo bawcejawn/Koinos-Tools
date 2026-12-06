@@ -5,7 +5,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DEPLOYMENTS, ESCROW_ABI, NETWORKS, TEMPLATE_SHA256, createSummary, deployEscrow, describeDeal, describeError, formatAmount,
-  UNVERIFIED_RISK, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
 
@@ -45,6 +45,7 @@ function setBusy(busy) {
   state.busy = busy;
   for (const id of ['connect', 'create', 'read-deal', 'my-deals', 'recent-deals', 'deploy', 'check-escrow', 'network', 'escrow', 'custom-url', 'wallet']) $(id).disabled = busy;
   for (const b of document.querySelectorAll('#deals button')) b.disabled = busy;
+  if ($('use-local')) $('use-local').disabled = busy;
 }
 
 // ---------- network and escrow ----------
@@ -67,7 +68,7 @@ const provider = (net) => new TimeoutProvider([net.rpc]);
 
 function escrowAddress() {
   const a = $('escrow').value.trim();
-  if (!ADDRESS.test(a)) throw new Error('Paste the escrow address first (section 1).');
+  if (!ADDRESS.test(a)) throw new Error('Paste the escrow address first (under Advanced, at the top).');
   return a;
 }
 
@@ -80,6 +81,30 @@ function fillDefaultEscrow() {
   } else {
     $('escrow-note').textContent = 'Paste the escrow address on this test chain, or put one there (see "Put the escrow on a network" below).';
   }
+  showWhere();
+}
+
+// One plain line at the top of the app: where the deals live, and what to do when the escrow is not there yet.
+function showWhere() {
+  const box = $('where');
+  const choice = $('network').value;
+  if (choice === 'mainnet' && !DEPLOYMENTS.mainnet && !$('escrow').value.trim()) {
+    const use = el('button', { type: 'button', id: 'use-local', class: 'secondary', text: 'Try it on my local test chain' });
+    use.disabled = state.busy;
+    use.addEventListener('click', () => {
+      $('network').value = 'local';
+      $('network').closest('details').open = true;
+      $('network').dispatchEvent(new Event('change'));
+    });
+    box.replaceChildren(el('strong', { text: 'Koinos mainnet: ' }), 'the escrow is not live on mainnet yet. Until it is, try every step for free on a test chain on your own computer (',
+      el('a', { href: '../local-chain/', text: 'set one up' }), ', then paste the escrow address under Advanced). ', use);
+    box.className = 'where unsure';
+    return;
+  }
+  const label = choice === 'mainnet' ? 'Koinos mainnet' : choice === 'local' ? 'Local test chain (fake coins)' : 'Another test node (fake coins)';
+  box.replaceChildren(el('strong', { text: `${label}: ` }), $('escrow').value.trim() ? `escrow ${$('escrow').value.trim()}` : 'paste the escrow address under Advanced.');
+  box.className = `where ${choice === 'mainnet' ? 'good' : ''}`;
+  if (choice !== 'mainnet') $('network').closest('details').open = true;
 }
 
 // Reads the escrow at the address once per node, and refuses to show deals from anything else.
@@ -222,7 +247,7 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (section 1).');
+  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
   return w;
 }
 
@@ -321,6 +346,39 @@ $('create').addEventListener('click', async () => {
 
 // ---------- find, take, cancel ----------
 
+// The deal at a glance, like an order: "Gives 12.5 TKN → Wants 3 KOIN", and the price per token.
+function dealHead(deal, metas) {
+  const side = (amount, token) => {
+    const m = metas[token];
+    return m ? `${formatAmount(amount, m.decimals)} ${m.symbol}` : `${amount} base units`;
+  };
+  const head = el('p', { class: 'trade' },
+    el('span', { class: 'deal-no', text: `#${deal.id}` }), ' ',
+    el('span', { class: 'give', text: `Gives ${side(deal.giveAmount, deal.giveToken)}` }), ' → ',
+    el('span', { class: 'get', text: `Wants ${side(deal.getAmount, deal.getToken)}` }));
+  const g = metas[deal.giveToken];
+  const w = metas[deal.getToken];
+  const price = g && w ? unitPrice(deal.giveAmount, g.decimals, deal.getAmount, w.decimals) : null;
+  return price ? el('div', {}, head, el('p', { class: 'hint', text: `Price: 1 ${g.symbol} = ${price} ${w.symbol}` })) : head;
+}
+
+// Filter shown deals by a word (symbol, address, #number) and by "only open".
+function applyFilter() {
+  // a filter change never leaves a Take or Cancel half-pressed
+  state.armed = null;
+  for (const b of $('deals').querySelectorAll('button[data-label]')) b.textContent = b.dataset.label;
+  const words = $('deal-filter').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const onlyOpen = $('only-open').checked;
+  let shown = 0;
+  const cards = [...$('deals').querySelectorAll('.deal')];
+  for (const card of cards) {
+    card.hidden = (onlyOpen && card.dataset.open !== 'true') || !words.every((w) => card.dataset.search.includes(w));
+    if (!card.hidden) shown += 1;
+  }
+  const none = $('deals').querySelector('.none-shown');
+  if (none) none.hidden = !(cards.length && shown === 0);
+}
+
 async function dealCard(deal, now, viewer, ctx) {
   const metas = {};
   for (const t of [deal.giveToken, deal.getToken]) metas[t] = await tokenMeta(t, ctx.net).catch(() => undefined);
@@ -328,7 +386,8 @@ async function dealCard(deal, now, viewer, ctx) {
   const risky = unverifiedTokens([deal.giveToken, deal.getToken], ctx.net.network, verifiedList());
   const isMaker = viewer && viewer === deal.maker;
   const open = deal.state === 'open' && now < deal.deadline;
-  const card = el('div', { class: `answer ${deal.state === 'open' ? (open ? 'good' : 'unsure') : ''}` },
+  const card = el('div', { class: `answer deal ${deal.state === 'open' ? (open ? 'good' : 'unsure') : ''}` },
+    dealHead(deal, metas),
     el('p', {}, el('strong', { text: w.status })),
     el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
   if (viewer) card.append(el('p', { class: 'hint', text: isMaker ? 'You made this deal.' : deal.taker === viewer ? 'This deal names your wallet as the taker.' : deal.takenBy === viewer ? 'You took this deal.' : 'Someone else\'s deal.' }));
@@ -344,6 +403,8 @@ async function dealCard(deal, now, viewer, ctx) {
   if (w.canCancel && (isMaker || !risky.length)) {
     row.append(actionButton('Cancel', 'cancel', deal, `The maker's tokens go back to the maker${now >= deal.deadline ? ' (the deadline has passed, so anyone can do this)' : ''}.`, ctx, risky.length ? card : null));
   }
+  card.dataset.open = String(open);
+  card.dataset.search = [deal.giveToken, deal.getToken, metas[deal.giveToken]?.symbol, metas[deal.getToken]?.symbol, deal.maker, `#${deal.id}`].filter(Boolean).join(' ').toLowerCase();
   if (row.childNodes.length) {
     if (risky.length) card.append(el('label', {}, el('input', { type: 'checkbox', class: 'risk-ok' }), ' I understand the risk of a token that is not verified'));
     card.append(row);
@@ -352,7 +413,7 @@ async function dealCard(deal, now, viewer, ctx) {
 }
 
 function actionButton(label, action, deal, words, ctx, riskCard) {
-  const b = el('button', { type: 'button', class: action === 'cancel' ? 'secondary' : '', text: label });
+  const b = el('button', { type: 'button', class: action === 'cancel' ? 'secondary' : '', text: label, 'data-label': label });
   b.addEventListener('click', async () => {
     if (state.busy) return;
     const key = `${ctx.net.rpc}|${ctx.escrow}|${ctx.viewer}|${action}:${deal.id}`;
@@ -381,6 +442,8 @@ function actionButton(label, action, deal, words, ctx, riskCard) {
         onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
       });
       say('deal-status', action === 'take' ? `Done: you took deal ${deal.id} (block ${r.blockNumber}). Both sides have their tokens.` : `Done: deal ${deal.id} is cancelled and the tokens went back to the maker (block ${r.blockNumber}).`, 'ok');
+      $('only-open').checked = false; // keep the deal just taken or cancelled in sight
+      $('deal-filter').value = '';
       if (r.deal) await showDeals([r.deal], net, escrow);
     } catch (e) {
       say('deal-status', describeError(e, step), 'bad');
@@ -394,12 +457,17 @@ function actionButton(label, action, deal, words, ctx, riskCard) {
 
 async function showDeals(deals, net = pickNetwork(), escrow = escrowAddress()) {
   state.armed = null;
+  const stillPicked = () => { try { return pickNetwork().rpc === net.rpc && escrowAddress() === escrow; } catch { return false; } };
+  if (!stillPicked()) return; // the network or escrow changed while reading: never show deals under the wrong label
   const ctx = { net, escrow, viewer: $('wallet').value };
   const head = await provider(net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
   const cards = [];
   for (const d of deals) cards.push(await dealCard(d, now, ctx.viewer, ctx));
-  $('deals').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No deals found.' })]));
+  if (!stillPicked()) return;
+  $('deals').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No deals found.' })]),
+    el('p', { class: 'none-shown hint', text: 'No deals match the filter. Untick "Only open deals" or clear the filter.' }));
+  applyFilter();
 }
 
 async function run(fn) {
@@ -423,6 +491,8 @@ $('read-deal').addEventListener('click', () => run(async () => {
   const escrow = escrowAddress();
   await verifiedEscrow(net, escrow);
   const deal = await readDeal({ provider: provider(net), address: escrow, id: BigInt(text) });
+  $('only-open').checked = false; // a deal asked for by number is shown whatever its state
+  $('deal-filter').value = '';
   await showDeals([deal], net, escrow);
 }));
 
@@ -493,6 +563,37 @@ $('give-token').addEventListener('change', () => showToken('give-token', 'give-t
 $('get-token').addEventListener('change', () => showToken('get-token', 'get-token-note'));
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
+// Tabs: Browse deals | Make a deal.
+function showTab(name) {
+  for (const t of ['browse', 'make']) {
+    $(`tab-${t}`).setAttribute('aria-selected', String(t === name));
+    $(`panel-${t}`).hidden = t !== name;
+  }
+}
+for (const t of ['browse', 'make']) $(`tab-${t}`).addEventListener('click', () => showTab(t));
+$('deal-filter').addEventListener('input', applyFilter);
+$('only-open').addEventListener('change', applyFilter);
+$('escrow').addEventListener('input', showWhere);
+
+// "1 TKN = 0.24 KOIN" under the swap box, from what is typed (for reading only; the review shows exact amounts).
+function showPrice() {
+  const box = $('price-line');
+  const give = Number($('give-amount').value.replace(/,/g, ''));
+  const get = Number($('get-amount').value.replace(/,/g, ''));
+  if (!(give > 0) || !(get > 0) || !Number.isFinite(give) || !Number.isFinite(get)) {
+    box.textContent = '';
+    return;
+  }
+  let net = null;
+  try { net = pickNetwork(); } catch { /* no node yet */ }
+  const sym = (id) => (net && state.metas[`${net.rpc}|${$(id).value.trim()}`]?.symbol) || (id === 'give-token' ? 'token you give' : 'token you get');
+  box.textContent = `Your price: 1 ${sym('give-token')} = ${Number((get / give).toPrecision(6))} ${sym('get-token')}`;
+}
+for (const id of ['give-amount', 'get-amount', 'give-token', 'get-token']) {
+  $(id).addEventListener('input', showPrice);
+  $(id).addEventListener('change', () => setTimeout(showPrice, 800));
+}
+
 // ?network=local or ?rpc=http://127.0.0.1:port; ?escrow=1...; ?deal=12 opens a deal.
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
@@ -503,6 +604,7 @@ if (params.get('rpc')) {
 $('custom-row').hidden = $('network').value !== 'custom';
 fillDefaultEscrow();
 if (ADDRESS.test(params.get('escrow') ?? '')) $('escrow').value = params.get('escrow');
+showWhere();
 loadTokenList();
 if (/^\d{1,19}$/.test(params.get('deal') ?? '') && $('escrow').value) {
   $('deal-id').value = params.get('deal');
@@ -514,5 +616,7 @@ if (/^\d{1,19}$/.test(params.get('deal') ?? '') && $('escrow').value) {
     local = false;
   }
   if (local) $('read-deal').click();
-  else say('deal-status', 'This link uses another node. Check its address in section 1, then press Read.');
+  else say('deal-status', 'This link uses another node. Check its address under Advanced, then press Open deal.');
+} else if ($('escrow').value && $('network').value !== 'custom') {
+  $('recent-deals').click(); // open deals show as soon as the page opens
 }

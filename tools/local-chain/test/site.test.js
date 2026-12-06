@@ -26,7 +26,7 @@ test('the page shows node data as text, never as HTML, and loads no outside scri
   const page = read('site/local-chain/index.html');
   const check = read('site/local-chain/check.js');
   assert.doesNotMatch(check, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
-  for (const src of page.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.match(src[1], /^\.\//);
+  for (const src of page.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.match(src[1], /^(\.\/|\.\.\/assets\/wallet\.js$)/); // the shared wallet bar
   assert.doesNotMatch(page, /type="password"|private key"|seed phrase"/i);
   assert.match(check, new RegExp(`127\\.0\\.0\\.1:${DEFAULTS.rpcPort}`));
   assert.match(page, new RegExp(`127\\.0\\.0\\.1:${DEFAULTS.rpcPort}`));

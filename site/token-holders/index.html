@@ -9,34 +9,36 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Token holders and supply</h1>
-    <p>Who holds a Koinos token, and how spread out is it?</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">👥</span><h1>Token holders and supply</h1></div>
+    <p class="tagline">See who holds a token, and its total supply.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Save the list as a file</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A free page that lists the accounts holding a Koinos token, largest first, with the token's total supply
-      and how much of it the largest holders own. Your browser reads it straight from the chain: no account, no
-      middleman.</p>
-
-    <h2>Why it matters</h2>
-    <p>Before you buy or list a token, it helps to know who owns it. If a few accounts hold most of the supply,
-      they can move the price a lot by selling. Explorers show some of this; this page shows it for any token,
-      in plain words, and lets you save the list.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>The accounts holding a Koinos token, largest first, with its total supply and how much the largest holders own. Read straight from the chain.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>If a few accounts hold most of a token, they can move its price a lot by selling.</p>
+        <p class="example"><strong>Example:</strong> before buying a new token, you see the top 3 wallets hold 85% of it. That is a big risk, and now you know.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Pick a token from the list, or paste a token's address (it starts with 1).</li>
+    <ol class="steps">
+      <li>Pick a token from the list, or paste a token’s address (starts with <strong>1</strong>).</li>
       <li>Press <strong>Read holders</strong>. A small token takes a few seconds.</li>
-      <li>Read the summary, then the table of the largest holders.</li>
-      <li>A big token (like KOIN) has a very long history. The page reads the newest part first and tells you how
-        much is read. Press <strong>Read further back</strong> to read more.</li>
-      <li>Press <strong>Save as file</strong> to keep the list.</li>
+      <li>Read the summary, then the table of largest holders.</li>
+      <li>Big token like KOIN? Press <strong>Read further back</strong> to read more history. <strong>Save as file</strong> keeps the list.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <h3>Token</h3>
     <form id="form" class="form">

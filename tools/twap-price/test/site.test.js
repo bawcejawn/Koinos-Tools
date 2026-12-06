@@ -36,7 +36,7 @@ test('read only: no key fields, no signing, chain data shown as text', () => {
 
 test('scripts come from this site only, and the CSP allows nothing else', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /base-uri 'none'/);

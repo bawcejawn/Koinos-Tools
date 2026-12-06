@@ -26,7 +26,7 @@ test('chain and person data are shown as text only, and there are no key or seed
 
 test('scripts: pinned bundles from this site, the koilib import map, no inline code except the hashed import map', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.doesNotMatch(csp, /unsafe-inline/);
@@ -57,7 +57,22 @@ test('the site build copies the library and everything it imports', () => {
   for (const dir of ['tools/escrow/src', ...imports, 'tools/upgrade-transparency/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
 
-test('links on the page go only to Kondor\'s store page and this project', () => {
+test('links on the page go only to Kondor\'s store page, this project, and A Few Pools (Carl\'s site)', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com', 'afewpools.com'].includes(host), host);
+});
+
+test('the page works like an app: wallet on top, Browse deals and Make a deal tabs, a filterable list', () => {
+  const page = readFileSync(new URL('../../../site/escrow/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../../../site/escrow/app.js', import.meta.url), 'utf8');
+  assert.match(page, /<section class="app-card"[\s\S]*id="where"[\s\S]*id="connect"[\s\S]*role="tablist"/);
+  assert.match(page, /id="tab-browse"[^>]*aria-selected="true"/);
+  assert.match(page, /id="panel-make"[^>]*hidden/);
+  for (const id of ['deal-filter', 'only-open', 'recent-deals', 'my-deals', 'read-deal', 'price-line', 'give-amount', 'get-token']) assert.match(page, new RegExp(`id="${id}"`), id);
+  // where the deals live is always said in plain words, and mainnet without an escrow offers the test chain
+  assert.match(app, /the escrow is not live on mainnet yet/);
+  assert.match(app, /Try it on my local test chain/);
+  // a cross-chain trade has its own page, linked both ways
+  assert.match(page, /href="\.\.\/cross-chain-swap\/"/);
+  assert.match(readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8'), /href="\.\.\/escrow\/"/);
 });

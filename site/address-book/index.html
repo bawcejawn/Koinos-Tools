@@ -9,50 +9,53 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Address book and address safety check</h1>
-    <p>Know who you are sending to, before you send.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📇</span><h1>Address book and address safety check</h1></div>
+    <p class="tagline">Save addresses and check one before you send.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Your book stays in this browser</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Two things in one page. A <strong>check</strong>: paste any Koinos address or @name and see, in plain words,
-      what it is (a wallet, an app, a token, a copy of one), whether it was ever used, and whether it only
-      <em>looks</em> like an address you know. And an <strong>address book</strong>: save addresses under your
-      own names, kept only in this browser, with a watch list. To create your own @name, use
-      <a href="../names/">Name lookup and @names</a>.</p>
-
-    <h2>Why it matters</h2>
-    <p>A Koinos transfer cannot be undone. Scammers send tiny amounts from look-alike addresses (same first and
-      last letters) so that a copy from your history goes to them. A typo can send to an address nobody owns.
-      A quick check, and your own names for the addresses you use, stop both.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Paste any address or @name and see what it is: a wallet, an app, a token or a copy of one, and whether it only <em>looks</em> like an address you know. Save the ones you use under your own names.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A Koinos transfer cannot be undone. Scammers send tiny amounts from look-alike addresses so you copy theirs from your history.</p>
+        <p class="example"><strong>Example:</strong> you copy “Mom’s” address from your history. The check says it only looks like the one you saved: same start and end, different middle. You stop.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Paste an address (it starts with <strong>1</strong>) or an @name into <strong>Address or @name</strong>,
-        and click <strong>Check</strong>.</li>
-      <li>Read the answer. <strong>Red</strong> means stop, <strong>amber</strong> means look closer.</li>
-      <li>To keep it, type a name (like "Mom") under <strong>Save to my address book</strong> and click
-        <strong>Save</strong>. Tick <strong>Watch</strong> to see its latest activity on this page.</li>
+    <ol class="steps">
+      <li>Paste an address or @name into <strong>Address or @name</strong> and click <strong>Check</strong>.</li>
+      <li><strong>Red</strong> means stop, <strong>amber</strong> means look closer.</li>
+      <li>To keep it, type a name under <strong>Save to my address book</strong> and click <strong>Save</strong>.</li>
       <li>Click <strong>Save book to a file</strong> now and then: the book lives only in this browser.</li>
     </ol>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
-      Your book stays on this computer, in this browser.</p>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
+    <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
 
     <h2>Check an address</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <label for="target">Address or @name</label>
       <div class="row">
         <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">

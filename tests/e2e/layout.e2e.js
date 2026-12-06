@@ -91,7 +91,7 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 });
 
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools;
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed');
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
@@ -111,7 +111,21 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     assert.equal(await page.locator('.group:visible').count(), 0);
     assert.equal(await page.locator('.jump a:visible').count(), 0);
     await page.fill('#hub-search', '');
-    assert.equal(await page.locator('.tool-card:visible').count(), tools.length);
+    // with no search, every live tool shows; tools not live yet wait in the folded "Coming soon"
+    const live = tools.filter((t) => t.status === 'live');
+    assert.equal(await page.locator('.tool-card:visible').count(), live.length);
+    const soon = tools.find((t) => t.status !== 'live');
+    if (soon) {
+      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isHidden());
+      await page.fill('#hub-search', soon.name);
+      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isVisible(), 'a search opens "Coming soon"');
+      await page.fill('#hub-search', '');
+    }
+    // the "What do you want to do?" tiles each go to a live page or a group
+    for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
+      if (href.startsWith('#')) assert.ok(await page.locator(href).count(), href);
+      else assert.ok(live.some((t) => href === `./${t.page}/`), href);
+    }
     // a search can come in the link
     await page.goto(`${base}?q=price`);
     await page.waitForSelector('#hub-search');
@@ -195,6 +209,119 @@ test('contract diff: one lookup at a time, so an older answer cannot replace a n
     assert.equal(await page.isDisabled('#lookup button[type=submit]'), true, 'the button waits for the answer');
     await page.waitForFunction(() => !document.querySelector('#lookup button[type=submit]').disabled, null, { timeout: 15_000 });
     assert.match(await page.textContent('#status'), /\S/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a link that picks the test chain opens the Advanced fold, so the choice is never hidden', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    for (const path of ['allowances/', 'wallet-scanner/', 'portfolio/', 'wallet-history/', 'address-book/']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), false, `${path}: closed on mainnet`);
+      await page.goto(`${base}${path}?network=local`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), true, `${path}: open for ?network=local`);
+      assert.equal(await page.inputValue('#network'), 'local', path);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('step-by-step pages show one step at a time, with Back, Next, step buttons and links to a step', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
+  try {
+    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'dao-voting/', 'raffle/', 'cross-chain-swap/']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav');
+      const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
+      assert.deepEqual(await shown(), [0], `${path}: only the first step`);
+      assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step 1 of ${total}: `), path);
+      assert.equal(await page.$$eval('.wizard-chips button', (b) => b.length), total, path);
+      await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      assert.deepEqual(await shown(), [1], `${path}: Next opens step 2`);
+      assert.equal(await page.$eval('nav.wizard-nav progress', (p) => p.value), 2, path);
+      assert.equal(await page.$eval('.wizard-chips li:nth-child(2) button', (b) => b.getAttribute('aria-current')), 'step', path);
+      assert.equal(await page.$eval('.wizard-chips li:nth-child(1) button', (b) => b.classList.contains('done')), true, path);
+      await page.click('section.step-card:not([hidden]) .wizard-buttons button.secondary');
+      assert.deepEqual(await shown(), [0], `${path}: Back returns to step 1`);
+      await page.click(`.wizard-chips li:nth-child(${total}) button`);
+      assert.deepEqual(await shown(), [total - 1], `${path}: a step button jumps there`);
+      await page.goto(`${base}${path}?steps=all`);
+      await page.waitForTimeout(200);
+      assert.equal((await shown()).length, total, `${path}: ?steps=all shows every step`);
+      assert.equal(await page.$('nav.wizard-nav'), null, path);
+    }
+    await page.goto(`${base}token-lock/?step=3`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
+    await page.goto(`${base}dao-voting/?proposal=1`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [1], 'a link to a vote opens the votes step');
+    await page.goto(`${base}token-launch/?token=1BadToken`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [4], 'a link to a token opens Manage a token');
+    // a result filled in after a click opens the step that holds it
+    await page.goto(`${base}token-lock/`);
+    await page.waitForSelector('nav.wizard-nav');
+    await page.click('.wizard-chips li:nth-child(2) button');
+    await page.$eval('#review', (box) => { box.textContent = 'You are about to: lock 5 test tokens'; });
+    await page.waitForFunction(() => !document.querySelector('#review').closest('section.step-card').hidden);
+    assert.deepEqual(await shown(), [4], 'the review step opens by itself');
+    // an emptied review does not move anyone
+    await page.click('.wizard-chips li:nth-child(2) button');
+    await page.$eval('#review', (box) => box.replaceChildren());
+    await page.waitForTimeout(200);
+    assert.deepEqual(await shown(), [1], 'clearing the review leaves the step alone');
+  } finally {
+    await context.close();
+  }
+});
+
+test('Connect wallet in the header: connects Kondor or MetaMask, fills the address box, or uses the page’s own button', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const K = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const E = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  // stand-ins for the wallet extensions: they only share a public address
+  await context.addInitScript(([k, e]) => {
+    if (!location.pathname.includes('token-lock')) window.kondor = { getAccounts: async () => [{ address: k, name: 'Test' }] };
+    window.ethereum = { request: async ({ method }) => (method === 'eth_requestAccounts' ? [e] : null) };
+  }, [K, E]);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}wallet-history/`);
+    await page.click('details.wallet-bar > summary');
+    assert.match(await page.textContent('.wallet-row[data-chain="evm"]'), /Ethereum, Base, BNB Chain, Arbitrum, OP, Polygon, Avalanche/);
+    await page.click('.wallet-row[data-chain="koinos"] button');
+    await page.waitForFunction(() => /Connected/.test(document.querySelector('.wallet-row[data-chain="koinos"] .wallet-address').textContent));
+    assert.equal(await page.inputValue('#owner'), K, 'fills the empty address box');
+    await page.click('.wallet-row[data-chain="evm"] button');
+    await page.waitForFunction(() => /Connected: 0x1c7D…7238/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
+    // the next page in the same tab knows the address
+    await page.goto(`${base}wallet-scanner/`);
+    await page.waitForFunction((k) => document.querySelector('#owner').value === k, K);
+    // no wallet installed: a plain message, nothing breaks
+    await page.evaluate(() => { delete window.ethereum; });
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="evm"] button');
+    await page.waitForFunction(() => /No MetaMask/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
+    // a page with its own connect button: the header opens that step and presses it
+    await page.goto(`${base}token-lock/?step=3`);
+    await page.waitForSelector('nav.wizard-nav');
+    await page.evaluate(() => { window.pressed = 0; document.getElementById('connect').addEventListener('click', () => { window.pressed += 1; }); });
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="koinos"] button');
+    assert.equal(await page.evaluate(() => window.pressed), 1, 'the page’s own Connect Kondor was pressed');
+    await page.waitForFunction(() => !document.getElementById('connect').closest('section.step-card').hidden);
   } finally {
     await context.close();
   }

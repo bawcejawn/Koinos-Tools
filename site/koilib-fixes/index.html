@@ -8,49 +8,56 @@
   <meta name="description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>koilib fixes</h1>
-    <p>Koinos apps that don't freeze, don't waste your Mana, and explain their errors in plain words.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🩹</span><h1>koilib fixes</h1></div>
+    <p class="tagline">Stop Koinos apps from freezing or failing on Mana.</p>
+    <ul class="facts" aria-label="At a glance"><li>For app builders</li><li>Free add-on for koilib</li><li>Never sees a key</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p><a href="https://github.com/joticajulian/koilib">koilib</a> is the code library almost every Koinos
-      wallet, dapp and bot uses to talk to the chain. These fixes are free add-ons for it. A developer adds them
-      once, and everyone who uses their app gets the benefit.</p>
-    <p class="notice">
-      <strong>Not a developer?</strong> You don't need to do anything here. Apps that use these fixes just work
-      better for you. If an app you like keeps failing with “error 104”, send its makers this page.
-    </p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p><a href="https://github.com/joticajulian/koilib">koilib</a> is the library almost every Koinos app uses. These are free add-ons a developer adds once, so the app stops freezing, stops failing with error 104, and explains errors in plain words.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Without them an app can freeze when a node stops answering, or hold all your Mana for one transaction so the next one fails. <strong>Not a developer?</strong> Nothing to do here: send this page to an app that keeps failing.</p>
+        <p class="example"><strong>Example:</strong> a game sends 3 moves in a row. Without the fixes the 2nd fails with “error 104”. With them, each move holds only the Mana it needs, and all 3 go through.</p>
+      </section>
+    </div>
+    <details>
+      <summary>Before and after, side by side</summary>
+      <table>
+        <tr><th>Problem today</th><th>With the fixes</th></tr>
+        <tr>
+          <td><strong>The app freezes.</strong> If a Koinos node stops answering, koilib waits forever.</td>
+          <td>Every call gives up after 10 seconds (30 when sending) and tries the next node.</td>
+        </tr>
+        <tr>
+          <td><strong>“insufficient pending account resources” (error 104).</strong> Each transaction is allowed
+            <em>all</em> your Mana, and Koinos holds it for about 3 minutes, so your next transaction fails.</td>
+          <td>The transaction is first tried on the node without sending it. Its Mana limit is set just above
+            what it really used. On our test chain, a token transfer reserved 0.0044 Mana instead of all 100, and three
+            transfers in a row all went through.</td>
+        </tr>
+        <tr>
+          <td><strong>A transaction sent twice.</strong> After a node failure, koilib could resend to another node.</td>
+          <td>Never resent. You get the transaction id to check first.</td>
+        </tr>
+        <tr>
+          <td><strong>Errors nobody understands</strong>, like <code>{"error":"insufficient pending account resources","code":104}</code>.</td>
+          <td>“Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</td>
+        </tr>
+      </table>
+    </details>
 
-    <h2>Why it matters</h2>
-    <table>
-      <tr><th>Problem today</th><th>With the fixes</th></tr>
-      <tr>
-        <td><strong>The app freezes.</strong> If a Koinos node stops answering, koilib waits forever.</td>
-        <td>Every call gives up after 10 seconds (30 when sending) and tries the next node.</td>
-      </tr>
-      <tr>
-        <td><strong>“insufficient pending account resources” (error 104).</strong> Each transaction is allowed
-          <em>all</em> your Mana, and Koinos holds it for about 3 minutes, so your next transaction fails.</td>
-        <td>The transaction is first tried on the node without sending it. Its Mana limit is set just above
-          what it really used. On our test chain, a token transfer reserved 0.0044 Mana instead of all 100, and three
-          transfers in a row all went through.</td>
-      </tr>
-      <tr>
-        <td><strong>A transaction sent twice.</strong> After a node failure, koilib could resend to another node.</td>
-        <td>Never resent. You get the transaction id to check first.</td>
-      </tr>
-      <tr>
-        <td><strong>Errors nobody understands</strong>, like <code>{"error":"insufficient pending account resources","code":104}</code>.</td>
-        <td>“Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</td>
-      </tr>
-    </table>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>Add it to your project (Node.js 22 or newer). This pins the exact tested version:
         <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#a8c0cd1d97c37cb5d9491f6906a325602944b35c</pre></div>
       </li>

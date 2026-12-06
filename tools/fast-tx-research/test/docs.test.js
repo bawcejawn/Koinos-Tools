@@ -9,7 +9,7 @@ const page = read('site/fast-tx-research/index.html');
 
 test('the page loads only the shared copy script, and has no forms or key fields', () => {
   const scripts = [...page.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
-  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">']);
+  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">', '<script type="module" src="../assets/wallet.js">']);
   assert.doesNotMatch(page, /<form|<input|<textarea|<iframe|type="password"/i);
   assert.match(page, /nothing here ever sees a private key/i);
   assert.match(page, /never\s+touches the real Koinos network/);

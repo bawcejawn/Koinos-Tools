@@ -9,40 +9,41 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Contract ABI registry</h1>
-    <p>What each Koinos contract's functions are called, and what they take.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📚</span><h1>Contract ABI registry</h1></div>
+    <p class="tagline">Look up the functions a contract has and what they do.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Tested against mainnet weekly</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>An open list of contract <strong>ABIs</strong>. An ABI is a contract's menu: the name of each function, whether it
-      only reads or changes something, and what you give it. This page shows the ABI from our checked list, or the one
-      the contract's owner attached on the chain, and says which.</p>
-
-    <h2>Why it matters</h2>
-    <p>Without an ABI, a wallet only sees a number like <code>0x27f576ca</code> and some bytes. With it, any app can say
-      “send 5 KOIN to this address” in plain words before you sign. Today every app copies ABIs by hand. One open list
-      saves that work, and lets every app read the same calls the same way.</p>
-    <p class="notice">An ABI attached on the chain is whatever the uploader typed. Nobody checks it, so its names could
-      be wrong. ABIs in our list come from public source code and are tested against mainnet every week.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>An <strong>ABI</strong> is a contract’s menu: each function’s name, whether it only reads or changes something, and what it takes. This is one open list of them.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Without an ABI a wallet only sees <code>0x27f576ca</code> and bytes. With it, any app can say “send 5 KOIN to …” in plain words before you sign.</p>
+        <p class="example"><strong>Example:</strong> your app needs to call a pool. Look up its address, click <strong>Copy ABI</strong>, and use it with koilib: no copying by hand.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Paste a contract address in the box and click <strong>Look up</strong>. Or try:
+    <ol class="steps">
+      <li>Paste a contract address and click <strong>Look up</strong>. Or try:
         <span class="demos" id="demos">
           <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
           <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
           <button type="button" class="secondary" data-demo="19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX">Governance</button>
-        </span>
-      </li>
-      <li>Read the table: each function, whether it <strong>reads</strong> or <strong>changes</strong> something, and
-        what it takes.</li>
-      <li>Building an app? Click <strong>Copy ABI</strong> and use it with koilib, or load the list from the address
-        under “For developers”.</li>
+        </span></li>
+      <li>Read the table: each function, whether it <strong>reads</strong> or <strong>changes</strong> something, and what it takes.</li>
+      <li>Building an app? Click <strong>Copy ABI</strong>, or load the list (see the code example below).</li>
     </ol>
+    <p class="notice">An ABI attached on the chain is whatever the uploader typed. Nobody checks it, so its names could
+      be wrong. ABIs in our list come from public source code and are tested against mainnet every week.</p>
 
     <h2>Look up a contract</h2>
     <div class="form">
@@ -86,7 +87,15 @@
         link to its ABI in public source code, at a fixed commit.</p>
     </details>
     <p class="hint" id="updated"></p>
-  </main>
+      <h2>Code example</h2>
+    <p>Turn a contract call into plain names and values in your own app. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/abi-registry">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { decodeCall } from 'koinos-tools/tools/abi-registry/src/decode.js';
+
+const abi = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/abi-registry/abis/koin.json')).json();
+await decodeCall(abi, operation.call_contract);
+// { method: 'transfer', readOnly: false, args: { from: '1...', to: '1...', value: '100000000' } }</pre></div>
+
+</main>
   <footer>
     <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>

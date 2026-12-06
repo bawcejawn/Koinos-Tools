@@ -15,7 +15,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
-import { MAX_TAX_BPS, TEMPLATE_CODE, bpsToPercent, formatAmount, parseAmount, percentToBps, readLaunchToken } from './settings.js';
+import { MAX_TAX_BPS, TEMPLATE_SHA256, bpsToPercent, formatAmount, parseAmount, percentToBps, readLaunchToken } from './settings.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -227,7 +227,7 @@ export async function launchToken({ provider, nodeUrl, signer, bytecode, form, n
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
-  if (!TEMPLATE_CODE[sha]) throw new Error(`The token code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  if (sha !== TEMPLATE_SHA256) throw new Error(`The token code is not the current build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, token);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token, and pick it. Nothing was sent.');
 

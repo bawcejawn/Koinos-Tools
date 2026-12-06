@@ -9,37 +9,41 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Raffle and giveaway with provably fair winners</h1>
-    <p>Pick winners that nobody can choose, and anyone can check.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎟️</span><h1>Raffle and giveaway with provably fair winners</h1></div>
+    <p class="tagline">Pick giveaway winners that anyone can check.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>No wallet needed</li><li>Anyone can check the result</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A fair way to pick giveaway winners. You lock your entry list and publish its fingerprint. The winners are
-      then picked from Koinos blocks that did not exist yet when you published. Anyone with the list can press
-      <strong>Draw</strong> here and get the same winners.</p>
-
-    <h2>Why it matters</h2>
-    <p>People often wonder if a giveaway was rigged. Here the host can't add a friend after the blocks are known,
-      and can't pick the blocks, because the fingerprint was public first. Every entry has exactly the same chance.
-      It is free, needs no wallet, and sends nothing. It uses the same method as WinFairly (v1), so results match.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The
-      entry list stays in your browser.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Pick giveaway winners from Koinos blocks that did not exist yet when you published your list. Anyone with the list can press <strong>Draw</strong> and get the same winners.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>People wonder if giveaways are rigged. Here the host cannot add a friend or pick the blocks: the list's fingerprint was public first.</p>
+        <p class="example"><strong>Example:</strong> you give away 3 NFTs to 200 people. Lock the list, post the text, draw 13 minutes later. Anyone can press Draw and see the same 3 winners.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li><strong>Host:</strong> paste the entries below, one per line (names, wallet addresses or ticket numbers),
-        pick how many winners, and press <strong>Lock the list</strong>.</li>
-      <li>Post the text it shows (and the list file) where your community can see it, right away. It must be public
-        before the start block, about 10 minutes later.</li>
-      <li>About 13 minutes later, when the blocks are final, press <strong>Draw</strong>. Post the result.</li>
-      <li><strong>Anyone checking:</strong> open the link from the post, load the list file, press
-        <strong>Draw</strong>, and see the same winners. Check the post went up before the start block's time.</li>
+    <ol class="steps">
+      <li><strong>Host:</strong> paste the entries below, one per line, pick how many winners, press <strong>Lock the list</strong>.</li>
+      <li>Post the text it shows (and the list file) right away, before the start block about 10 minutes later.</li>
+      <li>About 13 minutes later, press <strong>Draw</strong> and post the result.</li>
+      <li><strong>Checking:</strong> open the post's link, load the list file, press <strong>Draw</strong>: same winners.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Reads <strong>Koinos mainnet</strong> blocks through the public nodes. No wallet, nothing to set up.</p>
+    <section class="step-card">
     <h3>1. The entries</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -62,7 +66,9 @@
       <p class="hint">Two alternates are always picked too, in case a winner can't be reached. A person with more
         tickets gets one line per ticket, like alice-1, alice-2.</p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>2. Host: lock the list</h3>
     <div class="form">
       <button type="button" id="lock">Lock the list</button>
@@ -74,7 +80,9 @@
       <p><button type="button" id="download" class="secondary">Download the list file</button>
         <span class="hint">Post it too, so others can check.</span></p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Draw, or check a draw</h3>
     <div class="form">
       <label for="hash">Entry list fingerprint (from the post)</label>
@@ -91,6 +99,13 @@
       </table>
       <div class="code"><button type="button" class="copy" data-copy="result">Copy</button><pre id="result"></pre></div>
     </div>
+    </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Lock and draw from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/raffle">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">npm run raffle -- lock --list entries.txt --winners 1
+npm run raffle -- draw --list entries.txt --start 12345678 --hash &lt;fingerprint&gt;</pre></div>
 
     <details>
       <summary>How the draw works (for developers)</summary>

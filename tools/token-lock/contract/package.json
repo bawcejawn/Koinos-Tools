@@ -7,7 +7,7 @@
   "description": "Koinos Tools token lock: lock or vest tokens, lock pool shares, and run staking pools with rewards. No owner, code locked forever.",
   "scripts": {
     "build": "asc assembly/index.ts --config asconfig.json --target release",
-    "build:test": "asc test-contracts/Preload.ts --config asconfig.json --target release -o build/test-contracts/preload.wasm"
+    "build:test": "asc test-contracts/Preload.ts --config asconfig.json --target release -o build/test-contracts/preload.wasm && asc test-contracts/Relay.ts --config asconfig.json --target release -o build/test-contracts/relay.wasm"
   },
   "devDependencies": {
     "@koinos/sdk-as": "1.5.1",

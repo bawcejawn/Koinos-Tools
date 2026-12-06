@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { escapeHtml } from '../site/assets/registry.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -30,9 +31,13 @@ for (const tool of pages) {
     assert.ok(text(main.slice(0, headings[0].index)).length < 400, `${file}: too much before "What it is"`);
     // Each section says something, and stays short (Carl: plain and short).
     for (let i = 0; i < 3; i += 1) {
-      const body = text(main.slice(headings[i].index + headings[i][0].length, headings[i + 1]?.index ?? main.length));
+      const start = headings[i].index + headings[i][0].length;
+      let end = headings[i + 1]?.index ?? main.length;
+      // What it is and Why it matters are cards: each ends with its own </section>.
+      if (i < 2) end = Math.min(end, main.indexOf('</section>', start));
+      const body = text(main.slice(start, end));
       assert.ok(body.length >= 40, `${file}: "${SECTIONS[i]}" is empty`);
-      if (i < 2) assert.ok(body.length <= 1000, `${file}: "${SECTIONS[i]}" is too long (${body.length} characters)`);
+      if (i < 2) assert.ok(body.length <= 520, `${file}: "${SECTIONS[i]}" is too long (${body.length} characters): keep it to a few short sentences`);
     }
   });
 
@@ -53,6 +58,81 @@ for (const tool of pages) {
   test(`${tool.page}: ends with the shared footer (source link and license)`, () => {
     const html = read(`site/${tool.page}/index.html`);
     assert.match(html, /<\/main>\s*<footer>[\s\S]*github\.com\/bawcejawn\/Koinos-Tools[\s\S]*MIT[\s\S]*<\/footer>/);
+  });
+}
+
+// The simple, visual layout (Carl, 2026-12-05: "too many words", "too plain"): icon and name, one plain
+// line, a few quick facts; What it is and Why it matters as two short cards, with a plain-words example;
+// numbered steps; choices most people never change (like the network) folded under Advanced.
+for (const tool of pages) {
+  const file = `site/${tool.page}/index.html`;
+  const html = read(file);
+  const header = html.slice(html.indexOf('<header>'), html.indexOf('</header>'));
+  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+
+  test(`${tool.page}: header shows the tool's icon, a one-line tagline and quick facts`, () => {
+    assert.match(header, /<a class="back" href="\.\.\/">← All tools<\/a>/);
+    assert.ok(header.includes(`<div class="title-row"><span class="tool-icon" aria-hidden="true">${tool.icon}</span><h1>`), `${file}: icon from site/tools.json`);
+    assert.ok(header.includes(`<p class="tagline">${escapeHtml(tool.tagline).replaceAll('&#39;', "'")}.</p>`), `${file}: tagline from site/tools.json`);
+    const facts = header.match(/<ul class="facts" aria-label="At a glance">([\s\S]*?)<\/ul>/);
+    assert.ok(facts, `${file}: quick facts`);
+    const items = [...facts[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));
+    assert.ok(items.length >= 2 && items.length <= 4, `${file}: 2 to 4 quick facts`);
+    for (const item of items) assert.ok(item.length <= 40, `${file}: quick fact "${item}" is too long`);
+  });
+
+  test(`${tool.page}: What it is and Why it matters are two cards, with a plain-words example`, () => {
+    assert.match(main, /<div class="intro">\s*<section class="what">\s*<h2>What it is<\/h2>[\s\S]*?<\/section>\s*<section class="why">\s*<h2>Why it matters<\/h2>/);
+    const why = main.slice(main.indexOf('<section class="why">'), main.indexOf('</section>', main.indexOf('<section class="why">')));
+    const example = why.match(/<p class="example"><strong>Example:<\/strong>([\s\S]*?)<\/p>/);
+    assert.ok(example, `${file}: an "Example:" in Why it matters`);
+    assert.ok(text(example[1]).length >= 40 && text(example[1]).length <= 260, `${file}: the example is one or two short sentences`);
+  });
+
+  test(`${tool.page}: How to use it is numbered steps, short ones`, () => {
+    const how = main.slice(main.indexOf('<h2>How to use it</h2>'));
+    const list = how.match(/<ol class="(?:steps|clicks)">([\s\S]*?)<\/ol>/); // clicks: steps inside tabs
+    assert.ok(list, `${file}: <ol class="steps"> under How to use it`);
+    const next = how.indexOf('<h2', 5);
+    assert.ok(next === -1 || how.indexOf(list[0]) < next, `${file}: the steps are in How to use it`);
+    const steps = list[1].split(/<li>/).slice(1);
+    assert.ok(steps.length >= 2 && steps.length <= 7, `${file}: 2 to 7 steps (${steps.length})`);
+  });
+
+  // Pages that send transactions keep the network in sight: picking the test chain is a real choice there.
+  const SENDS = ['airdrop', 'airdrop-claims', 'names', 'twap-price', 'cross-chain-swap'];
+  test(`${tool.page}: a network picker on a read-only page sits under Advanced, and opens when a link picks another`, () => {
+    // An app page may fold the network away only when a plain status line (#where) always says where it runs.
+    if (html.includes('id="where"')) {
+      assert.match(html, /<details class="advanced">[\s\S]*<select id="network">/);
+      return;
+    }
+    if (!html.includes('<select id="network">') || tool.category === 'create' || SENDS.includes(tool.page)) {
+      assert.doesNotMatch(html, /class="advanced"[\s\S]*id="network"/, `${file}: keep the network visible here`);
+      return;
+    }
+    assert.match(html, /<details class="advanced">\s*<summary>Advanced: network \(default: Koinos mainnet\)<\/summary>\s*<label for="network">Network<\/label>\s*<select id="network">/);
+    const app = read(`site/${tool.page}/app.js`);
+    if (/get\('network'\)/.test(app)) assert.match(app, /network\.closest\('details'\)\?\.setAttribute\('open', ''\)/, `${file}: a link that picks another network opens Advanced`);
+  });
+}
+
+// Pages where people act (send, sign, make, draw) are an app: one app card, one card per step, and a
+// line saying where it runs (Carl, 2026-12-06: "a real functional UI ... all of them need this").
+const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'community-polls', 'raffle', 'cross-chain-swap'];
+for (const page of ACTION_PAGES) {
+  test(`${page}: the tool is one app card that says where it runs`, () => {
+    const html = read(`site/${page}/index.html`);
+    assert.match(html, /<section class="app-card[^"]*"/, 'section.app-card');
+    assert.match(html, /class="where[^"]*"/, 'a plain line saying which network it runs on');
+    if (page !== 'escrow') {
+      const cards = html.match(/<section class="step-card"[^>]*>/g) ?? [];
+      assert.ok(cards.length >= 1, 'one card per step');
+      assert.equal(cards.length, (html.match(/<section class="step-card"[^>]*>[\s\S]*?<\/section>/g) ?? []).length);
+      // two or more steps: shown one at a time by the shared step guide
+      assert.equal(html.includes('<script type="module" src="../assets/wizard.js"></script>'), cards.length >= 2, 'pages with 2+ steps load ../assets/wizard.js');
+      assert.match(html, /<section class="app-card steps-app"/, 'the step guide looks for section.steps-app');
+    }
   });
 }
 

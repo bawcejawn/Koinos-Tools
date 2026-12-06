@@ -292,4 +292,7 @@ function withTimeout(promise, ms, message) {
 const fromLink = new URLSearchParams(location.search).get('owner');
 if (fromLink && isAddress(fromLink)) el.owner.value = fromLink;
 const networkFromLink = new URLSearchParams(location.search).get('network');
-if (networkFromLink === 'local') el.network.value = 'local';
+if (networkFromLink === 'local') {
+  el.network.value = 'local';
+  el.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
+}

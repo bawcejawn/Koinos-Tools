@@ -25,7 +25,7 @@ test('text only, no key or seed fields, no wallet, nothing sent', () => {
 
 test('scripts come from this site, and the CSP allows only the import map by its hash', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[^']+';/); // unsafe-eval: koilib's protobufjs decoders

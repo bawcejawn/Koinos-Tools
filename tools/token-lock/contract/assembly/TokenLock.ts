@@ -154,6 +154,15 @@ export class TokenLock {
     this.guard.remove();
   }
 
+  // Every action in a person's name: only the wallet's own transaction, or its own smart wallet, never
+  // another contract. A plain wallet's signature authorizes every contract in the transaction it signs, so
+  // without this a dApp the wallet signs for could hand its lock away or act for it in any other way.
+  requireDirect(account: Uint8Array): void {
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, account), "call the token lock directly from your own wallet, not through another contract");
+    System.requireAuthority(authority.authorization_type.contract_call, account);
+  }
+
   ready(): token_lock.lock_info {
     const i = this.info.get()!;
     System.require(i.template.length > 0, "the token lock is not set up yet");
@@ -293,7 +302,7 @@ export class TokenLock {
     const i = this.ready();
     this.enter();
     System.require(isAddress(args.creator), "creator must be an address");
-    System.requireAuthority(authority.authorization_type.contract_call, args.creator);
+    this.requireDirect(args.creator);
     System.require(isContract(args.token), "the token must be a token contract");
     System.require(!Arrays.equal(args.token, this.contractId), "the token lock can not lock itself");
     System.require(isAddress(args.beneficiary), "the lock's wallet must be an address");
@@ -349,7 +358,7 @@ export class TokenLock {
     this.ready();
     this.enter();
     const l = this.getLockOrFail(args.id);
-    System.requireAuthority(authority.authorization_type.contract_call, l.beneficiary);
+    this.requireDirect(l.beneficiary);
     System.require(isAddress(args.beneficiary), "the new wallet must be an address");
     System.require(!Arrays.equal(args.beneficiary, this.contractId), "the new wallet can not be the token lock");
     this.byBeneficiary.remove(join(l.beneficiary, idKey(l.id)));
@@ -365,7 +374,7 @@ export class TokenLock {
     this.ready();
     this.enter();
     const l = this.getLockOrFail(args.id);
-    System.requireAuthority(authority.authorization_type.contract_call, l.beneficiary);
+    this.requireDirect(l.beneficiary);
     System.require(l.cliff_ms == l.end_ms, "only a lock that opens all at once can be extended");
     System.require(l.claimed < l.amount, "this lock is already fully claimed");
     System.require(args.end_ms > l.end_ms, "the new end date must be later than the current one");
@@ -485,7 +494,7 @@ export class TokenLock {
     const i = this.ready();
     this.enter();
     System.require(isAddress(args.admin), "admin must be an address");
-    System.requireAuthority(authority.authorization_type.contract_call, args.admin);
+    this.requireDirect(args.admin);
     System.require(isContract(args.stake_token), "the stake token must be a token contract");
     System.require(isContract(args.reward_token), "the reward token must be a token contract");
     System.require(!Arrays.equal(args.stake_token, this.contractId) && !Arrays.equal(args.reward_token, this.contractId), "the token lock is not a token");
@@ -511,7 +520,7 @@ export class TokenLock {
     this.ready();
     this.enter();
     const p = this.getPoolOrFail(args.id);
-    System.requireAuthority(authority.authorization_type.contract_call, p.admin);
+    this.requireDirect(p.admin);
     System.require(args.duration_ms >= MIN_REWARD_MS && args.duration_ms <= MAX_REWARD_MS, "pay rewards over 1 minute to 5 years");
     System.require(p.rewards_funded <= U64.MAX_VALUE - args.amount, "this pool can not take more rewards");
     this.takeDeposit(p.reward_token, args.amount, "rewards", p.id, p.admin);
@@ -544,7 +553,7 @@ export class TokenLock {
     this.ready();
     this.enter();
     const p = this.getPoolOrFail(args.id);
-    System.requireAuthority(authority.authorization_type.contract_call, p.admin);
+    this.requireDirect(p.admin);
     System.require(isAddress(args.admin), "the new admin must be an address");
     System.require(!Arrays.equal(args.admin, this.contractId), "the new admin can not be the token lock");
     p.admin = args.admin;
@@ -579,7 +588,7 @@ export class TokenLock {
     this.ready();
     this.enter();
     const p = this.getPoolOrFail(args.id);
-    System.requireAuthority(authority.authorization_type.contract_call, args.staker);
+    this.requireDirect(args.staker);
     const s = this.getStake(p.id, args.staker);
     System.require(args.amount > 0, "the amount must be more than 0");
     System.require(args.amount <= s.staked, "that is more than this wallet has staked");

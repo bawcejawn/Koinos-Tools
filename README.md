@@ -5,6 +5,10 @@ MIT licensed: anyone may use, copy and build on everything here.
 
 **Website:** https://bawcejawn.github.io/Koinos-Tools/ (one hub page that links to every tool's page)
 
+**New to crypto?** Read the picture book [Sam's Big Koinos Day](https://bawcejawn.github.io/Koinos-Tools/book/):
+one day of everyday life on a blockchain, with every tool in it, quizzes and toys to play with
+([story file](site/book/chapters.js)).
+
 The first users are two community projects, [A Few Pools](https://afewpools.com) and Knode Games,
 but every tool and standard here is meant for any wallet, dapp or node operator.
 
@@ -56,10 +60,17 @@ already has, and link to it or build on it rather than copy it.
 | 29 | 38 | 2-of-3 multisig wallet: a shared wallet where any 2 of 3 keys must agree before tokens move. [Page](https://bawcejawn.github.io/Koinos-Tools/multisig/), [code](tools/multisig/) | Make your own | tool | live |
 | 30 | 39 | Escrow for OTC and P2P deals: both sides deposit, the swap happens only when both are in, and everyone can take their tokens back after a deadline. [Page](https://bawcejawn.github.io/Koinos-Tools/escrow/), [code](tools/escrow/) | Make your own | tool | live |
 | 31 | 40 | DAO voting: proposals token holders vote on with locked tokens, a start, an end and a minimum turnout; built from the A Few Pools votes contract. [Page](https://bawcejawn.github.io/Koinos-Tools/dao-voting/), [code](tools/dao-voting/) | Make your own | tool | live |
-| 32 | 41 | Fair sale with a bonding curve: a token sold at a price that rises by a public formula as more is sold, and can be sold back (not a launchpad). [Page](https://bawcejawn.github.io/Koinos-Tools/fair-sale/), [code](tools/fair-sale/) | Make your own | tool | live |
+| 32 | 41 | Fair sale with a bonding curve: removed from the site on 2026-12-06 at Carl's request (the number stays so later items keep theirs). | Make your own | tool | removed |
 | 33 | 42 | Raffle and giveaway with provably fair winners: winners picked from future Koinos blocks, checkable by anyone; based on the WinFairly draw method. [Page](https://bawcejawn.github.io/Koinos-Tools/raffle/), [code](tools/raffle/) | Make your own | tool | live |
 | 34 | 43 | Airdrop claims: the sender locks tokens and a list in one shared, code-locked claims contract; anyone types an address to find every airdrop waiting for it and claims it. Each airdrop ends never or on a date, after which unclaimed tokens are locked forever or burned. [Page](https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/), [code](tools/airdrop-claims/) | Network | tool | live |
 | 35 | 44 | Cross-chain swaps: trade Koinos tokens for coins on other chains (Ethereum, BNB Chain and more) with hash-time-locked deposits on both sides, so both get paid or both get their coins back; test networks first. [Page](https://bawcejawn.github.io/Koinos-Tools/cross-chain-swap/), [code](tools/cross-chain-swap/) | Trading | tool | live |
+| 36 | 45 | Community polls: one wallet, one thumbs up or down, free except Mana and no tokens locked; only the poll owner adds questions, each with a rule fixed before its first vote; later, advisory votes weighted by one token that anyone can recount. A free poll, not a binding token vote. Built from the A Few Pools Roadmap votes contract. [Page](https://bawcejawn.github.io/Koinos-Tools/community-polls/), [code](tools/community-polls/) | Make your own | tool | live |
+| 37 | 46 | KoinCity stakes viewer: paste any address to see its KoinCity stakes, rewards and locks (read only), with reward tokens not on the verified list flagged. [Page](https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/), [code](tools/koincity-stakes/) | Wallet | tool | live |
+| 38 | 47 | Liquidity positions (Portfolio add-on): A Few Pools and KoinDX pool shares for any address, with "your share now vs if you had just held" (read only). | Wallet | tool | planned |
+| 39 | 48 | Known contracts list: name, address and code fingerprint of the A Few Pools pool, Baskets and votes contracts (more later), as an open file the wallet scanner, upgrade transparency and the ABI registry use to label them. | Developer | standard | planned |
+| 40 | 49 | KOIN price in US dollars: a median across the deepest KOIN/stablecoin pools on A Few Pools and KoinDX, weighted by liquidity, skipping thin or drained pools, showing which pools fed it (read only). | Trading | tool | planned |
+| 41 | 50 | Swap links and swap box: make an afewpools.com swap link with the tokens and amount filled in, or copy the A Few Pools embed snippet for your own site (links only, no code copied). | Trading | tool | planned |
+| 42 | 51 | Pool depth board: reserves of every KOIN pool on A Few Pools and KoinDX, with a warning when a pool drops sharply, like the KOIN/vUSDT drain on 2-3 Dec 2026 (read only). | Trading | tool | planned |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
@@ -92,7 +103,7 @@ that follow the token launch template, added on 2026-12-05.
 
 | Folder | What goes there |
 |---|---|
-| `site/` | The website (GitHub Pages). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`. |
+| `site/` | The website (GitHub Pages). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`; `site/book/` is the picture book. |
 | `tools/` | Code for each tool, one folder per tool. |
 | `standards/` | Written standards, one folder per standard. |
 | `docs/` | How-to guides and research notes. |

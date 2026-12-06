@@ -9,23 +9,29 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="./check.js"></script>
   <script type="module" src="./guide.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Local test chain</h1>
-    <p>Practice on Koinos for free, before you touch real money.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧪</span><h1>Local test chain</h1></div>
+    <p class="tagline">Run a private Koinos test chain on your own computer.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Runs only on your computer</li><li>Fake coins, nothing real</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A test chain is your own private copy of Koinos, running on your computer. The coins are fake, so
-      mistakes cost nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Your own private copy of Koinos, running on your computer, with fake coins. Mistakes cost nothing.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Try contracts, wallets and apps before mainnet. It runs the same node versions as mainnet and Mana works the same, so what works here works there.</p>
+        <p class="example"><strong>Example:</strong> before you launch your token for real, launch it here first, buy and sell it, and see the tax work, all with fake KOIN.</p>
+      </section>
+    </div>
 
-    <h2>Why it matters</h2>
-    <p>Use it to try contracts, wallets and apps before mainnet. This one runs the same node versions as
-      mainnet, and Mana works the same way, so what works here works there.</p>
-    <p class="notice">Safe: it only runs on your computer, never asks for a private key, and leaves your
-      other apps and nodes alone.</p>
+    <p class="notice safe">Safe: it only runs on your computer, never asks for a private key, and leaves your other apps and nodes alone.</p>
 
     <h2>How to use it</h2>
     <p>Pick the tab that fits you and follow the steps. It takes about 10 minutes the first time.</p>
@@ -98,7 +104,7 @@ copy /y machine.config.default machine.config</pre></div></li>
     <h2>Get test coins</h2>
     <ol class="clicks">
       <li><label for="fund-address">Paste your wallet address:</label>
-        <input id="fund-address" type="text" autocomplete="off" spellcheck="false" placeholder="1..." size="40"></li>
+        <input id="fund-address" data-wallet-fill="koinos" type="text" autocomplete="off" spellcheck="false" placeholder="1..." size="40"></li>
       <li>Copy this, paste it into a new PowerShell window, press <kbd>Enter</kbd>:
         <div class="code"><button type="button" class="copy" data-copy="fund-command">Copy</button><pre id="fund-command">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js fund YOUR_ADDRESS</pre></div></li>
     </ol>

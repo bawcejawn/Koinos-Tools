@@ -1,0 +1,60 @@
+// The shared "Connect wallet" spot (site/assets/wallet.js, Carl 2026-12-06): on every page, with a
+// plain line on which wallet is for which chain, covering every chain the cross-chain swap supports.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EVM_CHAINS, KOINOS_ADDRESS, EVM_ADDRESS, short, remembered } from '../site/assets/wallet.js';
+import { CHAINS } from '../tools/cross-chain-swap/src/chains.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (p) => readFileSync(join(root, p), 'utf8');
+const code = read('site/assets/wallet.js');
+// a page that only forwards to another page has no scripts at all
+const MOVED = ['rpc-nodes'];
+
+test('every page loads the wallet bar once', () => {
+  assert.equal((read('site/index.html').match(/<script type="module" src="assets\/wallet\.js"><\/script>/g) ?? []).length, 1, 'hub');
+  for (const id of readdirSync(join(root, 'site'))) {
+    const file = join('site', id, 'index.html');
+    if (!existsSync(join(root, file)) || MOVED.includes(id)) continue;
+    assert.equal((read(file).match(/<script type="module" src="\.\.\/assets\/wallet\.js"><\/script>/g) ?? []).length, 1, file);
+  }
+});
+
+test('the EVM line names every EVM chain the cross-chain swap supports', () => {
+  for (const c of Object.values(CHAINS)) {
+    if (c.kind !== 'evm' || c.chainId === 31337) continue; // the local test chain is not a public chain
+    assert.ok(EVM_CHAINS.some((name) => c.label.startsWith(name)), `${c.label} is missing from EVM_CHAINS`);
+  }
+  assert.match(code, /Only for cross-chain swaps/);
+});
+
+test('text only, public addresses only, and no key handling', () => {
+  assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/);
+  assert.doesNotMatch(code, /signTransaction|sendTransaction|privateKey|eth_sign|personal_sign|getSigner/);
+  assert.match(code, /never sees your key or seed phrase/);
+  // kondor is loaded from this site only
+  assert.match(code, /new URL\('\.\.\/lib\/kondor-js\/kondor\.min\.js', import\.meta\.url\)/);
+});
+
+test('remembered: only a valid address of the right chain comes back', () => {
+  const store = (v) => ({ getItem: () => v });
+  const k = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const e = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  assert.ok(KOINOS_ADDRESS.test(k) && EVM_ADDRESS.test(e));
+  assert.equal(remembered('koinos', store(k)), k);
+  assert.equal(remembered('koinos', store(e)), '');
+  assert.equal(remembered('evm', store(e)), e);
+  assert.equal(remembered('koinos', store('<img src=x>')), '');
+  assert.equal(remembered('koinos', { getItem: () => { throw new Error('blocked'); } }), '');
+  assert.equal(remembered('koinos', undefined), '');
+  assert.equal(short(k), '1AdzuX…grc9');
+});
+
+test('address boxes the bar may fill exist and are Koinos address boxes', () => {
+  for (const [id, box] of Object.entries({ 'wallet-history': 'owner', 'wallet-scanner': 'owner', portfolio: 'owners', 'mana-calculator': 'who', 'burn-rewards': 'who', 'local-chain': 'fund-address', allowances: 'owner', 'airdrop-claims': 'address' })) {
+    assert.match(read(`site/${id}/index.html`), new RegExp(`id="${box}" data-wallet-fill="koinos"`), id);
+  }
+});

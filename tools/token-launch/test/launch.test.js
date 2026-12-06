@@ -135,7 +135,7 @@ test('launchToken and sendOwnerAction refuse before anything is signed', async (
   const provider = { getChainId: async () => MAINNET_CHAIN_ID };
   await assert.rejects(launchToken({ provider, nodeUrl: 'http://x', signer, bytecode: new Uint8Array(4), form: { ...GOOD, sellTax: '20' }, network: 'mainnet' }), /at most 10%/);
   await assert.rejects(launchToken({ provider, nodeUrl: 'http://x', signer, bytecode: new Uint8Array(4), form: GOOD, network: 'test' }), /MAINNET, but a test chain/);
-  await assert.rejects(launchToken({ provider, nodeUrl: 'http://x', signer, bytecode: new Uint8Array(4), form: GOOD, network: 'mainnet' }), /not a build published by Koinos Tools/);
+  await assert.rejects(launchToken({ provider, nodeUrl: 'http://x', signer, bytecode: new Uint8Array(4), form: GOOD, network: 'mainnet' }), /not the current build published by Koinos Tools/);
   await assert.rejects(sendOwnerAction({ provider, nodeUrl: 'http://x', signer, token: TOKEN, action: 'lock_code', params: {}, network: 'test' }), /MAINNET/);
   assert.equal(signed, 0);
 });

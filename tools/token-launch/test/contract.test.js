@@ -64,7 +64,9 @@ test('the token list knows the template code, so the airdrop audit and token che
 test('the contract source has no hidden powers', () => {
   const src = read('assembly/LaunchToken.ts');
   for (const word of ['pause', 'blacklist', 'blocklist', 'freeze', 'max_wallet']) assert.doesNotMatch(src.toLowerCase().replace(/\/\/.*$/gm, ''), new RegExp(word), word);
-  // Owner checks go through requireOwner, which needs the owner's authority.
+  // Owner checks go through requireOwner, which needs the owner's authority AND a direct call (no other
+  // contract inside a transaction the owner signed).
+  assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, s\.owner\), "the owner must call the token directly/);
   for (const m of ['set_taxes', 'set_tax_to', 'lock_code', 'transfer_ownership']) {
     assert.match(src, new RegExp(`${m}\\([^)]*\\): token\\.empty_object \\{\\n\\s+const s = this\\.requireOwner\\(\\);`), m);
   }

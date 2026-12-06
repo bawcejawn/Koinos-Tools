@@ -49,6 +49,42 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
+Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
+a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
+(`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words
+`p.example` ("Example: you ..."); How to use it as `ol.steps` (2 to 7 short steps); then the tool
+itself, then a "Code example" with a Copy button where the tool has a code API. Choices most people
+never change, like the network on read-only pages, go in `details.advanced`. The hub opens with
+"What do you want to do?" tiles; tools not live yet are folded under "Coming soon". Pages that are an
+app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `section.app-card` with a plain
+`.where` line (which network, and what to do when a contract is not on mainnet yet), then one
+`section.step-card` per step (escrow: the wallet on top, then tabs). Pages with two or more step cards load
+`site/assets/wizard.js` (class `app-card steps-app`), which shows one step at a time with a progress
+bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
+opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
+`data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
+safety notices hold only the "never asks for a key" line and what is special to the page. Every page loads
+`site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
+for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
+connect button it opens that step and presses it; elsewhere it connects itself and fills
+`input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
+`tests/wallet-bar.test.js` checks it. The hub's
+"Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
+
+The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
+live, add a page for it to `site/book/chapters.js` in the same pull request (how-to at the top of that file;
+`tests/book.test.js` checks every live tool is in it, pages stay at most 32 words, pictures and quizzes are
+valid). Tools not live yet show up by themselves on the book's "Coming soon" page.
+
+Every step in the book is done inside the book (Carl, 2026-12-06), on a practice chain that lives only in the
+browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
+The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
+never typed in, shown only on "Show my key" or in the backup file, kept in localStorage, and checked against its
+address on load. The book's CSP allows `connect-src 'self'` only. The key holds nothing real yet: before any real
+coin goes to a guest wallet, encrypt the stored key with a passcode the reader picks (or stop storing it), because
+every page on this origin can read localStorage; that change needs an independent review. No other page may read
+the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06).
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
@@ -74,7 +110,8 @@ Check, and fix anything found, before merging:
   code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
   files on this site. `tests/browser-abi-safety.test.js` lists every file allowed to decode.
 - Web pages: all text shown from chain or user data is escaped; no key or seed input fields;
-  transactions are signed only in the user's wallet; no third-party scripts beyond what the tool
+  transactions are signed only in the user's wallet (the one exception is the picture book's guest wallet,
+  below); no third-party scripts beyond what the tool
   needs, pinned to an exact version.
 - Transaction-building code: the independent review passed, amounts and units (satoshi vs KOIN)
   are checked, and every test ran on the local test chain only.
@@ -121,12 +158,13 @@ npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an al
 npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
+npm run test:koincity-stakes # KoinCity stakes page in a browser, with a pretend node in KoinCity's real layout (needs Playwright's Chromium)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
 npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
-npm run test:layout   # every page in a real browser at desktop and phone width (needs Playwright's Chromium)
+npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
@@ -143,8 +181,6 @@ npm run build:token-contract # build the launch token template (used by test:tok
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
 npm run build:dao-contract # build the DAO voting contract (used by test:dao-voting and the DAO voting page)
 npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
-npm run build:fair-sale-contract # build the fair sale contract (used by test:fair-sale and the fair sale page)
-npm run test:fair-sale # fair sale end to end: fund, buy, sell back, finish on a local chain, plus its page (needs Docker)
 npm run build:htlc-contract # build the Koinos swap lock contract (used by test:cross-chain-swap)
 npm run build:htlc-evm # build the EVM swap lock contract with the pinned Solidity compiler (used by test:cross-chain-swap)
 npm run test:cross-chain-swap # cross-chain swaps end to end: a local Koinos chain and a local EVM chain, swaps both ways, refunds, attacks, plus its page (needs Docker)
@@ -153,6 +189,8 @@ npm run test:raffle   # raffle end to end: lock and draw with real blocks of a l
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
 npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)
+npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
+npm run test:community-polls # community polls end to end: set up, questions, votes, recounts, owner hand-over, two-key upgrade, its page (needs Docker)
 npm run test:multisig # multisig end to end: set up, propose, approve and send, swap an owner, every rule and attack, its page (needs Docker)
 ```
 

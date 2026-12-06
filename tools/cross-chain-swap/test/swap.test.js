@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  CLAIM_SAFETY_MIN, MARGIN_HOURS, checkAddressFor, checkMakerLock, checkOffer, checkTakerLock, checkTokenFor,
+  CLAIM_SAFETY_MIN, MARGIN_HOURS, MIN_TAKER_HOURS, checkAddressFor, checkMakerLock, checkOffer, checkTakerLock, checkTokenFor,
   decodeOffer, encodeOffer, hashOf, makerDeadlineFrom, newSecret, secretFromTakerLock, secretMatches, takerDeadline, timeLeft,
 } from '../src/swap.js';
 import { NATIVE } from '../src/evm.js';
@@ -11,7 +11,7 @@ import { NATIVE } from '../src/evm.js';
 const HOUR = 3600_000;
 const NOW = 1_800_000_000_000;
 const KOIN_HTLC = '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS';
-const KOIN_TOKEN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+const KOIN_TOKEN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const TAKER_KOINOS = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
 const EVM_HTLC = '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB';
 const MAKER_EVM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
@@ -45,7 +45,8 @@ test('addresses and tokens are checked for the right chain', () => {
   assert.equal(checkAddressFor('koinos-local', ` ${TAKER_KOINOS} `), TAKER_KOINOS);
   assert.throws(() => checkAddressFor('koinos-local', MAKER_EVM), /Koinos address/);
   assert.throws(() => checkAddressFor('evm-31337', TAKER_KOINOS), /0x/);
-  assert.throws(() => checkAddressFor('evm-1', MAKER_EVM), /Unknown chain/); // mainnets are not in the list
+  assert.throws(() => checkAddressFor('evm-999', MAKER_EVM), /Unknown chain/);
+  assert.equal(checkAddressFor('evm-1', MAKER_EVM.toLowerCase()), MAKER_EVM); // mainnets are listed (behind the switch)
   assert.equal(checkTokenFor('evm-31337', ''), NATIVE);
   assert.equal(checkTokenFor('evm-31337', 'native'), NATIVE);
   assert.throws(() => checkTokenFor('koinos-local', ''), /Koinos address/);
@@ -71,7 +72,8 @@ test('broken or tampered offers are refused in plain words', () => {
   const bad = (change, msg) => assert.throws(() => checkOffer({ ...offer(), ...change(offer()) }), msg);
   bad(() => ({ v: 2 }), /not a swap offer/);
   bad((o) => ({ want: { ...o.give } }), /same chain/);
-  bad((o) => ({ want: { ...o.want, chain: 'evm-1' } }), /not one this page knows/);
+  bad((o) => ({ want: { ...o.want, chain: 'evm-999' } }), /not one this page knows/);
+  bad((o) => ({ want: { ...o.want, chain: 'evm-1' } }), /test network and the other on a mainnet/);
   bad((o) => ({ give: { ...o.give, amount: '0' } }), /above 0/);
   bad((o) => ({ give: { ...o.give, amount: '-5' } }), /whole number/);
   bad((o) => ({ give: { ...o.give, amount: '1.5' } }), /whole number/);
@@ -87,10 +89,13 @@ test('broken or tampered offers are refused in plain words', () => {
 test('deadlines: the taker\'s ends at least 12 hours before the maker\'s, and never too soon', () => {
   assert.equal(makerDeadlineFrom(NOW), NOW + 48 * HOUR);
   assert.equal(takerDeadline(NOW + 48 * HOUR, NOW), NOW + 24 * HOUR);
+  assert.equal(takerDeadline(NOW + 30 * HOUR, NOW), NOW + 18 * HOUR);
+  // the taker never locks for less than 8 hours, so the maker always has 5 hours before the 3-hour safety line
+  assert.equal(MIN_TAKER_HOURS, 8);
   assert.equal(takerDeadline(NOW + 20 * HOUR, NOW), NOW + 8 * HOUR);
-  assert.equal(takerDeadline(NOW + 14 * HOUR, NOW), NOW + 2 * HOUR);
-  assert.throws(() => takerDeadline(NOW + 14 * HOUR - 1, NOW), /too soon/);
-  for (const m of [14, 20, 30, 48, 100]) assert.ok(takerDeadline(NOW + m * HOUR, NOW) <= NOW + (m - MARGIN_HOURS) * HOUR);
+  assert.throws(() => takerDeadline(NOW + 20 * HOUR - 1, NOW), /too soon/);
+  assert.throws(() => takerDeadline(NOW + 14 * HOUR, NOW), /too soon/);
+  for (const m of [20, 30, 48, 100]) assert.ok(takerDeadline(NOW + m * HOUR, NOW) <= NOW + (m - MARGIN_HOURS) * HOUR);
 });
 
 const makerLock = (o, change = {}) => ({
@@ -128,7 +133,8 @@ test('the maker claims (showing the secret) only if the taker\'s lock pays what 
   one({ amount: 1n }, /another amount/);
   one({ hashlock: 'ff'.repeat(32) }, /can't open it/);
   one({ deadline: NOW + CLAIM_SAFETY_MIN * 60_000 - 1 }, /too soon/);
-  assert.equal(CLAIM_SAFETY_MIN, 60);
+  assert.equal(CLAIM_SAFETY_MIN, 180); // 3 hours: a late claim shows the secret, so the maker never cuts it close
+  assert.deepEqual(checkTakerLock(o, takerLock(o, { deadline: NOW + 3 * HOUR }), NOW), []);
 });
 
 test('the taker gets the secret only from a claimed lock, and only if it opens the hashlock', async () => {
@@ -170,7 +176,10 @@ test('known tokens: the chain\'s own coin and listed test USDC; anything else ge
   assert.equal(knownToken('evm-11155111', '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238'), true);
   assert.equal(knownToken('evm-11155111', MAKER_EVM), false);
   assert.equal(knownToken('koinos-local', KOIN_TOKEN), false);
-  assert.equal(knownToken('evm-1', NATIVE), false);
+  assert.equal(knownToken('evm-1', NATIVE), true);
+  assert.equal(knownToken('evm-1', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'), true); // Circle's USDC on Ethereum
+  assert.equal(knownToken('koinos-mainnet', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL'), true); // KOIN
+  assert.equal(knownToken('evm-999', NATIVE), false);
 });
 
 test('after a claim was tried (the secret may be public), the maker may claim again until the very deadline', () => {

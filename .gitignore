@@ -27,7 +27,6 @@ tools/airdrop-claims/contract/build/
 tools/airdrop-claims/contract/node_modules/
 tools/airdrop-claims/contract/build-test/
 tools/dao-voting/contract/build/
-tools/fair-sale/contract/build/
 tools/token-lock/contract/build/
 tools/cross-chain-swap/contract/build/
 tools/cross-chain-swap/evm/build/
@@ -35,3 +34,4 @@ tools/cross-chain-swap/evm/node_modules/
 tools/cross-chain-swap/evm/cache/
 tools/cross-chain-swap/evm/artifacts/
 tools/multisig/contract/build/
+tools/community-polls/contract/build/

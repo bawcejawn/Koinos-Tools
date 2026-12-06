@@ -189,3 +189,77 @@ test('deploy: refused on a mainnet before the wallet is asked; a contract with o
     await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000', sleep: async () => {} }), /did not create a contract/);
   });
 });
+
+// ---------- version 2 of the contract, mainnet chains, and the payment checks (fix 3) ----------
+
+const ETHEREUM = CHAINS['evm-1'];
+const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+const lockWords = (payout) => `0x${[
+  word(`0x${A.slice(2)}`), word(`0x${B.slice(2)}`), word(0), word(5), H, word(1_900_000_000), word(1_800_000_000), word(1_800_000_100), word(2), '01'.repeat(32), word(payout),
+].join('')}`;
+
+test('v2: payOut is encoded, and a lock reads back with its payout (paid, or waiting for a frozen or paused token)', async () => {
+  const { SEL: S, buildEvmPayOut, readEvmLock } = await import('../src/evm.js');
+  assert.equal(S.payOut, '0xda333ca6');
+  assert.equal(buildEvmPayOut(HTLC, 9).data, `0xda333ca6${'9'.padStart(64, '0')}`);
+  assert.equal(buildEvmPayOut(HTLC, 9).value, '0x0');
+  for (const [p, want] of [[1, 1], [2, 2]]) {
+    const l = await readEvmLock('http://x', HTLC, 1, fakeNode({ eth_call: lockWords(p) }));
+    assert.equal(l.payout, want);
+    assert.equal(l.state, 2);
+    assert.equal(l.secret, '01'.repeat(32));
+    assert.equal(l.deadline, 1_900_000_000_000);
+  }
+  // the version 1 layout (10 words) is refused: the page only works with version 2 contracts
+  await assert.rejects(readEvmLock('http://x', HTLC, 1, fakeNode({ eth_call: lockWords(1).slice(0, -64) })), /No lock/);
+});
+
+test('v2 only: the pages accept the version 2 code and nothing else', async () => {
+  const { RUNTIME_CODE: R } = await import('../src/evm.js');
+  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/2']);
+});
+
+test('mainnet chains: the node must be that mainnet; a test network picked never talks to a mainnet node', async () => {
+  assert.equal(await checkEvmChain('http://x', ETHEREUM, fakeNode({ eth_chainId: '0x1' })), 1);
+  await assert.rejects(checkEvmChain('http://x', ETHEREUM, fakeNode({ eth_chainId: '0xaa36a7' })), /not Ethereum \(1\)/);
+  await assert.rejects(checkEvmChain('http://x', SEPOLIA, fakeNode({ eth_chainId: '0x1' })), /MAINNET/);
+  await assert.rejects(checkEvmChain('http://x', { ...SEPOLIA, network: undefined }, fakeNode({ eth_chainId: '0xaa36a7' })), /Unknown network/);
+});
+
+test('mainnet switch: a NEW lock on a mainnet is refused before the wallet opens; claim, refund and payOut still go', async () => {
+  const { buildEvmPayOut } = await import('../src/evm.js');
+  await withNode({ eth_chainId: '0x1', eth_getTransactionReceipt: okReceipt }, async () => {
+    const w = fakeWallet({ chainId: '0x1' });
+    await assert.rejects(sendEvmTx({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 1n, hashlock: H, deadlineMs: 2e12 }) }), /switched off/);
+    await assert.rejects(sendEvmTx({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmApprove(A, HTLC, 1) }), /switched off/);
+    assert.deepEqual(w.asked, []);
+    for (const t of [buildEvmClaim(HTLC, 1, H), buildEvmRefund(HTLC, 1), buildEvmPayOut(HTLC, 1)]) {
+      const ok = fakeWallet({ chainId: '0x1' });
+      await sendEvmTx({ wallet: ok, url: 'http://x', chain: ETHEREUM, from: A, tx: t, sleep: async () => {} });
+      assert.equal(ok.asked.at(-1).data, t.data);
+    }
+  });
+});
+
+test('fix 3: canReceive asks the token (eth_call, as the swap contract) whether it would pay this address now', async () => {
+  const { canReceive } = await import('../src/evm.js');
+  const seen = [];
+  const node = (fail) => async (_url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body.params[0]);
+    return { ok: true, json: async () => (fail ? { jsonrpc: '2.0', id: 1, error: { message: 'execution reverted: Blacklistable: account is blacklisted' } } : { jsonrpc: '2.0', id: 1, result: `0x${word(1)}` }) };
+  };
+  const ok = await canReceive('http://x', { contract: HTLC, token: A, to: B, amount: 5n }, { fetchFn: node(false) });
+  assert.deepEqual(ok, { ok: true });
+  assert.deepEqual(seen.at(-1), { from: HTLC, to: A, data: `${SEL.transfer}${word(`0x${B.slice(2)}`)}${word(5)}` });
+  const frozen = await canReceive('http://x', { contract: HTLC, token: A, to: B, amount: 5n }, { fetchFn: node(true) });
+  assert.equal(frozen.ok, false);
+  assert.match(frozen.reason, /would not pay .* right now.*frozen.*paused/);
+  assert.match(frozen.reason, /blacklisted/);
+  // a token that answers false is a refusal too
+  const no = await canReceive('http://x', { contract: HTLC, token: A, to: B, amount: 5n }, fakeNode({ eth_call: `0x${word(0)}` }));
+  assert.equal(no.ok, false);
+  // the chain's own coin: a call that sends the coins from the swap contract to the address
+  await canReceive('http://x', { contract: HTLC, token: NATIVE, to: B, amount: 7n }, { fetchFn: node(false) });
+  assert.deepEqual(seen.at(-1), { from: HTLC, to: B, value: '0x7', data: '0x' });
+});

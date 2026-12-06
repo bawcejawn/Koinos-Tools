@@ -30,7 +30,7 @@ test('the page shows chain data as text only, and has no key or seed fields', ()
 
 test('every script comes from this site, in the right order, and the CSP allows nothing else', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', 'app.js']);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', 'app.js', '../assets/copy.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[^']+'(;|$)/); // unsafe-eval: koilib's protobufjs builds its coders with Function()

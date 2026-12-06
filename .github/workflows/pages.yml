@@ -55,8 +55,6 @@ jobs:
       - run: npm run build:token-contract
       # The DAO voting page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:dao-contract
-      # The fair sale page uploads this build (its SHA-256 is pinned in the page's code).
-      - run: npm run build:fair-sale-contract
       # The token lock page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:token-lock-contract
       # The cross-chain swaps page offers these builds (Koinos wasm SHA-256 pinned in the page's code; the EVM
@@ -65,6 +63,8 @@ jobs:
       - run: npm run build:htlc-evm
       # The multisig page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:multisig-contract
+      # The community polls page uploads this build (its SHA-256 is pinned in the page's code).
+      - run: npm run build:polls-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       - id: pages

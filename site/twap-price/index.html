@@ -13,32 +13,35 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Fair price (TWAP)</h1>
-    <p>A token's price that one big trade can't fake.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📈</span><h1>Fair price (TWAP)</h1></div>
+    <p class="tagline">A fair token price that one big trade cannot fake.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Open standard</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A pool's price <em>right now</em> can be pushed by one big trade, for a few seconds. The
-      <strong>average price over the last minutes</strong> (a TWAP, time-weighted average price) can't be pushed
-      cheaply. This page shows both, side by side, for real Koinos pools.</p>
-
-    <h2>Why it matters</h2>
-    <ul>
-      <li>Apps that use the price right now can be tricked: someone pushes it, takes advantage, and undoes it.</li>
-      <li>Apps that use the average are much harder to trick.</li>
-      <li>This is an open standard, free for every Koinos app and DEX to use.</li>
-    </ul>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A pool’s price <em>right now</em> can be pushed by one big trade. The <strong>average over the last minutes</strong> (a TWAP) cannot be pushed cheaply. This page shows both for real pools.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Apps that use the price right now can be tricked: someone pushes it, profits, and undoes it. The average is much harder to trick.</p>
+        <p class="example"><strong>Example:</strong> a lending app values your collateral. Using the 30-minute average, one big trade cannot make your loan look bad for a few seconds.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>Pick a pool. <strong>KOIN priced in vUSDT</strong> is a good start.</li>
       <li>Pick how long to average over.</li>
       <li>Press <strong>Measure</strong> and keep this page open until the wait is over.</li>
     </ol>
+
     <div class="form">
       <label for="source">Pool</label>
       <select id="source"></select>

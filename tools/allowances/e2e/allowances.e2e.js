@@ -197,6 +197,7 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
 
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/allowances/`);
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
     await page.click('#connect');
@@ -242,6 +243,7 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
       return route.continue();
     });
     await failing.goto(`${base}/allowances/`);
+    await failing.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await failing.selectOption('#network', 'custom');
     await failing.fill('#custom-url', chain.rpcUrl);
     await failing.fill('#owner', D);
@@ -262,6 +264,7 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     const broken = await browser.newPage();
     await broken.route('**/lib/long/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await broken.goto(`${base}/allowances/`);
+    await broken.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await broken.selectOption('#network', 'custom');
     await broken.fill('#custom-url', chain.rpcUrl);
     await broken.fill('#owner', D);

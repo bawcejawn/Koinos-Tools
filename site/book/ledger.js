@@ -1,0 +1,386 @@
+// Practice mode: a small pretend chain that lives only in this browser, so every action in the
+// book can be done for real-looking, step by step, before any contract is on mainnet. Nothing here
+// touches a wallet, a node or real coins. Pure code (no page), so the tests can check every rule.
+//
+// Amounts are whole "units" with 8 decimals (like KOIN), kept as BigInt and saved as strings.
+
+export const DECIMALS = 8;
+const ONE = 10n ** BigInt(DECIMALS);
+export const POOL_FEE_BPS = 30n; // 0.3% swap fee in the practice A Few Pools pools
+export const MAX_TAX_BPS = 1000n; // 10%, like the launch template
+export const OWN_SUPPLY = 1_000_000n;
+
+// Friends in the story who also hold coins, so airdrops to holders have someone to reach.
+export const FRIENDS = ['@mia', '@lee', '@ana', '@jo', '@kim'];
+export const BAKERY = '@bakery';
+export const COPYCAT = '@copycat-app';
+
+// The three airdrops readers can claim.
+export const AIRDROPS = {
+  welcome: { token: 'BUN', amount: 100n, title: 'Welcome gift' },
+  flour: { token: 'FLOUR', amount: 20n, title: 'Market day Flour' },
+  holders: { token: 'BUN', amount: 50n, title: 'Thank-you for holding BUN', onlyHolders: 'BUN' },
+};
+
+export class LedgerError extends Error {}
+const fail = (message) => { throw new LedgerError(message); };
+
+export const units = (whole) => BigInt(whole) * ONE;
+
+// "12.5" -> units. Plain positive numbers only, at most 8 decimals.
+export function parseAmount(text) {
+  const s = String(text).trim();
+  if (!/^\d{1,12}(\.\d{1,8})?$/.test(s)) fail('Type an amount like 10 or 2.5');
+  const [whole, frac = ''] = s.split('.');
+  const value = BigInt(whole) * ONE + BigInt(frac.padEnd(DECIMALS, '0'));
+  if (value <= 0n) fail('The amount must be more than 0');
+  return value;
+}
+
+// units -> "12.5" (at most 2 decimals shown, rounded down; tiny amounts show as "< 0.01").
+export function fmt(value) {
+  const v = BigInt(value);
+  if (v > 0n && v < ONE / 100n) return '< 0.01';
+  const whole = v / ONE;
+  const cents = (v % ONE) / (ONE / 100n);
+  const w = whole.toLocaleString('en-US');
+  return cents === 0n ? w : `${w}.${cents.toString().padStart(2, '0').replace(/0$/, '')}`;
+}
+
+const SYMBOL = /^[A-Z][A-Z0-9]{1,7}$/;
+const NAME = /^[A-Za-z0-9 ]{2,24}$/;
+export function checkNewToken(name, symbol, taken) {
+  if (!NAME.test(String(name).trim())) fail('Name: 2 to 24 letters, numbers or spaces');
+  if (!SYMBOL.test(symbol)) fail('Symbol: 2 to 8 capital letters or numbers, starting with a letter');
+  if (taken.includes(symbol)) fail(`${symbol} is already taken in this book`);
+}
+
+// Constant product pool math with the fee taken from what goes in (like most AMMs).
+export function swapOut(amountIn, reserveIn, reserveOut, feeBps = POOL_FEE_BPS) {
+  if (amountIn <= 0n || reserveIn <= 0n || reserveOut <= 0n) return 0n;
+  const inWithFee = amountIn * (10000n - feeBps);
+  return (inWithFee * reserveOut) / (reserveIn * 10000n + inWithFee);
+}
+
+export function newLedger(me) {
+  const L = {
+    v: 1,
+    me,
+    tokens: {
+      BUN: { name: 'Bun Coin', by: 'book', checked: true },
+      FLOUR: { name: 'Flour', by: 'book', checked: true },
+    },
+    bal: {},
+    allowances: [{ token: 'BUN', owner: me, spender: COPYCAT, label: 'Free Coins Now! app', amount: 'all' }],
+    pools: {},
+    claims: {},
+    name: null,
+    contacts: [],
+    locks: [],
+    stakes: [],
+    stakingPools: [],
+    vote: { yes: 0n, no: 0n, mine: null, locked: 0n },
+    sponsored: 0,
+    done: {},
+    log: [],
+  };
+  // The story's friends already hold some BUN and FLOUR, and the bakery seeded the first pool.
+  for (const [i, f] of FRIENDS.entries()) {
+    give(L, f, 'BUN', units(120 + i * 35));
+    if (i % 2 === 0) give(L, f, 'FLOUR', units(12 + i));
+  }
+  give(L, BAKERY, 'BUN', units(10_000));
+  give(L, BAKERY, 'FLOUR', units(1_000));
+  addLiquidity(L, BAKERY, 'BUN', 'FLOUR', units(10_000), units(1_000), { quiet: true });
+  return L;
+}
+
+function bal(L, who, token) {
+  return BigInt(L.bal[who]?.[token] ?? '0');
+}
+export const balanceOf = bal;
+function give(L, who, token, amount) {
+  L.bal[who] ??= {};
+  L.bal[who][token] = String(bal(L, who, token) + amount);
+}
+function take(L, who, token, amount) {
+  const have = bal(L, who, token);
+  if (have < amount) fail(`Not enough ${token}: you have ${fmt(have)}, this needs ${fmt(amount)}`);
+  L.bal[who][token] = String(have - amount);
+}
+function note(L, text) {
+  L.log.unshift({ n: L.log.length + 1, text });
+  if (L.log.length > 200) L.log.length = 200;
+}
+function sponsor(L) {
+  L.sponsored += 1;
+}
+
+export function holders(L, token) {
+  return Object.keys(L.bal).filter((who) => bal(L, who, token) > 0n && !who.startsWith('pool:'));
+}
+
+// What a wallet holds, skipping fakes, with each token's value in BUN from its pool.
+export function portfolio(L, who = L.me) {
+  return Object.entries(L.bal[who] ?? {})
+    .filter(([token, v]) => BigInt(v) > 0n && !token.startsWith('LP:'))
+    .map(([token, v]) => {
+      const amount = BigInt(v);
+      const t = L.tokens[token];
+      const fake = Boolean(t?.fake);
+      let inBun = null;
+      if (token === 'BUN') inBun = amount;
+      else {
+        const p = poolFor(L, token, 'BUN');
+        if (p) inBun = (amount * BigInt(p.r[p.a === 'BUN' ? 0 : 1])) / BigInt(p.r[p.a === 'BUN' ? 1 : 0]);
+      }
+      return { token, name: t?.name ?? token, amount, fake, inBun: fake ? null : inBun };
+    });
+}
+
+// ---- Actions (each is one pretend transaction; the book sponsor pays its Mana) ----
+
+export function claim(L, id) {
+  const a = AIRDROPS[id] ?? fail('No such airdrop');
+  if (L.claims[id]) fail('You already claimed this one');
+  if (a.onlyHolders && bal(L, L.me, a.onlyHolders) <= 0n) fail(`Only people holding ${a.onlyHolders} can claim this. Get some first.`);
+  give(L, L.me, a.token, units(a.amount));
+  L.claims[id] = true;
+  sponsor(L);
+  note(L, `You claimed ${a.amount} ${a.token} (${a.title}).`);
+  return units(a.amount);
+}
+
+export function setName(L, name) {
+  if (!/^@[a-z][a-z0-9]{2,15}$/.test(name)) fail('A name is @ then 3 to 16 small letters or numbers, starting with a letter');
+  if (FRIENDS.includes(name) || name === BAKERY) fail(`${name} is taken. Try another.`);
+  L.name = name;
+  sponsor(L);
+  note(L, `You made the name ${name}.`);
+}
+
+export function revoke(L, spender) {
+  const before = L.allowances.length;
+  L.allowances = L.allowances.filter((a) => !(a.owner === L.me && a.spender === spender));
+  if (L.allowances.length === before) fail('Nothing to cancel');
+  sponsor(L);
+  note(L, `You cancelled the permission for ${spender}.`);
+}
+
+// The Copycat sends a fake coin; the token list marks it.
+export function copycatSendsFake(L) {
+  if (L.tokens.K0IN) return;
+  L.tokens.K0IN = { name: 'K0IN (fake copy of KOIN)', by: COPYCAT, fake: true };
+  give(L, L.me, 'K0IN', units(1_000_000));
+  note(L, 'Someone sent you 1,000,000 K0IN. It is a fake copy.');
+}
+
+export function poolKey(a, b) {
+  return [a, b].sort().join('/');
+}
+export function poolFor(L, a, b) {
+  return L.pools[poolKey(a, b)] ?? null;
+}
+
+export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } = {}) {
+  const key = poolKey(a, b);
+  let p = L.pools[key];
+  const [x, y, ax, by] = key.startsWith(`${a}/`) ? [a, b, amountA, amountB] : [b, a, amountB, amountA];
+  let useX = ax;
+  let useY = by;
+  let shares;
+  if (!p) {
+    p = { a: x, b: y, r: ['0', '0'], shares: '0', venue: 'A Few Pools' };
+    L.pools[key] = p;
+    shares = ax; // first liquidity sets the price
+  } else {
+    const rx = BigInt(p.r[0]);
+    const ry = BigInt(p.r[1]);
+    const total = BigInt(p.shares);
+    // use the pool's ratio; the extra of one side stays with you
+    if (ax * ry > by * rx) useX = (by * rx) / ry;
+    else useY = (ax * ry) / rx;
+    shares = (useX * total) / rx;
+  }
+  if (useX <= 0n || useY <= 0n || shares <= 0n) fail('Those amounts are too small for this pool');
+  take(L, who, x, useX);
+  take(L, who, y, useY);
+  p.r = [String(BigInt(p.r[0]) + useX), String(BigInt(p.r[1]) + useY)];
+  p.shares = String(BigInt(p.shares) + shares);
+  give(L, who, `LP:${key}`, shares);
+  if (!quiet) {
+    sponsor(L);
+    note(L, `You added ${fmt(useX)} ${x} and ${fmt(useY)} ${y} to the ${key} pool on A Few Pools.`);
+  }
+  return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, shares };
+}
+
+export function removeLiquidity(L, who, a, b, shares) {
+  const key = poolKey(a, b);
+  const p = L.pools[key] ?? fail('No such pool');
+  if (shares <= 0n) fail('Pick how much to take out');
+  take(L, who, `LP:${key}`, shares);
+  const total = BigInt(p.shares);
+  const outX = (BigInt(p.r[0]) * shares) / total;
+  const outY = (BigInt(p.r[1]) * shares) / total;
+  p.r = [String(BigInt(p.r[0]) - outX), String(BigInt(p.r[1]) - outY)];
+  p.shares = String(total - shares);
+  give(L, who, p.a, outX);
+  give(L, who, p.b, outY);
+  sponsor(L);
+  note(L, `You took ${fmt(outX)} ${p.a} and ${fmt(outY)} ${p.b} out of the ${key} pool.`);
+  return { [p.a]: outX, [p.b]: outY };
+}
+
+export function quote(L, tokenIn, tokenOut, amountIn) {
+  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
+  const inFirst = p.a === tokenIn;
+  return swapOut(amountIn, BigInt(p.r[inFirst ? 0 : 1]), BigInt(p.r[inFirst ? 1 : 0]));
+}
+
+export function swap(L, tokenIn, tokenOut, amountIn) {
+  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
+  const out = quote(L, tokenIn, tokenOut, amountIn);
+  if (out <= 0n) fail('That swap is too small');
+  take(L, L.me, tokenIn, amountIn);
+  const inFirst = p.a === tokenIn;
+  const r = [BigInt(p.r[0]), BigInt(p.r[1])];
+  r[inFirst ? 0 : 1] += amountIn;
+  r[inFirst ? 1 : 0] -= out;
+  p.r = r.map(String);
+  give(L, L.me, tokenOut, out);
+  sponsor(L);
+  note(L, `You swapped ${fmt(amountIn)} ${tokenIn} for ${fmt(out)} ${tokenOut} on A Few Pools.`);
+  return out;
+}
+
+export function addContact(L, name, address) {
+  if (!/^@[a-z][a-z0-9]{2,15}$/.test(name)) fail('Pick a friend from the list');
+  if (L.contacts.some((c) => c.name === name)) fail(`${name} is already in your book`);
+  L.contacts.push({ name, address });
+  note(L, `You saved ${name} in your address book.`);
+}
+
+export function send(L, to, token, amount) {
+  if (to === L.me) fail('That is you');
+  take(L, L.me, token, amount);
+  give(L, to, token, amount);
+  sponsor(L);
+  note(L, `You sent ${fmt(amount)} ${token} to ${to}.`);
+}
+
+export function createToken(L, name, symbol) {
+  if (L.own) fail('You already made your token in this book');
+  checkNewToken(name, symbol, Object.keys(L.tokens));
+  L.tokens[symbol] = { name: name.trim(), by: L.me, checked: true, mine: true, supply: String(units(OWN_SUPPLY)) };
+  give(L, L.me, symbol, units(OWN_SUPPLY));
+  L.own = symbol;
+  sponsor(L);
+  note(L, `You launched ${name.trim()} (${symbol}): ${OWN_SUPPLY.toLocaleString('en-US')} tokens, all yours for now.`);
+}
+
+// Send `each` of your own token to every BUN holder at once (no claim needed for them).
+export function airdropToHolders(L, each) {
+  const sym = L.own ?? fail('Make your token first');
+  const to = holders(L, 'BUN').filter((h) => h !== L.me);
+  if (to.length === 0) fail('Nobody holds BUN yet');
+  take(L, L.me, sym, each * BigInt(to.length));
+  for (const h of to) give(L, h, sym, each);
+  sponsor(L);
+  note(L, `You airdropped ${fmt(each)} ${sym} to each of ${to.length} BUN holders.`);
+  return to;
+}
+
+export function lockTokens(L, token, amount, days, label) {
+  if (!Number.isInteger(days) || days < 1 || days > 3650) fail('Pick 1 to 3650 days');
+  take(L, L.me, token, amount);
+  L.locks.push({ token, amount: String(amount), days, label, left: days });
+  sponsor(L);
+  note(L, `You locked ${fmt(amount)} ${token} for ${days} days (${label}).`);
+}
+
+export function makeStakingPool(L, token, rewards) {
+  take(L, L.me, token, rewards);
+  L.stakingPools.push({ token, rewards: String(rewards) });
+  sponsor(L);
+  note(L, `You made a staking pool for ${token} with ${fmt(rewards)} ${token} of rewards.`);
+}
+
+export const STAKE_RATE_BPS_PER_WEEK = 100n; // 1% a week in the bakery's practice staking pool
+export function stake(L, amount) {
+  take(L, L.me, 'BUN', amount);
+  L.stakes.push({ token: 'BUN', amount: String(amount), weeks: 0 });
+  sponsor(L);
+  note(L, `You staked ${fmt(amount)} BUN in the bakery staking pool.`);
+}
+export function waitWeek(L) {
+  for (const s of L.stakes) s.weeks += 1;
+  for (const l of L.locks) l.left = Math.max(0, l.left - 7);
+  note(L, 'A week went by.');
+}
+export function unstake(L) {
+  if (L.stakes.length === 0) fail('Nothing staked');
+  let total = 0n;
+  let reward = 0n;
+  for (const s of L.stakes) {
+    const a = BigInt(s.amount);
+    total += a;
+    reward += (a * STAKE_RATE_BPS_PER_WEEK * BigInt(s.weeks)) / 10000n;
+  }
+  L.stakes = [];
+  give(L, L.me, 'BUN', total + reward);
+  sponsor(L);
+  note(L, `You unstaked ${fmt(total)} BUN and got ${fmt(reward)} BUN in rewards.`);
+  return reward;
+}
+
+// Vote: BUN is locked while you vote, so it cannot vote twice.
+export function vote(L, choice, amount) {
+  if (!['chocolate', 'strawberry'].includes(choice)) fail('Pick a flavor');
+  if (L.vote.mine) fail('You already voted');
+  take(L, L.me, 'BUN', amount);
+  L.vote.mine = choice;
+  L.vote.locked = String(amount);
+  L.vote[choice === 'chocolate' ? 'yes' : 'no'] = String(BigInt(L.vote[choice === 'chocolate' ? 'yes' : 'no']) + amount);
+  sponsor(L);
+  note(L, `You voted ${choice} with ${fmt(amount)} BUN (locked until the vote ends).`);
+}
+export function endVote(L) {
+  if (!L.vote.mine) fail('Vote first');
+  const back = BigInt(L.vote.locked);
+  L.vote.locked = '0';
+  give(L, L.me, 'BUN', back);
+  note(L, `The vote ended. Your ${fmt(back)} BUN came back.`);
+}
+
+export function markDone(L, id) {
+  L.done[id] = true;
+}
+
+// Saved state: BigInt fields are kept as strings already.
+export function save(L) {
+  return JSON.stringify(L, (k, v) => (typeof v === 'bigint' ? String(v) : v));
+}
+// A saved practice chain someone edited by hand must not break the page: check its shape.
+const DIGITS = /^\d{1,40}$/;
+function wellFormed(L) {
+  const obj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(L.bal) || !obj(L.tokens) || !obj(L.pools) || !obj(L.claims) || !obj(L.done) || !obj(L.vote)) return false;
+  for (const k of ['log', 'contacts', 'allowances', 'locks', 'stakingPools', 'stakes']) if (!Array.isArray(L[k])) return false;
+  for (const who of Object.values(L.bal)) {
+    if (!obj(who)) return false;
+    for (const v of Object.values(who)) if (typeof v !== 'string' || !DIGITS.test(v)) return false;
+  }
+  for (const p of Object.values(L.pools)) {
+    if (!obj(p) || !Array.isArray(p.r) || p.r.length !== 2 || !p.r.every((v) => DIGITS.test(String(v))) || !DIGITS.test(String(p.shares))) return false;
+  }
+  return Boolean(L.pools[poolKey('BUN', 'FLOUR')]);
+}
+
+export function load(text, me) {
+  try {
+    const L = JSON.parse(text);
+    if (L?.v === 1 && L.me === me && wellFormed(L)) return L;
+  } catch { /* start fresh */ }
+  return null;
+}

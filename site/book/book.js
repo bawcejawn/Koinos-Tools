@@ -1,0 +1,450 @@
+// The picture book you play: one page at a time, with Back and Next, a chapter list, quizzes that
+// give stars, toys, and "Your turn" steps done right here in the book (actions.js) with a guest
+// wallet (guest-wallet.js) on the practice chain (ledger.js). The story is in chapters.js.
+import { CHAPTERS, SUBTITLE, TITLE } from './chapters.js';
+import { describeScene, drawScene } from './art.js';
+import { TOYS } from './toys.js';
+import { ACTIONS, setContext } from './actions.js';
+import * as Ledger from './ledger.js';
+import { loadGuest, saveGuest, warning } from './guest-wallet.js';
+import { connectKoinos } from '../assets/wallet.js';
+
+const STORE = 'koinos-tools.book.v1';
+const PRACTICE = 'koinos-tools.book.practice.v1';
+const PAGE_ID = /^[a-z0-9-]+$/;
+const MOVES = ['hop', 'spin', 'wiggle', 'grow', 'flip', 'dance'];
+
+const root = document.getElementById('book');
+const contents = document.getElementById('contents-list');
+let registry = new Map();
+let pages = [];
+let current = 0;
+const progress = loadProgress();
+let wallet = null;
+let ledger = null;
+let flashMessage = null;
+let moveIndex = 0;
+
+function make(tag, className, textValue) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (textValue !== undefined) node.textContent = textValue;
+  return node;
+}
+const short = (a) => (a && a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
+
+function storage() {
+  try { return window.localStorage; } catch { return null; }
+}
+function loadProgress() {
+  try {
+    const saved = JSON.parse(storage()?.getItem(STORE) ?? '{}');
+    const list = (x) => new Set(Array.isArray(x) ? x.filter((s) => typeof s === 'string' && PAGE_ID.test(s)) : []);
+    return { stars: list(saved.stars), skipped: list(saved.skipped) };
+  } catch {
+    return { stars: new Set(), skipped: new Set() };
+  }
+}
+function saveProgress() {
+  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped] })); } catch { /* private mode */ }
+}
+const quizCount = () => pages.filter((p) => p.quiz).length;
+
+// ---- wallet and practice chain ----
+function loadWallet() {
+  wallet = loadGuest(storage(), window.Signer);
+  ledger = null;
+  if (wallet) {
+    ledger = Ledger.load(storage()?.getItem(PRACTICE) ?? '', wallet.address) ?? Ledger.newLedger(wallet.address);
+    try { Ledger.portfolio(ledger); } catch { ledger = Ledger.newLedger(wallet.address); } // damaged: start the practice over
+  }
+}
+function saveLedger() {
+  if (!ledger) return;
+  try { storage()?.setItem(PRACTICE, Ledger.save(ledger)); } catch { /* private mode */ }
+}
+
+const ctx = {
+  wallet: () => wallet,
+  L: () => ledger,
+  short,
+  get Signer() { return window.Signer; },
+  setWallet(w) {
+    const fresh = !wallet || wallet.address !== w.address;
+    wallet = w;
+    saveGuest(storage(), w);
+    if (fresh) {
+      ledger = Ledger.newLedger(w.address);
+      saveLedger();
+    }
+    drawWalletBar();
+  },
+  commit(cheer = false) {
+    saveLedger();
+    drawWalletBar();
+    updateNext();
+    if (cheer) celebrate();
+  },
+  flash(message) { flashMessage = message; },
+  rerender() { render(false); },
+  celebrate,
+  goTo(id) {
+    const i = pages.findIndex((p) => p.id === id);
+    if (i !== -1) go(i);
+  },
+  connectKondor: connectKoinos,
+};
+
+function drawWalletBar() {
+  const bar = document.getElementById('wallet-strip');
+  bar.replaceChildren();
+  const warn = warning(wallet);
+  if (!wallet) {
+    bar.append(make('span', 'ws-badge', '🧪 Practice mode'), make('span', 'ws-none', '👛 No wallet yet: you make one in chapter 1.'));
+    bar.dataset.state = 'none';
+    return;
+  }
+  bar.dataset.state = wallet.kondor ? 'safe' : 'guest';
+  const who = make('span', 'ws-who');
+  who.append(make('strong', null, ledger?.name ?? 'Your wallet'), ' ', make('code', null, short(wallet.address)));
+  who.title = wallet.address;
+  const coins = make('span', 'ws-coins');
+  for (const row of Ledger.portfolio(ledger)) {
+    if (row.fake) continue;
+    coins.append(make('span', 'ws-coin', `${row.token} ${Ledger.fmt(row.amount)}`));
+  }
+  const lp = Ledger.balanceOf(ledger, ledger.me, 'LP:BUN/FLOUR');
+  if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 BUN/FLOUR pool share'));
+  if (!coins.childElementCount) coins.append(make('span', 'ws-coin empty', 'no coins yet'));
+  bar.append(make('span', 'ws-badge', '🧪 Practice mode'), who, coins);
+  if (warn) {
+    const w = make('p', 'ws-warn', `⚠️ ${warn}`);
+    w.setAttribute('role', 'status');
+    const fix = make('button', 'ws-fix', wallet.backedUp ? 'Connect Kondor' : 'Back up now');
+    fix.type = 'button';
+    fix.addEventListener('click', () => ctx.goTo(wallet.backedUp ? 'kondor' : 'backup'));
+    w.append(' ', fix);
+    bar.append(w);
+  }
+}
+
+// ---- little celebrations and moves ----
+function celebrate() {
+  const art = root.querySelector('.art');
+  if (!art) return;
+  art.querySelectorAll('.confetti').forEach((c) => c.remove());
+  const burst = make('div', 'confetti');
+  burst.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 14; i++) burst.append(make('span', `bit b${i % 7}`, ['⭐', '🪙', '✨', '🎉'][i % 4]));
+  art.append(burst);
+  playMove('dance');
+  setTimeout(() => burst.remove(), 1600);
+}
+function playMove(name) {
+  const art = root.querySelector('.art');
+  if (!art) return;
+  for (const m of MOVES) art.classList.remove(`move-${m}`);
+  void art.offsetWidth; // restart the move
+  art.classList.add(`move-${name}`);
+}
+
+// Every page of the book, in order: the cover, the story, what is coming, the end.
+function buildPages() {
+  const list = [{ id: 'start', kind: 'cover', chapter: null }];
+  CHAPTERS.forEach((chapter, c) => {
+    for (const page of chapter.pages) list.push({ ...page, kind: 'story', chapter, chapterNumber: c + 1 });
+  });
+  list.push({ id: 'coming-soon', kind: 'soon', chapter: null });
+  list.push({ id: 'the-end', kind: 'end', chapter: null });
+  return list;
+}
+
+function toolLink(id) {
+  const tool = registry.get(id);
+  if (!tool || tool.status !== 'live' || typeof tool.page !== 'string' || !PAGE_ID.test(tool.page)) return null;
+  const a = make('a', 'real-tool');
+  a.href = `../${tool.page}/`;
+  a.append(make('span', 'try-icon', tool.icon ?? '🔧'), make('span', null, tool.name));
+  return a;
+}
+
+function quizBox(page) {
+  const box = make('div', 'quiz');
+  box.append(make('p', 'quiz-q', `❓ ${page.quiz.q}`));
+  const row = make('div', 'quiz-options');
+  const said = make('p', 'quiz-say');
+  said.setAttribute('aria-live', 'polite');
+  page.quiz.options.forEach((option, i) => {
+    const b = make('button', 'quiz-btn', option);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      for (const other of row.querySelectorAll('button')) other.classList.remove('right', 'wrong');
+      if (i === page.quiz.answer) {
+        b.classList.add('right');
+        const first = !progress.stars.has(page.id);
+        progress.stars.add(page.id);
+        saveProgress();
+        showStars();
+        said.className = 'quiz-say good';
+        said.textContent = `${first ? '⭐ You got a star! ' : '✓ Right! '}${page.quiz.why}`;
+        if (first) celebrate();
+      } else {
+        b.classList.add('wrong');
+        said.className = 'quiz-say oops';
+        said.textContent = 'Not quite. Try again!';
+        playMove('wiggle');
+      }
+    });
+    row.append(b);
+  });
+  box.append(row, said);
+  return box;
+}
+
+function showStars() {
+  document.getElementById('stars').textContent = `⭐ ${progress.stars.size} of ${quizCount()}`;
+}
+
+// Is this page's "Your turn" step done (or skipped)? Next waits for it.
+function stepDone(page) {
+  if (!page?.action) return true;
+  if (progress.skipped.has(page.id)) return true;
+  try { return Boolean(ACTIONS[page.action].done(ctx)); } catch { return false; }
+}
+
+function actionBox(page) {
+  const action = ACTIONS[page.action];
+  const box = make('section', 'action');
+  box.setAttribute('aria-label', 'Your turn');
+  box.append(make('p', 'action-title', `👉 Your turn: ${action.title}`));
+  if (flashMessage) {
+    box.append(make('p', 'act-say good flash', flashMessage));
+    flashMessage = null;
+  }
+  const body = make('div', 'action-body');
+  setContext(ctx);
+  action.render(body, ctx);
+  box.append(body);
+  if (action.skippable && !stepDone(page)) {
+    const skip = make('button', 'act-skip', 'Skip for now');
+    skip.type = 'button';
+    skip.addEventListener('click', () => { progress.skipped.add(page.id); saveProgress(); render(false); });
+    box.append(skip);
+  }
+  return box;
+}
+
+function speakable(page) {
+  if (page.kind === 'story') return [page.text, page.quiz?.q].filter(Boolean).join(' ');
+  return root.querySelector('.words')?.innerText ?? '';
+}
+
+function coverWords(words) {
+  words.append(make('h2', 'page-title', TITLE), make('p', 'story', SUBTITLE),
+    make('p', 'story small', 'Tap Next, swipe the picture, or use the arrow keys. Tap Sam to see a new move! Answer questions to earn stars.'));
+  const start = make('button', 'big-btn', 'Start reading ▶');
+  start.type = 'button';
+  start.addEventListener('click', () => go(1));
+  words.append(start);
+}
+
+function soonWords(words) {
+  words.append(make('h2', 'page-title', '🔮 Coming soon'));
+  const next = [...registry.values()].filter((t) => t.status === 'planned' || t.status === 'building');
+  words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built, and each one gets its own page in this book.'));
+  if (next.length > 0) {
+    const ul = make('ul', 'soon-list');
+    for (const t of next) {
+      const li = make('li');
+      li.append(make('span', 'try-icon', t.icon ?? '🔧'), make('strong', null, t.name), make('span', 'soon-tag', t.tagline ?? ''));
+      ul.append(li);
+    }
+    words.append(ul);
+  }
+  const more = make('a', 'real-tool');
+  more.href = '../roadmap/';
+  more.append(make('span', 'try-icon', '🗺️'), make('span', null, 'What comes next: the roadmap'));
+  words.append(more);
+}
+
+function endWords(words) {
+  words.append(make('h2', 'page-title', '🌟 The end, for now!'));
+  const total = quizCount();
+  const steps = pages.filter((p) => p.action);
+  const doneSteps = steps.filter((p) => stepDone(p) && !progress.skipped.has(p.id)).length;
+  words.append(make('p', 'story', `You did ${doneSteps} of ${steps.length} steps and got ${progress.stars.size} of ${total} stars.`));
+  words.append(make('p', 'story small', 'Everything here was practice. When the book\'s coins go live on Koinos, the same steps will be real, and the book will pay your Mana.'));
+  const row = make('div', 'end-row');
+  const again = make('button', 'big-btn', '↺ Read again');
+  again.type = 'button';
+  again.addEventListener('click', () => go(0));
+  const all = make('a', 'big-btn secondary', 'See all tools');
+  all.href = '../';
+  row.append(again, all);
+  words.append(row);
+}
+
+function render(scrollTop = true) {
+  const page = pages[current];
+  window.speechSynthesis?.cancel();
+  const spread = make('article', `spread kind-${page.kind}`);
+  const art = make('div', 'art');
+  art.setAttribute('role', 'button');
+  art.setAttribute('tabindex', '0');
+  const scene = page.scene ?? {
+    cover: { bg: 'bakery', cast: ['sam:wave:happy', 'jo:cheer', 'mia:wave'], props: ['buns', 'coins'] },
+    soon: { bg: 'chain', cast: ['jo:point:wow'], props: ['rocket', 'blocks'] },
+    end: { bg: 'night', cast: ['sam:cheer:happy'], props: ['check'], say: 'Good night!' },
+  }[page.kind];
+  const icon = page.tools?.length ? registry.get(page.tools[0])?.icon : page.chapter?.emoji;
+  art.setAttribute('aria-label', `Picture: ${describeScene(scene)} Press to make them move.`);
+  art.append(drawScene(scene, icon ?? '📖'));
+  const move = () => { playMove(MOVES[moveIndex % MOVES.length]); moveIndex += 1; };
+  art.addEventListener('click', move);
+  art.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); move(); } });
+
+  const words = make('div', 'words');
+  if (page.kind === 'story') {
+    words.append(make('p', 'chapter-label', `${page.chapter.emoji} Chapter ${page.chapterNumber} · ${page.chapter.title}`));
+    words.append(make('p', 'story', page.text));
+    if (page.action) words.append(actionBox(page));
+    if (page.toy && TOYS[page.toy]) {
+      const toy = make('div', 'toy');
+      TOYS[page.toy](toy);
+      words.append(toy);
+    }
+    if (page.quiz) words.append(quizBox(page));
+    const links = (page.tools ?? []).map(toolLink).filter(Boolean);
+    if (links.length) {
+      const box = make('p', 'real-tools');
+      box.append(make('span', 'real-label', 'The real tool: '), ...links);
+      words.append(box);
+    }
+  } else if (page.kind === 'cover') coverWords(words);
+  else if (page.kind === 'soon') soonWords(words);
+  else endWords(words);
+
+  spread.append(art, words);
+  root.replaceChildren(spread);
+
+  document.getElementById('page-count').textContent = `Page ${current + 1} of ${pages.length}`;
+  const bar = document.getElementById('page-bar');
+  bar.max = pages.length - 1;
+  bar.value = current;
+  document.getElementById('prev').disabled = current === 0;
+  updateNext();
+  for (const b of contents.querySelectorAll('button[data-page]')) b.toggleAttribute('aria-current', Number(b.dataset.page) <= current && Number(b.dataset.last) >= current);
+  const hash = `#${page.id}`;
+  if (location.hash !== hash) history.replaceState(null, '', current === 0 ? location.pathname + location.search : hash);
+  if (scrollTop) {
+    const top = document.getElementById('book-top');
+    if (top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
+  }
+}
+
+// Next waits for this page's step; a step done without a redraw opens it too.
+function updateNext() {
+  const waiting = !stepDone(pages[current]);
+  document.getElementById('next').disabled = current === pages.length - 1 || waiting;
+  document.getElementById('next-hint').textContent = waiting ? 'Do the step above to go on.' : '';
+}
+
+function go(index) {
+  current = Math.max(0, Math.min(pages.length - 1, index));
+  render();
+}
+function goNext() {
+  if (!stepDone(pages[current])) return;
+  go(current + 1);
+}
+
+function buildContents() {
+  let index = 1;
+  CHAPTERS.forEach((chapter, c) => {
+    const li = make('li');
+    const b = make('button', 'chip', `${chapter.emoji} ${c + 1}. ${chapter.title}`);
+    b.type = 'button';
+    b.dataset.page = String(index);
+    b.dataset.last = String(index + chapter.pages.length - 1);
+    const target = index;
+    b.addEventListener('click', () => { go(target); document.getElementById('contents').open = false; });
+    li.append(b);
+    contents.append(li);
+    index += chapter.pages.length;
+  });
+  // Start the practice over (keeps the wallet), in two presses so it is never by accident.
+  const li = make('li');
+  const reset = make('button', 'chip reset', '↺ Start the practice over');
+  reset.type = 'button';
+  let armed = false;
+  reset.addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      reset.textContent = 'Press again: practice coins and steps start over';
+      return;
+    }
+    armed = false;
+    reset.textContent = '↺ Start the practice over';
+    if (wallet) ledger = Ledger.newLedger(wallet.address);
+    saveLedger();
+    progress.skipped.clear();
+    saveProgress();
+    drawWalletBar();
+    go(0);
+  });
+  li.append(reset);
+  contents.append(li);
+}
+
+function fromHash() {
+  let id = '';
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link starts at the cover */ }
+  const found = pages.findIndex((p) => p.id === id);
+  return found === -1 ? 0 : found;
+}
+
+async function start() {
+  pages = buildPages();
+  loadWallet();
+  drawWalletBar();
+  try {
+    const response = await fetch('../tools.json', { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    registry = new Map((data.tools ?? []).map((t) => [t.id, t]));
+  } catch {
+    registry = new Map(); // the story still works; only the real-tool links are missing
+  }
+  buildContents();
+  document.getElementById('prev').addEventListener('click', () => go(current - 1));
+  document.getElementById('next').addEventListener('click', goNext);
+  document.addEventListener('keydown', (event) => {
+    if (event.target.closest?.('input, textarea, select') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight') goNext();
+    if (event.key === 'ArrowLeft') go(current - 1);
+  });
+  let downX = null;
+  root.addEventListener('pointerdown', (event) => { if (event.target.closest('.art')) downX = event.clientX; });
+  root.addEventListener('pointerup', (event) => {
+    if (downX === null) return;
+    const dx = event.clientX - downX;
+    downX = null;
+    if (Math.abs(dx) > 60) (dx < 0 ? goNext() : go(current - 1));
+  });
+  window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== current) go(i); });
+
+  const read = document.getElementById('read-aloud');
+  if ('speechSynthesis' in window) {
+    read.hidden = false;
+    read.addEventListener('click', () => {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(speakable(pages[current]));
+      u.rate = 0.9;
+      speechSynthesis.speak(u);
+    });
+  }
+  showStars();
+  go(fromHash());
+}
+
+start();

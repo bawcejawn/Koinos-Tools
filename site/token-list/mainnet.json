@@ -25,8 +25,20 @@
     },
     {
       "codeSha256": "b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23",
-      "name": "Koinos Tools launch token template",
-      "note": "Tokens made on the Koinos Tools launch page (open, MIT, rebuilt by our CI). Fixed supply. Optional buy and sell tax of at most 10% that can only go down; get_token_settings shows the taxes, the owner and the code lock. No freeze or blacklist.",
+      "name": "Koinos Tools launch token template (build 1)",
+      "note": "Fixed supply. Optional buy and sell tax of at most 10% that can only go down; get_token_settings shows the taxes, the owner and the code lock. No freeze or blacklist. Older build: an app the owner signs for could also use owner actions.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-05"
+    },
+    {
+      "codeSha256": "f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4",
+      "name": "Koinos Tools launch token template (build 2)",
+      "note": "Fixed supply. Optional buy and sell tax of at most 10% that can only go down; get_token_settings shows the taxes, the owner and the code lock. No freeze or blacklist. Owner actions only from the owner's own wallet.",
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",

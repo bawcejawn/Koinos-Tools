@@ -9,7 +9,7 @@ const registry = JSON.parse(read('site/tools.json'));
 
 const tool = (id, status, category = 'wallet', extra = {}) => ({
   id, number: id.length, name: `Name ${id}`, kind: 'tool', category, status,
-  summary: `Does ${id}.`, page: status === 'live' ? id : null, ...extra,
+  summary: `Does ${id}.`, icon: '🔓', tagline: `Does ${id}`, page: status === 'live' ? id : null, ...extra,
 });
 
 test('summary counts each status and picks the next item to build', () => {
@@ -32,8 +32,26 @@ test('roadmap shows every item once, in build order, numbered from 1', () => {
     assert.ok(html.slice(at).includes(`>${i + 1}</span>`), `${t.id} should be step ${i + 1}`);
   });
   const live = registry.tools.filter((t) => t.status === 'live').length;
-  assert.match(html, new RegExp(`${live} of ${registry.tools.length} live`));
-  assert.match(html, new RegExp(`<progress max="${registry.tools.length}" value="${live}"`));
+  const kept = registry.tools.filter((t) => t.status !== 'removed').length;
+  assert.match(html, new RegExp(`${live} of ${kept} live`));
+  assert.match(html, new RegExp(`<progress max="${kept}" value="${live}"`));
+});
+
+test('a removed item keeps its number, has no page, is shown as Removed and does not count toward the total', () => {
+  const r = { tools: [tool('a', 'live'), tool('bb', 'removed'), tool('ccc', 'planned')] };
+  const s = roadmapSummary(r);
+  assert.deepEqual({ total: s.total, live: s.live, removed: s.removed }, { total: 2, live: 1, removed: 1 });
+  assert.equal(s.next.id, 'ccc');
+  const html = renderRoadmap(r);
+  assert.match(html, /<li class="step status-removed" data-id="bb">/);
+  assert.match(html, /pill-removed">Removed</);
+  assert.match(html, /Removed 1</);
+  // Carl removed the fair sale (2026-12-06): its number stays, nothing is left on the site
+  const fair = registry.tools.find((t) => t.id === 'fair-sale');
+  assert.equal(fair.status, 'removed');
+  assert.equal(fair.number, 41);
+  assert.equal(fair.page, null);
+  assert.ok(!existsSync(new URL('site/fair-sale/', root)) && !existsSync(new URL('tools/fair-sale/', root)));
 });
 
 test('roadmap has one filter button per used group, plus All', () => {

@@ -111,7 +111,8 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.goto(`${base}/portfolio/?address=${A},${B},not-an-address`);
       assert.equal(await page.inputValue('#owners'), `${A}\n${B}`, 'only valid addresses from the link are filled in');
       assert.equal(calls.length, 0, 'nothing is read before Show portfolio is clicked');
-      await page.selectOption('#network', 'custom');
+      await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
+    await page.selectOption('#network', 'custom');
       await page.fill('#custom-url', url);
       await page.click('#show');
       await page.waitForFunction(() => /Done:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });

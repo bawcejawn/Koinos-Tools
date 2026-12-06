@@ -13,15 +13,16 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/1';
 // SHA-256 of every escrow build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'ba14c0eb66fdad16e4bc971fb0e366c1ff505fa34126db608bc40197d67ef24a': TEMPLATE,
+  '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -38,6 +39,7 @@ export const DEPLOYMENTS = Object.freeze({ mainnet: null });
 export const STATE = Object.freeze({ 1: 'open', 2: 'done', 3: 'cancelled' });
 export const MAX_DAYS = 366;
 export const MAX_NOTE = 100;
+export const MAX_DECIMALS = 36;
 const DAY_MS = 24 * 3600 * 1000;
 const U64_MAX = 2n ** 64n - 1n;
 const REFUSE = 'The transaction is not the one that was built';
@@ -164,7 +166,25 @@ export async function readTokenMeta(nodeUrl, provider, token) {
   } catch {
     approve = false;
   }
-  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals: Number(info.decimals ?? 0), approve };
+  const decimals = Number(info.decimals ?? 0);
+  // A token can say anything: a huge number of decimals would freeze the page in 10n ** decimals.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error(`This token says it has ${String(info.decimals).slice(0, 12)} decimals, which no real token has.`);
+  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals, approve };
+}
+
+// The price of 1 "give" token in "get" tokens, for showing a deal like an order. BigInt math, cut (not
+// rounded) to about 6 significant digits; a price too small to show says so instead of showing 0.
+export function unitPrice(giveAmount, giveDecimals, getAmount, getDecimals) {
+  const give = BigInt(giveAmount);
+  if (give <= 0n) return null;
+  const scale = 10n ** 12n;
+  const q = (BigInt(getAmount) * 10n ** BigInt(giveDecimals) * scale) / (give * 10n ** BigInt(getDecimals));
+  if (q === 0n) return BigInt(getAmount) === 0n ? '0' : 'less than 0.000000000001';
+  const whole = q / scale;
+  const frac = (q % scale).toString().padStart(12, '0');
+  const digits = whole > 0n ? Math.max(0, 6 - whole.toString().length) : frac.search(/[1-9]/) + 6;
+  const cut = frac.slice(0, Math.min(12, digits)).replace(/0+$/, '');
+  return cut ? `${whole}.${cut}` : whole.toString();
 }
 
 // ---------- plain words ----------
@@ -363,14 +383,25 @@ export function checkedSigner(signer, check) {
 }
 
 // Builds, dry-runs, signs, checks, sends and waits. Returns { transactionId, blockNumber, rcUsed }.
-export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep }) {
+// rcLimit (optional): a fixed Mana limit instead of the signed dry run. Use it when the transaction carries
+// something the node must not see before it is really sent (the dry run hands the node a signed copy).
+// beforeSend (optional): runs after the wallet signed and before the transaction leaves; throw to stop.
+export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep, rcLimit, beforeSend }) {
   const target = { payer, operations };
   const verify = (tx, extra) => verifyTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer } });
   for (const op of operations) await transaction.pushOperation(op);
   verify(transaction.transaction, {});
-  onStep('estimate');
-  const estimate = await estimateMana(transaction);
+  let estimate;
+  if (rcLimit !== undefined) {
+    const { available } = await getMana(provider, payer);
+    if (available < BigInt(rcLimit)) throw new Error('The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.');
+    await transaction.prepare({ rcLimit: String(rcLimit) });
+    estimate = { rcUsed: BigInt(rcLimit) };
+  } else {
+    onStep('estimate');
+    estimate = await estimateMana(transaction);
+  }
   verify(transaction.transaction, {});
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
@@ -380,6 +411,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
   verify(transaction.transaction, { header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  if (beforeSend) await beforeSend();
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
@@ -456,6 +488,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   const now = await chainNow(provider);
   let operations;
   let created = null;
+  let deposits = [];
   if (action === 'create') {
     const tokens = [String(form.giveToken ?? '').trim(), String(form.getToken ?? '').trim()];
     const metas = {};
@@ -466,6 +499,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     if (problems.length) throw new Error(problems.join(' '));
     checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect });
     created = args;
+    deposits = [args.give_token];
     operations = await buildCreateOperations(escrow, args, metas[args.give_token]);
   } else {
     const deal = await readDeal({ provider, address: escrow, id });
@@ -481,6 +515,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       operations = await buildCancelOperations(escrow, deal);
     }
   }
+  // tokens going in must not be movable by an allowance the escrow's address gave before it was sealed
+  if (deposits.length) await assertNoAllowances(provider, escrow, deposits, { network });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   let deal = null;
@@ -509,6 +545,7 @@ export async function deployEscrow({ provider, nodeUrl, signer, bytecode, networ
   const escrow = signer.getAddress();
   const state = await readContractState(nodeUrl, escrow);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the escrow. Nothing was sent.');
+  await checkSetupAccount(provider, escrow, { network });
   const operations = clone(buildDeployOperations(escrow, bytecode));
   const sent = await signAndSend({ provider, signer, chainId, network, payer: escrow, operations, waitMs, onStep });
   onStep('confirm');

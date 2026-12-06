@@ -11,6 +11,7 @@
 
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
   parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
@@ -20,7 +21,7 @@ import { DAO_VOTING_ABI, ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-dao-voting/1';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '201e7a9d047854c51da0c556d28618832e25dfe8ad80b7d7540b55646134ad49': TEMPLATE,
+  'fbeb0ea390e5845efbdf1e83ecb8661d486010629f532227744ad0f114477762': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -300,6 +301,8 @@ export async function sendDaoAction({ provider, nodeUrl, signer, dao, network, a
       const add = text === '' || text === '0' ? 0n : parseAmount(text, meta.decimals);
       const c = checkDaoAction({ ...base, proposal, ballot, choice, add });
       operations = await buildVoteOperations(dao, { id, voter: me, choice: c, add, token: settings.token, approve: meta.approve });
+      // tokens going in must not be movable by an allowance the DAO's address gave before it was sealed
+      if (add > 0n) await assertNoAllowances(provider, dao, [settings.token], { network });
     }
   }
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
@@ -334,6 +337,7 @@ export async function deployDao({ provider, nodeUrl, signer, bytecode, network, 
   if (problems.length) throw new Error(problems.join(' '));
   const risky = unverifiedTokens([token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  await checkSetupAccount(provider, dao, { network, tokens: [token] });
   const operations = await buildDeployOperations(dao, bytecode, args);
   const sent = await signAndSend({ provider, signer, chainId, network, payer: dao, operations, waitMs, onStep });
   onStep('confirm');

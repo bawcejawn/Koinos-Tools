@@ -13,54 +13,58 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Transaction explainer</h1>
-    <p>Read what a transaction will do, in plain words, before you sign it.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧾</span><h1>Transaction explainer</h1></div>
+    <p class="tagline">Read any transaction in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Never sends anything</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that takes a Koinos transaction and tells you what it does: who gets which tokens, who will be
-      allowed to spend them, which app is called, and how much Mana it may use. It also warns you about the
-      risky kinds: unlimited allowances, fake tokens, code uploads and apps nobody knows.</p>
-
-    <h2>Why it matters</h2>
-    <p>A wallet asks you to sign a transaction that is hard to read. A bad app can hide "let me spend all your
-      KOIN" behind a button that says "claim". Reading it first, in words, is the best way to catch that.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Paste a Koinos transaction and read what it does in plain words: who gets which tokens, who may spend them, which app is called and how much Mana it may use.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Wallets show transactions that are hard to read. A bad app can hide “let me spend all your KOIN” behind a “claim” button.</p>
+        <p class="example"><strong>Example:</strong> a new game asks you to sign a “claim”. Paste it here first. If it says “allows an app to spend ALL your KOIN”, you do not sign.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Copy the transaction (its JSON) from your wallet or app, or copy a transaction id (it starts with
-        <code>0x1220</code>) from an explorer.</li>
-      <li>Paste it into the box below. Or click an example:
-        <span class="demos" id="examples"></span>
-      </li>
+    <ol class="steps">
+      <li>Copy the transaction (its JSON) from your wallet or app, or a transaction id (starts with <code>0x1220</code>) from an explorer.</li>
+      <li>Paste it into the box below, or click an example:
+        <span class="demos" id="examples"></span></li>
       <li>Click <strong>Explain</strong>.</li>
-      <li>Read the summary at the top first. <strong>Red</strong> means do not sign until you understand it,
-        <strong>amber</strong> means check something first.</li>
+      <li>Read the summary first. <strong>Red</strong>: do not sign until you understand it. <strong>Amber</strong>: check something first.</li>
     </ol>
-    <p>Building an app? Show this to your users before their wallet opens, with one line:
+    <p class="notice safe">This page only reads. It never asks for a key or seed phrase, and it cannot sign or send anything. Pasting a transaction here does not send it.</p>
+    <p class="hint-inline">Building an app? Show this to your users before their wallet opens:
       <a href="../sign-preview/">Preview before signing, for apps</a>.</p>
-    <p class="notice">This page only reads. It never asks for a key or seed phrase, and it cannot sign or send
-      anything. Pasting a transaction here does not send it.</p>
 
     <h2>Explain a transaction</h2>
     <div class="form">
       <label for="input">Transaction JSON or transaction id</label>
       <textarea id="input" rows="8" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}  or  0x1220...'></textarea>
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-        <option value="offline">Do not read the chain (lists only)</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+          <option value="offline">Do not read the chain (lists only)</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <button id="explain" type="button">Explain</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>

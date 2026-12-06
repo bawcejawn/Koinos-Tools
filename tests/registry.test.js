@@ -9,7 +9,7 @@ const registry = JSON.parse(read('site/tools.json'));
 
 const good = () => ({
   tools: [
-    { id: 'a-tool', number: 1, name: 'A', kind: 'tool', category: 'wallet', status: 'planned', summary: 'Does a.', page: null },
+    { id: 'a-tool', number: 1, name: 'A', icon: '🔓', tagline: 'Does a', kind: 'tool', category: 'wallet', status: 'planned', summary: 'Does a.', page: null },
   ],
 });
 
@@ -43,9 +43,11 @@ test('README roadmap shows each tool\'s group', () => {
   }
 });
 
+const onSite = registry.tools.filter((t) => t.status !== 'removed');
+
 test('hub groups tools by category, in group order, and skips empty groups', () => {
   const html = renderGroups(registry);
-  assert.equal(html.match(/<article/g).length, registry.tools.length);
+  assert.equal(html.match(/<article/g).length, onSite.length);
   const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
   assert.equal(html.match(/<section class="group"/g).length, used.length);
   let last = -1;
@@ -71,13 +73,15 @@ test('hub page loads the hub script and the tool list container', () => {
 test('the hub shows every tool exactly once (Carl: no duplicate "ready" section)', () => {
   const html = renderHub(registry);
   for (const tool of registry.tools) {
-    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, 1, tool.id);
+    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' ? 0 : 1, tool.id);
   }
-  assert.equal(html.match(/<article/g).length, registry.tools.length);
+  assert.equal(html.match(/<article/g).length, onSite.length);
   assert.ok(!html.includes('Ready to use now'));
-  // every live tool has an Open button to its page; koilib fixes, which Carl could not find, is one
+  // every live tool's card is a link to its page (the whole card is clickable); koilib fixes, which
+  // Carl could not find, is one
   for (const tool of registry.tools.filter((t) => t.status === 'live')) {
-    assert.ok(html.includes(`<a class="button" href="./${tool.page}/" aria-label="Open ${escapeHtml(tool.name)}">Open</a>`), tool.id);
+    assert.ok(html.includes(`<h3><a href="./${tool.page}/">${escapeHtml(tool.name)}</a></h3>`), tool.id);
+    assert.ok(html.includes(`<p>${escapeHtml(tool.tagline)}</p>`), `${tool.id}: the card shows its one-line tagline`);
   }
   assert.ok(html.includes('href="./koilib-fixes/"'));
   assert.match(read('site/assets/hub.js'), /renderHub\(registry\)/);
@@ -87,26 +91,41 @@ test('the hub has a labelled search box and one jump link per group', () => {
   const html = renderHub(registry);
   assert.match(html, /<label class="sr-only" for="hub-search">/);
   assert.match(html, /<input type="search" id="hub-search"/);
-  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && t.status === 'live'));
   assert.equal(html.match(/data-jump=/g).length, used.length);
   for (const c of used) {
-    const n = registry.tools.filter((t) => t.category === c.id).length;
+    const n = registry.tools.filter((t) => t.category === c.id && t.status === 'live').length;
     assert.ok(html.includes(`href="#group-${c.id}" data-jump="${c.id}">${escapeHtml(c.short)} <span class="n">${n}</span>`), c.id);
   }
   assert.ok(html.indexOf('hub-search') < html.indexOf('<section class="group"'));
 });
 
-test('status is a badge on the card, not a separate section', () => {
+test('status is a badge on the card; tools not live yet sit in one folded "Coming soon" section', () => {
   const base = { ...good().tools[0] };
   assert.match(renderCard(base), /<span class="pill pill-planned">Coming soon<\/span>/);
   assert.match(renderCard({ ...base, status: 'building' }), /Being built/);
   const live = renderCard({ ...base, status: 'live', page: 'a-tool' });
   assert.ok(!live.includes('pill'));
-  assert.ok(live.includes('>Open</a>'));
-  assert.ok(!renderCard(base).includes('>Open</a>'));
+  assert.ok(live.includes('<a href="./a-tool/">'));
+  assert.ok(!renderCard(base).includes('<a '), 'a tool that is not live has no link');
   assert.match(renderCard({ ...base, kind: 'standard' }), />Standard</);
   const groups = renderGroups({ tools: [base, { ...base, id: 'b', number: 2, status: 'live', page: 'b' }] });
-  assert.match(groups, /2 tools, 1 coming soon/);
+  assert.match(groups, /1 tool</);
+  assert.match(groups, /<section class="group soon" id="group-soon" data-group="soon"><h2>Coming soon <span class="count">1 tool<\/span><\/h2><details><summary>/);
+  assert.ok(groups.indexOf('data-id="b"') < groups.indexOf('group-soon'), 'live tools first, coming soon last');
+});
+
+test('cards show the icon and tagline, escaped; tagline and icon are checked', () => {
+  const base = { ...good().tools[0], status: 'live', page: 'a-tool', icon: '🔓', tagline: 'A <b>line</b>' };
+  const html = renderCard(base);
+  assert.ok(html.includes('<span class="tool-icon" aria-hidden="true">🔓</span>'));
+  assert.ok(html.includes('<p>A &lt;b&gt;line&lt;/b&gt;</p>'));
+  const problems = (tool) => validateRegistry({ tools: [{ ...good().tools[0], ...tool }] });
+  assert.deepEqual(problems({}), []);
+  assert.ok(problems({ icon: 'ab' }).some((p) => p.includes('icon')));
+  assert.ok(problems({ icon: '<' }).some((p) => p.includes('icon')));
+  assert.ok(problems({ tagline: 'x'.repeat(71) }).some((p) => p.includes('tagline')));
+  assert.ok(problems({ tagline: '' }).some((p) => p.includes('tagline')));
 });
 
 test('inside a group, ready tools come first, then A to Z', () => {
@@ -123,15 +142,16 @@ test('search matches every word, ignores case, and looks at name, summary and gr
   const group = CATEGORIES.find((c) => c.id === tool.category);
   assert.ok(matchesQuery(tool, group.short));
   const all = filterHub(registry, '');
-  assert.equal(all.ids.size, registry.tools.length);
-  assert.equal(all.text, `Showing all ${registry.tools.length} tools.`);
+  assert.equal(all.ids.size, onSite.length);
+  assert.equal(all.text, `Showing all ${onSite.length} tools.`);
+  assert.equal(filterHub(registry, 'fair sale bonding').ids.size, 0, 'a removed tool is never found');
   const none = filterHub(registry, 'qqqqnothing');
   assert.equal(none.ids.size, 0);
   assert.ok(Object.values(none.groups).every((n) => n === 0));
   assert.match(none.text, /No tools match/);
   const some = filterHub(registry, 'mana');
   assert.ok(some.ids.has('mana-calculator'));
-  assert.equal(some.text, hubCountText(some.ids.size, registry.tools.length));
+  assert.equal(some.text, hubCountText(some.ids.size, onSite.length));
   assert.equal(Object.values(some.groups).reduce((a, b) => a + b, 0), some.ids.size);
 });
 
@@ -139,4 +159,14 @@ test('hub cards escape text from tools.json', () => {
   const html = renderHub({ tools: [{ ...good().tools[0], status: 'live', page: 'a-tool', name: '<img src=x onerror=alert(1)>', summary: '"><script>' }] });
   assert.ok(!html.includes('<img'));
   assert.ok(!html.includes('<script'));
+});
+
+test('the hub has a "Support this project" spot; a tip address, once set, must be a Koinos address', () => {
+  const html = read('site/index.html');
+  assert.match(html, /<section class="support" id="support"[\s\S]*Support this project[\s\S]*<div id="donate">/);
+  assert.match(read('site/assets/hub.js'), /code\.textContent = address/, 'the address is shown as text');
+  assert.deepEqual(validateRegistry({ ...good(), donate: { koinos: null } }), []);
+  assert.deepEqual(validateRegistry({ ...good(), donate: { koinos: '1KoinosAddressxxxxxxxxxxxxxx' } }), []);
+  assert.ok(validateRegistry({ ...good(), donate: { koinos: '<script>' } }).some((p) => p.includes('donate')));
+  assert.ok(validateRegistry({ ...good(), donate: { koinos: '0xabc' } }).some((p) => p.includes('donate')));
 });

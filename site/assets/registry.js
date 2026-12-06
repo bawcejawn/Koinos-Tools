@@ -1,7 +1,11 @@
 // Shared by the hub page (in the browser) and the tests (in Node).
 // Pure functions only: no network, no DOM.
 
-export const STATUSES = ['planned', 'building', 'live'];
+// removed: taken off the site (Carl's call); kept on the roadmap so later numbers never move.
+export const STATUSES = ['planned', 'building', 'live', 'removed'];
+const SOON = (t) => t.status === 'planned' || t.status === 'building';
+// Every tool the hub shows: live ones in their groups, the rest under Coming soon. Removed ones are left out.
+const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed');
 export const KINDS = ['tool', 'standard', 'research'];
 // Groups on the hub page, in the order they are shown. Each tool names one by its id;
 // short is the word used in the README roadmap's Group column.
@@ -13,12 +17,17 @@ export const CATEGORIES = [
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
 ];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 
 // Returns a list of problems. An empty list means the registry is valid.
 export function validateRegistry(registry) {
   const problems = [];
   if (!registry || !Array.isArray(registry.tools)) {
     return ['registry must have a "tools" array'];
+  }
+  const tip = registry.donate?.koinos;
+  if (tip !== undefined && tip !== null && (typeof tip !== 'string' || !KOINOS_ADDRESS.test(tip))) {
+    problems.push('donate.koinos must be null or a Koinos address (it starts with 1)');
   }
   const seenIds = new Set();
   const seenNumbers = new Set();
@@ -42,10 +51,16 @@ export function validateRegistry(registry) {
     } else {
       seenNumbers.add(tool.number);
     }
-    for (const field of ['name', 'summary']) {
+    for (const field of ['name', 'summary', 'tagline']) {
       if (typeof tool[field] !== 'string' || tool[field].trim() === '') {
         problems.push(`${where}.${field} must be non-empty text`);
       }
+    }
+    if (typeof tool.icon !== 'string' || !/^\p{Extended_Pictographic}\uFE0F?$/u.test(tool.icon)) {
+      problems.push(`${where}.icon must be one emoji`);
+    }
+    if (typeof tool.tagline === 'string' && tool.tagline.length > 70) {
+      problems.push(`${where}.tagline must be at most 70 characters (it is one short line)`);
     }
     if (!KINDS.includes(tool.kind)) {
       problems.push(`${where}.kind must be one of ${KINDS.join(', ')}`);
@@ -58,6 +73,9 @@ export function validateRegistry(registry) {
     }
     if (tool.page !== null && (typeof tool.page !== 'string' || !ID_PATTERN.test(tool.page))) {
       problems.push(`${where}.page must be null or a folder name under site/`);
+    }
+    if (tool.status === 'removed' && tool.page !== null) {
+      problems.push(`${where} is removed, so its page must be null`);
     }
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
@@ -75,7 +93,7 @@ export function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live' };
+const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live', removed: 'Removed' };
 
 // ---- Hub page (site/index.html) ----
 // Each tool is shown once, in its group. A search box and jump links sit on top, so the page
@@ -87,7 +105,7 @@ const SOON_LABELS = { planned: 'Coming soon', building: 'Being built' };
 // The words a search looks in: name, summary, group and kind. Lowercase.
 export function searchText(tool) {
   const group = CATEGORIES.find((c) => c.id === tool.category);
-  return [tool.name, tool.summary, group?.name, group?.short, tool.kind].filter(Boolean).join(' ').toLowerCase();
+  return [tool.name, tool.tagline, tool.summary, group?.name, group?.short, tool.kind].filter(Boolean).join(' ').toLowerCase();
 }
 
 // True when every word typed appears somewhere in the tool's search text. Empty search = all.
@@ -107,7 +125,8 @@ function usedGroups(registry) {
   return CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
 }
 
-// Returns the HTML for one tool card. All text is escaped.
+// Returns the HTML for one tool card: icon, name and one short line. The whole card is the link.
+// All text is escaped.
 export function renderCard(tool) {
   const title = escapeHtml(tool.name);
   const live = tool.status === 'live' && tool.page;
@@ -118,10 +137,13 @@ export function renderCard(tool) {
   ].filter(Boolean).join(' ');
   return [
     `<article class="card tool-card status-${escapeHtml(tool.status)}" data-id="${escapeHtml(tool.id)}">`,
-    badges ? `<p class="meta">${badges}</p>` : '',
+    `<span class="tool-icon" aria-hidden="true">${escapeHtml(tool.icon ?? '')}</span>`,
+    '<div class="card-body">',
     `<h3>${live ? `<a href="${href}">${title}</a>` : title}</h3>`,
-    `<p>${escapeHtml(tool.summary)}</p>`,
-    live ? `<p class="open"><a class="button" href="${href}" aria-label="Open ${title}">Open</a></p>` : '',
+    `<p>${escapeHtml(tool.tagline ?? tool.summary)}</p>`,
+    badges ? `<p class="meta">${badges}</p>` : '',
+    '</div>',
+    live ? '<span class="go" aria-hidden="true">→</span>' : '',
     '</article>',
   ].join('');
 }
@@ -130,38 +152,48 @@ export function renderCards(registry) {
   return registry.tools.map(renderCard).join('\n');
 }
 
-function groupCount(tools) {
-  const soon = tools.filter((t) => t.status !== 'live').length;
-  const word = tools.length === 1 ? 'tool' : 'tools';
-  return soon > 0 ? `${tools.length} ${word}, ${soon} coming soon` : `${tools.length} ${word}`;
+function liveIn(registry, categoryId) {
+  return hubOrder(registry.tools.filter((t) => t.category === categoryId && t.status === 'live'));
 }
 
-// One section per group that has tools, in CATEGORIES order. Every tool appears exactly once.
+// One section per group that has live tools, in CATEGORIES order, then one folded "Coming soon"
+// section for everything not live yet. Every tool appears exactly once.
 export function renderGroups(registry) {
-  return usedGroups(registry).map((category) => {
-    const tools = hubOrder(registry.tools.filter((t) => t.category === category.id));
+  const groups = CATEGORIES.filter((c) => liveIn(registry, c.id).length > 0).map((category) => {
+    const tools = liveIn(registry, category.id);
     return [
       `<section class="group" id="group-${escapeHtml(category.id)}" data-group="${escapeHtml(category.id)}">`,
-      `<h2>${escapeHtml(category.name)} <span class="count">${groupCount(tools)}</span></h2>`,
+      `<h2>${escapeHtml(category.name)} <span class="count">${tools.length} ${tools.length === 1 ? 'tool' : 'tools'}</span></h2>`,
       `<div class="cards">${tools.map(renderCard).join('\n')}</div>`,
       '</section>',
     ].join('');
-  }).join('\n');
+  });
+  const soon = hubOrder(registry.tools.filter(SOON));
+  if (soon.length > 0) {
+    groups.push([
+      '<section class="group soon" id="group-soon" data-group="soon">',
+      `<h2>Coming soon <span class="count">${soon.length} ${soon.length === 1 ? 'tool' : 'tools'}</span></h2>`,
+      `<details><summary>Show what is being built next</summary>`,
+      `<div class="cards">${soon.map(renderCard).join('\n')}</div>`,
+      '</details></section>',
+    ].join(''));
+  }
+  return groups.join('\n');
 }
 
 // Search box, one jump link per group, and a live count of what is shown.
 export function renderToolbar(registry) {
-  const links = usedGroups(registry).map((c) => {
-    const n = registry.tools.filter((t) => t.category === c.id).length;
+  const links = usedGroups(registry).filter((c) => liveIn(registry, c.id).length > 0).map((c) => {
+    const n = liveIn(registry, c.id).length;
     return `<a class="chip" href="#group-${escapeHtml(c.id)}" data-jump="${escapeHtml(c.id)}">${escapeHtml(c.short)} <span class="n">${n}</span></a>`;
   });
   return [
     '<div class="hub-bar">',
     '<label class="sr-only" for="hub-search">Search the tools</label>',
-    `<input type="search" id="hub-search" placeholder="Search ${registry.tools.length} tools, e.g. wallet, price, mana" autocomplete="off">`,
+    `<input type="search" id="hub-search" placeholder="Search, e.g. wallet, token, price, mana" autocomplete="off">`,
     `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
     '</div>',
-    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(registry.tools.length, registry.tools.length)}</p>`,
+    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
   ].join('');
 }
 
@@ -178,10 +210,11 @@ export function renderHub(registry) {
 
 // What a search shows: the tool ids that match, and per group how many match.
 export function filterHub(registry, query) {
-  const ids = new Set(registry.tools.filter((t) => matchesQuery(t, query)).map((t) => t.id));
+  const ids = new Set(onSite(registry).filter((t) => matchesQuery(t, query)).map((t) => t.id));
   const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
-    registry.tools.filter((t) => t.category === c.id && ids.has(t.id)).length]));
-  return { ids, groups, text: hubCountText(ids.size, registry.tools.length) };
+    liveIn(registry, c.id).filter((t) => ids.has(t.id)).length]));
+  groups.soon = registry.tools.filter((t) => SOON(t) && ids.has(t.id)).length;
+  return { ids, groups, text: hubCountText(ids.size, onSite(registry).length) };
 }
 
 // ---- Roadmap page (site/roadmap/) ----
@@ -192,7 +225,7 @@ export function roadmapSummary(registry) {
   const tools = registry.tools;
   const count = (status) => tools.filter((t) => t.status === status).length;
   const next = tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
-  return { total: tools.length, live: count('live'), building: count('building'), planned: count('planned'), next };
+  return { total: tools.length - count('removed'), live: count('live'), building: count('building'), planned: count('planned'), removed: count('removed'), next };
 }
 
 const KIND_LABELS = { tool: 'Tool', standard: 'Standard', research: 'Research' };
@@ -243,7 +276,7 @@ export function renderRoadmap(registry) {
     '<section class="progress-box">',
     `<p class="big">${s.live} of ${s.total} live</p>`,
     `<progress max="${s.total}" value="${s.live}" aria-label="${s.live} of ${s.total} items are live">${s.live} of ${s.total}</progress>`,
-    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span></p>`,
+    `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span>${s.removed ? ` <span class="pill pill-removed">Removed ${s.removed}</span>` : ''}</p>`,
     nextLine,
     '</section>',
     filters,

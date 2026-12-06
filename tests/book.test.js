@@ -1,0 +1,154 @@
+// The picture book (site/book/): every live tool is in the story, pages stay short, pictures and
+// quizzes are well formed, and the toys' little rules are right.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CHAPTERS } from '../site/book/chapters.js';
+import { sceneProblems, describeScene } from '../site/book/art.js';
+import { escrowStep, manaAfter, MANA_MAX, multisigReady, raffleWinner, wordCount } from '../site/book/logic.js';
+import { ACTIONS } from '../site/book/actions.js';
+
+const root = new URL('../', import.meta.url);
+const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
+const pages = CHAPTERS.flatMap((c) => c.pages.map((p) => ({ ...p, chapter: c.id })));
+const TOYS = ['notebook', 'mana', 'escrow', 'multisig', 'raffle'];
+const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itself
+
+test('every live tool is in the book at least once', () => {
+  const inBook = new Set(pages.flatMap((p) => p.tools));
+  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id)).map((t) => t.id);
+  assert.deepEqual(missing, [], 'add a page for each of these tools to site/book/chapters.js');
+});
+
+test('pages only name tools that exist in tools.json', () => {
+  const ids = new Set(tools.map((t) => t.id));
+  for (const p of pages) for (const id of p.tools) assert.ok(ids.has(id), `${p.id}: unknown tool ${id}`);
+});
+
+test('chapter and page ids are unique, plain and not reserved', () => {
+  const chapterIds = CHAPTERS.map((c) => c.id);
+  assert.equal(new Set(chapterIds).size, chapterIds.length);
+  const ids = pages.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'page ids must be unique');
+  for (const id of ids) {
+    assert.match(id, /^[a-z0-9-]+$/);
+    assert.ok(!RESERVED.includes(id), `${id} is used by the book itself`);
+  }
+  for (const c of CHAPTERS) {
+    assert.ok(c.title && c.emoji, `${c.id}: needs a title and an emoji`);
+    assert.ok(c.pages.length >= 1);
+  }
+});
+
+test('every page has few, easy words', () => {
+  for (const p of pages) {
+    assert.equal(typeof p.text, 'string');
+    assert.ok(wordCount(p.text) <= 32, `${p.id}: ${wordCount(p.text)} words (at most 32)`);
+    assert.doesNotMatch(p.text, /[<>]/, `${p.id}: plain text only`);
+    for (const sentence of p.text.split(/[.!?]+/)) assert.ok(wordCount(sentence) <= 18, `${p.id}: a sentence is too long: "${sentence.trim()}"`);
+  }
+});
+
+test('the book never asks for or teaches sharing secret words or keys', () => {
+  for (const p of pages) {
+    const all = [p.text, p.quiz?.q, ...(p.quiz?.options ?? []), p.quiz?.why].filter(Boolean).join(' ');
+    assert.doesNotMatch(all, /private key|seed phrase|mnemonic|type your secret|enter your secret/i, p.id);
+  }
+});
+
+test('every picture uses known places, people, poses and things', () => {
+  for (const p of pages) {
+    assert.deepEqual(sceneProblems(p.scene), [], p.id);
+    assert.match(describeScene(p.scene), /^[A-Z][a-z]+.*\.$/, p.id);
+  }
+});
+
+test('quizzes have 2 to 4 answers, one right answer and a reason', () => {
+  const quizzes = pages.filter((p) => p.quiz);
+  assert.ok(quizzes.length >= 6);
+  for (const { id, quiz } of quizzes) {
+    assert.ok(quiz.q.endsWith('?'), `${id}: a question ends with ?`);
+    assert.ok(quiz.options.length >= 2 && quiz.options.length <= 4, id);
+    assert.equal(new Set(quiz.options).size, quiz.options.length, `${id}: answers differ`);
+    assert.ok(Number.isInteger(quiz.answer) && quiz.answer >= 0 && quiz.answer < quiz.options.length, id);
+    assert.ok(wordCount(quiz.why) <= 25, `${id}: short reason`);
+  }
+});
+
+test('toys are known, and each toy is used', () => {
+  const used = pages.filter((p) => p.toy).map((p) => p.toy);
+  for (const t of used) assert.ok(TOYS.includes(t), `unknown toy ${t}`);
+  assert.deepEqual([...new Set(used)].sort(), [...TOYS].sort());
+  const toysJs = readFileSync(new URL('site/book/toys.js', root), 'utf8');
+  for (const t of TOYS) assert.match(toysJs, new RegExp(`\\n  ${t}\\(root\\)`), `toys.js has ${t}`);
+});
+
+test('book code builds the page with textContent, never innerHTML', () => {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
+    const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
+    assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
+  }
+});
+
+test('"Your turn" steps: each one exists, each one is used, and the story is a real journey', () => {
+  const used = pages.filter((p) => p.action).map((p) => p.action);
+  for (const a of used) assert.ok(ACTIONS[a], `unknown action ${a}`);
+  assert.deepEqual([...new Set(used)].sort(), Object.keys(ACTIONS).sort(), 'every action is used once or more');
+  const order = pages.map((p) => p.action).filter(Boolean);
+  const at = (a) => order.indexOf(a);
+  // Carl's order: wallet first; two coins before liquidity; liquidity in, then out; own coin, then
+  // its airdrop, locks and staking.
+  for (const [before, after] of [['make-wallet', 'claim-welcome'], ['claim-welcome', 'claim-flour'], ['claim-flour', 'add-liquidity'],
+    ['add-liquidity', 'remove-liquidity'], ['kondor', 'claim-holders'], ['create-token', 'airdrop-send'], ['airdrop-send', 'lock'],
+    ['lock', 'stake']]) {
+    assert.ok(at(before) !== -1 && at(before) < at(after), `${before} comes before ${after}`);
+  }
+  assert.equal(order[0], 'make-wallet', 'making a wallet is the first step');
+});
+
+test('A Few Pools is where liquidity and swaps happen', () => {
+  for (const id of ['swap', 'add-liquidity']) assert.match(pages.find((p) => p.id === id).text, /A Few Pools/, id);
+  const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
+  assert.match(code, /A Few Pools BUN\/FLOUR pool/);
+  assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
+});
+
+test('the hub links to the book', () => {
+  assert.match(readFileSync(new URL('site/index.html', root), 'utf8'), /href="\.\/book\/"/);
+});
+
+// ---- The toys' rules ----
+test('Mana: spending stops at 0, refilling stops at the top', () => {
+  assert.equal(manaAfter(60, -20), 40);
+  assert.equal(manaAfter(10, -20), null);
+  assert.equal(manaAfter(20, -20), 0);
+  assert.equal(manaAfter(90, 25), MANA_MAX);
+});
+
+test('escrow: swaps only when both are in; a timeout gives back; nothing changes after the end', () => {
+  let s = escrowStep({}, 'a');
+  assert.equal(s.done, null);
+  s = escrowStep(s, 'b');
+  assert.equal(s.done, 'swapped');
+  assert.equal(escrowStep(s, 'timeout').done, 'swapped');
+  const r = escrowStep(escrowStep({}, 'a'), 'timeout');
+  assert.equal(r.done, 'refunded');
+  assert.equal(escrowStep(r, 'b').done, 'refunded');
+});
+
+test('multisig: 2 of the 3 owners must agree; strangers do not count', () => {
+  assert.equal(multisigReady(['Sam']), false);
+  assert.equal(multisigReady(['Sam', 'Sam']), false);
+  assert.equal(multisigReady(['Sam', 'Copycat']), false);
+  assert.equal(multisigReady(['Sam', 'Lee']), true);
+  assert.equal(multisigReady(new Set(['Ana', 'Lee', 'Sam'])), true);
+});
+
+test('raffle: the same block always picks the same winner, and anyone can do the sum', () => {
+  const entries = ['Ana', 'Lee', 'Mia', 'Jo', 'Kim'];
+  assert.deepEqual(raffleWinner('00ff0007', entries), { number: 7, index: 2, winner: 'Mia' });
+  assert.deepEqual(raffleWinner('abcd0005', entries), raffleWinner('abcd0005', entries));
+  assert.equal(raffleWinner('ffff', entries).index, 0xffff % 5);
+  assert.throws(() => raffleWinner('xyz!', entries));
+  assert.throws(() => raffleWinner('abcd', []));
+});

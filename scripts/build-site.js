@@ -50,31 +50,32 @@ export const TOOL_SOURCES = [
   'tools/wallet-history/src',
   'tools/burn-rewards/src',
   'tools/portfolio/src',
+  'tools/koincity-stakes/src',
   'tools/address-book/src',
   'tools/escrow/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
   'tools/airdrop-claims/src',
   'tools/dao-voting/src',
-  'tools/fair-sale/src',
   'tools/raffle/src',
   'tools/token-lock/src',
   'tools/cross-chain-swap/src',
   'tools/multisig/src',
+  'tools/community-polls/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:fair-sale-contract, build:token-lock-contract, build:multisig-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
   ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
-  ['tools/fair-sale/contract/build/fair-sale.wasm', 'fair-sale/fair-sale.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
   ['tools/cross-chain-swap/contract/build/htlc.wasm', 'cross-chain-swap/htlc.wasm'],
   ['tools/cross-chain-swap/evm/build/HtlcSwap.json', 'cross-chain-swap/HtlcSwap.json'],
   ['tools/multisig/contract/build/multisig.wasm', 'multisig/multisig.wasm'],
+  ['tools/community-polls/contract/build/community-polls.wasm', 'community-polls/community-polls.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

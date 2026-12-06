@@ -9,40 +9,39 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Verified token list and look-alikes</h1>
-    <p>The real addresses of Koinos tokens, and known copies to avoid.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🪙</span><h1>Verified token list and look-alikes</h1></div>
+    <p class="tagline">Check a token is the real one before you buy.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>One open file any wallet can use</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>An open list of Koinos tokens, sorted into three tiers by how much is known about each one, plus a list of
-      known look-alikes: tokens that use the same name as a real one but are not it. It is one file that any
-      wallet, exchange or app can read for free.</p>
-
-    <h2>Why it matters</h2>
-    <p>On Koinos, anyone can make a token and call it “KOIN” or “USDT”. A copy can even use letters from another
-      alphabet that look the same, like a Cyrillic “О” in “KОIN”. The only thing that can't be copied is the
-      token's <strong>address</strong>. This list tells you which address is the real one.</p>
-    <p class="notice">“Verified” means <em>this is the real token of that name</em>. It does not mean the token is a
-      good buy or safe to hold. Always check the address before you trade.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A list of Koinos tokens with their real addresses, sorted by how much we know about each, plus known copies to avoid.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Anyone can make a token called “KOIN”, even with look-alike letters. Only the <strong>address</strong> cannot be copied. “Verified” means it is the real token of that name, not that it is a good buy.</p>
+        <p class="example"><strong>Example:</strong> someone in a chat posts a cheap “USDT”. Paste its address here: red means it is a known copy.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Type a token's symbol (like <code>KOIN</code>) or paste its address in the box below, then click
-        <strong>Check</strong>.</li>
-      <li>Or try an example:
+    <ol class="steps">
+      <li>Type a symbol (like <code>KOIN</code>) or paste an address in the box below, then click <strong>Check</strong>.</li>
+      <li>Or try one:
         <span class="demos" id="demos">
           <button type="button" class="secondary" data-demo="KOIN">KOIN</button>
           <button type="button" class="secondary" data-demo="K&#x41E;IN">A fake KOIN (hidden letters)</button>
           <button type="button" class="secondary" data-demo="19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH">A known USDT copy</button>
           <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">The real vUSDT</button>
-        </span>
-      </li>
-      <li>Read the answer. Green means a verified token, red means a copy, and amber means found but not reviewed (or not
-        found at all).</li>
+        </span></li>
+      <li><strong>Green</strong> is verified, <strong>red</strong> is a copy, <strong>amber</strong> is found but not reviewed (or not found).</li>
     </ol>
 
     <h2>Check a token</h2>
@@ -125,7 +124,15 @@ const { status, real } = checkToken(list, { address, symbol });
       with its address and a public page from its own project that shows that address. Each change is checked against
       the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
     <p class="hint" id="updated"></p>
-  </main>
+      <h2>Code example</h2>
+    <p>Check a token in your own app before you show or trade it. The list is one open JSON file. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-list">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkToken } from 'koinos-tools/tools/token-list/src/token-list.js';
+
+const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const { status, real } = checkToken(list, { address: '1TokenAddress...', symbol: 'USDT' });
+// 'verified' | 'listed' | 'known-lookalike' | 'lookalike' (real = the real token) | 'unknown' (not on the list)</pre></div>
+
+</main>
   <footer>
     <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>

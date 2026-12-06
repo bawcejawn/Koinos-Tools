@@ -9,35 +9,37 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Contract upgrades</h1>
-    <p>What is coming on Koinos, what changed, and who can change it.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔔</span><h1>Contract upgrades</h1></div>
+    <p class="tagline">See which contracts changed, and who can change them.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked automatically</li></ul>
   </header>
-  <main class="guide upgrades-page">
-    <h2>What it is</h2>
-    <p>A live view of Koinos smart contracts. For each one it shows whether its code changed, when, and who is
-      allowed to change it. It also lists new contracts and upgrades that projects have announced.</p>
-
-    <h2>Why it matters</h2>
-    <p>Most contracts can be replaced by their owner, so an app or token can work differently tomorrow. Upgrades are
-      normal: they fix and add things. What you want to know is that a change was expected, and who can make the next
-      one.</p>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A live view of Koinos contracts: did the code change, when, and who is allowed to change it. Plus new contracts and upgrades projects have announced.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Most contracts can be replaced by their owner, so an app can work differently tomorrow. Upgrades are normal; what matters is that one was expected.</p>
+        <p class="example"><strong>Example:</strong> a token you hold changed its code yesterday. Here you see it was announced last week by its team, and who can change it next.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>See <strong>Coming up</strong> for announced new contracts and upgrades.</li>
-      <li>See <strong>Watched contracts</strong>: <span class="ok">✓</span> means nothing unexpected changed,
-        <span class="bad">⚠</span> means it did.</li>
-      <li>Click <strong>Details</strong> on any contract, or paste any address under <strong>Check a contract</strong>,
-        to see its full upload history. Try:
+      <li>See <strong>Watched contracts</strong>: <span class="ok">✓</span> nothing unexpected changed, <span class="bad">⚠</span> something did.</li>
+      <li>Click <strong>Details</strong>, or paste any address under <strong>Check a contract</strong>. Try:
         <span class="demos" id="demos">
           <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
           <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
-        </span>
-      </li>
+        </span></li>
     </ol>
 
     <h2>Coming up</h2>

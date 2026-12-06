@@ -15,7 +15,7 @@
 
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { MAINNET_TOKENS, checkWallet } from '../../allowances/src/allowances.js';
+import { checkAccountAllowances } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
@@ -127,21 +127,8 @@ export async function listProposals(provider, address, { max = 100 } = {}) {
   return out;
 }
 
-/**
- * Token allowances the wallet's address has given (to anyone). They are dangerous: an allowance given by
- * the address's key BEFORE the multisig was set up lets that spender take tokens without any owner's
- * approval. Checks KOIN and VHP on mainnet, every token the address's history shows an approve for, and
- * `extraTokens`. Returns { rows: [{ token: { address, symbol, decimals }, spender, value, unlimited }],
- * complete } (complete is false when part of it could not be checked).
- */
-export async function checkAllowances(provider, address, { network = 'test', extraTokens = [] } = {}) {
-  const knownTokens = network === 'mainnet' ? MAINNET_TOKENS.map((t) => t.address) : [];
-  const r = await checkWallet(provider, address, { knownTokens, extraTokens });
-  // A token whose history shows an approve by this address, but which can not list allowances: one may exist.
-  const unreadable = r.unsupported.filter((t) => (r.history.tokens ?? []).includes(t.address));
-  const complete = r.failed.length === 0 && r.incomplete.length === 0 && unreadable.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
-  return { rows: r.rows, complete, failed: r.failed, unreadable };
-}
+// Token allowances an address gave: the shared check, kept under its old name here.
+export { checkAccountAllowances as checkAllowances };
 
 /** { symbol, decimals } of a token, read with the built-in token ABI. */
 export async function readToken(provider, token) {
@@ -444,7 +431,7 @@ export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name,
   const state = await readContractState(nodeUrl, wallet);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the multisig, and pick it. Nothing was sent.');
   // An allowance this account gave before would let its spender take the multisig's tokens with no approval.
-  const allowances = await checkAllowances(provider, wallet, { network, extraTokens });
+  const allowances = await checkAccountAllowances(provider, wallet, { network, extraTokens });
   if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the multisig's tokens without any owner. Create a NEW account in Kondor for the multisig. Nothing was sent.`);
   if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet, bytecode, name, owners })));

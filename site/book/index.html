@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Sam's Big Koinos Day: a picture book · Koinos Tools</title>
+  <meta name="description" content="A picture book you play: make a wallet, earn coins, swap, add liquidity on A Few Pools and launch your own coin, all inside the book. Every Koinos Tools page is in it.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="./book.css">
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script type="module" src="./book.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body class="book-page">
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📖</span><h1>Sam's Big Koinos Day</h1></div>
+    <p class="tagline">A story you play. Make a wallet, earn coins, trade and launch your own coin, all inside the book.</p>
+  </header>
+  <main>
+    <div class="book-top" id="book-top">
+      <details class="contents" id="contents">
+        <summary>📚 Chapters</summary>
+        <ol id="contents-list"></ol>
+      </details>
+      <span class="stars" id="stars" aria-live="polite">⭐ 0</span>
+      <button type="button" class="read-btn" id="read-aloud" hidden>🔊 Read to me</button>
+    </div>
+    <div id="wallet-strip" class="wallet-strip" aria-live="polite"></div>
+    <div id="book" class="book">Loading the book…</div>
+    <noscript>Turn on JavaScript to read the book.</noscript>
+    <nav class="book-nav" aria-label="Turn the page">
+      <button type="button" id="prev">◀ Back</button>
+      <div class="page-pos">
+        <progress id="page-bar" max="1" value="0" aria-label="How far you are in the book"></progress>
+        <span id="page-count">Page 1</span>
+      </div>
+      <button type="button" id="next">Next ▶</button>
+    </nav>
+    <p class="next-hint" id="next-hint" aria-live="polite"></p>
+  </main>
+  <footer>
+    <p>
+      Free and open source (MIT license): <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a>.
+      Pictures drawn for this book. Practice mode: the coins here are pretend and nothing is sent to Koinos. Your guest wallet's key stays in this browser.
+    </p>
+  </footer>
+</body>
+</html>
