@@ -432,9 +432,9 @@
       "tagline": "Free one-wallet, one-vote polls for your community",
       "kind": "tool",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "Ask your community a question: each wallet gives one thumbs up or down, free except Mana, with no tokens locked. Only the poll owner adds questions, and each question's rule is fixed before its first vote. A free poll, not a binding token vote (that is DAO voting). Built from the A Few Pools Roadmap votes contract.",
-      "page": null
+      "page": "community-polls"
     },
     {
       "id": "koincity-stakes",
