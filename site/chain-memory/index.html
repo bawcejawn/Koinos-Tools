@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Chain memory · Koinos Tools</title>
+  <meta name="description" content="Every contract ever uploaded to Koinos mainnet, its code family, tokens and upgrades, as open files anyone can read.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧠</span><h1>Chain memory</h1></div>
+    <p class="tagline">Every contract ever uploaded to Koinos, in one place.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Every contract since block 1</li><li>Open files</li><li>Read only</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A memory of the whole Koinos chain: every contract ever uploaded, when, how many times it was changed, which other contracts run the same code, and which ones are tokens.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Before you trust a contract, it helps to know its past. Copies of the same code, many upgrades or a famous name used twice are things to know first.</p>
+        <p class="example"><strong>Example:</strong> someone sends you a "BTC" token. Paste its address: there are 4 tokens called BTC on Koinos, and this shows which one you have.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a contract address in the box below, or tap one of the lists.</li>
+      <li>Read what it is, when it was made, how often it changed, and which contracts share its code.</li>
+      <li>Building something? Download the open files at the bottom.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. It reads this site's own files, not a node.</p>
+
+    <h2>Look up a contract</h2>
+    <div class="form">
+      <label for="address">Contract address</label>
+      <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+      <button id="lookup" type="button">Look it up</button>
+    </div>
+    <div id="result" class="result" role="status" aria-live="polite"></div>
+
+    <h2>The whole chain at a glance</h2>
+    <div id="overview"><p class="hint">Loading the chain memory…</p></div>
+    <h3>Biggest code families</h3>
+    <p class="hint">Contracts that run exactly the same code. Tap one to look it up.</p>
+    <ol id="families"></ol>
+    <h3>Changed the most</h3>
+    <p class="hint">Each upload after the first replaces the code: an upgrade.</p>
+    <ol id="upgraded"></ol>
+    <h3>Newest uploads in the memory</h3>
+    <ol id="latest"></ol>
+
+    <h2>Download the open files</h2>
+    <p>Free to use in any app, script or AI helper. Public chain data only.</p>
+    <ul>
+      <li><a href="../lib/chain-memory/mainnet/contract-index.json" download>contract-index.json</a>: every contract, its first upload, uploads, code fingerprint and token answer.</li>
+      <li><a href="../lib/chain-memory/mainnet/uploads.jsonl" download>uploads.jsonl</a>: every upload and upgrade, one per line, oldest first.</li>
+      <li><a href="../lib/chain-memory/mainnet/scan-progress.json" download>scan-progress.json</a>: the block the memory goes up to.</li>
+    </ul>
+
+    <h2>Code example</h2>
+    <p>Read the memory in your own app (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const base = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+const index = await (await fetch(base + 'contract-index.json')).json();
+const c = index.contracts.find((x) => x.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
+console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.firstUpload.height);</pre></div>
+
+    <details>
+      <summary>More details: where the memory comes from, the file format</summary>
+      <h3>Where it comes from</h3>
+      <ul>
+        <li>A scan of every block of Koinos mainnet, read from a full node (read only): every contract upload, then each
+          contract's code fingerprint and, when it answers like a token, its symbol, name and decimals.</li>
+        <li>Names come only from this site's checked files: the <a href="../known-contracts/">known contracts list</a> and
+          the <a href="../token-list/">verified token list</a>. A token's own name is what it says about itself, not a check.</li>
+        <li>KOIN and VHP each also have an old genesis contract that answers with the same name. The token list has the live ones.</li>
+      </ul>
+      <h3>Format</h3>
+      <ul>
+        <li><code>contract-index.json</code>: standard <code>koinos-contract-index/1</code>, with <code>chainId</code>,
+          <code>scannedTo</code>, <code>headId</code> and a <code>contracts</code> list of <code>address</code>,
+          <code>firstUpload</code> (<code>height</code>, <code>tx</code>), <code>uploads</code>, <code>codeSha256</code>
+          and <code>token</code> (or null).</li>
+        <li><code>uploads.jsonl</code>: one <code>{"contract","height","tx"}</code> per line.</li>
+        <li>Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/chain-memory">tools/chain-memory</a>.</li>
+      </ul>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
