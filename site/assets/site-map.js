@@ -341,7 +341,7 @@ export const TOOLS = [
   "page": "gift-links",
   "name": "Gift links",
   "icon": "🎁",
-  "tagline": "Send KOIN or a token as a link anyone can claim",
+  "tagline": "Send KOIN or a token as a gift with a note. It arrives right away",
   "category": "wallet"
  },
  {
