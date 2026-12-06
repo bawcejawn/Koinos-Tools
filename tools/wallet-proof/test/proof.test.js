@@ -41,6 +41,8 @@ test('readProofMessage refuses anything that is not exactly a proof made here', 
   bad([good[0], good[1], 'Note: a​b', ...good.slice(3)], /hidden characters/);
   bad([good[0], good[1], good[2], good[3], 'Signed: yesterday', good.at(-1)], /time in this proof is damaged/);
   bad([good[0], good[2], good[4], good.at(-1)], /missing its wallet/);
+  bad([good[0], good[1], good[2], good[3], 'Signed: 2026-02-30T00:00:00Z', good.at(-1)], /time in this proof is damaged/);
+  bad([good[0], good[1], good[2], good[3], 'Signed: 2026-12-06T24:00:00Z', good.at(-1)], /time in this proof is damaged/);
   bad([...good.slice(0, -1), 'x'.repeat(700), good.at(-1)], /too long/);
 });
 
@@ -52,6 +54,7 @@ test('a real signature checks out for its wallet, with the challenge and the age
   assert.equal(utils.encodeBase64url(await signer.signMessage(message)), signature);
   const r = await verifyProof({ message, signature }, { expectChallenge: 'Ab3dEf7h', expectAddress: signer.getAddress(), now: SOON });
   assert.equal(r.ok, true);
+  assert.equal(r.fresh, true, 'your own challenge code: it was made for you, now');
   assert.deepEqual(r.findings.map((f) => f.level), ['good', 'good']);
   assert.match(r.findings[1].text, /has your challenge code/);
 });
@@ -78,9 +81,10 @@ test('tampering is caught: another wallet, an edited message, a wrong or missing
   // You asked about another wallet.
   r = await verifyProof({ message, signature }, { expectAddress: mallory.getAddress(), now: SOON });
   assert.equal(r.ok, false);
-  // No challenge asked: a warning, still ok; no challenge in it: a warning.
+  // No challenge asked: a warning, still ok but not fresh (it could be a copy); no challenge in it: a warning.
   r = await verifyProof({ message, signature }, { now: SOON });
   assert.equal(r.ok, true);
+  assert.equal(r.fresh, false, 'never "made for you" without your code');
   assert.equal(r.findings.at(-1).level, 'warning');
   const plain = await made({ fields: { challenge: '' } });
   r = await verifyProof(plain, { now: SOON });

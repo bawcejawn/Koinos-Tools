@@ -171,6 +171,8 @@ the tokens. Support staff want proof before helping with an account.
   recovered from the signature and turned into an address, which must be the wallet in the message.
 - A proof can be copied and shown again by someone else. The answer, as with Sign-In with Ethereum's
   nonce, is a challenge: the person asking makes a fresh 8-letter code (a challenge link), and only
-  accepts a proof that holds it. Without one, the page warns; it also shows the proof's age.
+  accepts a proof that holds it. The check page turns green only when the asker types that code; a good
+  signature without it stays amber ("signed by this wallet, but not yet proof it was made for you"). It
+  also shows the proof's age, and the note should name who asked, so a proof can't be passed on.
 - The checker refuses messages with extra, repeated, reordered or hidden-character lines, so what is
   shown is exactly what was signed.

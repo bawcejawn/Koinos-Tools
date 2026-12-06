@@ -77,7 +77,9 @@ export function readProofMessage(message) {
       if (!CHALLENGE.test(m[2])) throw new Error('The challenge code in this proof is damaged.');
       out.challenge = m[2];
     } else {
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(m[2]) || Number.isNaN(Date.parse(m[2]))) throw new Error('The time in this proof is damaged.');
+      const t = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(m[2]) ? new Date(m[2]) : null;
+      // A real date only: "February 30" would be read as March 2, and then the time shown is not the time signed.
+      if (!t || Number.isNaN(t.getTime()) || t.toISOString().replace(/\.\d{3}Z$/, 'Z') !== m[2]) throw new Error('The time in this proof is damaged.');
       out.signed = new Date(m[2]);
     }
   }
@@ -108,9 +110,11 @@ export async function signerOf(message, signature) {
 }
 
 /**
- * Checks a proof. Returns { ok, proof, signer, findings: [{ level: 'good'|'warning'|'danger', text }] }.
+ * Checks a proof. Returns { ok, fresh, proof, signer, findings: [{ level: 'good'|'warning'|'danger', text }] }.
  * ok is true only when the signature is good for the wallet in the message, the wallet is the one
  * expected (when given), the challenge matches (when given) and the proof is not from the future.
+ * fresh is true only when, on top of that, it holds the challenge code you gave: only then does it show
+ * that the owner signed it for you, now. A proof without it could be a copy of an old one.
  */
 export async function verifyProof({ message, signature }, { expectAddress = '', expectChallenge = '', now = new Date(), maxAgeHours = LIMITS.maxAgeHours } = {}) {
   const findings = [];
@@ -120,7 +124,7 @@ export async function verifyProof({ message, signature }, { expectAddress = '', 
     proof = readProofMessage(message);
   } catch (error) {
     add('danger', error.message);
-    return { ok: false, proof: null, signer: null, findings };
+    return { ok: false, fresh: false, proof: null, signer: null, findings };
   }
   const signer = await signerOf(message, signature);
   if (!signer) add('danger', 'The signature is damaged: it is not a signature of this message.');
@@ -139,7 +143,8 @@ export async function verifyProof({ message, signature }, { expectAddress = '', 
   if (ageMs < -5 * 60_000) add('danger', 'Its time is in the future. Do not trust it.');
   else if (ageMs > maxAgeHours * 3600_000) add('warning', `It was signed ${Math.floor(ageMs / 3600_000)} hours ago. Ask for a new one if that matters.`);
   const ok = findings.every((f) => f.level !== 'danger');
-  return { ok, proof, signer, findings };
+  const fresh = ok && Boolean(expectChallenge) && proof.challenge === expectChallenge;
+  return { ok, fresh, proof, signer, findings };
 }
 
 /** The proof's link: SITE_URL (or base) ?m=<message>&sig=<signature> */

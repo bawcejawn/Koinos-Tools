@@ -41,7 +41,7 @@
       <li><strong>To ask someone:</strong> open <strong>Ask for proof</strong>, make a challenge link and send it to them.</li>
       <li><strong>To prove:</strong> open the link (or this page), press <strong>Connect Kondor</strong>, add a note, then <strong>Sign</strong>.</li>
       <li>Kondor shows the message. Read it and accept: nothing is sent and no Mana is spent.</li>
-      <li>Send the proof link back. Opening it shows ✅ or ❌, and the challenge code it holds.</li>
+      <li>Send the proof link back. The person who asked opens it and types their code: ✅ means proven.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only asks Kondor to sign a message that starts with "Koinos wallet proof", never a transaction. Never sign a message someone else wrote for you on another site.</p>
 
@@ -56,8 +56,8 @@
         <div id="asked" class="answer" hidden></div>
         <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button></p>
         <div class="form">
-          <label for="note">Note (what this proof is for)</label>
-          <input id="note" type="text" placeholder="For the Discord giveaway" autocomplete="off" maxlength="140">
+          <label for="note">Note (who asked, and what for)</label>
+          <input id="note" type="text" placeholder="For Bob's giveaway on Discord" autocomplete="off" maxlength="140">
           <label for="challenge">Challenge code (from the person who asked, if they gave one)</label>
           <input id="challenge" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
           <div id="message-box" hidden>
@@ -115,7 +115,8 @@ console.log(ok, findings.map((f) => f.text));</pre></div>
       <ul>
         <li>The message says which wallet, your note, the challenge code and the time. Kondor signs the SHA-256 of it, the same as koilib's <code>signMessage</code>.</li>
         <li>Checking recovers the public key from the signature and turns it into an address. If it is the wallet in the message, only that wallet's owner could have signed.</li>
-        <li>A copied proof can be shown again by someone else. That is what the challenge code is for: ask with a fresh code, and only accept a proof that holds it.</li>
+        <li>A copied proof can be shown again by someone else. That is what the challenge code is for: ask with a fresh code, and only accept a proof that holds it. The page shows ✅ only once you type your code.</li>
+        <li>Only sign a proof on this page, and put who asked in the note ("for Bob on Discord"), so a proof made for one person can't be passed off to another.</li>
         <li>Nothing is read from or sent to the chain. The proof lives in the link.</li>
       </ul>
       <h3>What already exists</h3>

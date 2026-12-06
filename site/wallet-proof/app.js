@@ -148,8 +148,12 @@ $('make-challenge').addEventListener('click', () => {
 async function check() {
   const expect = $('expect').value.trim();
   const r = await verifyProof(state.proof, { expectChallenge: expect });
-  $('verdict').className = `answer ${r.ok ? 'good' : 'bad'}`;
-  $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: r.ok ? '✅ This wallet signed this proof' : '❌ Do not trust this proof' })));
+  // Green only with your own challenge code in it: without it, a proof could be an old one someone copied.
+  const [kind, words] = !r.ok ? ['danger', '❌ Do not trust this proof']
+    : r.fresh ? ['good', '✅ Proven: this wallet signed this for you, with your code']
+      : ['unsure', '⚠️ Signed by this wallet, but not yet proof it was made for you. Type the code you gave below.'];
+  $('verdict').className = `answer ${kind}`;
+  $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
   $('findings').replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level === 'good' ? 'info' : f.level}`, text: f.text })));
   const p = r.proof;
   const rows = [];
@@ -187,6 +191,6 @@ try {
   }
 } catch (e) {
   show('check');
-  $('verdict').className = 'answer bad';
+  $('verdict').className = 'answer danger';
   $('verdict').replaceChildren(el('p', { text: `${e.message} Ask for the link again.` }));
 }

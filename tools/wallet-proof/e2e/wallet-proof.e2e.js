@@ -102,10 +102,11 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
-  await t.test('check: a good proof with the code is green; the code typed in is checked', async () => {
+  await t.test('check: amber until the asker types their code, then green; a wrong code is red', async () => {
     const { page, errors } = await open(proofUrl);
     await page.waitForFunction(() => document.querySelector('#verdict').textContent.length > 0);
-    assert.match(await page.textContent('#verdict'), /✅ This wallet signed this proof/);
+    assert.match(await page.textContent('#verdict'), /Signed by this wallet, but not yet proof it was made for you/);
+    assert.equal(await page.getAttribute('#verdict', 'class'), 'answer unsure', 'never green without your code: it could be a copy');
     assert.equal(await page.isVisible('#tabs'), false);
     const details = await page.locator('#details li').allTextContents();
     assert.ok(details.includes(`Wallet: ${me}`));
@@ -113,6 +114,7 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#expect', code);
     await page.click('#recheck');
     await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#findings').textContent));
+    assert.match(await page.textContent('#verdict'), /✅ Proven/);
     await page.fill('#expect', code === 'Zz9yXw8v' ? 'Yy8xWv7u' : 'Zz9yXw8v');
     await page.click('#recheck');
     await page.waitForFunction(() => /Do not trust/.test(document.querySelector('#verdict').textContent));
