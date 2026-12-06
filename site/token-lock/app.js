@@ -10,6 +10,7 @@ import {
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null, verified: null };
@@ -131,7 +132,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('lock-status', 'Waiting for Kondor… share your wallet.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));

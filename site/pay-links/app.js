@@ -15,6 +15,7 @@ import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -247,14 +248,20 @@ $('connect').addEventListener('click', async () => {
   }
   say(walletStatus(), 'Waiting for Kondor… pick an account in the Kondor window.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const remembered = lastAnswerFromMemory();
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
     $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
     if ($('pay').hidden) {
-      if (!$('to').value.trim()) $('to').value = address; // "pay me": the connected wallet gets paid
-      say('make-status', 'Connected. Your address is filled in as the one that gets paid.', 'ok');
+      if (remembered) {
+        // Reconnected from memory: never fill where coins go by itself (shared computers).
+        say('make-status', 'Connected. Type the address that gets paid, or press Connect Kondor to fill in yours.', 'ok');
+      } else {
+        if (!$('to').value.trim()) $('to').value = address; // "pay me": the connected wallet gets paid
+        say('make-status', 'Connected. Your address is filled in as the one that gets paid.', 'ok');
+      }
     } else {
       say('pay-status', 'Connected. Read the box above, then press Pay.', 'ok');
     }

@@ -10,6 +10,7 @@ import {
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
+import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -74,11 +75,12 @@ el.connect.addEventListener('click', async () => {
   // kondor-js is always on the page; only the extension answers. Say so if nothing happens.
   const hint = setTimeout(() => say('Waiting for Kondor… If no Kondor window opened, Kondor is not installed or is locked: install it (link above), unlock it, reload this page.'), 8000);
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find(isAddress) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
-    el.owner.value = address;
+    // Reconnected from memory: an address already there (from a link or typed) is kept.
+    if (!(lastAnswerFromMemory() && el.owner.value.trim())) el.owner.value = address;
     say(`Connected: ${address}`, 'ok');
     if (state.view) render(state.view);
   } catch (error) {

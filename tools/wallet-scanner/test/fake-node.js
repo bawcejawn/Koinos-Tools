@@ -21,7 +21,8 @@ const str = (s) => encodeMessage([[1, new TextEncoder().encode(s)]]);
 //   chainId, history: { [address]: [entries newest first] } | null (no history service),
 //   contracts: { [address]: { codeSha256, system, flags: { call, transaction, upload } } },
 //   tokens: { [address]: { symbol, name, decimals, balances: { owner: n }, allowances: { owner: [[spender, value]] }, noAllowances } },
-//   fail: { [method]: 'http' | 'error' }, calls: [] (filled in)
+//   fail: { [method]: 'http' | 'error' | 'cors' }, calls: [] (filled in)
+//   ('cors' = what a browser sees when a busy node answers without CORS headers: fetch throws a TypeError)
 // }
 export function fakeNode(chain) {
   chain.calls = [];
@@ -33,6 +34,7 @@ export function fakeNode(chain) {
     chain.calls.push({ method, params });
     const mode = chain.fail?.[method];
     if (mode === 'http') return { ok: false, status: 500, json: async () => ({}) };
+    if (mode === 'cors') throw new TypeError('Failed to fetch');
     if (mode === 'error') return nodeError('boom');
     if (method === 'chain.get_chain_id') return ok({ chain_id: chain.chainId });
     if (method === 'chain.invoke_system_call') {
