@@ -1,0 +1,4 @@
+{
+  "$comment": "Hand-written names for code families, keyed by code fingerprint. Each needs a source link. These win over every other name source (tools/contract-audit/src/names.js).",
+  "families": {}
+}

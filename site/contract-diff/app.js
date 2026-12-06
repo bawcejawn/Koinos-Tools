@@ -6,9 +6,18 @@ import {
   KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
 import { plainError } from '../assets/errors.js';
+import { describeFamily, indexAudit, loadAudit } from '../lib/tools/contract-audit/src/lookup.js';
 
 const NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
+// What each code on mainnet is and can do (known-contracts/code-audit.json), read once; null if unreadable.
+let audit;
+async function auditIndex() {
+  if (audit === undefined) audit = await loadAudit(new URL('../', location.href).href).then(indexAudit, () => null);
+  return audit;
+}
+const familyName = (sha) => audit?.bySha.get(sha)?.name ?? '';
+
 let versions = []; // shown in the table and the pickers: { label, codeSha256, size, flags, abi, abiError, time }
 
 function el(tag, props = {}, ...children) {
@@ -76,7 +85,8 @@ function showVersions(address, found) {
       el('td', { text: date(v.time) }),
       el('td', { text: shortSha(v.codeSha256), title: v.codeSha256 ?? '' }),
       el('td', { text: kb(v.size) }),
-      el('td', { text: count(v) })));
+      el('td', { text: count(v) }),
+      el('td', { text: familyName(v.codeSha256) })));
   }
   $('versions-note').textContent = `${short(address)}: ${versions.length} version${versions.length === 1 ? '' : 's'} found`
     + (found.complete ? ' (its whole history was read).' : ' (its history is long: older uploads in the middle may be missing).');
@@ -94,7 +104,12 @@ async function oneContract(address) {
   if (!versions.some((v) => v.codeSha256 === current.codeSha256)) versions.unshift({ ...current, label: 'Now (upload not found in history)', time: null });
   // The rights in force now come from the chain, not from the upload.
   versions[0] = { ...versions[0], flags: current.flags };
+  await auditIndex();
   showVersions(address, found);
+  const family = audit?.bySha.get(current.codeSha256);
+  const about = describeFamily(family);
+  $('audit-note').replaceChildren(...(about ? [el('strong', { text: 'Its code now: ' }), about.lines.join(' ')] : []));
+  $('audit-note').hidden = !about;
   fillPickers();
   if (versions.length === 1) {
     $('result-box').hidden = true;

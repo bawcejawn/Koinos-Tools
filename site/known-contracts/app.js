@@ -5,6 +5,7 @@
 import { compareEntry, searchKnown, validateKnown } from '../lib/tools/known-contracts/src/known.js';
 import { readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
+import { describeFamily, familyOf, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 
 const NODES = { mainnet: 'https://api.koinos.io', local: 'http://127.0.0.1:8280' };
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
@@ -24,6 +25,20 @@ function el(tag, props = {}, ...children) {
 const say = (text, kind = '') => ui.status.replaceChildren(el('span', { class: kind, text }));
 
 let list = null;
+let audit = null; // index of code-audit.json: what every code on mainnet is and can do
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+const LEVEL_PILL = { watch: ['pill-warning', 'Has powers to know about'], note: ['pill-ok', 'No mint, pause or block powers'], unknown: ['', 'Code not read yet'] };
+
+// The code audit of one family, as plain lines (textContent only).
+function auditBlock(family) {
+  const d = describeFamily(family);
+  if (!d) return null;
+  const [pill, words] = LEVEL_PILL[d.level] ?? LEVEL_PILL.unknown;
+  return el('div', { class: 'audit' },
+    el('p', {}, el('span', { class: `pill ${pill}`, text: words }), ' ', el('strong', { text: 'What its code can do' })),
+    el('ul', {}, ...d.lines.map((t) => el('li', { text: t }))),
+    ...(family.source ?? []).slice(0, 2).map((s) => el('p', { class: 'hint' }, 'Source: ', el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.name ?? s.where ?? 'public build' }))));
+}
 const results = new Map(); // address -> compareEntry result
 
 function show() {
@@ -38,9 +53,18 @@ function show() {
       el('p', { class: 'hint', text: `Fingerprint ${c.codeSha256 ? `${c.codeSha256.slice(0, 16)}…` : 'not checked yet'} (checked ${c.checked})` }),
       c.note ? el('p', { text: c.note }) : null,
       c.site ? el('p', {}, el('a', { href: c.site, target: '_blank', rel: 'noopener noreferrer', text: 'Open its site' })) : null,
+      audit ? auditBlock(familyOf(audit, { address: c.address })) : null,
       r ? el('p', {}, el('span', { class: `pill ${{ same: 'pill-ok', changed: c.updatesOften ? 'pill-warning' : 'pill-danger', gone: 'pill-danger' }[r.status] ?? ''}`, text: { same: 'Same code', changed: 'Code changed', gone: 'Not on this chain', unchecked: 'No fingerprint', error: 'Could not read' }[r.status] }), ' ', el('span', { text: r.text })) : null);
   }));
-  if (!found.length) ui.list.append(el('p', { class: 'hint', text: 'No known contract matches. That does not make it bad, only unknown here.' }));
+  const q = ui.query.value.trim();
+  const family = !found.length && ADDRESS.test(q) && audit ? familyOf(audit, { address: q }) : null;
+  if (family) {
+    ui.list.append(el('div', { class: 'card' },
+      el('h3', { text: family.name }),
+      el('p', { class: 'hint', text: `Not on the known list. From the code audit of every contract on Koinos (${family.confidence === 'known' ? 'named from a public source' : family.confidence === 'likely' ? 'named from the functions in its code' : 'not identified'}).` }),
+      el('p', {}, el('a', { class: 'addr', href: EXPLORER(q), target: '_blank', rel: 'noopener noreferrer', text: q })),
+      auditBlock(family)));
+  } else if (!found.length) ui.list.append(el('p', { class: 'hint', text: 'No known contract matches. That does not make it bad, only unknown here.' }));
 }
 
 function nodeUrl() {
@@ -93,6 +117,12 @@ if (/^[1-9A-HJ-NP-Za-km-z ]{1,40}$/.test(params.get('q') ?? '')) ui.query.value 
 if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', '');
+}
+try {
+  const got = await (await fetch('code-audit.json', { cache: 'no-cache' })).json();
+  if (!validateAudit(got).length) audit = indexAudit(got);
+} catch {
+  audit = null; // the list still works without it
 }
 try {
   const res = await fetch('mainnet.json', { cache: 'no-cache' });

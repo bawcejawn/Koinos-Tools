@@ -15,16 +15,16 @@ import { fileURLToPath } from 'node:url';
 import { loadMemory } from '../../chain-memory/src/memory.js';
 import { namesIn, parseWasm } from './wasm.js';
 import { TOKEN_BASICS, levelOf, powerNames, powersOf } from './powers.js';
+import { loadLists, namesFromLists } from './names.js';
+import { STANDARD, validateAudit } from './lookup.js';
 
-export const STANDARD = 'koinos-code-audit/1';
+export { STANDARD, validateAudit };
+
 export const SITE_FILE = fileURLToPath(new URL('../../../site/known-contracts/code-audit.json', import.meta.url));
 export const ABI_DIR = fileURLToPath(new URL('../data/mainnet/abis/', import.meta.url));
 export const NOTES_FILE = fileURLToPath(new URL('../data/notes.json', import.meta.url));
 export const BUILDS_FILE = fileURLToPath(new URL('../data/public-builds.json', import.meta.url));
-export const KINDS = Object.freeze(['system', 'token', 'pair', 'nft', 'name-service', 'dex', 'pool', 'staking', 'smart-wallet', 'wallet-module', 'mana', 'game', 'contract']);
-export const CONFIDENCE = Object.freeze(['known', 'likely', 'unknown']);
 export const KOINDX_LP_SYMBOL = 'KOINDX-LP';
-const SHA = /^[0-9a-f]{64}$/;
 
 // Names worth looking for in every code: every function any uploaded ABI or public build names,
 // the power words, and the usual token and NFT functions.
@@ -70,7 +70,12 @@ function likelyName(kind, members) {
 }
 
 // One family record. `notes` (hand-written, checked) win over what the code suggests.
-export async function auditFamily({ codeSha256, contracts, fetched, wasm, names, builds = [], note = null }) {
+export async function auditFamily({ codeSha256, contracts, fetched, wasm, names, builds = [], note: given = null }) {
+  let note = given;
+  if (note?.byAddress && contracts.length > 1) {
+    note = { ...note, name: `Same code as ${note.name} (${contracts.length} contracts)`.slice(0, 80) };
+  }
+  if (note) delete (note = { ...note }).byAddress;
   const tokens = contracts.filter((c) => c.token).map((c) => ({ address: c.address, symbol: c.token.symbol }));
   const upgraded = contracts.filter((c) => c.uploads > 1).length;
   const base = {
@@ -106,8 +111,8 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names,
     authorizesUploadContract: Boolean(fetched.authorizesUploadContract),
   };
   const isToken = tokens.length > 0 || (methods.includes('transfer') && methods.includes('balance_of'));
-  const { powers, guards } = powersOf({ methods, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts });
   const kind = note?.kind ?? kindFromCode({ methods, tokens, members: contracts.length, switches });
+  const { powers, guards } = powersOf({ methods, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system' });
   const confidence = note ? 'known' : (kind === 'contract' ? 'unknown' : 'likely');
   return {
     ...base,
@@ -174,31 +179,6 @@ export async function buildAudit({ memory = loadMemory(), code = new Map(), buil
   };
 }
 
-// Checks a code-audit file (also used by tests and by pages before they trust it).
-export function validateAudit(file) {
-  const problems = [];
-  if (file?.standard !== STANDARD) problems.push('wrong standard');
-  if (!Array.isArray(file?.families)) return [...problems, 'no families'];
-  const seen = new Set(); const addresses = new Set();
-  for (const f of file.families) {
-    const id = String(f?.codeSha256 ?? '').slice(0, 12);
-    if (!SHA.test(String(f?.codeSha256))) problems.push(`${id}: bad fingerprint`);
-    if (seen.has(f.codeSha256)) problems.push(`${id}: listed twice`);
-    seen.add(f.codeSha256);
-    if (!KINDS.includes(f.kind)) problems.push(`${id}: unknown kind ${f.kind}`);
-    if (!CONFIDENCE.includes(f.confidence)) problems.push(`${id}: unknown confidence`);
-    if (typeof f.name !== 'string' || !f.name || f.name.length > 80) problems.push(`${id}: bad name`);
-    if (!Array.isArray(f.addresses) || f.addresses.length !== f.members) problems.push(`${id}: members and addresses differ`);
-    for (const a of f.addresses ?? []) {
-      if (addresses.has(a)) problems.push(`${a} is in two families`);
-      addresses.add(a);
-    }
-    for (const s of f.source ?? []) if (!/^https:\/\//.test(String(s?.url))) problems.push(`${id}: source link is not https`);
-    if (f.codeRead && !['watch', 'note'].includes(f.level)) problems.push(`${id}: bad level`);
-  }
-  return problems;
-}
-
 function writeOutputs(audit, code, out = SITE_FILE, abiDir = ABI_DIR) {
   mkdirSync(abiDir, { recursive: true });
   for (const f of audit.families) {
@@ -215,7 +195,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (cmd === 'build') {
     const code = readCodeDir(arg('--code'));
     const builds = existsSync(BUILDS_FILE) ? JSON.parse(readFileSync(BUILDS_FILE, 'utf8')) : [];
-    const audit = await buildAudit({ code, builds, notes: loadNotes() });
+    const memory = loadMemory();
+    const notes = namesFromLists({ index: memory.index, lists: loadLists(), notes: loadNotes(), builds });
+    const audit = await buildAudit({ memory, code, builds, notes });
     const problems = validateAudit(audit);
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
     writeOutputs(audit, code);

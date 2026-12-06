@@ -21,6 +21,7 @@ import { checkToken, decodeField1, tierOf, validateList } from '../../token-list
 import { validateKnown } from '../../known-contracts/src/known.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
+import { describeFamily, familyOf, indexAudit, validateAudit } from '../../contract-audit/src/lookup.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -343,6 +344,7 @@ export const SITE_FILES = Object.freeze({
   sourceIndex: 'source-verification/records/index.json',
   watchlist: 'upgrade-transparency/watchlist.json',
   knownContracts: 'known-contracts/mainnet.json',
+  codeAudit: 'known-contracts/code-audit.json',
 });
 
 // Checks each file before it is used. A damaged file is left out (and named in notes), never trusted.
@@ -353,13 +355,14 @@ export function checkFiles(files) {
     tokenList: (x) => validateList(x),
     watchlist: (x) => validateWatchlist(x),
     knownContracts: (x) => validateKnown(x),
+    codeAudit: (x) => validateAudit(x),
     sourceIndex: (x) => (x?.standard === 'koinos-source-verification/1' && Array.isArray(x.records) &&
       x.records.every((r) => /^[0-9a-f]{64}$/.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && Array.isArray(r.deployments)) ? [] : ['not a record index']),
   };
   for (const [key, check] of Object.entries(problems)) {
     if (files?.[key] === undefined || files[key] === null) continue;
     if (check(files[key]).length === 0) ok[key] = files[key];
-    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
+    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list', codeAudit: 'code audit file' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
   }
   return { files: ok, notes };
 }
@@ -388,7 +391,7 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * watchlist: site/upgrade-transparency/watchlist.json; knownContracts: site/known-contracts/mainnet.json;
  * apps: [{ address, name }].
  */
-export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, apps = [], notes = [] } = {}) {
+export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, apps = [], notes = [] } = {}) {
   const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
   const onMainnet = chainId === MAINNET_CHAIN_ID;
   const k = {
@@ -400,6 +403,8 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
     verifiedCode: new Map(),
     verifiedAt: new Map(), // mainnet address -> record (it was verified there before)
     notes: [...notes],
+    // What each code on mainnet can do (tools/contract-audit), by fingerprint and by address.
+    audit: forThisChain(codeAudit) && codeAudit.chainId === chainId ? indexAudit(codeAudit) : null,
   };
   if (tokenList && !k.tokenList) k.notes.push('The token list is for Koinos mainnet, and this node is on another chain, so tokens were not compared with it.');
   if (forThisChain(watchlist)) {
@@ -440,6 +445,8 @@ export async function lookUpContract(url, address, knowledge, options) {
   // A Koinos Tools template build is named, with the options it offers.
   out.template = out.isContract ? templateOf(out.state.codeSha256) : null;
   if (!out.name && out.template) out.name = out.template.name;
+  out.audit = out.isContract ? familyOf(knowledge.audit, { codeSha256: out.state.codeSha256 }) : null;
+  if (!out.name && out.audit?.confidence === 'known' && out.audit.members === 1) out.name = out.audit.name;
   out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
   const before = knowledge.verifiedAt.get(address);
   out.changedSinceVerified = Boolean(before && out.isContract && before.codeSha256 !== out.state.codeSha256);
@@ -464,6 +471,15 @@ export function formatAmount(value, decimals) {
 const tokenLabel = (t) => (t?.symbol ? `${t.symbol}` : 'a token');
 const contractLabel = (c) => c?.name ?? (c?.verified ? c.verified.name : null);
 const isKnown = (c) => Boolean(c && (c.name || c.verified || c.state?.system));
+
+// One plain sentence from the code audit for a contract nobody has named (or '').
+function auditNote(family) {
+  if (!family?.codeRead) return '';
+  const d = describeFamily(family);
+  const watch = (family.powers ?? []).filter((p) => p.level === 'watch').map((p) => p.words);
+  const what = family.confidence === 'unknown' ? '' : ` Its code is: ${family.name}.`;
+  return `${what}${watch.length ? ` ${watch.join(' ')}` : ''}${family.hidden?.length ? ` ${d.lines.at(-1)}` : ''}`;
+}
 
 function upgradeNote(c) {
   if (!c?.isContract || c.state?.system) return '';
@@ -490,7 +506,7 @@ export function buildFindings(report) {
       level: self.state.system ? 'ok' : 'info',
       kind: 'self-contract',
       title: `This address is a contract${name ? ` (${name})` : ''}, not a plain wallet.`,
-      detail: `${self.rule.text}${self.verified ? ' Its source code is verified.' : ' Its source code is not verified here.'}`,
+      detail: `${self.rule.text}${self.verified ? ' Its source code is verified.' : ' Its source code is not verified here.'}${auditNote(self.audit)}`,
       address: owner,
       action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address: owner } },
     });
@@ -509,7 +525,7 @@ export function buildFindings(report) {
       const name = contractLabel(c) ?? 'A system contract';
       f.push({ ...base, level: row.unlimited ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${c.changedSinceChecked ? ' Its code changed since it was last checked.' : ''}` });
     } else {
-      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not on any list here and its source code is not verified.${upgradeNote(c)} If you do not use it any more, cancel the allowance.` });
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not on any list here and its source code is not verified.${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
     }
   }
 
@@ -533,6 +549,24 @@ export function buildFindings(report) {
       f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${check.warnings.join(' ')}` : ''}` });
     }
   }
+  // What the code of other tokens held can do (tools/contract-audit), when it gives someone power
+  // over holders: more supply, pause, block lists, or functions its ABI hides.
+  for (const t of report.tokens) {
+    if (t.error || !(t.balance > 0n) || t.launch || !t.audit?.codeRead || t.audit.level !== 'watch') continue;
+    if (t.check?.status === 'verified' && t.audit.kind === 'system') continue;
+    const watch = (t.audit.powers ?? []).filter((p) => p.level === 'watch');
+    const hidden = t.audit.hidden ?? [];
+    f.push({
+      level: hidden.length ? 'warning' : 'info',
+      kind: 'token-code',
+      address: t.address,
+      token: t.address,
+      title: `${t.symbol || 'A token you hold'}: what its code lets someone do.`,
+      detail: [...watch.map((p) => p.words), hidden.length ? `Its code answers functions its published ABI leaves out: ${hidden.join(', ')}.` : ''].filter(Boolean).join(' '),
+      action: { text: 'See its report card', tool: 'token-report-card', params: { token: t.address } },
+    });
+  }
+
   // Koinos Tools launch tokens held: every option in plain words (supply, team share, limits, taxes...).
   for (const t of report.tokens) {
     if (!t.launch) continue;
@@ -661,6 +695,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address });
     }
     if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
+    t.audit = familyOf(knowledge.audit, { address });
     onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
     return t;
   });

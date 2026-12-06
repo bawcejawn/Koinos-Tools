@@ -1,0 +1,89 @@
+// Reads site/known-contracts/code-audit.json (koinos-code-audit/1) for pages and other tools: checks the
+// file, finds the code family of an address or a code fingerprint, and says what the code can do in
+// plain words. No dependencies, no network: Node 22+ and browsers. Everything here is plain text; pages
+// show it with textContent only.
+
+export const STANDARD = 'koinos-code-audit/1';
+export const SITE_PATH = 'known-contracts/code-audit.json';
+export const KINDS = Object.freeze(['system', 'token', 'pair', 'nft', 'name-service', 'dex', 'pool', 'staking', 'lock', 'smart-wallet', 'wallet-module', 'mana', 'game', 'contract']);
+export const CONFIDENCE = Object.freeze(['known', 'likely', 'unknown']);
+const SHA = /^[0-9a-f]{64}$/;
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+// Problems with a code-audit file ([] when it can be trusted).
+export function validateAudit(file) {
+  const problems = [];
+  if (file?.standard !== STANDARD) problems.push('wrong standard');
+  if (!Array.isArray(file?.families)) return [...problems, 'no families'];
+  const seen = new Set(); const addresses = new Set();
+  for (const f of file.families) {
+    const id = String(f?.codeSha256 ?? '').slice(0, 12);
+    if (!SHA.test(String(f?.codeSha256))) problems.push(`${id}: bad fingerprint`);
+    if (seen.has(f.codeSha256)) problems.push(`${id}: listed twice`);
+    seen.add(f.codeSha256);
+    if (!KINDS.includes(f.kind)) problems.push(`${id}: unknown kind ${f.kind}`);
+    if (!CONFIDENCE.includes(f.confidence)) problems.push(`${id}: unknown confidence`);
+    if (typeof f.name !== 'string' || !f.name || f.name.length > 80) problems.push(`${id}: bad name`);
+    if (!Array.isArray(f.addresses) || f.addresses.length !== f.members) problems.push(`${id}: members and addresses differ`);
+    for (const a of f.addresses ?? []) {
+      if (!ADDRESS.test(String(a))) problems.push(`${id}: bad address`);
+      if (addresses.has(a)) problems.push(`${a} is in two families`);
+      addresses.add(a);
+    }
+    for (const s of f.source ?? []) if (!/^https:\/\/[^\s"'<>]+$/.test(String(s?.url))) problems.push(`${id}: source link is not https`);
+    for (const list of ['methods', 'uses', 'hidden', 'unanswered']) {
+      if (f[list] !== undefined && !(Array.isArray(f[list]) && f[list].every((m) => NAME.test(String(m))))) problems.push(`${id}: bad ${list}`);
+    }
+    if (f.codeRead && !['watch', 'note'].includes(f.level)) problems.push(`${id}: bad level`);
+    if (f.codeRead && !Array.isArray(f.powers)) problems.push(`${id}: no powers`);
+  }
+  return problems;
+}
+
+// { bySha, byAddress } maps for quick lookups.
+export function indexAudit(file) {
+  const bySha = new Map(); const byAddress = new Map();
+  for (const f of file?.families ?? []) {
+    bySha.set(f.codeSha256, f);
+    for (const a of f.addresses ?? []) byAddress.set(a, f);
+  }
+  return { bySha, byAddress };
+}
+
+// The family of an address (its code at scan time) or of a fingerprint read now (wins when given).
+export function familyOf(index, { address, codeSha256 } = {}) {
+  if (codeSha256 && index?.bySha?.has(codeSha256)) return index.bySha.get(codeSha256);
+  if (address && !codeSha256) return index?.byAddress?.get(address) ?? null;
+  return null;
+}
+
+const WHO = { owner: 'its owner', governance: 'a governance vote', community: 'a community vote', admin: 'an admin' };
+
+// Plain lines about a family: what it is, its powers, and anything its ABI leaves out.
+export function describeFamily(f) {
+  if (!f) return null;
+  const lines = [];
+  const others = f.members > 1 ? ` ${f.members} contracts run this same code.` : '';
+  lines.push(`${f.name}.${others}`.replace('..', '.'));
+  if (f.summary) lines.push(f.summary);
+  if (!f.codeRead) {
+    lines.push('Its code has not been read yet.');
+    return { level: 'unknown', lines, powers: [] };
+  }
+  const watch = (f.powers ?? []).filter((p) => p.level === 'watch');
+  const note = (f.powers ?? []).filter((p) => p.level !== 'watch');
+  for (const p of [...watch, ...note]) lines.push(p.words);
+  if (f.guards?.length) lines.push(`Its own error messages say some actions need ${f.guards.map((g) => WHO[g] ?? g).join(' or ')}.`);
+  if (f.hidden?.length) lines.push(`Its code answers ${f.hidden.length} function${f.hidden.length === 1 ? '' : 's'} its published ABI leaves out: ${f.hidden.join(', ')}.`);
+  return { level: f.level, lines, powers: f.powers ?? [] };
+}
+
+export async function loadAudit(base, { fetchFn = globalThis.fetch } = {}) {
+  const res = await fetchFn(new URL(SITE_PATH, base).href, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const file = await res.json();
+  const problems = validateAudit(file);
+  if (problems.length) throw new Error('the code audit file is damaged');
+  return file;
+}
