@@ -314,6 +314,18 @@ export const CHAPTERS = [
         action: 'vote',
       },
       {
+        id: 'poll',
+        text: 'Just asking? Sam opens a free poll: which bun next? Every wallet taps thumbs up or down. Nothing gets locked.',
+        scene: { bg: 'town', cast: ['sam:point', 'lee:cheer:happy'], props: ['ballot'], say: '👍 or 👎?' },
+        tools: ['community-polls'],
+        quiz: {
+          q: 'Sam just wants to know what people like. Which is best?',
+          options: ['A free poll', 'A locked token vote'],
+          answer: 0,
+          why: 'A free poll is a quick signal. A token vote locks coins and decides for real.',
+        },
+      },
+      {
         id: 'raffle',
         text: 'Cake giveaway! Who wins? A block that nobody has seen yet picks the winner. Nobody can cheat, not even Sam.',
         scene: { bg: 'bakery', cast: ['sam:cheer:wow'], props: ['ticket', 'cake'] },

@@ -1,0 +1,586 @@
+// Community polls page. Builds each action here, has the person's own Kondor wallet sign it, checks what was signed,
+// and sends it. This file never sees a private key. Everything from the chain, a file or the person is shown with
+// textContent, never as HTML.
+
+import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import {
+  ADDRESS, NETWORKS, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
+  listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
+} from '../lib/tools/community-polls/src/polls.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, poll: null, armed: null, openReviewed: null, deployReviewed: null, ownerArmed: null, older: null };
+const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function say(id, text, kind = '') {
+  const box = $(id);
+  box.className = `result${kind ? ` ${kind}` : ''}`;
+  box.textContent = text;
+}
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(timer));
+}
+
+function fromWallet(error) {
+  const e = error instanceof Error ? error : new Error(String(error));
+  e.fromWallet = true;
+  return e;
+}
+
+const LOCKED_WHILE_BUSY = ['connect', 'open-poll', 'recent', 'older', 'read-item', 'open-item', 'deploy', 'network', 'poll', 'custom-url', 'wallet',
+  'deploy-account', 'new-owner', 'set-rule', 'propose-owner', 'accept-owner', 'announce-upgrade', 'cancel-upgrade'];
+function setBusy(busy) {
+  state.busy = busy;
+  for (const id of LOCKED_WHILE_BUSY) $(id).disabled = busy;
+  for (const b of document.querySelectorAll('#items button')) b.disabled = busy;
+}
+
+// ---------- network and poll ----------
+
+function pickNetwork() {
+  const choice = $('network').value;
+  if (choice === 'mainnet') return { ...NETWORKS.mainnet, key: 'mainnet' };
+  if (choice === 'local') return { ...NETWORKS.local, key: 'local' };
+  let url;
+  try {
+    url = new URL($('custom-url').value.trim());
+  } catch {
+    throw new Error('Type the node address, like http://127.0.0.1:8280.');
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
+  return { label: url.origin, rpc: `${url.origin}${url.pathname}`.replace(/\/+$/, ''), network: 'test', key: 'custom' };
+}
+
+const provider = (net) => new TimeoutProvider([net.rpc]);
+const verifiedList = () => Object.keys(state.verified);
+
+async function tokenMeta(address, net) {
+  const key = `${net.rpc}|${address}`;
+  if (!state.metas[key]) {
+    const m = await readTokenMeta(net.rpc, provider(net), address);
+    state.metas[key] = { ...m, symbol: plain(m.symbol, 12), name: plain(m.name) };
+  }
+  return state.metas[key];
+}
+
+// Everything shown or armed belongs to one network, poll and wallet: when one changes, forget it.
+function forgetPoll() {
+  state.poll = null;
+  state.armed = null;
+  state.ownerArmed = null;
+  state.older = null;
+  $('about').replaceChildren();
+  $('items').replaceChildren();
+  $('risk-row').hidden = true;
+  $('share-box').hidden = true;
+  $('older').hidden = true;
+  say('vote-status', '');
+  unreviewOpen();
+}
+
+// Opens the poll at the address: checks it is a Koinos Tools poll set up the safe way, and shows who runs it.
+async function openPoll() {
+  const net = pickNetwork();
+  const address = $('poll').value.trim();
+  if (!ADDRESS.test(address)) throw new Error('Paste the poll address first (step 1).');
+  const p = await readPoll({ nodeUrl: net.rpc, provider: provider(net), address });
+  if (!p.ok) throw new Error(`${p.reason} Its questions are not shown.`);
+  const head = await provider(net).getHeadInfo().catch(() => null);
+  const now = Number(head?.head_block_time ?? Date.now());
+  const words = describePoll(p.settings, p.upgrade, now);
+  state.poll = { net, address, settings: p.settings, upgrade: p.upgrade };
+  const box = el('div', { class: `answer ${words.upgradeOpen ? 'unsure' : 'good'}` },
+    el('p', {}, el('strong', { text: `${plain(p.settings.name)}: a Koinos Tools community poll.` })),
+    el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
+  $('about').replaceChildren(box);
+  return state.poll;
+}
+
+async function currentPoll() {
+  const net = pickNetwork();
+  const address = $('poll').value.trim();
+  if (state.poll && state.poll.net.rpc === net.rpc && state.poll.address === address) return state.poll;
+  return openPoll();
+}
+
+async function loadTokenList() {
+  try {
+    const res = await fetch('../token-list/mainnet.json');
+    if (!res.ok) return;
+    const list = await res.json();
+    const options = [];
+    for (const t of Array.isArray(list?.tokens) ? list.tokens : []) {
+      if (!ADDRESS.test(String(t?.address)) || (t.tier && t.tier !== 'verified')) continue;
+      state.verified[t.address] = plain(t.symbol, 12);
+      options.push(el('option', { value: t.address, label: `${state.verified[t.address]} (verified)` }));
+    }
+    $('known-tokens').replaceChildren(...options);
+  } catch {
+    // The list only helps people pick: without it they paste addresses.
+  }
+}
+
+// ---------- Kondor ----------
+
+function kondorSigner(address, poll) {
+  const inner = window.kondor.getSigner(address);
+  const abis = poll ? { [poll]: JSON.parse(JSON.stringify(POLLS_ABI)) } : {};
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      try {
+        const signed = await inner.signTransaction(JSON.parse(JSON.stringify(transaction)), abis);
+        return JSON.parse(JSON.stringify(signed));
+      } catch (error) {
+        throw fromWallet(error);
+      }
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+function fillAccounts() {
+  for (const [id, first] of [['wallet', 'Pick your wallet'], ['deploy-account', 'Pick the NEW account'], ['new-owner', 'Pick the owner wallet']]) {
+    const select = $(id);
+    const before = select.value;
+    select.replaceChildren(el('option', { value: '', text: first }));
+    for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
+    if (state.accounts.some((a) => a.address === before)) select.value = before;
+    else if (id === 'wallet' && state.accounts.length === 1) select.value = state.accounts[0].address;
+  }
+}
+
+$('connect').addEventListener('click', async () => {
+  if (!window.kondor) {
+    say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    return;
+  }
+  setBusy(true);
+  say('setup-status', 'Waiting for Kondor…');
+  try {
+    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    state.accounts = (Array.isArray(accounts) ? accounts : [])
+      .filter((a) => ADDRESS.test(String(a?.address)))
+      .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));
+    if (!state.accounts.length) throw new Error('Kondor did not share an account.');
+    fillAccounts();
+    $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
+    say('setup-status', 'Connected. Pick your wallet.', 'ok');
+  } catch (e) {
+    say('setup-status', describeError(e, 'connect'), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+
+function wallet() {
+  const w = $('wallet').value;
+  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (step 1).');
+  return w;
+}
+
+const STEPS = {
+  check: 'Checking the network, the poll and the question…',
+  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  sign: 'Kondor opens again: this is the real one. Accept it…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for the next block…',
+  confirm: 'Reading it back from the chain…',
+};
+
+function shareLink(net, poll, id) {
+  const u = new URL(location.href);
+  u.search = '';
+  u.hash = '';
+  if (net.key === 'local') u.searchParams.set('network', 'local');
+  if (net.key === 'custom') u.searchParams.set('rpc', net.rpc);
+  u.searchParams.set('poll', poll);
+  if (id) u.searchParams.set('item', String(id));
+  return u.toString();
+}
+
+const verified = (token) => unverifiedTokens([token], state.poll?.net.network ?? 'mainnet', verifiedList()).length === 0;
+
+// ---------- questions ----------
+
+async function itemCard(item, ctx) {
+  const net = ctx.poll.net;
+  const meta = item.mode === 1 ? await tokenMeta(item.token, net).catch(() => undefined) : undefined;
+  const words = describeItem(item, meta);
+  const card = el('div', { class: 'answer good' }, el('p', {}, el('strong', { text: words.title })), el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
+  if (item.mode === 1 && !verified(item.token)) {
+    card.append(el('p', { class: 'hint', text: `Warning: the token this question counts is not on the verified token list. Voting runs its code in your transaction. ${UNVERIFIED_RISK}` }));
+    $('risk-row').hidden = false;
+  }
+  let vote = { choice: 'none', weight: 0n };
+  if (ctx.viewer) {
+    vote = await readVote({ provider: provider(net), address: ctx.poll.address, id: item.id, voter: ctx.viewer }).catch(() => vote);
+    card.append(el('p', { class: 'hint', text: vote.choice === 'none' ? 'You have not voted on this one.' : `You voted ${vote.choice === 'up' ? '👍 thumbs up' : '👎 thumbs down'}.` }));
+    const row = el('div', { class: 'row' });
+    if (vote.choice !== 'up' || item.mode === 1) row.append(actionButton(vote.choice === 'up' ? '👍 Count my balance again' : '👍 Thumbs up', 'vote', item, ctx, { choice: 'up' }));
+    if (vote.choice !== 'down' || item.mode === 1) row.append(actionButton(vote.choice === 'down' ? '👎 Count my balance again' : '👎 Thumbs down', 'vote', item, ctx, { choice: 'down' }));
+    if (vote.choice !== 'none') row.append(actionButton('Take my vote back', 'vote', item, ctx, { choice: 'none' }));
+    card.append(row);
+  }
+  if (item.mode === 1 && item.voters > 0) {
+    const who = el('input', { class: 'recount-voter', type: 'text', placeholder: 'Voter address to recount', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Voter address to recount' });
+    card.append(el('div', { class: 'row' }, who, actionButton('Recount', 'recount', item, ctx, () => ({ voter: who.value.trim() }))));
+  }
+  return card;
+}
+
+const VOTE_WORDS = { up: 'You vote 👍 thumbs up', down: 'You vote 👎 thumbs down', none: 'Your vote is taken back' };
+
+function actionButton(label, action, item, ctx, input) {
+  const b = el('button', { type: 'button', class: action === 'vote' && input.choice !== 'none' ? '' : 'secondary', text: label });
+  b.addEventListener('click', async () => {
+    if (state.busy) return;
+    if (!ctx.viewer && action === 'vote') {
+      say('vote-status', 'Press Connect Kondor and pick your wallet first (step 1).', 'bad');
+      return;
+    }
+    const args = typeof input === 'function' ? input() : input;
+    if (action === 'recount' && !ADDRESS.test(args.voter ?? '')) {
+      say('vote-status', 'Type the address of a wallet that voted on this question.', 'bad');
+      return;
+    }
+    const tokenRuns = item.mode === 1 && (action === 'recount' || args.choice !== 'none');
+    if (tokenRuns && !verified(item.token) && !$('unverified-ok').checked) {
+      say('vote-status', `Tick "I understand the risk" in step 1 first. ${UNVERIFIED_RISK}`, 'bad');
+      return;
+    }
+    const key = JSON.stringify([ctx.poll.net.rpc, ctx.poll.address, ctx.viewer, action, String(item.id), args.choice ?? '', args.voter ?? '']);
+    if (state.armed !== key) {
+      state.armed = key;
+      b.textContent = `${label}: press again to send`;
+      const words = action === 'vote' ? `${VOTE_WORDS[args.choice]} on question ${item.id}.` : `The balance of ${args.voter} is read again on question ${item.id}.`;
+      say('vote-status', `${words} Press it again to open Kondor (it costs a little Mana, no tokens).`, 'ok');
+      return;
+    }
+    state.armed = null;
+    let step = 'start';
+    setBusy(true);
+    try {
+      const me = wallet();
+      if (me !== ctx.viewer) throw new Error('The wallet changed since this question was shown. Read it again.');
+      const { net, address, settings } = ctx.poll;
+      const r = await sendPollAction({
+        provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, address), poll: address, network: net.network,
+        action, id: item.id, choice: args.choice, voter: args.voter,
+        expect: { poll: address, owner: settings.owner, question: item.question, mode: item.mode },
+        verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+        onStep: (s) => { step = s; say('vote-status', STEPS[s] ?? s); },
+      });
+      if (r.item) await showItems([r.item], ctx.poll);
+      say('vote-status', action === 'recount' ? `Done: recounted (block ${r.blockNumber}).` : `Done: ${args.choice === 'none' ? 'your vote is taken back' : `your vote on ${item.id} is in`} (block ${r.blockNumber}).`, 'ok');
+    } catch (e) {
+      say('vote-status', describeError(e, step), 'bad');
+      b.textContent = label;
+    } finally {
+      setBusy(false);
+    }
+  });
+  return b;
+}
+
+async function showItems(list, poll) {
+  state.armed = null;
+  const ctx = { poll, viewer: state.accounts.some((a) => a.address === $('wallet').value) ? $('wallet').value : '' };
+  const cards = [];
+  for (const item of list) cards.push(await itemCard(item, ctx));
+  $('items').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No questions yet.' })]));
+  state.older = list.length > 1 && list.at(-1).id > 1n ? { poll, from: list.at(-1).id - 1n } : null;
+  $('older').hidden = !state.older;
+  $('share-box').hidden = list.length !== 1;
+  if (list.length === 1) {
+    $('share-link').textContent = shareLink(poll.net, poll.address, list[0].id);
+    $('share-box').hidden = false;
+  }
+}
+
+async function run(id, fn) {
+  if (state.busy) return;
+  setBusy(true);
+  say(id, 'Reading the chain…');
+  try {
+    await fn();
+    say(id, '');
+  } catch (e) {
+    say(id, describeError(e, 'check'), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('open-poll').addEventListener('click', () => run('setup-status', async () => {
+  forgetPoll();
+  const poll = await openPoll();
+  await showItems(await listItems({ provider: provider(poll.net), address: poll.address, limit: 10 }), poll);
+}));
+
+$('recent').addEventListener('click', () => run('vote-status', async () => {
+  const poll = await currentPoll();
+  await showItems(await listItems({ provider: provider(poll.net), address: poll.address, limit: 20 }), poll);
+}));
+
+$('older').addEventListener('click', () => run('vote-status', async () => {
+  const poll = await currentPoll();
+  if (!state.older || state.older.poll !== poll) throw new Error('Press Newest questions first.');
+  await showItems(await listItems({ provider: provider(poll.net), address: poll.address, start: state.older.from, limit: 20 }), poll);
+}));
+
+$('read-item').addEventListener('click', () => run('vote-status', async () => {
+  const text = $('item-id').value.trim();
+  if (!/^\d{1,19}$/.test(text) || text === '0') throw new Error('Type a question number, like 3.');
+  const poll = await currentPoll();
+  await showItems([await readItem({ provider: provider(poll.net), address: poll.address, id: BigInt(text) })], poll);
+}));
+
+// ---------- ask a question ----------
+
+function openForm() {
+  return { question: $('question').value, link: $('link').value, mode: $('mode').value, token: $('token').value.trim() };
+}
+
+function unreviewOpen() {
+  state.openReviewed = null;
+  $('open-review').replaceChildren();
+  $('open-review').className = '';
+  $('open-item').textContent = 'Review';
+}
+
+$('mode').addEventListener('change', () => { $('token-row').hidden = $('mode').value !== '1'; });
+
+$('open-item').addEventListener('click', async () => {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    const poll = await currentPoll();
+    const me = wallet();
+    if (me !== poll.settings.owner) throw new Error('Only the poll\'s owner can ask questions. Pick the owner wallet in step 1.');
+    const form = openForm();
+    const { args, problems } = readOpenForm(form);
+    let meta;
+    if (!problems.length && args.mode === 1) {
+      meta = await tokenMeta(args.token, poll.net).catch(() => undefined);
+      if (!meta) problems.push('Token: that address could not be read as a token on this network.');
+      else if (!verified(args.token) && !$('unverified-ok').checked) {
+        $('risk-row').hidden = false;
+        problems.push(`The token is not on the verified list. ${UNVERIFIED_RISK} Tick the box in step 1 if you are sure.`);
+      }
+    }
+    if (problems.length) throw new Error(problems.join(' '));
+    const key = JSON.stringify({ net: poll.net.rpc, poll: poll.address, me, form });
+    if (state.openReviewed !== key) {
+      state.openReviewed = key;
+      const box = $('open-review');
+      box.className = 'answer good';
+      box.replaceChildren(el('p', {}, el('strong', { text: `You are about to ask this in ${plain(poll.settings.name)} (${poll.address}):` })), el('ul', {},
+        el('li', { text: `"${args.question}"` }),
+        args.link ? el('li', { text: `Details: ${args.link}` }) : null,
+        el('li', { text: args.mode === 1 ? `Votes count each wallet's ${meta.symbol} balance (advisory: anyone can recount).` : 'One wallet, one vote.' }),
+        el('li', { text: 'Nobody can delete it. Its rule can change only until the first vote.' })));
+      $('open-item').textContent = 'Send';
+      say('open-status', 'Read the summary, then press Send. Kondor opens twice.', 'ok');
+      return;
+    }
+    const r = await sendPollAction({
+      provider: provider(poll.net), nodeUrl: poll.net.rpc, signer: kondorSigner(me, poll.address), poll: poll.address, network: poll.net.network,
+      action: 'open', form, expect: { poll: poll.address, owner: poll.settings.owner }, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+      onStep: (s) => { step = s; say('open-status', STEPS[s] ?? s); },
+    });
+    unreviewOpen();
+    if (r.poll) state.poll = { ...poll, settings: r.poll.settings, upgrade: r.poll.upgrade };
+    if (r.item) {
+      $('item-id').value = String(r.item.id);
+      await showItems([r.item], state.poll);
+      say('open-status', `Done: question ${r.item.id} is open for votes (block ${r.blockNumber}). Share the link in step 2.`, 'ok');
+    } else {
+      say('open-status', `Sent (block ${r.blockNumber}). Press Newest questions to see it.`, 'ok');
+    }
+  } catch (e) {
+    say('open-status', describeError(e, step), 'bad');
+    unreviewOpen();
+  } finally {
+    setBusy(false);
+  }
+});
+
+// ---------- owner tools ----------
+
+const OWNER_WORDS = {
+  rule: 'The question\'s rule changes (only possible before its first vote).',
+  propose_owner: 'The owner role is offered to that wallet; it changes when that wallet accepts.',
+  accept_owner: 'You take the owner role of this poll.',
+  announce_upgrade: 'Everyone will see that new code may be uploaded in the next 24 hours (it also needs the poll account\'s key).',
+  cancel_upgrade: 'The window for new code closes.',
+};
+
+function ownerButton(id, action, read = () => ({})) {
+  $(id).addEventListener('click', async () => {
+    if (state.busy) return;
+    let step = 'start';
+    const label = $(id).dataset.label ?? $(id).textContent;
+    $(id).dataset.label = label;
+    setBusy(true);
+    try {
+      const poll = await currentPoll();
+      const me = wallet();
+      const args = read();
+      const key = JSON.stringify([poll.net.rpc, poll.address, me, action, args]);
+      if (state.ownerArmed !== key) {
+        state.ownerArmed = key;
+        $(id).textContent = `${label}: press again to send`;
+        say('owner-status', `${OWNER_WORDS[action]} Press it again to open Kondor.`, 'ok');
+        return;
+      }
+      state.ownerArmed = null;
+      const r = await sendPollAction({
+        provider: provider(poll.net), nodeUrl: poll.net.rpc, signer: kondorSigner(me, poll.address), poll: poll.address, network: poll.net.network,
+        action, ...args, expect: { poll: poll.address, owner: poll.settings.owner }, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+        onStep: (s) => { step = s; say('owner-status', STEPS[s] ?? s); },
+      });
+      $(id).textContent = label;
+      forgetPoll();
+      await openPoll();
+      if (r.item) await showItems([r.item], state.poll);
+      say('owner-status', `Done (block ${r.blockNumber}).`, 'ok');
+    } catch (e) {
+      state.ownerArmed = null;
+      $(id).textContent = label;
+      say('owner-status', describeError(e, step), 'bad');
+    } finally {
+      setBusy(false);
+    }
+  });
+}
+
+ownerButton('set-rule', 'rule', () => {
+  const text = $('rule-item').value.trim();
+  if (!/^\d{1,19}$/.test(text) || text === '0') throw new Error('Type a question number, like 3.');
+  return { id: BigInt(text).toString(), mode: Number($('rule-mode').value), token: $('rule-token').value.trim() };
+});
+ownerButton('propose-owner', 'propose_owner', () => ({ newOwner: $('new-owner-address').value.trim() }));
+ownerButton('accept-owner', 'accept_owner');
+ownerButton('announce-upgrade', 'announce_upgrade');
+ownerButton('cancel-upgrade', 'cancel_upgrade');
+
+// ---------- make a new poll ----------
+
+function unreviewDeploy() {
+  state.deployReviewed = null;
+  $('deploy-review').replaceChildren();
+  $('deploy-review').className = '';
+  $('deploy').textContent = 'Review';
+}
+
+async function loadCode() {
+  const res = await fetch('../lib/community-polls/community-polls.wasm');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (await sha256Hex(bytes) !== TEMPLATE_SHA256) throw new Error('its fingerprint does not match');
+  return bytes;
+}
+
+$('deploy').addEventListener('click', async () => {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    const net = pickNetwork();
+    const account = $('deploy-account').value;
+    if (!account || !state.accounts.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
+    if (!$('deploy-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
+    const form = { name: $('new-name').value, owner: $('new-owner').value };
+    const { args, problems } = readSetupForm(form);
+    if (args.owner === account) problems.push('Pick your own wallet as the owner, and the NEW account as the poll.');
+    if (problems.length) throw new Error(problems.join(' '));
+    const key = JSON.stringify({ net: net.rpc, account, form });
+    if (state.deployReviewed !== key) {
+      state.deployReviewed = key;
+      const box = $('deploy-review');
+      box.className = 'answer good';
+      box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make the poll "${args.name}" at ${account}:` })), el('ul', {},
+        el('li', { text: `Owner (asks the questions, can hand the role over): ${args.owner}.` }),
+        el('li', { text: 'Keep the new account in Kondor: new code ever needs both the owner and that account.' })));
+      $('deploy').textContent = 'Make the poll';
+      say('deploy-status', 'Read it, then press Make the poll. Kondor opens twice.', 'ok');
+      return;
+    }
+    if (!state.bytecode) state.bytecode = await loadCode();
+    const r = await deployPoll({
+      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), bytecode: state.bytecode, network: net.network, form,
+      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, check: 'Checking the network and the new account…', confirm: 'Checking the poll on the chain…' }[s] ?? s); },
+    });
+    unreviewDeploy();
+    $('poll').value = r.poll;
+    forgetPoll();
+    await openPoll();
+    await showItems([], state.poll);
+    $('share-link').textContent = shareLink(net, r.poll);
+    $('share-box').hidden = false;
+    say('deploy-status', `Done: the poll is at ${r.poll} (block ${r.blockNumber}). Its address is filled in above. Ask your first question in step 3.`, 'ok');
+  } catch (e) {
+    say('deploy-status', describeError(e, step), 'bad');
+    unreviewDeploy();
+  } finally {
+    setBusy(false);
+  }
+});
+
+// ---------- start ----------
+
+$('network').addEventListener('change', () => {
+  $('custom-row').hidden = $('network').value !== 'custom';
+  forgetPoll();
+  unreviewDeploy();
+});
+for (const id of ['poll', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetPoll);
+for (const id of ['question', 'link', 'mode', 'token', 'unverified-ok']) $(id).addEventListener('input', unreviewOpen);
+for (const id of ['new-name', 'new-owner', 'deploy-account', 'deploy-confirm']) $(id).addEventListener('input', unreviewDeploy);
+$('fingerprint').textContent = TEMPLATE_SHA256;
+
+// ?network=local or ?rpc=http://127.0.0.1:port; ?poll=1...; ?item=3 opens a question.
+const params = new URLSearchParams(location.search);
+if (params.get('network') === 'local') $('network').value = 'local';
+if (params.get('rpc')) {
+  $('network').value = 'custom';
+  $('custom-url').value = params.get('rpc').slice(0, 200);
+}
+$('custom-row').hidden = $('network').value !== 'custom';
+if (ADDRESS.test(params.get('poll') ?? '')) $('poll').value = params.get('poll');
+if (/^\d{1,19}$/.test(params.get('item') ?? '')) $('item-id').value = params.get('item');
+loadTokenList();
+if ($('poll').value) {
+  // A link to someone else's node is not opened by itself (it would tell that node you visited): press Open.
+  let local = $('network').value !== 'custom';
+  try {
+    local ||= ['127.0.0.1', 'localhost'].includes(new URL($('custom-url').value).hostname);
+  } catch {
+    local = false;
+  }
+  if (!local) say('setup-status', 'This link uses another node. Check its address in step 1, then press Open.');
+  else if ($('item-id').value) {
+    run('vote-status', async () => {
+      const poll = await currentPoll();
+      await showItems([await readItem({ provider: provider(poll.net), address: poll.address, id: BigInt($('item-id').value) })], poll);
+    });
+  }
+  else $('open-poll').click();
+}

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Community polls · Koinos Tools</title>
+  <meta name="description" content="Free one-wallet, one-vote polls for your community on Koinos: a thumbs up or down per question, free except Mana, no tokens locked. Signed in your own Kondor wallet.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">👍</span><h1>Community polls</h1></div>
+    <p class="tagline">Free one-wallet, one-vote polls for your community.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free except Mana</li><li>No tokens locked</li><li>Every vote on chain</li><li>Try free on a test chain first</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A poll contract for your community. You ask questions; each wallet gives every question one thumbs up or down, and can change it any time. Votes cost only a little Mana, and no tokens move.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Chat polls can be faked and nobody can check them. Here every vote is signed by its wallet and anyone can count them.</p>
+        <p class="example"><strong>Example:</strong> you ask your holders “which feature should we build next?”. Each wallet taps 👍 or 👎 on each idea, and the totals are on chain for all to see.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li>Paste your community's poll address (or open a shared link) and press <strong>Open</strong>.</li>
+      <li><strong>Vote:</strong> press 👍 or 👎 on a question, then press it again to send. Change or take it back any time.</li>
+      <li><strong>Poll owner:</strong> ask a question in step 3. No poll yet? Open <em>Make a new poll</em> at the bottom.</li>
+    </ol>
+    <table>
+      <caption>Free poll or binding token vote?</caption>
+      <tr><th></th><th>Community polls (this page)</th><th><a href="../dao-voting/">DAO voting</a></th></tr>
+      <tr><td>Who votes</td><td>Any wallet, one vote each (or advisory, weighted by a token)</td><td>Holders of one token</td></tr>
+      <tr><td>Cost</td><td>A little Mana, no tokens locked</td><td>Tokens locked until the vote ends</td></tr>
+      <tr><td>Result</td><td>A signal: what people prefer</td><td>Binding: passes or fails by fixed rules</td></tr>
+    </table>
+    <p class="notice safe">This page never asks for a private key or seed phrase. A poll only records opinions: it never moves any money.</p>
+
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> once your community makes its poll (bottom of the page). Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+    <section class="step-card">
+    <h3>1. Network, poll and wallet</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+      </div>
+      <label for="poll">Poll address</label>
+      <div class="row">
+        <input id="poll" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="open-poll" class="secondary">Open</button>
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="wallet">Your wallet</label>
+      <select id="wallet"><option value="">Connect Kondor first</option></select>
+    </div>
+    <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    <div id="about"></div>
+    <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
+    </section>
+
+    <section class="step-card" data-wizard-param="item">
+    <h3>2. Questions</h3>
+    <div class="form">
+      <div class="row">
+        <button type="button" id="recent" class="secondary">Newest questions</button>
+        <button type="button" id="older" class="secondary" hidden>Older questions</button>
+      </div>
+      <label for="item-id">Question number</label>
+      <div class="row">
+        <input id="item-id" type="text" inputmode="numeric" placeholder="3" autocomplete="off" maxlength="20">
+        <button type="button" id="read-item" class="secondary">Read</button>
+      </div>
+    </div>
+    <p id="vote-status" class="result" role="status" aria-live="polite"></p>
+    <div id="items"></div>
+    <div class="code" id="share-box" data-wizard-go hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    </section>
+
+    <section class="step-card">
+    <h3>3. Ask a question (poll owner)</h3>
+    <div class="form">
+      <label for="question">Question</label>
+      <input id="question" type="text" placeholder="Should we add a KOIN/USDT pool?" autocomplete="off" maxlength="120">
+      <label for="link">Link with the details (optional)</label>
+      <input id="link" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200">
+      <label for="mode">How votes count</label>
+      <select id="mode">
+        <option value="0">One wallet, one vote</option>
+        <option value="1">By a token balance (advisory)</option>
+      </select>
+      <div id="token-row" hidden>
+        <label for="token">Token whose balance counts (its contract address)</label>
+        <input id="token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+        <p class="hint" id="token-note">The balance is read when each wallet votes; anyone can recount later.</p>
+      </div>
+      <datalist id="known-tokens"></datalist>
+      <div id="open-review"></div>
+      <div class="row"><button type="button" id="open-item">Review</button></div>
+    </div>
+    <p id="open-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
+
+    <details>
+      <summary>Make a new poll</summary>
+      <p>Each community gets its own poll. Try it on the local test chain first.</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>: its address becomes the poll's address.</li>
+        <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the poll account for good</strong> (nobody can
+          move it, by design). <strong>Keep this account in Kondor</strong>: its key is the second key any future code
+          upgrade needs.</li>
+        <li>Press <strong>Connect Kondor</strong> above and share both accounts. Your own wallet becomes the owner (the
+          one who asks questions). Pick the new account below, press <strong>Review</strong>, then <strong>Make the poll</strong>.</li>
+      </ol>
+      <div class="form">
+        <label for="new-name">Name</label>
+        <input id="new-name" type="text" placeholder="My Club polls" autocomplete="off" maxlength="40">
+        <label for="new-owner">Owner (asks the questions)</label>
+        <select id="new-owner"><option value="">Connect Kondor first</option></select>
+        <label for="deploy-account">New account (becomes the poll)</label>
+        <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
+        <div id="deploy-review"></div>
+        <div class="row"><button type="button" id="deploy">Review</button></div>
+      </div>
+      <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>Poll owner tools</summary>
+      <p>Open the poll in step 1 and pick the owner wallet first.</p>
+      <div class="form">
+        <label for="rule-item">Change the rule of question number (only before its first vote)</label>
+        <div class="row">
+          <input id="rule-item" type="text" inputmode="numeric" placeholder="3" autocomplete="off" maxlength="20">
+          <select id="rule-mode" aria-label="New rule">
+            <option value="0">One wallet, one vote</option>
+            <option value="1">By a token balance</option>
+          </select>
+        </div>
+        <input id="rule-token" type="text" list="known-tokens" placeholder="Token address (for a token balance)" aria-label="Token address" autocomplete="off" spellcheck="false" maxlength="60">
+        <div class="row"><button type="button" id="set-rule" class="secondary">Change the rule</button></div>
+        <label for="new-owner-address">Hand the owner role to (it changes when that wallet accepts; empty cancels the offer)</label>
+        <input id="new-owner-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <div class="row">
+          <button type="button" id="propose-owner" class="secondary">Offer the owner role</button>
+          <button type="button" id="accept-owner" class="secondary">Accept the owner role (offered wallet)</button>
+        </div>
+        <p class="hint">New code needs two keys: the owner announces it here, then the poll account's own key signs the
+          upload within 24 hours, paid by the owner wallet. Everyone sees the warning on this page meanwhile.</p>
+        <div class="row">
+          <button type="button" id="announce-upgrade" class="secondary">Announce new code (24 hours)</button>
+          <button type="button" id="cancel-upgrade" class="secondary">Cancel new code</button>
+        </div>
+      </div>
+      <p id="owner-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The poll is an AssemblyScript contract (<code>koinos-tools-polls/1</code>), MIT licensed, one per community.
+        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is
+        reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
+      <p>Rules in the code: <code>initialize</code> runs once, in the deploy transaction, and needs the poll address's
+        own signature. Only the owner calls <code>open_item</code> and <code>set_rule</code>; a question's rule can't
+        change after its first vote. <code>vote</code> needs the voter's signature, as a direct call or from the
+        voter's own smart wallet (never another contract). Mode 1 reads the voter's token balance when they vote;
+        <code>recount</code> (anyone) reads it again. Owner hand-over is two steps (<code>propose_owner</code>,
+        <code>accept_owner</code>). <code>authorize</code> allows an upload only within 24 hours of
+        <code>announce_upgrade</code>, paid by the owner wallet and signed by the poll address's key, once. The
+        contract never holds or moves tokens.</p>
+      <p>Read a question from your own code (browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
+import { readItem } from './tools/community-polls/src/polls.js';
+
+const provider = new Provider(['https://api.koinos.io']);
+const q = await readItem({ provider, address: '1Poll...', id: 1n });
+console.log(q.question, q.up, q.down, q.voters);</pre></div>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:polls-contract</pre></div>
+      <p>Rebuilt for Koinos Tools from the design of the A Few Pools Roadmap votes contract by Carl.
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/community-polls">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
