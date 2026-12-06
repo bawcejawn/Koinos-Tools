@@ -102,3 +102,28 @@ anyone an address first.
   the key's address), so a closed tab never loses a gift.
 - Claiming needs a little Mana (KOIN in the wallet that sends the claim). A Mana helper for brand-new
   wallets, like the picture book's sponsor, is a possible later addition.
+
+## Item 55: Split the bill
+
+**Real-world use.** Friends have dinner and one of them pays 120 KOIN for the table. They send one
+link in the group chat. Sam, Lee and Ana each tap their own name and pay 40 KOIN back, and everyone
+can see who has paid.
+
+**What exists.**
+- Splitwise, Venmo and Cash App split bills, with the list kept on their servers. Some wallets on
+  other chains split one payment between addresses (the payer pays everyone at once), which is the
+  other way round.
+- Koinos: we found nothing for splitting a bill. Pay me links (item 53) already do one payment request.
+
+**How it is built.**
+- A bill is a list of Pay me requests to the same person, one per share, each with its own request
+  number. The bill link holds them all (name, share, number), plus who gets paid, the token and a note.
+- "Pay my share" opens that share's Pay me link, so the payment goes through the reviewed payment code,
+  preview and checks of item 53. The split bill page builds, signs and sends nothing.
+- Who has paid: the receiver's history is read once and checked for every share's memo, with the same
+  rules as Pay me links (what arrived counts, failed transactions don't, each delivery counts once).
+- Shares: people with an amount after their name pay that; the rest of the total is split evenly.
+  What cannot be split evenly (the last tiny units) goes one unit at a time to the first people, so the
+  shares always add up to the total exactly.
+- Up to 20 people per bill, so the link still fits in a chat message. Anyone can pay any share: the
+  page does not know who is who, and says so.

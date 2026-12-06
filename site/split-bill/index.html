@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Split the bill · Koinos Tools</title>
+  <meta name="description" content="Split a shared bill into KOIN shares with one link. Each person pays their share in their own wallet, and the page shows who has paid, read from the chain.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧾</span><h1>Split the bill</h1></div>
+    <p class="tagline">One link, everyone pays their share, see who has paid.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free, no sign-up</li><li>Each pays in their own wallet</li><li>Paid or not, from the chain</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One link for a shared bill. Type the total and who was there, and it works out each share. Everyone opens the same link, taps their name and pays their share.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>No more "who still owes me?". The link shows a tick next to everyone who has paid, straight from the chain, and nobody has to type an address or do sums.</p>
+        <p class="example"><strong>Example:</strong> you pay 120 KOIN for pizza with Sam, Lee and Ana. You send one link in the group chat. Each taps their name, pays 40 KOIN, and you watch the ticks appear.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Fill in who gets paid back (you), the total and a note.</li>
+      <li>Write who is in, one per line. Add an amount after a name if they had more, like <code>Ana 50</code>.</li>
+      <li>Press <strong>Split it</strong> and send the link to the group.</li>
+      <li>Each person opens it, taps <strong>Pay my share</strong> next to their name and pays in their own wallet.</li>
+      <li>Open the link any time to see who has paid.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase, and sends nothing itself. Each share is paid on the <a href="../pay-links/">Pay me links</a> page, after a preview, in the payer's own wallet.</p>
+
+    <section class="app-card">
+      <p id="where" class="where good">Bills on <strong>Koinos mainnet</strong>. Each person pays in their own Kondor wallet.</p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+
+      <section id="make" class="panel">
+        <h2>Split a bill</h2>
+        <div class="form">
+          <label for="to">Who gets paid back (an address or an @name)</label>
+          <input id="to" type="text" data-wallet-fill="koinos" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+          <div id="contacts-row" hidden>
+            <label for="contacts">Or pick from your address book</label>
+            <select id="contacts"><option value="">Pick a saved address…</option></select>
+          </div>
+          <label for="total">Total of the bill</label>
+          <div class="row">
+            <input id="total" type="text" inputmode="decimal" placeholder="120" autocomplete="off" maxlength="30">
+            <select id="token-pick" aria-label="Token">
+              <option value="KOIN">KOIN</option>
+              <option value="other">Another token…</option>
+            </select>
+          </div>
+          <div id="token-row" hidden>
+            <label for="token">Token address</label>
+            <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          </div>
+          <label for="note">Note (optional, stays in the link)</label>
+          <input id="note" type="text" placeholder="Pizza on Friday" autocomplete="off" maxlength="120">
+          <label for="people">Who is in (one per line; leave yourself out if you already paid)</label>
+          <textarea id="people" rows="5" placeholder="Sam&#10;Lee&#10;Ana 50" spellcheck="false"></textarea>
+          <div id="people-contacts-row" hidden>
+            <label for="people-contacts">Add someone from your address book</label>
+            <select id="people-contacts"><option value="">Pick a saved name…</option></select>
+          </div>
+          <button id="split" type="button">Split it</button>
+        </div>
+        <p id="make-status" class="result" role="status" aria-live="polite"></p>
+        <div id="made" class="answer good" hidden>
+          <p><strong id="made-title"></strong></p>
+          <ul id="made-shares" class="findings"></ul>
+          <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>
+          <p class="actions"><a id="made-open" href="#">Open the bill (see who has paid)</a></p>
+        </div>
+      </section>
+
+      <section id="bill" class="panel" hidden>
+        <div id="bill-head" class="answer"></div>
+        <p id="bill-status" class="result" role="status" aria-live="polite"></p>
+        <progress id="bill-progress" max="100" value="0" aria-label="How much of the bill is paid"></progress>
+        <ul id="shares" class="share-list"></ul>
+        <p class="actions"><button id="check" type="button">Check again</button></p>
+        <p class="hint">Anyone can pay any share: tap your own name. Paying opens the <a href="../pay-links/">Pay me links</a> page with a preview. Want to split your own bill? <a href="./">Start a new one</a>.</p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Split a bill and see who has paid, from your own app or bot (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { billLink, billStatus, makeBill, readPeople, shareAmounts } from './tools/split-bill/src/split.js';
+
+const people = readPeople('Sam\nLee\nAna 50');
+const { shares } = shareAmounts(people, '120', 8); // KOIN has 8 decimals
+const bill = await makeBill({ to: '1YourAddress...', note: 'Pizza', people, amounts: shares, decimals: 8 });
+console.log(billLink(bill)); // send this to the group
+const status = await billStatus('https://api.koinos.io', bill, 8);
+console.log(`${status.paidCount} of ${bill.shares.length} paid`);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The link holds who gets paid, the token, the note, and each person's name, share and its own request number. Nothing is kept on a server.</li>
+        <li>Each share is an ordinary <a href="../pay-links/">Pay me link</a>: one token transfer with the memo <code>pay:</code> and that share's request number.</li>
+        <li>Who has paid is read from the receiver's history once, for every share. A token with a tax counts what arrived.</li>
+        <li>What cannot be split evenly (the last tiny units) goes to the first people in the list, so the shares always add up to the total exactly.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Splitwise and Venmo split bills on their own servers. Some wallets on other chains split a payment between addresses. We found nothing for Koinos.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/split-bill">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

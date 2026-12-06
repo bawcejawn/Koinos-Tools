@@ -551,10 +551,10 @@
       "icon": "🧾",
       "tagline": "One link, everyone pays their share, see who has paid",
       "category": "wallet",
-      "summary": "Enter a total, a note and who is in (from your address book or by @nickname) to get one Pay me link. Each person pays their share in their own wallet, and the page shows who has paid by reading the chain. No server.",
+      "summary": "Enter a total, a note and who is in (from your address book or by @nickname) to get one bill link. Each person taps their name and pays their share on the Pay me links page in their own wallet, and the page shows who has paid by reading the chain. No server.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "split-bill"
     },
     {
       "id": "tip-jar",

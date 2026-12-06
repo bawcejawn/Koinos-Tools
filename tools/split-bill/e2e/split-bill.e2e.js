@@ -1,0 +1,160 @@
+// The split the bill page in a real browser (Chromium). Never touches mainnet: every call the page makes
+// to a node is answered by a pretend node (the token report card's test node, with a payee history).
+// Not part of "npm test". Run it with:  npm run test:split-bill  (needs Playwright's Chromium).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { makeAnswer } from '../../token-report-card/test/fake-node.js';
+import { addressFrom } from '../../token-report-card/test/fixtures.js';
+import { payEntry } from '../../pay-links/test/helpers.js';
+import { KOIN, memoFor, readRequestLink } from '../../pay-links/src/request.js';
+import { readBillLink } from '../src/split.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const READS = ['chain.get_chain_id', 'chain.read_contract', 'account_history.get_account_history'];
+const JO = addressFrom('split-e2e-jo');
+const SAM = addressFrom('split-e2e-sam');
+const LEE = addressFrom('split-e2e-lee');
+const E8 = 100000000n;
+
+const koinOnly = (history = []) => ({
+  calls: [],
+  tokens: {
+    [KOIN]: { name: 'Koin', symbol: 'KOIN', decimals: 8, supply: 1, history: [] },
+    [JO]: { name: 'x', symbol: 'x', decimals: 0, supply: 0, history }, // only its history is read
+  },
+});
+
+test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}/split-bill/`;
+
+  async function open(url, state) {
+    const page = await browser.newPage();
+    const errors = [];
+    const dialogs = [];
+    const answer = makeAnswer(state);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    await page.route('**/*', (route) => (route.request().url().startsWith(`http://127.0.0.1:${port}`) ? route.continue() : route.abort('internetdisconnected')));
+    await page.route('https://api.koinos.io/**', async (route) => {
+      const call = JSON.parse(route.request().postData());
+      let body;
+      try {
+        body = { jsonrpc: '2.0', id: call.id, result: await answer(call.method, call.params) };
+      } catch (e) {
+        body = { jsonrpc: '2.0', id: call.id, error: { message: e.message } };
+      }
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+    });
+    await page.goto(url);
+    return { page, errors, dialogs };
+  }
+
+  let billUrl;
+
+  await t.test('split a bill: shares add up, one link, nothing signed', async () => {
+    const state = koinOnly();
+    const { page, errors, dialogs } = await open(base, state);
+    await page.fill('#to', JO);
+    await page.fill('#total', '100');
+    await page.fill('#note', 'Pizza <b>Friday</b>');
+    await page.fill('#people', 'Sam\nLee\nAna 30');
+    await page.click('#split');
+    await page.waitForSelector('#made:not([hidden])');
+    assert.match(await page.textContent('#made-title'), /^100 KOIN split 3 ways, paid back to 1/);
+    assert.deepEqual(await page.locator('#made-shares li').allTextContents(), ['Sam: 35 KOIN', 'Lee: 35 KOIN', 'Ana: 30 KOIN']);
+    billUrl = await page.textContent('#made-link');
+    assert.ok(billUrl.startsWith(base), 'the link points at this page');
+    const bill = await readBillLink(new URL(billUrl).search);
+    assert.equal(bill.to, JO);
+    assert.equal(bill.note, 'Pizza <b>Friday</b>');
+    assert.equal(await page.locator('#made b').count(), 0, 'the note is shown as text');
+    assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('mistakes get a plain message', async () => {
+    const { page } = await open(base, koinOnly());
+    await page.fill('#to', JO);
+    await page.fill('#total', '10');
+    await page.fill('#people', 'Sam 20\nLee');
+    await page.click('#split');
+    await page.waitForSelector('#make-status.bad');
+    assert.match(await page.textContent('#make-status'), /more than the total/);
+    await page.fill('#people', 'Sam\nsam');
+    await page.click('#split');
+    await page.waitForFunction(() => /twice/.test(document.querySelector('#make-status').textContent));
+    await page.close();
+  });
+
+  await t.test('opening the bill shows who has paid; Pay my share opens the right Pay me link', async () => {
+    const bill = await readBillLink(new URL(billUrl).search);
+    const [sam, lee, ana] = bill.shares;
+    const state = koinOnly([
+      await payEntry(1, { from: SAM, to: JO, value: 35n * E8, memo: memoFor(sam.id) }),
+      await payEntry(2, { from: LEE, to: JO, value: 5n * E8, memo: memoFor(lee.id) }),
+      await payEntry(3, { from: LEE, to: JO, value: 30n * E8, memo: memoFor(ana.id), reverted: true }),
+    ]);
+    const { page, errors, dialogs } = await open(billUrl, state);
+    await page.waitForFunction(() => /of 3 paid/.test(document.querySelector('#bill-status').textContent));
+    assert.equal(await page.isVisible('#make'), false);
+    assert.match(await page.textContent('#bill-head'), /100 KOIN split 3 ways/);
+    assert.match(await page.textContent('#bill-status'), /^1 of 3 paid \(40 of 100 KOIN\)\.$/);
+    assert.equal(await page.getAttribute('#bill-progress', 'value'), '40');
+    const rows = await page.locator('#shares li').allTextContents();
+    assert.match(rows[0], /Sam.*35 KOIN.*✅ Paid/);
+    assert.match(rows[1], /Lee.*35 KOIN.*Part paid \(5\)/);
+    assert.match(rows[2], /Ana.*30 KOIN.*Not paid yet/);
+    assert.equal(await page.locator('#shares li').nth(0).locator('a').count(), 0, 'no button for a paid share');
+    const href = await page.locator('#shares li').nth(2).locator('a').getAttribute('href');
+    assert.ok(href.startsWith(`http://127.0.0.1:${port}/pay-links/?`));
+    const req = await readRequestLink(new URL(href).search);
+    assert.deepEqual([req.to, req.amount, req.id, req.note], [JO, '30', ana.id, "Pizza <b>Friday</b>: Ana's share"]);
+    assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('everyone paid: a tick for all; a damaged link says so', async () => {
+    const bill = await readBillLink(new URL(billUrl).search);
+    const history = await Promise.all(bill.shares.map((s, i) => payEntry(i + 1, { from: SAM, to: JO, value: (i === 2 ? 30n : 35n) * E8, memo: memoFor(s.id) })));
+    let { page } = await open(billUrl, koinOnly(history));
+    await page.waitForSelector('#bill-status.ok');
+    assert.match(await page.textContent('#bill-status'), /Everyone has paid: 3 of 3/);
+    assert.equal(await page.locator('#shares a').count(), 0);
+    await page.close();
+    const damaged = new URL(billUrl);
+    damaged.searchParams.append('s', `Bo~1~${bill.shares[0].id}`);
+    ({ page } = await open(damaged.href, koinOnly()));
+    await page.waitForSelector('#bill-status.bad');
+    assert.match(await page.textContent('#bill-status'), /same request number.*Ask for a new link/);
+    await page.close();
+  });
+
+  await t.test('on the test chain, links keep ?network=local', async () => {
+    const local = new URL(billUrl);
+    local.search = `?network=local&${local.search.slice(1)}`;
+    const { page } = await open(local.href, koinOnly());
+    await page.waitForSelector('#bill-status.bad'); // no local node here: the read fails plainly
+    assert.equal(await page.inputValue('#network'), 'local');
+    assert.equal(await page.isVisible('#network'), true, 'the test chain choice is never hidden');
+    await page.close();
+  });
+});
