@@ -131,25 +131,66 @@ contract HtlcSwap {
         _pay(l.token, l.sender, l.amount);
     }
 
-    // Pays, or answers false if the token or coin refused it. Never pays a different amount: a token that moves
-    // another amount is refused outright (that would touch other locks). If the caller gave so little gas that the
-    // payment ran out of it, the whole claim fails instead, so nobody can force a claim into "waiting" on purpose.
-    function _tryPay(address token, address to, uint256 amount) private returns (bool) {
-        uint256 gasBefore = gasleft();
-        bool ok;
-        if (token == address(0)) {
-            (ok, ) = to.call{value: amount}("");
-        } else {
-            uint256 before = IERC20(token).balanceOf(address(this));
-            bytes memory ret;
-            (ok, ret) = token.call(abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
-            ok = ok && (ret.length == 0 || (ret.length == 32 && abi.decode(ret, (bool))));
-            uint256 moved = before - IERC20(token).balanceOf(address(this));
-            if (ok) require(moved == amount, "the token moved a different amount");
-            else require(moved == 0, "the token moved coins but said it failed");
+    // Gas the payment gets inside a claim: fixed, so a caller can't tune the gas limit to make a payment fail on
+    // purpose (USDC is a proxy, so the 63/64 rule applies more than once), and a receiver that burns gas only burns
+    // this much. A plain USDC transfer uses well under half of it; the page checks the token first (eth_call of the
+    // transfer with half of PAY_GAS).
+    uint256 public constant PAY_GAS = 200000;
+    uint256 public constant BALANCE_GAS = 50000; // each balanceOf read around it
+
+    // A call that copies at most 32 bytes of the answer, so a token or receiver can't run the claim out of gas with
+    // a huge answer (Solidity would copy all of it into memory). word: the first 32 bytes, when there are that many.
+    function _boundedCall(address target, uint256 callGas, uint256 value, bytes memory data) private returns (bool ok, uint256 size, uint256 word) {
+        assembly {
+            ok := call(callGas, target, value, add(data, 32), mload(data), 0, 0)
+            size := returndatasize()
+            if gt(size, 31) {
+                returndatacopy(0, 0, 32)
+                word := mload(0)
+            }
         }
-        if (!ok) require(gasleft() > gasBefore / 63, "not enough gas: send the claim again with more gas");
-        return ok;
+    }
+
+    // A token's balance of this contract, or ok=false if the token won't say (it reverted or answered garbage).
+    function _balance(address token) private view returns (bool ok, uint256 value) {
+        bytes memory data = abi.encodeWithSelector(0x70a08231, address(this)); // balanceOf
+        uint256 size;
+        assembly {
+            ok := staticcall(BALANCE_GAS, token, add(data, 32), mload(data), 0, 0)
+            size := returndatasize()
+            if gt(size, 31) {
+                returndatacopy(0, 0, 32)
+                value := mload(0)
+            }
+        }
+        if (!ok || size < 32) return (false, 0);
+    }
+
+    // Pays, or answers false if the token or coin refused it (a frozen address, paused transfers, a receiver that
+    // refuses coins or runs out of its gas, a transfer that reverts or answers false or oddly, a balanceOf that
+    // fails before the payment). Such a refusal becomes a waiting payment, never a failed claim: by now the secret
+    // is in the transaction. The only reverts left:
+    //  - too little gas sent for the fixed payment gas (the caller's own choice; it can't be tuned to force "waiting");
+    //  - a token whose balance read fails AFTER the transfer, or whose balance went up or moved a DIFFERENT amount
+    //    than asked: not knowing what moved, marking it paid or waiting could pay twice from other locks' coins.
+    // A token off the mainnet list can always make a claim revert this way; that is why mainnet lists its tokens.
+    function _tryPay(address token, address to, uint256 amount) private returns (bool) {
+        require(gasleft() > ((PAY_GAS + 2 * BALANCE_GAS) * 64) / 63 + 60000, "not enough gas: send the claim again with more gas");
+        if (token == address(0)) {
+            (bool sent, , ) = _boundedCall(to, PAY_GAS, amount, "");
+            return sent;
+        }
+        (bool okBefore, uint256 before) = _balance(token);
+        if (!okBefore) return false;
+        _boundedCall(token, PAY_GAS, 0, abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
+        (bool okAfter, uint256 afterPay) = _balance(token);
+        require(okAfter && afterPay <= before, "the token moved a different amount");
+        uint256 moved = before - afterPay;
+        // the balance decides, not the answer: a token that paid but answered oddly still paid; one that "succeeded"
+        // but moved nothing refused
+        if (moved == amount) return true;
+        require(moved == 0, "the token moved a different amount");
+        return false;
     }
 
     function _pay(address token, address to, uint256 amount) private {

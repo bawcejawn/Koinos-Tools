@@ -14,6 +14,23 @@
 //     unclaimed tokens can never leave this contract again, except by burn_expired, which anyone can call
 //     to destroy them with the token's own burn (the supply goes down). Tokens without a burn stay locked here.
 //
+//
+// First-come airdrops (build 2): no list. Anyone may claim once, for their own wallet, until the claims run out.
+//  - mode 1, shrinking: the creator sets the total, the first claim's amount and the number of claims. The first
+//    claim gets first_amount, each claim after gets about the same step less (never more than the one before),
+//    and the last gets the least. The amounts add up to the total exactly (see shrinkingAmount).
+//  - mode 2, a share: each claim gets rate_ppm millionths of what is left (10 = 0.001%), so it shrinks too and
+//    never runs out by itself; max_claims (0 = no limit) or the end date stops it.
+//  - Anti-bot rules (they slow bots down; nothing on chain can tell one person from many wallets): one claim per
+//    wallet per airdrop; the wallet itself must sign, call directly (no contract can claim for it) and pay the
+//    transaction, so one transaction claims for one wallet only; nobody can claim in the transaction that opens
+//    it (the creator could still claim with other wallets right after it, like any fast bot); optionally only wallets that hold at
+//    least min_holding of eligible_token may claim (read at claim time: holders could pass the token on between
+//    transactions). The page sends create + open in one transaction; the contract only needs open before claims.
+//  - min_amount in claim: refuse if someone claimed first and this claim would now get less.
+//  - Once no claim is left (all max_claims made, or a share would be 0), what is left can be burned like after an
+//    end date. It never goes back to the creator.
+//
 // Nobody, including whoever uploaded this contract, can take tokens out another way:
 //  - The contract is uploaded with all three "authorizes" options on, and authorize() below says no to
 //    every new upload (the code can never change), to every transaction paid as this contract, and to every
@@ -24,9 +41,10 @@
 // token counts them, so whoever calls create can use them. Always send and create in one transaction.
 
 import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
+import { u128 } from "as-bignum/assembly";
 import { claims } from "./proto";
 
-export const TEMPLATE = "koinos-tools-airdrop-claims/1";
+export const TEMPLATE = "koinos-tools-airdrop-claims/2";
 export const MAX_PER_CALL: u32 = 100;
 export const MAX_RECIPIENTS: u32 = 100000;
 export const MAX_TITLE: i32 = 60;
@@ -34,6 +52,13 @@ export const MIN_EXPIRY_MS: u64 = 86400000; // 1 day
 export const MAX_EXPIRY_MS: u64 = 315576000000; // 10 years
 export const MAX_LIST: u32 = 50;
 export const MAX_SCAN: u32 = 50; // entries (measured: a node's read limit fits about 80) one get_claims call looks at (drafts included), so junk can't make reads fail
+export const MAX_CLAIMS: u32 = 100000; // claims in a first-come airdrop (mode 1: exactly this many at most)
+export const MAX_RATE_PPM: u32 = 100000; // mode 2: at most 10% of what is left per claim
+const PPM: u64 = 1000000;
+
+const LIST: u32 = 0;
+const SHRINKING: u32 = 1;
+const SHARE: u32 = 2;
 
 const FILLING: u32 = 0;
 const OPEN: u32 = 1;
@@ -85,8 +110,80 @@ function now(): u64 {
   return System.getHeadInfo().head_block_time;
 }
 
+// This transaction's id (the same for every operation in it).
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 function expired(c: claims.campaign): bool {
   return c.expires != 0 && now() >= c.expires;
+}
+
+// sum of floor((a*i + b) / m) for i = 0 .. n-1, in a few steps however big n is (the classic "floor sum").
+// Every number here stays far below 2^128 for this contract's limits (n <= 100,000, amounts < 2^64).
+function floorSum(n: u128, m: u128, a: u128, b: u128): u128 {
+  let ans = u128.Zero;
+  const one = u128.One;
+  const two = u128.fromU64(2);
+  while (true) {
+    if (a >= m) {
+      ans = ans + ((n - one) * n / two) * (a / m);
+      a = a % m;
+    }
+    if (b >= m) {
+      ans = ans + n * (b / m);
+      b = b % m;
+    }
+    const yMax = a * n + b;
+    if (yMax < m) break;
+    n = yMax / m;
+    b = yMax % m;
+    const t = m;
+    m = a;
+    a = t;
+  }
+  return ans;
+}
+
+// Mode 1, claim k (0 = the first) of n, first claim a, adding up to total. The exact straight line has claim k get
+// a - k*d, with d = P/Q, P = 2*(n*a - total), Q = n*(n-1). In whole units: claim k gets a - ceil(k*P/Q), which is
+// never more than the claim before. That leaves R (0 <= R < n) units over; claims 1 .. R get 1 more each, so the
+// total is exact and each claim still gets the same as or less than the one before, the first exactly a.
+function shrinkingAmount(total: u64, a: u64, n: u32, k: u32): u64 {
+  const N = u128.fromU64(<u64>n);
+  const A = u128.fromU64(a);
+  const T = u128.fromU64(total);
+  const P = (N * A - T) * u128.fromU64(2);
+  const Q = N * u128.fromU64(<u64>(n - 1));
+  const given = N * A - floorSum(N, Q, P, Q - u128.One); // what the claims add up to before the extra units
+  const R = T - given;
+  const K = u128.fromU64(<u64>k);
+  let base = A;
+  if (k >= 1 && K <= R) base = base + u128.One;
+  const less = (K * P + Q - u128.One) / Q;
+  if (less >= base) return 0; // a first claim too big for this many claims: create refuses it (no wrap-around)
+  return (base - less).toU64();
+}
+
+// What the next claim of a first-come airdrop gets (0 = no claim left).
+function nextAmount(c: claims.campaign): u64 {
+  if (c.mode == SHRINKING) {
+    if (c.claims >= c.max_claims) return 0;
+    return shrinkingAmount(c.total, c.first_amount, c.max_claims, c.claims);
+  }
+  if (c.mode == SHARE) {
+    if (c.max_claims != 0 && c.claims >= c.max_claims) return 0;
+    const left = c.total - c.claimed - c.burned;
+    return u128.muldiv(u128.fromU64(left), u128.fromU64(<u64>c.rate_ppm), u128.fromU64(PPM)).toU64();
+  }
+  return 0;
+}
+
+// Claims can no longer be made: the end date passed, or a first-come airdrop has no claim left.
+function finished(c: claims.campaign): bool {
+  return expired(c) || (c.mode != LIST && nextAmount(c) == 0);
 }
 
 // --- small KCS-4 calls -------------------------------------------------------------------------------
@@ -183,6 +280,8 @@ export class AirdropClaims {
     i.max_recipients_per_call = MAX_PER_CALL;
     i.min_expiry_ms = MIN_EXPIRY_MS;
     i.max_expiry_ms = MAX_EXPIRY_MS;
+    i.max_claims = MAX_CLAIMS;
+    i.max_rate_ppm = MAX_RATE_PPM;
     return i;
   }
 
@@ -211,6 +310,8 @@ export class AirdropClaims {
     if (e != null) {
       out.amount = e.amount;
       out.claimed = e.claimed;
+    } else if (out.campaign!.mode != LIST && out.campaign!.status == OPEN && !finished(out.campaign!)) {
+      out.amount = nextAmount(out.campaign!); // what this address would get if it claimed now
     }
     return out;
   }
@@ -247,10 +348,56 @@ export class AirdropClaims {
 
   // ---- the creator ----
 
+  // The creator must have signed (or, for a smart wallet, authorized) this transaction AND be calling
+  // directly: from the transaction itself, or as the creator's own contract. A plain wallet's signature
+  // authorizes every contract inside the transaction it signs, so without the caller check another dApp
+  // the creator signs for could add itself to a draft's list and open it.
+  requireCreator(creator: Uint8Array, message: string): void {
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, creator), "the creator must call the claims contract directly, not through another contract");
+    System.require(System.checkAccountAuthority(creator), message);
+  }
+
+  // The rules of each mode, checked once at create; nothing about them can change afterwards.
+  checkMode(args: claims.create_args): void {
+    if (args.mode == LIST) {
+      System.require(args.first_amount == 0 && args.max_claims == 0 && args.rate_ppm == 0 && args.eligible_token.length == 0 && args.min_holding == 0,
+        "a list airdrop takes no first-come settings");
+      return;
+    }
+    System.require(args.mode == SHRINKING || args.mode == SHARE, "unknown airdrop kind");
+    if (args.eligible_token.length > 0) {
+      System.require(!Arrays.equal(args.eligible_token, this.contractId), "the holders' token must be another contract");
+      const m = System.getContractMetadata(args.eligible_token);
+      System.require(m != null && m!.hash.length > 0, "the holders' token must be a token contract");
+      System.require(args.min_holding > 0, "say how many of the holders' token a wallet must hold (more than 0)");
+    } else {
+      System.require(args.min_holding == 0, "a minimum holding needs a holders' token");
+    }
+    if (args.mode == SHRINKING) {
+      System.require(args.rate_ppm == 0, "a shrinking airdrop takes no share");
+      System.require(args.max_claims >= 2 && args.max_claims <= MAX_CLAIMS, "a shrinking airdrop needs 2 to 100,000 claims");
+      System.require(args.first_amount > 0 && args.first_amount <= args.total, "the first claim must be more than 0 and at most the total");
+      // Each claim gets less, so the first must be at least an equal share...
+      const N = u128.fromU64(<u64>args.max_claims);
+      System.require(N * u128.fromU64(args.first_amount) >= u128.fromU64(args.total),
+        "the first claim is too small: with this many claims it must be at least the total divided by the number of claims");
+      // ...and the last (the smallest) must still get something.
+      System.require(shrinkingAmount(args.total, args.first_amount, args.max_claims, args.max_claims - 1) > 0,
+        "the first claim is too big: the last claims would get nothing. Lower the first claim or the number of claims");
+    } else {
+      System.require(args.first_amount == 0, "a share airdrop takes no first amount");
+      System.require(args.rate_ppm >= 1 && args.rate_ppm <= MAX_RATE_PPM, "the share must be 1 to 100,000 millionths (0.0001% to 10%) of what is left");
+      System.require(args.max_claims <= MAX_CLAIMS, "a share airdrop can have at most 100,000 claims");
+      System.require(u128.muldiv(u128.fromU64(args.total), u128.fromU64(<u64>args.rate_ppm), u128.fromU64(PPM)).toU64() > 0,
+        "the first claim would get nothing: use a bigger total or share");
+    }
+  }
+
   create(args: claims.create_args): claims.uint64 {
     System.require(this.codeLocked(), "this claims contract was not uploaded with its code locked, so it cannot be used");
     System.require(isAddress(args.creator), "creator must be an address");
-    System.require(System.checkAccountAuthority(args.creator), "the creator must sign this transaction");
+    this.requireCreator(args.creator, "the creator must sign this transaction");
     System.require(!Arrays.equal(args.token, this.contractId), "the token must be another contract");
     const meta = System.getContractMetadata(args.token);
     System.require(meta != null && meta!.hash.length > 0, "token must be a token contract");
@@ -262,6 +409,7 @@ export class AirdropClaims {
       System.require(args.expires >= t + MIN_EXPIRY_MS, "the end date must be at least 1 day away");
       System.require(args.expires <= t + MAX_EXPIRY_MS, "the end date must be at most 10 years away");
     }
+    this.checkMode(args);
 
     // The tokens must already be here, on top of what every other airdrop of this token is owed.
     // (balance_of first: a token's own code runs in it, so what is owed is read afterwards.)
@@ -285,6 +433,12 @@ export class AirdropClaims {
     c.expires = args.expires;
     c.status = FILLING;
     c.created = t;
+    c.mode = args.mode;
+    c.first_amount = args.first_amount;
+    c.max_claims = args.max_claims;
+    c.rate_ppm = args.rate_ppm;
+    c.eligible_token = args.eligible_token;
+    c.min_holding = args.min_holding;
     this.save(c);
     System.event("airdrop_claims.created", Protobuf.encode(c, claims.campaign.encode), [args.creator]);
 
@@ -295,8 +449,9 @@ export class AirdropClaims {
 
   add_recipients(args: claims.add_recipients_args): claims.empty_object {
     const c = this.mustGet(args.id);
+    System.require(c.mode == LIST, "a first-come airdrop has no list");
     System.require(c.status == FILLING, "this airdrop is already open or cancelled: its list can't change");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can add addresses");
+    this.requireCreator(c.creator, "only the creator can add addresses");
     const n = <u32>args.recipients.length;
     System.require(n > 0 && n <= MAX_PER_CALL, "add 1 to 100 addresses at a time");
     System.require(c.recipients + n <= MAX_RECIPIENTS, "an airdrop can have at most 100,000 addresses");
@@ -327,11 +482,12 @@ export class AirdropClaims {
   open(args: claims.id_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "this airdrop is already open or cancelled");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can open it");
-    System.require(c.recipients > 0 && c.assigned == c.total, "give every token to someone first: the list must add up to the total");
+    this.requireCreator(c.creator, "only the creator can open it");
+    System.require(c.mode != LIST || (c.recipients > 0 && c.assigned == c.total), "give every token to someone first: the list must add up to the total");
     System.require(c.expires == 0 || c.expires >= now() + MIN_EXPIRY_MS, "its end date is less than 1 day away: people need time to claim");
     c.status = OPEN;
     c.opened = now();
+    c.opened_tx = txId();
     this.save(c);
     System.event("airdrop_claims.opened", Protobuf.encode(c, claims.campaign.encode), [c.creator]);
     return new claims.empty_object();
@@ -340,7 +496,7 @@ export class AirdropClaims {
   cancel(args: claims.id_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "only an airdrop that has not opened yet can be cancelled");
-    System.require(System.checkAccountAuthority(c.creator), "only the creator can cancel it");
+    this.requireCreator(c.creator, "only the creator can cancel it");
     c.status = CANCELLED;
     this.save(c);
     this.release(c.token, c.total);
@@ -358,20 +514,46 @@ export class AirdropClaims {
     System.require(c.status == OPEN, "this airdrop is not open for claims");
     System.require(!expired(c), "this airdrop has ended: its unclaimed tokens are locked forever");
     const k = claimKey(args.address, args.id);
-    const e = this.entries.get(k);
-    System.require(e != null, "this address has nothing to claim in this airdrop");
-    System.require(!e!.claimed, "already claimed");
-    e!.claimed = true;
-    this.entries.put(k, e!);
-    c.claimed += e!.amount;
+    let amount: u64 = 0;
+    if (c.mode == LIST) {
+      const e = this.entries.get(k);
+      System.require(e != null, "this address has nothing to claim in this airdrop");
+      System.require(!e!.claimed, "already claimed");
+      amount = e!.amount;
+    } else {
+      // First come: the wallet itself, directly, once.
+      const caller = System.getCaller().caller;
+      System.require(caller.length == 0, "claim a first-come airdrop directly from your wallet, not through another contract");
+      System.require(System.checkAccountAuthority(args.address), "only the wallet itself can claim a first-come airdrop: it must sign");
+      const payer = System.getTransactionField("header.payer");
+      System.require(payer != null && Arrays.equal(payer!.bytes_value, args.address), "the claiming wallet must pay for its own claim: one wallet per transaction");
+      System.require(!Arrays.equal(txId(), c.opened_tx), "a first-come airdrop can't be claimed in the transaction that opens it");
+      System.require(!this.entries.has(k), "this wallet already claimed this airdrop");
+      amount = nextAmount(c);
+      System.require(amount > 0, "no claims are left in this airdrop");
+      System.require(amount >= args.min_amount, "someone claimed first, so this claim now gets less than you accepted: look again and try again");
+      if (c.eligible_token.length > 0) {
+        // The holders' token is called before anything is written (and a nested claim can't pass the direct-call rule).
+        System.require(balanceOf(c.eligible_token, args.address) >= c.min_holding, "only wallets holding enough of the holders' token can claim this airdrop");
+        const again = this.mustGet(args.id);
+        System.require(again.claims == c.claims && again.claimed == c.claimed && again.burned == c.burned && !this.entries.has(k), "the airdrop changed while checking: try again");
+      }
+      c.recipients += 1;
+    }
+    const e = new claims.claim_entry();
+    e.amount = amount;
+    e.claimed = true;
+    this.entries.put(k, e);
+    System.require(amount <= c.total - c.claimed - c.burned, "the airdrop's books do not add up");
+    c.claimed += amount;
     c.claims += 1;
     this.save(c);
-    this.release(c.token, e!.amount);
-    transferOut(c.token, this.contractId, args.address, e!.amount);
+    this.release(c.token, amount);
+    transferOut(c.token, this.contractId, args.address, amount);
     const ev = new claims.claimed_event();
     ev.id = c.id;
     ev.address = args.address;
-    ev.amount = e!.amount;
+    ev.amount = amount;
     ev.token = c.token;
     System.event("airdrop_claims.claimed", Protobuf.encode(ev, claims.claimed_event.encode), [args.address]);
     return new claims.empty_object();
@@ -380,7 +562,7 @@ export class AirdropClaims {
   burn_expired(args: claims.id_args): claims.empty_object {
     const c = this.mustGet(args.id);
     System.require(c.status == OPEN, "only an open airdrop can end");
-    System.require(expired(c), "this airdrop has not ended yet");
+    System.require(finished(c), "this airdrop has not ended yet");
     System.require(c.claimed <= c.total && c.burned <= c.total - c.claimed, "the airdrop's books do not add up");
     const left = c.total - c.claimed - c.burned;
     System.require(left > 0, "nothing is left to burn");

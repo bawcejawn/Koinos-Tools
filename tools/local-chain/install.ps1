@@ -7,6 +7,12 @@
 
   To preview without changing anything, add -CheckOnly at the end of that line.
 
+  To run EVERY test of every tool instead of starting the chain (about 1 to 2 hours), add -FullCheck:
+
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1))) -FullCheck
+
+  It also installs git and the test browser, then runs scripts/full-check.js and says what passed.
+
   What it does, in order (it says each step as it goes):
     1. Checks for Node.js 22+ and Docker Desktop. Installs whichever is missing with winget,
        Windows' own app installer (Windows may ask "Do you want to allow this app to make changes?": click Yes).
@@ -25,6 +31,7 @@
     -SkipPrereqs          do not check or install Node.js and Docker
     -NoStart              set up but do not start the chain
     -CheckOnly            only report what is installed and what would be done; change nothing
+    -FullCheck            run every test (npm run full-check) instead of starting the chain
 
   Safe next to other Docker projects and Koinos nodes: the chain uses its own Docker project
   (koinos-tools-local) and ports 8280/8281 on 127.0.0.1, and stops if those ports are taken.
@@ -34,7 +41,8 @@ param(
   [string]$SourceDir = '',
   [switch]$SkipPrereqs,
   [switch]$NoStart,
-  [switch]$CheckOnly
+  [switch]$CheckOnly,
+  [switch]$FullCheck
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,7 +105,7 @@ function Node-Major {
 
 function Winget-Install([string]$Id, [string]$Name) {
   if (-not (Has-Command 'winget')) {
-    $links = @{ 'Docker Desktop' = 'https://www.docker.com/products/docker-desktop/'; 'Node.js' = 'https://nodejs.org (the LTS button)' }
+    $links = @{ 'Docker Desktop' = 'https://www.docker.com/products/docker-desktop/'; 'Node.js' = 'https://nodejs.org (the LTS button)'; 'git' = 'https://git-scm.com/download/win' }
     Fail ("winget (Windows' app installer) is missing, so $Name cannot be installed for you. " +
       "Install $Name yourself from $($links[$Name]), or install `"App Installer`" from the Microsoft Store, then paste the line again.")
   }
@@ -160,6 +168,12 @@ if (-not $SkipPrereqs) {
       Fail 'Node.js was installed but this window cannot see it yet. Close PowerShell, open a new one, and paste the line again.'
     }
     Ok "Node.js $(& node --version)"
+  }
+
+  if ($FullCheck) {
+    Step 'git (the full check needs it)'
+    if (Has-Command 'git') { Ok "git $(Quiet 'git' @('--version'))" }
+    else { Winget-Install 'Git.Git' 'git'; if (-not (Has-Command 'git')) { Fail 'git was installed but this window cannot see it yet. Close PowerShell, open a new one, and paste the line again.' }; Ok 'git installed' }
   }
 
   Step '2/5 Docker Desktop'
@@ -257,6 +271,18 @@ try {
   # node.exe directly (not npm.cmd): Ctrl+C then stops the chain cleanly, without cmd.exe's
   # "Terminate batch job (Y/N)?" question.
   $cli = Join-Path $InstallDir 'tools\local-chain\src\cli.js'
+  if ($FullCheck) {
+    Step '5/5 Running every test (about 1 to 2 hours; keep this window open)'
+    & $Npm exec --no -- playwright install chromium
+    if ($LASTEXITCODE -ne 0) { Fail 'Could not download the test browser. Check your internet connection and paste the line again.' }
+    & node (Join-Path $InstallDir 'scripts\full-check.js')
+    $code = $LASTEXITCODE
+    Write-Host ''
+    if ($code -eq 0) { Write-Host 'EVERYTHING PASSED.' -ForegroundColor Green }
+    else { Write-Host "Some tests failed. Send Claude the file $InstallDir\test-results\summary.md and the .log files of the failed ones." -ForegroundColor Red }
+    Write-Host "Summary: $InstallDir\test-results\summary.md"
+    return
+  }
   if ($NoStart) {
     Write-Host "`nSet up in $InstallDir. Start the chain with:  node `"$cli`" start" -ForegroundColor Cyan
     return

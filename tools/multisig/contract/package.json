@@ -7,7 +7,7 @@
   "description": "Koinos Tools 2-of-3 multisig wallet: any 2 of 3 owners must approve before it moves tokens or calls a contract. Code locked forever.",
   "scripts": {
     "build": "asc assembly/index.ts --config asconfig.json --target release",
-    "build:test": "asc test-contracts/Preload.ts --config asconfig.json --target release -o build/test-contracts/preload.wasm && asc test-contracts/Reenter.ts --config asconfig.json --target release -o build/test-contracts/reenter.wasm"
+    "build:test": "asc test-contracts/Preload.ts --config asconfig.json --target release -o build/test-contracts/preload.wasm && asc test-contracts/Reenter.ts --config asconfig.json --target release -o build/test-contracts/reenter.wasm && asc test-contracts/FalseToken.ts --config asconfig.json --target release -o build/test-contracts/false-token.wasm"
   },
   "devDependencies": {
     "@koinos/sdk-as": "1.5.1",

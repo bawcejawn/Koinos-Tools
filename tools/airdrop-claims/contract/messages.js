@@ -15,22 +15,37 @@ export const MESSAGES = {
   contract_info: [
     [1, 'template', 'string'], [2, 'code_locked', 'bool'], [3, 'next_id', 'uint64'],
     [4, 'max_recipients_per_call', 'uint32'], [5, 'min_expiry_ms', 'uint64'], [6, 'max_expiry_ms', 'uint64'],
+    [7, 'max_claims', 'uint32'], [8, 'max_rate_ppm', 'uint32'],
   ],
   // status: 0 = being filled (only the creator sees it as a draft), 1 = open for claims, 2 = cancelled (refunded)
+  // mode: 0 = a fixed list of addresses and amounts; 1 = first come, shrinking: max_claims claims, the first gets
+  //   first_amount and each one after gets about the same step less, the last the least, adding up to total exactly;
+  //   2 = first come, a share: each claim gets rate_ppm millionths of what is left (max_claims 0 = no limit).
+  // Modes 1 and 2: any wallet claims once, for itself, signing directly; eligible_token set = only wallets holding
+  //   at least min_holding of that token may claim.
   campaign: [
     [1, 'id', 'uint64'], [2, 'creator', 'address'], [3, 'token', 'address'], [4, 'title', 'string'],
     [5, 'total', 'uint64'], [6, 'assigned', 'uint64'], [7, 'claimed', 'uint64'], [8, 'burned', 'uint64'],
     [9, 'recipients', 'uint32'], [10, 'claims', 'uint32'], [11, 'expires', 'uint64'], [12, 'status', 'uint32'],
     [13, 'created', 'uint64'], [14, 'opened', 'uint64'],
+    [15, 'mode', 'uint32'], [16, 'first_amount', 'uint64'], [17, 'max_claims', 'uint32'], [18, 'rate_ppm', 'uint32'],
+    [19, 'eligible_token', 'address'], [20, 'min_holding', 'uint64'], [21, 'opened_tx', 'bytes'],
   ],
   // expected_id: the number this airdrop must get (get_info.next_id), so a plan can never add to another one.
-  create_args: [[1, 'creator', 'address'], [2, 'token', 'address'], [3, 'total', 'uint64'], [4, 'expires', 'uint64'], [5, 'title', 'string'], [6, 'expected_id', 'uint64']],
+  // mode, first_amount, max_claims, rate_ppm, eligible_token, min_holding: as in campaign (all 0 or empty for a list).
+  create_args: [
+    [1, 'creator', 'address'], [2, 'token', 'address'], [3, 'total', 'uint64'], [4, 'expires', 'uint64'], [5, 'title', 'string'], [6, 'expected_id', 'uint64'],
+    [7, 'mode', 'uint32'], [8, 'first_amount', 'uint64'], [9, 'max_claims', 'uint32'], [10, 'rate_ppm', 'uint32'],
+    [11, 'eligible_token', 'address'], [12, 'min_holding', 'uint64'],
+  ],
   recipient: [[1, 'address', 'address'], [2, 'amount', 'uint64']],
   add_recipients_args: [[1, 'id', 'uint64'], [2, 'recipients', 'list:recipient']],
   id_args: [[1, 'id', 'uint64']],
-  claim_args: [[1, 'id', 'uint64'], [2, 'address', 'address']],
+  // min_amount (first come only, 0 = any): refuse if the claim would get less (someone else claimed first).
+  claim_args: [[1, 'id', 'uint64'], [2, 'address', 'address'], [3, 'min_amount', 'uint64']],
   // amount stays after a claim (claimed = true), so a person can see what they got.
   claim_entry: [[1, 'amount', 'uint64'], [2, 'claimed', 'bool']],
+  // In a first-come airdrop (mode 1 or 2) an address that has not claimed sees the NEXT claim's amount (0 = none left).
   claim_info: [[1, 'campaign', 'msg:campaign'], [2, 'amount', 'uint64'], [3, 'claimed', 'bool']],
   // max_scan: entries to look at in this read (0 or more than MAX_SCAN = MAX_SCAN); smaller for a node with tight read limits.
   get_claims_args: [[1, 'address', 'address'], [2, 'after_id', 'uint64'], [3, 'limit', 'uint32'], [4, 'max_scan', 'uint32']],
@@ -60,8 +75,8 @@ export const METHODS = [
   ['add_recipients', 'add_recipients_args', 'empty_object', false, 'Creator: add addresses and amounts (before it opens)'],
   ['open', 'id_args', 'empty_object', false, 'Creator: open it for claims once every token is given to someone (no changes after this)'],
   ['cancel', 'id_args', 'empty_object', false, 'Creator: cancel before it opens; every token goes back to the creator'],
-  ['claim', 'claim_args', 'empty_object', false, 'Send an address its tokens (anyone can pay for it; the tokens only go to that address)'],
-  ['burn_expired', 'id_args', 'empty_object', false, 'After the end date: burn the unclaimed tokens with the token\'s own burn (anyone can call)'],
+  ['claim', 'claim_args', 'empty_object', false, 'Send an address its tokens (list: anyone can pay for it, the tokens only go to that address; first come: the address itself, once)'],
+  ['burn_expired', 'id_args', 'empty_object', false, 'After the end date (or once a first-come airdrop has no claims left): burn what is left with the token\'s own burn (anyone can call)'],
 ];
 
 export const EVENTS = {

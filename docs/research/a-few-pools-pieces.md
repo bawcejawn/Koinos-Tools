@@ -62,3 +62,45 @@ A Few Pools (first) and KoinCity for claiming, unstaking and swapping.
 - KoinCity is only on mainnet. Under Advanced, the local test chain (or another node) takes the addresses of
   test copies of the two contracts. Tests use real mainnet answers captured 2026-12-06 and a pretend node that
   answers in the same layout, in Node and in a real browser.
+
+## Item 47: Liquidity positions
+
+**What exists.** A Few Pools and KoinDX each show a connected wallet's pool shares in their own apps. The
+[portfolio](../../tools/portfolio/) counts tokens but not pool shares. We found no page that shows both venues for
+any address, and none that compares a share with "if you had just held".
+
+**What we reuse.** Nothing from A Few Pools' code. Its pool contract's public read calls (`get_pool`,
+`get_shares`) and its `pool.liquidity_event`, and KoinDX's pair calls and `core.mint_event` / `core.burn_event`,
+were read from their ABIs and real mainnet receipts (2026-12-06). The wallet history tool reads the history.
+
+**Design, and why.**
+
+- Read only. Pools checked: the main pairs of both venues, plus every pool the address's newest 1,000 history
+  entries show it adding to or taking from.
+- "If you had just held" = what went in minus what came out, priced at today's pool price, next to the share now
+  at the same price. It is shown only when the history explains every share held now (net shares from the
+  events equal the shares on chain); shares sent in or out, or a history too long to read, give a plain reason
+  instead of a wrong number. Checked against a real A Few Pools position on mainnet.
+- Value in KOIN when the pool holds KOIN (then vUSDT, vUSDC, VHP, vETH).
+- A Few Pools comes first in the list and in the buttons (Swap on A Few Pools, add or take out liquidity there);
+  KoinDX is shown second. A test chain takes pasted test copies of both kinds of pool.
+
+## Item 48: Known contracts list
+
+**What exists.** This repo's upgrade watch list watches some app contracts for upgrades, and its ABI registry says
+how to call them; the wallet scanner had two app names written into its code. Explorers label a few addresses on
+their own pages. We found no open, machine-readable list of app contracts with their code fingerprints.
+
+**What we reuse.** Nothing from A Few Pools' code: its contract addresses come from its public site settings,
+and every fingerprint was read from mainnet with `get_contract_metadata` (2026-12-06). The A Few Pools Roadmap
+votes contract is not on mainnet yet; it is added when Carl deploys it.
+
+**Design, and why.**
+
+- A small standard, `koinos-known-contracts/1` (`standards/known-contracts`), and one file on the site. Fields:
+  address, name, project, kind, site, code fingerprint, whether the owner updates it often, and the day checked.
+- A Few Pools comes first. Its contracts are marked "updated often" (Carl ships upgrades continuously), so a new
+  fingerprint is printed as "update the list", not raised as an alarm; other contracts changing code fail the
+  weekly check.
+- The wallet scanner reads the file with its other lists, so the scanner, wallet history and preview before
+  signing show these names. Names must match the watch list and the ABI registry where they overlap (a test).

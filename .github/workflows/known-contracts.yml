@@ -1,0 +1,32 @@
+name: Known contracts mainnet check
+
+# Reads each contract in site/known-contracts/mainnet.json on mainnet and compares its code fingerprint.
+# READ ONLY: no key, nothing is signed or sent. Kept apart from CI so a slow public node never blocks
+# unrelated pull requests.
+
+on:
+  pull_request:
+    paths:
+      - 'site/known-contracts/**'
+      - 'tools/known-contracts/**'
+  schedule:
+    - cron: '41 6 * * 1' # Mondays, 06:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    name: Known contracts match mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run known-contracts:recheck

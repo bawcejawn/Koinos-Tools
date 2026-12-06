@@ -39,13 +39,17 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
     // This repo, plus the official download pages named in help messages (never downloaded by the script).
-    assert.match(url, /^https:\/\/((github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$)/, url);
+    assert.match(url, /^https:\/\/((github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
   }
   // The only thing it downloads is this repo's ZIP.
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
   assert.doesNotMatch(text, /\birm\b(?! https:\/\/raw\.githubusercontent\.com\/bawcejawn)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
   const ids = [...text.matchAll(/Winget-Install '([^']+)'/g)].map((m) => m[1]).sort();
-  assert.deepEqual(ids, ['Docker.DockerDesktop', 'OpenJS.NodeJS.LTS']);
+  assert.deepEqual(ids, ['Docker.DockerDesktop', 'Git.Git', 'OpenJS.NodeJS.LTS']);
+  // git is installed only for the full check, and the full check runs the repo's own test runner.
+  assert.match(text, /if \(\$FullCheck\) \{\s*Step 'git[^']*'\s*if \(Has-Command 'git'\)[^\n]*\n\s*else \{ Winget-Install 'Git\.Git'/);
+  assert.match(text, /& \$Npm exec --no -- playwright install chromium/);
+  assert.match(text, /& node \(Join-Path \$InstallDir 'scripts\\full-check\.js'\)/);
   assert.doesNotMatch(text, /Set-ExecutionPolicy/i);
   assert.doesNotMatch(text, /docker\s+(rm|stop|kill|system|volume|compose\s+down)/i);
   assert.match(text, /\$Npm = 'npm\.cmd'/, 'calls npm.cmd so the default execution policy cannot block it');

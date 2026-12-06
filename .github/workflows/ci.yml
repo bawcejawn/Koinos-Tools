@@ -672,6 +672,38 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:koincity-stakes
 
+  liquidity-positions:
+    # The liquidity positions page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
+    name: Liquidity positions page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:liquidity-positions
+
+  known-contracts:
+    # The known contracts page in a real browser, against a pretend node.
+    name: Known contracts page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:known-contracts
+
   contract-diff:
     # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
     # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.

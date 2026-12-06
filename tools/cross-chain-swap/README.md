@@ -5,7 +5,7 @@ without trusting the other person. Page: https://bawcejawn.github.io/Koinos-Tool
 
 **Test networks for now.** Mainnets are listed but behind a switch that is **off** (`MAINNET.swaps` in
 `src/chains.js`): no new lock on a mainnet, in the library or on the page. People use these swaps with real coins on
-[A Few Pools](https://afewpools.com/) (Carl's site); this page is the open reference and free test-network practice.
+[A Few Pools](https://afewpools.com/cross-chain.html) (Carl's site); this page is the open reference and free test-network practice.
 
 ## How a swap works
 
@@ -91,6 +91,27 @@ A second review round (2026-12-06) added: only a claimed lock with the swap's ow
 public" (a reply link can name any lock number); the backup in memory gains the lock number once locked; a first
 claim must be on the offer's own chain and contract; Arbitrum claims get a higher gas limit; a Koinos claim uses
 the payer's free Mana (5 to 30 million rc).
+
+The stress-test review (2026-12-06) added four more:
+
+- **Koinos mainnet claims and refunds touch KOIN locks only** (`assertListedLockToken`), so a lock made with a fake
+  token can't run its code inside your transaction.
+- **The EVM payment gets a fixed amount of gas** (`PAY_GAS`, 200,000, and 50,000 for each balance read around it).
+  A receiver or token that burns all its gas can only make the payment wait; it can't make the claim fail. A claim
+  sent with too little gas for that reverts as a whole ("not enough gas"), so nobody can force a payment into
+  waiting by picking a low gas limit. The page sends 600,000 (`CLAIM_GAS`).
+- **Odd token behaviour leaves the payment waiting**: a transfer that reverts (even with a huge answer: the
+  contract copies at most 32 bytes of any answer), returns false or strange data, or a `balanceOf` that fails before
+  the payment. The contract trusts only the balance change. Two cases still revert the claim, on purpose: the
+  balance read after the transfer fails, or the token moved a different amount than asked (or its balance rose).
+  Not knowing what moved, marking it paid or waiting could pay twice from other locks' coins. A token off the list
+  can always make a claim revert this way, which is why mainnet allows only the chain's own coin and Circle USDC.
+- **Before a first claim, the page checks the payment fits** (`canReceive` with `PAY_CHECK_GAS`: an `eth_call` of
+  the transfer sent as the swap contract, with half of `PAY_GAS` plus 21,000; no secret). If it doesn't fit, the
+  page says don't claim now. It is a read, not `eth_estimateGas`, because on Arbitrum an estimate also counts the
+  cost of posting to Ethereum, which a payment inside the contract never pays.
+  Before Arbitrum goes live, check once (read only) that a 0-amount USDC transfer read with `PAY_CHECK_GAS` works
+  on an Arbitrum public node; if not, give Arbitrum its own value, like `CLAIM_GAS_BY_CHAIN`.
 
 Known limits: an EVM wallet signs and sends in one step, so a wallet window left open for hours can still send a
 late claim (the page says to confirm right away). Wallets that simulate transactions may show the claim to their

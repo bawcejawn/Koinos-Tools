@@ -18,11 +18,12 @@ import { join } from 'node:path';
 import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { CLAIMS_ABI } from '../src/abi.js';
-import { SetupError, setupClaims } from '../src/setup.js';
+import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, SetupError, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
 import {
-  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
+  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
   planClaimTransactions, readCampaign, readClaims, readInfo,
+  campaignFrom, nextAmount, planFirstComeTransaction, readClaim, readFirstCome, shareAmount, shrinkingAmount,
 } from '../src/claims.js';
 
 const PROJECT = 'koinos-tools-airdrop-claims-test';
@@ -41,7 +42,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   const runDir = mkdtempSync(join(tmpdir(), 'airdrop-claims-test-'));
-  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -3 * 86400000, log: (m) => t.diagnostic(m) });
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -5 * 86400000, log: (m) => t.diagnostic(m) });
   t.after(async () => {
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
@@ -318,6 +319,68 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(checkClaimsContract(chain.rpcUrl, fresh(1)[0], provider), /no contract/);
   });
 
+  await t.test('a claims contract whose key gave an allowance before it was sealed is refused', async () => {
+    // The real one passes, also when asked about the airdrop's token.
+    const ok = await checkClaimsContract(chain.rpcUrl, CLAIMS, provider, { tokens: [TKN] });
+    // The test chain's KOIN has no get_allowances: a claim airdrop of it can't be checked, so it is refused.
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, CLAIMS, provider, { tokens: [KOIN] }), /can't list its allowances/);
+    assert.equal(ok.template, TEMPLATE);
+    // A copy whose key first let someone move its TKN, then uploaded the same code, sealed.
+    const trapKey = new Signer({ privateKey: randomBytes(32), provider });
+    const TRAP = trapKey.getAddress();
+    await chain.fund(TRAP, { koin: '50', token: '1' });
+    const spender = fresh(1)[0];
+    await send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: String(10n ** 18n) }, { onlyOperation: true })).operation]);
+    await send(trapKey, [deployOperation(TRAP, bytecode)]);
+    const trapInfo = await readInfo(provider, TRAP);
+    assert.equal(trapInfo.codeLocked, true, 'sealed like the real one');
+    // Found from its history, even without naming the token.
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, TRAP, provider), /before it was sealed, its key let .* move its tokens/);
+    // The allowance survived sealing, and the sealed contract can't cancel it.
+    const left = (await tkn.functions.allowance({ owner: TRAP, spender })).result;
+    assert.ok(BigInt(left?.value ?? '0') > 0n);
+    await assert.rejects(send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: '0' }, { onlyOperation: true })).operation]));
+  });
+
+  await t.test('a dApp the creator signs for can not add itself to the creator\'s draft or open it', async () => {
+    const dappKey = new Signer({ privateKey: randomBytes(32), provider });
+    const DAPP = dappKey.getAddress();
+    await chain.fund(DAPP, { koin: '50', token: '0' });
+    const relayWasm = readFileSync(new URL('../contract/build-test/test-relay.wasm', import.meta.url));
+    await send(dappKey, [{ upload_contract: { contract_id: DAPP, bytecode: utils.encodeBase64url(relayWasm), abi: '' } }]);
+    const abi = {
+      koilib_types: CLAIMS_ABI.koilib_types,
+      methods: {
+        setup: { entry_point: 1, argument: 'claims.recipients_event', return: 'claims.empty_object', read_only: false },
+        add: { entry_point: 2, argument: 'claims.add_recipients_args', return: 'claims.empty_object', read_only: false },
+        open: { entry_point: 3, argument: 'claims.id_args', return: 'claims.empty_object', read_only: false },
+      },
+    };
+    const dapp = new Contract({ id: DAPP, abi, provider });
+    const thief = fresh(1)[0];
+    await send(dappKey, [(await dapp.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: CLAIMS, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation]);
+    // Alice starts a draft (tokens in, list not finished).
+    const i = await readInfo(provider, CLAIMS);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const id = String(i.nextId);
+    await send(alice, [
+      (await tkn.functions.transfer({ from: A, to: CLAIMS, value: '10' }, { onlyOperation: true })).operation,
+      (await c.functions.create({ creator: A, token: TKN, total: '10', expires: '0', title: '', expected_id: id }, { onlyOperation: true })).operation,
+    ]);
+    // Later Alice signs a transaction for the dApp. Her signature covers every contract in it, but the
+    // claims contract also wants her to call it directly.
+    const steal = (await dapp.functions.add({ id, recipients: [{ address: thief, amount: '10' }] }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [steal]), /directly, not through another contract/);
+    const add = (await c.functions.add_recipients({ id, recipients: [{ address: B, amount: '10' }] }, { onlyOperation: true })).operation;
+    await send(alice, [add]);
+    await assert.rejects(send(alice, [(await dapp.functions.open({ id }, { onlyOperation: true })).operation]), /directly, not through another contract/);
+    assert.equal((await readCampaign(provider, CLAIMS, BigInt(id))).status, 'draft');
+    // Control: the same calls straight from Alice work.
+    await send(alice, [await openOperation(CLAIMS, BigInt(id))]);
+    assert.equal((await readCampaign(provider, CLAIMS, BigInt(id))).status, 'open');
+    assert.equal((await c.functions.get_claim({ id, address: thief })).result?.amount ?? '0', '0');
+  });
+
   await t.test('junk drafts can not hide a real claim: each read looks at 50 entries and says where to go on', async () => {
     const victim = fresh(1)[0];
     const junk = await chain.newAccount({ koin: '1000', token: '10' });
@@ -418,6 +481,184 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const before = await bal(A);
     await assert.rejects(send(alice, late.transactions[0]), /took this number first/);
     assert.equal(await bal(A), before);
+  });
+
+  // ---- first-come airdrops (build 2) ----
+
+  const claimer = async (koin = '20', token = '0') => {
+    const w = await chain.newAccount({ koin, token });
+    return { w, a: w.getAddress() };
+  };
+
+  await t.test('first come, shrinking: each claim gets what the page shows, less each time, adding up exactly', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    assert.equal(i.template, TEMPLATE);
+    const total = 1000n;
+    const n = 6;
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, title: 'Shrinking', mode: 'shrinking', total, firstAmount: 250n, maxClaims: n });
+    const before = await bal(A);
+    await send(alice, plan.transactions[0]);
+    assert.equal(await bal(A), before - total);
+    let c = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(c.status, 'open', 'one transaction: created and opened');
+    assert.equal(c.mode, 'shrinking');
+    assert.equal(c.firstAmount, 250n);
+    assert.equal(c.maxClaims, n);
+    assert.ok((await readFirstCome(provider, CLAIMS)).some((x) => x.campaign.id === plan.id && x.next === 250n), 'listed as open to everyone');
+    const got = [];
+    for (let k = 0; k < n; k++) {
+      const { w, a } = await claimer();
+      const seen = await readClaim(provider, CLAIMS, plan.id, a);
+      assert.equal(seen.amount, shrinkingAmount(total, 250n, n, k), 'get_claim shows the next claim\'s amount');
+      await send(w, [await claimOperation(CLAIMS, plan.id, a)]);
+      const amount = await bal(a);
+      assert.equal(amount, shrinkingAmount(total, 250n, n, k), `claim ${k + 1} gets what the page says`);
+      if (k > 0) assert.ok(amount <= got[k - 1], 'never more than the claim before');
+      got.push(amount);
+      const mine = await readClaim(provider, CLAIMS, plan.id, a);
+      assert.equal(mine.claimed, true);
+      assert.equal(mine.amount, amount);
+      if (k === 0) await assert.rejects(send(w, [await claimOperation(CLAIMS, plan.id, a)]), /already claimed/, 'one claim per wallet');
+    }
+    assert.equal(got.reduce((x, y) => x + y, 0n), total, 'every token given out, exactly');
+    assert.ok(got[0] > got[n - 1], 'the first got the most, the last the least');
+    const late = await claimer();
+    await assert.rejects(send(late.w, [await claimOperation(CLAIMS, plan.id, late.a)]), /no claims are left/);
+    c = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(nextAmount(c), 0n);
+    assert.equal(c.claims, n);
+    assert.equal(c.claimed, total);
+    assert.equal(describeExpiry(c, await head()).kind, 'all-taken');
+    await assert.rejects(send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]), /nothing is left/);
+    assert.ok(!(await readFirstCome(provider, CLAIMS)).some((x) => x.campaign.id === plan.id), 'no longer listed');
+  });
+
+  await t.test('first come: only the wallet itself, directly; nobody claims for others; no list', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 30n, maxClaims: 4 });
+    await send(alice, plan.transactions[0]);
+    const victim = fresh(1)[0];
+    // Bob pays and signs a claim for another address: refused (a bot could otherwise drain it to wallets it picks).
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, plan.id, victim)]), /only the wallet itself/);
+    // A contract claiming (a bot claiming for many wallets in one transaction): refused, even signed by the wallet.
+    const botKey = new Signer({ privateKey: randomBytes(32), provider });
+    const BOT = botKey.getAddress();
+    await chain.fund(BOT, { koin: '50', token: '0' });
+    const relayWasm = readFileSync(new URL('../contract/build-test/test-relay.wasm', import.meta.url));
+    await send(botKey, [{ upload_contract: { contract_id: BOT, bytecode: utils.encodeBase64url(relayWasm), abi: '' } }]);
+    const abi = {
+      koilib_types: CLAIMS_ABI.koilib_types,
+      methods: {
+        setup: { entry_point: 1, argument: 'claims.recipients_event', return: 'claims.empty_object', read_only: false },
+        claim: { entry_point: 4, argument: 'claims.claim_args', return: 'claims.empty_object', read_only: false },
+      },
+    };
+    const bot = new Contract({ id: BOT, abi, provider });
+    await send(botKey, [(await bot.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: CLAIMS, amount: '1' }, { address: BOT, amount: '1' }] }, { onlyOperation: true })).operation]);
+    const { w, a } = await claimer();
+    await assert.rejects(send(w, [(await bot.functions.claim({ id: String(plan.id), address: a }, { onlyOperation: true })).operation]), /directly from your wallet/);
+    await send(w, [await claimOperation(CLAIMS, plan.id, a)]);
+    assert.equal(await bal(a), 30n);
+    // Two wallets in one transaction (both sign, one pays): refused, so a holding can't be passed along in one go.
+    const two = [await claimer(), await claimer()];
+    const multi = new Transaction({ signer: two[0].w, provider, options: { rcLimit: '900000000', payer: two[0].a } });
+    await multi.pushOperation(await claimOperation(CLAIMS, plan.id, two[0].a));
+    await multi.pushOperation(await claimOperation(CLAIMS, plan.id, two[1].a));
+    await multi.prepare();
+    await multi.sign();
+    two[1].w.provider = provider;
+    multi.transaction = await two[1].w.signTransaction(multi.transaction);
+    await assert.rejects(multi.send(), /must pay for its own claim/);
+    // min_amount: someone claimed first, so the claim gets less than the person accepted.
+    const seen = (await readClaim(provider, CLAIMS, plan.id, two[0].a)).amount;
+    await send(two[1].w, [await claimOperation(CLAIMS, plan.id, two[1].a)]);
+    await assert.rejects(send(two[0].w, [await claimOperation(CLAIMS, plan.id, two[0].a, seen)]), /someone claimed first/);
+    await send(two[0].w, [await claimOperation(CLAIMS, plan.id, two[0].a, (await readClaim(provider, CLAIMS, plan.id, two[0].a)).amount)]);
+    // No list for a first-come airdrop, and the creator can't cancel it once open.
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    await assert.rejects(send(alice, [(await c.functions.add_recipients({ id: String(plan.id), recipients: [{ address: A, amount: '1' }] }, { onlyOperation: true })).operation]), /has no list/);
+    await assert.rejects(send(alice, [await cancelOperation(CLAIMS, plan.id)]), /has not opened yet/);
+  });
+
+  await t.test('first come: the creator can not open and claim in the same transaction', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 40n, maxClaims: 4 });
+    const before = await bal(A);
+    await assert.rejects(send(alice, [...plan.transactions[0], await claimOperation(CLAIMS, plan.id, A)]), /in the transaction that opens it/);
+    assert.equal(await bal(A), before, 'nothing moved');
+    await send(alice, plan.transactions[0]);
+    await send(alice, [await claimOperation(CLAIMS, plan.id, A)]);
+    assert.equal(await bal(A), before - 100n + 40n, 'in a later transaction the creator may claim, like anyone');
+  });
+
+  await t.test('first come: the contract refuses bad rules even if a page did not', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const create = async (extra, total = '1000') => [
+      (await tkn.functions.transfer({ from: A, to: CLAIMS, value: total }, { onlyOperation: true })).operation,
+      (await c.functions.create({ creator: A, token: TKN, total, expires: '0', title: '', expected_id: String(i.nextId), ...extra }, { onlyOperation: true })).operation,
+    ];
+    await assert.rejects(send(alice, await create({ mode: 1, first_amount: '99', max_claims: 10 })), /first claim is too small/);
+    await assert.rejects(send(alice, await create({ mode: 1, first_amount: '300', max_claims: 10 })), /first claim is too big/);
+    await assert.rejects(send(alice, await create({ mode: 1, first_amount: '100', max_claims: 1 })), /2 to 100,000 claims/);
+    await assert.rejects(send(alice, await create({ mode: 2, rate_ppm: 100001 })), /0\.0001% to 10%/);
+    await assert.rejects(send(alice, await create({ mode: 2, rate_ppm: 10 }, '1000')), /first claim would get nothing/);
+    await assert.rejects(send(alice, await create({ mode: 0, max_claims: 5 })), /takes no first-come settings/);
+    await assert.rejects(send(alice, await create({ mode: 3 })), /unknown airdrop kind/);
+    await assert.rejects(send(alice, await create({ mode: 2, rate_ppm: 1000, eligible_token: KOIN })), /how many of the holders/);
+    await assert.rejects(send(alice, await create({ mode: 2, rate_ppm: 1000, eligible_token: B, min_holding: '1' })), /must be a token contract/);
+    assert.equal((await readInfo(provider, CLAIMS)).nextId, i.nextId, 'nothing was created');
+  });
+
+  await t.test('first come, a share of what is left, holders only; leftovers burn once no claim is left', async () => {
+    const koin = new Contract({ id: KOIN, abi: utils.tokenAbi, provider });
+    const i = await readInfo(provider, CLAIMS);
+    // 10 KOIN; each claim gets 10% of what is left; 3 claims; only wallets holding at least 5 TKN.
+    const total = 10n * E8;
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: KOIN, creator: A, nextId: i.nextId, mode: 'share', total, ratePpm: 100000, maxClaims: 3, eligibleToken: TKN, minHolding: 5n * E8 });
+    await send(alice, plan.transactions[0]);
+    const poor = await claimer('20', '1');
+    await assert.rejects(send(poor.w, [await claimOperation(CLAIMS, plan.id, poor.a)]), /only wallets holding enough/);
+    let left = total;
+    for (let k = 0; k < 3; k++) {
+      const { w, a } = await claimer('20', '6');
+      const b = await bal(a, koin);
+      const want = shareAmount(left, 100000);
+      const r = await send(w, [await claimOperation(CLAIMS, plan.id, a)]);
+      if (k === 0) t.diagnostic(`first-come claim with the holders' check used ${r.rc_used} rc`);
+      assert.ok(BigInt(r.rc_used) * 3n <= RC_FIRST_COME_CLAIM * 2n, 'the page\'s Mana limit has room to spare');
+      assert.equal(await bal(a, koin) - b, want, `claim ${k + 1}: 10% of what was left`);
+      left -= want;
+    }
+    assert.equal(left, 729n * E8 / 100n, '10 KOIN x 0.9 x 0.9 x 0.9 is left');
+    const after = await claimer('20', '6');
+    await assert.rejects(send(after.w, [await claimOperation(CLAIMS, plan.id, after.a)]), /no claims are left/);
+    const c = await readCampaign(provider, CLAIMS, plan.id);
+    assert.equal(c.claimed, total - left);
+    assert.equal(describeExpiry(c, await head()).kind, 'ended');
+    // No end date, but every claim is taken: anyone can burn the leftover. It never goes back to Alice.
+    const supply = BigInt((await koin.functions.totalSupply()).result?.value ?? '0');
+    await send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]);
+    assert.equal(BigInt((await koin.functions.totalSupply()).result?.value ?? '0'), supply - left);
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).burned, left);
+  });
+
+  await t.test('first come, a share with no limit: open until the end date; claims and Mana measured', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'share', total: 10n * E8, ratePpm: 10, expires: (await head()) + DAY_MS + 3600_000 });
+    const made = await send(alice, plan.transactions[0]);
+    t.diagnostic(`first-come send + create + open used ${made.rc_used} rc`);
+    assert.ok(BigInt(made.rc_used) * 2n <= RC_FIRST_COME_CREATE, 'the page\'s Mana limit has room to spare');
+    const { w, a } = await claimer();
+    const r = await send(w, [await claimOperation(CLAIMS, plan.id, a)]);
+    t.diagnostic(`first-come claim used ${r.rc_used} rc (share mode, no holders' check)`);
+    assert.equal(await bal(a), shareAmount(10n * E8, 10));
+    const c = campaignFrom((await new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider }).functions.get_campaign({ id: String(plan.id) })).result);
+    assert.equal(nextAmount(c), shareAmount(10n * E8 - shareAmount(10n * E8, 10), 10));
+    await assert.rejects(send(bob, [await burnExpiredOperation(CLAIMS, plan.id)]), /not ended yet/);
+    await chain.skipTime(DAY_MS + 2 * 3600_000);
+    const late = await claimer();
+    await assert.rejects(send(late.w, [await claimOperation(CLAIMS, plan.id, late.a)]), /has ended/);
   });
 
   await t.test('the pages: set up a claim airdrop on the airdrop page, find and claim it on the claim page', async (tt) => {
@@ -532,6 +773,54 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /^Claimed 1 airdrop/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
     assert.equal(await bal(ER), 7n * E8);
     assert.match(await page.textContent('#claims-rows'), /Claimed/);
+
+    // 3. A first-come airdrop on the claim page: Dave sees the curve, starts it; Erin claims the first share.
+    wallet = dave;
+    await page.goto(`${base}/airdrop-claims/?steps=all&node=${encodeURIComponent(chain.rpcUrl)}&contract=${CLAIMS}`);
+    await page.fill('#fc-token', TKN);
+    await page.click('#fc-check');
+    await page.waitForFunction(() => /passed our checks/.test(document.querySelector('#fc-token-facts').textContent), null, { timeout: 60_000 });
+    await page.fill('#fc-total', '100');
+    await page.fill('#fc-count', '4');
+    await page.fill('#fc-first', '20');
+    await page.waitForFunction(() => /too small/.test(document.querySelector('#fc-status').textContent));
+    assert.equal(await page.isDisabled('#fc-start'), true, 'bad rules: nothing to start');
+    assert.match(await page.textContent('#fc-range'), /from 25 \(everyone the same\) to/);
+    await page.fill('#fc-first', '30');
+    await page.waitForFunction(() => !document.querySelector('#fc-preview').hidden && !document.querySelector('#fc-start').disabled);
+    assert.equal(await page.locator('#fc-chart svg circle').count(), 4, 'one dot per claim');
+    const table = await page.textContent('#fc-rows');
+    for (let k = 0; k < 4; k++) assert.ok(table.includes(`${shrinkingAmount(100n * E8, 30n * E8, 4, k) / E8}`), `claim ${k + 1} in the table`);
+    assert.match(await page.textContent('#fc-facts'), /Every token is given out, exactly/);
+    // A picture for people to look at (only when asked: CLAIMS_SCREENSHOT=<folder>).
+    if (process.env.CLAIMS_SCREENSHOT) {
+      await page.fill('#fc-total', '1000000');
+      await page.fill('#fc-count', '15000');
+      await page.fill('#fc-first', '100');
+      await page.fill('#fc-title', 'BUN first come');
+      await page.waitForFunction(() => /15,000/.test(document.querySelector('#fc-rows').textContent));
+      await page.setViewportSize({ width: 900, height: 900 });
+      await page.locator('section.step-card').nth(1).screenshot({ path: join(process.env.CLAIMS_SCREENSHOT, 'first-come-shrinking.png') });
+      await page.fill('#fc-total', '100');
+      await page.fill('#fc-count', '4');
+      await page.fill('#fc-first', '30');
+      await page.waitForFunction(() => !document.querySelector('#fc-start').disabled && /\(last\)/.test(document.querySelector('#fc-rows').textContent) && !/15,000/.test(document.querySelector('#fc-rows').textContent));
+    }
+    await page.fill('#fc-title', 'First come test');
+    const dBefore = await bal(D);
+    await page.click('#fc-start');
+    await page.waitForFunction(() => /^Started: airdrop #/.test(document.querySelector('#fc-status').textContent), null, { timeout: 120_000 });
+    assert.equal(await bal(D), dBefore - 100n * E8);
+    const fcId = /#(\d+)/.exec(await page.textContent('#fc-status'))[1];
+    assert.equal((await readCampaign(provider, CLAIMS, fcId)).mode, 'shrinking');
+    wallet = erin;
+    await page.fill('#address', ER);
+    await page.click('#find');
+    await page.waitForFunction((id) => document.querySelector('#open-rows')?.textContent.includes(`#${id}`), fcId, { timeout: 60_000 });
+    const erBefore = await bal(ER);
+    await page.locator('#open-rows tr', { hasText: `#${fcId}` }).locator('button.claim').click();
+    await page.waitForFunction(() => /^Claimed 1 airdrop/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
+    assert.equal(await bal(ER), erBefore + 30n * E8);
     assert.deepEqual(problems, []);
   });
 });

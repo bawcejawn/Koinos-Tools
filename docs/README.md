@@ -2,6 +2,12 @@
 
 How-to guides and research notes. Write for beginners: numbered, plain-word steps, Windows first.
 
+## Before mainnet
+
+- [Mainnet readiness](mainnet-readiness.md): pass or fail for every contract and sending tool, what the
+  stress tests and independent reviews found, the one line that runs every test on Windows, and the
+  order to put things on mainnet.
+
 ## Research
 
 - [What A Few Pools can give Koinos Tools](research/a-few-pools-reuse.md): what Carl's A Few Pools

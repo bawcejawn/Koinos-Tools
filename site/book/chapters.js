@@ -120,6 +120,18 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'pool-share',
+        text: 'Sam put buns and coins in a pool. Did that beat just keeping them? The pool share page shows both, side by side.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['twocoins', 'scale'], say: 'Pool or keep?' },
+        tools: ['liquidity-positions'],
+      },
+      {
+        id: 'known-contracts',
+        text: 'A long address pops up: 17JXK…DebR. What is it? Sam looks it up. It is the A Few Pools pool. Now Sam knows.',
+        scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'A Few Pools!' },
+        tools: ['known-contracts'],
+      },
+      {
         id: 'names',
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },

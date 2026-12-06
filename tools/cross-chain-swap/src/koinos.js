@@ -110,9 +110,22 @@ export function buildKoinosDeployOperations(htlc, bytecode) {
 }
 
 /**
+ * A claim or refund runs the lock's token contract inside the signer's transaction. On mainnet only a listed token
+ * (KOIN) is allowed, so a lock someone made with a fake token can't run its code in the wallet's transaction
+ * (stress-test review F1). Test chains allow any token.
+ */
+export function assertListedLockToken(chain, lock) {
+  if (chain?.network !== 'mainnet') return;
+  if (!Object.values(chain.tokens ?? {}).includes(String(lock?.token))) {
+    throw new Error('This lock holds a token that is not allowed on Koinos mainnet here (KOIN only). Nothing was sent.');
+  }
+}
+
+/**
  * Sends one Koinos action after checking the network and the contract. chain: the chain picked (default: a test
  * chain); the node must be on that network. A NEW lock on mainnet needs the mainnet switch on (chains.js), and KOIN
- * (or another token listed for the chain). Claim and refund always go, so locked coins are never trapped.
+ * (or another token listed for the chain). Claim and refund are never stopped by the switch; on mainnet they only
+ * touch locks of a listed token (KOIN): a lock someone made directly with another token is not handled here.
  * action: 'lock' { args } | 'claim' { id, secret } | 'refund' { id }.
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
  */
@@ -136,6 +149,8 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     await assertNoAllowances(provider, htlc, [args.token], { network });
   } else if (action === 'claim' || action === 'refund') {
     const l = await readKoinosLock({ provider, address: htlc, id });
+    // a claim or refund runs the lock's token inside the signer's transaction: on mainnet, listed tokens only
+    assertListedLockToken(chain, l);
     await check(l, await chainNow(provider));
     operations = action === 'claim' ? await buildKoinosClaimOperations(htlc, id, secret) : await buildKoinosRefundOperations(htlc, id);
   } else {
