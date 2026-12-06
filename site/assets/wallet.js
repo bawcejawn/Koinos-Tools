@@ -164,7 +164,7 @@ export function startWalletBar() {
     make('div', { class: 'wallet-panel' },
       make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase.' }),
       row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
-      row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps with Koinos (test networks for now).', METAMASK_URL, 'Get MetaMask')));
+      row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps (test networks for now).', METAMASK_URL, 'Get MetaMask')));
   header.append(bar);
   addConnectPrompts();
   const known = remembered('koinos');

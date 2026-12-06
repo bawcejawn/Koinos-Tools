@@ -417,7 +417,7 @@
       "number": 44,
       "name": "Cross-chain swaps",
       "icon": "🌉",
-      "tagline": "Swap Koinos tokens for coins on other chains",
+      "tagline": "Swap coins between chains, like Koinos, Ethereum or Base",
       "kind": "tool",
       "category": "trading",
       "status": "live",
