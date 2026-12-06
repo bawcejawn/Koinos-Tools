@@ -323,6 +323,7 @@ details.advanced label { display: block; margin-top: .4rem; }
 .swap-row input[list] { flex: 2 1 12rem; min-width: 0; width: auto; }
 .swap-arrow { text-align: center; margin: .3rem 0; font-size: 1.3rem; color: var(--accent); }
 .price-line { margin: .5rem 0 0; font-weight: 600; min-height: 1.4em; }
+.answer .big-price { font-size: 1.6rem; margin: .1rem 0 .3rem; }
 .app-card .form { margin-top: .9rem; }
 .support { margin-top: 2.5rem; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; }
 .support h2 { margin: 0 0 .4rem; font-size: 1.25rem; }
@@ -374,6 +375,8 @@ header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); 
 .book-banner span.sub { color: #4a3f66; }
 .book-banner .go { margin-left: auto; font-weight: 700; color: #5b3cc4; white-space: nowrap; }
 @media (max-width: 520px) { .book-banner .go { display: none; } }
+.book-share { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .95rem; }
+.book-share code { overflow-wrap: anywhere; }
 
 /* Airdrop claims: the first-come curve (amount per claim). Colors from the theme, so dark mode follows. */
 figure.curve { margin: .6rem 0; }
@@ -389,3 +392,4 @@ fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; p
 fieldset.network-switch label { font-weight: 400; }
 .afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
 .afp-cta .hint { margin: 0; flex: 1 1 18rem; }
+.swap-frame { border: 0; max-width: 100%; }

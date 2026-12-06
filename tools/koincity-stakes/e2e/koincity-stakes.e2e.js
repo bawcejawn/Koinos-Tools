@@ -93,7 +93,8 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(locks, /Team.*can be claimed now/);
     assert.doesNotMatch(locks, /Not mine/);
     const order = await page.$$eval('#results a[href^="https://"]', (as) => as.map((a) => new URL(a.href).hostname));
-    assert.ok(order.indexOf('afewpools.com') < order.indexOf('koincity.com'), order.join(' '));
+    assert.deepEqual(await page.$$eval('#results .actions a', (as) => as.map((a) => a.textContent)), ['Swap on A Few Pools']);
+    assert.ok(!order.includes('koincity.com'), 'the closed KoinCity site is never linked');
     assert.equal(await page.getAttribute('#stakes a:has-text("K0IN")', 'href'), `https://koinosscan.com/address/${FAKE.address}`);
     assert.match(await page.textContent('#related'), /Portfolio/);
     assert.ok(state.calls.every((c) => ['chain.get_chain_id', 'chain.read_contract'].includes(c.method)));

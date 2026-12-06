@@ -14,6 +14,8 @@ const GENERATED = new Set([
   'site/health-board/data/latest.json',
   'site/health-board/data/history.json',
   'site/mana-calculator/data/costs.json',
+  'site/pool-depth/data/latest.json',
+  'site/pool-depth/data/history.json',
 ]);
 
 // Files in the repo. Without git (the one-paste installer's downloaded copy has no .git folder),

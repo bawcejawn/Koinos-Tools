@@ -39,7 +39,7 @@ check that `initialize` is signed by the contract key is the part Carl released 
 
 ## Item 46: KoinCity stakes viewer
 
-**What exists.** [KoinCity](https://koincity.com) runs staking pools (stake one token, earn another) and token locks
+**What exists.** KoinCity (its site has since closed) ran staking pools (stake one token, earn another) and token locks
 on Koinos mainnet. Its own site shows a wallet's stakes once that wallet is connected. A Few Pools shows KoinCity
 stakes for any address (`afewpools.com/?view=koincity`). Nothing checks the reward tokens against a verified list,
 and there is no open code API for it.
@@ -104,3 +104,68 @@ votes contract is not on mainnet yet; it is added when Carl deploys it.
   weekly check.
 - The wallet scanner reads the file with its other lists, so the scanner, wallet history and preview before
   signing show these names. Names must match the watch list and the ABI registry where they overlap (a test).
+
+## Item 49: KOIN price in US dollars
+
+**What exists.** Price sites list KOIN from centralized exchanges, not from Koinos pools. A Few Pools and KoinDX
+each show their own pool's price. This repo's portfolio already priced KOIN from two KoinDX pools, and the fair
+price tool has the rules for joining many pools (`aggregate()`, released under MIT from A Few Pools with PR 18).
+We found no page that joins the stablecoin pools of both venues and shows which pools fed the number.
+
+**What we reuse.** The fair price tool's `aggregate()` (weighted median, $100 floor, 15% outlier rule, $500
+"thin" line), and the pool read calls already written for the liquidity positions tool. Nothing else from
+A Few Pools' code. Real answers from all four pools were captured on mainnet (2026-12-06) for the tests.
+
+**Design, and why.**
+
+- Pools: KOIN/vUSDT and KOIN/vUSDC on A Few Pools, then on KoinDX. vUSDT and vUSDC are bridged one to one, so a
+  pool's price is a dollar price. Each pool counts by the dollars in it (both sides).
+- Thin or drained pools (under $100) and pools far from the middle are left out, each with its reason, so a
+  drain like the KOIN/vUSDT one on 2-3 Dec cannot move the number. Under $500 counted in all, the page says
+  "thin".
+- Spot reserves, read now. The fair price tool averages over time but no mainnet pool offers that yet.
+- A Few Pools first in the list and the buttons (Swap on A Few Pools). A test chain takes pasted test copies
+  of both kinds of pool.
+
+## Item 50: Swap links and swap box
+
+**What exists.** A Few Pools has its own swap page and a swap box made to sit in other sites
+(afewpools.com/embed.html). Both read the tokens and amount from the web address. We found no page that helps
+people make these links without typing token addresses.
+
+**What we reuse.** Nothing from A Few Pools' code. Only its public link format, read from its site
+(2026-12-06): `from`, `to` (a symbol or a token address), `amount`, and `theme` for the box. The token list is
+A Few Pools' official tokens, each checked against this site's verified token list.
+
+**Design, and why.**
+
+- Links only. The page reads no chain, signs nothing, and the swap always happens on afewpools.com in the
+  visitor's own wallet. So it has no test chain choice; the swap quote page covers test chains.
+- Tokens are written as addresses, never symbols, so a look-alike token can never be swapped in by name.
+- The box snippet is a sandboxed frame (it may run its page and open afewpools.com in a new tab, nothing
+  more). On this page the box loads only after a click, so nothing comes from afewpools.com unasked.
+- The picture book's swap link now uses the same format (it had the wrong names `in` and `out`).
+
+## Item 51: Pool depth board
+
+**What exists.** A Few Pools and KoinDX each show their own pools and reserves. This repo's swap quote and
+portfolio tools read a few pools for prices. We found no page that lists every KOIN pool of both venues side by
+side, and nothing that warns when a pool is drained (the KOIN/vUSDT pool lost most of its KOIN on 2-3 Dec 2026).
+
+**What we reuse.** Nothing from A Few Pools' code. Its pool contract's public `get_pool` and KoinDX's pair calls
+(`get_tokens`, `get_reserves`), already used by the liquidity positions tool, and the health board's way of
+keeping a history without a server. Real answers from every pool were captured on mainnet (2026-12-06) for the
+tests: A Few Pools had five KOIN pools that day.
+
+**Design, and why.**
+
+- Which pools: A Few Pools keeps every pool in one contract and has no list call, so KOIN is tried against every
+  token on the verified token list. KoinDX: its main KOIN pairs, plus every KoinDX pool token on that list (each
+  is a pair). Tokens off the verified list are not read, since they may be fakes.
+- History: the website's scheduled job reads the pools every 30 minutes, adds one entry (whole KOIN per pool) to
+  the history it published last time, and keeps two weeks. No server, no database, free.
+- Warning: a pool that held at least 1,000 KOIN and now holds at least 30% less than its highest in the last
+  24 hours. The line is checked exactly (no rounding). Small pools swing on one trade, so they get no warning;
+  a pool that could not be read is never called drained.
+- A Few Pools first in the list, with a "Swap on A Few Pools" link on each of its pools. A test chain takes
+  pasted test copies of both kinds of pool (live read only, no history).

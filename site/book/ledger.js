@@ -14,6 +14,7 @@ export const OWN_SUPPLY = 1_000_000n;
 export const FRIENDS = ['@mia', '@lee', '@ana', '@jo', '@kim'];
 export const BAKERY = '@bakery';
 export const COPYCAT = '@copycat-app';
+export const SHOPPERS = '@shoppers'; // pretend shoppers who trade in the pool (pool share page)
 
 // The three airdrops readers can claim.
 export const AIRDROPS = {
@@ -79,6 +80,8 @@ export function newLedger(me) {
     locks: [],
     stakes: [],
     stakingPools: [],
+    poll: null, // the free poll the reader started (startPoll / pollVote)
+    lpIn: {}, // what the reader put into each pool (for the pool share page)
     dao: null, // the BUN DAO proposal the reader made (see propose / vote / endVote)
     sponsored: 0,
     done: {},
@@ -117,7 +120,7 @@ function sponsor(L) {
 }
 
 export function holders(L, token) {
-  return Object.keys(L.bal).filter((who) => bal(L, who, token) > 0n && !who.startsWith('pool:'));
+  return Object.keys(L.bal).filter((who) => bal(L, who, token) > 0n && !who.startsWith('pool:') && who !== SHOPPERS);
 }
 
 // What a wallet holds, skipping fakes, with each token's value in BUN from its pool.
@@ -208,6 +211,12 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
   p.r = [String(BigInt(p.r[0]) + useX), String(BigInt(p.r[1]) + useY)];
   p.shares = String(BigInt(p.shares) + shares);
   give(L, who, `LP:${key}`, shares);
+  if (who === L.me) {
+    // What the reader put in, so the pool share page can compare "pooled" with "just kept".
+    L.lpIn ??= {};
+    const was = L.lpIn[key] ?? ['0', '0'];
+    L.lpIn[key] = [String(BigInt(was[0]) + useX), String(BigInt(was[1]) + useY)];
+  }
   if (!quiet) {
     sponsor(L);
     note(L, `You added ${fmt(useX)} ${x} and ${fmt(useY)} ${y} to the ${key} pool on A Few Pools.`);
@@ -219,7 +228,14 @@ export function removeLiquidity(L, who, a, b, shares) {
   const key = poolKey(a, b);
   const p = L.pools[key] ?? fail('No such pool');
   if (shares <= 0n) fail('Pick how much to take out');
+  const had = bal(L, who, `LP:${key}`);
   take(L, who, `LP:${key}`, shares);
+  if (who === L.me && L.lpIn?.[key]) {
+    // Taking out part of the shares takes out the same part of what was put in.
+    const left = had - shares;
+    L.lpIn[key] = L.lpIn[key].map((v) => String((BigInt(v) * left) / had));
+    if (left === 0n) delete L.lpIn[key];
+  }
   const total = BigInt(p.shares);
   const outX = (BigInt(p.r[0]) * shares) / total;
   const outY = (BigInt(p.r[1]) * shares) / total;
@@ -238,20 +254,31 @@ export function quote(L, tokenIn, tokenOut, amountIn) {
   return swapOut(amountIn, BigInt(p.r[inFirst ? 0 : 1]), BigInt(p.r[inFirst ? 1 : 0]));
 }
 
-export function swap(L, tokenIn, tokenOut, amountIn) {
+function swapAs(L, who, tokenIn, tokenOut, amountIn) {
   const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
   const out = quote(L, tokenIn, tokenOut, amountIn);
   if (out <= 0n) fail('That swap is too small');
-  take(L, L.me, tokenIn, amountIn);
+  take(L, who, tokenIn, amountIn);
   const inFirst = p.a === tokenIn;
   const r = [BigInt(p.r[0]), BigInt(p.r[1])];
   r[inFirst ? 0 : 1] += amountIn;
   r[inFirst ? 1 : 0] -= out;
   p.r = r.map(String);
-  give(L, L.me, tokenOut, out);
+  give(L, who, tokenOut, out);
+  return out;
+}
+export function swap(L, tokenIn, tokenOut, amountIn) {
+  const out = swapAs(L, L.me, tokenIn, tokenOut, amountIn);
   sponsor(L);
   note(L, `You swapped ${fmt(amountIn)} ${tokenIn} for ${fmt(out)} ${tokenOut} on A Few Pools.`);
   return out;
+}
+// Practice only: shoppers in the story trade BUN for FLOUR and half of it back, so the pool
+// collects fees and its price moves (the reader's wallet is not touched).
+export function shoppersTrade(L, bun = units(60)) {
+  give(L, SHOPPERS, 'BUN', bun);
+  const flour = swapAs(L, SHOPPERS, 'BUN', 'FLOUR', bun);
+  swapAs(L, SHOPPERS, 'FLOUR', 'BUN', flour / 2n);
 }
 
 export function addContact(L, name, address) {
@@ -400,6 +427,84 @@ export function endVote(L) {
   return d.passed;
 }
 
+// ---- Newer tools, so readers can try them too ----
+
+// Early-bird airdrop (the shrinking claims tool): each claim gets a little less than the one before.
+// Some friends already claimed, so the reader sees the curve and why coming early pays.
+export const EARLY_BIRD = { token: 'BUN', first: 40n, step: 5n, last: 5n, friendsBefore: 3, title: 'Early bird buns' };
+export function earlyBirdAmount(claimNumber) {
+  const n = BigInt(claimNumber);
+  if (n < 1n) fail('Claims start at number 1');
+  const a = EARLY_BIRD.first - (n - 1n) * EARLY_BIRD.step;
+  return a > EARLY_BIRD.last ? a : EARLY_BIRD.last;
+}
+// The reader's place in line: right after the friends (the same before and after claiming).
+export function earlyBirdNext() {
+  return EARLY_BIRD.friendsBefore + 1;
+}
+export function claimEarlyBird(L) {
+  if (L.claims.early) fail('You already claimed this one');
+  const number = earlyBirdNext(L);
+  const amount = earlyBirdAmount(number);
+  give(L, L.me, EARLY_BIRD.token, units(amount));
+  L.claims.early = true;
+  sponsor(L);
+  note(L, `You claimed ${amount} ${EARLY_BIRD.token} (${EARLY_BIRD.title}, claim number ${number}).`);
+  return units(amount);
+}
+
+// Community poll: free to vote, one wallet = one vote, no coins locked. The friends vote too.
+export const POLL_IDEAS = [
+  { id: 'bun', q: 'Which bun should the bakery bake next: cinnamon?', friends: { yes: 4, no: 1 } },
+  { id: 'music', q: 'Play music in the bakery?', friends: { yes: 2, no: 3 } },
+  { id: 'open', q: 'Open one hour earlier?', friends: { yes: 3, no: 2 } },
+];
+export function startPoll(L, ideaId) {
+  if (L.poll) fail('You already started a poll');
+  const idea = POLL_IDEAS.find((i) => i.id === ideaId) ?? fail('Pick a question');
+  L.poll = { idea: idea.id, q: idea.q, yes: idea.friends.yes, no: idea.friends.no, mine: null };
+  sponsor(L);
+  note(L, `You started a free poll: ${idea.q}`);
+}
+export function pollVote(L, choice) {
+  const p = L.poll ?? fail('Start a poll first');
+  if (!['yes', 'no'].includes(choice)) fail('Vote yes or no');
+  if (p.mine) fail('One wallet, one vote: you already voted');
+  p.mine = choice;
+  p[choice] += 1;
+  sponsor(L);
+  note(L, `You voted ${choice} in the poll. No coins were locked.`);
+}
+
+// Pool share: what the reader's pool shares hold now, next to what they would have if they had
+// just kept what they put in. Both are valued in BUN at the pool's price now.
+export function poolShare(L, a, b) {
+  const key = poolKey(a, b);
+  const p = L.pools[key] ?? fail('No such pool');
+  const mine = bal(L, L.me, `LP:${key}`);
+  if (mine <= 0n) fail('You have no pool shares yet');
+  const total = BigInt(p.shares);
+  const r = [BigInt(p.r[0]), BigInt(p.r[1])];
+  const now = [(r[0] * mine) / total, (r[1] * mine) / total];
+  const put = L.lpIn?.[key] ? L.lpIn[key].map(BigInt) : null;
+  // value of [x, y] in the first token of the pair (BUN for BUN/FLOUR) at the pool's price now
+  const inFirst = ([x, y]) => x + (y * r[0]) / r[1];
+  return { key, first: p.a, second: p.b, shares: mine, now, put, nowValue: inFirst(now), keptValue: put ? inFirst(put) : null };
+}
+
+// Known contracts: a few long addresses with the names people know them by. Anything else is
+// unknown, which is a reason to be careful, not proof of a scam.
+export const KNOWN = [
+  { address: '17JXKTCKbhAemkUnU7414frEXBj2X6DebR', name: 'A Few Pools: pools', kind: 'Swaps and pools' },
+  { address: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', name: 'KOIN', kind: 'The main Koinos coin' },
+];
+export const STRANGER = '1FreeCoinsNowZz9x8w7v6u5t4s3r2q1p';
+export function lookUp(text) {
+  const t = String(text).trim();
+  if (!/^[1-9A-HJ-NP-Za-km-z]{25,40}$/.test(t)) fail('Paste a Koinos address: about 34 letters and numbers, starting with 1');
+  return KNOWN.find((k) => k.address === t) ?? null;
+}
+
 export function markDone(L, id) {
   L.done[id] = true;
 }
@@ -414,6 +519,8 @@ function wellFormed(L) {
   const obj = (x) => x && typeof x === 'object' && !Array.isArray(x);
   if (!obj(L.bal) || !obj(L.tokens) || !obj(L.pools) || !obj(L.claims) || !obj(L.done)) return false;
   if (L.dao !== null && L.dao !== undefined && !(obj(L.dao) && DIGITS.test(L.dao.yes) && DIGITS.test(L.dao.no) && DIGITS.test(L.dao.locked))) return false;
+  if (L.poll !== null && L.poll !== undefined && !(obj(L.poll) && Number.isInteger(L.poll.yes) && Number.isInteger(L.poll.no))) return false;
+  if (L.lpIn !== undefined && !(obj(L.lpIn) && Object.values(L.lpIn).every((v) => Array.isArray(v) && v.length === 2 && v.every((x) => DIGITS.test(String(x)))))) return false;
   for (const l of L.locks ?? []) if (!obj(l) || !DIGITS.test(String(l.amount)) || !Number.isInteger(l.left)) return false;
   for (const k of ['log', 'contacts', 'allowances', 'locks', 'stakingPools', 'stakes']) if (!Array.isArray(L[k])) return false;
   for (const who of Object.values(L.bal)) {
@@ -431,6 +538,7 @@ export function load(text, me) {
     const L = JSON.parse(text);
     if (L?.v === 1 && L.me === me && wellFormed(L)) {
       L.dao ??= null;
+      L.poll ??= null;
       if (L.vote && DIGITS.test(String(L.vote.locked ?? '0'))) give(L, L.me, 'BUN', BigInt(L.vote.locked ?? '0')); // v1.1 flavor vote: BUN back
       delete L.vote; // the old flavor vote became the BUN DAO
       return L;

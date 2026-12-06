@@ -621,7 +621,7 @@ export const ACTIONS = {
         preview(root, [`Lock ${fmt(a)} ${L.own} for ${d} days in the token lock.`, 'Nobody, not even you, can take them out early. Anyone can see the lock.', 'When the days are up, you take them out on this page.'], () => {
           Ledger.lockTokens(L, L.own, a, d, 'team coins');
           ctx.commit(true);
-          return '🎉 Locked. Buyers can trust you will not dump them.';
+          return '🎉 Locked. Buyers can see you can not sell it all at once.';
         });
       }));
     },
@@ -666,6 +666,131 @@ export const ACTIONS = {
         ctx.rerender();
         return `🎉 Your reward: ${fmt(r)} BUN!`;
       })));
+      root.append(row);
+    },
+  },
+
+  'early-bird': {
+    title: `Claim: ${Ledger.EARLY_BIRD.title}`,
+    after: 'Each claim got a little less than the one before. Coming early paid off. Late readers still get some.',
+    done: (ctx) => Boolean(ctx.L()?.claims.early),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      const e = Ledger.EARLY_BIRD;
+      const n = Ledger.earlyBirdNext(L);
+      const rows = [];
+      for (let i = 1; i <= e.friendsBefore + 3; i++) {
+        const who = i <= e.friendsBefore ? FRIENDS[i - 1] : (i === n ? (L.claims.early ? 'You ✓' : '👉 You') : 'Next reader');
+        rows.push([`#${i}`, who, `${Ledger.earlyBirdAmount(i)} ${e.token}`]);
+      }
+      root.append(table(rows, ['Claim', 'Who', 'Gets']));
+      if (L.claims.early) return root.append(make('p', 'act-say good', `✓ You claimed ${Ledger.earlyBirdAmount(n)} ${e.token} as claim number ${n}.`));
+      const amount = Ledger.earlyBirdAmount(n);
+      root.append(make('p', 'act-big', `🐦 You are claim number ${n}: ${amount} ${e.token}`));
+      root.append(btn('Claim it', () => preview(root, [
+        `Claim ${amount} ${e.token} from the bakery's early bird airdrop.`,
+        'Each claim gets a bit less than the one before. Each wallet can claim once.',
+        `Goes to your wallet ${ctx.short(L.me)}.`,
+      ], () => {
+        const got = Ledger.claimEarlyBird(L);
+        ctx.commit(true);
+        return `🎉 ${fmt(got)} ${e.token} is in your wallet!`;
+      })));
+    },
+  },
+
+  'look-up': {
+    title: 'Look up a strange address',
+    after: 'Known names help, but they are not a promise. If an address is not on the list, slow down and check it twice.',
+    done: (ctx) => Boolean(ctx.L()?.done.lookup),
+    render(root, ctx) {
+      const L = ctx.L();
+      const box = input('', { 'aria-label': 'Address to look up', placeholder: '1…' });
+      const said = make('p', 'act-say');
+      said.setAttribute('aria-live', 'polite');
+      const row = make('div', 'act-row');
+      const pick = (addr) => { box.value = addr; };
+      row.append(btn('Try: the A Few Pools one', () => pick(Ledger.KNOWN[0].address), 'act-btn small secondary'), btn('Try: a stranger', () => pick(Ledger.STRANGER), 'act-btn small secondary'));
+      root.append(make('p', 'act-hint', 'Paste a long address, or tap one of these:'), row, field('Address', box));
+      root.append(btn('🔎 Look it up', () => {
+        try {
+          const k = Ledger.lookUp(box.value);
+          const text = k ? `✓ Known: ${k.name}. ${k.kind}.` : '⚠️ Not on the list. Nobody knows this one. Be careful before you sign anything for it.';
+          if (L) {
+            // The answer shows at the top of the step after it redraws (so Next opens too).
+            Ledger.markDone(L, 'lookup');
+            ctx.commit();
+            ctx.flash(text);
+            ctx.rerender();
+          } else {
+            said.className = k ? 'act-say good' : 'act-say oops';
+            said.textContent = text;
+          }
+        } catch (e) {
+          said.className = 'act-say oops';
+          said.textContent = err(e);
+        }
+      }), said);
+    },
+  },
+
+  'pool-share': {
+    title: 'Pooled or kept? Check your pool share',
+    after: 'Pooling gets a share of the swap fees, but when the price moves, you end up with a different mix of coins. This page shows both, so you can decide.',
+    done: (ctx) => Boolean(ctx.L()?.done.poolshare),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      if (Ledger.balanceOf(L, L.me, 'LP:BUN/FLOUR') <= 0n) return root.append(make('p', 'act-say oops', 'You have no pool shares right now.'), btn('Go add liquidity', () => ctx.goTo('add-liquidity'), 'act-btn secondary'));
+      const s = Ledger.poolShare(L, 'BUN', 'FLOUR');
+      const rows = [['🏊 In the pool now', `${fmt(s.now[0])} ${s.first} + ${fmt(s.now[1])} ${s.second}`, `${fmt(s.nowValue)} ${s.first}`]];
+      if (s.put) rows.push(['👛 If you had just kept it', `${fmt(s.put[0])} ${s.first} + ${fmt(s.put[1])} ${s.second}`, `${fmt(s.keptValue)} ${s.first}`]);
+      root.append(table(rows, ['', 'Coins', `Worth in ${s.first}`]));
+      if (s.put) {
+        const ahead = s.nowValue >= s.keptValue;
+        root.append(make('p', 'act-big', ahead ? '🏊 Pooling is ahead right now.' : '👛 Just keeping would be ahead right now.'));
+      }
+      const row = make('div', 'act-row');
+      row.append(btn('⏩ Practice only: shoppers swap', () => {
+        Ledger.shoppersTrade(L);
+        ctx.commit();
+        ctx.rerender();
+      }, 'act-btn secondary'), btn('✓ Got it', () => { Ledger.markDone(L, 'poolshare'); ctx.commit(); ctx.rerender(); }));
+      root.append(row);
+    },
+  },
+
+  poll: {
+    title: 'Start a free poll and vote',
+    after: 'Polls are free: one wallet, one vote, and no coins get locked. For a real decision with coins at stake, use a DAO vote.',
+    done: (ctx) => Boolean(ctx.L()?.poll?.mine),
+    render(root, ctx) {
+      if (needWallet(root, ctx)) return;
+      const L = ctx.L();
+      const p = L.poll;
+      if (!p) {
+        root.append(make('p', 'act-hint', 'Pick a question for the bakery’s friends:'));
+        const list = make('div', 'act-col');
+        for (const idea of Ledger.POLL_IDEAS) {
+          list.append(btn(`📊 ${idea.q}`, () => preview(root, [`Start a free poll: ${idea.q}`, 'Every wallet gets one vote. Nothing is locked.'], () => {
+            Ledger.startPoll(L, idea.id);
+            ctx.commit(true);
+            return '🎉 Your poll is open!';
+          }), 'act-btn secondary'));
+        }
+        return root.append(list);
+      }
+      root.append(make('p', 'act-title', `📊 ${p.q}`), make('p', 'act-big', `👍 ${p.yes} · 👎 ${p.no} (wallets)`));
+      if (p.mine) return root.append(make('p', 'act-say good', `✓ You voted ${p.mine}. One wallet, one vote.`));
+      const row = make('div', 'act-row');
+      for (const [choice, icon] of [['yes', '👍'], ['no', '👎']]) {
+        row.append(btn(`${icon} Vote ${choice}`, () => preview(root, [`Vote ${choice} in the poll.`, 'Free. No coins locked. You can vote once.'], () => {
+          Ledger.pollVote(L, choice);
+          ctx.commit(true);
+          return '🗳️ Voted!';
+        })));
+      }
       root.append(row);
     },
   },

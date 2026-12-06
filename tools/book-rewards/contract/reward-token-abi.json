@@ -1,0 +1,541 @@
+{
+  "methods": {
+    "name": {
+      "argument": "token.empty_object",
+      "return": "token.str",
+      "description": "Name of the token",
+      "entry_point": 2191741823,
+      "read_only": true,
+      "entry-point": "0x82a3537f",
+      "read-only": true
+    },
+    "symbol": {
+      "argument": "token.empty_object",
+      "return": "token.str",
+      "description": "Symbol of the token",
+      "entry_point": 3077209249,
+      "read_only": true,
+      "entry-point": "0xb76a7ca1",
+      "read-only": true
+    },
+    "decimals": {
+      "argument": "token.empty_object",
+      "return": "token.uint32",
+      "description": "Decimals of the token",
+      "entry_point": 4001430831,
+      "read_only": true,
+      "entry-point": "0xee80fd2f",
+      "read-only": true
+    },
+    "get_info": {
+      "argument": "token.empty_object",
+      "return": "token.info",
+      "description": "Name, symbol and decimals",
+      "entry_point": 3179243600,
+      "read_only": true,
+      "entry-point": "0xbd7f6850",
+      "read-only": true
+    },
+    "total_supply": {
+      "argument": "token.empty_object",
+      "return": "token.uint64",
+      "description": "Total supply: every claim adds to it, burns take from it",
+      "entry_point": 2967091508,
+      "read_only": true,
+      "entry-point": "0xb0da3934",
+      "read-only": true
+    },
+    "balance_of": {
+      "argument": "token.balance_of_args",
+      "return": "token.uint64",
+      "description": "Balance of an account",
+      "entry_point": 1550980247,
+      "read_only": true,
+      "entry-point": "0x5c721497",
+      "read-only": true
+    },
+    "allowance": {
+      "argument": "token.allowance_args",
+      "return": "token.uint64",
+      "description": "Allowance an owner gave a spender",
+      "entry_point": 854630305,
+      "read_only": true,
+      "entry-point": "0x32f09fa1",
+      "read-only": true
+    },
+    "get_allowances": {
+      "argument": "token.get_allowances_args",
+      "return": "token.get_allowances_return",
+      "description": "Allowances an owner gave",
+      "entry_point": 2409718870,
+      "read_only": true,
+      "entry-point": "0x8fa16456",
+      "read-only": true
+    },
+    "get_reward_info": {
+      "argument": "token.empty_object",
+      "return": "token.reward_info",
+      "description": "Template, the airdrops (with how many claimed each) and the set-up proof",
+      "entry_point": 949905992,
+      "read_only": true,
+      "entry-point": "0x389e6a48",
+      "read-only": true
+    },
+    "has_claimed": {
+      "argument": "token.claim_args",
+      "return": "token.boole",
+      "description": "Whether a wallet already claimed an airdrop",
+      "entry_point": 2281854685,
+      "read_only": true,
+      "entry-point": "0x880256dd",
+      "read-only": true
+    },
+    "approve": {
+      "argument": "token.approve_args",
+      "return": "token.empty_object",
+      "description": "Let another account move some of your tokens",
+      "entry_point": 1960973952,
+      "read_only": false,
+      "entry-point": "0x74e21680",
+      "read-only": false
+    },
+    "transfer": {
+      "argument": "token.transfer_args",
+      "return": "token.empty_object",
+      "description": "Send tokens",
+      "entry_point": 670398154,
+      "read_only": false,
+      "entry-point": "0x27f576ca",
+      "read-only": false
+    },
+    "burn": {
+      "argument": "token.burn_args",
+      "return": "token.empty_object",
+      "description": "Destroy some of your own tokens",
+      "entry_point": 2241834181,
+      "read_only": false,
+      "entry-point": "0x859facc5",
+      "read-only": false
+    },
+    "mint": {
+      "argument": "token.mint_args",
+      "return": "token.empty_object",
+      "description": "Always refused: coins are made only by claiming an airdrop",
+      "entry_point": 3698268091,
+      "read_only": false,
+      "entry-point": "0xdc6f17bb",
+      "read-only": false
+    },
+    "claim": {
+      "argument": "token.claim_args",
+      "return": "token.empty_object",
+      "description": "Claim an airdrop for your own wallet, once",
+      "entry_point": 3709549617,
+      "read_only": false,
+      "entry-point": "0xdd1b3c31",
+      "read-only": false
+    },
+    "initialize": {
+      "argument": "token.initialize_args",
+      "return": "token.empty_object",
+      "description": "Set up the token and its airdrops once, right after upload (signed by the token address)",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    }
+  },
+  "events": {
+    "token.transfer_event": {
+      "type": "token.transfer_args",
+      "argument": "token.transfer_args"
+    },
+    "token.burn_event": {
+      "type": "token.burn_args",
+      "argument": "token.burn_args"
+    },
+    "token.mint_event": {
+      "type": "token.mint_args",
+      "argument": "token.mint_args"
+    },
+    "token.approve_event": {
+      "type": "token.approve_args",
+      "argument": "token.approve_args"
+    },
+    "reward_token.claim_event": {
+      "type": "token.claim_event",
+      "argument": "token.claim_event"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "token": {
+        "nested": {
+          "str": {
+            "fields": {
+              "value": {
+                "type": "string",
+                "id": 1
+              }
+            }
+          },
+          "uint32": {
+            "fields": {
+              "value": {
+                "type": "uint32",
+                "id": 1
+              }
+            }
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "boole": {
+            "fields": {
+              "value": {
+                "type": "bool",
+                "id": 1
+              }
+            }
+          },
+          "empty_object": {
+            "fields": {}
+          },
+          "info": {
+            "fields": {
+              "name": {
+                "type": "string",
+                "id": 1
+              },
+              "symbol": {
+                "type": "string",
+                "id": 2
+              },
+              "decimals": {
+                "type": "uint32",
+                "id": 3
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "memo": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "mint_args": {
+            "fields": {
+              "to": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "burn_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "approve_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "spender": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "allowance_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "spender": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "get_allowances_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "start": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 3
+              },
+              "descending": {
+                "type": "bool",
+                "id": 4
+              }
+            }
+          },
+          "spender_value": {
+            "fields": {
+              "spender": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "get_allowances_return": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "allowances": {
+                "type": "spender_value",
+                "id": 2,
+                "rule": "repeated"
+              }
+            }
+          },
+          "drop": {
+            "fields": {
+              "id": {
+                "type": "string",
+                "id": 1
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "needs_balance": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_claims": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "claims": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "initialize_args": {
+            "fields": {
+              "name": {
+                "type": "string",
+                "id": 1
+              },
+              "symbol": {
+                "type": "string",
+                "id": 2
+              },
+              "decimals": {
+                "type": "uint32",
+                "id": 3
+              },
+              "drops": {
+                "type": "drop",
+                "id": 4,
+                "rule": "repeated"
+              }
+            }
+          },
+          "reward_info": {
+            "fields": {
+              "template": {
+                "type": "string",
+                "id": 1
+              },
+              "name": {
+                "type": "string",
+                "id": 2
+              },
+              "symbol": {
+                "type": "string",
+                "id": 3
+              },
+              "decimals": {
+                "type": "uint32",
+                "id": 4
+              },
+              "drops": {
+                "type": "drop",
+                "id": 5,
+                "rule": "repeated"
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 6
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "claim_args": {
+            "fields": {
+              "account": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "drop": {
+                "type": "string",
+                "id": 2
+              }
+            }
+          },
+          "claim_event": {
+            "fields": {
+              "account": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "drop": {
+                "type": "string",
+                "id": 2
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

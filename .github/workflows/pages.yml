@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/) and
-    # the Mana costs (site/mana-calculator/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
+    # the Mana costs (site/mana-calculator/) and the pool depth board (site/pool-depth/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -65,8 +65,13 @@ jobs:
       - run: npm run build:multisig-contract
       # The community polls page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:polls-contract
+      # The book set-up page uploads these builds: the reward token (BUN, FLOUR) and the Mana sponsor.
+      - run: npm run build:book-sponsor-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
+      # The picture book lives on its own site (sams-koinos-book.github.io, so no other page can read its guest
+      # wallet). Here its old address becomes a page that forwards there.
+      - run: npm run book:forward
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Is a health alert issue open?
@@ -100,6 +105,16 @@ jobs:
         run: >-
           npm run mana-costs -- --out site/mana-calculator/data
           --previous "$BASE/mana-calculator/data/costs.json"
+      # READ ONLY: reads how much KOIN is in every KOIN pool on A Few Pools and KoinDX (site/pool-depth/),
+      # adding to the history the site published last time. If it fails, the site is still published
+      # (the page then reads the chain from the browser).
+      - name: Pool depth from mainnet (read only)
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: >-
+          npm run pool-depth -- --out site/pool-depth/data
+          --previous "$BASE/pool-depth/data/history.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

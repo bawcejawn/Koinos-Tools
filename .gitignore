@@ -21,6 +21,7 @@ tools/governance/contract/build/
 tools/token-holders/holders-data/
 tools/abi-registry/abi-data/
 site/rpc-nodes/data/
+site/pool-depth/data/
 tools/escrow/contract/build/
 tools/token-launch/contract/build/
 tools/airdrop-claims/contract/build/
@@ -35,4 +36,7 @@ tools/cross-chain-swap/evm/cache/
 tools/cross-chain-swap/evm/artifacts/
 tools/multisig/contract/build/
 tools/community-polls/contract/build/
+tools/book-rewards/contract/build/
+tools/book-sponsor/contract/build/
+tools/book-site/out/
 test-results/

@@ -13,7 +13,7 @@ import { KOINOS_ADDRESS, look, tierOf, validateList } from './token-list.js';
 
 const SOURCE_LINKS = {
   'koindx-pools': (f) => ({ name: `KoinDX pool${f.pools === 1 ? '' : 's'} (${f.pools})`, url: 'https://koindx.com' }),
-  'koincity-stakes': (f) => ({ name: `KoinCity stake pool${f.stakePools === 1 ? '' : 's'} (${f.stakePools})`, url: 'https://koincity.com' }),
+  'koincity-stakes': (f) => ({ name: `KoinCity stake pool${f.stakePools === 1 ? '' : 's'} (${f.stakePools})`, url: 'https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/' }),
 };
 const CONTROL = /\p{C}/gu;
 
