@@ -63,11 +63,17 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
     - Mode 2, *a share of what is left*: each claim gets `rate_ppm` millionths of what is left (10 = 0.001%,
       up to 10%), so it shrinks and never runs out by itself; `max_claims` (0 = no limit) or the end date
       stops it.
-    - Anti-bot: one claim per wallet per airdrop; the claiming wallet must sign, and must call directly (no
-      contract can claim, so nobody can claim for many wallets they don't control, or for someone else).
-      Optional `eligible_token` + `min_holding`: only wallets holding at least that much of a token claim. The
-      balance is read at claim time, so people could pass the token from wallet to wallet; a minimum that
-      costs something to hold helps.
+    - Anti-bot (these slow bots down; nothing on chain can tell one person from many wallets): one claim per
+      wallet per airdrop; the claiming wallet must sign, call directly (no contract can claim) and pay for the
+      transaction, so one transaction claims for one wallet only. Nobody can claim in the transaction that
+      opens it, so a creator can't open and take the biggest claims before anyone sees it (afterwards they may
+      claim like anyone). Optional `eligible_token` + `min_holding`: only wallets holding at least that much
+      of a token claim. The balance is read at claim time, so people could pass the token from wallet to wallet
+      between transactions; a minimum that costs something to hold helps.
+    - `min_amount` in `claim`: the page sends the amount it showed, so if someone claims first the chain refuses
+      instead of paying less than the person accepted.
+    - No end date: if not every claim is taken, the rest stays locked for good. The page defaults to an end
+      date 30 days away and warns when there is none.
     - Once no claim is left (all claims made, or a share would be 0), `burn_expired` burns what is left, as
       after an end date. Nothing ever goes back to the creator, and a first-come airdrop can't be cancelled.
     - `get_claim` for an address that has not claimed shows what the next claim gets.

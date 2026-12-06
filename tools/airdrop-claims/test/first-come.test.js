@@ -121,6 +121,13 @@ test('share: each claim gets its share of what is left, never more than the one 
 test('the schedule for the page: first and last always shown, halfway point', () => {
   const s = checkFirstCome({ mode: 'shrinking', total: 1_000_000n, firstAmount: 100n, maxClaims: 15_000 });
   const r = firstComeSchedule(s, { points: 10 });
+  assert.deepEqual(r.examples.map((p) => p.claim), [1, 2, 3, 10, 100, 1000, 7500, 15000], 'the table shows the first claims exactly');
+  assert.ok(r.examples[1].amount <= r.examples[0].amount);
+  // With 8 decimals (like most tokens) even the second claim gets less.
+  const E8 = 10n ** 8n;
+  const r8 = firstComeSchedule(checkFirstCome({ mode: 'shrinking', total: 1_000_000n * E8, firstAmount: 100n * E8, maxClaims: 15_000 }));
+  assert.ok(r8.examples[1].amount < r8.examples[0].amount, 'even the second claim gets less');
+  assert.equal(r.examples[1].given, 100n + r.examples[1].amount);
   assert.equal(r.points[0].claim, 1);
   assert.equal(r.points.at(-1).claim, 15_000);
   assert.equal(r.first, 100n);
@@ -178,6 +185,16 @@ test('a first-come airdrop is one transaction: send, create with its rules, open
   assert.equal(b.eligible_token ?? '', '');
   await assert.rejects(planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 0n, mode: 'share', total: 10n ** 14n, ratePpm: 10 }), /next airdrop number/);
   await assert.rejects(planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 1n, mode: 'share', total: 10n ** 14n, ratePpm: 10, eligibleToken: CLAIMS, minHolding: 1n }), /must not be the claims contract/);
+});
+
+test('a first-come claim carries the least amount the person accepted', async () => {
+  const { claimOperation } = await import('../src/claims.js');
+  const ser = new Serializer(CLAIMS_ABI.koilib_types);
+  const op = await claimOperation(CLAIMS, 5n, ME, 123n);
+  const a = await ser.deserialize(op.call_contract.args, 'claims.claim_args');
+  assert.deepEqual([a.id, a.address, a.min_amount], ['5', ME, '123']);
+  const list = await ser.deserialize((await claimOperation(CLAIMS, 5n, ME)).call_contract.args, 'claims.claim_args');
+  assert.equal(list.min_amount ?? '0', '0');
 });
 
 test('builds: the current one, the list-only build 1 still usable, the early one refused', () => {

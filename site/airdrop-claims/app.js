@@ -277,7 +277,8 @@ async function claim(list) {
       }
     }
     const operations = [];
-    for (const c of list) operations.push(await claimOperation(n.claimsId, c.campaign.id, state.address));
+    // First come: the amount shown is the least the person accepts (if someone claims first, the chain refuses).
+    for (const c of list) operations.push(await claimOperation(n.claimsId, c.campaign.id, state.address, isFirstCome(c.campaign) ? c.amount : 0n));
     say(`Kondor opens: check it says claim${list.length > 1 ? ` (${list.length} claims)` : ''}, then accept.${payer !== state.address ? ' You pay the Mana; the tokens go to the address you looked up.' : ''}`);
     const rcLimit = list.some((c) => isFirstCome(c.campaign)) ? RC_FIRST_COME_CLAIM * BigInt(list.length) + 500_000n : claimRcLimit(list.length);
     await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations, rcLimit });
@@ -536,6 +537,9 @@ function fcPreview() {
   }, 250);
 }
 
+// 1234567.5 -> 1,234,567.5 (the whole part grouped; every digit kept).
+const group = (text) => text.replace(/^\d+/, (w) => w.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+
 const SVG = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs = {}, text = '') {
   const n = document.createElementNS(SVG, tag);
@@ -547,7 +551,7 @@ function svg(tag, attrs = {}, text = '') {
 // The curve: amount per claim (up) by claim number (across), with a dot to hover on each sample.
 function draw(s) {
   const t = fc.token;
-  const f = (v) => formatAmount(v, t.decimals);
+  const f = (v) => group(formatAmount(v, t.decimals));
   const r = firstComeSchedule(s, { points: 80 });
   const W = 640;
   const H = 240;
@@ -579,14 +583,10 @@ function draw(s) {
   chart.append(svg('text', { x: W - R, y: H - 10, 'text-anchor': 'end', class: 'tick' }, `claim ${r.claims.toLocaleString('en-US')}`));
   $('fc-chart').replaceChildren(chart);
   $('fc-caption').textContent = `Each dot is one claim (hover for its amount). Amount in ${t.symbol} per claim.`;
-  // Example claims: the first few, then spread out, and the last.
-  const picks = new Map();
-  const sample = r.points;
-  for (const p of [sample[0], sample[1], sample[2], sample[Math.floor(sample.length / 4)], sample[Math.floor(sample.length / 2)], sample[Math.floor((3 * sample.length) / 4)], sample.at(-1)]) {
-    if (p) picks.set(p.claim, p);
-  }
-  $('fc-rows').replaceChildren(...[...picks.values()].sort((a, b) => a.claim - b.claim).map((p) => el('tr', {},
-    el('td', { text: p.claim === 1 ? '1st' : p.claim === r.claims ? `${p.claim.toLocaleString('en-US')} (last)` : p.claim.toLocaleString('en-US') }),
+  // Example claims, exactly: 1st, 2nd, 3rd, 10th, 100th, 1,000th, the middle one and the last.
+  const nth = (k) => (k === 1 ? '1st' : k === 2 ? '2nd' : k === 3 ? '3rd' : `${k.toLocaleString('en-US')}th`);
+  $('fc-rows').replaceChildren(...r.examples.map((p) => el('tr', {},
+    el('td', { text: p.claim === r.claims ? `${nth(p.claim)} (last)` : nth(p.claim) }),
     el('td', { text: `${f(p.amount)} ${t.symbol}` }),
     el('td', { text: `${f(p.given)} ${t.symbol}` }))));
   const facts = [
@@ -594,12 +594,13 @@ function draw(s) {
     r.half ? `Half of the ${f(s.total)} ${t.symbol} is gone after ${r.half.toLocaleString('en-US')} claims${r.ninety ? `, 90% after ${r.ninety.toLocaleString('en-US')}` : ''}.` : '',
     r.left > 0n ? `${f(r.left)} ${t.symbol} would be left after the last claim shown: it can only be burned, never sent back to you.` : 'Every token is given out, exactly.',
     s.eligibleToken ? `Only wallets holding at least ${formatAmount(s.minHolding, fc.hold.decimals)} ${fc.hold.symbol} can claim.` : 'Any wallet can claim, once.',
+    radio('fc-expiry') === 'never' ? '⚠ No end date: if not every claim is taken, the rest stays locked in the claims contract for good. An end date lets anyone burn it afterwards.' : '',
   ].filter(Boolean);
   $('fc-facts').replaceChildren(...facts.map((x) => el('li', { text: x })));
   $('fc-preview').hidden = false;
 }
 
-for (const id of ['fc-total', 'fc-first', 'fc-count', 'fc-rate', 'fc-max', 'fc-hold-token', 'fc-hold-min']) $(id).addEventListener('input', fcPreview);
+for (const id of ['fc-total', 'fc-first', 'fc-count', 'fc-rate', 'fc-max', 'fc-hold-token', 'fc-hold-min', 'fc-date']) $(id).addEventListener('input', fcPreview);
 for (const name of ['fc-mode', 'fc-who', 'fc-expiry']) {
   for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => { fcToggle(); fcPreview(); });
 }
@@ -614,7 +615,8 @@ $('fc-start').addEventListener('click', async () => {
     const s = await fcSettings();
     const creator = await connectedAddress();
     // The claims contract is checked again with this airdrop's tokens (allowances it gave before it was sealed).
-    await checkClaimsContract(n.url, n.claimsId, n.provider, { network: n.network, tokens: [fc.token.token, ...(s.eligibleToken ? [s.eligibleToken] : [])] });
+    // (Only the token it will hold: the holders' token never sits in the claims contract.)
+    await checkClaimsContract(n.url, n.claimsId, n.provider, { network: n.network, tokens: [fc.token.token] });
     const now = await headTime();
     let expires = 0;
     if (radio('fc-expiry') === 'date') {
@@ -645,6 +647,11 @@ $('fc-start').addEventListener('click', async () => {
     setBusy(false);
   }
 });
+// An end date 30 days away by default (people can still pick none).
+{
+  const d = new Date(Date.now() + 30 * 86400000);
+  $('fc-date').value = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 fcToggle();
 
 // Links: ?address=1...&id=N&network=local&contract=1...&node=http... fill the form. Reading starts by

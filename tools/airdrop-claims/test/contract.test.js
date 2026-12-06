@@ -95,6 +95,9 @@ test('creator-only actions need the creator to call directly, not only to have s
   const direct = claim.indexOf('System.require(caller.length == 0,');
   assert.ok(direct > 0 && direct < claim.indexOf('System.checkAccountAuthority(args.address)'), 'first-come claim: direct call checked first');
   assert.ok(claim.indexOf('!this.entries.has(k)') > 0, 'first-come claim: once per wallet');
+  assert.match(claim, /Arrays\.equal\(payer!\.bytes_value, args\.address\)/, 'first-come claim: the wallet pays for its own claim');
+  assert.match(claim, /!Arrays\.equal\(txId\(\), c\.opened_tx\)/, 'first-come claim: not in the transaction that opened it');
+  assert.match(claim, /amount >= args\.min_amount/, 'first-come claim: the least the person accepted');
   const helper = /requireCreator\(creator: Uint8Array, message: string\): void \{([\s\S]*?)\n  \}/.exec(src)[1];
   assert.match(helper, /System\.getCaller\(\)\.caller/);
   assert.match(helper, /caller\.length == 0 \|\| Arrays\.equal\(caller, creator\)/);

@@ -29,7 +29,7 @@ export const MESSAGES = {
     [9, 'recipients', 'uint32'], [10, 'claims', 'uint32'], [11, 'expires', 'uint64'], [12, 'status', 'uint32'],
     [13, 'created', 'uint64'], [14, 'opened', 'uint64'],
     [15, 'mode', 'uint32'], [16, 'first_amount', 'uint64'], [17, 'max_claims', 'uint32'], [18, 'rate_ppm', 'uint32'],
-    [19, 'eligible_token', 'address'], [20, 'min_holding', 'uint64'],
+    [19, 'eligible_token', 'address'], [20, 'min_holding', 'uint64'], [21, 'opened_tx', 'bytes'],
   ],
   // expected_id: the number this airdrop must get (get_info.next_id), so a plan can never add to another one.
   // mode, first_amount, max_claims, rate_ppm, eligible_token, min_holding: as in campaign (all 0 or empty for a list).
@@ -41,7 +41,8 @@ export const MESSAGES = {
   recipient: [[1, 'address', 'address'], [2, 'amount', 'uint64']],
   add_recipients_args: [[1, 'id', 'uint64'], [2, 'recipients', 'list:recipient']],
   id_args: [[1, 'id', 'uint64']],
-  claim_args: [[1, 'id', 'uint64'], [2, 'address', 'address']],
+  // min_amount (first come only, 0 = any): refuse if the claim would get less (someone else claimed first).
+  claim_args: [[1, 'id', 'uint64'], [2, 'address', 'address'], [3, 'min_amount', 'uint64']],
   // amount stays after a claim (claimed = true), so a person can see what they got.
   claim_entry: [[1, 'amount', 'uint64'], [2, 'claimed', 'bool']],
   // In a first-come airdrop (mode 1 or 2) an address that has not claimed sees the NEXT claim's amount (0 = none left).

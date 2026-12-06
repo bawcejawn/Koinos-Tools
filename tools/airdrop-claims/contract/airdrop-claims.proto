@@ -49,6 +49,7 @@ message campaign {
   uint32 rate_ppm = 18;
   bytes eligible_token = 19 [(koinos.btype) = ADDRESS];
   uint64 min_holding = 20 [jstype = JS_STRING];
+  bytes opened_tx = 21;
 }
 
 message create_args {
@@ -83,6 +84,7 @@ message id_args {
 message claim_args {
   uint64 id = 1 [jstype = JS_STRING];
   bytes address = 2 [(koinos.btype) = ADDRESS];
+  uint64 min_amount = 3 [jstype = JS_STRING];
 }
 
 message claim_entry {

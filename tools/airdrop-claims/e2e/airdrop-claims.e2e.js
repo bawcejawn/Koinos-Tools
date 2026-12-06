@@ -559,10 +559,36 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(send(w, [(await bot.functions.claim({ id: String(plan.id), address: a }, { onlyOperation: true })).operation]), /directly from your wallet/);
     await send(w, [await claimOperation(CLAIMS, plan.id, a)]);
     assert.equal(await bal(a), 30n);
+    // Two wallets in one transaction (both sign, one pays): refused, so a holding can't be passed along in one go.
+    const two = [await claimer(), await claimer()];
+    const multi = new Transaction({ signer: two[0].w, provider, options: { rcLimit: '900000000', payer: two[0].a } });
+    await multi.pushOperation(await claimOperation(CLAIMS, plan.id, two[0].a));
+    await multi.pushOperation(await claimOperation(CLAIMS, plan.id, two[1].a));
+    await multi.prepare();
+    await multi.sign();
+    two[1].w.provider = provider;
+    multi.transaction = await two[1].w.signTransaction(multi.transaction);
+    await assert.rejects(multi.send(), /must pay for its own claim/);
+    // min_amount: someone claimed first, so the claim gets less than the person accepted.
+    const seen = (await readClaim(provider, CLAIMS, plan.id, two[0].a)).amount;
+    await send(two[1].w, [await claimOperation(CLAIMS, plan.id, two[1].a)]);
+    await assert.rejects(send(two[0].w, [await claimOperation(CLAIMS, plan.id, two[0].a, seen)]), /someone claimed first/);
+    await send(two[0].w, [await claimOperation(CLAIMS, plan.id, two[0].a, (await readClaim(provider, CLAIMS, plan.id, two[0].a)).amount)]);
     // No list for a first-come airdrop, and the creator can't cancel it once open.
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     await assert.rejects(send(alice, [(await c.functions.add_recipients({ id: String(plan.id), recipients: [{ address: A, amount: '1' }] }, { onlyOperation: true })).operation]), /has no list/);
     await assert.rejects(send(alice, [await cancelOperation(CLAIMS, plan.id)]), /has not opened yet/);
+  });
+
+  await t.test('first come: the creator can not open and claim in the same transaction', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 40n, maxClaims: 4 });
+    const before = await bal(A);
+    await assert.rejects(send(alice, [...plan.transactions[0], await claimOperation(CLAIMS, plan.id, A)]), /in the transaction that opens it/);
+    assert.equal(await bal(A), before, 'nothing moved');
+    await send(alice, plan.transactions[0]);
+    await send(alice, [await claimOperation(CLAIMS, plan.id, A)]);
+    assert.equal(await bal(A), before - 100n + 40n, 'in a later transaction the creator may claim, like anyone');
   });
 
   await t.test('first come: the contract refuses bad rules even if a page did not', async () => {
@@ -766,6 +792,20 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const table = await page.textContent('#fc-rows');
     for (let k = 0; k < 4; k++) assert.ok(table.includes(`${shrinkingAmount(100n * E8, 30n * E8, 4, k) / E8}`), `claim ${k + 1} in the table`);
     assert.match(await page.textContent('#fc-facts'), /Every token is given out, exactly/);
+    // A picture for people to look at (only when asked: CLAIMS_SCREENSHOT=<folder>).
+    if (process.env.CLAIMS_SCREENSHOT) {
+      await page.fill('#fc-total', '1000000');
+      await page.fill('#fc-count', '15000');
+      await page.fill('#fc-first', '100');
+      await page.fill('#fc-title', 'BUN first come');
+      await page.waitForFunction(() => /15,000/.test(document.querySelector('#fc-rows').textContent));
+      await page.setViewportSize({ width: 900, height: 900 });
+      await page.locator('section.step-card').nth(1).screenshot({ path: join(process.env.CLAIMS_SCREENSHOT, 'first-come-shrinking.png') });
+      await page.fill('#fc-total', '100');
+      await page.fill('#fc-count', '4');
+      await page.fill('#fc-first', '30');
+      await page.waitForFunction(() => !document.querySelector('#fc-start').disabled && /\(last\)/.test(document.querySelector('#fc-rows').textContent) && !/15,000/.test(document.querySelector('#fc-rows').textContent));
+    }
     await page.fill('#fc-title', 'First come test');
     const dBefore = await bal(D);
     await page.click('#fc-start');

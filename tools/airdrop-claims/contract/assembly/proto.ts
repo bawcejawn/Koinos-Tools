@@ -126,6 +126,7 @@ export namespace claims {
       if (message.rate_ppm != 0) { writer.uint32(144); writer.uint32(message.rate_ppm); }
       if (message.eligible_token.length != 0) { writer.uint32(154); writer.bytes(message.eligible_token); }
       if (message.min_holding != 0) { writer.uint32(160); writer.uint64(message.min_holding); }
+      if (message.opened_tx.length != 0) { writer.uint32(170); writer.bytes(message.opened_tx); }
     }
 
     static decode(reader: Reader, length: i32): campaign {
@@ -154,6 +155,7 @@ export namespace claims {
           case 18: message.rate_ppm = reader.uint32(); break;
           case 19: message.eligible_token = reader.bytes(); break;
           case 20: message.min_holding = reader.uint64(); break;
+          case 21: message.opened_tx = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -180,6 +182,7 @@ export namespace claims {
     rate_ppm: u32 = 0;
     eligible_token: Uint8Array = new Uint8Array(0);
     min_holding: u64 = 0;
+    opened_tx: Uint8Array = new Uint8Array(0);
   }
 
   export class create_args {
@@ -309,6 +312,7 @@ export namespace claims {
     static encode(message: claim_args, writer: Writer): void {
       if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
       if (message.address.length != 0) { writer.uint32(18); writer.bytes(message.address); }
+      if (message.min_amount != 0) { writer.uint32(24); writer.uint64(message.min_amount); }
     }
 
     static decode(reader: Reader, length: i32): claim_args {
@@ -319,6 +323,7 @@ export namespace claims {
         switch (tag >>> 3) {
           case 1: message.id = reader.uint64(); break;
           case 2: message.address = reader.bytes(); break;
+          case 3: message.min_amount = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -327,6 +332,7 @@ export namespace claims {
 
     id: u64 = 0;
     address: Uint8Array = new Uint8Array(0);
+    min_amount: u64 = 0;
   }
 
   export class claim_entry {

@@ -144,8 +144,8 @@
       </div>
       <fieldset class="choice">
         <legend>End date</legend>
-        <label><input type="radio" name="fc-expiry" value="never" checked> None: open until every claim is taken</label>
-        <label><input type="radio" name="fc-expiry" value="date"> Ends on a date</label>
+        <label><input type="radio" name="fc-expiry" value="date" checked> Ends on a date (then anyone can burn what is left)</label>
+        <label><input type="radio" name="fc-expiry" value="never"> None: open until every claim is taken</label>
       </fieldset>
       <input id="fc-date" type="datetime-local" hidden aria-label="End date">
       <label for="fc-title">Name people see (optional, plain letters, up to 60)</label>
@@ -167,7 +167,7 @@
     </section>
     <p id="fc-status" class="result" role="status" aria-live="polite"></p>
     <button id="fc-start" type="button" disabled>Start it in Kondor</button>
-    <p class="notice">Bots: each wallet claims once and must sign itself, and new wallets need KOIN for Mana, which slows copycat wallets. “Only holders” is stronger, but people could pass the token between wallets, so pick a minimum that matters.</p>
+    <p class="notice">Bots: these rules slow them down but can't stop one person with many wallets. Each wallet claims once, must sign and pay for its own claim, and new wallets need KOIN for Mana. “Only holders” is stronger, but people could pass the token between wallets, so pick a minimum that matters. You can't claim in the transaction that opens it; after that you could claim too, like anyone.</p>
     </section>
     </section>
 

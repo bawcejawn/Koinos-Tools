@@ -317,6 +317,10 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "opened_tx": {
+                "type": "bytes",
+                "id": 21
               }
             }
           },
@@ -455,6 +459,13 @@
                 "id": 2,
                 "options": {
                   "(btype)": "ADDRESS"
+                }
+              },
+              "min_amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
                 }
               }
             }

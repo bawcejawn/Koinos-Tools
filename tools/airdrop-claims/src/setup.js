@@ -264,7 +264,7 @@ export async function setupClaims({
 export const RC_PER_CLAIM = 1_600_000n;
 // A first-come airdrop: send + create + open in one transaction (measured in the e2e test), and one claim with
 // the holders' check (it also reads the holders' token).
-export const RC_FIRST_COME_CREATE = 6_000_000n;
+export const RC_FIRST_COME_CREATE = 9_000_000n; // measured 4.4 million
 export const RC_FIRST_COME_CLAIM = 5_000_000n;
 export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
 

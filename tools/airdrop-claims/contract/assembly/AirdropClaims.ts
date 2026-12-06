@@ -21,9 +21,13 @@
 //    and the last gets the least. The amounts add up to the total exactly (see shrinkingAmount).
 //  - mode 2, a share: each claim gets rate_ppm millionths of what is left (10 = 0.001%), so it shrinks too and
 //    never runs out by itself; max_claims (0 = no limit) or the end date stops it.
-//  - Anti-bot rules: one claim per wallet per airdrop; the wallet itself must sign and call directly (no contract
-//    can claim for it, so one transaction can't claim for many wallets); optionally only wallets that hold at least
-//    min_holding of eligible_token may claim. These are opened straight away: create + open in one transaction.
+//  - Anti-bot rules (they slow bots down; nothing on chain can tell one person from many wallets): one claim per
+//    wallet per airdrop; the wallet itself must sign, call directly (no contract can claim for it) and pay the
+//    transaction, so one transaction claims for one wallet only; nobody can claim in the transaction that opens
+//    it, so the creator can't open and take the biggest claims before anyone sees it; optionally only wallets that hold at
+//    least min_holding of eligible_token may claim (read at claim time: holders could pass the token on between
+//    transactions). The page sends create + open in one transaction; the contract only needs open before claims.
+//  - min_amount in claim: refuse if someone claimed first and this claim would now get less.
 //  - Once no claim is left (all max_claims made, or a share would be 0), what is left can be burned like after an
 //    end date. It never goes back to the creator.
 //
@@ -47,14 +51,14 @@ export const MAX_TITLE: i32 = 60;
 export const MIN_EXPIRY_MS: u64 = 86400000; // 1 day
 export const MAX_EXPIRY_MS: u64 = 315576000000; // 10 years
 export const MAX_LIST: u32 = 50;
-export const MAX_SCAN: u32 = 50;
+export const MAX_SCAN: u32 = 50; // entries (measured: a node's read limit fits about 80) one get_claims call looks at (drafts included), so junk can't make reads fail
 export const MAX_CLAIMS: u32 = 100000; // claims in a first-come airdrop (mode 1: exactly this many at most)
 export const MAX_RATE_PPM: u32 = 100000; // mode 2: at most 10% of what is left per claim
 const PPM: u64 = 1000000;
 
 const LIST: u32 = 0;
 const SHRINKING: u32 = 1;
-const SHARE: u32 = 2; // entries (measured: a node's read limit fits about 80) one get_claims call looks at (drafts included), so junk can't make reads fail
+const SHARE: u32 = 2;
 
 const FILLING: u32 = 0;
 const OPEN: u32 = 1;
@@ -104,6 +108,13 @@ function validTitle(t: string): bool {
 
 function now(): u64 {
   return System.getHeadInfo().head_block_time;
+}
+
+// This transaction's id (the same for every operation in it).
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
 }
 
 function expired(c: claims.campaign): bool {
@@ -476,6 +487,7 @@ export class AirdropClaims {
     System.require(c.expires == 0 || c.expires >= now() + MIN_EXPIRY_MS, "its end date is less than 1 day away: people need time to claim");
     c.status = OPEN;
     c.opened = now();
+    c.opened_tx = txId();
     this.save(c);
     System.event("airdrop_claims.opened", Protobuf.encode(c, claims.campaign.encode), [c.creator]);
     return new claims.empty_object();
@@ -513,9 +525,13 @@ export class AirdropClaims {
       const caller = System.getCaller().caller;
       System.require(caller.length == 0, "claim a first-come airdrop directly from your wallet, not through another contract");
       System.require(System.checkAccountAuthority(args.address), "only the wallet itself can claim a first-come airdrop: it must sign");
+      const payer = System.getTransactionField("header.payer");
+      System.require(payer != null && Arrays.equal(payer!.bytes_value, args.address), "the claiming wallet must pay for its own claim: one wallet per transaction");
+      System.require(!Arrays.equal(txId(), c.opened_tx), "a first-come airdrop can't be claimed in the transaction that opens it");
       System.require(!this.entries.has(k), "this wallet already claimed this airdrop");
       amount = nextAmount(c);
       System.require(amount > 0, "no claims are left in this airdrop");
+      System.require(amount >= args.min_amount, "someone claimed first, so this claim now gets less than you accepted: look again and try again");
       if (c.eligible_token.length > 0) {
         // The holders' token is called before anything is written (and a nested claim can't pass the direct-call rule).
         System.require(balanceOf(c.eligible_token, args.address) >= c.min_holding, "only wallets holding enough of the holders' token can claim this airdrop");

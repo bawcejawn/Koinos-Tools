@@ -12,7 +12,7 @@ import { MAINNET_TOKENS, listAllowances } from '../../allowances/src/allowances.
 
 export const TEMPLATE = 'koinos-tools-airdrop-claims/2';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
-export const CLAIMS_SHA256 = '116ab957aa164a9626c53069d8399cd4a30b76e656cd7a02ac357be72129b755';
+export const CLAIMS_SHA256 = 'e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d';
 // Earlier builds this site published, so a contract running one is named, not just refused. Build 1 (lists only)
 // is still safe to claim from and set up lists on; it has no first-come airdrops. None is on mainnet.
 export const OLD_BUILDS = Object.freeze({
@@ -242,6 +242,8 @@ export function shrinkingFirstRange(total, n) {
 export function firstComeSchedule(s, { points = 60, limit = FIRST_COME.maxClaims } = {}) {
   const T = big(s.total);
   const out = [];
+  const examples = [];
+  const exampleClaims = (count) => [...new Set([1, 2, 3, 10, 100, 1000, Math.ceil(count / 2), count])].filter((k) => k >= 1 && k <= count).sort((a, b) => a - b);
   let half = null;
   let ninety = null;
   let count;
@@ -249,6 +251,7 @@ export function firstComeSchedule(s, { points = 60, limit = FIRST_COME.maxClaims
     count = s.maxClaims;
     const at = (k) => ({ claim: k + 1, amount: shrinkingAmount(T, s.firstAmount, count, k), given: shrinkingCum(T, s.firstAmount, count, k + 1) });
     for (const k of spread(count, points)) out.push(at(k));
+    for (const k of exampleClaims(count)) examples.push(at(k - 1));
     // The cumulative amount only goes up, so search for the halfway and 90% points.
     half = 1 + firstReaching((k) => shrinkingCum(T, s.firstAmount, count, k + 1) * 2n >= T, count);
     ninety = 1 + firstReaching((k) => shrinkingCum(T, s.firstAmount, count, k + 1) * 10n >= T * 9n, count);
@@ -267,9 +270,10 @@ export function firstComeSchedule(s, { points = 60, limit = FIRST_COME.maxClaims
     }
     count = all.length;
     for (const k of spread(count, points)) out.push(all[k]);
+    for (const k of exampleClaims(count)) examples.push(all[k - 1]);
   }
   const last = out.length ? out[out.length - 1] : null;
-  return { points: out, claims: count, first: out[0]?.amount ?? 0n, last: last?.amount ?? 0n, given: last?.given ?? 0n, left: T - (last?.given ?? 0n), half, ninety };
+  return { points: out, examples, claims: count, first: out[0]?.amount ?? 0n, last: last?.amount ?? 0n, given: last?.given ?? 0n, left: T - (last?.given ?? 0n), half, ninety };
 }
 
 function spread(count, points) {
@@ -359,7 +363,8 @@ export async function planFirstComeTransaction({ contract: claimsId, token, crea
   return { id, total: s.total, expires: Number(expires), settings: s, transactions: [operations] };
 }
 
-export const claimOperation = (claimsId, id, address) => op(claimsContract(claimsId), 'claim', { id: String(id), address });
+// minAmount (first come): refuse on chain if someone claimed first and this claim would now get less.
+export const claimOperation = (claimsId, id, address, minAmount = 0n) => op(claimsContract(claimsId), 'claim', { id: String(id), address, min_amount: big(minAmount).toString() });
 export const cancelOperation = (claimsId, id) => op(claimsContract(claimsId), 'cancel', { id: String(id) });
 export const openOperation = (claimsId, id) => op(claimsContract(claimsId), 'open', { id: String(id) });
 export const burnExpiredOperation = (claimsId, id) => op(claimsContract(claimsId), 'burn_expired', { id: String(id) });
