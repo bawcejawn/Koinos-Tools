@@ -657,8 +657,9 @@ jobs:
       - run: npm run test:burn-rewards
 
   koincity-stakes:
-    # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout.
-    name: KoinCity stakes page (ubuntu-latest)
+    # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout, then claim,
+    # unstake and unlock sent on a real local chain in Docker to a TEST ONLY stand-in with KoinCity's layout.
+    name: KoinCity stakes page and actions (ubuntu-latest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
