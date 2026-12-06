@@ -36,6 +36,9 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [A Few Pools pieces](research/a-few-pools-pieces.md): what exists for community polls, stake and pool
   share viewers, a known contracts list, a KOIN dollar price, swap links and a pool depth board, and what
   we take from A Few Pools (items 45 to 51).
+- [Pay and trust tools](research/pay-and-trust-tools.md): what exists for a token report card, payment
+  links, gift links, bill splitting, tip buttons and wallet ownership proofs, and how each is built here
+  (items 52 to 57).
 
 ## Upstream proposals
 

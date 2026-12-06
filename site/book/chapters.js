@@ -170,6 +170,18 @@ export const CHAPTERS = [
         action: 'fake-coin',
       },
       {
+        id: 'report-card',
+        text: 'Jo wants Sam to buy a brand new coin. Sam checks its report card first: one grade, A to F. It gets an F. One wallet holds almost all of it!',
+        scene: { bg: 'market', cast: ['sam:think:wow', 'jo:point'], props: ['magnifier', 'coins'], say: 'F?' },
+        tools: ['token-report-card'],
+        quiz: {
+          q: 'A new coin gets an F on its report card. What do you do?',
+          options: ['Buy it fast before it goes up', 'Read why, and keep my KOIN'],
+          answer: 1,
+          why: 'An F means big risks, like one wallet that can sell everything at once. Read the reasons first.',
+        },
+      },
+      {
         id: 'known-contracts',
         text: 'A long address pops up. What is it? Look it up. A known name helps. An unknown one means: slow down and check twice.',
         scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'Who is this?' },

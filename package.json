@@ -67,6 +67,7 @@
     "burn-rewards": "node tools/burn-rewards/src/cli.js",
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:koincity-stakes": "node --test tools/koincity-stakes/e2e/koincity-stakes.e2e.js",
+    "test:token-report-card": "node --test tools/token-report-card/e2e/token-report-card.e2e.js",
     "test:liquidity-positions": "node --test tools/liquidity-positions/e2e/liquidity-positions.e2e.js",
     "test:koin-usd-price": "node --test tools/koin-usd-price/e2e/koin-usd-price.e2e.js",
     "test:swap-links": "node --test tools/swap-links/e2e/swap-links.e2e.js",

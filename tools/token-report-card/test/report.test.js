@@ -1,0 +1,242 @@
+// Token report card: every reason, the grade math, and whole report cards against a pretend node.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GRADING, KOIN as LIB_KOIN, changesReason, codeReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
+import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
+import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
+
+const URL_ = 'https://api.koinos.io';
+const E8 = 100000000n;
+const run = async (token, state, extra = {}) => reportCard({ url: URL_, token, files: siteFiles(), fetchFn: fakeFetch(state), ...extra });
+const byId = (card, id) => card.reasons.find((r) => r.id === id);
+
+test('grade: points per level, letters, and a forced F', () => {
+  assert.equal(LIB_KOIN, KOIN);
+  assert.deepEqual(grade([{ level: 'good' }, { level: 'ok' }]), { letter: 'A', score: 100, words: 'Looks solid on every check we can make.' });
+  assert.equal(grade([{ level: 'warn' }]).letter, 'B'); // 85
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }]).letter, 'C'); // 70
+  assert.equal(grade([{ level: 'bad' }]).letter, 'C'); // 65
+});
+
+test('grade boundaries follow GRADING exactly', () => {
+  const at = (score) => grade(Array.from({ length: (100 - score) / 5 }, () => ({ level: 'info' })));
+  assert.equal(at(90).letter, 'A');
+  assert.equal(at(85).letter, 'B');
+  assert.equal(at(75).letter, 'B');
+  assert.equal(at(70).letter, 'C');
+  assert.equal(at(60).letter, 'C');
+  assert.equal(at(55).letter, 'D');
+  assert.equal(at(40).letter, 'D');
+  assert.equal(at(35).letter, 'F');
+  assert.equal(grade(Array.from({ length: 30 }, () => ({ level: 'bad' }))).score, 0, 'never below 0');
+  assert.equal(grade([{ level: 'good', fail: true }]).letter, 'F', 'fail always gives F');
+  for (const level of ['good', 'ok', 'info', 'unknown', 'warn', 'bad']) assert.equal(typeof GRADING.points[level], 'number');
+});
+
+test('name: verified, listed, look-alike, known copy, unknown, no list', () => {
+  const list = siteFiles().tokenList;
+  assert.equal(nameReason(list, UP, { symbol: 'UP' }).level, 'good');
+  const copy = nameReason(list, FAKE_KOIN, { symbol: 'KOlN' });
+  assert.equal(copy.level, 'bad');
+  assert.equal(copy.fail, true);
+  assert.match(copy.title, /looks like KOIN/);
+  assert.match(copy.detail, /19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK/);
+  assert.equal(nameReason(list, NEW_TOKEN, { symbol: 'MOON' }).level, 'info');
+  assert.equal(nameReason(null, NEW_TOKEN, { symbol: 'MOON' }).level, 'unknown');
+  const known = list.lookalikes?.find((l) => l.chain === 'koinos');
+  if (known) {
+    const r = nameReason(list, known.address, { symbol: 'X' });
+    assert.equal(r.fail, true);
+    assert.match(r.title, /known copy/);
+  }
+});
+
+test('code and changes: system, verified, template, fake template, unknown, changed', () => {
+  const c = (over) => ({ isContract: true, state: { system: false, flags: {} }, rule: { level: 'one-key', text: 'one key' }, verified: null, ...over });
+  assert.equal(codeReason({ isContract: false }).fail, true);
+  assert.equal(codeReason(c({ state: { system: true } })).level, 'good');
+  assert.equal(codeReason(c({ verified: { name: 'X' } })).level, 'good');
+  assert.equal(codeReason(c({ changedSinceVerified: true, verified: { name: 'X' } })).level, 'bad');
+  assert.equal(codeReason(c(), { isLaunchToken: true, knownTemplate: 'koinos-tools-launch-token/1' }).level, 'good');
+  assert.equal(codeReason(c(), { isLaunchToken: true, knownTemplate: null }).level, 'bad');
+  assert.equal(codeReason(c()).level, 'warn');
+  assert.equal(changesReason({ isContract: false }), null);
+  assert.equal(changesReason(c({ state: { system: true }, rule: { text: 'gov' } })).level, 'good');
+  assert.equal(changesReason(c()).level, 'warn');
+  assert.equal(changesReason(c({ rule: { level: 'own-rules', text: 'own' } })).level, 'info');
+  assert.equal(changesReason(c({ changedSinceChecked: true })).level, 'bad');
+  const locked = { isLaunchToken: true, knownTemplate: 'x', uploadNeedsContract: true, settings: { code_locked: true } };
+  assert.equal(changesReason(c(), locked).level, 'good');
+  assert.equal(changesReason(c(), { ...locked, uploadNeedsContract: false }).level, 'warn', 'the setting alone is not enough');
+});
+
+test('taxes: only the launch template is read; high taxes warn', () => {
+  assert.equal(taxReason(null).level, 'unknown');
+  assert.equal(taxReason({ isLaunchToken: true, knownTemplate: null }).level, 'unknown');
+  const settings = { name: 'Bun', symbol: 'BUN', decimals: 8, initial_supply: 1000n, buy_tax_bps: 0, sell_tax_bps: 0, max_tax_bps: 1000, pool_count: 1, exempt_count: 0, owner: '', code_locked: true };
+  const launch = (s) => ({ isLaunchToken: true, knownTemplate: 'koinos-tools-launch-token/1', codeSha256: 'x', uploadNeedsContract: true, settings: { ...settings, ...s } });
+  assert.equal(taxReason(launch({})).level, 'good');
+  const low = taxReason(launch({ buy_tax_bps: 200, sell_tax_bps: 300 }));
+  assert.equal(low.level, 'info');
+  assert.equal(low.title, 'Taxes: 2% to buy, 3% to sell');
+  assert.equal(taxReason(launch({ buy_tax_bps: 100, sell_tax_bps: 800 })).level, 'warn');
+  assert.equal(taxReason({ ...launch({}), notSetUp: true }).level, 'warn');
+});
+
+test('holders: pools, locks and the token itself are not people', () => {
+  const total = 1000n;
+  const summary = (holders, extra = {}) => ({ totalSupply: String(total), complete: true, holderCount: holders.length, historyRead: 10, historyTotal: 10, holders: holders.map(([address, balance]) => ({ address, balance: String(balance) })), ...extra });
+  const [a, b, c] = WALLETS;
+  // 60% in a pool, 30% in a lock: the largest person holds 4%.
+  let r = holderReasons(summary([[AFP, 600n], [LOCKER, 300n], [a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), { [AFP]: 'pool', [LOCKER]: 'lock' }, { decimals: 0, symbol: 'T' });
+  assert.equal(r[0].level, 'good');
+  assert.equal(r[1].id, 'locks');
+  assert.equal(r[1].level, 'good');
+  assert.match(r[1].title, /30% of the supply is in a token lock/);
+  assert.match(r[1].detail, /60% of the supply is in pools/);
+  r = holderReasons(summary([[a, 600n], [b, 400n]]), {}, { decimals: 0 });
+  assert.equal(r[0].level, 'bad');
+  assert.match(r[0].title, /one account holds 60%/);
+  r = holderReasons(summary([[a, 300n], ...WALLETS.slice(1, 25).map((w) => [w, 29n])]), {}, { decimals: 0 });
+  assert.equal(r[0].level, 'warn');
+  r = holderReasons(summary([[a, 100n], [b, 100n], [c, 100n]]), {}, { decimals: 0 });
+  assert.equal(r[0].level, 'info', 'few holders');
+  r = holderReasons(summary([[a, 10n]], { complete: false, historyRead: 3000, historyTotal: 90000 }), {}, { decimals: 0 });
+  assert.equal(r[0].level, 'unknown');
+  assert.match(r[0].title, /3,000 of 90,000/);
+  assert.equal(holderReasons(null, {}, {})[0].level, 'unknown');
+  assert.equal(holderReasons(summary([], { totalSupply: '0' }), {}, {})[0].level, 'warn');
+});
+
+test('pools: none, thin, ok, deep; stablecoin pools count through the KOIN price', () => {
+  const T = NEW_TOKEN;
+  const pool = (venue, other, reserve) => ({ venue, tokens: [T, other], reserves: [1n, reserve] });
+  assert.equal(poolReason(T, []).level, 'bad');
+  assert.equal(poolReason(KOIN, []).level, 'good');
+  assert.equal(poolReason(T, [pool('afp', KOIN, 1_000n * E8)]).level, 'warn');
+  const ok = poolReason(T, [pool('afp', KOIN, 10_000n * E8), pool('koindx', KOIN, 5_000n * E8)]);
+  assert.equal(ok.level, 'ok');
+  assert.match(ok.detail, /^A Few Pools: about 10,000 KOIN on the other side\. KoinDX: about 5,000 KOIN/);
+  assert.match(ok.detail, /move the price about 0\.7%/);
+  assert.equal(poolReason(T, [pool('afp', KOIN, 60_000n * E8)]).level, 'good');
+  // 1 vUSDT = 65 KOIN: 1,000 vUSDT on the other side is 65,000 KOIN.
+  const stable = poolReason(T, [pool('afp', '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh', 1_000n * E8)], { koinPerStable: { num: 65n, den: 1n } });
+  assert.equal(stable.level, 'good');
+  // Without a KOIN price it can't be counted, so it is thin.
+  assert.equal(poolReason(T, [pool('afp', '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh', 1_000n * E8)]).level, 'warn');
+});
+
+test('swap link: A Few Pools, KOIN to the token, in its own swap button layout', () => {
+  assert.equal(swapLink(UP), `https://afewpools.com/?from=${KOIN}&to=${UP}#trade`);
+});
+
+test('typed addresses are checked before any read', async () => {
+  await assert.rejects(checkTokenAddress(''), /Paste a token address/);
+  await assert.rejects(checkTokenAddress('1abc'), /not a valid Koinos address/);
+  await assert.rejects(checkTokenAddress(`${UP.slice(0, -1)}X`), /not a valid Koinos address/);
+  assert.equal(await checkTokenAddress(`  ${UP} `), UP);
+});
+
+test('report card: a verified token with deep pools and a lock: each reason, and C for code nobody checked that one key can change', async () => {
+  const state = await mainnetState();
+  const card = await run(UP, state);
+  assert.equal(card.info.symbol, 'UP');
+  assert.equal(byId(card, 'name').level, 'good');
+  assert.equal(byId(card, 'code').level, 'warn', 'source not verified');
+  assert.equal(byId(card, 'changes').level, 'warn', 'one key');
+  assert.equal(byId(card, 'taxes').level, 'unknown');
+  assert.equal(byId(card, 'holders').level, 'good');
+  assert.match(byId(card, 'locks').title, /10% of the supply is in a token lock/);
+  assert.match(byId(card, 'locks').detail, /^10,000,000 UP sit in Koinos Tools token locks/);
+  assert.equal(byId(card, 'pools').level, 'good');
+  assert.match(byId(card, 'pools').detail, /^A Few Pools: about 60,000 KOIN on the other side\. KoinDX: about 5,000 KOIN/);
+  assert.deepEqual(card.pools.map((p) => p.venue), ['afp', 'koindx'], 'A Few Pools first');
+  assert.equal(card.grade.letter, 'C'); // 100 - 15 - 15 - 5 = 65
+  assert.equal(card.swap, `https://afewpools.com/?from=${KOIN}&to=${UP}#trade`);
+  const kinds = Object.fromEntries(card.holders.map((h) => [h.address, h.kind]));
+  assert.equal(kinds[AFP], 'pool');
+  assert.equal(kinds[LOCKER], 'lock');
+  assert.ok(card.holders.some((h) => WALLETS.includes(h.address) && h.kind === 'wallet'));
+  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'].includes(c.method)), 'read calls only');
+});
+
+test('report card: one wallet holding 90%, unknown code and no pools is an F', async () => {
+  const card = await run(NEW_TOKEN, await mainnetState());
+  assert.equal(byId(card, 'holders').level, 'bad');
+  assert.match(byId(card, 'holders').detail, new RegExp(WALLETS[0]));
+  assert.equal(byId(card, 'pools').level, 'bad');
+  assert.equal(card.grade.letter, 'F'); // 100 - 5 - 15 - 15 - 5 - 35 - 35 < 40
+  assert.equal(card.swap, null, 'no swap button for an F');
+});
+
+test('report card: a look-alike is always F, with the real address', async () => {
+  const card = await run(FAKE_KOIN, await mainnetState());
+  assert.equal(card.grade.letter, 'F');
+  assert.match(byId(card, 'name').detail, /19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK/);
+  assert.equal(card.swap, null);
+});
+
+test('report card: KOIN is graded as a system token, even on a node with no history', async () => {
+  const card = await run(KOIN, await mainnetState());
+  assert.equal(byId(card, 'code').level, 'good');
+  assert.equal(byId(card, 'changes').level, 'good');
+  assert.equal(byId(card, 'taxes').level, 'ok');
+  assert.equal(byId(card, 'pools').level, 'good');
+  assert.equal(byId(card, 'holders').level, 'unknown');
+  assert.equal(card.grade.letter, 'A'); // only the unread holders: 95
+});
+
+test('report card: a wallet address or a contract that is no token', async () => {
+  const state = await mainnetState();
+  let card = await run(WALLETS[3], state);
+  assert.equal(card.grade.letter, 'F');
+  assert.match(card.reasons[0].title, /no contract here/);
+  card = await run(AFP, state);
+  assert.equal(card.grade.letter, 'F');
+  assert.match(card.reasons[0].title, /Not a token/);
+});
+
+test('report card: a watched token whose code changed with no notice loses points', async () => {
+  const state = await mainnetState();
+  state.code[UP].sha = 'f'.repeat(64);
+  const card = await run(UP, state);
+  assert.equal(byId(card, 'changes').level, 'bad');
+  assert.match(byId(card, 'changes').title, /changed with no notice/);
+});
+
+test('report card: a long history is read in part and not graded', async () => {
+  const card = await run(UP, await mainnetState(), { limits: { historyEntries: 5 } });
+  const h = byId(card, 'holders');
+  assert.equal(h.level, 'unknown');
+  assert.equal(h.action, 'token-holders');
+});
+
+test('report card: a pool that fails to read is named in the notes; the rest still works', async () => {
+  const state = await mainnetState();
+  state.down = [AFP];
+  const card = await run(UP, state);
+  assert.ok(card.notes.some((n) => /A Few Pools pool with/.test(n)));
+  assert.deepEqual(card.pools.map((p) => p.address), [KOINDX_UP]);
+});
+
+test('report card: the network must match', async () => {
+  const state = await mainnetState();
+  await assert.rejects(run(UP, state, { network: 'test' }), /is Koinos mainnet, not a test chain/);
+  state.chainId = 'local-chain-id';
+  await assert.rejects(run(UP, state), /not on Koinos mainnet/);
+  const card = await run(UP, state, { network: 'test' });
+  assert.equal(byId(card, 'name').level, 'unknown', 'the mainnet token list is not used on a test chain');
+  assert.equal(card.swap, null, 'no mainnet swap link for a test chain token');
+  assert.ok(card.notes.some((n) => /test chain/.test(n)));
+});
+
+test('report card: chain text is returned as plain text, never changed into HTML', async () => {
+  const card = await run(UP, await mainnetState({ evil: true }));
+  assert.equal(card.info.name, '<img src=x onerror=alert(1)>');
+});
+
+test('fixtures make valid, distinct addresses', () => {
+  const all = new Set([...WALLETS, NEW_TOKEN, FAKE_KOIN, LOCKER, KOINDX_UP, addressFrom('x')]);
+  assert.equal(all.size, WALLETS.length + 5);
+  assert.equal(MAINNET_CHAIN_ID, 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==');
+});

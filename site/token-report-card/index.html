@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Token report card · Koinos Tools</title>
+  <meta name="description" content="Paste any Koinos token and get one grade, A to F, with plain reasons: real or a copy, code, who can change it, taxes, holders, locks and pools. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📋</span><h1>Token report card</h1></div>
+    <p class="tagline">Paste any token, get one simple grade with plain reasons.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Any Koinos token</li><li>Grade A to F</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One grade for any Koinos token, A to F, with a short reason for each check: is it the real one or a copy, can its code change, does it have taxes, who holds it, and how deep its pools are.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>New tokens appear every week. Most losses come from a copy with a famous name, one wallet holding most of a token, or a pool too small to sell into. Check first, buy second.</p>
+        <p class="example"><strong>Example:</strong> a friend sends you a hot new token in a chat. You paste it here, see an F because one wallet holds 90%, and keep your KOIN.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Copy the token's address (it starts with <strong>1</strong>) from the app or chat where you saw it.</li>
+      <li>Paste it into <strong>Token address</strong> and click <strong>Grade it</strong>.</li>
+      <li>Read the grade, then the red and amber reasons.</li>
+      <li>Happy with it? Click <strong>Swap on A Few Pools</strong> to buy it there.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. A grade is not advice.</p>
+
+    <section class="app-card">
+      <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
+      <div class="form">
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+            <option value="custom">Another node…</option>
+          </select>
+          <div id="custom-row" hidden>
+            <label for="custom-url">Node address</label>
+            <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+          </div>
+          <div id="venues-row" hidden>
+            <p class="hint">A Few Pools and KoinDX are on Koinos mainnet. On a test chain, paste your own test pool contract to check pools too.</p>
+            <label for="afp-contract">Pool contract (A Few Pools style, optional)</label>
+            <input id="afp-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+          </div>
+        </details>
+        <label for="token">Token address</label>
+        <div class="row">
+          <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="grade" type="button">Grade it</button>
+        </div>
+        <p class="hint">Try it: <a href="?token=17t977jJZ7DYKPQsjqtStbpvmde1DditXW">UP</a> · <a href="?token=1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX</a> · <a href="?token=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</a></p>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+
+      <section id="results" hidden>
+        <div id="head" class="report-head answer"></div>
+        <p id="swap-row" class="actions">
+          <a id="swap" class="button" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+          <a href="https://koindx.com/swap" target="_blank" rel="noopener noreferrer">or on KoinDX</a>
+        </p>
+        <h2>Why this grade</h2>
+        <ul id="reasons" class="findings"></ul>
+        <details>
+          <summary>Largest holders</summary>
+          <table>
+            <thead><tr><th>Address</th><th>What it is</th><th>Share</th></tr></thead>
+            <tbody id="holder-rows"></tbody>
+          </table>
+        </details>
+        <ul id="notes" class="hint"></ul>
+        <p><a id="share" href="#">Link to this report card</a> <span class="hint">(fills in the token; it is graded when the page opens)</span></p>
+        <p class="hint">More on this token: <a id="more-holders" href="../token-holders/">all holders</a> · <a href="../source-verification/">source code</a> · <a href="../upgrade-transparency/">upgrades</a> · <a href="../token-list/">token list</a></p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Grade a token from your own app or bot (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { loadSiteFiles, reportCard } from './tools/token-report-card/src/report.js';
+
+const { files, notes } = await loadSiteFiles(); // the token list, source records, watch list, known contracts
+const card = await reportCard({ url: 'https://api.koinos.io', token: '17t977jJZ7DYKPQsjqtStbpvmde1DditXW', files, notes });
+console.log(card.grade.letter, card.grade.words);
+for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
+
+    <details>
+      <summary>More details: how the grade is made, what already exists</summary>
+      <h3>How the grade is made</h3>
+      <p>Every token starts at 100. Each reason takes points off: red 35, amber 15, grey (unknown or not on a list) 5, green nothing.
+        A is 90 or more, B 75, C 60, D 40, below that F. A copy of a famous token, or an address that is not a token, is always F.</p>
+      <ul>
+        <li><strong>Name</strong>: the <a href="../token-list/">verified token list</a> and its look-alike check (like <code>KOlN</code> with a small L).</li>
+        <li><strong>Code</strong>: <a href="../source-verification/">verified source</a>, or a build of the <a href="../token-launch/">launch template</a>.</li>
+        <li><strong>Changes</strong>: who may replace the code, and whether a <a href="../upgrade-transparency/">watched token</a> changed with no notice.</li>
+        <li><strong>Taxes</strong>: read from the launch template's settings. Other tokens can't say theirs in a way anyone can check.</li>
+        <li><strong>Holders and locks</strong>: from the token's own history, like <a href="../token-holders/">token holders</a>. Pools and
+          <a href="../token-lock/">token locks</a> are not counted as people. Very long histories are not graded here.</li>
+        <li><strong>Pools</strong>: A Few Pools first, then KoinDX, against KOIN and the stablecoins.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Other chains have token checkers (Token Sniffer, RugCheck, the DEXTools and GeckoTerminal scores). We found none for Koinos, so this
+        page puts together the checks this site already makes. Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-report-card">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

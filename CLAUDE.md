@@ -166,6 +166,7 @@ npm run test:burn-rewards # burn and block reward page in a browser, with a fake
 npm run test:koincity-stakes # KoinCity stakes page in a browser, with a pretend node in KoinCity's real layout (needs Playwright's Chromium)
 npm run test:liquidity-positions # liquidity positions page in a browser, with a pretend node in A Few Pools' and KoinDX's real layouts (needs Playwright's Chromium)
 npm run test:koin-usd-price # KOIN price page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
+npm run test:token-report-card # token report card page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:swap-links # swap links page in a browser: links, the swap box snippet, nothing loaded from afewpools.com unasked (needs Playwright's Chromium)
 npm run pool-depth    # how much KOIN is in every KOIN pool on A Few Pools and KoinDX now, with drain warnings (read only)
 npm run test:pool-depth # pool depth page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)

@@ -1,0 +1,117 @@
+// The token report card page in a real browser (Chromium). Never touches mainnet: every call the page
+// makes to a node is answered by a pretend node (test/fake-node.js) in A Few Pools' and KoinDX's layouts.
+// Not part of "npm test". Run it with:  npm run test:token-report-card  (needs Playwright's Chromium).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { makeAnswer } from '../test/fake-node.js';
+import { AFP, KOIN, LOCKER, NEW_TOKEN, UP, mainnetState } from '../test/fixtures.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'];
+
+test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}/token-report-card/`;
+
+  async function open(query, state) {
+    const page = await browser.newPage();
+    const errors = [];
+    const dialogs = [];
+    const answer = makeAnswer(state);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    await page.route('**/*', (route) => (route.request().url().startsWith(`http://127.0.0.1:${port}`) ? route.continue() : route.abort('internetdisconnected')));
+    for (const node of ['https://api.koinos.io', 'http://127.0.0.1:8280']) {
+      await page.route(`${node}/**`, async (route) => {
+        const call = JSON.parse(route.request().postData());
+        let body;
+        try {
+          body = { jsonrpc: '2.0', id: call.id, result: await answer(call.method, call.params) };
+        } catch (e) {
+          body = { jsonrpc: '2.0', id: call.id, error: { message: e.message } };
+        }
+        return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+      });
+    }
+    await page.goto(base + query);
+    return { page, errors, dialogs };
+  }
+
+  await t.test('a link grades the token at once: reasons, holders, and the A Few Pools button', async () => {
+    const state = await mainnetState({ evil: true });
+    const { page, errors, dialogs } = await open(`?token=${UP}`, state);
+    await page.waitForSelector('#results:not([hidden])');
+    assert.equal(await page.textContent('.grade-letter'), 'C');
+    const head = await page.textContent('#head');
+    assert.match(head, /<img src=x onerror=alert\(1\)> \(UP\)/, 'the name from the chain is shown as text');
+    assert.equal(await page.locator('#head img, #reasons img').count(), 0);
+    const reasons = await page.locator('#reasons li').allTextContents();
+    assert.match(reasons[0], /^Good: Name: the real UP/);
+    assert.ok(reasons.some((r) => /^Good: Locks: 10% of the supply is in a token lock/.test(r)));
+    assert.ok(reasons.some((r) => /^Good: Pools: deep.*A Few Pools: about 60,000 KOIN.*KoinDX: about 5,000 KOIN/s.test(r)));
+    assert.equal(await page.getAttribute('#swap', 'href'), `https://afewpools.com/?from=${KOIN}&to=${UP}#trade`);
+    assert.equal(await page.isVisible('#swap-row'), true);
+    const rows = await page.locator('#holder-rows tr').allTextContents();
+    assert.ok(rows.some((r) => r.includes('A pool')) && rows.some((r) => r.includes('A token lock')));
+    assert.ok(rows.some((r) => r.includes(LOCKER.slice(0, 6))) && rows.some((r) => r.includes(AFP.slice(0, 6))));
+    assert.match(await page.getAttribute('#share', 'href'), new RegExp(`\\?token=${UP}$`));
+    assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('pasting a risky token: an F, red reasons, and no swap button', async () => {
+    const state = await mainnetState();
+    const { page, errors } = await open('', state);
+    assert.equal(state.calls.length, 0, 'nothing is read before a token is given');
+    await page.fill('#token', 'not-a-token');
+    await page.click('#grade');
+    assert.match(await page.textContent('#status'), /not a valid Koinos address/);
+    await page.fill('#token', NEW_TOKEN);
+    await page.press('#token', 'Enter');
+    await page.waitForSelector('#results:not([hidden])');
+    assert.equal(await page.textContent('.grade-letter'), 'F');
+    assert.equal(await page.locator('#reasons li.level-bad').count(), 2);
+    assert.equal(await page.isVisible('#swap-row'), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('local test chain: opens Advanced, no explorer links, no mainnet swap button', async () => {
+    const state = { ...(await mainnetState()), chainId: 'local-test-chain' };
+    const { page, errors } = await open(`?token=${UP}&network=local`, state);
+    assert.equal(await page.getAttribute('details.advanced', 'open'), '');
+    await page.waitForSelector('#results:not([hidden])');
+    assert.match(await page.textContent('#where'), /test chain/);
+    assert.equal(await page.locator('#holder-rows a').count(), 0);
+    assert.equal(await page.isVisible('#swap-row'), false);
+    assert.match(await page.textContent('#notes'), /test chain/);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('a node that cannot be reached gives one plain message', async () => {
+    const { page } = await open('', await mainnetState());
+    await page.unroute('https://api.koinos.io/**');
+    await page.fill('#token', UP);
+    await page.click('#grade');
+    await page.waitForFunction(() => /Could not reach a Koinos node/.test(document.getElementById('status').textContent));
+    assert.equal(await page.isHidden('#results'), true);
+    await page.close();
+  });
+});

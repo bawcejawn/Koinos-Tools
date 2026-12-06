@@ -1,0 +1,42 @@
+# Token report card
+
+Paste any Koinos token and get one grade, A to F, with a plain reason for each check.
+Page: https://bawcejawn.github.io/Koinos-Tools/token-report-card/
+
+**Read only.** Nothing here signs or sends anything, and no key is ever used or asked for.
+
+## What it checks
+
+Every reason comes from a tool this repo already has, so there is no second copy of any check:
+
+| Reason | From |
+|---|---|
+| Name: the real token, a copy, or not listed | [token list](../token-list/) (`checkToken`) |
+| Code: verified source, the launch template, a system contract, or unknown | [wallet scanner](../wallet-scanner/) lookups, [source verification](../source-verification/) records |
+| Changes: who may replace the code; changed with no notice | [upgrade transparency](../upgrade-transparency/) |
+| Taxes and owner powers | [launch a token](../token-launch/) (`describeLaunchToken`) |
+| Holders (pools and locks are not people) and locks | [token holders](../token-holders/), [token lock](../token-lock/) build fingerprints |
+| Pools: A Few Pools first, then KoinDX | [liquidity positions](../liquidity-positions/) (`readAfpPool`), [swap quote](../swap-quote/) (`readKoindxPair`) |
+
+The grade: start at 100; red takes 35, amber 15, grey 5, green nothing. A is 90+, B 75+, C 60+, D 40+,
+else F. A copy of a famous token, or an address that is not a token, is always F (`GRADING`, `grade()`).
+
+## Use it in code
+
+```js
+import { loadSiteFiles, reportCard } from './src/report.js';
+
+const { files, notes } = await loadSiteFiles();
+const card = await reportCard({ url: 'https://api.koinos.io', token: '1...', files, notes });
+console.log(card.grade.letter, card.grade.words);
+for (const r of card.reasons) console.log(r.level, r.title, r.detail);
+```
+
+`card.swap` is the A Few Pools link to buy it with KOIN (null for an F or a test chain).
+
+## Tests
+
+- `npm test`: every reason, the grade math, and whole report cards against a pretend node
+  (`test/fake-node.js`, in A Few Pools' and KoinDX's real layouts), plus page safety checks.
+- `npm run test:token-report-card`: the page in a real browser (Chromium) against the pretend node.
+  Never touches mainnet.

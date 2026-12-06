@@ -1,0 +1,90 @@
+// A pretend node for the token report card tests: token contracts with holders and history, contract
+// code fingerprints, A Few Pools' pool contract and KoinDX's periphery and pairs, in the same layouts as
+// mainnet (A Few Pools and KoinDX through the liquidity positions tool's pretend node, which is checked
+// against real mainnet answers). No network, no keys.
+import { argsBase64, encodeMessage } from '../../wallet-scanner/src/scanner.js';
+import { addressBytes, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
+import { ENTRY_POINTS as TOKEN } from '../../token-holders/src/holders.js';
+import { ENTRY as QUOTE } from '../../swap-quote/src/chain.js';
+import { makeAnswer as lpAnswer } from '../../liquidity-positions/test/fake-node.js';
+
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+const s = (t) => new TextEncoder().encode(t);
+const b64 = (bytes) => argsBase64(bytes);
+const hex = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+
+/** A token history entry: a transfer event that touched these accounts. */
+export const transfer = (seq, token, ...impacted) => ({
+  seq_num: String(seq),
+  trx: { transaction: { id: `0x1220${String(seq).padStart(64, '0')}` }, receipt: { events: [{ source: token, name: 'token.transfer_event', impacted }] } },
+});
+
+/**
+ * state = {
+ *   chainId,
+ *   code: { address: { sha (64 hex), system?, upload? } },          // contracts (anything else is a wallet)
+ *   tokens: { address: { name, symbol, decimals, supply, balances: { owner: n }, history: [entry] | null } },
+ *   afp: [...], koindx: { pair: {...} },                             // as in liquidity-positions/test/fake-node.js
+ *   periphery: { address, pairs: { 'tokenA|tokenB' (sorted): pair } },
+ *   down: [method or contract that fails],
+ * }
+ */
+export function makeAnswer(state) {
+  state.calls ??= [];
+  const lp = lpAnswer(state);
+  return async (method, params) => {
+    state.calls.push({ method, params });
+    if ((state.down ?? []).includes(method) || (state.down ?? []).includes(params?.contract_id)) throw new Error('node is busy');
+    if (method === 'chain.get_chain_id') return { chain_id: state.chainId ?? MAINNET_CHAIN_ID };
+    if (method === 'chain.invoke_system_call') {
+      const address = base58Encode(decodeFields(base64ToBytes(params.args))[1][0]);
+      const c = state.code?.[address];
+      if (!c) return {};
+      const inner = encodeMessage([[1, Uint8Array.from([0x12, 0x20, ...hex(c.sha)])], [2, Boolean(c.system)], [3, false], [4, false], [5, Boolean(c.upload)]]);
+      return { value: b64(encodeMessage([[1, inner]])) };
+    }
+    if (method === 'account_history.get_account_history') {
+      const t = state.tokens?.[params.address];
+      if (!t || t.history === null) throw new Error('unknown method');
+      const all = [...(t.history ?? [])].sort((a, b) => Number(a.seq_num) - Number(b.seq_num));
+      const seq = params.seq_num === undefined ? null : Number(params.seq_num);
+      const list = params.ascending
+        ? all.filter((e) => seq === null || Number(e.seq_num) >= seq)
+        : all.filter((e) => seq === null || Number(e.seq_num) <= seq).reverse();
+      return { values: list.slice(0, params.limit) };
+    }
+    if (method !== 'chain.read_contract') throw new Error(`unexpected method ${method}`);
+    const { contract_id: id, entry_point: entry } = params;
+    const f = decodeFields(base64ToBytes(params.args ?? ''));
+    const t = state.tokens?.[id];
+    if (t) {
+      if (entry === TOKEN.name) return { result: b64(encodeMessage([[1, s(t.name)]])) };
+      if (entry === TOKEN.symbol) return { result: b64(encodeMessage([[1, s(t.symbol)]])) };
+      if (entry === TOKEN.decimals) return { result: b64(encodeMessage([[1, BigInt(t.decimals)]])) };
+      if (entry === TOKEN.totalSupply) return { result: b64(encodeMessage([[1, BigInt(t.supply)]])) };
+      if (entry === TOKEN.balanceOf) return { result: b64(encodeMessage([[1, BigInt(t.balances?.[base58Encode(f[1][0])] ?? 0)]])) };
+      throw new Error('unknown entry point');
+    }
+    if (state.periphery && id === state.periphery.address && entry === QUOTE.getPair) {
+      const name = (n) => ({ koin: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', vhp: '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq' }[n] ?? n);
+      const key = [name(new TextDecoder().decode(f[1][0])), name(new TextDecoder().decode(f[2][0]))].sort().join('|');
+      const pair = state.periphery.pairs?.[key];
+      return { result: pair ? b64(encodeMessage([[1, await addressBytes(pair)]])) : '' };
+    }
+    return lp(method, params);
+  };
+}
+
+export function fakeFetch(state) {
+  const answer = makeAnswer(state);
+  return async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    let body;
+    try {
+      body = { jsonrpc: '2.0', id: 1, result: await answer(method, params) };
+    } catch (e) {
+      body = { jsonrpc: '2.0', id: 1, error: { message: e.message } };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => body };
+  };
+}
