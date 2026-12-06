@@ -21,6 +21,11 @@ Every reason comes from a tool this repo already has, so there is no second copy
 The grade: start at 100; red takes 35, amber 15, grey 5, green nothing. A is 90+, B 75+, C 60+, D 40+,
 else F. A copy of a famous token, or an address that is not a token, is always F (`GRADING`, `grade()`).
 
+**Who made this token?** (roadmap item 62, mainnet only, not part of the grade): from
+[chain memory](../chain-memory/) (`whoMade()` in `tools/chain-memory/src/summary.js`), the block the token was
+put on chain at, the wallet that paid for the upload, and every other contract that wallet uploaded or paid
+for, each linked to its own report card. Three or more unlisted tokens from one wallet show a warning.
+
 ## Use it in code
 
 ```js

@@ -4,10 +4,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { makeAnswer } from '../test/fake-node.js';
+import { knownLabels } from '../../chain-memory/src/summary.js';
 import { AFP, KOIN, LOCKER, NEW_TOKEN, UP, mainnetState } from '../test/fixtures.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -26,7 +28,7 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
   const port = server.address().port;
   const base = `http://127.0.0.1:${port}/token-report-card/`;
 
-  async function open(query, state) {
+  async function open(query, state, { uploads = null } = {}) {
     const page = await browser.newPage();
     const errors = [];
     const dialogs = [];
@@ -47,6 +49,7 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
         return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
       });
     }
+    if (uploads) await page.route('**/lib/chain-memory/mainnet/uploads.jsonl', (route) => route.fulfill({ contentType: 'application/x-ndjson', body: uploads }));
     await page.goto(base + query);
     return { page, errors, dialogs };
   }
@@ -70,8 +73,47 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(rows.some((r) => r.includes(LOCKER.slice(0, 6))) && rows.some((r) => r.includes(AFP.slice(0, 6))));
     assert.match(await page.getAttribute('#share', 'href'), new RegExp(`\\?token=${UP}$`));
     assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
+    await page.waitForSelector('#maker:not([hidden])');
+    assert.match(await page.textContent('#maker-line'), /Put on chain at block 10,391,239\. Who paid for it is still being read/);
+    assert.match(await page.getAttribute('#maker-more a', 'href'), new RegExp(`chain-memory/\\?address=${UP}$`));
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('who made this token: the paying wallet and its other tokens, with a warning', async () => {
+    const memory = new URL('../../chain-memory/data/mainnet/', import.meta.url);
+    const index = JSON.parse(readFileSync(new URL('contract-index.json', memory), 'utf8'));
+    const lines = readFileSync(new URL('uploads.jsonl', memory), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const PAYER = '1PayerWa11etAddress3333333333333';
+    const siteJson = (p) => JSON.parse(readFileSync(new URL(p, new URL('../../../site/', import.meta.url)), 'utf8'));
+    const labels = knownLabels({ known: siteJson('known-contracts/mainnet.json'), tokenList: siteJson('token-list/mainnet.json') });
+    const others = index.contracts.filter((c) => c.token && c.token.symbol !== 'KOINDX-LP' && !labels.has(c.address) && c.address !== UP).slice(50, 54);
+    const mine = new Set([UP, ...others.map((c) => c.address)]);
+    const uploads = lines.map((u) => JSON.stringify(mine.has(u.contract) ? { ...u, payer: PAYER } : u)).join('\n');
+    const { page, errors } = await open(`?token=${UP}`, await mainnetState(), { uploads });
+    await page.waitForSelector('#maker:not([hidden])');
+    const line = await page.textContent('#maker-line');
+    assert.match(line, /Paid for by wallet 1Payer…3333\. The same wallet made 4 other contracts\./);
+    assert.equal(await page.getAttribute('#maker-line a', 'href'), `../wallet-history/?address=${PAYER}`);
+    assert.match(await page.textContent('#maker-warn'), /made 4 tokens that are not on our verified list/);
+    const trail = await page.locator('#maker-trail li').allTextContents();
+    assert.equal(trail.length, 4);
+    assert.ok(others.every((c) => trail.some((li) => li.includes(`${c.token.symbol} · grade it`))));
+    assert.equal(await page.getAttribute('#maker-trail li:first-child a', 'href'), `?token=${others[0].address}`);
+    // Following a link grades that token, and its maker card points back to UP.
+    await page.click('#maker-trail li:first-child a');
+    await page.waitForFunction((a) => document.getElementById('token').value === a && !document.getElementById('maker').hidden && /other contracts/.test(document.getElementById('maker-line').textContent), others[0].address);
+    assert.ok((await page.locator('#maker-trail li').allTextContents()).some((li) => li.includes('UP · grade it')));
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('a token newer than the chain memory says so', async () => {
+    const { page, errors } = await open(`?token=${NEW_TOKEN}`, await mainnetState());
+    await page.waitForSelector('#maker:not([hidden])');
+    assert.match(await page.textContent('#maker-line'), /not in the chain memory yet/);
+    assert.deepEqual(errors, []);
     await page.close();
   });
 
@@ -101,6 +143,7 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#holder-rows a').count(), 0);
     assert.equal(await page.isVisible('#swap-row'), false);
     assert.match(await page.textContent('#notes'), /test chain/);
+    assert.equal(await page.isHidden('#maker'), true, 'the chain memory is mainnet only');
     assert.deepEqual(errors, []);
     await page.close();
   });

@@ -62,3 +62,24 @@ name yet. Search by function name comes when the contract audit's family data is
 **What we learned.** Four contracts call themselves BTC and exactly one is on our verified list; KOIN has the
 live contract and the old genesis one. A search that puts the verified one first with the others flagged is the
 simplest guard against buying a look-alike.
+
+## Item 62: Who made this token?
+
+**What exists.** Token checkers on other chains (Token Sniffer, RugCheck, DEXTools) show a token's deployer
+and the deployer's other tokens. Koinos explorers show the upload transaction of one contract, but nothing
+listed everything one wallet put on chain (web search and the koinos GitHub organisation, 2026-12-06).
+
+**How it works on Koinos.** A contract lives at the address of the key that uploaded it, so "the maker" is
+first of all that key. The upload transaction also names a payer: often the same key, sometimes another wallet
+that pays for several uploads. That payer is the link between contracts. Chain memory now keeps it for every
+upload (`payer` in `uploads.jsonl`): new uploads take it from the block, and older ones are filled in from
+`transaction_store.get_transactions_by_id` by the 30-minute refresh, up to 1,500 per run (the first scan did
+not save it), only from a transaction we asked for that really uploads that contract.
+
+**What we built.** `whoMade()` in `tools/chain-memory/src/summary.js`, and a "Who made this token?" box on the
+token report card (mainnet only): when it was put on chain, who paid, and a trail of every other contract that
+wallet uploaded or paid for, each linked to its own report card. Three or more unlisted tokens from one wallet
+gives a plain warning. It is not part of the grade: one wallet with several tokens can be an honest project.
+
+**Safety.** Read only, through the same read-only RPC guard (the transaction store read was added to its list).
+Payers are checked as addresses before they are kept or shown, and shown as text.
