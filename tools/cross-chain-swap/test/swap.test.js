@@ -178,7 +178,8 @@ test('known tokens: the chain\'s own coin and listed test USDC; anything else ge
   assert.equal(knownToken('koinos-local', KOIN_TOKEN), false);
   assert.equal(knownToken('evm-1', NATIVE), true);
   assert.equal(knownToken('evm-1', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'), true); // Circle's USDC on Ethereum
-  assert.equal(knownToken('koinos-mainnet', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL'), true); // KOIN
+  assert.equal(knownToken('koinos-mainnet', '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'), true); // KOIN (the live contract)
+  assert.equal(knownToken('koinos-mainnet', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL'), false); // the old system KOIN: refuses user calls
   assert.equal(knownToken('evm-999', NATIVE), false);
 });
 
@@ -188,4 +189,14 @@ test('after a claim was tried (the secret may be public), the maker may claim ag
   assert.match(checkTakerLock(o, late, NOW).join(' '), /too soon/);
   assert.deepEqual(checkTakerLock(o, late, NOW, { retry: true }), []);
   assert.match(checkTakerLock(o, late, NOW + 5 * 60_000, { retry: true }).join(' '), /too soon/);
+});
+
+test('two EVM chains: an offer whose two receiving addresses are the same is refused (it would pay the taker twice)', async () => {
+  const { checkOffer: check } = await import('../src/swap.js');
+  const evmOffer = {
+    v: 1, give: { chain: 'evm-31337', contract: EVM_HTLC, token: 'native', amount: '1' }, want: { chain: 'evm-31338', contract: EVM_HTLC, token: 'native', amount: '2' },
+    makerReceive: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', takerReceive: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', hashlock: 'ab'.repeat(32), makerLock: '1', makerDeadline: 1,
+  };
+  assert.equal(check(evmOffer).want.chain, 'evm-31338', 'two EVM chains are fine');
+  assert.throws(() => check({ ...evmOffer, takerReceive: evmOffer.makerReceive.toLowerCase() }), /receiving addresses are the same/);
 });

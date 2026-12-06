@@ -32,6 +32,10 @@ Windows.
   numbered one after the last with no gaps), mark it `building` when its pull request opens, and
   switch it to `live` (with its `page`) in the pull request that builds it. Keep its id, name and
   number stable. `tests/roadmap.test.js` checks all of this.
+- Roadmap kinds: `tool`, `standard`, `research`, `guide`, and `upgrade` (a numbered change to a tool we
+  already have, named in its `upgrades` field; once live its `page` is that tool's page and the hub shows no
+  card of its own, so no tool is listed twice). Items 58 to 107 are Carl's picks from
+  `docs/chain-memory/next-100.md` (2026-12-06); the other ideas there are phase 2.
 - Before building an item, check whether something like it already exists in the Koinos community
   (official repos, docs.koinos.io/resources, npm, GitHub topic `koinos`). Say what was found, and
   link to or build on it instead of copying.
@@ -114,8 +118,9 @@ Check, and fix anything found, before merging:
   code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
   files on this site. `tests/browser-abi-safety.test.js` lists every file allowed to decode.
 - Web pages: all text shown from chain or user data is escaped; no key or seed input fields;
-  transactions are signed only in the user's wallet (the one exception is the picture book's guest wallet,
-  below); no third-party scripts beyond what the tool
+  transactions are signed only in the user's wallet (two exceptions: the picture book's guest wallet, below,
+  and a gift link's free claim, signed by the one-time gift key in the link and paid by the gift contract; Carl
+  approved keeping gift links, 2026-12-06); no third-party scripts beyond what the tool
   needs, pinned to an exact version.
 - Transaction-building code: the independent review passed, amounts and units (satoshi vs KOIN)
   are checked, and every test ran on the local test chain only.
@@ -203,6 +208,8 @@ npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw
 npm run build:htlc-contract # build the Koinos swap lock contract (used by test:cross-chain-swap)
 npm run build:htlc-evm # build the EVM swap lock contract with the pinned Solidity compiler (used by test:cross-chain-swap)
 npm run test:cross-chain-swap # cross-chain swaps end to end: a local Koinos chain and a local EVM chain, swaps both ways, refunds, attacks, plus its page (needs Docker)
+npm run test:evm-fuzz  # EVM swap contract random-action stress test: thousands of random locks, claims, refunds, freezes, every coin checked (FUZZ_SEED, FUZZ_STEPS)
+npm run scan:evm      # Slither static scan of the EVM swap contract (needs Python: pip install slither-analyzer, solc-select; CI runs it)
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)

@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Gift links · Koinos Tools</title>
-  <meta name="description" content="Give KOIN or any token with a link. Whoever opens it claims the gift to their own wallet; you can take it back until then.">
+  <meta name="description" content="Send KOIN or any token as a gift with a note. It arrives in your friend's wallet right away; nothing to claim. Friend has no wallet yet? Send a gift link.">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -21,30 +21,30 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🎁</span><h1>Gift links</h1></div>
-    <p class="tagline">Send KOIN or a token as a link anyone can claim.</p>
-    <ul class="facts" aria-label="At a glance"><li>No address needed</li><li>Can be free to claim</li><li>Take it back until claimed</li><li>Link or QR code</li></ul>
+    <p class="tagline">Send KOIN or a token as a gift with a note. It arrives right away.</p>
+    <ul class="facts" aria-label="At a glance"><li>Arrives right away</li><li>Your note goes with it</li><li>Address or @name</li><li>Nothing to claim</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>A gift you send as a link. You put tokens in, and get a link. Whoever opens the link picks their own wallet and the gift goes there.</p>
+        <p>A gift of KOIN or any token, sent straight to a friend's wallet with a short note. It is there in a few seconds, and their wallet history says who it is from and shows your note.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
-        <p>You don't need their address, so you can give to a friend who is new to Koinos. Until they claim it, you can take it back, and after it expires it comes back to you.</p>
-        <p class="example"><strong>Example:</strong> it's your nephew's birthday. You make a 20 KOIN gift link and put it in his card as a QR code. He scans it and claims it to his new Kondor wallet.</p>
+        <p>Your friend does nothing: no claiming, no signing, and no KOIN needed. You pay the tiny Mana cost. Friend has no wallet yet? Send a gift link they can claim later instead.</p>
+        <p class="example"><strong>Example:</strong> it's your nephew's birthday. You type @nephew, 20 KOIN and "Happy birthday!", and press Send gift. His wallet shows "Gift of 20 KOIN" with your note.</p>
       </section>
     </div>
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li><strong>To give:</strong> press <strong>Connect Kondor</strong>, pick the token and amount, then press <strong>Make the gift</strong>.</li>
-      <li>Copy the link (or the QR code) <strong>before</strong> you approve in Kondor, and send it.</li>
-      <li><strong>To claim:</strong> open the link, paste your wallet address (or press <strong>Connect Kondor</strong>), then press <strong>Claim for free</strong>. No KOIN needed: the giver paid for it.</li>
-      <li>Changed your mind? Under <strong>My gifts</strong>, press <strong>Take back</strong> on a gift nobody claimed yet.</li>
+      <li>Press <strong>Connect Kondor</strong>.</li>
+      <li>Type your friend's address or @name, the amount and a note.</li>
+      <li>Press <strong>Send gift</strong>, read the check box, and approve in Kondor. It arrives in the next block.</li>
+      <li>Got a gift? Under <strong>Gifts I got</strong>, see each one with its note.</li>
     </ol>
-    <p class="notice safe">This page never asks for your wallet's key or seed phrase. The link holds a one-time gift key that can only send this gift, so <strong>the link is the gift</strong>: share it like cash, only with the person it is for.</p>
+    <p class="notice safe">This page never asks for your wallet's key or seed phrase. Your note is public on the chain, like the gift itself.</p>
 
     <section class="app-card">
       <p id="where" class="where unsure">Checking where gifts can be made…</p>
@@ -69,10 +69,58 @@
         <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
       </details>
 
-      <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span id="wallet" class="hint">Connect to give, claim or take back a gift.</span></p>
+      <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span id="wallet" class="hint">Connect to send a gift.</span></p>
 
+      <section id="send" class="panel">
+        <h2>Send a gift</h2>
+        <div class="form">
+          <label for="send-to">Who gets it (an address or an @name)</label>
+          <input id="send-to" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+          <div id="contacts-row" hidden>
+            <label for="contacts">Or pick from your address book</label>
+            <select id="contacts"><option value="">Pick a saved address…</option></select>
+          </div>
+          <label for="send-amount">Amount</label>
+          <div class="row">
+            <input id="send-amount" type="text" inputmode="decimal" placeholder="20" autocomplete="off" maxlength="30">
+            <select id="send-token-pick" aria-label="Token">
+              <option value="KOIN">KOIN</option>
+              <option value="other">Another token…</option>
+            </select>
+          </div>
+          <div id="send-token-row" hidden>
+            <label for="send-token">Token address</label>
+            <input id="send-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          </div>
+          <label for="send-note">Note (public on the chain)</label>
+          <input id="send-note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
+        </div>
+        <p class="actions"><button id="send-check" type="button">Send gift</button></p>
+        <div id="send-preview" class="where" hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="send-lines"></ul>
+          <ul id="send-findings" class="findings"></ul>
+          <p id="send-danger-row" hidden><label><input id="send-danger-ok" type="checkbox"> I have read the red warning and still want to send this</label></p>
+          <p class="actions"><button id="send-now" type="button">Approve in Kondor</button> <button id="send-cancel" type="button" class="secondary">Cancel</button></p>
+        </div>
+        <p id="send-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="got" class="panel">
+        <h2>Gifts I got</h2>
+        <label for="got-address">Your wallet address</label>
+        <input id="got-address" type="text" data-wallet-fill="koinos" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <p class="actions"><button id="got-show" type="button" class="secondary">Show my gifts</button></p>
+        <ul id="got-list" class="deal-list"></ul>
+        <p id="got-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+
+      <details id="link-gift">
+      <summary>Friend has no wallet yet? Send a gift link instead</summary>
       <section id="make" class="panel">
-        <h2>Make a gift</h2>
+        <h2>Make a gift link</h2>
+        <p class="hint">A gift link holds the gift until your friend claims it to the wallet they make. Until then you can take it back, and after it expires it comes back to you. The link holds a one-time gift key that can only send this gift, so <strong>the link is the gift</strong>: share it like cash.</p>
+        <p id="link-where" class="hint" hidden>The gift contract is not on Koinos mainnet yet, so gift links work only on the local test chain for now (Advanced, above). Sending a gift straight to an address works everywhere.</p>
         <div class="form">
           <label for="amount">Amount</label>
           <div class="row">
@@ -107,8 +155,9 @@
         <p class="hint">Gifts you made, newest first. Connect Kondor to see them.</p>
         <ul id="mine" class="deal-list"></ul>
         <p id="mine-status" class="result" role="status" aria-live="polite"></p>
-        <p class="hint">Want to ask for a payment instead? <a href="../pay-links/">Pay me links</a>.</p>
       </section>
+      </details>
+      <p id="more-links" class="hint">Want to ask for a payment instead? <a href="../pay-links/">Pay me links</a>. Tips for a stream or a shop? <a href="../tip-jar/">Tip jar</a>.</p>
 
       <section id="open" class="panel" hidden>
         <h2>You got a gift</h2>
@@ -121,13 +170,20 @@
         <p class="actions"><button id="use-kondor" type="button" class="secondary" hidden>Claim with my own Kondor instead</button></p>
         <p class="hint">Until your claim is in a block, the giver can still take the gift back.</p>
         <p id="open-status" class="result" role="status" aria-live="polite"></p>
-        <p class="hint">No wallet yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and paste its address above. Want to give a gift yourself? <a href="./">Make your own</a>.</p>
+        <p class="hint">No wallet yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>, make a wallet, and paste its address above. Want to give a gift yourself? <a href="./">Send one</a>.</p>
       </section>
     </section>
 
     <h2>Code example</h2>
-    <p>Make a gift from your own app or bot, and claim one (Node.js 22 or a browser; your wallet signs).</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createGift, claimGiftFree, giftLink, newGiftKey, readGiftLink } from './tools/gift-links/src/gifts.js';
+    <p>Send a gift from your own app or bot, list the gifts a wallet got, or make a gift link (Node.js 22 or a browser; your wallet signs).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { sendGift, giftsReceived } from './tools/gift-links/src/direct.js';
+import { createGift, claimGiftFree, giftLink, newGiftKey, readGiftLink } from './tools/gift-links/src/gifts.js';
+
+// Straight to their wallet with a note (your wallet signs and pays the Mana; nothing to claim):
+await sendGift({ provider, signer, from: signer.getAddress(), to: FRIEND_ADDRESS, token: KOIN, raw: 20_00000000n, note: 'Happy birthday', network: 'mainnet' });
+const { gifts } = await giftsReceived(nodeUrl, FRIEND_ADDRESS); // [{ from, token, arrived, note, txId }]
+
+// Friend has no wallet yet? A gift link:
 
 const gift = newGiftKey(); // a new one-time key, for this gift only
 const link = giftLink({ contract: GIFTS, key: gift.key }); // send this to your friend
@@ -141,6 +197,9 @@ await claimGiftFree({ provider, nodeUrl, network: 'mainnet', link: readGiftLink(
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
+        <li>A gift sent straight to a wallet is one ordinary token transfer from your wallet, with the public memo <code>gift:</code> and your note. Your wallet signs it and pays the Mana. The page checks what Kondor hands back (one transfer, this token, amount, address and note) before sending.</li>
+        <li>"Gifts I got" and the wallet history page read the wallet's history for transfers with a gift memo, and count what the token says actually arrived.</li>
+        <li>The rest of this list is about gift links.</li>
         <li>One shared gift contract holds every gift. No owner, no fee, and its code can never change.</li>
         <li>When you make a gift, this page makes a new one-time "gift key" for it. Only the key's address goes on the chain. The key itself goes in the link, after the <code>#</code>, so it is never sent to any server.</li>
         <li>To claim, the page signs "send gift N to wallet W" with the gift key. The contract checks that signature, so someone who sees the claim on its way can't send the gift anywhere else.</li>

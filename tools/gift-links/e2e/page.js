@@ -73,6 +73,52 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     return page.textContent('#made-link');
   }
 
+  await t.test('Alice sends Bob a gift straight to his wallet with a note; Bob sees it under Gifts I got', async () => {
+    const { page, problems, signed, context } = await open('?network=local', alice);
+    assert.equal(await page.isVisible('#send'), true, 'Send a gift is the first thing on the page');
+    assert.equal(await page.evaluate(() => document.getElementById('link-gift').open), false, 'gift links are folded away');
+    await page.click('#send-check');
+    await status(page, 'send-status', /Connect Kondor first/);
+    await page.click('#connect');
+    await status(page, 'send-status', /Connected/);
+    await page.fill('#send-to', bob.getAddress());
+    await page.fill('#send-amount', '1.25');
+    await page.selectOption('#send-token-pick', 'other');
+    await page.fill('#send-token', KOIN);
+    await page.fill('#send-note', 'Hi <b>Bob</b>, enjoy');
+    await page.click('#send-check');
+    await page.waitForSelector('#send-preview:not([hidden])');
+    const lines = await page.textContent('#send-lines');
+    assert.match(lines, /You send 1\.25 /);
+    assert.match(lines, new RegExp(bob.getAddress()));
+    assert.match(lines, /nothing for them to claim/);
+    assert.match(lines, /“Hi <b>Bob<\/b>, enjoy”/);
+    const before = await balance(bob.getAddress());
+    await page.click('#send-now');
+    await status(page, 'send-status', /Sent! 1\.25 \S+ arrived/);
+    assert.equal(await balance(bob.getAddress()) - before, 125000000n);
+    assert.equal(signed.length, 2, 'the free test run, then the real one');
+    assert.equal(await page.locator('#send-status b, #send-lines b').count(), 0, 'the note is text');
+    assert.deepEqual(problems, []);
+    await context.close();
+
+    // Bob: no claiming. The gift is already his; the page lists it with Alice's note.
+    const bobPage = await open('?network=local', bob);
+    await bobPage.page.click('#connect');
+    assert.equal(await bobPage.page.inputValue('#got-address'), bob.getAddress());
+    // the node's account history can lag its blocks by a minute or more: look again until it catches up
+    for (let i = 0; i < 180; i += 1) {
+      await bobPage.page.waitForFunction(() => !/Looking/.test(document.getElementById('got-status').textContent), null, { timeout: 60_000 });
+      if (/Hi <b>Bob<\/b>, enjoy/.test(await bobPage.page.textContent('#got-list'))) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      await bobPage.page.click('#got-show');
+    }
+    assert.match(await bobPage.page.textContent('#got-list'), /🎁 1\.25 \S+ from .*Hi <b>Bob<\/b>, enjoy/s, `status: ${await bobPage.page.textContent('#got-status')} problems: ${bobPage.problems.join('; ')}`);
+    assert.equal(await bobPage.page.locator('#got-list b').count(), 0, 'the note is text');
+    assert.deepEqual(bobPage.problems, []);
+    await bobPage.context.close();
+  });
+
   let link;
   await t.test('Alice makes a gift: the link shows before Kondor signs, and the gift is listed under My gifts', async () => {
     const { page, problems, signed, context } = await open(`?network=local&contract=${G}`, alice);

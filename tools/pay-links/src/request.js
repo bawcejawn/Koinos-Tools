@@ -50,7 +50,7 @@ export const memoFor = (id) => `pay:${id}`;
 /** A note: one line of plain text, no control or invisible characters, at most LIMITS.note characters. */
 export function cleanNote(text, max = LIMITS.note) {
   return String(text ?? '')
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g, ' ')
+    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\u061c\u180e]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
