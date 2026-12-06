@@ -1,0 +1,1636 @@
+{
+ "methods": {
+  "addVault": {
+   "argument": "vault.vault_item_args",
+   "return": "",
+   "description": "Create a new vault",
+   "entry_point": 3707127278,
+   "entry-point": "0xdcf645ee",
+   "read_only": false,
+   "read-only": false
+  },
+  "addProject": {
+   "argument": "project.add_project_args",
+   "return": "",
+   "description": "Create a new project",
+   "entry_point": 1302721789,
+   "entry-point": "0x4da5f4fd",
+   "read_only": false,
+   "read-only": false
+  },
+  "updateProject": {
+   "argument": "project.update_project_args",
+   "return": "",
+   "description": "Update an existing project's details",
+   "entry_point": 1157135795,
+   "entry-point": "0x44f87db3",
+   "read_only": false,
+   "read-only": false
+  },
+  "addKgip": {
+   "argument": "vault.address",
+   "return": "",
+   "description": "Create a new Kgip",
+   "entry_point": 2947412775,
+   "entry-point": "0xafadf327",
+   "read_only": false,
+   "read-only": false
+  },
+  "deposit": {
+   "argument": "vault.address",
+   "return": "",
+   "description": "Create a new Kgip",
+   "entry_point": 3283745656,
+   "entry-point": "0xc3b9fb78",
+   "read_only": false,
+   "read-only": false
+  },
+  "addVote": {
+   "argument": "vote.add_vote_args",
+   "return": "",
+   "description": "Create a new vote",
+   "entry_point": 2763856746,
+   "entry-point": "0xa4bd1b6a",
+   "read_only": false,
+   "read-only": false
+  },
+  "vote": {
+   "argument": "main.vote_args",
+   "return": "",
+   "description": "Place your vote",
+   "entry_point": 2871477364,
+   "entry-point": "0xab274474",
+   "read_only": false,
+   "read-only": false
+  },
+  "getVotingPower": {
+   "argument": "main.get_voting_power_args",
+   "return": "common.uint32",
+   "description": "Returns the voting power of an address",
+   "entry_point": 1541536774,
+   "entry-point": "0x5be1fc06",
+   "read_only": true,
+   "read-only": true
+  },
+  "getAddressVoted": {
+   "argument": "main.address",
+   "return": "common.boole",
+   "description": "Returns if an address has voted",
+   "entry_point": 4253236578,
+   "entry-point": "0xfd833d62",
+   "read_only": true,
+   "read-only": true
+  },
+  "getUserKgib": {
+   "argument": "common.address",
+   "return": "common.boole",
+   "description": "Returns true if user has Kgib",
+   "entry_point": 199762070,
+   "entry-point": "0x0be82096",
+   "read_only": true,
+   "read-only": true
+  },
+  "unlockVault": {
+   "argument": "main.address",
+   "return": "",
+   "description": "Unlock a vault",
+   "entry_point": 1961970261,
+   "entry-point": "0x74f14a55",
+   "read_only": false,
+   "read-only": false
+  },
+  "setRequiredPercentage": {
+   "argument": "vote.set_required_percentage_args",
+   "return": "",
+   "description": "Set the required percentage for a vote",
+   "entry_point": 3752072232,
+   "entry-point": "0xdfa41428",
+   "read_only": false,
+   "read-only": false
+  },
+  "getVaults": {
+   "argument": "vault.list_args",
+   "return": "vault.list_params_vaults",
+   "description": "Get vaults with parameters",
+   "entry_point": 357099630,
+   "entry-point": "0x1548e86e",
+   "read_only": true,
+   "read-only": true
+  },
+  "getVault": {
+   "argument": "vault.get_vault_args",
+   "return": "vault.vault_item",
+   "description": "Get a single vault",
+   "entry_point": 2223728749,
+   "entry-point": "0x848b686d",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTotalProjects": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total vaults count",
+   "entry_point": 3126394314,
+   "entry-point": "0xba58fdca",
+   "read_only": true,
+   "read-only": true
+  },
+  "getProjects": {
+   "argument": "",
+   "return": "project.list_params_projects",
+   "description": "Gets all projects",
+   "entry_point": 1575480819,
+   "entry-point": "0x5de7edf3",
+   "read_only": true,
+   "read-only": true
+  },
+  "getProject": {
+   "argument": "project.get_project_args",
+   "return": "project.project_item",
+   "description": "Gets a single project",
+   "entry_point": 2051060075,
+   "entry-point": "0x7a40b16b",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTotalVaults": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total vaults count",
+   "entry_point": 3628170404,
+   "entry-point": "0xd8417ca4",
+   "read_only": true,
+   "read-only": true
+  },
+  "getVotes": {
+   "argument": "vote.list_args",
+   "return": "vote.list_params_votes",
+   "description": "Get votes with parameters",
+   "entry_point": 3258103987,
+   "entry-point": "0xc232b8b3",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTotalVotes": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total votes count",
+   "entry_point": 3215364947,
+   "entry-point": "0xbfa69353",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyVaultsCount": {
+   "argument": "common.address",
+   "return": "common.uint32",
+   "description": "Get count of my created vaults",
+   "entry_point": 3827591936,
+   "entry-point": "0xe4246b00",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyLockedVaultsCount": {
+   "argument": "common.address",
+   "return": "common.uint32",
+   "description": "Get count of my created vaults",
+   "entry_point": 1533520474,
+   "entry-point": "0x5b67aa5a",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyVaults": {
+   "argument": "vault.list_address_args",
+   "return": "vault.list_params_vaults",
+   "description": "Get my created vaults",
+   "entry_point": 3759382369,
+   "entry-point": "0xe0139f61",
+   "read_only": true,
+   "read-only": true
+  },
+  "hasLockedVault": {
+   "argument": "vault.address",
+   "return": "common.boole",
+   "description": "Returns true if a user has a locked vault",
+   "entry_point": 2698203083,
+   "entry-point": "0xa0d34fcb",
+   "read_only": true,
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Set owner",
+   "entry_point": 961275650,
+   "entry-point": "0x394be702",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_owner": {
+   "argument": "ownablemap.args",
+   "return": "common.address",
+   "description": "Get owner",
+   "entry_point": 3970686139,
+   "entry-point": "0xecabdcbb",
+   "read_only": true,
+   "read-only": true
+  },
+  "get_unlock_time": {
+   "argument": "ownablemap.args",
+   "return": "common.uint64",
+   "description": "Get unlock time",
+   "entry_point": 289652369,
+   "entry-point": "0x1143be91",
+   "read_only": true,
+   "read-only": true
+  },
+  "ownership_lock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Lock the ownership. The time must be in milliseconds",
+   "entry_point": 1883477030,
+   "entry-point": "0x70439426",
+   "read_only": false,
+   "read-only": false
+  },
+  "ownership_unlock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Unlock ownership",
+   "entry_point": 2621556904,
+   "entry-point": "0x9c41c8a8",
+   "read_only": false,
+   "read-only": false
+  }
+ },
+ "types": "CqoDCgxjb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIpCgdhZGRyZXNzEh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQibgoJbGlzdF9hcmdzEhoKBXN0YXJ0GAEgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSLwoJZGlyZWN0aW9uGAMgASgOMhEuY29tbW9uLmRpcmVjdGlvblIJZGlyZWN0aW9uIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHMqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8zCsMBChBvd25hYmxlbWFwLnByb3RvEgpvd25hYmxlbWFwGgxjb21tb24ucHJvdG8ijAEKBGFyZ3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSKwoHYWRkcmVzcxgCIAEoCzIPLmNvbW1vbi5hZGRyZXNzSABSB2FkZHJlc3MSKAoGdWludDY0GAMgASgLMg4uY29tbW9uLnVpbnQ2NEgAUgZ1aW50NjRCBgoEa2luZGIGcHJvdG8zCo4HCgptYWluLnByb3RvEgRtYWluGgxvcmRlcnMucHJvdG8aDGNvbW1vbi5wcm90bxoUa29pbm9zL29wdGlvbnMucHJvdG8iVwoGdWludDY0EiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEiYKBnVpbnQ2NBgCIAEoCzIOLmNvbW1vbi51aW50NjRSBnVpbnQ2NCJQCgdhZGRyZXNzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEh4KB2FkZHJlc3MYAiABKAxCBIC1GAZSB2FkZHJlc3MiNAoLc3ViY29udHJhY3QSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQirwEKCXZvdGVfYXJncxIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyEhcKB3ZvdGVfaWQYAiABKA1SBnZvdGVJZBIaCghwb3NpdGl2ZRgDIAEoCFIIcG9zaXRpdmUSGgoIbmVnYXRpdmUYBCABKAhSCG5lZ2F0aXZlEhgKB2Fic3RhaW4YBSABKAhSB2Fic3RhaW4SHQoKcHJvamVjdF9pZBgGIAEoDVIJcHJvamVjdElkImYKCWxpc3RfYXJncxIUCgVzdGFydBgBIAEoDVIFc3RhcnQSFAoFbGltaXQYAiABKAVSBWxpbWl0Ei0KCWRpcmVjdGlvbhgDIAEoDjIPLm1haW4uZGlyZWN0aW9uUglkaXJlY3Rpb24ijgEKEWxpc3RfYWRkcmVzc19hcmdzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSFAoFc3RhcnQYAiABKA1SBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBItCglkaXJlY3Rpb24YBCABKA4yDy5tYWluLmRpcmVjdGlvblIJZGlyZWN0aW9uIjAKE29yZGVyX3BhcmFtc19yZXN1bHQSGQoIb3JkZXJfaWQYASABKA1SB29yZGVySWQiVgoVZ2V0X3ZvdGluZ19wb3dlcl9hcmdzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSHQoKcHJvamVjdF9pZBgCIAEoDVIJcHJvamVjdElkKioKCWRpcmVjdGlvbhINCglhc2NlbmRpbmcQABIOCgpkZXNjZW5kaW5nEAFiBnByb3RvMwqdCQoLdmF1bHQucHJvdG8SBXZhdWx0GhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCKJAQoKdmF1bHRfaXRlbRIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyEhsKBm5mdF9pZBgCIAEoDEIEgLUYAlIFbmZ0SWQSHwoJZGF0ZV9sb2NrGAMgASgEQgIwAVIIZGF0ZUxvY2sSIwoLZGF0ZV91bmxvY2sYBCABKARCAjABUgpkYXRlVW5sb2NrIkgKD3ZhdWx0X2l0ZW1fYXJncxIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyEhsKBm5mdF9pZBgCIAEoDEIEgLUYAlIFbmZ0SWQiXQoRdmF1bHRfaXRlbV9yZXN1bHQSMAoKdmF1bHRfaXRlbRgBIAEoCzIRLnZhdWx0LnZhdWx0X2l0ZW1SCXZhdWx0SXRlbRIWCgZsb2NrZWQYAiABKAhSBmxvY2tlZCIlCg1saXN0X215VmF1bHRzEhQKBWl0ZW1zGAEgAygNUgVpdGVtcyJ1ChJsaXN0X3BhcmFtc19yZXN1bHQSGQoIdmF1bHRfaWQYASABKA1SB3ZhdWx0SWQSRAoRdmF1bHRfaXRlbV9yZXN1bHQYAiABKAsyGC52YXVsdC52YXVsdF9pdGVtX3Jlc3VsdFIPdmF1bHRJdGVtUmVzdWx0IkUKEmxpc3RfcGFyYW1zX3ZhdWx0cxIvCgV2YWx1ZRgBIAMoCzIZLnZhdWx0Lmxpc3RfcGFyYW1zX3Jlc3VsdFIFdmFsdWUiZwoJbGlzdF9hcmdzEhQKBXN0YXJ0GAEgASgNUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSLgoJZGlyZWN0aW9uGAMgASgOMhAudmF1bHQuZGlyZWN0aW9uUglkaXJlY3Rpb24ijwEKEWxpc3RfYWRkcmVzc19hcmdzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSFAoFc3RhcnQYAiABKA1SBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBIuCglkaXJlY3Rpb24YBCABKA4yEC52YXVsdC5kaXJlY3Rpb25SCWRpcmVjdGlvbiIrCg5nZXRfdmF1bHRfYXJncxIZCgh2YXVsdF9pZBgBIAEoDVIHdmF1bHRJZCJEChBnZXRfdmF1bHRfcmVzdWx0EjAKCnZhdWx0X2l0ZW0YASABKAsyES52YXVsdC52YXVsdF9pdGVtUgl2YXVsdEl0ZW0qKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8zCtYQCgp2b3RlLnByb3RvEgR2b3RlGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCKFAQocc2V0X3JlcXVpcmVkX3BlcmNlbnRhZ2VfYXJncxIXCgd2b3RlX2lkGAEgASgNUgZ2b3RlSWQSGAoEdXNlchgCIAEoDEIEgLUYBlIEdXNlchIyChJyZXF1aXJlZFBlcmNlbnRhZ2UYAyABKARCAjABUhJyZXF1aXJlZFBlcmNlbnRhZ2Ui+gEKDWFkZF92b3RlX2FyZ3MSGAoEdXNlchgBIAEoDEIEgLUYBlIEdXNlchIUCgV0aXRsZRgCIAEoCVIFdGl0bGUSIAoLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9uEhoKCG92ZXJ2aWV3GAQgASgJUghvdmVydmlldxIeCgptb3RpdmF0aW9uGAUgASgJUgptb3RpdmF0aW9uEiYKDmltcGxlbWVudGF0aW9uGAYgASgJUg5pbXBsZW1lbnRhdGlvbhIUCgVsYWJlbBgHIAEoCVIFbGFiZWwSHQoKcHJvamVjdF9pZBgIIAEoDVIJcHJvamVjdElkIp4CCgl2b3RlX2l0ZW0SFAoFdGl0bGUYASABKAlSBXRpdGxlEiAKC2Rlc2NyaXB0aW9uGAIgASgJUgtkZXNjcmlwdGlvbhIhCgp0aW1lX3N0YXJ0GAMgASgEQgIwAVIJdGltZVN0YXJ0Eh0KCHRpbWVfZW5kGAQgASgEQgIwAVIHdGltZUVuZBIaCghvdmVydmlldxgFIAEoCVIIb3ZlcnZpZXcSHgoKbW90aXZhdGlvbhgGIAEoCVIKbW90aXZhdGlvbhImCg5pbXBsZW1lbnRhdGlvbhgHIAEoCVIOaW1wbGVtZW50YXRpb24SFAoFbGFiZWwYCCABKAlSBWxhYmVsEh0KCnByb2plY3RfaWQYCSABKA1SCXByb2plY3RJZCLPAwoQdm90ZV9pdGVtX3Jlc3VsdBIsCgl2b3RlX2l0ZW0YASABKAsyDy52b3RlLnZvdGVfaXRlbVIIdm90ZUl0ZW0SFgoGYWN0aXZlGAIgASgIUgZhY3RpdmUSHwoLdm90ZXNfdG90YWwYAyABKA1SCnZvdGVzVG90YWwSNAoUdm90ZXNfdG90YWxfcmVxdWlyZWQYBCABKARCAjABUhJ2b3Rlc1RvdGFsUmVxdWlyZWQSJQoOdm90ZXNfcG9zaXRpdmUYBSABKA1SDXZvdGVzUG9zaXRpdmUSJQoOdm90ZXNfbmVnYXRpdmUYBiABKA1SDXZvdGVzTmVnYXRpdmUSFgoGcGFzc2VkGAcgASgIUgZwYXNzZWQSFgoGZmFpbGVkGAggASgIUgZmYWlsZWQSKAoNZ29hdHNORlRDb3VudBgJIAEoBEICMAFSDWdvYXRzTkZUQ291bnQSMgoScmVxdWlyZWRQcmVjZW50YWdlGAogASgEQgIwAVIScmVxdWlyZWRQcmVjZW50YWdlEiMKDXZvdGVzX2Fic3RhaW4YCyABKA1SDHZvdGVzQWJzdGFpbhIdCgpwcm9qZWN0X2lkGAwgASgNUglwcm9qZWN0SWQibwoSbGlzdF9wYXJhbXNfcmVzdWx0EhcKB3ZvdGVfaWQYASABKA1SBnZvdGVJZBJAChB2b3RlX2l0ZW1fcmVzdWx0GAIgASgLMhYudm90ZS52b3RlX2l0ZW1fcmVzdWx0Ug52b3RlSXRlbVJlc3VsdCJDChFsaXN0X3BhcmFtc192b3RlcxIuCgV2YWx1ZRgBIAMoCzIYLnZvdGUubGlzdF9wYXJhbXNfcmVzdWx0UgV2YWx1ZSKzAQoJdm90ZV9hcmdzEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISFwoHdm90ZV9pZBgCIAEoDVIGdm90ZUlkEhoKCHBvc2l0aXZlGAMgASgIUghwb3NpdGl2ZRIhCgx2b3RpbmdfcG93ZXIYBCABKA1SC3ZvdGluZ1Bvd2VyEhoKCG5lZ2F0aXZlGAUgASgIUghuZWdhdGl2ZRIYCgdhYnN0YWluGAYgASgIUgdhYnN0YWluImQKEHVwZGF0ZV92b3RlX2FyZ3MSGAoEdXNlchgBIAEoDEIEgLUYBlIEdXNlchIXCgd2b3RlX2lkGAIgASgNUgZ2b3RlSWQSHQoIdGltZV9lbmQYAyABKARCAjABUgd0aW1lRW5kImYKCWxpc3RfYXJncxIUCgVzdGFydBgBIAEoDVIFc3RhcnQSFAoFbGltaXQYAiABKAVSBWxpbWl0Ei0KCWRpcmVjdGlvbhgDIAEoDjIPLnZvdGUuZGlyZWN0aW9uUglkaXJlY3Rpb24ijgEKEWxpc3RfYWRkcmVzc19hcmdzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSFAoFc3RhcnQYAiABKA1SBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBItCglkaXJlY3Rpb24YBCABKA4yDy52b3RlLmRpcmVjdGlvblIJZGlyZWN0aW9uKioKCWRpcmVjdGlvbhINCglhc2NlbmRpbmcQABIOCgpkZXNjZW5kaW5nEAFiBnByb3RvMwq2BAoLdG9rZW4ucHJvdG8SBXRva2VuGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIk4KBGluZm8SEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCghkZWNpbWFscxgDIAEoDVIIZGVjaW1hbHMiLQoPYmFsYW5jZV9vZl9hcmdzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciJZCg10cmFuc2Zlcl9hcmdzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiOwoJbWludF9hcmdzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIj8KCWJ1cm5fYXJncxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiKgoOYmFsYW5jZV9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZWIGcHJvdG8zCrwJCg1wcm9qZWN0LnByb3RvEgdwcm9qZWN0GhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCLtAQoMcHJvamVjdF9pdGVtEhIKBG5hbWUYASABKAlSBG5hbWUSIAoLZGVzY3JpcHRpb24YAiABKAlSC2Rlc2NyaXB0aW9uEhIKBGxvZ28YAyABKAlSBGxvZ28SIAoJcHJvcG9zYWxzGAQgASgEQgIwAVIJcHJvcG9zYWxzEhoKBW93bmVyGAUgASgMQgSAtRgGUgVvd25lchIgCghjb250cmFjdBgGIAEoDEIEgLUYBlIIY29udHJhY3QSMwoTYXR0ZW5kYW5jZV9yZXF1aXJlZBgHIAEoBEICMAFSEmF0dGVuZGFuY2VSZXF1aXJlZCIxChBnZXRfcHJvamVjdF9hcmdzEh0KCnByb2plY3RfaWQYASABKA1SCXByb2plY3RJZCJtChJsaXN0X3BhcmFtc19yZXN1bHQSHQoKcHJvamVjdF9pZBgBIAEoDVIJcHJvamVjdElkEjgKDHByb2plY3RfaXRlbRgCIAEoCzIVLnByb2plY3QucHJvamVjdF9pdGVtUgtwcm9qZWN0SXRlbSJJChRsaXN0X3BhcmFtc19wcm9qZWN0cxIxCgV2YWx1ZRgBIAMoCzIbLnByb2plY3QubGlzdF9wYXJhbXNfcmVzdWx0UgV2YWx1ZSLxAQoQYWRkX3Byb2plY3RfYXJncxISCgRuYW1lGAEgASgJUgRuYW1lEiAKC2Rlc2NyaXB0aW9uGAIgASgJUgtkZXNjcmlwdGlvbhISCgRsb2dvGAMgASgJUgRsb2dvEiAKCXByb3Bvc2FscxgEIAEoBEICMAFSCXByb3Bvc2FscxIaCgVvd25lchgFIAEoDEIEgLUYBlIFb3duZXISIAoIY29udHJhY3QYBiABKAxCBIC1GAZSCGNvbnRyYWN0EjMKE2F0dGVuZGFuY2VfcmVxdWlyZWQYByABKARCAjABUhJhdHRlbmRhbmNlUmVxdWlyZWQizwEKE3VwZGF0ZV9wcm9qZWN0X2FyZ3MSHQoKcHJvamVjdF9pZBgBIAEoDVIJcHJvamVjdElkEhIKBG5hbWUYAiABKAlSBG5hbWUSIAoLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9uEhIKBGxvZ28YBCABKAlSBGxvZ28SGgoFb3duZXIYBSABKAxCBIC1GAZSBW93bmVyEjMKE2F0dGVuZGFuY2VfcmVxdWlyZWQYBiABKARCAjABUhJhdHRlbmRhbmNlUmVxdWlyZWQqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ownablemap": {
+    "nested": {
+     "args": {
+      "oneofs": {
+       "kind": {
+        "oneof": [
+         "address",
+         "uint64"
+        ]
+       }
+      },
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "common.address",
+        "id": 2
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "main": {
+    "nested": {
+     "uint64": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 2
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "subcontract": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "vote_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "vote_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "positive": {
+        "type": "bool",
+        "id": 3
+       },
+       "negative": {
+        "type": "bool",
+        "id": 4
+       },
+       "abstain": {
+        "type": "bool",
+        "id": 5
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 6
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     },
+     "order_params_result": {
+      "fields": {
+       "order_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "get_voting_power_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     }
+    }
+   },
+   "orders": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "order_item_args": {
+      "fields": {
+       "orderType": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fromAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "toAmount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "order_item": {
+      "fields": {
+       "orderType": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fromAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "toAmount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "listingDate": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "fees": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "payout": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "sold_item": {
+      "fields": {
+       "sold": {
+        "type": "bool",
+        "id": 1
+       },
+       "soldDate": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "cancel_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "buy_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "order_params_result": {
+      "fields": {
+       "order_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "order_item": {
+        "type": "orders.order_item",
+        "id": 2
+       },
+       "sold_item": {
+        "type": "orders.sold_item",
+        "id": 3
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "list_orders": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "orders.order_params_result",
+        "id": 1
+       }
+      }
+     },
+     "list_myOrders": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "vault": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "vault_item": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "nft_id": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "date_lock": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "date_unlock": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "vault_item_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "nft_id": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "vault_item_result": {
+      "fields": {
+       "vault_item": {
+        "type": "vault_item",
+        "id": 1
+       },
+       "locked": {
+        "type": "bool",
+        "id": 2
+       }
+      }
+     },
+     "list_myVaults": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "list_params_result": {
+      "fields": {
+       "vault_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "vault_item_result": {
+        "type": "vault_item_result",
+        "id": 2
+       }
+      }
+     },
+     "list_params_vaults": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "vault.list_params_result",
+        "id": 1
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     },
+     "get_vault_args": {
+      "fields": {
+       "vault_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "get_vault_result": {
+      "fields": {
+       "vault_item": {
+        "type": "vault_item",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "vote": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "set_required_percentage_args": {
+      "fields": {
+       "vote_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "requiredPercentage": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "add_vote_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "title": {
+        "type": "string",
+        "id": 2
+       },
+       "description": {
+        "type": "string",
+        "id": 3
+       },
+       "overview": {
+        "type": "string",
+        "id": 4
+       },
+       "motivation": {
+        "type": "string",
+        "id": 5
+       },
+       "implementation": {
+        "type": "string",
+        "id": 6
+       },
+       "label": {
+        "type": "string",
+        "id": 7
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 8
+       }
+      }
+     },
+     "vote_item": {
+      "fields": {
+       "title": {
+        "type": "string",
+        "id": 1
+       },
+       "description": {
+        "type": "string",
+        "id": 2
+       },
+       "time_start": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "time_end": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "overview": {
+        "type": "string",
+        "id": 5
+       },
+       "motivation": {
+        "type": "string",
+        "id": 6
+       },
+       "implementation": {
+        "type": "string",
+        "id": 7
+       },
+       "label": {
+        "type": "string",
+        "id": 8
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 9
+       }
+      }
+     },
+     "vote_item_result": {
+      "fields": {
+       "vote_item": {
+        "type": "vote_item",
+        "id": 1
+       },
+       "active": {
+        "type": "bool",
+        "id": 2
+       },
+       "votes_total": {
+        "type": "uint32",
+        "id": 3
+       },
+       "votes_total_required": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "votes_positive": {
+        "type": "uint32",
+        "id": 5
+       },
+       "votes_negative": {
+        "type": "uint32",
+        "id": 6
+       },
+       "passed": {
+        "type": "bool",
+        "id": 7
+       },
+       "failed": {
+        "type": "bool",
+        "id": 8
+       },
+       "goatsNFTCount": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "requiredPrecentage": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "votes_abstain": {
+        "type": "uint32",
+        "id": 11
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 12
+       }
+      }
+     },
+     "list_params_result": {
+      "fields": {
+       "vote_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "vote_item_result": {
+        "type": "vote_item_result",
+        "id": 2
+       }
+      }
+     },
+     "list_params_votes": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "vote.list_params_result",
+        "id": 1
+       }
+      }
+     },
+     "vote_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "vote_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "positive": {
+        "type": "bool",
+        "id": 3
+       },
+       "voting_power": {
+        "type": "uint32",
+        "id": 4
+       },
+       "negative": {
+        "type": "bool",
+        "id": 5
+       },
+       "abstain": {
+        "type": "bool",
+        "id": 6
+       }
+      }
+     },
+     "update_vote_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "vote_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "time_end": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     }
+    }
+   },
+   "token": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "balance_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "project": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "project_item": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "description": {
+        "type": "string",
+        "id": 2
+       },
+       "logo": {
+        "type": "string",
+        "id": 3
+       },
+       "proposals": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "contract": {
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "attendance_required": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "get_project_args": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "list_params_result": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "project_item": {
+        "type": "project_item",
+        "id": 2
+       }
+      }
+     },
+     "list_params_projects": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "project.list_params_result",
+        "id": 1
+       }
+      }
+     },
+     "add_project_args": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "description": {
+        "type": "string",
+        "id": 2
+       },
+       "logo": {
+        "type": "string",
+        "id": 3
+       },
+       "proposals": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "contract": {
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "attendance_required": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "update_project_args": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "name": {
+        "type": "string",
+        "id": 2
+       },
+       "description": {
+        "type": "string",
+        "id": 3
+       },
+       "logo": {
+        "type": "string",
+        "id": 4
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "attendance_required": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "ownership_transferred": {
+   "argument": "common.address"
+  }
+ }
+}

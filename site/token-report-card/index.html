@@ -22,7 +22,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>One grade for any Koinos token, A to F, with a short reason for each check: is it the real one or a copy, can its code change, does it have taxes, who holds it, and how deep its pools are.</p>
+        <p>One grade for any Koinos token, A to F, with a short reason for each check: is it the real one or a copy, can its code change, does it have taxes, who holds it, how deep its pools are, and who made it (with everything else that wallet made).</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -78,6 +78,13 @@
         </p>
         <h2>Why this grade</h2>
         <ul id="reasons" class="findings"></ul>
+        <section id="maker" class="maker" hidden>
+          <h2>Who made this token?</h2>
+          <p id="maker-line"></p>
+          <p id="maker-warn" class="notice" hidden></p>
+          <ol id="maker-trail" class="maker-trail"></ol>
+          <p id="maker-more" class="hint"></p>
+        </section>
         <details>
           <summary>Largest holders</summary>
           <table>

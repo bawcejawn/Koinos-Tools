@@ -1,0 +1,140 @@
+{
+ "methods": {
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "common.boole",
+   "description": "Authorize function",
+   "entry_point": 1244511632,
+   "entry-point": "0x4a2dbd90",
+   "read_only": false,
+   "read-only": false
+  },
+  "add_manager": {
+   "argument": "common.address",
+   "return": "",
+   "description": "Add a manager of the mana",
+   "entry_point": 1009910770,
+   "entry-point": "0x3c3203f2",
+   "read_only": false,
+   "read-only": false
+  },
+  "remove_manager": {
+   "argument": "common.address",
+   "return": "",
+   "description": "Remove a manager of the mana",
+   "entry_point": 243180044,
+   "entry-point": "0x0e7ea20c",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_managers": {
+   "argument": "common.list_args",
+   "return": "common.addresses",
+   "description": "Get managers",
+   "entry_point": 2648915003,
+   "entry-point": "0x9de33c3b",
+   "read_only": true,
+   "read-only": true
+  }
+ },
+ "types": "CqoDCgxjb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIpCgdhZGRyZXNzEh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQibgoJbGlzdF9hcmdzEhoKBXN0YXJ0GAEgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSLwoJZGlyZWN0aW9uGAMgASgOMhEuY29tbW9uLmRpcmVjdGlvblIJZGlyZWN0aW9uIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHMqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "manager_added": {
+   "argument": "common.address"
+  },
+  "manager_removed": {
+   "argument": "common.address"
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "methods": {
+  "limit_tokens": {
+   "argument": "sale.limit_tokens_arguments",
+   "return": "sale.empty_object",
+   "description": "method to buy tokens",
+   "entry-point": "0x854197db",
+   "read-only": false
+  },
+  "buy_tokens": {
+   "argument": "sale.buy_tokens_arguments",
+   "return": "sale.empty_object",
+   "description": "method to buy tokens",
+   "entry-point": "0x9dfad447",
+   "read-only": false
+  },
+  "buy_internal": {
+   "argument": "sale.buy_internal_arguments",
+   "return": "sale.empty_object",
+   "description": "method for internal purchase",
+   "entry-point": "0x7cb230bd",
+   "read-only": false
+  },
+  "get_tokens": {
+   "argument": "sale.get_tokens_arguments",
+   "return": "sale.sale_object",
+   "description": "review users token purchase",
+   "entry-point": "0x7d5b5ed7",
+   "read-only": true
+  },
+  "get_info": {
+   "argument": "sale.get_info_arguments",
+   "return": "sale.status_object",
+   "description": "returns information from the sale",
+   "entry-point": "0xbd7f6850",
+   "read-only": true
+  }
+ },
+ "types": "CooGChlhc3NlbWJseS9wcm90by9zYWxlLnByb3RvEgRzYWxlGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCJSCg1zdGF0dXNfb2JqZWN0EhoKBmVudHJ5cxgBIAEoBEICMAFSBmVudHJ5cxIlCgxhbW91bnRfdG90YWwYAiABKARCAjABUgthbW91bnRUb3RhbCJZCgtzYWxlX29iamVjdBIUCgVlbnRyeRgBIAEoCFIFZW50cnkSGgoGYW1vdW50GAIgASgEQgIwAVIGYW1vdW50EhgKBWxpbWl0GAMgASgEQgIwAVIFbGltaXQiSgoWbGltaXRfdG9rZW5zX2FyZ3VtZW50cxIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SGgoGYW1vdW50GAIgASgEQgIwAVIGYW1vdW50ImIKFGJ1eV90b2tlbnNfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhoKBmFtb3VudBgDIAEoBEICMAFSBmFtb3VudCJKChZidXlfaW50ZXJuYWxfYXJndW1lbnRzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIaCgZhbW91bnQYAiABKARCAjABUgZhbW91bnQiMAoUZ2V0X3Rva2Vuc19hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbSIUChJnZXRfaW5mb19hcmd1bWVudHMiRgoOcHVyY2hhc2VfZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIaCgZhbW91bnQYAiABKARCAjABUgZhbW91bnRiBnByb3RvMw=="
+}

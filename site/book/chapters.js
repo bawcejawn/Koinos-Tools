@@ -196,6 +196,12 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'contract-finder',
+        text: 'Sam types BTC into a big search box. Four coins pop up. Only one has the green Verified badge. That is the one.',
+        scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['magnifier', 'tag'], say: 'Found it!' },
+        tools: ['contract-finder'],
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },

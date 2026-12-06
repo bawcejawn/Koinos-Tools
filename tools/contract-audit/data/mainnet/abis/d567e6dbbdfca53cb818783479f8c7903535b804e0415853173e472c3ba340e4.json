@@ -1,0 +1,82 @@
+{
+ "methods": {
+  "name": {
+   "argument": "token.name_arguments",
+   "return": "token.str",
+   "description": "Get name of the token",
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "token.symbol_arguments",
+   "return": "token.str",
+   "description": "Get the symbol of the token",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "decimals": {
+   "argument": "token.decimals_arguments",
+   "return": "token.uint32",
+   "description": "Get the decimals of the token",
+   "entry-point": "0xee80fd2f",
+   "read-only": true
+  },
+  "get_info": {
+   "argument": "token.get_info_arguments",
+   "return": "token.info",
+   "description": "Get name, symbol and decimals",
+   "entry-point": "0xbd7f6850",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "token.total_supply_arguments",
+   "return": "token.uint64",
+   "description": "Get total supply",
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "token.balance_of_arguments",
+   "return": "token.uint64",
+   "description": "Get balance of an account 7",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "allowance": {
+   "argument": "token.allowance_arguments",
+   "return": "token.uint64",
+   "description": "Get balance of an account2",
+   "entry-point": "0x32f09fa1",
+   "read-only": true
+  },
+  "mint": {
+   "argument": "token.mint_arguments",
+   "return": "token.empty_object",
+   "description": "mint tokens",
+   "entry-point": "0xdc6f17bb",
+   "read-only": true
+  },
+  "burn": {
+   "argument": "token.burn_arguments",
+   "return": "token.empty_object",
+   "description": "burn tokens",
+   "entry-point": "0x859facc5",
+   "read-only": true
+  },
+  "transfer": {
+   "argument": "token.transfer_arguments",
+   "return": "token.empty_object",
+   "description": "transfer tokens",
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "token.approve_arguments",
+   "return": "token.empty_object",
+   "description": "approve tokens",
+   "entry-point": "0x74e21680",
+   "read-only": false
+  }
+ },
+ "types": "CqoJChphc3NlbWJseS9wcm90by90b2tlbi5wcm90bxIFdG9rZW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIhsKA3N0chIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiHgoGdWludDMyEhQKBXZhbHVlGAEgASgNUgV2YWx1ZSIiCgZ1aW50NjQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIdCgVib29sZRIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiDgoMZW1wdHlfb2JqZWN0Ik4KBGluZm8SEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCghkZWNpbWFscxgDIAEoDVIIZGVjaW1hbHMiEAoObmFtZV9hcmd1bWVudHMiEgoQc3ltYm9sX2FyZ3VtZW50cyIUChJkZWNpbWFsc19hcmd1bWVudHMiFAoSZ2V0X2luZm9fYXJndW1lbnRzIhgKFnRvdGFsX3N1cHBseV9hcmd1bWVudHMiMgoUYmFsYW5jZV9vZl9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIlEKE2FsbG93YW5jZV9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEh4KB3NwZW5kZXIYAiABKAxCBIC1GAZSB3NwZW5kZXIiQAoObWludF9hcmd1bWVudHMSFAoCdG8YASABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiRAoOYnVybl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIl4KEnRyYW5zZmVyX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlImkKEWFwcHJvdmVfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIeCgdzcGVuZGVyGAIgASgMQgSAtRgGUgdzcGVuZGVyEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiQAoKYnVybl9ldmVudBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiZQoNYXBwcm92ZV9ldmVudBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHc3BlbmRlchgCIAEoDEIEgLUYBlIHc3BlbmRlchIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIjwKCm1pbnRfZXZlbnQSFAoCdG8YASABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiWgoOdHJhbnNmZXJfZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZWIGcHJvdG8z"
+}

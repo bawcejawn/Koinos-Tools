@@ -1,0 +1,38 @@
+{
+  "$comment": "Hand-written names for code families, keyed by code fingerprint (sha256 of the wasm). Each needs a source link that shows where the name comes from (a published build with the same fingerprint, or the project's own repo). These win over every other name source (tools/contract-audit/src/names.js). Summaries say what the code does in plain words, checked against the functions found in the code.",
+  "families": {
+    "3c22c48d5778e0b4e608cacc5edfb5f49160f505fc8cfe1ef884982d70c5a3ee": {
+      "name": "Veive smart account 1.1.1",
+      "kind": "smart-wallet",
+      "project": "Veive",
+      "source": { "name": "@veive-io/account-as 1.1.1 on npm (same fingerprint)", "url": "https://www.npmjs.com/package/@veive-io/account-as/v/1.1.1" },
+      "summary": "A smart wallet run by modules: installed modules check signatures, set limits and approve each action. Whoever controls the account installs or removes modules."
+    },
+    "d972e7924808c5478decfdb825eb94fcc21f1b7515347eefd85ee98aadac8a89": {
+      "name": "Veive smart account 2.0.0",
+      "kind": "smart-wallet",
+      "project": "Veive",
+      "source": { "name": "@veive-io/account-as 2.0.0 on npm (same fingerprint)", "url": "https://www.npmjs.com/package/@veive-io/account-as/v/2.0.0" },
+      "summary": "A smart wallet run by modules (signatures, passkeys, limits). This version also decides who may replace its own code."
+    },
+    "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b": {
+      "name": "Fogata KOIN staking pool",
+      "kind": "pool",
+      "project": "Fogata (Koinos Box)",
+      "source": { "name": "@koinosbox/contracts 1.0.6 on npm, fogata.wasm (same fingerprint)", "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6" },
+      "summary": "People stake KOIN; the pool burns it for block production and shares rewards and Mana. Its owner sets the pool's settings and who gets a cut."
+    },
+    "52bbf20cad2fab59e82643ba144c4e5b75a3fc66cd4b9af6ac2da8d2e2141509": {
+      "name": "Discover Koinos token template",
+      "kind": "token",
+      "source": { "name": "therexdev/discover-koinos, contracts/prebuilt/token (same fingerprint)", "url": "https://github.com/therexdev/discover-koinos" },
+      "summary": "A ready-made token. Its owner can make more tokens and hand over ownership."
+    },
+    "c456993c506d0b07c1d89e02397bf9c048c4161cb1c1956e2880bfd53c051f47": {
+      "name": "Discover Koinos NFT collection template",
+      "kind": "nft",
+      "source": { "name": "therexdev/discover-koinos, contracts/prebuilt/collection (same fingerprint)", "url": "https://github.com/therexdev/discover-koinos" },
+      "summary": "A ready-made NFT collection. Its owner mints, sets royalties and can change each NFT's details."
+    }
+  }
+}

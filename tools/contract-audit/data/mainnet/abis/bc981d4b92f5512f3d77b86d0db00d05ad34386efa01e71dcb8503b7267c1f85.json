@@ -1,0 +1,212 @@
+{
+ "methods": {
+  "name": {
+   "argument": "collections.name_arguments",
+   "return": "collections.name_result",
+   "description": "Collection name",
+   "entry_point": 2191741823,
+   "read_only": true,
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "collections.symbol_arguments",
+   "return": "collections.symbol_result",
+   "description": "Collection symbol",
+   "entry_point": 3077209249,
+   "read_only": true,
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "uri": {
+   "argument": "collections.uri_arguments",
+   "return": "collections.uri_result",
+   "description": "Metadata base URI",
+   "entry_point": 1894111158,
+   "read_only": true,
+   "entry-point": "0x70e5d7b6",
+   "read-only": true
+  },
+  "owner": {
+   "argument": "collections.owner_arguments",
+   "return": "collections.owner_result",
+   "description": "Collection owner",
+   "entry_point": 1276127593,
+   "read_only": true,
+   "entry-point": "0x4c102969",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "collections.total_supply_arguments",
+   "return": "collections.total_supply_result",
+   "description": "Minted token count",
+   "entry_point": 2967091508,
+   "read_only": true,
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "royalties": {
+   "argument": "collections.royalties_arguments",
+   "return": "collections.royalties_result",
+   "description": "Royalty recipients",
+   "entry_point": 921242832,
+   "read_only": true,
+   "entry-point": "0x36e90cd0",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "collections.balance_of_arguments",
+   "return": "collections.balance_of_result",
+   "description": "How many tokens an account holds",
+   "entry_point": 1550980247,
+   "read_only": true,
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "owner_of": {
+   "argument": "collections.owner_of_arguments",
+   "return": "collections.owner_of_result",
+   "description": "Who holds a token",
+   "entry_point": 3982608455,
+   "read_only": true,
+   "entry-point": "0xed61c847",
+   "read-only": true
+  },
+  "get_approved": {
+   "argument": "collections.get_approved_arguments",
+   "return": "collections.get_approved_result",
+   "description": "Account approved for one token",
+   "entry_point": 1282609184,
+   "read_only": true,
+   "entry-point": "0x4c731020",
+   "read-only": true
+  },
+  "is_approved_for_all": {
+   "argument": "collections.is_approved_for_all_arguments",
+   "return": "collections.is_approved_for_all_result",
+   "description": "Whether an operator is approved",
+   "entry_point": 3886779621,
+   "read_only": true,
+   "entry-point": "0xe7ab8ce5",
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "collections.transfer_ownership_arguments",
+   "return": "collections.transfer_ownership_result",
+   "description": "Pass the collection to another account",
+   "entry_point": 961275650,
+   "read_only": false,
+   "entry-point": "0x394be702",
+   "read-only": false
+  },
+  "set_royalties": {
+   "argument": "collections.set_royalties_argument",
+   "return": "collections.set_royalties_result",
+   "description": "Replace the royalty list",
+   "entry_point": 995865963,
+   "read_only": false,
+   "entry-point": "0x3b5bb56b",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "collections.approve_arguments",
+   "return": "collections.approve_result",
+   "description": "Approve one token",
+   "entry_point": 1960973952,
+   "read_only": false,
+   "entry-point": "0x74e21680",
+   "read-only": false
+  },
+  "set_approval_for_all": {
+   "argument": "collections.set_approval_for_all_arguments",
+   "return": "collections.set_approval_for_all_result",
+   "description": "Approve an operator",
+   "entry_point": 541336086,
+   "read_only": false,
+   "entry-point": "0x20442216",
+   "read-only": false
+  },
+  "mint": {
+   "argument": "collections.mint_arguments",
+   "return": "collections.mint_result",
+   "description": "Mint a token. Collection owner only",
+   "entry_point": 3698268091,
+   "read_only": false,
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  },
+  "claim": {
+   "argument": "collections.claim_arguments",
+   "return": "collections.claim_result",
+   "description": "Mint an 8×8 picture to yourself",
+   "entry_point": 3709549617,
+   "read_only": false,
+   "entry-point": "0xdd1b3c31",
+   "read-only": false
+  },
+  "set_price": {
+   "argument": "collections.set_price_arguments",
+   "return": "collections.set_price_result",
+   "description": "List a picture for a KOIN price, or clear it with 0",
+   "entry_point": 769612638,
+   "read_only": false,
+   "entry-point": "0x2ddf5b5e",
+   "read-only": false
+  },
+  "price_of": {
+   "argument": "collections.price_of_arguments",
+   "return": "collections.price_of_result",
+   "description": "The listed price, in the payment token's base units",
+   "entry_point": 4071224729,
+   "read_only": true,
+   "entry-point": "0xf2a9f599",
+   "read-only": true
+  },
+  "buy": {
+   "argument": "collections.buy_arguments",
+   "return": "collections.buy_result",
+   "description": "Pay the listed price and take the picture",
+   "entry_point": 3893984032,
+   "read_only": false,
+   "entry-point": "0xe8197b20",
+   "read-only": false
+  },
+  "set_payment": {
+   "argument": "collections.set_payment_arguments",
+   "return": "collections.set_payment_result",
+   "description": "Set the token used to buy pictures",
+   "entry_point": 2753401468,
+   "read_only": false,
+   "entry-point": "0xa41d927c",
+   "read-only": false
+  },
+  "payment": {
+   "argument": "collections.payment_arguments",
+   "return": "collections.payment_result",
+   "description": "Token used to buy pictures",
+   "entry_point": 68156761,
+   "read_only": true,
+   "entry-point": "0x040ffd59",
+   "read-only": true
+  },
+  "transfer": {
+   "argument": "collections.transfer_arguments",
+   "return": "collections.transfer_result",
+   "description": "Transfer a token",
+   "entry_point": 670398154,
+   "read_only": false,
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "configure": {
+   "argument": "collections.configure_arguments",
+   "return": "collections.configure_result",
+   "description": "Set the collection name, symbol, metadata URI, and royalty",
+   "entry_point": 2429587032,
+   "read_only": false,
+   "entry-point": "0x90d08e58",
+   "read-only": false
+  }
+ },
+ "types": "CrQTChhhc3NlbWJseS9wcm90by9uZnQucHJvdG8SC2NvbGxlY3Rpb25zGhRrb2lub3Mvb3B0aW9ucy5wcm90byIQCg5uYW1lX2FyZ3VtZW50cyIcCgtuYW1lX3Jlc3VsdBINCgV2YWx1ZRgBIAEoCSISChBzeW1ib2xfYXJndW1lbnRzIh4KDXN5bWJvbF9yZXN1bHQSDQoFdmFsdWUYASABKAkiDwoNdXJpX2FyZ3VtZW50cyIbCgp1cmlfcmVzdWx0Eg0KBXZhbHVlGAEgASgJIhEKD293bmVyX2FyZ3VtZW50cyIjCgxvd25lcl9yZXN1bHQSEwoFdmFsdWUYASABKAxCBIC1GAYiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIoChN0b3RhbF9zdXBwbHlfcmVzdWx0EhEKBXZhbHVlGAEgASgEQgIwASI4Cgdyb3lhbHR5EhYKCnBlcmNlbnRhZ2UYASABKARCAjABEhUKB2FkZHJlc3MYAiABKAxCBIC1GAYiFQoTcm95YWx0aWVzX2FyZ3VtZW50cyI3ChByb3lhbHRpZXNfcmVzdWx0EiMKBXZhbHVlGAEgAygLMhQuY29sbGVjdGlvbnMucm95YWx0eSIrChRiYWxhbmNlX29mX2FyZ3VtZW50cxITCgVvd25lchgBIAEoDEIEgLUYBiImChFiYWxhbmNlX29mX3Jlc3VsdBIRCgV2YWx1ZRgBIAEoBEICMAEiLAoSb3duZXJfb2ZfYXJndW1lbnRzEhYKCHRva2VuX2lkGAEgASgMQgSAtRgCIiYKD293bmVyX29mX3Jlc3VsdBITCgV2YWx1ZRgBIAEoDEIEgLUYBiIwChZnZXRfYXBwcm92ZWRfYXJndW1lbnRzEhYKCHRva2VuX2lkGAEgASgMQgSAtRgCIioKE2dldF9hcHByb3ZlZF9yZXN1bHQSEwoFdmFsdWUYASABKAxCBIC1GAYiTAodaXNfYXBwcm92ZWRfZm9yX2FsbF9hcmd1bWVudHMSEwoFb3duZXIYASABKAxCBIC1GAYSFgoIb3BlcmF0b3IYAiABKAxCBIC1GAYiKwoaaXNfYXBwcm92ZWRfZm9yX2FsbF9yZXN1bHQSDQoFdmFsdWUYASABKAgiMwocdHJhbnNmZXJfb3duZXJzaGlwX2FyZ3VtZW50cxITCgV2YWx1ZRgBIAEoDEIEgLUYBiIbChl0cmFuc2Zlcl9vd25lcnNoaXBfcmVzdWx0Ij0KFnNldF9yb3lhbHRpZXNfYXJndW1lbnQSIwoFdmFsdWUYASADKAsyFC5jb2xsZWN0aW9ucy5yb3lhbHR5IhYKFHNldF9yb3lhbHRpZXNfcmVzdWx0Il0KEWFwcHJvdmVfYXJndW1lbnRzEh4KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAYSEAoCdG8YAiABKAxCBIC1GAYSFgoIdG9rZW5faWQYAyABKAxCBIC1GAIiEAoOYXBwcm92ZV9yZXN1bHQicgoec2V0X2FwcHJvdmFsX2Zvcl9hbGxfYXJndW1lbnRzEh4KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAYSHgoQb3BlcmF0b3JfYWRkcmVzcxgCIAEoDEIEgLUYBhIQCghhcHByb3ZlZBgDIAEoCCIdChtzZXRfYXBwcm92YWxfZm9yX2FsbF9yZXN1bHQiOgoObWludF9hcmd1bWVudHMSEAoCdG8YASABKAxCBIC1GAYSFgoIdG9rZW5faWQYAiABKAxCBIC1GAIiDQoLbWludF9yZXN1bHQiKQoPY2xhaW1fYXJndW1lbnRzEhYKCHRva2VuX2lkGAEgASgMQgSAtRgCIg4KDGNsYWltX3Jlc3VsdCJAChNzZXRfcHJpY2VfYXJndW1lbnRzEhYKCHRva2VuX2lkGAEgASgMQgSAtRgCEhEKBXByaWNlGAIgASgEQgIwASISChBzZXRfcHJpY2VfcmVzdWx0IiwKEnByaWNlX29mX2FyZ3VtZW50cxIWCgh0b2tlbl9pZBgBIAEoDEIEgLUYAiIkCg9wcmljZV9vZl9yZXN1bHQSEQoFdmFsdWUYASABKARCAjABIicKDWJ1eV9hcmd1bWVudHMSFgoIdG9rZW5faWQYASABKAxCBIC1GAIiDAoKYnV5X3Jlc3VsdCIuChVzZXRfcGF5bWVudF9hcmd1bWVudHMSFQoHYWRkcmVzcxgBIAEoDEIEgLUYBiIUChJzZXRfcGF5bWVudF9yZXN1bHQiEwoRcGF5bWVudF9hcmd1bWVudHMiJQoOcGF5bWVudF9yZXN1bHQSEwoFdmFsdWUYASABKAxCBIC1GAYiUgoSdHJhbnNmZXJfYXJndW1lbnRzEhIKBGZyb20YASABKAxCBIC1GAYSEAoCdG8YAiABKAxCBIC1GAYSFgoIdG9rZW5faWQYAyABKAxCBIC1GAIiEQoPdHJhbnNmZXJfcmVzdWx0InwKE2NvbmZpZ3VyZV9hcmd1bWVudHMSDAoEbmFtZRgBIAEoCRIOCgZzeW1ib2wYAiABKAkSCwoDdXJpGAMgASgJEhsKD3JveWFsdHlfcGVyY2VudBgEIAEoBEICMAESHQoPcm95YWx0eV9hZGRyZXNzGAUgASgMQgSAtRgGIhIKEGNvbmZpZ3VyZV9yZXN1bHQiMwoLb3duZXJfZXZlbnQSEgoEZnJvbRgBIAEoDEIEgLUYBhIQCgJ0bxgCIAEoDEIEgLUYBiI2Cg9yb3lhbHRpZXNfZXZlbnQSIwoFdmFsdWUYASADKAsyFC5jb2xsZWN0aW9ucy5yb3lhbHR5ImAKFHRva2VuX2FwcHJvdmFsX2V2ZW50Eh4KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAYSEAoCdG8YAiABKAxCBIC1GAYSFgoIdG9rZW5faWQYAyABKAxCBIC1GAIiawoXb3BlcmF0b3JfYXBwcm92YWxfZXZlbnQSHgoQYXBwcm92ZXJfYWRkcmVzcxgBIAEoDEIEgLUYBhIeChBvcGVyYXRvcl9hZGRyZXNzGAIgASgMQgSAtRgGEhAKCGFwcHJvdmVkGAMgASgIIjYKCm1pbnRfZXZlbnQSEAoCdG8YASABKAxCBIC1GAYSFgoIdG9rZW5faWQYAiABKAxCBIC1GAIiTgoOdHJhbnNmZXJfZXZlbnQSEgoEZnJvbRgBIAEoDEIEgLUYBhIQCgJ0bxgCIAEoDEIEgLUYBhIWCgh0b2tlbl9pZBgDIAEoDEIEgLUYAmIGcHJvdG8z"
+}

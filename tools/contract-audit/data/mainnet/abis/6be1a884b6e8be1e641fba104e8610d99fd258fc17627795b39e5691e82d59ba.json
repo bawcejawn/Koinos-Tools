@@ -1,0 +1,19 @@
+{
+ "methods": {
+  "put": {
+   "argument": "storage.put_arguments",
+   "return": "storage.empty_message",
+   "description": "Store a value",
+   "entry-point": "0x373cb2c6",
+   "read-only": false
+  },
+  "get": {
+   "argument": "storage.get_arguments",
+   "return": "storage.get_result",
+   "description": "Get a value",
+   "entry-point": "0x2998b323",
+   "read-only": true
+  }
+ },
+ "types": "Cv0BChxhc3NlbWJseS9wcm90by9zdG9yYWdlLnByb3RvEgdzdG9yYWdlGhRrb2lub3Mvb3B0aW9ucy5wcm90byIpCg1wdXRfYXJndW1lbnRzEhgKBGRhdGEYASABKAxCBIC1GABSBGRhdGEiKQoNZ2V0X2FyZ3VtZW50cxIYCgRoYXNoGAEgASgMQgSAtRgCUgRoYXNoIiYKCmdldF9yZXN1bHQSGAoEZGF0YRgBIAEoDEIEgLUYAFIEZGF0YSIPCg1lbXB0eV9tZXNzYWdlIicKC2RhdGFfc3RvcmVkEhgKBGhhc2gYASABKAxCBIC1GAJSBGhhc2hiBnByb3RvMw=="
+}

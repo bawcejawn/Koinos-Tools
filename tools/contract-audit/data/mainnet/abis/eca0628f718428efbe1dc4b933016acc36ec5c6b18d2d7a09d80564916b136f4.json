@@ -1,0 +1,368 @@
+{
+ "methods": {
+  "name": {
+   "input": "token.name_arguments",
+   "output": "token.str",
+   "description": "Get name of the token",
+   "entryPoint": 2191741823,
+   "readOnly": true
+  },
+  "authorize": {
+   "input": "koinos.chain.authorize_arguments",
+   "output": "koinos.chain.authorize_result",
+   "description": "Check if authorized",
+   "entryPoint": 1244511632,
+   "read-only": false
+  },
+  "symbol": {
+   "input": "token.symbol_arguments",
+   "output": "token.str",
+   "description": "Get the symbol of the token",
+   "entryPoint": 3077209249,
+   "readOnly": true
+  },
+  "decimals": {
+   "input": "token.decimals_arguments",
+   "output": "token.uint32",
+   "description": "Get the decimals of the token",
+   "entryPoint": 4001430831,
+   "readOnly": true
+  },
+  "get_info": {
+   "input": "token.get_info_arguments",
+   "output": "token.info",
+   "description": "Get name, symbol and decimals",
+   "entryPoint": 3179243600,
+   "readOnly": true
+  },
+  "total_supply": {
+   "input": "token.total_supply_arguments",
+   "output": "token.uint64",
+   "description": "Get total supply",
+   "entryPoint": 2967091508,
+   "readOnly": true
+  },
+  "balance_of": {
+   "input": "token.balance_of_arguments",
+   "output": "token.uint64",
+   "description": "Get the balance of an account",
+   "entryPoint": 1550980247,
+   "readOnly": true
+  },
+  "transfer": {
+   "input": "token.transfer_arguments",
+   "output": "token.empty_object",
+   "description": "Transfer tokens from an account to another",
+   "entryPoint": 670398154,
+   "readOnly": false
+  },
+  "mint": {
+   "input": "token.mint_arguments",
+   "output": "token.empty_object",
+   "description": "Mint new tokens (only the Vortex bridge contract can)",
+   "entryPoint": 3698268091,
+   "readOnly": false
+  },
+  "burn": {
+   "input": "token.burn_arguments",
+   "output": "token.empty_object",
+   "description": "Burn tokens of an account (only the Vortex bridge contract can)",
+   "entryPoint": 2241834181,
+   "readOnly": false
+  },
+  "approve": {
+   "input": "token.approve_arguments",
+   "output": "token.empty_object",
+   "description": "Allow a spender to transfer up to this amount of your tokens",
+   "entryPoint": 1960973952,
+   "readOnly": false
+  },
+  "allowance": {
+   "input": "token.allowance_arguments",
+   "output": "token.uint64",
+   "description": "Get the amount a spender may still transfer from an owner",
+   "entryPoint": 854630305,
+   "readOnly": true
+  },
+  "set_authority_contract": {
+   "input": "token.set_authority_contract_arguments",
+   "output": "token.empty_object",
+   "description": "Let a contract account authorize its own transfers",
+   "entryPoint": 86658495,
+   "readOnly": false
+  }
+ },
+ "types": {
+  "nested": {
+   "token": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos/contracts/token"
+    },
+    "nested": {
+     "name_arguments": {
+      "fields": {}
+     },
+     "symbol_arguments": {
+      "fields": {}
+     },
+     "decimals_arguments": {
+      "fields": {}
+     },
+     "get_info_arguments": {
+      "fields": {}
+     },
+     "total_supply_arguments": {
+      "fields": {}
+     },
+     "balance_of_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_arguments": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "approve_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "allowance_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "set_authority_contract_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 2
+       }
+      }
+     },
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "nested": {
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_target": {
+        "fields": {
+         "contractId": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entryPoint": {
+          "type": "uint32",
+          "id": 2
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_target",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

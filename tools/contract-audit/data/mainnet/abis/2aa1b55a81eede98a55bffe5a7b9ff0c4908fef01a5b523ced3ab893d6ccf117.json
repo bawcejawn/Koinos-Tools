@@ -1,0 +1,2379 @@
+{
+ "methods": {
+  "create_launch": {
+   "entry_point": 3328261673,
+   "argument": "launchpad.create_launch_arguments",
+   "return": "launchpad.create_launch_result",
+   "read_only": false,
+   "description": "Create a launch. The creator escrows for_sale_amount + locked_amount of the token in this call (creator authority required). FIXED mode needs a positive price; POOL mode a zero price. A launch below its soft cap at the end is canceled and refunded."
+  },
+  "contribute": {
+   "entry_point": 2326215862,
+   "argument": "launchpad.contribute_arguments",
+   "return": "launchpad.contribute_result",
+   "read_only": false,
+   "description": "Buy into a live launch with KOIN (buyer authority required). FIXED mode: pulls exactly the cost of the tokens granted (partially filling the last buy); POOL mode: accepts KOIN up to the hard cap."
+  },
+  "finalize": {
+   "entry_point": 3264789715,
+   "argument": "launchpad.finalize_arguments",
+   "return": "launchpad.finalize_result",
+   "read_only": false,
+   "description": "Settle a launch once its end time has passed (or a FIXED launch has sold out). Success: KOIN to the creator, unsold tokens returned or burned, payouts open. Below soft cap: all escrowed tokens back to the creator, refunds open. Callable by anyone."
+  },
+  "process": {
+   "entry_point": 434979007,
+   "argument": "launchpad.process_arguments",
+   "return": "launchpad.process_result",
+   "read_only": false,
+   "description": "Run one batch of payouts (DISTRIBUTING) or refunds (REFUNDING), at most `limit` buyers per call (default 20, max 30). Callable by anyone; call repeatedly until the launch reports COMPLETED or CANCELED."
+  },
+  "claim_locked": {
+   "entry_point": 3596177968,
+   "argument": "launchpad.claim_locked_arguments",
+   "return": "launchpad.claim_locked_result",
+   "read_only": false,
+   "description": "Deliver a completed launch's locked tokens to its creator once the unlock time has passed. Callable by anyone; the tokens always go to the creator."
+  },
+  "cancel_launch": {
+   "entry_point": 4243972302,
+   "argument": "launchpad.cancel_launch_arguments",
+   "return": "launchpad.cancel_launch_result",
+   "read_only": false,
+   "description": "Cancel a launch before its end time (creator authority only). Every escrowed token (for-sale, locked, liquidity) returns to the creator immediately; buyers' KOIN comes back through process() refund batches. After the end time the sale settles by its terms instead."
+  },
+  "provide_liquidity": {
+   "entry_point": 664964575,
+   "argument": "launchpad.provide_liquidity_arguments",
+   "return": "launchpad.provide_liquidity_result",
+   "read_only": false,
+   "description": "Pair the held-back KOIN with the escrowed liquidity tokens on KoinDX (creates the pair if needed) and lock the LP tokens here until lp_unlock_time. Callable by anyone once a launch with liquidity settles; retryable - a failed KoinDX call changes nothing."
+  },
+  "claim_liquidity": {
+   "entry_point": 2109732178,
+   "argument": "launchpad.claim_liquidity_arguments",
+   "return": "launchpad.claim_liquidity_result",
+   "read_only": false,
+   "description": "Deliver a launch's unlocked KoinDX LP tokens to its creator once lp_unlock_time has passed. Callable by anyone; the destination is always the creator."
+  },
+  "reclaim_liquidity": {
+   "entry_point": 291303152,
+   "argument": "launchpad.reclaim_liquidity_arguments",
+   "return": "launchpad.reclaim_liquidity_result",
+   "read_only": false,
+   "description": "Creator escape hatch: if providing liquidity has kept failing for 7 days past the sale end, reclaim the earmarked KOIN + tokens (creator authority). The launch page shows this state to buyers."
+  },
+  "get_launches": {
+   "entry_point": 3552696654,
+   "argument": "launchpad.get_launches_arguments",
+   "return": "launchpad.get_launches_result",
+   "read_only": true,
+   "description": "List launches by ascending id: ids strictly greater than `start`, up to `limit` (default 50, max 100)"
+  },
+  "get_launch": {
+   "entry_point": 3670552143,
+   "argument": "launchpad.get_launch_arguments",
+   "return": "launchpad.get_launch_result",
+   "read_only": true,
+   "description": "Get one launch by id"
+  },
+  "get_contribution": {
+   "entry_point": 577245097,
+   "argument": "launchpad.get_contribution_arguments",
+   "return": "launchpad.get_contribution_result",
+   "read_only": true,
+   "description": "Get one account's contribution to a launch"
+  },
+  "get_buyers": {
+   "entry_point": 1966638781,
+   "argument": "launchpad.get_buyers_arguments",
+   "return": "launchpad.get_buyers_result",
+   "read_only": true,
+   "description": "List a launch's contributions in batch order: seq >= start, up to `limit` (default 50, max 100)"
+  }
+ },
+ "koilib_types": {
+  "nested": {
+   "launchpad": {
+    "nested": {
+     "launch_object": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "mode": {
+        "type": "uint32",
+        "id": 4
+       },
+       "price": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "forSaleAmount": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lockedAmount": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlockTime": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startTime": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endTime": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unsoldAction": {
+        "type": "uint32",
+        "id": 13
+       },
+       "status": {
+        "type": "uint32",
+        "id": 14
+       },
+       "raised": {
+        "type": "uint64",
+        "id": 15,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold": {
+        "type": "uint64",
+        "id": 16,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "buyerCount": {
+        "type": "uint32",
+        "id": 17
+       },
+       "cursor": {
+        "type": "uint32",
+        "id": 18
+       },
+       "distributed": {
+        "type": "uint64",
+        "id": 19,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "refunded": {
+        "type": "uint64",
+        "id": 20,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lockedClaimed": {
+        "type": "bool",
+        "id": 21
+       },
+       "createdAt": {
+        "type": "uint64",
+        "id": 22,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityBps": {
+        "type": "uint32",
+        "id": 23
+       },
+       "liquidityTokens": {
+        "type": "uint64",
+        "id": 24,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lpUnlockTime": {
+        "type": "uint64",
+        "id": 25,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityState": {
+        "type": "uint32",
+        "id": 26
+       },
+       "pair": {
+        "type": "bytes",
+        "id": 27,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "lpAmount": {
+        "type": "uint64",
+        "id": 28,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lpClaimed": {
+        "type": "bool",
+        "id": 29
+       },
+       "liquidityKoin": {
+        "type": "uint64",
+        "id": 30,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "contribution_object": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokens": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "settled": {
+        "type": "bool",
+        "id": 5
+       },
+       "seq": {
+        "type": "uint32",
+        "id": 6
+       }
+      }
+     },
+     "global_state": {
+      "fields": {
+       "nextLaunchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "create_launch_arguments": {
+      "fields": {
+       "creator": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "mode": {
+        "type": "uint32",
+        "id": 3
+       },
+       "price": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "forSaleAmount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lockedAmount": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlockTime": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startTime": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endTime": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unsoldAction": {
+        "type": "uint32",
+        "id": 12
+       },
+       "liquidityBps": {
+        "type": "uint32",
+        "id": 13
+       },
+       "liquidityTokens": {
+        "type": "uint64",
+        "id": 14,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lpUnlockTime": {
+        "type": "uint64",
+        "id": 15,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "create_launch_result": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "contribute_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "contribute_result": {
+      "fields": {
+       "paid": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokens": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "finalize_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "finalize_result": {
+      "fields": {
+       "status": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "process_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "process_result": {
+      "fields": {
+       "settled": {
+        "type": "uint32",
+        "id": 1
+       },
+       "pending": {
+        "type": "uint32",
+        "id": 2
+       },
+       "status": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "claim_locked_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "claim_locked_result": {
+      "fields": {}
+     },
+     "cancel_launch_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "cancel_launch_result": {
+      "fields": {
+       "status": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "provide_liquidity_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "provide_liquidity_result": {
+      "fields": {
+       "liquidityState": {
+        "type": "uint32",
+        "id": 1
+       },
+       "lpAmount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "claim_liquidity_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "claim_liquidity_result": {
+      "fields": {}
+     },
+     "reclaim_liquidity_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "reclaim_liquidity_result": {
+      "fields": {}
+     },
+     "get_launches_arguments": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_launches_result": {
+      "fields": {
+       "launches": {
+        "rule": "repeated",
+        "type": "launch_object",
+        "id": 1
+       }
+      }
+     },
+     "get_launch_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "get_launch_result": {
+      "fields": {
+       "value": {
+        "type": "launch_object",
+        "id": 1
+       }
+      }
+     },
+     "get_contribution_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_contribution_result": {
+      "fields": {
+       "value": {
+        "type": "contribution_object",
+        "id": 1
+       }
+      }
+     },
+     "get_buyers_arguments": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "get_buyers_result": {
+      "fields": {
+       "contributions": {
+        "rule": "repeated",
+        "type": "contribution_object",
+        "id": 1
+       }
+      }
+     },
+     "launch_created_event": {
+      "fields": {
+       "launch": {
+        "type": "launch_object",
+        "id": 1
+       }
+      }
+     },
+     "contribution_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "paid": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokens": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "raised": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "launch_finalized_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "status": {
+        "type": "uint32",
+        "id": 2
+       },
+       "raised": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "launch_settled_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "status": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "locked_claimed_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "liquidity_provided_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "pair": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "lpAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "koin": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokens": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "liquidity_reclaimed_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "lp_claimed_event": {
+      "fields": {
+       "launchId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "lpAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "dex_pair_call": {
+      "fields": {
+       "tokenA": {
+        "type": "string",
+        "id": 1
+       },
+       "tokenB": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "dex_address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "dex_add_liquidity_call": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tokenA": {
+        "type": "string",
+        "id": 3
+       },
+       "tokenB": {
+        "type": "string",
+        "id": 4
+       },
+       "amountADesired": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amountBDesired": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amountAMin": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amountBMin": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "dex_add_liquidity_answer": {
+      "fields": {
+       "liquidity": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amountA": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amountB": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "google": {
+    "nested": {
+     "protobuf": {
+      "nested": {
+       "FileDescriptorSet": {
+        "edition": "proto2",
+        "fields": {
+         "file": {
+          "rule": "repeated",
+          "type": "FileDescriptorProto",
+          "id": 1
+         }
+        },
+        "extensions": [
+         [
+          536000000,
+          536000000
+         ]
+        ]
+       },
+       "Edition": {
+        "edition": "proto2",
+        "values": {
+         "EDITION_UNKNOWN": 0,
+         "EDITION_LEGACY": 900,
+         "EDITION_PROTO2": 998,
+         "EDITION_PROTO3": 999,
+         "EDITION_2023": 1000,
+         "EDITION_2024": 1001,
+         "EDITION_2026": 1002,
+         "EDITION_1_TEST_ONLY": 1,
+         "EDITION_2_TEST_ONLY": 2,
+         "EDITION_99997_TEST_ONLY": 99997,
+         "EDITION_99998_TEST_ONLY": 99998,
+         "EDITION_99999_TEST_ONLY": 99999,
+         "EDITION_MAX": 2147483647
+        }
+       },
+       "FileDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "package": {
+          "type": "string",
+          "id": 2
+         },
+         "dependency": {
+          "rule": "repeated",
+          "type": "string",
+          "id": 3
+         },
+         "publicDependency": {
+          "rule": "repeated",
+          "type": "int32",
+          "id": 10
+         },
+         "weakDependency": {
+          "rule": "repeated",
+          "type": "int32",
+          "id": 11
+         },
+         "optionDependency": {
+          "rule": "repeated",
+          "type": "string",
+          "id": 15
+         },
+         "messageType": {
+          "rule": "repeated",
+          "type": "DescriptorProto",
+          "id": 4
+         },
+         "enumType": {
+          "rule": "repeated",
+          "type": "EnumDescriptorProto",
+          "id": 5
+         },
+         "service": {
+          "rule": "repeated",
+          "type": "ServiceDescriptorProto",
+          "id": 6
+         },
+         "extension": {
+          "rule": "repeated",
+          "type": "FieldDescriptorProto",
+          "id": 7
+         },
+         "options": {
+          "type": "FileOptions",
+          "id": 8
+         },
+         "sourceCodeInfo": {
+          "type": "SourceCodeInfo",
+          "id": 9
+         },
+         "syntax": {
+          "type": "string",
+          "id": 12
+         },
+         "edition": {
+          "type": "Edition",
+          "id": 14
+         }
+        }
+       },
+       "DescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "field": {
+          "rule": "repeated",
+          "type": "FieldDescriptorProto",
+          "id": 2
+         },
+         "extension": {
+          "rule": "repeated",
+          "type": "FieldDescriptorProto",
+          "id": 6
+         },
+         "nestedType": {
+          "rule": "repeated",
+          "type": "DescriptorProto",
+          "id": 3
+         },
+         "enumType": {
+          "rule": "repeated",
+          "type": "EnumDescriptorProto",
+          "id": 4
+         },
+         "extensionRange": {
+          "rule": "repeated",
+          "type": "ExtensionRange",
+          "id": 5
+         },
+         "oneofDecl": {
+          "rule": "repeated",
+          "type": "OneofDescriptorProto",
+          "id": 8
+         },
+         "options": {
+          "type": "MessageOptions",
+          "id": 7
+         },
+         "reservedRange": {
+          "rule": "repeated",
+          "type": "ReservedRange",
+          "id": 9
+         },
+         "reservedName": {
+          "rule": "repeated",
+          "type": "string",
+          "id": 10
+         },
+         "visibility": {
+          "type": "SymbolVisibility",
+          "id": 11
+         }
+        },
+        "nested": {
+         "ExtensionRange": {
+          "fields": {
+           "start": {
+            "type": "int32",
+            "id": 1
+           },
+           "end": {
+            "type": "int32",
+            "id": 2
+           },
+           "options": {
+            "type": "ExtensionRangeOptions",
+            "id": 3
+           }
+          }
+         },
+         "ReservedRange": {
+          "fields": {
+           "start": {
+            "type": "int32",
+            "id": 1
+           },
+           "end": {
+            "type": "int32",
+            "id": 2
+           }
+          }
+         }
+        }
+       },
+       "ExtensionRangeOptions": {
+        "edition": "proto2",
+        "fields": {
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         },
+         "declaration": {
+          "rule": "repeated",
+          "type": "Declaration",
+          "id": 2,
+          "options": {
+           "retention": "RETENTION_SOURCE"
+          }
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 50
+         },
+         "verification": {
+          "type": "VerificationState",
+          "id": 3,
+          "options": {
+           "default": "UNVERIFIED",
+           "retention": "RETENTION_SOURCE"
+          }
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "nested": {
+         "Declaration": {
+          "fields": {
+           "number": {
+            "type": "int32",
+            "id": 1
+           },
+           "fullName": {
+            "type": "string",
+            "id": 2
+           },
+           "type": {
+            "type": "string",
+            "id": 3
+           },
+           "reserved": {
+            "type": "bool",
+            "id": 5
+           },
+           "repeated": {
+            "type": "bool",
+            "id": 6
+           }
+          },
+          "reserved": [
+           [
+            4,
+            4
+           ]
+          ]
+         },
+         "VerificationState": {
+          "values": {
+           "DECLARATION": 0,
+           "UNVERIFIED": 1
+          }
+         }
+        }
+       },
+       "FieldDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "number": {
+          "type": "int32",
+          "id": 3
+         },
+         "label": {
+          "type": "Label",
+          "id": 4
+         },
+         "type": {
+          "type": "Type",
+          "id": 5
+         },
+         "typeName": {
+          "type": "string",
+          "id": 6
+         },
+         "extendee": {
+          "type": "string",
+          "id": 2
+         },
+         "defaultValue": {
+          "type": "string",
+          "id": 7
+         },
+         "oneofIndex": {
+          "type": "int32",
+          "id": 9
+         },
+         "jsonName": {
+          "type": "string",
+          "id": 10
+         },
+         "options": {
+          "type": "FieldOptions",
+          "id": 8
+         },
+         "proto3Optional": {
+          "type": "bool",
+          "id": 17
+         }
+        },
+        "nested": {
+         "Type": {
+          "values": {
+           "TYPE_DOUBLE": 1,
+           "TYPE_FLOAT": 2,
+           "TYPE_INT64": 3,
+           "TYPE_UINT64": 4,
+           "TYPE_INT32": 5,
+           "TYPE_FIXED64": 6,
+           "TYPE_FIXED32": 7,
+           "TYPE_BOOL": 8,
+           "TYPE_STRING": 9,
+           "TYPE_GROUP": 10,
+           "TYPE_MESSAGE": 11,
+           "TYPE_BYTES": 12,
+           "TYPE_UINT32": 13,
+           "TYPE_ENUM": 14,
+           "TYPE_SFIXED32": 15,
+           "TYPE_SFIXED64": 16,
+           "TYPE_SINT32": 17,
+           "TYPE_SINT64": 18
+          }
+         },
+         "Label": {
+          "values": {
+           "LABEL_OPTIONAL": 1,
+           "LABEL_REPEATED": 3,
+           "LABEL_REQUIRED": 2
+          }
+         }
+        }
+       },
+       "OneofDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "options": {
+          "type": "OneofOptions",
+          "id": 2
+         }
+        }
+       },
+       "EnumDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "value": {
+          "rule": "repeated",
+          "type": "EnumValueDescriptorProto",
+          "id": 2
+         },
+         "options": {
+          "type": "EnumOptions",
+          "id": 3
+         },
+         "reservedRange": {
+          "rule": "repeated",
+          "type": "EnumReservedRange",
+          "id": 4
+         },
+         "reservedName": {
+          "rule": "repeated",
+          "type": "string",
+          "id": 5
+         },
+         "visibility": {
+          "type": "SymbolVisibility",
+          "id": 6
+         }
+        },
+        "nested": {
+         "EnumReservedRange": {
+          "fields": {
+           "start": {
+            "type": "int32",
+            "id": 1
+           },
+           "end": {
+            "type": "int32",
+            "id": 2
+           }
+          }
+         }
+        }
+       },
+       "EnumValueDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "number": {
+          "type": "int32",
+          "id": 2
+         },
+         "options": {
+          "type": "EnumValueOptions",
+          "id": 3
+         }
+        }
+       },
+       "ServiceDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "method": {
+          "rule": "repeated",
+          "type": "MethodDescriptorProto",
+          "id": 2
+         },
+         "options": {
+          "type": "ServiceOptions",
+          "id": 3
+         }
+        }
+       },
+       "MethodDescriptorProto": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "type": "string",
+          "id": 1
+         },
+         "inputType": {
+          "type": "string",
+          "id": 2
+         },
+         "outputType": {
+          "type": "string",
+          "id": 3
+         },
+         "options": {
+          "type": "MethodOptions",
+          "id": 4
+         },
+         "clientStreaming": {
+          "type": "bool",
+          "id": 5
+         },
+         "serverStreaming": {
+          "type": "bool",
+          "id": 6
+         }
+        }
+       },
+       "FileOptions": {
+        "edition": "proto2",
+        "fields": {
+         "javaPackage": {
+          "type": "string",
+          "id": 1
+         },
+         "javaOuterClassname": {
+          "type": "string",
+          "id": 8
+         },
+         "javaMultipleFiles": {
+          "type": "bool",
+          "id": 10
+         },
+         "javaGenerateEqualsAndHash": {
+          "type": "bool",
+          "id": 20,
+          "options": {
+           "deprecated": true
+          }
+         },
+         "javaStringCheckUtf8": {
+          "type": "bool",
+          "id": 27
+         },
+         "optimizeFor": {
+          "type": "OptimizeMode",
+          "id": 9,
+          "options": {
+           "default": "SPEED"
+          }
+         },
+         "goPackage": {
+          "type": "string",
+          "id": 11
+         },
+         "ccGenericServices": {
+          "type": "bool",
+          "id": 16
+         },
+         "javaGenericServices": {
+          "type": "bool",
+          "id": 17
+         },
+         "pyGenericServices": {
+          "type": "bool",
+          "id": 18
+         },
+         "deprecated": {
+          "type": "bool",
+          "id": 23
+         },
+         "ccEnableArenas": {
+          "type": "bool",
+          "id": 31,
+          "options": {
+           "default": true
+          }
+         },
+         "objcClassPrefix": {
+          "type": "string",
+          "id": 36
+         },
+         "csharpNamespace": {
+          "type": "string",
+          "id": 37
+         },
+         "swiftPrefix": {
+          "type": "string",
+          "id": 39
+         },
+         "phpClassPrefix": {
+          "type": "string",
+          "id": 40
+         },
+         "phpNamespace": {
+          "type": "string",
+          "id": 41
+         },
+         "phpMetadataNamespace": {
+          "type": "string",
+          "id": 44
+         },
+         "rubyPackage": {
+          "type": "string",
+          "id": 45
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 50
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "reserved": [
+         [
+          42,
+          42
+         ],
+         [
+          38,
+          38
+         ],
+         "php_generic_services"
+        ],
+        "nested": {
+         "OptimizeMode": {
+          "values": {
+           "SPEED": 1,
+           "CODE_SIZE": 2,
+           "LITE_RUNTIME": 3
+          }
+         }
+        }
+       },
+       "MessageOptions": {
+        "edition": "proto2",
+        "fields": {
+         "messageSetWireFormat": {
+          "type": "bool",
+          "id": 1
+         },
+         "noStandardDescriptorAccessor": {
+          "type": "bool",
+          "id": 2
+         },
+         "deprecated": {
+          "type": "bool",
+          "id": 3
+         },
+         "mapEntry": {
+          "type": "bool",
+          "id": 7
+         },
+         "deprecatedLegacyJsonFieldConflicts": {
+          "type": "bool",
+          "id": 11,
+          "options": {
+           "deprecated": true
+          }
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 12
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "reserved": [
+         [
+          4,
+          4
+         ],
+         [
+          5,
+          5
+         ],
+         [
+          6,
+          6
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          9,
+          9
+         ]
+        ]
+       },
+       "FieldOptions": {
+        "edition": "proto2",
+        "fields": {
+         "ctype": {
+          "type": "CType",
+          "id": 1,
+          "options": {
+           "default": "STRING"
+          }
+         },
+         "packed": {
+          "type": "bool",
+          "id": 2
+         },
+         "jstype": {
+          "type": "JSType",
+          "id": 6,
+          "options": {
+           "default": "JS_NORMAL"
+          }
+         },
+         "lazy": {
+          "type": "bool",
+          "id": 5
+         },
+         "unverifiedLazy": {
+          "type": "bool",
+          "id": 15
+         },
+         "deprecated": {
+          "type": "bool",
+          "id": 3
+         },
+         "weak": {
+          "type": "bool",
+          "id": 10,
+          "options": {
+           "deprecated": true
+          }
+         },
+         "debugRedact": {
+          "type": "bool",
+          "id": 16
+         },
+         "retention": {
+          "type": "OptionRetention",
+          "id": 17
+         },
+         "targets": {
+          "rule": "repeated",
+          "type": "OptionTargetType",
+          "id": 19
+         },
+         "editionDefaults": {
+          "rule": "repeated",
+          "type": "EditionDefault",
+          "id": 20
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 21
+         },
+         "featureSupport": {
+          "type": "FeatureSupport",
+          "id": 22
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "reserved": [
+         [
+          4,
+          4
+         ],
+         [
+          18,
+          18
+         ]
+        ],
+        "nested": {
+         "CType": {
+          "values": {
+           "STRING": 0,
+           "CORD": 1,
+           "STRING_PIECE": 2
+          }
+         },
+         "JSType": {
+          "values": {
+           "JS_NORMAL": 0,
+           "JS_STRING": 1,
+           "JS_NUMBER": 2
+          }
+         },
+         "OptionRetention": {
+          "values": {
+           "RETENTION_UNKNOWN": 0,
+           "RETENTION_RUNTIME": 1,
+           "RETENTION_SOURCE": 2
+          }
+         },
+         "OptionTargetType": {
+          "values": {
+           "TARGET_TYPE_UNKNOWN": 0,
+           "TARGET_TYPE_FILE": 1,
+           "TARGET_TYPE_EXTENSION_RANGE": 2,
+           "TARGET_TYPE_MESSAGE": 3,
+           "TARGET_TYPE_FIELD": 4,
+           "TARGET_TYPE_ONEOF": 5,
+           "TARGET_TYPE_ENUM": 6,
+           "TARGET_TYPE_ENUM_ENTRY": 7,
+           "TARGET_TYPE_SERVICE": 8,
+           "TARGET_TYPE_METHOD": 9
+          }
+         },
+         "EditionDefault": {
+          "fields": {
+           "edition": {
+            "type": "Edition",
+            "id": 3
+           },
+           "value": {
+            "type": "string",
+            "id": 2
+           }
+          }
+         },
+         "FeatureSupport": {
+          "fields": {
+           "editionIntroduced": {
+            "type": "Edition",
+            "id": 1
+           },
+           "editionDeprecated": {
+            "type": "Edition",
+            "id": 2
+           },
+           "deprecationWarning": {
+            "type": "string",
+            "id": 3
+           },
+           "editionRemoved": {
+            "type": "Edition",
+            "id": 4
+           }
+          }
+         }
+        }
+       },
+       "OneofOptions": {
+        "edition": "proto2",
+        "fields": {
+         "features": {
+          "type": "FeatureSet",
+          "id": 1
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ]
+       },
+       "EnumOptions": {
+        "edition": "proto2",
+        "fields": {
+         "allowAlias": {
+          "type": "bool",
+          "id": 2
+         },
+         "deprecated": {
+          "type": "bool",
+          "id": 3
+         },
+         "deprecatedLegacyJsonFieldConflicts": {
+          "type": "bool",
+          "id": 6,
+          "options": {
+           "deprecated": true
+          }
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 7
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "reserved": [
+         [
+          5,
+          5
+         ]
+        ]
+       },
+       "EnumValueOptions": {
+        "edition": "proto2",
+        "fields": {
+         "deprecated": {
+          "type": "bool",
+          "id": 1
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 2
+         },
+         "debugRedact": {
+          "type": "bool",
+          "id": 3
+         },
+         "featureSupport": {
+          "type": "FieldOptions.FeatureSupport",
+          "id": 4
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ]
+       },
+       "ServiceOptions": {
+        "edition": "proto2",
+        "fields": {
+         "features": {
+          "type": "FeatureSet",
+          "id": 34
+         },
+         "deprecated": {
+          "type": "bool",
+          "id": 33
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ]
+       },
+       "MethodOptions": {
+        "edition": "proto2",
+        "fields": {
+         "deprecated": {
+          "type": "bool",
+          "id": 33
+         },
+         "idempotencyLevel": {
+          "type": "IdempotencyLevel",
+          "id": 34,
+          "options": {
+           "default": "IDEMPOTENCY_UNKNOWN"
+          }
+         },
+         "features": {
+          "type": "FeatureSet",
+          "id": 35
+         },
+         "uninterpretedOption": {
+          "rule": "repeated",
+          "type": "UninterpretedOption",
+          "id": 999
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          536870911
+         ]
+        ],
+        "nested": {
+         "IdempotencyLevel": {
+          "values": {
+           "IDEMPOTENCY_UNKNOWN": 0,
+           "NO_SIDE_EFFECTS": 1,
+           "IDEMPOTENT": 2
+          }
+         }
+        }
+       },
+       "UninterpretedOption": {
+        "edition": "proto2",
+        "fields": {
+         "name": {
+          "rule": "repeated",
+          "type": "NamePart",
+          "id": 2
+         },
+         "identifierValue": {
+          "type": "string",
+          "id": 3
+         },
+         "positiveIntValue": {
+          "type": "uint64",
+          "id": 4
+         },
+         "negativeIntValue": {
+          "type": "int64",
+          "id": 5
+         },
+         "doubleValue": {
+          "type": "double",
+          "id": 6
+         },
+         "stringValue": {
+          "type": "bytes",
+          "id": 7
+         },
+         "aggregateValue": {
+          "type": "string",
+          "id": 8
+         }
+        },
+        "nested": {
+         "NamePart": {
+          "fields": {
+           "namePart": {
+            "rule": "required",
+            "type": "string",
+            "id": 1
+           },
+           "isExtension": {
+            "rule": "required",
+            "type": "bool",
+            "id": 2
+           }
+          }
+         }
+        }
+       },
+       "FeatureSet": {
+        "edition": "proto2",
+        "fields": {
+         "fieldPresence": {
+          "type": "FieldPresence",
+          "id": 1,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_2023",
+           "edition_defaults.value": "EXPLICIT"
+          }
+         },
+         "enumType": {
+          "type": "EnumType",
+          "id": 2,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_PROTO3",
+           "edition_defaults.value": "OPEN"
+          }
+         },
+         "repeatedFieldEncoding": {
+          "type": "RepeatedFieldEncoding",
+          "id": 3,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_PROTO3",
+           "edition_defaults.value": "PACKED"
+          }
+         },
+         "utf8Validation": {
+          "type": "Utf8Validation",
+          "id": 4,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_PROTO3",
+           "edition_defaults.value": "VERIFY"
+          }
+         },
+         "messageEncoding": {
+          "type": "MessageEncoding",
+          "id": 5,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_LEGACY",
+           "edition_defaults.value": "LENGTH_PREFIXED"
+          }
+         },
+         "jsonFormat": {
+          "type": "JsonFormat",
+          "id": 6,
+          "options": {
+           "retention": "RETENTION_RUNTIME",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2023",
+           "edition_defaults.edition": "EDITION_PROTO3",
+           "edition_defaults.value": "ALLOW"
+          }
+         },
+         "enforceNamingStyle": {
+          "type": "EnforceNamingStyle",
+          "id": 7,
+          "options": {
+           "retention": "RETENTION_SOURCE",
+           "targets": "TARGET_TYPE_METHOD",
+           "feature_support.edition_introduced": "EDITION_2024",
+           "edition_defaults.edition": "EDITION_2024",
+           "edition_defaults.value": "STYLE2024"
+          }
+         },
+         "defaultSymbolVisibility": {
+          "type": "VisibilityFeature.DefaultSymbolVisibility",
+          "id": 8,
+          "options": {
+           "retention": "RETENTION_SOURCE",
+           "targets": "TARGET_TYPE_FILE",
+           "feature_support.edition_introduced": "EDITION_2024",
+           "edition_defaults.edition": "EDITION_2024",
+           "edition_defaults.value": "EXPORT_TOP_LEVEL"
+          }
+         },
+         "enforceProtoLimits": {
+          "type": "ProtoLimitsFeature.EnforceProtoLimits",
+          "id": 9
+         }
+        },
+        "extensions": [
+         [
+          1000,
+          9994
+         ],
+         [
+          9995,
+          9999
+         ],
+         [
+          10000,
+          10000
+         ]
+        ],
+        "reserved": [
+         [
+          999,
+          999
+         ]
+        ],
+        "nested": {
+         "FieldPresence": {
+          "values": {
+           "FIELD_PRESENCE_UNKNOWN": 0,
+           "EXPLICIT": 1,
+           "IMPLICIT": 2,
+           "LEGACY_REQUIRED": 3
+          }
+         },
+         "EnumType": {
+          "values": {
+           "ENUM_TYPE_UNKNOWN": 0,
+           "OPEN": 1,
+           "CLOSED": 2
+          }
+         },
+         "RepeatedFieldEncoding": {
+          "values": {
+           "REPEATED_FIELD_ENCODING_UNKNOWN": 0,
+           "PACKED": 1,
+           "EXPANDED": 2
+          }
+         },
+         "Utf8Validation": {
+          "values": {
+           "UTF8_VALIDATION_UNKNOWN": 0,
+           "VERIFY": 2,
+           "NONE": 3
+          }
+         },
+         "MessageEncoding": {
+          "values": {
+           "MESSAGE_ENCODING_UNKNOWN": 0,
+           "LENGTH_PREFIXED": 1,
+           "DELIMITED": 2
+          }
+         },
+         "JsonFormat": {
+          "values": {
+           "JSON_FORMAT_UNKNOWN": 0,
+           "ALLOW": 1,
+           "LEGACY_BEST_EFFORT": 2
+          }
+         },
+         "EnforceNamingStyle": {
+          "values": {
+           "ENFORCE_NAMING_STYLE_UNKNOWN": 0,
+           "STYLE2024": 1,
+           "STYLE_LEGACY": 2,
+           "STYLE2026": 3
+          }
+         },
+         "VisibilityFeature": {
+          "fields": {},
+          "reserved": [
+           [
+            1,
+            536870911
+           ]
+          ],
+          "nested": {
+           "DefaultSymbolVisibility": {
+            "values": {
+             "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN": 0,
+             "EXPORT_ALL": 1,
+             "EXPORT_TOP_LEVEL": 2,
+             "LOCAL_ALL": 3,
+             "STRICT": 4
+            }
+           }
+          }
+         },
+         "ProtoLimitsFeature": {
+          "fields": {},
+          "nested": {
+           "EnforceProtoLimits": {
+            "values": {
+             "PROTO_LIMITS_UNKNOWN": 0,
+             "LEGACY_NO_EXPLICIT_LIMITS": 1,
+             "PROTO_LIMITS2026": 2
+            }
+           }
+          }
+         }
+        }
+       },
+       "FeatureSetDefaults": {
+        "edition": "proto2",
+        "fields": {
+         "defaults": {
+          "rule": "repeated",
+          "type": "FeatureSetEditionDefault",
+          "id": 1
+         },
+         "minimumEdition": {
+          "type": "Edition",
+          "id": 4
+         },
+         "maximumEdition": {
+          "type": "Edition",
+          "id": 5
+         }
+        },
+        "nested": {
+         "FeatureSetEditionDefault": {
+          "fields": {
+           "edition": {
+            "type": "Edition",
+            "id": 3
+           },
+           "overridableFeatures": {
+            "type": "FeatureSet",
+            "id": 4
+           },
+           "fixedFeatures": {
+            "type": "FeatureSet",
+            "id": 5
+           }
+          },
+          "reserved": [
+           [
+            1,
+            1
+           ],
+           [
+            2,
+            2
+           ],
+           "features"
+          ]
+         }
+        }
+       },
+       "SourceCodeInfo": {
+        "edition": "proto2",
+        "fields": {
+         "location": {
+          "rule": "repeated",
+          "type": "Location",
+          "id": 1
+         }
+        },
+        "extensions": [
+         [
+          536000000,
+          536000000
+         ]
+        ],
+        "nested": {
+         "Location": {
+          "fields": {
+           "path": {
+            "rule": "repeated",
+            "type": "int32",
+            "id": 1,
+            "options": {
+             "packed": true
+            }
+           },
+           "span": {
+            "rule": "repeated",
+            "type": "int32",
+            "id": 2,
+            "options": {
+             "packed": true
+            }
+           },
+           "leadingComments": {
+            "type": "string",
+            "id": 3
+           },
+           "trailingComments": {
+            "type": "string",
+            "id": 4
+           },
+           "leadingDetachedComments": {
+            "rule": "repeated",
+            "type": "string",
+            "id": 6
+           }
+          }
+         }
+        }
+       },
+       "GeneratedCodeInfo": {
+        "edition": "proto2",
+        "fields": {
+         "annotation": {
+          "rule": "repeated",
+          "type": "Annotation",
+          "id": 1
+         }
+        },
+        "nested": {
+         "Annotation": {
+          "fields": {
+           "path": {
+            "rule": "repeated",
+            "type": "int32",
+            "id": 1,
+            "options": {
+             "packed": true
+            }
+           },
+           "sourceFile": {
+            "type": "string",
+            "id": 2
+           },
+           "begin": {
+            "type": "int32",
+            "id": 3
+           },
+           "end": {
+            "type": "int32",
+            "id": 4
+           },
+           "semantic": {
+            "type": "Semantic",
+            "id": 5
+           }
+          },
+          "nested": {
+           "Semantic": {
+            "values": {
+             "NONE": 0,
+             "SET": 1,
+             "ALIAS": 2
+            }
+           }
+          }
+         }
+        }
+       },
+       "SymbolVisibility": {
+        "edition": "proto2",
+        "values": {
+         "VISIBILITY_UNSET": 0,
+         "VISIBILITY_LOCAL": 1,
+         "VISIBILITY_EXPORT": 2
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "types": "Ct8mCh5hc3NlbWJseS9wcm90by9sYXVuY2hwYWQucHJvdG8SCWxhdW5jaHBhZBoUa29pbm9zL29wdGlvbnMucHJvdG8i6QcKDWxhdW5jaF9vYmplY3QSDgoCaWQYASABKA1SAmlkEh4KB2NyZWF0b3IYAiABKAxCBIC1GAZSB2NyZWF0b3ISGgoFdG9rZW4YAyABKAxCBIC1GAVSBXRva2VuEhIKBG1vZGUYBCABKA1SBG1vZGUSGAoFcHJpY2UYBSABKARCAjABUgVwcmljZRIqCg9mb3Jfc2FsZV9hbW91bnQYBiABKARCAjABUg1mb3JTYWxlQW1vdW50EicKDWxvY2tlZF9hbW91bnQYByABKARCAjABUgxsb2NrZWRBbW91bnQSIwoLdW5sb2NrX3RpbWUYCCABKARCAjABUgp1bmxvY2tUaW1lEiEKCnN0YXJ0X3RpbWUYCSABKARCAjABUglzdGFydFRpbWUSHQoIZW5kX3RpbWUYCiABKARCAjABUgdlbmRUaW1lEh0KCHNvZnRfY2FwGAsgASgEQgIwAVIHc29mdENhcBIdCghoYXJkX2NhcBgMIAEoBEICMAFSB2hhcmRDYXASIwoNdW5zb2xkX2FjdGlvbhgNIAEoDVIMdW5zb2xkQWN0aW9uEhYKBnN0YXR1cxgOIAEoDVIGc3RhdHVzEhoKBnJhaXNlZBgPIAEoBEICMAFSBnJhaXNlZBIWCgRzb2xkGBAgASgEQgIwAVIEc29sZBIfCgtidXllcl9jb3VudBgRIAEoDVIKYnV5ZXJDb3VudBIWCgZjdXJzb3IYEiABKA1SBmN1cnNvchIkCgtkaXN0cmlidXRlZBgTIAEoBEICMAFSC2Rpc3RyaWJ1dGVkEh4KCHJlZnVuZGVkGBQgASgEQgIwAVIIcmVmdW5kZWQSJQoObG9ja2VkX2NsYWltZWQYFSABKAhSDWxvY2tlZENsYWltZWQSIQoKY3JlYXRlZF9hdBgWIAEoBEICMAFSCWNyZWF0ZWRBdBIjCg1saXF1aWRpdHlfYnBzGBcgASgNUgxsaXF1aWRpdHlCcHMSLQoQbGlxdWlkaXR5X3Rva2VucxgYIAEoBEICMAFSD2xpcXVpZGl0eVRva2VucxIoCg5scF91bmxvY2tfdGltZRgZIAEoBEICMAFSDGxwVW5sb2NrVGltZRInCg9saXF1aWRpdHlfc3RhdGUYGiABKA1SDmxpcXVpZGl0eVN0YXRlEhgKBHBhaXIYGyABKAxCBIC1GAZSBHBhaXISHwoJbHBfYW1vdW50GBwgASgEQgIwAVIIbHBBbW91bnQSHQoKbHBfY2xhaW1lZBgdIAEoCFIJbHBDbGFpbWVkEikKDmxpcXVpZGl0eV9rb2luGB4gASgEQgIwAVINbGlxdWlkaXR5S29pbiKuAQoTY29udHJpYnV0aW9uX29iamVjdBIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllchIWCgRrb2luGAMgASgEQgIwAVIEa29pbhIaCgZ0b2tlbnMYBCABKARCAjABUgZ0b2tlbnMSGAoHc2V0dGxlZBgFIAEoCFIHc2V0dGxlZBIQCgNzZXEYBiABKA1SA3NlcSI0CgxnbG9iYWxfc3RhdGUSJAoObmV4dF9sYXVuY2hfaWQYASABKA1SDG5leHRMYXVuY2hJZCKgBAoXY3JlYXRlX2xhdW5jaF9hcmd1bWVudHMSHgoHY3JlYXRvchgBIAEoDEIEgLUYBlIHY3JlYXRvchIaCgV0b2tlbhgCIAEoDEIEgLUYBVIFdG9rZW4SEgoEbW9kZRgDIAEoDVIEbW9kZRIYCgVwcmljZRgEIAEoBEICMAFSBXByaWNlEioKD2Zvcl9zYWxlX2Ftb3VudBgFIAEoBEICMAFSDWZvclNhbGVBbW91bnQSJwoNbG9ja2VkX2Ftb3VudBgGIAEoBEICMAFSDGxvY2tlZEFtb3VudBIjCgt1bmxvY2tfdGltZRgHIAEoBEICMAFSCnVubG9ja1RpbWUSIQoKc3RhcnRfdGltZRgIIAEoBEICMAFSCXN0YXJ0VGltZRIdCghlbmRfdGltZRgJIAEoBEICMAFSB2VuZFRpbWUSHQoIc29mdF9jYXAYCiABKARCAjABUgdzb2Z0Q2FwEh0KCGhhcmRfY2FwGAsgASgEQgIwAVIHaGFyZENhcBIjCg11bnNvbGRfYWN0aW9uGAwgASgNUgx1bnNvbGRBY3Rpb24SIwoNbGlxdWlkaXR5X2JwcxgNIAEoDVIMbGlxdWlkaXR5QnBzEi0KEGxpcXVpZGl0eV90b2tlbnMYDiABKARCAjABUg9saXF1aWRpdHlUb2tlbnMSKAoObHBfdW5sb2NrX3RpbWUYDyABKARCAjABUgxscFVubG9ja1RpbWUiMwoUY3JlYXRlX2xhdW5jaF9yZXN1bHQSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZCJrChRjb250cmlidXRlX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllchIaCgZhbW91bnQYAyABKARCAjABUgZhbW91bnQiRwoRY29udHJpYnV0ZV9yZXN1bHQSFgoEcGFpZBgBIAEoBEICMAFSBHBhaWQSGgoGdG9rZW5zGAIgASgEQgIwAVIGdG9rZW5zIjEKEmZpbmFsaXplX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkIikKD2ZpbmFsaXplX3Jlc3VsdBIWCgZzdGF0dXMYASABKA1SBnN0YXR1cyJGChFwcm9jZXNzX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhQKBWxpbWl0GAIgASgNUgVsaW1pdCJcCg5wcm9jZXNzX3Jlc3VsdBIYCgdzZXR0bGVkGAEgASgNUgdzZXR0bGVkEhgKB3BlbmRpbmcYAiABKA1SB3BlbmRpbmcSFgoGc3RhdHVzGAMgASgNUgZzdGF0dXMiNQoWY2xhaW1fbG9ja2VkX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkIhUKE2NsYWltX2xvY2tlZF9yZXN1bHQiNgoXY2FuY2VsX2xhdW5jaF9hcmd1bWVudHMSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZCIuChRjYW5jZWxfbGF1bmNoX3Jlc3VsdBIWCgZzdGF0dXMYASABKA1SBnN0YXR1cyI6Chtwcm92aWRlX2xpcXVpZGl0eV9hcmd1bWVudHMSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZCJkChhwcm92aWRlX2xpcXVpZGl0eV9yZXN1bHQSJwoPbGlxdWlkaXR5X3N0YXRlGAEgASgNUg5saXF1aWRpdHlTdGF0ZRIfCglscF9hbW91bnQYAiABKARCAjABUghscEFtb3VudCI4ChljbGFpbV9saXF1aWRpdHlfYXJndW1lbnRzEhsKCWxhdW5jaF9pZBgBIAEoDVIIbGF1bmNoSWQiGAoWY2xhaW1fbGlxdWlkaXR5X3Jlc3VsdCI6ChtyZWNsYWltX2xpcXVpZGl0eV9hcmd1bWVudHMSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZCIaChhyZWNsYWltX2xpcXVpZGl0eV9yZXN1bHQiRAoWZ2V0X2xhdW5jaGVzX2FyZ3VtZW50cxIUCgVzdGFydBgBIAEoDVIFc3RhcnQSFAoFbGltaXQYAiABKA1SBWxpbWl0IksKE2dldF9sYXVuY2hlc19yZXN1bHQSNAoIbGF1bmNoZXMYASADKAsyGC5sYXVuY2hwYWQubGF1bmNoX29iamVjdFIIbGF1bmNoZXMiMwoUZ2V0X2xhdW5jaF9hcmd1bWVudHMSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZCJDChFnZXRfbGF1bmNoX3Jlc3VsdBIuCgV2YWx1ZRgBIAEoCzIYLmxhdW5jaHBhZC5sYXVuY2hfb2JqZWN0UgV2YWx1ZSJVChpnZXRfY29udHJpYnV0aW9uX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllciJPChdnZXRfY29udHJpYnV0aW9uX3Jlc3VsdBI0CgV2YWx1ZRgBIAEoCzIeLmxhdW5jaHBhZC5jb250cmlidXRpb25fb2JqZWN0UgV2YWx1ZSJfChRnZXRfYnV5ZXJzX2FyZ3VtZW50cxIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhQKBXN0YXJ0GAIgASgNUgVzdGFydBIUCgVsaW1pdBgDIAEoDVIFbGltaXQiWQoRZ2V0X2J1eWVyc19yZXN1bHQSRAoNY29udHJpYnV0aW9ucxgBIAMoCzIeLmxhdW5jaHBhZC5jb250cmlidXRpb25fb2JqZWN0Ug1jb250cmlidXRpb25zIkgKFGxhdW5jaF9jcmVhdGVkX2V2ZW50EjAKBmxhdW5jaBgBIAEoCzIYLmxhdW5jaHBhZC5sYXVuY2hfb2JqZWN0UgZsYXVuY2ginQEKEmNvbnRyaWJ1dGlvbl9ldmVudBIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEhoKBWJ1eWVyGAIgASgMQgSAtRgGUgVidXllchIWCgRwYWlkGAMgASgEQgIwAVIEcGFpZBIaCgZ0b2tlbnMYBCABKARCAjABUgZ0b2tlbnMSGgoGcmFpc2VkGAUgASgEQgIwAVIGcmFpc2VkIoEBChZsYXVuY2hfZmluYWxpemVkX2V2ZW50EhsKCWxhdW5jaF9pZBgBIAEoDVIIbGF1bmNoSWQSFgoGc3RhdHVzGAIgASgNUgZzdGF0dXMSGgoGcmFpc2VkGAMgASgEQgIwAVIGcmFpc2VkEhYKBHNvbGQYBCABKARCAjABUgRzb2xkIksKFGxhdW5jaF9zZXR0bGVkX2V2ZW50EhsKCWxhdW5jaF9pZBgBIAEoDVIIbGF1bmNoSWQSFgoGc3RhdHVzGAIgASgNUgZzdGF0dXMibwoUbG9ja2VkX2NsYWltZWRfZXZlbnQSGwoJbGF1bmNoX2lkGAEgASgNUghsYXVuY2hJZBIeCgdjcmVhdG9yGAIgASgMQgSAtRgGUgdjcmVhdG9yEhoKBmFtb3VudBgDIAEoBEICMAFSBmFtb3VudCKmAQoYbGlxdWlkaXR5X3Byb3ZpZGVkX2V2ZW50EhsKCWxhdW5jaF9pZBgBIAEoDVIIbGF1bmNoSWQSGAoEcGFpchgCIAEoDEIEgLUYBlIEcGFpchIfCglscF9hbW91bnQYAyABKARCAjABUghscEFtb3VudBIWCgRrb2luGAQgASgEQgIwAVIEa29pbhIaCgZ0b2tlbnMYBSABKARCAjABUgZ0b2tlbnMiWAoZbGlxdWlkaXR5X3JlY2xhaW1lZF9ldmVudBIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEh4KB2NyZWF0b3IYAiABKAxCBIC1GAZSB2NyZWF0b3IicAoQbHBfY2xhaW1lZF9ldmVudBIbCglsYXVuY2hfaWQYASABKA1SCGxhdW5jaElkEh4KB2NyZWF0b3IYAiABKAxCBIC1GAZSB2NyZWF0b3ISHwoJbHBfYW1vdW50GAMgASgEQgIwAVIIbHBBbW91bnQiQQoNZGV4X3BhaXJfY2FsbBIXCgd0b2tlbl9hGAEgASgJUgZ0b2tlbkESFwoHdG9rZW5fYhgCIAEoCVIGdG9rZW5CIikKC2RleF9hZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSKuAgoWZGV4X2FkZF9saXF1aWRpdHlfY2FsbBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEiAKCHJlY2VpdmVyGAIgASgMQgSAtRgGUghyZWNlaXZlchIXCgd0b2tlbl9hGAMgASgJUgZ0b2tlbkESFwoHdG9rZW5fYhgEIAEoCVIGdG9rZW5CEiwKEGFtb3VudF9hX2Rlc2lyZWQYBSABKARCAjABUg5hbW91bnRBRGVzaXJlZBIsChBhbW91bnRfYl9kZXNpcmVkGAYgASgEQgIwAVIOYW1vdW50QkRlc2lyZWQSJAoMYW1vdW50X2FfbWluGAcgASgEQgIwAVIKYW1vdW50QU1pbhIkCgxhbW91bnRfYl9taW4YCCABKARCAjABUgphbW91bnRCTWluInoKGGRleF9hZGRfbGlxdWlkaXR5X2Fuc3dlchIgCglsaXF1aWRpdHkYASABKARCAjABUglsaXF1aWRpdHkSHQoIYW1vdW50X2EYAiABKARCAjABUgdhbW91bnRBEh0KCGFtb3VudF9iGAMgASgEQgIwAVIHYW1vdW50QmIGcHJvdG8z"
+}

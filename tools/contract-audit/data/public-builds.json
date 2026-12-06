@@ -1,0 +1,3650 @@
+[
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.0",
+  "file": "dist/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.0"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.0",
+  "file": "dist/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.0"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.1",
+  "file": "dist/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.1"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.1",
+  "file": "dist/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.1"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.2",
+  "file": "dist/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.2"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.2",
+  "file": "dist/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.2"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.3",
+  "file": "dist/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.3"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.3",
+  "file": "dist/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.3"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.4",
+  "file": "dist/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.4"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.4",
+  "file": "dist/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.4"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.5",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.5"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.5",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.5"
+ },
+ {
+  "codeSha256": "2679ab0e7e20985b8f854b4c2aebb1dced8eef29fcd7481b1547fab485e5f0d2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/burnkoinhelper/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "9b114f2530e6bb5245abf6b9ec5a99958949c8bf09f9a737bedd8c1c013a723e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/burnkoinhelper/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.6",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.6"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "9b114f2530e6bb5245abf6b9ec5a99958949c8bf09f9a737bedd8c1c013a723e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.7",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.7"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "9b114f2530e6bb5245abf6b9ec5a99958949c8bf09f9a737bedd8c1c013a723e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.8",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.8"
+ },
+ {
+  "codeSha256": "2d529bb82ef21ebdfd4f70f2042b9d24bc8841f9e3fbbefb40da1d1c55de547c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "9b114f2530e6bb5245abf6b9ec5a99958949c8bf09f9a737bedd8c1c013a723e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "00d7a68e2515636e8c377cc1f78a88885128b45cd311f79970ce8d2a5b15c748",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.9",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.9"
+ },
+ {
+  "codeSha256": "2d529bb82ef21ebdfd4f70f2042b9d24bc8841f9e3fbbefb40da1d1c55de547c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "50cd06782181a020b8807c24a1406d2fd1d470d7642348567edb69af50160579",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/token/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "e2e77da859c44489d5894cb07354bc10d40356143bb87b8ced0af36a8ca3bd01",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.10",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.10"
+ },
+ {
+  "codeSha256": "2d529bb82ef21ebdfd4f70f2042b9d24bc8841f9e3fbbefb40da1d1c55de547c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "04eb4bc3328044fb9cfb7a639bc69dc60f5060c10dbf22071109f5db3137ce2b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.11",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.11"
+ },
+ {
+  "codeSha256": "2d529bb82ef21ebdfd4f70f2042b9d24bc8841f9e3fbbefb40da1d1c55de547c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "7da22a3703a6222ec668cdd55a31ff247920418c569cd70759a6a8a3c8f3111e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.12",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.12"
+ },
+ {
+  "codeSha256": "c759364d83b49a51adc7c76466c85f965d5639d4c83a12d7317980e801dc707a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "8b6392e9e145639e2654e895afafb711dc8edfa5516e897bf9c24b986e0437a0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/hello/release/contract.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "f89a3c941c6290a92300c3a1717ca2fb633b6641abcba1acda9edf4ecfdcdb61",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/manasharer/release/fogata-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "aec46c75cc8071288a5898f2b19f4908b04d62a1ef12ece44478ebd3313ed137",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/manasharer/release/fogata-power-harbinger.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "0ee1221a8e99eb66355bab6a8a302157014ae55a1ca751aab35fb1a67ec15285",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/manasharer/release/fogata-power.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "6ed250c3416ec90ed7d1548cbdec1c7211a2398b657ff01061d768f40d3c334b",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/manasharer/release/fogata.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "4c6f69e9ad37af33f1ea0cc65701168726b48937fcf3384a0bc090eadcc78a37",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "76867a52a5e888bad4f4946e75d5d4fa77b4945c432536f719b31d181bd9138c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "7da22a3703a6222ec668cdd55a31ff247920418c569cd70759a6a8a3c8f3111e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.13",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.13"
+ },
+ {
+  "codeSha256": "c759364d83b49a51adc7c76466c85f965d5639d4c83a12d7317980e801dc707a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "4c6f69e9ad37af33f1ea0cc65701168726b48937fcf3384a0bc090eadcc78a37",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "38ee5d6380adbf0e7b08162495dbe14a6c5adfdb8c57221bcc96630018e4d6f9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "7da22a3703a6222ec668cdd55a31ff247920418c569cd70759a6a8a3c8f3111e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.14",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.14"
+ },
+ {
+  "codeSha256": "c759364d83b49a51adc7c76466c85f965d5639d4c83a12d7317980e801dc707a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "2cabdaf55f2b40fd71ab7b79f5d452a77e5435a844d0ffbbb18485cfd98cb2a3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "50ba7c0a320e17128e7448eb3a45926be0c0422f5ec01ac361d9069f6a7e3c9a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "98628e43dcd40848871f913d4d11db4769f23bf839fd8b7097092b4f6dab9f89",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "eb302faa5f0f5f5d5b5d0ba4a338c108a572e842d7b88d2c5bbbf088a0ac5f71",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/koin/release/koin.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "c733c62c06ac77d14eb72595f16a30daf61f4c78365d57475334b58c535d4d55",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "220078cf8cb42c94be3c59cdb1ee1602297e24a3dcf8fab419d7f5038ffe4fb1",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "38ee5d6380adbf0e7b08162495dbe14a6c5adfdb8c57221bcc96630018e4d6f9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "7da22a3703a6222ec668cdd55a31ff247920418c569cd70759a6a8a3c8f3111e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.15",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.15"
+ },
+ {
+  "codeSha256": "0bf108709ff4c5f4fffbcccac099d637ff8f89d7962b5570dc1f594d9abd1d13",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "eb302faa5f0f5f5d5b5d0ba4a338c108a572e842d7b88d2c5bbbf088a0ac5f71",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/koin/release/koin.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "6f0375cfe3459c7eccd9cf01158d849493bf80ca4c5bfe5ba60efa364bd6c33e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "3f8968e93c569c0691d1468029b369de8d722e19922f6463cee6b32caa1c3f81",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "a9e016d95288e924fa7308ec8e8ad4e684a36277c5339242e66df8d24aeb7173",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.16",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.16"
+ },
+ {
+  "codeSha256": "819c99f61adcb5af1b268eea8efe18bd98ac45463a04d6ec31563220da7e7ddb",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "da32e23a7f183ace88f63f29adf3a5d166c1818b089e786551ea657446a4c97a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "725d3c2ca212e98a9e0600ed42141aba0d3be44a36b4e29f34ac04000eb433a2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "25de27abf5b6a0965492b8e047ad358dac33cb2d3d1be4e0d7edd6047705584c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.17",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.17"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "01df0892b48626a8a49618e00aebc4b82a498528148e37768b864a1527175649",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.18",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.18"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.0.19",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.0.19"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "8a400a544dc8fa2907f2b1bf2cd75ebfbdfdbd26d01819c7888103a21e05f361",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.0",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.0"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "fcd9b26a6d4b3ab829bbeee41d2d0d9f6ae0b9721c54908c594b39c283d24827",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.1",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.1"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "09833c12847bc2b1456f0ec870ae6a926e708bd15bbcd003a3ca77e897679540",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/hello/release/hello.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "4f1fe34ba4d747ea3930bc0d9119720d5ecfc857159068bf163ba6f7c4a15184",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.1.2",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.1.2"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "2538db57349e6a5e43a8a1344b0f6a0c208385da518e9f1f36bfd7c921e180f0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.0",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.0"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "2538db57349e6a5e43a8a1344b0f6a0c208385da518e9f1f36bfd7c921e180f0",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.1",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.1"
+ },
+ {
+  "codeSha256": "ed2a2766b2d785094a3772ecf868d678d31b72c60d3d64e5229987a46ae59079",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "4cf2523cd089fe4973c3c1fd3281dffd14273a028229fa7f68de8069cd0b930a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "37cd2117a8a736de5215ad02361cb27a90384fa357c6cd597bdea5a6e510505e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "67d7de1847561607808f89884c868af1e41748344fdd22713b4b8ab0b5d54d4c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "e0aaaf5d9d9596b486720f33ebcaf147b7228c60c495a061b751322d1ecdd4b3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.2",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.2"
+ },
+ {
+  "codeSha256": "c5295d85926311f965c8b0d47d5c273111a12bc115ca23159a8c8e059a4ee093",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "a3b85c7885b09e61f09186b5ba657a2099ec1c26e673fcd47229724cbec3a9ae",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "2cdd2fd0e7886a474a02a62891d5c8f910ba267c785d6d1df592775e83b293b4",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "b519a6f023394b0057fb5d181b885f56037ddc73f04098801046d725e142f64f",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "5ca9d52f9f15bf30f40f435c35b0384c462fea034c23f782afc0e551b92baaeb",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.3",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.3"
+ },
+ {
+  "codeSha256": "c5295d85926311f965c8b0d47d5c273111a12bc115ca23159a8c8e059a4ee093",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "753b86d37ae33b52f859f5f9982f38aeff7cf8a97d40e0140416c2862e934b25",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/checkauthority/release/checkauthority.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "bff8cf771d4b82e45eccf87f21f6e3091037b2fdf6bb1a960d55e46256ba02ab",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "a3b85c7885b09e61f09186b5ba657a2099ec1c26e673fcd47229724cbec3a9ae",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "f26ba6212048021ce536eea6c8893151d91f096c2822ddeb184f2b5d7abfa464",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "b519a6f023394b0057fb5d181b885f56037ddc73f04098801046d725e142f64f",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "615424d38527ac30db2163e8658c7f9ff0ce2e7b3a2ada04fb7d40a63b6a37a7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "5ca9d52f9f15bf30f40f435c35b0384c462fea034c23f782afc0e551b92baaeb",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "1.2.4",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/1.2.4"
+ },
+ {
+  "codeSha256": "6a638c56ea6be70d703b575d65c65a7c2c8cc99b70049e133757096d45a7cc5c",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "e605fb15b95f09d447ee3f5d4dbf771844c2b1ec5c39cd98880f0abb73bb2b82",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "6bf9c781eddb914cc3873789151e1d8f7abdcd4d3c05efd34cc12e47f6b4c68f",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "eace594799fca2c5e110c5625f661b7a95349fc599aa089e0d022f62eee851a9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "c249ef503147ecfa5b611fd956d5880c3bbe528475834f690a71da9fff60a090",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "ca6f354cb4633f606eccbb4e220e44bd585efb60e4f58fdf405e79c07f72f108",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "304e8f6d530c1bb056781534efe057600e312f3c2be6f75e47d35b0ca650a6aa",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.0",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.0"
+ },
+ {
+  "codeSha256": "73d88ed3f642c08bcc639772eff154254dad2744d5841aab2121d3dc37e75d44",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "e605fb15b95f09d447ee3f5d4dbf771844c2b1ec5c39cd98880f0abb73bb2b82",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "15439ef80b677000efe4c416c6a865ef2f96cb9f477940431415ada4f6555a38",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "11149ca086336491b6ed7fc0015b31f725374aa986a1b2159e0f17f1427d6ea9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "26a6d222a5401f0ab004726a44ccd01bfbb6b793ea024ca74c2a400e23f9fbd6",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "ca6f354cb4633f606eccbb4e220e44bd585efb60e4f58fdf405e79c07f72f108",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "5cdeb48173b4ee61e3c297073f6e2f18014dcc608279279f0b298260af449636",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.1",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.1"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "9dc0c06b363e9cfd428f7648ebc2ff9d9c0fa9f3dfab31ae7eafdbd07569b089",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "13356bd6b494ed79ed4b42bd308e4c1d3cebbba8a7291b94f4e4b7067136d839",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "d6075f6b7e24b91b1c4d1392f82e85b7ecdd7f1c682303d4ea822b3967fe9053",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "03084a50d2455626ce725dc61368265cfb04ecb4ac046d55f54873d0f2fe6601",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.0.2",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.0.2"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "7caa51a5873a329721dc2b98e3cda2d38b97ee89f6675e9d9fd0491ca74d55b2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "b402fc316dcd779a88d8b00bd143288c141462a2e76a46505fa1708c94fefdf3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "0b1cb1630aec779930d3ea822858f04284cd2ed4afb41f0f03447b9a19c01e72",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "a18815f07598c0c0359125e22f20fe08abe8bb70cfb547f4137f4b0844a7bfa9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "99cef82da296f49ab78c6ce47ff3ebb1d90342cec301efa30d5d8ee4561e9284",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.1",
+  "file": "assembly/vapor/release/vapor.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.1"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "7caa51a5873a329721dc2b98e3cda2d38b97ee89f6675e9d9fd0491ca74d55b2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "b402fc316dcd779a88d8b00bd143288c141462a2e76a46505fa1708c94fefdf3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "0b1cb1630aec779930d3ea822858f04284cd2ed4afb41f0f03447b9a19c01e72",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "a18815f07598c0c0359125e22f20fe08abe8bb70cfb547f4137f4b0844a7bfa9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "99cef82da296f49ab78c6ce47ff3ebb1d90342cec301efa30d5d8ee4561e9284",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.2",
+  "file": "assembly/vapor/release/vapor.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.2"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "7caa51a5873a329721dc2b98e3cda2d38b97ee89f6675e9d9fd0491ca74d55b2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "b402fc316dcd779a88d8b00bd143288c141462a2e76a46505fa1708c94fefdf3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "0b1cb1630aec779930d3ea822858f04284cd2ed4afb41f0f03447b9a19c01e72",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "a18815f07598c0c0359125e22f20fe08abe8bb70cfb547f4137f4b0844a7bfa9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "bd3d38a94b35622da3282de8d77087f4e7d092e63c2a270810b74009c7c76023",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.3",
+  "file": "assembly/vapor/release/vapor.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.3"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "7caa51a5873a329721dc2b98e3cda2d38b97ee89f6675e9d9fd0491ca74d55b2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "b402fc316dcd779a88d8b00bd143288c141462a2e76a46505fa1708c94fefdf3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "cab4365cebbafcb12603e523c207143242a0faef18995d5809430d92fb9e28d2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "a18815f07598c0c0359125e22f20fe08abe8bb70cfb547f4137f4b0844a7bfa9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "6d2e5732936fb5aedf8605dba45b2a708a3a87a6cab68358ec00b8262bfa81ac",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.4",
+  "file": "assembly/vapor/release/vapor.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.4"
+ },
+ {
+  "codeSha256": "f1b4f2583d731a3aec756d08a6335d91a659011daef415e52add19aa3ac9fe83",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/burnkoinhelper/release/burnkoinhelper.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "f71f25ad76ba3a322209f9ed02035732d20e47e39ed9f1103347beaf25d8d026",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "7caa51a5873a329721dc2b98e3cda2d38b97ee89f6675e9d9fd0491ca74d55b2",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "b402fc316dcd779a88d8b00bd143288c141462a2e76a46505fa1708c94fefdf3",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "98a3ce5e488421d578513d464ef8c8a67c710fa0f55d6d08be7b290eda647559",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "b06751a9a2695e6e37034f01402e608f3f87ac393405b6110d42e669096a69da",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "a18815f07598c0c0359125e22f20fe08abe8bb70cfb547f4137f4b0844a7bfa9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "4af54e1b517a3cc20e2405abe1f7c7dc385091479b0b3adf85d2dfd81e5b4a03",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "2.1.5",
+  "file": "assembly/vapor/release/vapor.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/2.1.5"
+ },
+ {
+  "codeSha256": "868e14d66aa743afa04dccf89e025d820d31b9e3ab03acd828e7e01e0c37c7bb",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/freemanasharer/release/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "868e14d66aa743afa04dccf89e025d820d31b9e3ab03acd828e7e01e0c37c7bb",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/freemanasharer/testnet/freemanasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "f4bf85df59f579d1db33244a238c730f70fe632ef7c9b8600f9ed1b33bd7a8f7",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/manasharer/release/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "7189cdf8ebd4ffdae5580c89dcae9bbd0b3d4280405267fe95d4e705b432ee43",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/manasharer/testnet/manasharer.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "a73a5742b546ebc52963e25204247ead93a5116b2eeefd9f31f8f28de116fbca",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/manuscriptwallet/release/manuscriptwallet.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "f7d727b919b432e1d84d119216f67d5cf653eaf9ed13798005cce2ea4a14704e",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/manuscriptwallet/testnet/manuscriptwallet.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "5a0db5275efefb1b994c7a44880599593a455b3cbebe18b116d2b283d44560c6",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/nft/release/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "1344751ab8957076b0381689e3f4c06efcccdb15e994834db5ba17de37ca30b8",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/nft/testnet/nft.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "2333dee00bf3975200cfe0b32ed80391f3159acd342671607206df0f51036b39",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/nicknames/release/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "a6d9637ad3ccd36b7303d9ecc0a91cae1c10779a5b147dd38df9d6612b319501",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/nicknames/testnet/nicknames.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "ff6e6e153ff2ef1126ba379936f538dc077623feed8a46ff1544f28ec592eb16",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/smartwalletallowance/release/smartwalletallowance.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "f92b2729a886cf9436b517127e8cb00f5d291e6fd0f1d11d5895c325fac7302a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/smartwalletallowance/testnet/smartwalletallowance.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "8e57b1b2249e59243ff321877414c3b9502a343aa6d5a8269e490cca8bbc13bc",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/textparserlib/release/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "af1d29cde9a23403f6904a747e0b48aeb858aadd973dec1498ebbe212dc01cc9",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/textparserlib/testnet/textparserlib.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "9d4881d21fc7331d1d549f567cac3f6f4a0a7aa69ec3e149a34896bf1bba00ff",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/token/release/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "8b934e53aab88096e2c98383339b30d51b39d14d83528160dab8edc7d2b01c7a",
+  "source": "npm",
+  "where": "@koinosbox/contracts",
+  "version": "3.0.0",
+  "file": "assembly/token/testnet/token.wasm",
+  "url": "https://www.npmjs.com/package/@koinosbox/contracts/v/3.0.0"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.0",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.0"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.0",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.0"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.1",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.1"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.1",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.1"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.1",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.1"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.2",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.2"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.2",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.2"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.2",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.2"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.3",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.3"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.3",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.3"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.3",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.3"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.4",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.4"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.4",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.4"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.4",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.4"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.5",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.5"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.5",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.5"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.5",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.5"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.6",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.6"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.6",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.6"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.6",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.6"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.7",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.7"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.7",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.7"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.7",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.7"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.7",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.7"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.8",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.8"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.8",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.8"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.8",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.8"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.8",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.8"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.9",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.9"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.9",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.9"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.9",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.9"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.9",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.9"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.10",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.10"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.10",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.10"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.10",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.10"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.10",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.10"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.11",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.11"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.11",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.11"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.11",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.11"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.11",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.11"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.12",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.12"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.12",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.12"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.12",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.12"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.12",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.12"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.13",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.13"
+ },
+ {
+  "codeSha256": "93ee2671798dd24669f4a0d07427210684599727a0b8914e8b3e65d9c6f2c44f",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.13",
+  "file": "dummy-contracts/collection.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.13"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.13",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.13"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.13",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.13"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.13",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.13"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.14",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.14"
+ },
+ {
+  "codeSha256": "93ee2671798dd24669f4a0d07427210684599727a0b8914e8b3e65d9c6f2c44f",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.14",
+  "file": "dummy-contracts/collection.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.14"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.14",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.14"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.14",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.14"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.14",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.14"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.15",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.15"
+ },
+ {
+  "codeSha256": "93ee2671798dd24669f4a0d07427210684599727a0b8914e8b3e65d9c6f2c44f",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.15",
+  "file": "dummy-contracts/collection.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.15"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.15",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.15"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.15",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.15"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.15",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.15"
+ },
+ {
+  "codeSha256": "4eb7ddc77a4b04546cc1f645b52a370d60a6955fd35d667a8b7f224398b91268",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.16",
+  "file": "tests/calculator-contract.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.16"
+ },
+ {
+  "codeSha256": "93ee2671798dd24669f4a0d07427210684599727a0b8914e8b3e65d9c6f2c44f",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.16",
+  "file": "dummy-contracts/collection.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.16"
+ },
+ {
+  "codeSha256": "28b75ae3720f7b2ed2014439e5941dc3c1f7da200eed96c68c4a6cc452867e71",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.16",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.16"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.16",
+  "file": "system-contracts/name_service.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.16"
+ },
+ {
+  "codeSha256": "805ce07673dc507593bd4fe5da3e4c6499cbd5f14cf736f7f0255d1fe5abee2e",
+  "source": "npm",
+  "where": "@roamin/local-koinos",
+  "version": "0.4.16",
+  "file": "system-contracts/token.wasm",
+  "url": "https://www.npmjs.com/package/@roamin/local-koinos/v/0.4.16"
+ },
+ {
+  "codeSha256": "4d53d0463748f59943a811ea1d4c06da334f492e88bc7f9d55c8886b32618b76",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.1",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.1"
+ },
+ {
+  "codeSha256": "10677d4e9da6e22dae3ea56e97dcd14396e3c18d189573cc030aee786a99a709",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.1",
+  "file": "system-contracts/mana.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.1"
+ },
+ {
+  "codeSha256": "4d53d0463748f59943a811ea1d4c06da334f492e88bc7f9d55c8886b32618b76",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.2",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.2"
+ },
+ {
+  "codeSha256": "10677d4e9da6e22dae3ea56e97dcd14396e3c18d189573cc030aee786a99a709",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.2",
+  "file": "system-contracts/mana.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.2"
+ },
+ {
+  "codeSha256": "4d53d0463748f59943a811ea1d4c06da334f492e88bc7f9d55c8886b32618b76",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.3",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.3"
+ },
+ {
+  "codeSha256": "10677d4e9da6e22dae3ea56e97dcd14396e3c18d189573cc030aee786a99a709",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.3",
+  "file": "system-contracts/mana.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.3"
+ },
+ {
+  "codeSha256": "4d53d0463748f59943a811ea1d4c06da334f492e88bc7f9d55c8886b32618b76",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.4",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.4"
+ },
+ {
+  "codeSha256": "10677d4e9da6e22dae3ea56e97dcd14396e3c18d189573cc030aee786a99a709",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.4",
+  "file": "system-contracts/mana.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.4"
+ },
+ {
+  "codeSha256": "4d53d0463748f59943a811ea1d4c06da334f492e88bc7f9d55c8886b32618b76",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.5",
+  "file": "system-contracts/koin.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.5"
+ },
+ {
+  "codeSha256": "10677d4e9da6e22dae3ea56e97dcd14396e3c18d189573cc030aee786a99a709",
+  "source": "npm",
+  "where": "local-koinos",
+  "version": "0.0.5",
+  "file": "system-contracts/mana.wasm",
+  "url": "https://www.npmjs.com/package/local-koinos/v/0.0.5"
+ },
+ {
+  "codeSha256": "bbff58c779cb2a2b91c568dfdf152e236a8238a04c29975571599ab316bccd62",
+  "source": "npm",
+  "where": "@veive-io/account-as",
+  "version": "1.0.0",
+  "file": "dist/release/Account.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/account-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "8838cda2c229290b8bfc4c0ada93d87210c60b663fee39100a7f761c427053f0",
+  "source": "npm",
+  "where": "@veive-io/account-as",
+  "version": "1.1.0",
+  "file": "dist/release/Account.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/account-as/v/1.1.0"
+ },
+ {
+  "codeSha256": "3c22c48d5778e0b4e608cacc5edfb5f49160f505fc8cfe1ef884982d70c5a3ee",
+  "source": "npm",
+  "where": "@veive-io/account-as",
+  "version": "1.1.1",
+  "file": "dist/release/Account.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/account-as/v/1.1.1"
+ },
+ {
+  "codeSha256": "d972e7924808c5478decfdb825eb94fcc21f1b7515347eefd85ee98aadac8a89",
+  "source": "npm",
+  "where": "@veive-io/account-as",
+  "version": "2.0.0",
+  "file": "dist/release/Account.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/account-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "acd5dd090c2bc04ffd0ce333eb23ec7b88cded2fbfc9c14ec077980ec1d40921",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-mnemonic-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModSignMnemonic.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-mnemonic-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "560e9fb47fb89447f578dfeee4525cbbc8696d6aa69e35d01d86f79d9189b66d",
+  "source": "npm",
+  "where": "@veive-io/mod-allowance-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModAllowance.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-allowance-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "71d2d9b364b1e9946a1f48a859f7a3436f937247bf404d92d5759751bbcede73",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-signature-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModValidationSignature.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-signature-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "71d2d9b364b1e9946a1f48a859f7a3436f937247bf404d92d5759751bbcede73",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-signature-as",
+  "version": "1.1.0",
+  "file": "dist/release/ModValidationSignature.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-signature-as/v/1.1.0"
+ },
+ {
+  "codeSha256": "f94b917b15502030f9bc0eaa25b743e887bc039a960ff515e756e2875f7b5ec9",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-signature-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModValidationSignature.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-signature-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "849c4f1d2f3f1e9973f769da84560a0a4167268fab55381cc0d1dd4acea2128f",
+  "source": "npm",
+  "where": "@veive-io/mod-execution-any-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModExecutionAny.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-execution-any-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "849c4f1d2f3f1e9973f769da84560a0a4167268fab55381cc0d1dd4acea2128f",
+  "source": "npm",
+  "where": "@veive-io/mod-execution-any-as",
+  "version": "1.1.0",
+  "file": "dist/release/ModExecutionAny.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-execution-any-as/v/1.1.0"
+ },
+ {
+  "codeSha256": "1e286fa32f649ef8ba2e79b2295577bdc0b2cf145f827dab4f6fa0c5ec5c2087",
+  "source": "npm",
+  "where": "@veive-io/mod-execution-any-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModExecutionAny.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-execution-any-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "ded2724d151e58efdb0f2b2972fc9924306ec5d8b229fca6bc82988be2388599",
+  "source": "npm",
+  "where": "@veive-io/mod-execution-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModExecution.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-execution-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "ffaac468ae9f8fb8ba80865915bab9ff1b162f5424a33abdbfa09e9fa80f6d43",
+  "source": "npm",
+  "where": "@veive-io/mod-execution-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModExecution.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-execution-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "481b1ec5b81bcc61749a0ba8c9a0decc9c6818a66ac6715d536d29a771e571aa",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-multisign-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModValidationMultisign.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-multisign-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "481b1ec5b81bcc61749a0ba8c9a0decc9c6818a66ac6715d536d29a771e571aa",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-multisign-as",
+  "version": "1.1.0",
+  "file": "dist/release/ModValidationMultisign.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-multisign-as/v/1.1.0"
+ },
+ {
+  "codeSha256": "9b6d01562995021d6a4853d65607a652ff5c3dfe217aa96596e510abc53b5779",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-multisign-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModValidationMultisign.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-multisign-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "a999be0c81c31eedb3006282d3f71a1d8165e40af40c8931a28ef04fe3bbbb2f",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-webauthn-as",
+  "version": "1.1.3",
+  "file": "dist/release/ModSignWebauthn.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-webauthn-as/v/1.1.3"
+ },
+ {
+  "codeSha256": "a999be0c81c31eedb3006282d3f71a1d8165e40af40c8931a28ef04fe3bbbb2f",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-webauthn-as",
+  "version": "1.1.4",
+  "file": "dist/release/ModSignWebauthn.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-webauthn-as/v/1.1.4"
+ },
+ {
+  "codeSha256": "65ca0c572dc53848a739bb66bdc5bbde8ccf22994f1761c62299c96c56c1a444",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-webauthn-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModSignWebauthn.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-webauthn-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "4cbad3079900ff06ad0797243a8ee24ec071f5efd66d8b80e90f66ba7e8d11c6",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-openid-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModSignOpenid.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-openid-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "2c33228ac9fcbda29c4b89905ca8836e31411d45c8a290c7e973ca8cae8a664e",
+  "source": "npm",
+  "where": "@veive-io/verifier-p256",
+  "version": "1.0.0",
+  "file": "dist/release/verifier.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/verifier-p256/v/1.0.0"
+ },
+ {
+  "codeSha256": "84f2e9b54d3bf7906eaf92d6bf7db19e2b30e49f7bb6a4bc8f7022ff450733b4",
+  "source": "npm",
+  "where": "@veive-io/verifier-rs256",
+  "version": "1.0.0",
+  "file": "dist/release/verifier.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/verifier-rs256/v/1.0.0"
+ },
+ {
+  "codeSha256": "699edaf1886b43f37480fd7a8e6ba0ffb903ca0856ef4187d0dee3da318e2623",
+  "source": "npm",
+  "where": "@veive-io/mod-hooks-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModHooks.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-hooks-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "13e85d7677c9eb955a5ae259550220d41a01e722221b59c71b911e0dea1f9f5b",
+  "source": "npm",
+  "where": "@veive-io/mod-hooks-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModHooks.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-hooks-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "aebb5e04692b51153a165d731f28c6eeeaa2e92d83bea12f314ce4cdba81452b",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModValidation.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "b0dd47ed13dd39e12bdcb13486715c9f263be771401e79aad2277981cd8a2444",
+  "source": "npm",
+  "where": "@veive-io/mod-validation-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModValidation.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-validation-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "2f7915881d0bdcd4e4b704ef7b23d752faf5be397a1e546616b824b02e454aa6",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-as",
+  "version": "1.0.0",
+  "file": "dist/release/ModSign.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-as/v/1.0.0"
+ },
+ {
+  "codeSha256": "c4e94c2db9f520afb1e51ad7ade105e44b7e4a425f62a61b93e82d88a13d52d4",
+  "source": "npm",
+  "where": "@veive-io/mod-sign-as",
+  "version": "2.0.0",
+  "file": "dist/release/ModSign.wasm",
+  "url": "https://www.npmjs.com/package/@veive-io/mod-sign-as/v/2.0.0"
+ },
+ {
+  "codeSha256": "7da478cf8e851ba9a542fea686af2d883949dc77042eeec1edfab211b761d716",
+  "source": "github",
+  "where": "Justyoureverydaynormalguybob/koinos-pq",
+  "version": "6c1ed16ff439",
+  "file": "devnet/koin.wasm",
+  "url": "https://github.com/Justyoureverydaynormalguybob/koinos-pq/blob/6c1ed16ff4392813864dcc02164751107a23bc39/devnet/koin.wasm"
+ },
+ {
+  "codeSha256": "82ac3b06064bd7d4cac797fe3fb00af74d7a244e55a882bb7c2f9d8d086c1c74",
+  "source": "github",
+  "where": "Justyoureverydaynormalguybob/koinos-pq",
+  "version": "6c1ed16ff439",
+  "file": "dist/dilithium.wasm",
+  "url": "https://github.com/Justyoureverydaynormalguybob/koinos-pq/blob/6c1ed16ff4392813864dcc02164751107a23bc39/dist/dilithium.wasm"
+ },
+ {
+  "codeSha256": "8b1175cd70c58a015e6f2acee794bf30f5cefa584b25e5963742e9c5e5b3861a",
+  "source": "github",
+  "where": "Justyoureverydaynormalguybob/koinos-pq",
+  "version": "6c1ed16ff439",
+  "file": "dist/pqwallet.wasm",
+  "url": "https://github.com/Justyoureverydaynormalguybob/koinos-pq/blob/6c1ed16ff4392813864dcc02164751107a23bc39/dist/pqwallet.wasm"
+ },
+ {
+  "codeSha256": "82ac3b06064bd7d4cac797fe3fb00af74d7a244e55a882bb7c2f9d8d086c1c74",
+  "source": "github",
+  "where": "Justyoureverydaynormalguybob/koinos-pq",
+  "version": "6c1ed16ff439",
+  "file": "wasm/dilithium.wasm",
+  "url": "https://github.com/Justyoureverydaynormalguybob/koinos-pq/blob/6c1ed16ff4392813864dcc02164751107a23bc39/wasm/dilithium.wasm"
+ },
+ {
+  "codeSha256": "7e4192b4a84103dbc4de674a730a49b9028b56f54a99424311de7457ab74467f",
+  "source": "github",
+  "where": "joticajulian/koinos-contracts-as",
+  "version": "2beceae497a7",
+  "file": "contracts/testgetcontractmetadata/getcontractmetadata.wasm",
+  "url": "https://github.com/joticajulian/koinos-contracts-as/blob/2beceae497a7e96ece6c0b817c7aeb1f1bafde72/contracts/testgetcontractmetadata/getcontractmetadata.wasm"
+ },
+ {
+  "codeSha256": "0608b03a98b3b5203c2ee5d5236c0a9036ffe3e4ae0bb1572d5741a80b0a75c9",
+  "source": "github",
+  "where": "koinos/koinos-contracts-as",
+  "version": "4fc33bbe0520",
+  "file": "contracts/get_contract_metadata/tests/test_contract.wasm",
+  "url": "https://github.com/koinos/koinos-contracts-as/blob/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/get_contract_metadata/tests/test_contract.wasm"
+ },
+ {
+  "codeSha256": "747af1fafdea963b1495033649efb4b92382b1fc810d0622d2a6745f0e9f9cc4",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/add_thunk.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/add_thunk.wasm"
+ },
+ {
+  "codeSha256": "318c6adaf0a2bcf181c8ac71332f09c23e2aca9fc3456325296eef44f81327cc",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/call_nop.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/call_nop.wasm"
+ },
+ {
+  "codeSha256": "1ab9122932a8ee8b41190c4f5103a9a6c2ab832288a9a5de51c6fed405ff5a26",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/claim.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/claim.wasm"
+ },
+ {
+  "codeSha256": "1a66c00fcee95ce7f2e3f4b2cd910291d00cc0fdf88587e5b6aaf6cb29208f6b",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/claim_delegation.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/claim_delegation.wasm"
+ },
+ {
+  "codeSha256": "886df00d3d359ad51a0017274c6418702b2dcc460745c966f1e65bac44de0f3a",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/exit.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/exit.wasm"
+ },
+ {
+  "codeSha256": "3237f37801d3b73c2c64a95ae913bc820cdbbc376e515bf9a47aed62892ffc07",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/failures.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/failures.wasm"
+ },
+ {
+  "codeSha256": "2fa8758a67fb9d17476e191c1c8496dd443703490cf3098f9bda0cdb89d94c79",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/get_contract_metadata.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/get_contract_metadata.wasm"
+ },
+ {
+  "codeSha256": "9ad5d4315775759d57bcf8c20824ae3d7f6f1efafceef3716e6d6b341e47cd90",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/governance.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/governance.wasm"
+ },
+ {
+  "codeSha256": "490b0b82167f94fb0ea2a6c4e9735b3dd8d5a264ab549f801c68cf5cdacc7d51",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/hello.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/hello.wasm"
+ },
+ {
+  "codeSha256": "fa14735d855b8ac3500b8ad1a3f22b0b352fe4ea469d74dbe98a0fa51ae40bcb",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/koin.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/koin.wasm"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/name_service.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/name_service.wasm"
+ },
+ {
+  "codeSha256": "861b34649a885a90237a3a99b737ef714b37ad023b0080e1d1e5fcbd30476678",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/pob.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/pob.wasm"
+ },
+ {
+  "codeSha256": "d4ce891cbb0d61adc24697da162f047607099030f921615574f74e195297e869",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/resources.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/resources.wasm"
+ },
+ {
+  "codeSha256": "164be2117ec56c363c4006bd333ac7dd55a54a9a68f41c2dfaa84fe140a71295",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/syscall_override.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/syscall_override.wasm"
+ },
+ {
+  "codeSha256": "d246cf22f4e2603890ee85eac1f60e5ed74daec97368fba0e41b12d9b800f978",
+  "source": "github",
+  "where": "koinos/koinos-integration-tests",
+  "version": "74b64d739a98",
+  "file": "contracts/vhp.wasm",
+  "url": "https://github.com/koinos/koinos-integration-tests/blob/74b64d739a98045630cb61557e1f141c04cd1eb1/contracts/vhp.wasm"
+ },
+ {
+  "codeSha256": "831dc0a2ad6fe055052cb340a83534ecae23aca53a4914f4f872f8ba1419a2b3",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/bytelauncher.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/bytelauncher.wasm"
+ },
+ {
+  "codeSha256": "f455d01a28733688e2d1028ee377549e7084a2ef7438a83bcd278aba4390c5ce",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/bytestorage.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/bytestorage.wasm"
+ },
+ {
+  "codeSha256": "603c8e9f214b4454f9686cd39e9679c715f90f014099f98a3199dde1695f71c2",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/freemanasharer.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/freemanasharer.wasm"
+ },
+ {
+  "codeSha256": "374b5435f70f104f796816407b8bc072e9f727ec90f71fe8355e5bec9c5e2425",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/fund.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/fund.wasm"
+ },
+ {
+  "codeSha256": "2fa8758a67fb9d17476e191c1c8496dd443703490cf3098f9bda0cdb89d94c79",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/get_contract_metadata.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/get_contract_metadata.wasm"
+ },
+ {
+  "codeSha256": "9ad5d4315775759d57bcf8c20824ae3d7f6f1efafceef3716e6d6b341e47cd90",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/governance.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/governance.wasm"
+ },
+ {
+  "codeSha256": "4251a6e9d9c9a37f3bbf67e171f63a7dcad62309e4be7d9da85a74f68520edf7",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/koin.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/koin.wasm"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/name_service.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/name_service.wasm"
+ },
+ {
+  "codeSha256": "cd2ffc2ee7a6f21017fe9dc8e5fc70c439df0cae35134525263e8bf3e5632f6c",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/pob.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/pob.wasm"
+ },
+ {
+  "codeSha256": "be87c41f0e26d558451b736286fedabfe8528684d7949f0763bf86511b706ce0",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/pob2.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/pob2.wasm"
+ },
+ {
+  "codeSha256": "d630151213d0e99c72e848625b862f3c6306ebe25c1ba9477f941c00d961b335",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/resources.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/resources.wasm"
+ },
+ {
+  "codeSha256": "d97655f33c2d6b120f5595bb5cf132413c0815dedc249cf4583e4a0370bda39f",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "src/wasm/vhp.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/src/wasm/vhp.wasm"
+ },
+ {
+  "codeSha256": "2fa8758a67fb9d17476e191c1c8496dd443703490cf3098f9bda0cdb89d94c79",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/get_contract_metadata.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/get_contract_metadata.wasm"
+ },
+ {
+  "codeSha256": "9ad5d4315775759d57bcf8c20824ae3d7f6f1efafceef3716e6d6b341e47cd90",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/governance.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/governance.wasm"
+ },
+ {
+  "codeSha256": "9f8b0747e902166312076e68d17493ea5139a5cb300b1ed42be307929306771c",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/koin.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/koin.wasm"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/name_service.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/name_service.wasm"
+ },
+ {
+  "codeSha256": "23ccb50796c8b08de4d6721c7df81dbde530c502cad8e555f2b54406b349b18b",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/pob.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/pob.wasm"
+ },
+ {
+  "codeSha256": "d630151213d0e99c72e848625b862f3c6306ebe25c1ba9477f941c00d961b335",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/resources.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/resources.wasm"
+ },
+ {
+  "codeSha256": "fc26be375072c8c2fca4f4b52df15bf6214733a2383084b2b9f8a7a3285c0b6b",
+  "source": "github",
+  "where": "koinos/koinos-local-testnet",
+  "version": "2333fdc1d5f5",
+  "file": "wasm/vhp.wasm",
+  "url": "https://github.com/koinos/koinos-local-testnet/blob/2333fdc1d5f584239b8f41ce118e637444452262/wasm/vhp.wasm"
+ },
+ {
+  "codeSha256": "6223aaf01394b3c64b8744c06d2efba9edb6918cae58f819a85807eba49a14c8",
+  "source": "github",
+  "where": "koinos/koinos-one",
+  "version": "cdc55a852ac1",
+  "file": "tools/private-testnet/contracts/koin/contract.wasm",
+  "url": "https://github.com/koinos/koinos-one/blob/cdc55a852ac1325d842bdc3d703974534b01cf53/tools/private-testnet/contracts/koin/contract.wasm"
+ },
+ {
+  "codeSha256": "236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8",
+  "source": "github",
+  "where": "koinos/koinos-one",
+  "version": "cdc55a852ac1",
+  "file": "tools/private-testnet/contracts/name_service/contract.wasm",
+  "url": "https://github.com/koinos/koinos-one/blob/cdc55a852ac1325d842bdc3d703974534b01cf53/tools/private-testnet/contracts/name_service/contract.wasm"
+ },
+ {
+  "codeSha256": "23ccb50796c8b08de4d6721c7df81dbde530c502cad8e555f2b54406b349b18b",
+  "source": "github",
+  "where": "koinos/koinos-one",
+  "version": "cdc55a852ac1",
+  "file": "tools/private-testnet/contracts/pob/contract.wasm",
+  "url": "https://github.com/koinos/koinos-one/blob/cdc55a852ac1325d842bdc3d703974534b01cf53/tools/private-testnet/contracts/pob/contract.wasm"
+ },
+ {
+  "codeSha256": "e873ebebdac92f43f8d97e8cb406c97c1026b9a8080f7a7b8fe3870bd9362388",
+  "source": "github",
+  "where": "koinos/koinos-one",
+  "version": "cdc55a852ac1",
+  "file": "tools/private-testnet/contracts/vhp/contract.wasm",
+  "url": "https://github.com/koinos/koinos-one/blob/cdc55a852ac1325d842bdc3d703974534b01cf53/tools/private-testnet/contracts/vhp/contract.wasm"
+ },
+ {
+  "codeSha256": "0608b03a98b3b5203c2ee5d5236c0a9036ffe3e4ae0bb1572d5741a80b0a75c9",
+  "source": "github",
+  "where": "koinos/koinos-one",
+  "version": "cdc55a852ac1",
+  "file": "vendor/koinos/koinos-contracts-as/contracts/get_contract_metadata/tests/test_contract.wasm",
+  "url": "https://github.com/koinos/koinos-one/blob/cdc55a852ac1325d842bdc3d703974534b01cf53/vendor/koinos/koinos-contracts-as/contracts/get_contract_metadata/tests/test_contract.wasm"
+ },
+ {
+  "codeSha256": "9a809fd1023716745c50a98d113e3ec48085891383da8dd3f5bad2e00a6921a5",
+  "source": "github",
+  "where": "koinos/todos",
+  "version": "d678e0e8f60b",
+  "file": "build/debug/contract.wasm",
+  "url": "https://github.com/koinos/todos/blob/d678e0e8f60b58d421a38fe8014dfdca766d52bc/build/debug/contract.wasm"
+ },
+ {
+  "codeSha256": "cc6b619ce542219fe948a09c4763ba8c2155294f6764e1758fd75fb50fec2501",
+  "source": "github",
+  "where": "levineam/koinos-router",
+  "version": "0c32b28d96db",
+  "file": "contracts/kai/build/kai.wasm",
+  "url": "https://github.com/levineam/koinos-router/blob/0c32b28d96db8bc39f90077390681f2ffb622c04/contracts/kai/build/kai.wasm"
+ },
+ {
+  "codeSha256": "cc6b619ce542219fe948a09c4763ba8c2155294f6764e1758fd75fb50fec2501",
+  "source": "github",
+  "where": "levineam/koinos-router",
+  "version": "0c32b28d96db",
+  "file": "contracts/kai/build/release/contract.wasm",
+  "url": "https://github.com/levineam/koinos-router/blob/0c32b28d96db8bc39f90077390681f2ffb622c04/contracts/kai/build/release/contract.wasm"
+ },
+ {
+  "codeSha256": "c456993c506d0b07c1d89e02397bf9c048c4161cb1c1956e2880bfd53c051f47",
+  "source": "github",
+  "where": "therexdev/discover-koinos",
+  "version": "d44a80ebcd19",
+  "file": "contracts/prebuilt/collection/contract.wasm",
+  "url": "https://github.com/therexdev/discover-koinos/blob/d44a80ebcd19cc8ecdd3929c88620312b95c6c60/contracts/prebuilt/collection/contract.wasm"
+ },
+ {
+  "codeSha256": "52bbf20cad2fab59e82643ba144c4e5b75a3fc66cd4b9af6ac2da8d2e2141509",
+  "source": "github",
+  "where": "therexdev/discover-koinos",
+  "version": "d44a80ebcd19",
+  "file": "contracts/prebuilt/token/contract.wasm",
+  "url": "https://github.com/therexdev/discover-koinos/blob/d44a80ebcd19cc8ecdd3929c88620312b95c6c60/contracts/prebuilt/token/contract.wasm"
+ },
+ {
+  "codeSha256": "d972e7924808c5478decfdb825eb94fcc21f1b7515347eefd85ee98aadac8a89",
+  "source": "github",
+  "where": "therexdev/koinos-bio-wallet",
+  "version": "2c99dc56afc6",
+  "file": "contracts/vendor/account/Account.wasm",
+  "url": "https://github.com/therexdev/koinos-bio-wallet/blob/2c99dc56afc6020514c8821b778f450654b12f14/contracts/vendor/account/Account.wasm"
+ },
+ {
+  "codeSha256": "65ca0c572dc53848a739bb66bdc5bbde8ccf22994f1761c62299c96c56c1a444",
+  "source": "github",
+  "where": "therexdev/koinos-bio-wallet",
+  "version": "2c99dc56afc6",
+  "file": "contracts/vendor/mod-sign-webauthn/ModSignWebauthn.upstream.wasm",
+  "url": "https://github.com/therexdev/koinos-bio-wallet/blob/2c99dc56afc6020514c8821b778f450654b12f14/contracts/vendor/mod-sign-webauthn/ModSignWebauthn.upstream.wasm"
+ },
+ {
+  "codeSha256": "f94b917b15502030f9bc0eaa25b743e887bc039a960ff515e756e2875f7b5ec9",
+  "source": "github",
+  "where": "therexdev/koinos-bio-wallet",
+  "version": "2c99dc56afc6",
+  "file": "contracts/vendor/mod-validation-signature/ModValidationSignature.wasm",
+  "url": "https://github.com/therexdev/koinos-bio-wallet/blob/2c99dc56afc6020514c8821b778f450654b12f14/contracts/vendor/mod-validation-signature/ModValidationSignature.wasm"
+ },
+ {
+  "codeSha256": "2c33228ac9fcbda29c4b89905ca8836e31411d45c8a290c7e973ca8cae8a664e",
+  "source": "github",
+  "where": "therexdev/koinos-bio-wallet",
+  "version": "2c99dc56afc6",
+  "file": "contracts/vendor/verifier-p256/verifier.wasm",
+  "url": "https://github.com/therexdev/koinos-bio-wallet/blob/2c99dc56afc6020514c8821b778f450654b12f14/contracts/vendor/verifier-p256/verifier.wasm"
+ },
+ {
+  "codeSha256": "5698906dab8080b8550f3d6c299a4f6aa95db5ecc70097655f32f0ba7dcfbd2c",
+  "source": "github",
+  "where": "ykute07/Koinos_Supercharger_Event",
+  "version": "18c4a57113e8",
+  "file": "koinos_api/contract.wasm",
+  "url": "https://github.com/ykute07/Koinos_Supercharger_Event/blob/18c4a57113e886a6ce6b4ebc0f804b048e619e63/koinos_api/contract.wasm"
+ }
+]

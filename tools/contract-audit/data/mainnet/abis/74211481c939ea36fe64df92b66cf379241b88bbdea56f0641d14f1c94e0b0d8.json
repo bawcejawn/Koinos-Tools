@@ -1,0 +1,47 @@
+{
+ "methods": {
+  "name": {
+   "argument": "kml.name_arguments",
+   "return": "kml.name_result",
+   "description": "Returns the token's name",
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "kml.symbol_arguments",
+   "return": "kml.symbol_result",
+   "description": "Returns the token's symbol",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "kml.total_supply_arguments",
+   "return": "kml.total_supply_result",
+   "description": "Returns the number of token minted",
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "kml.balance_of_arguments",
+   "return": "kml.balance_of_result",
+   "description": "Gets the balance of an owner",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "was_minted_for": {
+   "argument": "kml.was_minted_for_arguments",
+   "return": "kml.was_minted_for_result",
+   "description": "Gets whether a token was minted for a user",
+   "entry-point": "0xdf9a5407",
+   "read-only": true
+  },
+  "mint": {
+   "argument": "kml.mint_arguments",
+   "return": "kml.mint_result",
+   "description": "Mints a new token",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  }
+ },
+ "types": "CpkFChhhc3NlbWJseS9wcm90by9rbWwucHJvdG8SA2ttbBoUa29pbm9zL29wdGlvbnMucHJvdG8iEAoObmFtZV9hcmd1bWVudHMiIwoLbmFtZV9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIhIKEHN5bWJvbF9hcmd1bWVudHMiJQoNc3ltYm9sX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIvChN0b3RhbF9zdXBwbHlfcmVzdWx0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiMgoUYmFsYW5jZV9vZl9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIi0KEWJhbGFuY2Vfb2ZfcmVzdWx0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiLgoYd2FzX21pbnRlZF9mb3JfYXJndW1lbnRzEhIKBHVzZXIYASABKAlSBHVzZXIiLQoVd2FzX21pbnRlZF9mb3JfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIkCg5taW50X2FyZ3VtZW50cxISCgR1c2VyGAEgASgJUgR1c2VyIiMKC21pbnRfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSI4CgptaW50X2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIUCgJpZBgCIAEoDEIEgLUYAlICaWQiKgoMdG9rZW5fb2JqZWN0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciIqCg5iYWxhbmNlX29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlYgZwcm90bzM="
+}

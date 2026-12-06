@@ -1,0 +1,26 @@
+{
+ "methods": {
+  "get_mint": {
+   "argument": "minting.get_mint_arguments",
+   "return": "minting.mint_object",
+   "description": "Register mintings",
+   "entry-point": "0x333655da",
+   "read-only": true
+  },
+  "register": {
+   "argument": "minting.register_arguments",
+   "return": "minting.empty_object",
+   "description": "Register mintings",
+   "entry-point": "0x87780fa5",
+   "read-only": false
+  },
+  "mint": {
+   "argument": "minting.mint_arguments",
+   "return": "minting.empty_object",
+   "description": "mint tokens",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  }
+ },
+ "types": "CrAEChxhc3NlbWJseS9wcm90by9taW50aW5nLnByb3RvEgdtaW50aW5nGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCJPCgttaW50X29iamVjdBIUCgJpZBgBIAEoDEIEgLUYBlICaWQSFAoFdG9rZW4YAiABKAlSBXRva2VuEhQKA2ZlZRgDIAEoBEICMAFSA2ZlZSIqChJnZXRfbWludF9hcmd1bWVudHMSFAoCaWQYASABKAxCBIC1GAZSAmlkIlYKEnJlZ2lzdGVyX2FyZ3VtZW50cxIUCgJpZBgBIAEoDEIEgLUYBlICaWQSFAoFdG9rZW4YAiABKAlSBXRva2VuEhQKA2ZlZRgDIAEoBEICMAFSA2ZlZSKDAQoObWludF9hcmd1bWVudHMSJAoKY29sbGVjdGlvbhgBIAEoDEIEgLUYBlIKY29sbGVjdGlvbhIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SNQoVbnVtYmVyX3Rva2Vuc190b19taW50GAMgASgEQgIwAVISbnVtYmVyVG9rZW5zVG9NaW50YgZwcm90bzM="
+}

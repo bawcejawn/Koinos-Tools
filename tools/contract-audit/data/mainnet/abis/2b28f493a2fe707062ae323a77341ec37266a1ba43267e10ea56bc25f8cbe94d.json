@@ -1,0 +1,503 @@
+{
+ "methods": {
+  "initialize": {
+   "entry_point": 1192148610,
+   "argument": "last72.initialize_args",
+   "return": "last72.config",
+   "read_only": false
+  },
+  "start_next_cycle": {
+   "entry_point": 3513472028,
+   "argument": "last72.empty",
+   "return": "last72.cycle",
+   "read_only": false
+  },
+  "expire_cycle": {
+   "entry_point": 3024414577,
+   "argument": "last72.empty",
+   "return": "last72.cycle",
+   "read_only": false
+  },
+  "record_attempt": {
+   "entry_point": 248162616,
+   "argument": "last72.record_args",
+   "return": "last72.attempt",
+   "read_only": false
+  },
+  "get_config": {
+   "entry_point": 3159346644,
+   "argument": "last72.empty",
+   "return": "last72.config",
+   "read_only": true
+  },
+  "get_treasury": {
+   "entry_point": 407093455,
+   "argument": "last72.empty",
+   "return": "last72.treasury",
+   "read_only": true
+  },
+  "set_treasury_pause": {
+   "entry_point": 2490540392,
+   "argument": "last72.pause_args",
+   "return": "last72.config",
+   "read_only": false
+  },
+  "withdraw": {
+   "entry_point": 3262063323,
+   "argument": "last72.withdraw_args",
+   "return": "last72.withdrawal",
+   "read_only": false
+  },
+  "get_cycle": {
+   "entry_point": 2392100441,
+   "argument": "last72.id_args",
+   "return": "last72.cycle",
+   "read_only": true
+  },
+  "get_attempt": {
+   "entry_point": 2219167328,
+   "argument": "last72.id_args",
+   "return": "last72.attempt",
+   "read_only": true
+  },
+  "get_session": {
+   "entry_point": 706565604,
+   "argument": "last72.session_args",
+   "return": "last72.attempt",
+   "read_only": true
+  },
+  "get_stats": {
+   "entry_point": 2624255696,
+   "argument": "last72.wallet_args",
+   "return": "last72.stats",
+   "read_only": true
+  },
+  "list_cycles": {
+   "entry_point": 2787456551,
+   "argument": "last72.page_args",
+   "return": "last72.cycles",
+   "read_only": true
+  },
+  "list_attempts": {
+   "entry_point": 1679058252,
+   "argument": "last72.page_args",
+   "return": "last72.attempts",
+   "read_only": true
+  },
+  "list_directives": {
+   "entry_point": 593072324,
+   "argument": "last72.page_args",
+   "return": "last72.directives",
+   "read_only": true
+  },
+  "list_wallets": {
+   "entry_point": 497777654,
+   "argument": "last72.page_args",
+   "return": "last72.wallets",
+   "read_only": true
+  }
+ },
+ "koilib_types": {
+  "nested": {
+   "last72": {
+    "nested": {
+     "empty": {
+      "fields": {}
+     },
+     "config": {
+      "fields": {
+       "attestor": {
+        "type": "string",
+        "id": 1
+       },
+       "reviewer": {
+        "type": "string",
+        "id": 2
+       },
+       "token": {
+        "type": "string",
+        "id": 3
+       },
+       "cycle_blocks": {
+        "type": "uint64",
+        "id": 4
+       },
+       "protocol": {
+        "type": "string",
+        "id": 5
+       },
+       "cycle_count": {
+        "type": "uint64",
+        "id": 6
+       },
+       "attempt_count": {
+        "type": "uint64",
+        "id": 7
+       },
+       "wallet_count": {
+        "type": "uint64",
+        "id": 8
+       },
+       "directive_count": {
+        "type": "uint64",
+        "id": 9
+       },
+       "treasury_owner": {
+        "type": "string",
+        "id": 10
+       },
+       "treasury_paused": {
+        "type": "bool",
+        "id": 11
+       },
+       "version": {
+        "type": "uint32",
+        "id": 12
+       }
+      }
+     },
+     "cycle": {
+      "fields": {
+       "id": {
+        "type": "uint64",
+        "id": 1
+       },
+       "start_block": {
+        "type": "uint64",
+        "id": 2
+       },
+       "end_block": {
+        "type": "uint64",
+        "id": 3
+       },
+       "outcome": {
+        "type": "string",
+        "id": 4
+       },
+       "winner": {
+        "type": "string",
+        "id": 5
+       },
+       "winning_attempt": {
+        "type": "uint64",
+        "id": 6
+       },
+       "bounty": {
+        "type": "uint64",
+        "id": 7
+       },
+       "paid": {
+        "type": "uint64",
+        "id": 8
+       },
+       "directive_count": {
+        "type": "uint64",
+        "id": 9
+       },
+       "closed_block": {
+        "type": "uint64",
+        "id": 10
+       }
+      }
+     },
+     "attempt": {
+      "fields": {
+       "id": {
+        "type": "uint64",
+        "id": 1
+       },
+       "cycle_id": {
+        "type": "uint64",
+        "id": 2
+       },
+       "wallet": {
+        "type": "string",
+        "id": 3
+       },
+       "session_id": {
+        "type": "string",
+        "id": 4
+       },
+       "start_block": {
+        "type": "uint64",
+        "id": 5
+       },
+       "end_block": {
+        "type": "uint64",
+        "id": 6
+       },
+       "outcome": {
+        "type": "string",
+        "id": 7
+       },
+       "summary": {
+        "type": "string",
+        "id": 8
+       },
+       "evidence_hash": {
+        "type": "string",
+        "id": 9
+       },
+       "active_seconds": {
+        "type": "uint64",
+        "id": 10
+       },
+       "turns": {
+        "type": "uint64",
+        "id": 11
+       }
+      }
+     },
+     "directive": {
+      "fields": {
+       "id": {
+        "type": "uint64",
+        "id": 1
+       },
+       "cycle_id": {
+        "type": "uint64",
+        "id": 2
+       },
+       "attempt_id": {
+        "type": "uint64",
+        "id": 3
+       },
+       "text": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "stats": {
+      "fields": {
+       "wallet": {
+        "type": "string",
+        "id": 1
+       },
+       "attempts": {
+        "type": "uint64",
+        "id": 2
+       },
+       "wins": {
+        "type": "uint64",
+        "id": 3
+       },
+       "failures": {
+        "type": "uint64",
+        "id": 4
+       },
+       "earned": {
+        "type": "uint64",
+        "id": 5
+       }
+      }
+     },
+     "initialize_args": {
+      "fields": {
+       "attestor": {
+        "type": "string",
+        "id": 1
+       },
+       "reviewer": {
+        "type": "string",
+        "id": 2
+       },
+       "token": {
+        "type": "string",
+        "id": 3
+       },
+       "cycle_blocks": {
+        "type": "uint64",
+        "id": 4
+       },
+       "treasury_owner": {
+        "type": "string",
+        "id": 5
+       }
+      }
+     },
+     "pause_args": {
+      "fields": {
+       "paused": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "withdraw_args": {
+      "fields": {
+       "to": {
+        "type": "string",
+        "id": 1
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     },
+     "withdrawal": {
+      "fields": {
+       "to": {
+        "type": "string",
+        "id": 1
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 2
+       },
+       "balance_after": {
+        "type": "uint64",
+        "id": 3
+       },
+       "block": {
+        "type": "uint64",
+        "id": 4
+       }
+      }
+     },
+     "treasury": {
+      "fields": {
+       "owner": {
+        "type": "string",
+        "id": 1
+       },
+       "paused": {
+        "type": "bool",
+        "id": 2
+       },
+       "balance": {
+        "type": "uint64",
+        "id": 3
+       },
+       "reserved": {
+        "type": "uint64",
+        "id": 4
+       },
+       "available": {
+        "type": "uint64",
+        "id": 5
+       }
+      }
+     },
+     "record_args": {
+      "fields": {
+       "cycle_id": {
+        "type": "uint64",
+        "id": 1
+       },
+       "wallet": {
+        "type": "string",
+        "id": 2
+       },
+       "session_id": {
+        "type": "string",
+        "id": 3
+       },
+       "start_block": {
+        "type": "uint64",
+        "id": 4
+       },
+       "outcome": {
+        "type": "string",
+        "id": 5
+       },
+       "summary": {
+        "type": "string",
+        "id": 6
+       },
+       "evidence_hash": {
+        "type": "string",
+        "id": 7
+       },
+       "active_seconds": {
+        "type": "uint64",
+        "id": 8
+       },
+       "turns": {
+        "type": "uint64",
+        "id": 9
+       },
+       "new_directive": {
+        "type": "string",
+        "id": 10
+       }
+      }
+     },
+     "id_args": {
+      "fields": {
+       "id": {
+        "type": "uint64",
+        "id": 1
+       }
+      }
+     },
+     "session_args": {
+      "fields": {
+       "session_id": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "wallet_args": {
+      "fields": {
+       "wallet": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "page_args": {
+      "fields": {
+       "offset": {
+        "type": "uint64",
+        "id": 1
+       },
+       "limit": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     },
+     "cycles": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "cycle",
+        "id": 1
+       }
+      }
+     },
+     "attempts": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "attempt",
+        "id": 1
+       }
+      }
+     },
+     "directives": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "directive",
+        "id": 1
+       }
+      }
+     },
+     "wallets": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "stats",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

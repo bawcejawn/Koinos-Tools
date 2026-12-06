@@ -6,7 +6,7 @@
     "minor": 0,
     "patch": 0
   },
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "network": "mainnet",
   "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
   "about": "https://bawcejawn.github.io/Koinos-Tools/token-list/",
@@ -2567,6 +2567,146 @@
         }
       ],
       "checked": "2026-12-05"
+    },
+    {
+      "chain": "koinos",
+      "address": "1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9",
+      "symbol": "VHP",
+      "looksLike": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "reason": "Answers as VHP on chain. Uploaded in block 8 with the first system contracts, so it is likely VHP’s earlier genesis contract. The live VHP is 12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "1Gov26MjgHcRP95p8WaqVNBRLVmZSThkxP",
+      "symbol": "VHP",
+      "looksLike": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "reason": "A contract that calls itself VHP, uploaded in block 5,343,092. It is not the system VHP token.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "18tWNU7E4yuQzz7hMVpceb9ixmaWLVyQsr",
+      "symbol": "VHP",
+      "looksLike": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+      "reason": "Another contract that calls itself VHP (block 5,344,133). It is not the system VHP token.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "16QqxFiift3FhBBaNCJiGoZUivx44Seqxe",
+      "symbol": "BTK",
+      "looksLike": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+      "reason": "A token also called BTK, at a different address and with different code from the listed BTK.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "1LyRi4h71o4DaBNhqrtoYgDtF4MoC5E38y",
+      "symbol": "BTK",
+      "looksLike": "1F81UPvBW4g2jFLU5VuBvoPeZFFHL5fPqQ",
+      "reason": "Another token called BTK. It runs the KoinCity token template, so anyone could have made it in a few clicks.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "18mKEwwiAnZBfN7KHbyzo3xmEDH7m7Xg92",
+      "symbol": "QUACK",
+      "looksLike": "19AXVkzeetLUgQx7xoZnoJoZ4JnezDeT3q",
+      "reason": "A second token called QUACK, made from the same KoinCity template as the listed one but at another address.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "1PH8jiyioLBU1AVzzdtD5rM5mimSorsS6x",
+      "symbol": "KOINDX",
+      "looksLike": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+      "reason": "A token called KOINDX that is not the KoinDX token. It runs the KoinCity token template, so anyone could have made it in a few clicks.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "17oHq4xTmEoceS9mR1245bwoMWTiQ3uUAt",
+      "symbol": "KOINDX",
+      "looksLike": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+      "reason": "Another token called KOINDX that is not the KoinDX token. It runs the KoinCity token template, so anyone could have made it in a few clicks.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "1NhT8kYCg5C5sSajHX1gKfVCeeZL98hts8",
+      "symbol": "FAITH",
+      "looksLike": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+      "reason": "A token also called FAITH, with different code from the listed one.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
+    },
+    {
+      "chain": "koinos",
+      "address": "15Rvm1urRjFSbviHD2fmXRN9BtB8RYiMUf",
+      "symbol": "FAITH",
+      "looksLike": "14Dj8RjYqy8hQ1GarrJGGeaGu6AuCwxcgy",
+      "reason": "Another token called FAITH, with the same code as 1NhT8k… and not the listed one.",
+      "sources": [
+        {
+          "name": "Koinos Tools chain memory (whole-chain scan)",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+        }
+      ],
+      "checked": "2026-12-06"
     }
   ]
 }

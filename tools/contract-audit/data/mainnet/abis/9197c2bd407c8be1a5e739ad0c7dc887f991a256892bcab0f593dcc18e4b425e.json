@@ -1,0 +1,1381 @@
+{
+ "methods": {
+  "get_config": {
+   "input": "mana_fountain.get_config_arguments",
+   "output": "mana_fountain.config_object",
+   "description": "Returns the fountain configuration",
+   "entryPoint": 3159346644,
+   "readOnly": true,
+   "entry_point": 3159346644,
+   "read_only": true,
+   "argument": "mana_fountain.get_config_arguments",
+   "return": "mana_fountain.config_object"
+  },
+  "authorize": {
+   "input": "koinos.chain.authorize_arguments",
+   "output": "koinos.chain.authorize_result",
+   "description": "Check if authorized",
+   "entryPoint": 1244511632,
+   "read-only": false,
+   "entry_point": 1244511632,
+   "read_only": false,
+   "argument": "koinos.chain.authorize_arguments",
+   "return": "koinos.chain.authorize_result"
+  },
+  "get_pool": {
+   "input": "mana_fountain.get_pool_arguments",
+   "output": "mana_fountain.pool_object",
+   "description": "Returns global pool and accounting state",
+   "entryPoint": 1544779537,
+   "readOnly": true,
+   "entry_point": 1544779537,
+   "read_only": true,
+   "argument": "mana_fountain.get_pool_arguments",
+   "return": "mana_fountain.pool_object"
+  },
+  "get_position": {
+   "input": "mana_fountain.get_position_arguments",
+   "output": "mana_fountain.position_object",
+   "description": "Returns a provider position including pending proportional amounts",
+   "entryPoint": 2619369940,
+   "readOnly": true,
+   "entry_point": 2619369940,
+   "read_only": true,
+   "argument": "mana_fountain.get_position_arguments",
+   "return": "mana_fountain.position_object"
+  },
+  "get_policy": {
+   "input": "mana_fountain.get_policy_arguments",
+   "output": "mana_fountain.bool_object",
+   "description": "Returns whether an operation may use fountain mana",
+   "entryPoint": 77354596,
+   "readOnly": true,
+   "entry_point": 77354596,
+   "read_only": true,
+   "argument": "mana_fountain.get_policy_arguments",
+   "return": "mana_fountain.bool_object"
+  },
+  "get_activation_policy": {
+   "input": "mana_fountain.get_activation_policy_arguments",
+   "output": "mana_fountain.activation_policy_object",
+   "description": "Returns the exact wallet activation sponsorship template",
+   "entryPoint": 1449997806,
+   "readOnly": true,
+   "entry_point": 1449997806,
+   "read_only": true,
+   "argument": "mana_fountain.get_activation_policy_arguments",
+   "return": "mana_fountain.activation_policy_object"
+  },
+  "set_activation_policy": {
+   "input": "mana_fountain.set_activation_policy_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Admin-only update of the signed, bounded wallet activation template",
+   "entryPoint": 2131167719,
+   "readOnly": false,
+   "entry_point": 2131167719,
+   "read_only": false,
+   "argument": "mana_fountain.set_activation_policy_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "get_reservation": {
+   "input": "mana_fountain.get_reservation_arguments",
+   "output": "mana_fountain.reservation_object",
+   "description": "Returns one authorized transaction reservation",
+   "entryPoint": 4215228270,
+   "readOnly": true,
+   "entry_point": 4215228270,
+   "read_only": true,
+   "argument": "mana_fountain.get_reservation_arguments",
+   "return": "mana_fountain.reservation_object"
+  },
+  "deposit": {
+   "input": "mana_fountain.deposit_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Deposits KOIN into the common pool and issues one share per atomic KOIN",
+   "entryPoint": 3283745656,
+   "readOnly": false,
+   "entry_point": 3283745656,
+   "read_only": false,
+   "argument": "mana_fountain.deposit_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "withdraw": {
+   "input": "mana_fountain.withdraw_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Stops earning on the requested shares and starts the 12-hour withdrawal delay",
+   "entryPoint": 3262063323,
+   "readOnly": false,
+   "entry_point": 3262063323,
+   "read_only": false,
+   "argument": "mana_fountain.withdraw_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "complete_withdrawal": {
+   "input": "mana_fountain.complete_withdrawal_arguments",
+   "output": "mana_fountain.uint64_object",
+   "description": "Returns a matured pending withdrawal to the provider",
+   "entryPoint": 1568840172,
+   "readOnly": false,
+   "entry_point": 1568840172,
+   "read_only": false,
+   "argument": "mana_fountain.complete_withdrawal_arguments",
+   "return": "mana_fountain.uint64_object"
+  },
+  "claim_rewards": {
+   "input": "mana_fountain.claim_rewards_arguments",
+   "output": "mana_fountain.uint64_object",
+   "description": "Claims whole atomic KOIN rewards while retaining fractional entitlement",
+   "entryPoint": 2314801711,
+   "readOnly": false,
+   "entry_point": 2314801711,
+   "read_only": false,
+   "argument": "mana_fountain.claim_rewards_arguments",
+   "return": "mana_fountain.uint64_object"
+  },
+  "sync_rewards": {
+   "input": "mana_fountain.sync_rewards_arguments",
+   "output": "mana_fountain.uint64_object",
+   "description": "Detects newly received marketplace fees for the current daily reward period",
+   "entryPoint": 2385241586,
+   "readOnly": false,
+   "entry_point": 2385241586,
+   "read_only": false,
+   "argument": "mana_fountain.sync_rewards_arguments",
+   "return": "mana_fountain.uint64_object"
+  },
+  "roll_rewards": {
+   "input": "mana_fountain.roll_rewards_arguments",
+   "output": "mana_fountain.uint64_object",
+   "description": "Closes elapsed reward periods and allocates fees by 30-day mana usage",
+   "entryPoint": 2396422151,
+   "readOnly": false,
+   "entry_point": 2396422151,
+   "read_only": false,
+   "argument": "mana_fountain.roll_rewards_arguments",
+   "return": "mana_fountain.uint64_object"
+  },
+  "register_provider": {
+   "input": "mana_fountain.register_provider_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Registers a legacy provider in the bounded reward roll registry",
+   "entryPoint": 3551758671,
+   "readOnly": false,
+   "entry_point": 3551758671,
+   "read_only": false,
+   "argument": "mana_fountain.register_provider_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "record_usage": {
+   "input": "mana_fountain.record_usage_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Settles actual RC used by a previously authorized sponsored transaction",
+   "entryPoint": 3602139359,
+   "readOnly": false,
+   "entry_point": 3602139359,
+   "read_only": false,
+   "argument": "mana_fountain.record_usage_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "expire_reservation": {
+   "input": "mana_fountain.expire_reservation_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Releases a stale reservation and conservatively charges its full RC limit",
+   "entryPoint": 131928815,
+   "readOnly": false,
+   "entry_point": 131928815,
+   "read_only": false,
+   "argument": "mana_fountain.expire_reservation_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "set_config": {
+   "input": "mana_fountain.set_config_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Updates safety limits and the trusted receipt reporter",
+   "entryPoint": 1269140617,
+   "readOnly": false,
+   "entry_point": 1269140617,
+   "read_only": false,
+   "argument": "mana_fountain.set_config_arguments",
+   "return": "mana_fountain.empty_object"
+  },
+  "set_policy": {
+   "input": "mana_fountain.set_policy_arguments",
+   "output": "mana_fountain.empty_object",
+   "description": "Adds or removes an exact contract entry point from the payer allowlist",
+   "entryPoint": 338241631,
+   "readOnly": false,
+   "entry_point": 338241631,
+   "read_only": false,
+   "argument": "mana_fountain.set_policy_arguments",
+   "return": "mana_fountain.empty_object"
+  }
+ },
+ "types": {
+  "nested": {
+   "mana_fountain": {
+    "nested": {
+     "empty_object": {
+      "fields": {}
+     },
+     "bool_object": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "uint64_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "config_object": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "reporter": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koinContract": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 4
+       },
+       "maxRcPerTransaction": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxRcPerEpoch": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epochLengthBlocks": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "settlementTimeoutBlocks": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "withdrawalDelayBlocks": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardWindowEpochs": {
+        "type": "uint32",
+        "id": 10
+       }
+      }
+     },
+     "pool_object": {
+      "fields": {
+       "totalShares": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalPrincipal": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardReserve": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalRewardsReceived": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalRewardsClaimed": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalUsageRc": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "accumulatedRewardPerShare": {
+        "type": "bytes",
+        "id": 7
+       },
+       "accumulatedUsagePerShare": {
+        "type": "bytes",
+        "id": 8
+       },
+       "rewardDivisionCarry": {
+        "type": "bytes",
+        "id": 9
+       },
+       "usageDivisionCarry": {
+        "type": "bytes",
+        "id": 10
+       },
+       "pendingSettlements": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epochStartHeight": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epochReservedRc": {
+        "type": "uint64",
+        "id": 13,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "pendingRewards": {
+        "type": "uint64",
+        "id": 14,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardEpoch": {
+        "type": "uint64",
+        "id": 15,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardEpochUsageStart": {
+        "type": "uint64",
+        "id": 16,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rollingUsageRc": {
+        "type": "uint64",
+        "id": 17,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "providerCount": {
+        "type": "uint64",
+        "id": 18,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardDistributionCarryScaled": {
+        "type": "bytes",
+        "id": 19
+       },
+       "rewardEpochInitialized": {
+        "type": "bool",
+        "id": 20
+       },
+       "rollingUsageScaled": {
+        "type": "bytes",
+        "id": 21
+       }
+      }
+     },
+     "position_storage_object": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "shares": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardIndexDebt": {
+        "type": "bytes",
+        "id": 3
+       },
+       "usageIndexDebt": {
+        "type": "bytes",
+        "id": 4
+       },
+       "accruedRewardScaled": {
+        "type": "bytes",
+        "id": 5
+       },
+       "accruedUsageScaled": {
+        "type": "bytes",
+        "id": 6
+       },
+       "claimedReward": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "createdAtHeight": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "updatedAtHeight": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lastRewardedUsageRc": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rollingUsageRc": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "registryIndex": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "pendingWithdrawal": {
+        "type": "uint64",
+        "id": 13,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "withdrawalUnlockHeight": {
+        "type": "uint64",
+        "id": 14,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lastRewardedUsageScaled": {
+        "type": "bytes",
+        "id": 15
+       },
+       "rollingUsageScaled": {
+        "type": "bytes",
+        "id": 16
+       }
+      }
+     },
+     "position_object": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "shares": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "suppliedKoin": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "attributedUsageRc": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "claimableReward": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "claimedReward": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "usageFractionScaled": {
+        "type": "bytes",
+        "id": 7
+       },
+       "rewardFractionScaled": {
+        "type": "bytes",
+        "id": 8
+       },
+       "createdAtHeight": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "updatedAtHeight": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rollingUsageRc": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "pendingWithdrawal": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "withdrawalUnlockHeight": {
+        "type": "uint64",
+        "id": 13,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currentEpochUsageRc": {
+        "type": "uint64",
+        "id": 14,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "registeredForRewards": {
+        "type": "bool",
+        "id": 15
+       },
+       "rollingUsageFractionScaled": {
+        "type": "bytes",
+        "id": 16
+       },
+       "currentEpochUsageFractionScaled": {
+        "type": "bytes",
+        "id": 17
+       }
+      }
+     },
+     "usage_bucket_object": {
+      "fields": {
+       "epoch": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "usageRc": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "usageScaled": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "address_object": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "policy_key": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entryPoint": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "activation_policy_object": {
+      "fields": {
+       "enabled": {
+        "type": "bool",
+        "id": 1
+       },
+       "activator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "accountBytecodeHash": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "accountAbiHash": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "executeUserEntry": {
+        "type": "uint32",
+        "id": 5
+       },
+       "installModuleEntry": {
+        "type": "uint32",
+        "id": 6
+       },
+       "signingInstallArgs": {
+        "type": "bytes",
+        "id": 7
+       },
+       "validationInstallArgs": {
+        "type": "bytes",
+        "id": 8
+       },
+       "maxRcPerActivation": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "activation_call_operation": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1
+       },
+       "entryPoint": {
+        "type": "uint32",
+        "id": 2
+       },
+       "args": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "activation_execute_user_payload": {
+      "fields": {
+       "operation": {
+        "type": "activation_call_operation",
+        "id": 1
+       }
+      }
+     },
+     "reservation_object": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "rcLimit": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "authorizedAtHeight": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "settled": {
+        "type": "bool",
+        "id": 5
+       },
+       "rcUsed": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "actualReceiptRequired": {
+        "type": "bool",
+        "id": 7
+       }
+      }
+     },
+     "token_transfer_call": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "token_balance_call": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_config_arguments": {
+      "fields": {}
+     },
+     "get_pool_arguments": {
+      "fields": {}
+     },
+     "get_position_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_policy_arguments": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entryPoint": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_activation_policy_arguments": {
+      "fields": {}
+     },
+     "set_activation_policy_arguments": {
+      "fields": {
+       "policy": {
+        "type": "activation_policy_object",
+        "id": 1
+       }
+      }
+     },
+     "get_reservation_arguments": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "deposit_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdraw_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "complete_withdrawal_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "claim_rewards_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "sync_rewards_arguments": {
+      "fields": {}
+     },
+     "roll_rewards_arguments": {
+      "fields": {}
+     },
+     "register_provider_arguments": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "record_usage_arguments": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "rcUsed": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "expire_reservation_arguments": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "set_config_arguments": {
+      "fields": {
+       "reporter": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 2
+       },
+       "maxRcPerTransaction": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxRcPerEpoch": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epochLengthBlocks": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "settlementTimeoutBlocks": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "withdrawalDelayBlocks": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rewardWindowEpochs": {
+        "type": "uint32",
+        "id": 8
+       }
+      }
+     },
+     "set_policy_arguments": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entryPoint": {
+        "type": "uint32",
+        "id": 2
+       },
+       "allowed": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "deposit_event": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "providerShares": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdrawal_event": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "providerShares": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdrawal_requested_event": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "unlockHeight": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "providerShares": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "usage_event": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "rcUsed": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "reservation_expired_event": {
+      "fields": {
+       "transactionId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "chargedRc": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "rewards_synced_event": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "totalShares": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "rewards_rolled_event": {
+      "fields": {
+       "epoch": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "reward": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "rollingUsageRc": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "providers": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "reward_claimed_event": {
+      "fields": {
+       "provider": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "policy_event": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entryPoint": {
+        "type": "uint32",
+        "id": 2
+       },
+       "allowed": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "nested": {
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_target": {
+        "fields": {
+         "contractId": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entryPoint": {
+          "type": "uint32",
+          "id": 2
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_target",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

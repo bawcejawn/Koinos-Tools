@@ -553,3 +553,49 @@ body.shell > footer { max-width: 1200px; }
 }
 .site-wallet details.wallet-bar > summary::after { color: inherit; opacity: .8; }
 .site-wallet .wallet-dot { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .3); }
+
+/* Contract finder: one big search box, results as a list with a colour edge (green = known, orange = look-alike). */
+.finder { margin: 2rem 0; padding: 1.25rem; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+.finder-label { display: block; font-weight: 700; font-size: 1.15rem; margin-bottom: .5rem; }
+.finder-box { width: 100%; box-sizing: border-box; font-size: 1.25rem; padding: .9rem 1.1rem; border-radius: 999px; border: 2px solid var(--accent); }
+.finder-try { margin: .6rem 0 0; color: var(--muted); font-size: .9rem; }
+.finder-count { font-weight: 600; margin: .5rem 0; }
+.finder-results { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.finder-hit { border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; padding: .7rem 1rem; background: var(--bg); }
+.finder-hit.is-known { border-left-color: #1f8a4c; }
+.finder-hit.is-lookalike { border-left-color: #b26a00; }
+.finder-hit h3 { margin: 0 0 .2rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+.finder-hit p { margin: .2rem 0; }
+.finder-actions { font-size: .9rem; }
+/* Token report card: "Who made this token?" (item 62), a trail of the maker's other contracts */
+.maker { margin: 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: 14px; background: var(--soft); }
+.maker h2 { margin-top: 0; }
+.maker .notice.warn { border-left-color: #b26a00; }
+.maker-trail { list-style: none; margin: .5rem 0; padding: 0 0 0 1.1rem; border-left: 3px dotted var(--accent); }
+.maker-trail li { position: relative; margin: .45rem 0; overflow-wrap: anywhere; }
+.maker-trail li::before { content: ""; position: absolute; left: -1.6rem; top: .45rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); }
+.maker-trail li.is-token::before { background: #b26a00; border-color: #b26a00; }
+.maker-trail li.is-known::before { background: var(--good); border-color: var(--good); }
+.maker-block { display: inline-block; min-width: 8.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Token list: same name, different token (item 63) */
+.same-names { margin: 2rem 0; }
+.same-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.same-chip { display: inline-flex; align-items: baseline; gap: .35rem; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font: inherit; }
+.same-chip:hover, .same-chip:focus-visible { border-color: var(--accent); }
+.same-chip.is-famous { border: 2px solid #b26a00; }
+.same-chip.has-verified strong::after { content: " ✓"; color: var(--good); }
+.same-count { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
+.same-note { margin-top: .75rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
+.same-list { margin: .25rem 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+/* Chain memory: what a contract's code is and every function it answers (items 58, 59) */
+.cm-code { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; background: var(--card); }
+.cm-code.is-known { border-left-color: var(--good); }
+.cm-code.is-likely { border-left-color: var(--accent); }
+.cm-code h4 { margin: 0 0 .35rem; }
+.cm-badge { display: inline-block; font-size: .8rem; padding: .1rem .55rem; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.cm-badge.is-known { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.cm-fn-title { margin: .6rem 0 .3rem; font-weight: 600; }
+.cm-fns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.cm-fns a { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; padding: .15rem .55rem; border-radius: 8px; border: 1px solid var(--border); text-decoration: none; color: var(--text); }
+.cm-fns a:hover, .cm-fns a:focus-visible { border-color: var(--accent); }
+.pill-fn { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; border-color: var(--accent); color: var(--accent); }

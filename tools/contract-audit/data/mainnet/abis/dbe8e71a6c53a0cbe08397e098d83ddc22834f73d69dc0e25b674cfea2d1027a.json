@@ -1,0 +1,186 @@
+{
+ "methods": {
+  "name": {
+   "argument": "koinos.standards.kcs4.name_arguments",
+   "return": "koinos.standards.kcs4.name_result",
+   "entry_point": 2191741823,
+   "description": "Returns the token name",
+   "read_only": true
+  },
+  "symbol": {
+   "argument": "koinos.standards.kcs4.symbol_arguments",
+   "return": "koinos.standards.kcs4.symbol_result",
+   "entry_point": 3077209249,
+   "description": "Returns the token symbol",
+   "read_only": true
+  },
+  "decimals": {
+   "argument": "koinos.standards.kcs4.decimals_arguments",
+   "return": "koinos.standards.kcs4.decimals_result",
+   "entry_point": 4001430831,
+   "description": "Returns the token decimal precision",
+   "read_only": true
+  },
+  "get_info": {
+   "argument": "koinos.standards.kcs4.get_info_arguments",
+   "return": "koinos.standards.kcs4.get_info_result",
+   "entry_point": 3179243600,
+   "description": "Returns the token info",
+   "read_only": true
+  },
+  "total_supply": {
+   "argument": "koinos.standards.kcs4.total_supply_arguments",
+   "return": "koinos.standards.kcs4.total_supply_result",
+   "entry_point": 2967091508,
+   "description": "Returns the current (decreasing) total supply",
+   "read_only": true
+  },
+  "balance_of": {
+   "argument": "koinos.standards.kcs4.balance_of_arguments",
+   "return": "koinos.standards.kcs4.balance_of_result",
+   "entry_point": 1550980247,
+   "description": "Checks the balance at an address",
+   "read_only": true
+  },
+  "allowance": {
+   "argument": "koinos.standards.kcs4.allowance_arguments",
+   "return": "koinos.standards.kcs4.allowance_result",
+   "entry_point": 854630305,
+   "description": "Checks the allowance for an owner and spender",
+   "read_only": true
+  },
+  "get_allowances": {
+   "argument": "koinos.standards.kcs4.get_allowances_arguments",
+   "return": "koinos.standards.kcs4.get_allowances_result",
+   "entry_point": 2409718870,
+   "description": "Returns the allowances of an owner",
+   "read_only": true
+  },
+  "transfer": {
+   "argument": "koinos.standards.kcs4.transfer_arguments",
+   "return": "koinos.standards.kcs4.transfer_result",
+   "entry_point": 670398154,
+   "description": "Transfers the token. 1% is burned: wallet->wallet and pool->wallet the receiver gets 99%; wallet->pool the sender pays 101%; pool->pool no burn",
+   "read_only": false
+  },
+  "mint": {
+   "argument": "koinos.standards.kcs4.mint_arguments",
+   "return": "koinos.standards.kcs4.mint_result",
+   "entry_point": 3698268091,
+   "description": "Initial supply only: works once, for exactly the max supply, signed by the contract account",
+   "read_only": false
+  },
+  "burn": {
+   "argument": "koinos.standards.kcs4.burn_arguments",
+   "return": "koinos.standards.kcs4.burn_result",
+   "entry_point": 2241834181,
+   "description": "Burns tokens voluntarily",
+   "read_only": false
+  },
+  "approve": {
+   "argument": "koinos.standards.kcs4.approve_arguments",
+   "return": "koinos.standards.kcs4.approve_result",
+   "entry_point": 1960973952,
+   "description": "Grants an allowance to a spender",
+   "read_only": false
+  },
+  "max_supply": {
+   "argument": "ext.max_supply_arguments",
+   "return": "ext.max_supply_result",
+   "entry_point": 46564349,
+   "description": "Maximum (and initial) supply, in base units",
+   "read_only": true
+  },
+  "burn_rate": {
+   "argument": "ext.burn_rate_arguments",
+   "return": "ext.burn_rate_result",
+   "entry_point": 2689854491,
+   "description": "Burn divisor: 1/divisor of each movement is burned (100 = 1%)",
+   "read_only": true
+  },
+  "get_pool": {
+   "argument": "ext.get_pool_arguments",
+   "return": "ext.get_pool_result",
+   "entry_point": 1544779537,
+   "description": "Official TT2/KOIN KoinDX pool, fixed in the contract code",
+   "read_only": true
+  },
+  "is_pool": {
+   "argument": "ext.is_pool_arguments",
+   "return": "ext.is_pool_result",
+   "entry_point": 3142084401,
+   "description": "Returns true if the account is treated as a pool (official or added)",
+   "read_only": true
+  },
+  "governance_info": {
+   "argument": "ext.governance_info_arguments",
+   "return": "ext.governance_info_result",
+   "entry_point": 3717760358,
+   "description": "Current governance address and the pending (proposed, not yet accepted) one, empty if none",
+   "read_only": true
+  },
+  "add_pool": {
+   "argument": "ext.add_pool_arguments",
+   "return": "ext.add_pool_result",
+   "entry_point": 3358180892,
+   "description": "Governance only, add-only: mark a deployed smart contract as a pool (never a plain wallet)",
+   "read_only": false
+  },
+  "propose_governance": {
+   "argument": "ext.propose_governance_arguments",
+   "return": "ext.propose_governance_result",
+   "entry_point": 1154390132,
+   "description": "Governance only, step 1 of 2: propose a new governance account (replaces any pending proposal). Grants nothing until accepted",
+   "read_only": false
+  },
+  "accept_governance": {
+   "argument": "ext.accept_governance_arguments",
+   "return": "ext.accept_governance_result",
+   "entry_point": 697726715,
+   "description": "Step 2 of 2: the proposed account accepts and becomes governance; the previous one loses its rights",
+   "read_only": false
+  },
+  "cancel_governance_proposal": {
+   "argument": "ext.cancel_governance_proposal_arguments",
+   "return": "ext.cancel_governance_proposal_result",
+   "entry_point": 3483197727,
+   "description": "Governance only: cancel the pending proposal",
+   "read_only": false
+  }
+ },
+ "events": {
+  "token.transfer_event": {
+   "argument": "koinos.standards.kcs4.transfer_event",
+   "type": "koinos.standards.kcs4.transfer_event"
+  },
+  "token.burn_event": {
+   "argument": "koinos.standards.kcs4.burn_event",
+   "type": "koinos.standards.kcs4.burn_event"
+  },
+  "token.mint_event": {
+   "argument": "koinos.standards.kcs4.mint_event",
+   "type": "koinos.standards.kcs4.mint_event"
+  },
+  "token.approve_event": {
+   "argument": "koinos.standards.kcs4.approve_event",
+   "type": "koinos.standards.kcs4.approve_event"
+  },
+  "ext.pool_added_event": {
+   "argument": "ext.pool_added_event",
+   "type": "ext.pool_added_event"
+  },
+  "ext.governance_proposed_event": {
+   "argument": "ext.governance_proposed_event",
+   "type": "ext.governance_proposed_event"
+  },
+  "ext.governance_proposal_cancelled_event": {
+   "argument": "ext.governance_proposal_cancelled_event",
+   "type": "ext.governance_proposal_cancelled_event"
+  },
+  "ext.governance_transferred_event": {
+   "argument": "ext.governance_transferred_event",
+   "type": "ext.governance_transferred_event"
+  }
+ },
+ "types": "CrcOChtrb2lub3Mvc3RhbmRhcmRzL2tjczQucHJvdG8SFWtvaW5vcy5zdGFuZGFyZHMua2NzNBoUa29pbm9zL29wdGlvbnMucHJvdG8iEAoObmFtZV9hcmd1bWVudHMiIwoLbmFtZV9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIhIKEHN5bWJvbF9hcmd1bWVudHMiJQoNc3ltYm9sX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiFAoSZGVjaW1hbHNfYXJndW1lbnRzIicKD2RlY2ltYWxzX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIvChN0b3RhbF9zdXBwbHlfcmVzdWx0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiMgoUYmFsYW5jZV9vZl9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIi0KEWJhbGFuY2Vfb2ZfcmVzdWx0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiFAoSZ2V0X2luZm9fYXJndW1lbnRzIlkKD2dldF9pbmZvX3Jlc3VsdBISCgRuYW1lGAEgASgJUgRuYW1lEhYKBnN5bWJvbBgCIAEoCVIGc3ltYm9sEhoKCGRlY2ltYWxzGAMgASgNUghkZWNpbWFscyJRChNhbGxvd2FuY2VfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIeCgdzcGVuZGVyGAIgASgMQgSAtRgGUgdzcGVuZGVyIiwKEGFsbG93YW5jZV9yZXN1bHQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSJJCg1zcGVuZGVyX3ZhbHVlEh4KB3NwZW5kZXIYASABKAxCBIC1GAZSB3NwZW5kZXISGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSKIAQoYZ2V0X2FsbG93YW5jZXNfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIaCgVzdGFydBgCIAEoDEIEgLUYBlIFc3RhcnQSFAoFbGltaXQYAyABKAVSBWxpbWl0Eh4KCmRlc2NlbmRpbmcYBCABKAhSCmRlc2NlbmRpbmcieQoVZ2V0X2FsbG93YW5jZXNfcmVzdWx0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchJECgphbGxvd2FuY2VzGAIgAygLMiQua29pbm9zLnN0YW5kYXJkcy5rY3M0LnNwZW5kZXJfdmFsdWVSCmFsbG93YW5jZXMicgoSdHJhbnNmZXJfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUSEgoEbWVtbxgEIAEoCVIEbWVtbyIRCg90cmFuc2Zlcl9yZXN1bHQiQAoObWludF9hcmd1bWVudHMSFAoCdG8YASABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiDQoLbWludF9yZXN1bHQiRAoOYnVybl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIg0KC2J1cm5fcmVzdWx0ImkKEWFwcHJvdmVfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIeCgdzcGVuZGVyGAIgASgMQgSAtRgGUgdzcGVuZGVyEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiEAoOYXBwcm92ZV9yZXN1bHQiQAoKYnVybl9ldmVudBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiPAoKbWludF9ldmVudBIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSJuCg50cmFuc2Zlcl9ldmVudBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlEhIKBG1lbW8YBCABKAlSBG1lbW8iZQoNYXBwcm92ZV9ldmVudBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHc3BlbmRlchgCIAEoDEIEgLUYBlIHc3BlbmRlchIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlQkBaPmdpdGh1Yi5jb20va29pbm9zL2tvaW5vcy1wcm90by1nb2xhbmcvdjIva29pbm9zL3N0YW5kYXJkcy9rY3M0YgZwcm90bzMKwgoKGGFzc2VtYmx5L3Byb3RvL2V4dC5wcm90bxIDZXh0GhRrb2lub3Mvb3B0aW9ucy5wcm90byIqCg5iYWxhbmNlX29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIiMKC2ZsYWdfb2JqZWN0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIWChRtYXhfc3VwcGx5X2FyZ3VtZW50cyItChFtYXhfc3VwcGx5X3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIhUKE2J1cm5fcmF0ZV9hcmd1bWVudHMiMAoQYnVybl9yYXRlX3Jlc3VsdBIcCgdkaXZpc29yGAEgASgEQgIwAVIHZGl2aXNvciIUChJnZXRfcG9vbF9hcmd1bWVudHMiLQoPZ2V0X3Bvb2xfcmVzdWx0EhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSIzChFpc19wb29sX2FyZ3VtZW50cxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50IiYKDmlzX3Bvb2xfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIbChlnb3Zlcm5hbmNlX2luZm9fYXJndW1lbnRzInkKFmdvdmVybmFuY2VfaW5mb19yZXN1bHQSJAoKZ292ZXJuYW5jZRgBIAEoDEIEgLUYBlIKZ292ZXJuYW5jZRIzChJwZW5kaW5nX2dvdmVybmFuY2UYAyABKAxCBIC1GAZSEXBlbmRpbmdHb3Zlcm5hbmNlSgQIAhADIi4KEmFkZF9wb29sX2FyZ3VtZW50cxIYCgRwb29sGAEgASgMQgSAtRgGUgRwb29sIhEKD2FkZF9wb29sX3Jlc3VsdCJLChxwcm9wb3NlX2dvdmVybmFuY2VfYXJndW1lbnRzEisKDm5ld19nb3Zlcm5hbmNlGAEgASgMQgSAtRgGUg1uZXdHb3Zlcm5hbmNlIhsKGXByb3Bvc2VfZ292ZXJuYW5jZV9yZXN1bHQiHQobYWNjZXB0X2dvdmVybmFuY2VfYXJndW1lbnRzIhoKGGFjY2VwdF9nb3Zlcm5hbmNlX3Jlc3VsdCImCiRjYW5jZWxfZ292ZXJuYW5jZV9wcm9wb3NhbF9hcmd1bWVudHMiIwohY2FuY2VsX2dvdmVybmFuY2VfcHJvcG9zYWxfcmVzdWx0IiwKDmFkZHJlc3Nfb2JqZWN0EhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSIsChBwb29sX2FkZGVkX2V2ZW50EhgKBHBvb2wYASABKAxCBIC1GAZSBHBvb2wiYwoZZ292ZXJuYW5jZV9wcm9wb3NlZF9ldmVudBIkCgpnb3Zlcm5hbmNlGAEgASgMQgSAtRgGUgpnb3Zlcm5hbmNlEiAKCHByb3Bvc2VkGAIgASgMQgSAtRgGUghwcm9wb3NlZCJtCiNnb3Zlcm5hbmNlX3Byb3Bvc2FsX2NhbmNlbGxlZF9ldmVudBIkCgpnb3Zlcm5hbmNlGAEgASgMQgSAtRgGUgpnb3Zlcm5hbmNlEiAKCHByb3Bvc2VkGAIgASgMQgSAtRgGUghwcm9wb3NlZCKCAQocZ292ZXJuYW5jZV90cmFuc2ZlcnJlZF9ldmVudBI1ChNwcmV2aW91c19nb3Zlcm5hbmNlGAEgASgMQgSAtRgGUhJwcmV2aW91c0dvdmVybmFuY2USKwoObmV3X2dvdmVybmFuY2UYAiABKAxCBIC1GAZSDW5ld0dvdmVybmFuY2ViBnByb3RvMw=="
+}

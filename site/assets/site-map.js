@@ -375,5 +375,53 @@ export const TOOLS = [
   "icon": "✍️",
   "tagline": "Prove a wallet is yours with a signed message, no coins moved",
   "category": "wallet"
+ },
+ {
+  "id": "code-families",
+  "page": "chain-memory",
+  "name": "Names for every code family",
+  "icon": "🏷️",
+  "tagline": "A plain name for each kind of contract code on Koinos",
+  "category": "developer"
+ },
+ {
+  "id": "every-abi",
+  "page": "chain-memory",
+  "name": "Every contract's functions saved",
+  "icon": "📚",
+  "tagline": "The functions of every Koinos contract, saved once",
+  "category": "developer"
+ },
+ {
+  "id": "chain-memory-refresh",
+  "page": "chain-memory",
+  "name": "Chain memory keeps itself fresh",
+  "icon": "🔄",
+  "tagline": "New contracts and upgrades added every day, by itself",
+  "category": "developer"
+ },
+ {
+  "id": "contract-finder",
+  "page": "contract-finder",
+  "name": "Contract finder",
+  "icon": "🔎",
+  "tagline": "Find any Koinos contract by name, symbol or what it does",
+  "category": "developer"
+ },
+ {
+  "id": "token-creator-history",
+  "page": "token-report-card",
+  "name": "Who made this token?",
+  "icon": "🕵️",
+  "tagline": "See who made a token and what else they made",
+  "category": "trading"
+ },
+ {
+  "id": "whole-chain-look-alikes",
+  "page": "token-list",
+  "name": "Look-alikes from the whole chain",
+  "icon": "👯",
+  "tagline": "Every same-name token on Koinos, flagged",
+  "category": "wallet"
  }
 ];

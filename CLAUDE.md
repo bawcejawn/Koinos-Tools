@@ -110,6 +110,32 @@ book's site. No other page may read
 the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
 every link in the book opens a new tab.
 
+## Starting a new tool: the starter kit (`tools/kit/`)
+
+Every new tool starts from the kit, so it follows the rules above from its first commit (Carl, 2026-12-06):
+
+1. Not on the roadmap yet? `npm run new-tool -- plan <id> --name "..." --icon 🧰 --tagline "..." --category wallet --summary "..."`
+   adds it as `planned` at the end of `site/tools.json` and the README table.
+2. `npm run new-tool -- <id>` makes a read-only page; `npm run new-tool -- <id> --type app` makes a page where people
+   sign (app card, step cards, Connect Kondor, "Check before you sign"). It writes the page in the layout above,
+   `site/<id>/app.js`, `tools/<id>/` (README, `src/`, unit test, page safety test, browser e2e with a pretend node),
+   `docs/research/<id>.md`, a book page, the npm script, the CI job, the command line below and `TOOL_SOURCES`, adds app
+   pages to `ACTION_PAGES`, runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
+   lists the changes; `--chapter <id>` picks the book chapter. It never overwrites a file and refuses `upgrade` items
+   (build those inside the tool they upgrade).
+3. Fill in every `TODO(new-tool)`: `tests/new-tool-todos.test.js` lists them and fails until none is left. Check what
+   the community already has first (research note), and publish the book after merging.
+4. Read the chain only through `tools/kit/src/chain-read.js` (`createReader`): read methods only, padded base64, checked
+   addresses, node failover and time limits, errors that `site/assets/errors.js` turns into plain words. Don't write
+   another JSON-RPC helper. Decode answers with fixed code (`readFields`, `uint64Of`) or a built-in ABI, never one from
+   the chain or a person.
+5. Page tests use `tools/kit/testing/pretend-node.js`, which blocks every request that is not the test's own site.
+   The app template leaves signing as a TODO: build it with koilib-fixes (`TimeoutProvider`, `estimateMana`,
+   `explainError`), the person's own wallet, a built-in ABI, e2e on the local test chain, and the independent review.
+
+When a shared rule changes (page layout, wallet spot, site shell), change the kit's templates in the same pull request.
+`npm run test:kit` builds two tools on a copy of the repo and proves they pass every guard test and their own browser tests.
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
@@ -194,8 +220,14 @@ npm run pool-depth    # how much KOIN is in every KOIN pool on A Few Pools and K
 npm run test:pool-depth # pool depth page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code a GitHub Action read (see tools/contract-audit; `check` validates)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
+npm run test:contract-finder # contract finder page in a browser: search as you type, look-alikes flagged, filters (needs Playwright's Chromium)
+npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; the Pages build runs it every 30 minutes)
+npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
+npm run new-tool -- <id> # start a planned roadmap item from the starter kit (plan <id> adds one; see tools/kit)
+npm run test:kit      # starter kit end to end: two new tools on a copy of the repo pass every test, then their pages in a browser (needs Playwright's Chromium)
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
@@ -214,6 +246,7 @@ npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local 
 npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)
 npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
+npm run token-list:same-names # every token on chain that shares a name or borrows a famous coin's name, from chain memory, into site/token-list/same-names.json
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)

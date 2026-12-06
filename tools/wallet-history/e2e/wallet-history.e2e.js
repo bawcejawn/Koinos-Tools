@@ -64,11 +64,12 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   assert.deepEqual(validateList(tokenList), []);
   const ctx = makeContext({ chainId: info.chainId, files: { tokenList }, book: [{ address: B, label: 'Bob' }], chain: { url } });
 
-  // account_history indexes a block a moment after the chain accepts it: wait for the approvals.
+  // account_history and the transaction store index a block a moment after the chain accepts it:
+  // wait for the approvals and their dates.
   let page;
-  for (let i = 0; i < 30; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
     page = await loadHistory(url, A, ctx);
-    if (page.items.some((x) => x.words.tags.includes('approval'))) break;
+    if (page.items.some((x) => x.words.tags.includes('approval')) && page.items.every((x) => x.time)) break;
     await new Promise((r) => setTimeout(r, 1000));
   }
   const titles = page.items.map((x) => x.words.title);
@@ -83,9 +84,8 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(page.items[1].words.title, `Sent 2 TKN to Bob (${short(B)})`);
     assert.equal(page.items[2].words.title, 'Received 100 tKOIN and 50 TKN (newly created)', 'the kit\'s grant is a mint of both');
     assert.ok(page.items.every((x) => x.kind === 'tx' && x.id), 'every entry is a transaction with its id');
-    // The kit's node has no transaction store, so dates stay unknown here (on mainnet they are read:
-    // see the fixture test). The history must still show.
-    assert.ok(page.items.every((x) => !x.time));
+    // The kit runs a transaction store, so every entry has its real date (from its block).
+    assert.ok(page.items.every((x) => Number.isFinite(x.time) && Math.abs(Date.now() - x.time) < 6 * 3600_000), JSON.stringify(page.items.map((x) => x.time)));
   });
 
   await t.test('paging reads older entries without repeats', async () => {
@@ -138,7 +138,7 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(text, /to spend all of your TKN \(no limit\)/);
     assert.match(text, /Sent 2 TKN to /);
     assert.match(text, /Received 100 tKOIN and 50 TKN \(newly created\)/);
-    assert.match(text, /date unknown/);
+    assert.doesNotMatch(text, /date unknown/);
     assert.match(text, /Check this/);
 
     // Links: the transaction explainer on this site; no explorer link on a test chain.

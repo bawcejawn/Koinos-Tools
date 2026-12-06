@@ -1,7 +1,8 @@
 // Verified token list page. Everything from the list or the chain is shown as text (textContent),
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
-import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { KOINOS_ADDRESS, checkToken, look, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { copyButton } from '../assets/copy.js';
 
@@ -81,6 +82,20 @@ function show(kind, ...lines) {
   box.replaceChildren(el('div', { class: `answer ${kind}` }, ...lines.map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
 }
 
+// Look-alikes from the whole chain (item 63): every token on chain that shares the name typed.
+function sameNameLine(list, text) {
+  const group = list.sameNames?.names.find((n) => n.look === look(text));
+  if (!group) return null;
+  const verified = group.verified ? list.tokens.find((t) => t.address === group.verified) : null;
+  return el('div', { class: 'same-note' },
+    el('p', {}, el('strong', { text: `${group.count} tokens on Koinos call themselves ${group.symbols.join(' or ')}.` }), ' ',
+      el('span', { text: verified ? `Only ${verified.symbol} at ${verified.address} is verified.` : 'None of them is on our verified list.' }),
+      group.famous ? el('span', { text: ` ${group.symbols[0]} is also the name of ${group.famous}, a coin on another chain: none of these is that coin.` }) : null),
+    el('ul', { class: 'same-list' }, ...group.tokens.slice(0, 12).map((a) => el('li', {},
+      el('a', { href: `../token-report-card/?token=${encodeURIComponent(a)}`, class: 'addr', text: a }),
+      a === group.verified ? el('span', { class: 'ok', text: ' ✓ verified' }) : null))));
+}
+
 function listedLine(t) {
   return el('p', {}, el('strong', { class: 'warn', text: `• ${t.symbol}` }), ` (${t.name}): `, el('span', { class: 'addr', text: t.address }), ' ', copyButton(t.address),
     el('br'), el('span', { class: 'hint', text: TIER_TEXT[tierOf(t)] ?? '' }));
@@ -109,9 +124,12 @@ async function check(list, text) {
       lines.push(el('p', {}, el('strong', { class: 'bad', text: `✗ Not the real one: “${l.symbol}” on ${CHAIN_NAME[l.chain] ?? l.chain}` }), ' ',
         el('span', { class: 'addr', text: l.address }), `. ${l.reason}`));
     }
-    return show(found.verdict, ...lines);
+    const same = sameNameLine(list, query);
+    return show(found.verdict, ...lines, ...(same ? [same] : []));
   }
   if (!KOINOS_ADDRESS.test(query)) {
+    const same = sameNameLine(list, query);
+    if (same) return show('unsure', 'No verified token has that symbol or name.', same);
     return show('unsure', 'No verified token has that symbol or name.', 'That does not make it fake: most tokens are simply not on this list. Check its address with its own project before you trade.');
   }
   // An address that is not on either list: read its symbol from the chain to see if it copies a name.
@@ -147,6 +165,23 @@ async function launchLines(address) {
   }
 }
 
+function showSameNames(list) {
+  const names = list.sameNames.names;
+  $('count-same').textContent = `(${names.length} names, ${names.reduce((s, n) => s + n.count, 0)} tokens, up to block ${Number(list.sameNames.scannedTo).toLocaleString('en-US')})`;
+  $('same-grid').replaceChildren(...names.map((n) => el('button', {
+    type: 'button', class: `same-chip${n.famous ? ' is-famous' : ''}${n.verified ? ' has-verified' : ''}`, 'data-name': n.symbols[0],
+    title: n.famous ? `Also the name of ${n.famous}` : '',
+  }, el('strong', { text: n.symbols[0] }), el('span', { class: 'same-count', text: `×${n.count}` }))));
+  $('same-grid').addEventListener('click', (e) => {
+    const chip = e.target.closest('button.same-chip');
+    if (!chip) return;
+    $('query').value = chip.dataset.name;
+    check(list, chip.dataset.name);
+    $('query').scrollIntoView({ block: 'center' });
+  });
+  $('same-names').hidden = false;
+}
+
 async function main() {
   let list;
   try {
@@ -160,6 +195,17 @@ async function main() {
   if (errors.length) {
     $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list file has a problem: ${errors[0]}` })));
     return;
+  }
+  // Optional: every same-name token on chain. Left out (never trusted) when missing or damaged.
+  try {
+    const res = await fetch('same-names.json', { cache: 'no-cache' });
+    const file = res.ok ? await res.json() : null;
+    if (file && file.chainId === list.chainId && !validateSameNames(file).length) {
+      list.sameNames = file;
+      showSameNames(list);
+    }
+  } catch {
+    // the page works without it
   }
   const byTier = (tier) => list.tokens.filter((t) => tierOf(t) === tier);
   $('tokens').replaceChildren(...byTier('verified').map(tokenRow));

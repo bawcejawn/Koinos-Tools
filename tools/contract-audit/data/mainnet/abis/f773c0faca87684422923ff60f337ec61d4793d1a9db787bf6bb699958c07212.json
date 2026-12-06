@@ -1,0 +1,812 @@
+{
+ "methods": {
+  "addTokenLock": {
+   "argument": "tokenlock.locks_entry",
+   "return": "",
+   "description": "Create a new token lock",
+   "entry_point": 4111062743,
+   "entry-point": "0xf509d6d7",
+   "read_only": false,
+   "read-only": false
+  },
+  "unlockTokenLock": {
+   "argument": "tokenlock.uint32",
+   "return": "",
+   "description": "Unlock an existing token lock",
+   "entry_point": 2862168187,
+   "entry-point": "0xaa99387b",
+   "read_only": false,
+   "read-only": false
+  },
+  "setUnlockDate": {
+   "argument": "tokenlock.lock_setDate",
+   "return": "",
+   "description": "Unlock an existing token lock",
+   "entry_point": 2046495107,
+   "entry-point": "0x79fb0983",
+   "read_only": false,
+   "read-only": false
+  },
+  "setReceiver": {
+   "argument": "tokenlock.lock_setReceiver",
+   "return": "",
+   "description": "Set the receiver of a lock",
+   "entry_point": 3331974607,
+   "entry-point": "0xc699e5cf",
+   "read_only": false,
+   "read-only": false
+  },
+  "setOwner": {
+   "argument": "tokenlock.lock_setOwner",
+   "return": "",
+   "description": "Set the owner of a lock",
+   "entry_point": 3969962066,
+   "entry-point": "0xeca0d052",
+   "read_only": false,
+   "read-only": false
+  },
+  "getMyTokenLocksCount": {
+   "argument": "tokenlock.address",
+   "return": "tokenlock.uint32",
+   "description": "Get count of my token locks",
+   "entry_point": 313731326,
+   "entry-point": "0x12b328fe",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyTokenLocks": {
+   "argument": "tokenlockmap.list_address_args",
+   "return": "tokenlock.list_locks",
+   "description": "Get token locks with parameters",
+   "entry_point": 3145308382,
+   "entry-point": "0xbb7998de",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTokenLocks": {
+   "argument": "tokenlockmap.list_args",
+   "return": "tokenlock.list_locks",
+   "description": "Get token locks with parameters",
+   "entry_point": 4241213686,
+   "entry-point": "0xfccbc8f6",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTotalTokenLocks": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total token locks count",
+   "entry_point": 2240365169,
+   "entry-point": "0x85894271",
+   "read_only": true,
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Set owner",
+   "entry_point": 961275650,
+   "entry-point": "0x394be702",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_owner": {
+   "argument": "ownablemap.args",
+   "return": "common.address",
+   "description": "Get owner",
+   "entry_point": 3970686139,
+   "entry-point": "0xecabdcbb",
+   "read_only": true,
+   "read-only": true
+  },
+  "get_unlock_time": {
+   "argument": "ownablemap.args",
+   "return": "common.uint64",
+   "description": "Get unlock time",
+   "entry_point": 289652369,
+   "entry-point": "0x1143be91",
+   "read_only": true,
+   "read-only": true
+  },
+  "ownership_lock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Lock the ownership. The time must be in milliseconds",
+   "entry_point": 1883477030,
+   "entry-point": "0x70439426",
+   "read_only": false,
+   "read-only": false
+  },
+  "ownership_unlock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Unlock ownership",
+   "entry_point": 2621556904,
+   "entry-point": "0x9c41c8a8",
+   "read_only": false,
+   "read-only": false
+  }
+ },
+ "types": "CqoDCgxjb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIpCgdhZGRyZXNzEh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQibgoJbGlzdF9hcmdzEhoKBXN0YXJ0GAEgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSLwoJZGlyZWN0aW9uGAMgASgOMhEuY29tbW9uLmRpcmVjdGlvblIJZGlyZWN0aW9uIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHMqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8zCsMBChBvd25hYmxlbWFwLnByb3RvEgpvd25hYmxlbWFwGgxjb21tb24ucHJvdG8ijAEKBGFyZ3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSKwoHYWRkcmVzcxgCIAEoCzIPLmNvbW1vbi5hZGRyZXNzSABSB2FkZHJlc3MSKAoGdWludDY0GAMgASgLMg4uY29tbW9uLnVpbnQ2NEgAUgZ1aW50NjRCBgoEa2luZGIGcHJvdG8zCrcOCg90b2tlbmxvY2sucHJvdG8SCXRva2VubG9jaxoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIiUKB2FkZHJlc3MSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIOCgxlbXB0eV9vYmplY3QiwwEKC2xvY2tzX2VudHJ5EhoKBXRva2VuGAEgASgMQgSAtRgGUgV0b2tlbhIaCgVvd25lchgCIAEoDEIEgLUYBlIFb3duZXISIAoIcmVjZWl2ZXIYAyABKAxCBIC1GAZSCHJlY2VpdmVyEhwKB2VuZERhdGUYBCABKARCAjABUgdlbmREYXRlEhoKBmFtb3VudBgFIAEoBEICMAFSBmFtb3VudBIgCgtkZXNjcmlwdGlvbhgGIAEoCVILZGVzY3JpcHRpb24i/gEKCmxvY2tzX2l0ZW0SGgoFdG9rZW4YASABKAxCBIC1GAZSBXRva2VuEhoKBW93bmVyGAIgASgMQgSAtRgGUgVvd25lchIgCghyZWNlaXZlchgDIAEoDEIEgLUYBlIIcmVjZWl2ZXISIAoJc3RhcnREYXRlGAQgASgEQgIwAVIJc3RhcnREYXRlEhwKB2VuZERhdGUYBSABKARCAjABUgdlbmREYXRlEhoKBmFtb3VudBgGIAEoBEICMAFSBmFtb3VudBIgCgtkZXNjcmlwdGlvbhgHIAEoCVILZGVzY3JpcHRpb24SGAoHY2xhaW1lZBgIIAEoCFIHY2xhaW1lZCL/AQoLdXBkYXRlX2RhdGUSGgoFdG9rZW4YASABKAxCBIC1GAZSBXRva2VuEhoKBW93bmVyGAIgASgMQgSAtRgGUgVvd25lchIgCghyZWNlaXZlchgDIAEoDEIEgLUYBlIIcmVjZWl2ZXISIAoJc3RhcnREYXRlGAQgASgEQgIwAVIJc3RhcnREYXRlEhwKB2VuZERhdGUYBSABKARCAjABUgdlbmREYXRlEhoKBmFtb3VudBgGIAEoBEICMAFSBmFtb3VudBIgCgtkZXNjcmlwdGlvbhgHIAEoCVILZGVzY3JpcHRpb24SGAoHY2xhaW1lZBgIIAEoCFIHY2xhaW1lZCJPChR0b2tlbmxvY2tfaW5pdF9ldmVudBI3Cgtsb2Nrc19lbnRyeRgBIAEoCzIWLnRva2VubG9jay5sb2Nrc19lbnRyeVIKbG9ja3NFbnRyeSJHCg9sb2Nrc19pdGVtX2xpc3QSNAoKbG9ja3NfaXRlbRgBIAMoCzIVLnRva2VubG9jay5sb2Nrc19pdGVtUglsb2Nrc0l0ZW0ifQoLbG9ja19wYXJhbXMSNAoKbG9ja3NfaXRlbRgBIAEoCzIVLnRva2VubG9jay5sb2Nrc19pdGVtUglsb2Nrc0l0ZW0SFgoGbG9ja2VkGAIgASgIUgZsb2NrZWQSIAoJYmxvY2t0aW1lGAMgASgEQgIwAVIJYmxvY2t0aW1lIlMKDGxvY2tfc2V0RGF0ZRIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIcCgdlbmREYXRlGAIgASgEQgIwAVIHZW5kRGF0ZSJbChBsb2NrX3NldFJlY2VpdmVyEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEiAKCHJlY2VpdmVyGAIgASgMQgSAtRgGUghyZWNlaXZlciJSCg1sb2NrX3NldE93bmVyEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEhoKBW93bmVyGAIgASgMQgSAtRgGUgVvd25lciJUCgp0b2tlbl9pbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoIZGVjaW1hbHMYAyABKA1SCGRlY2ltYWxzIpwBChJsb2NrX3BhcmFtc19yZXN1bHQSFwoHbG9ja19pZBgBIAEoDVIGbG9ja0lkEjcKC2xvY2tfcGFyYW1zGAIgASgLMhYudG9rZW5sb2NrLmxvY2tfcGFyYW1zUgpsb2NrUGFyYW1zEjQKCnRva2VuX2luZm8YAyABKAsyFS50b2tlbmxvY2sudG9rZW5faW5mb1IJdG9rZW5JbmZvIkEKCmxpc3RfbG9ja3MSMwoFdmFsdWUYASADKAsyHS50b2tlbmxvY2subG9ja19wYXJhbXNfcmVzdWx0UgV2YWx1ZSIkCgxsaXN0X215TG9ja3MSFAoFaXRlbXMYASADKA1SBWl0ZW1zYgZwcm90bzMK9QQKEnRva2VubG9ja21hcC5wcm90bxIMdG9rZW5sb2NrbWFwGg90b2tlbmxvY2sucHJvdG8aDGNvbW1vbi5wcm90bxoUa29pbm9zL29wdGlvbnMucHJvdG8iVwoGdWludDY0EiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEiYKBnVpbnQ2NBgCIAEoCzIOLmNvbW1vbi51aW50NjRSBnVpbnQ2NCJQCgdhZGRyZXNzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEh4KB2FkZHJlc3MYAiABKAxCBIC1GAZSB2FkZHJlc3MiNAoLc3ViY29udHJhY3QSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQibgoJbGlzdF9hcmdzEhQKBXN0YXJ0GAEgASgNUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSNQoJZGlyZWN0aW9uGAMgASgOMhcudG9rZW5sb2NrbWFwLmRpcmVjdGlvblIJZGlyZWN0aW9uIpYBChFsaXN0X2FkZHJlc3NfYXJncxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhQKBXN0YXJ0GAIgASgNUgVzdGFydBIUCgVsaW1pdBgDIAEoBVIFbGltaXQSNQoJZGlyZWN0aW9uGAQgASgOMhcudG9rZW5sb2NrbWFwLmRpcmVjdGlvblIJZGlyZWN0aW9uKioKCWRpcmVjdGlvbhINCglhc2NlbmRpbmcQABIOCgpkZXNjZW5kaW5nEAFiBnByb3RvMwq2BAoLdG9rZW4ucHJvdG8SBXRva2VuGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIk4KBGluZm8SEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCghkZWNpbWFscxgDIAEoDVIIZGVjaW1hbHMiLQoPYmFsYW5jZV9vZl9hcmdzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciJZCg10cmFuc2Zlcl9hcmdzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiOwoJbWludF9hcmdzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIj8KCWJ1cm5fYXJncxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiKgoOYmFsYW5jZV9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZWIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ownablemap": {
+    "nested": {
+     "args": {
+      "oneofs": {
+       "kind": {
+        "oneof": [
+         "address",
+         "uint64"
+        ]
+       }
+      },
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "common.address",
+        "id": 2
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "tokenlock": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "locks_entry": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 6
+       }
+      }
+     },
+     "locks_item": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 7
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 8
+       }
+      }
+     },
+     "update_date": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 7
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 8
+       }
+      }
+     },
+     "tokenlock_init_event": {
+      "fields": {
+       "locks_entry": {
+        "type": "locks_entry",
+        "id": 1
+       }
+      }
+     },
+     "locks_item_list": {
+      "fields": {
+       "locks_item": {
+        "rule": "repeated",
+        "type": "tokenlock.locks_item",
+        "id": 1
+       }
+      }
+     },
+     "lock_params": {
+      "fields": {
+       "locks_item": {
+        "type": "tokenlock.locks_item",
+        "id": 1
+       },
+       "locked": {
+        "type": "bool",
+        "id": 2
+       },
+       "blocktime": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "lock_setDate": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "lock_setReceiver": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "lock_setOwner": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "token_info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "lock_params_result": {
+      "fields": {
+       "lock_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "lock_params": {
+        "type": "tokenlock.lock_params",
+        "id": 2
+       },
+       "token_info": {
+        "type": "tokenlock.token_info",
+        "id": 3
+       }
+      }
+     },
+     "list_locks": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "tokenlock.lock_params_result",
+        "id": 1
+       }
+      }
+     },
+     "list_myLocks": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "tokenlockmap": {
+    "nested": {
+     "uint64": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 2
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "subcontract": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     }
+    }
+   },
+   "token": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "balance_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "ownership_transferred": {
+   "argument": "common.address"
+  }
+ }
+}

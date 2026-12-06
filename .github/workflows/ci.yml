@@ -793,6 +793,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:chain-memory
 
+  contract-finder:
+    # The contract finder page in a real browser (reads only the site's own files).
+    name: Contract finder page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:contract-finder
+
   book-app:
     # The picture book as an app, in a real browser: install details, offline after one visit, Get the app, Share.
     name: Book app (ubuntu-latest)
@@ -873,6 +889,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:contract-diff
+
+  chain-memory-refresh:
+    # The chain memory refresh on a real local chain in Docker: a test contract uploaded and upgraded,
+    # read only up to the last irreversible block. Never touches mainnet.
+    name: Chain memory refresh end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:chain-memory-refresh
 
   names:
     # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
@@ -1131,3 +1163,20 @@ jobs:
           address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
           below: '1'
           alert: print
+
+  kit:
+    # The starter kit (npm run new-tool): on a copy of the repo it plans and builds a read-only tool and an
+    # app tool, proves npm test passes once their TODOs are filled, then runs both new pages in a browser.
+    name: Starter kit for new tools (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:kit

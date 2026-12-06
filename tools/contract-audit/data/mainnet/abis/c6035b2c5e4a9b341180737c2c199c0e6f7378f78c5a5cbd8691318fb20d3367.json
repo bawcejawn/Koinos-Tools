@@ -1,0 +1,584 @@
+{
+ "methods": {
+  "create_market": {
+   "entry_point": 807604807,
+   "argument": "orderbook.create_market_arguments",
+   "return": "orderbook.create_market_result",
+   "read_only": false,
+   "description": "Create a new trading market between two tokens. Permissionless: anyone may list a pair; the transaction payer covers the mana. Both addresses must answer decimals() like a live token contract"
+  },
+  "set_min_base_amount": {
+   "entry_point": 3440789165,
+   "argument": "orderbook.set_min_base_amount_arguments",
+   "return": "orderbook.set_min_base_amount_result",
+   "read_only": false,
+   "description": "Adjust a market's minimum order size (contract authority only; repair hatch for unusable permissionless listings)"
+  },
+  "place_order": {
+   "entry_point": 372990117,
+   "argument": "orderbook.place_order_arguments",
+   "return": "orderbook.place_order_result",
+   "read_only": false,
+   "description": "Place a limit order. Crossing orders are matched immediately with price-time priority; any remainder is escrowed on the book (GTC), refunded (IOC) or the call fails (POST_ONLY if it would cross)"
+  },
+  "cancel_order": {
+   "entry_point": 2218931612,
+   "argument": "orderbook.cancel_order_arguments",
+   "return": "orderbook.cancel_order_result",
+   "read_only": false,
+   "description": "Cancel an open order and refund its escrow (order owner authority)"
+  },
+  "get_markets": {
+   "entry_point": 2944069267,
+   "argument": "orderbook.get_markets_arguments",
+   "return": "orderbook.get_markets_result",
+   "read_only": true,
+   "description": "Get all markets with their stats"
+  },
+  "get_orderbook": {
+   "entry_point": 1161772971,
+   "argument": "orderbook.get_orderbook_arguments",
+   "return": "orderbook.get_orderbook_result",
+   "read_only": true,
+   "description": "Get the resting orders of a market orderbook, best priced first"
+  },
+  "get_order": {
+   "entry_point": 1167154361,
+   "argument": "orderbook.get_order_arguments",
+   "return": "orderbook.get_order_result",
+   "read_only": true,
+   "description": "Get a single open order by id"
+  },
+  "get_user_orders": {
+   "entry_point": 1262709602,
+   "argument": "orderbook.get_user_orders_arguments",
+   "return": "orderbook.get_user_orders_result",
+   "read_only": true,
+   "description": "Get the open orders of an account, ordered by ascending order id"
+  },
+  "get_trades": {
+   "entry_point": 3023924143,
+   "argument": "orderbook.get_trades_arguments",
+   "return": "orderbook.get_trades_result",
+   "read_only": true,
+   "description": "Get the most recent trades of a market, newest first"
+  }
+ },
+ "koilib_types": {
+  "nested": {
+   "orderbook": {
+    "nested": {
+     "market_config": {
+      "fields": {
+       "marketId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "baseToken": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "quoteToken": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "minBaseAmount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lastPrice": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tradeHead": {
+        "type": "uint32",
+        "id": 6
+       },
+       "tradeCount": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "baseVolume": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "quoteVolume": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "order_object": {
+      "fields": {
+       "id": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "marketId": {
+        "type": "uint32",
+        "id": 2
+       },
+       "side": {
+        "type": "uint32",
+        "id": 3
+       },
+       "price": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "quantity": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "remaining": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "escrow": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 8,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "timestamp": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "trade_object": {
+      "fields": {
+       "seq": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "marketId": {
+        "type": "uint32",
+        "id": 2
+       },
+       "price": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "quantity": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "quoteAmount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "takerSide": {
+        "type": "uint32",
+        "id": 6
+       },
+       "timestamp": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maker": {
+        "type": "bytes",
+        "id": 8,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "taker": {
+        "type": "bytes",
+        "id": 9,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "makerOrderId": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "global_state": {
+      "fields": {
+       "nextOrderId": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "nextTradeSeq": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "nextMarketId": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "create_market_arguments": {
+      "fields": {
+       "baseToken": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "quoteToken": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "minBaseAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "create_market_result": {
+      "fields": {
+       "marketId": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "set_min_base_amount_arguments": {
+      "fields": {
+       "marketId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "minBaseAmount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "set_min_base_amount_result": {
+      "fields": {}
+     },
+     "place_order_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "marketId": {
+        "type": "uint32",
+        "id": 2
+       },
+       "side": {
+        "type": "uint32",
+        "id": 3
+       },
+       "price": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "quantity": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "flags": {
+        "type": "uint32",
+        "id": 6
+       }
+      }
+     },
+     "place_order_result": {
+      "fields": {
+       "orderId": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "filledQuantity": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "filledQuote": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "remaining": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "cancel_order_arguments": {
+      "fields": {
+       "orderId": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "cancel_order_result": {
+      "fields": {}
+     },
+     "get_markets_arguments": {
+      "fields": {}
+     },
+     "get_markets_result": {
+      "fields": {
+       "markets": {
+        "rule": "repeated",
+        "type": "market_config",
+        "id": 1
+       }
+      }
+     },
+     "get_orderbook_arguments": {
+      "fields": {
+       "marketId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_orderbook_result": {
+      "fields": {
+       "bids": {
+        "rule": "repeated",
+        "type": "order_object",
+        "id": 1
+       },
+       "asks": {
+        "rule": "repeated",
+        "type": "order_object",
+        "id": 2
+       }
+      }
+     },
+     "get_order_arguments": {
+      "fields": {
+       "orderId": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "get_order_result": {
+      "fields": {
+       "value": {
+        "type": "order_object",
+        "id": 1
+       }
+      }
+     },
+     "get_user_orders_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "get_user_orders_result": {
+      "fields": {
+       "orders": {
+        "rule": "repeated",
+        "type": "order_object",
+        "id": 1
+       }
+      }
+     },
+     "get_trades_arguments": {
+      "fields": {
+       "marketId": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "get_trades_result": {
+      "fields": {
+       "trades": {
+        "rule": "repeated",
+        "type": "trade_object",
+        "id": 1
+       }
+      }
+     },
+     "market_created_event": {
+      "fields": {
+       "market": {
+        "type": "market_config",
+        "id": 1
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "order_placed_event": {
+      "fields": {
+       "order": {
+        "type": "order_object",
+        "id": 1
+       }
+      }
+     },
+     "order_cancelled_event": {
+      "fields": {
+       "orderId": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "marketId": {
+        "type": "uint32",
+        "id": 2
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "trade_event": {
+      "fields": {
+       "trade": {
+        "type": "trade_object",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "types": "CsMXCh5hc3NlbWJseS9wcm90by9vcmRlcmJvb2sucHJvdG8SCW9yZGVyYm9vaxoUa29pbm9zL29wdGlvbnMucHJvdG8i1wIKDW1hcmtldF9jb25maWcSGwoJbWFya2V0X2lkGAEgASgNUghtYXJrZXRJZBIjCgpiYXNlX3Rva2VuGAIgASgMQgSAtRgFUgliYXNlVG9rZW4SJQoLcXVvdGVfdG9rZW4YAyABKAxCBIC1GAVSCnF1b3RlVG9rZW4SKgoPbWluX2Jhc2VfYW1vdW50GAQgASgEQgIwAVINbWluQmFzZUFtb3VudBIhCgpsYXN0X3ByaWNlGAUgASgEQgIwAVIJbGFzdFByaWNlEh0KCnRyYWRlX2hlYWQYBiABKA1SCXRyYWRlSGVhZBIjCgt0cmFkZV9jb3VudBgHIAEoBEICMAFSCnRyYWRlQ291bnQSIwoLYmFzZV92b2x1bWUYCCABKARCAjABUgpiYXNlVm9sdW1lEiUKDHF1b3RlX3ZvbHVtZRgJIAEoBEICMAFSC3F1b3RlVm9sdW1lIokCCgxvcmRlcl9vYmplY3QSEgoCaWQYASABKARCAjABUgJpZBIbCgltYXJrZXRfaWQYAiABKA1SCG1hcmtldElkEhIKBHNpZGUYAyABKA1SBHNpZGUSGAoFcHJpY2UYBCABKARCAjABUgVwcmljZRIeCghxdWFudGl0eRgFIAEoBEICMAFSCHF1YW50aXR5EiAKCXJlbWFpbmluZxgGIAEoBEICMAFSCXJlbWFpbmluZxIaCgZlc2Nyb3cYByABKARCAjABUgZlc2Nyb3cSGgoFb3duZXIYCCABKAxCBIC1GAZSBW93bmVyEiAKCXRpbWVzdGFtcBgJIAEoBEICMAFSCXRpbWVzdGFtcCLFAgoMdHJhZGVfb2JqZWN0EhQKA3NlcRgBIAEoBEICMAFSA3NlcRIbCgltYXJrZXRfaWQYAiABKA1SCG1hcmtldElkEhgKBXByaWNlGAMgASgEQgIwAVIFcHJpY2USHgoIcXVhbnRpdHkYBCABKARCAjABUghxdWFudGl0eRIlCgxxdW90ZV9hbW91bnQYBSABKARCAjABUgtxdW90ZUFtb3VudBIdCgp0YWtlcl9zaWRlGAYgASgNUgl0YWtlclNpZGUSIAoJdGltZXN0YW1wGAcgASgEQgIwAVIJdGltZXN0YW1wEhoKBW1ha2VyGAggASgMQgSAtRgGUgVtYWtlchIaCgV0YWtlchgJIAEoDEIEgLUYBlIFdGFrZXISKAoObWFrZXJfb3JkZXJfaWQYCiABKARCAjABUgxtYWtlck9yZGVySWQihgEKDGdsb2JhbF9zdGF0ZRImCg1uZXh0X29yZGVyX2lkGAEgASgEQgIwAVILbmV4dE9yZGVySWQSKAoObmV4dF90cmFkZV9zZXEYAiABKARCAjABUgxuZXh0VHJhZGVTZXESJAoObmV4dF9tYXJrZXRfaWQYAyABKA1SDG5leHRNYXJrZXRJZCKRAQoXY3JlYXRlX21hcmtldF9hcmd1bWVudHMSIwoKYmFzZV90b2tlbhgBIAEoDEIEgLUYBVIJYmFzZVRva2VuEiUKC3F1b3RlX3Rva2VuGAIgASgMQgSAtRgFUgpxdW90ZVRva2VuEioKD21pbl9iYXNlX2Ftb3VudBgDIAEoBEICMAFSDW1pbkJhc2VBbW91bnQiMwoUY3JlYXRlX21hcmtldF9yZXN1bHQSGwoJbWFya2V0X2lkGAEgASgNUghtYXJrZXRJZCJoCh1zZXRfbWluX2Jhc2VfYW1vdW50X2FyZ3VtZW50cxIbCgltYXJrZXRfaWQYASABKA1SCG1hcmtldElkEioKD21pbl9iYXNlX2Ftb3VudBgCIAEoBEICMAFSDW1pbkJhc2VBbW91bnQiHAoac2V0X21pbl9iYXNlX2Ftb3VudF9yZXN1bHQitAEKFXBsYWNlX29yZGVyX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISGwoJbWFya2V0X2lkGAIgASgNUghtYXJrZXRJZBISCgRzaWRlGAMgASgNUgRzaWRlEhgKBXByaWNlGAQgASgEQgIwAVIFcHJpY2USHgoIcXVhbnRpdHkYBSABKARCAjABUghxdWFudGl0eRIUCgVmbGFncxgGIAEoDVIFZmxhZ3MiqQEKEnBsYWNlX29yZGVyX3Jlc3VsdBIdCghvcmRlcl9pZBgBIAEoBEICMAFSB29yZGVySWQSKwoPZmlsbGVkX3F1YW50aXR5GAIgASgEQgIwAVIOZmlsbGVkUXVhbnRpdHkSJQoMZmlsbGVkX3F1b3RlGAMgASgEQgIwAVILZmlsbGVkUXVvdGUSIAoJcmVtYWluaW5nGAQgASgEQgIwAVIJcmVtYWluaW5nIjcKFmNhbmNlbF9vcmRlcl9hcmd1bWVudHMSHQoIb3JkZXJfaWQYASABKARCAjABUgdvcmRlcklkIhUKE2NhbmNlbF9vcmRlcl9yZXN1bHQiFwoVZ2V0X21hcmtldHNfYXJndW1lbnRzIkgKEmdldF9tYXJrZXRzX3Jlc3VsdBIyCgdtYXJrZXRzGAEgAygLMhgub3JkZXJib29rLm1hcmtldF9jb25maWdSB21hcmtldHMiTAoXZ2V0X29yZGVyYm9va19hcmd1bWVudHMSGwoJbWFya2V0X2lkGAEgASgNUghtYXJrZXRJZBIUCgVsaW1pdBgCIAEoDVIFbGltaXQicAoUZ2V0X29yZGVyYm9va19yZXN1bHQSKwoEYmlkcxgBIAMoCzIXLm9yZGVyYm9vay5vcmRlcl9vYmplY3RSBGJpZHMSKwoEYXNrcxgCIAMoCzIXLm9yZGVyYm9vay5vcmRlcl9vYmplY3RSBGFza3MiNAoTZ2V0X29yZGVyX2FyZ3VtZW50cxIdCghvcmRlcl9pZBgBIAEoBEICMAFSB29yZGVySWQiQQoQZ2V0X29yZGVyX3Jlc3VsdBItCgV2YWx1ZRgBIAEoCzIXLm9yZGVyYm9vay5vcmRlcl9vYmplY3RSBXZhbHVlImcKGWdldF91c2VyX29yZGVyc19hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEhgKBXN0YXJ0GAIgASgEQgIwAVIFc3RhcnQSFAoFbGltaXQYAyABKA1SBWxpbWl0IkkKFmdldF91c2VyX29yZGVyc19yZXN1bHQSLwoGb3JkZXJzGAEgAygLMhcub3JkZXJib29rLm9yZGVyX29iamVjdFIGb3JkZXJzIkkKFGdldF90cmFkZXNfYXJndW1lbnRzEhsKCW1hcmtldF9pZBgBIAEoDVIIbWFya2V0SWQSFAoFbGltaXQYAiABKA1SBWxpbWl0IkQKEWdldF90cmFkZXNfcmVzdWx0Ei8KBnRyYWRlcxgBIAMoCzIXLm9yZGVyYm9vay50cmFkZV9vYmplY3RSBnRyYWRlcyJoChRtYXJrZXRfY3JlYXRlZF9ldmVudBIwCgZtYXJrZXQYASABKAsyGC5vcmRlcmJvb2subWFya2V0X2NvbmZpZ1IGbWFya2V0Eh4KB2NyZWF0b3IYAiABKAxCBIC1GAZSB2NyZWF0b3IiQwoSb3JkZXJfcGxhY2VkX2V2ZW50Ei0KBW9yZGVyGAEgASgLMhcub3JkZXJib29rLm9yZGVyX29iamVjdFIFb3JkZXIibwoVb3JkZXJfY2FuY2VsbGVkX2V2ZW50Eh0KCG9yZGVyX2lkGAEgASgEQgIwAVIHb3JkZXJJZBIbCgltYXJrZXRfaWQYAiABKA1SCG1hcmtldElkEhoKBW93bmVyGAMgASgMQgSAtRgGUgVvd25lciI8Cgt0cmFkZV9ldmVudBItCgV0cmFkZRgBIAEoCzIXLm9yZGVyYm9vay50cmFkZV9vYmplY3RSBXRyYWRlYgZwcm90bzM="
+}
