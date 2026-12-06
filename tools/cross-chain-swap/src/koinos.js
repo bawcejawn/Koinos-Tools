@@ -13,9 +13,10 @@ import { assertCanLock } from './chains.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
 
 // The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
-// less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain); only the Mana used is spent.
-export const CLAIM_RC_LIMIT = 30_000_000n;
-export const CLAIM_RC_MIN = 5_000_000n;
+// less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain, at its worst: a fee, and a receiver and fee
+// address that never held the token, which costs new storage); only the Mana used is spent.
+export const CLAIM_RC_LIMIT = 60_000_000n;
+export const CLAIM_RC_MIN = 30_000_000n;
 
 const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
@@ -188,7 +189,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   if (action === 'claim') {
     const { available } = await getMana(provider, me);
     if (available < CLAIM_RC_MIN) {
-      throw new Error('This wallet has too little free Mana to claim (it needs about 0.05 KOIN worth). Add some KOIN, wait a minute, and try '
+      throw new Error('This wallet has too little free Mana to claim (it needs about 0.3 KOIN worth). Add some KOIN, wait a minute, and try '
         + 'again, or claim from another Kondor account: anyone may send the claim, the coins still go to the receiver. Nothing was sent.');
     }
     rcLimit = available < CLAIM_RC_LIMIT ? available : CLAIM_RC_LIMIT;
@@ -222,6 +223,10 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, fe
   const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
   if (!h.ok) throw new Error(`Sent, but the contract does not read back as expected: ${h.reason}`);
   if ((h.feeTo ?? null) !== (fee.to ?? null)) throw new Error('Sent, but the contract\'s fee address does not read back as expected.');
+  const { result } = await htlcContract(htlc, provider).functions.get_fees({});
+  const want = feeSettings(fee).caps.map((c) => `${c.token}:${c.cap}`).join(',');
+  const got = (result?.caps ?? []).map((c) => `${c.token}:${c.cap}`).join(',');
+  if (want !== got) throw new Error('Sent, but the contract\'s fee caps do not read back as expected.');
   return { htlc, ...sent };
 }
 

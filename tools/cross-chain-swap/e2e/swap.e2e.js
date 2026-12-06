@@ -25,7 +25,7 @@ import { HTLC_ABI } from '../src/abi.js';
 import { EVM, KOINOS } from '../src/chains.js';
 import {
   NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmPayOut, buildEvmRefund, canReceive, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
-  encodeFeeConfig, readEvmFee, readEvmFeeConfig, buildEvmSendFees, readEvmLock, readEvmToken, sendEvmTx,
+  CLAIM_GAS, encodeFeeConfig, readEvmFee, readEvmFeeConfig, buildEvmSendFees, readEvmLock, readEvmToken, sendEvmTx,
 } from '../src/evm.js';
 import {
   TEMPLATE_SHA256, buildKoinosDeployOperations, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, sendKoinosAction,
@@ -332,9 +332,21 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const l = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: HF, action: 'lock', args: { sender: A, receiver: B, token: TKN, amount: 100n * E8, hashlock: await hashOf(secret), deadline: (await kNow()) + 3 * HOUR } });
     assert.equal(l.lock.fee, 15n * E8 / 100n);
     const tknB = await balance(TKN, B);
-    await sendKoinosAction({ provider, nodeUrl, signer: carol, htlc: HF, action: 'claim', id: l.lock.id, secret });
+    const rc = await claimSwap({ chain: KOINOS['koinos-local'], contract: HF, id: l.lock.id, secret, secretPublic: true, provider, nodeUrl, signer: carol, koinos: koinosLib });
+    // the fee adds a transfer, and here the fee address never held TKN (new storage costs the most): the claim must
+    // still use well under the Mana it needs free
+    t.diagnostic(`Koinos claim with a fee (new fee address) used ${rc.rcUsed} rc`);
+    assert.ok(rc.rcUsed > 0n && rc.rcUsed * 2n < koinosLib.CLAIM_RC_MIN, `claim used ${rc.rcUsed} rc`);
     assert.equal(await balance(TKN, B), tknB + 100n * E8 - 15n * E8 / 100n);
-    assert.equal(await balance(TKN, FK), 15n * E8 / 100n);
+    // the worst: a receiver that never held the token either
+    const fresh = (await chain.newAccount({ koin: '0', token: '0' })).getAddress();
+    const sw = newSecret();
+    const lw = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: HF, action: 'lock', args: { sender: A, receiver: fresh, token: TKN, amount: 10n * E8, hashlock: await hashOf(sw), deadline: (await kNow()) + 3 * HOUR } });
+    const rw = await claimSwap({ chain: KOINOS['koinos-local'], contract: HF, id: lw.lock.id, secret: sw, secretPublic: true, provider, nodeUrl, signer: carol, koinos: koinosLib });
+    t.diagnostic(`Koinos claim with a fee (new receiver) used ${rw.rcUsed} rc`);
+    assert.ok(rw.rcUsed * 2n < koinosLib.CLAIM_RC_MIN, `claim used ${rw.rcUsed} rc`);
+    assert.equal(await balance(TKN, fresh), 10n * E8 - 15n * E8 / 1000n);
+    assert.equal(await balance(TKN, FK), 15n * E8 / 100n + 15n * E8 / 1000n, 'both claims\' fees');
     assert.equal(await balance(TKN, HF), 0n);
     // a capped KOIN lock
     const s2 = newSecret();
@@ -346,7 +358,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const nonce = await provider.getNonce(FK).catch(() => 0);
     assert.equal(Number(nonce), 0);
 
-    // a contract uploaded WITHOUT its fees in the same transaction can never be used (no lock, no later set-up)
+    // a contract uploaded WITHOUT its fees in the same transaction takes no lock, and its own key can't pay for a later set-up
     const bare = await chain.newAccount({ koin: '500', token: '0' });
     bare.provider = provider;
     const X = bare.getAddress();
@@ -772,6 +784,28 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(await readEvmBalance(evm.url, FUSDC, EF), 0n, 'nothing left behind');
 
     assert.equal(await nonceOf(FEE), feeNonce, 'the fee address never sent a transaction');
+
+    // the gas boundary with two payments, at their worst: a receiver AND a fee address that burn all their gas
+    const GBr = await evm.deploy(EVM_DEPLOYER, T.GasBurner);
+    const GBf = await evm.deploy(EVM_DEPLOYER, T.GasBurner);
+    const EG = await evm.deploy(EVM_DEPLOYER, `${evmBuild.bytecode}${encodeFeeConfig({ to: GBf })}`);
+    const s6 = newSecret();
+    const id6 = lockIdFromReceipt(await evm.send(EB, buildEvmLock(EG, { receiver: GBr, token: NATIVE, amount: E18, hashlock: await hashOf(s6), deadlineMs: await deadline() })), EG);
+    const data6 = buildEvmClaim(EG, id6, s6).data;
+    const passes = async (g) => {
+      try { await evm.raw('eth_call', [{ from: EC, to: EG, data: data6, gas: `0x${g.toString(16)}` }, 'latest']); return ''; } catch (e) { return String(e.message); }
+    };
+    let lo = 21_000n;
+    let hi = BigInt(CLAIM_GAS);
+    assert.equal(await passes(hi), '');
+    while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if (await passes(mid) === '') hi = mid; else lo = mid; }
+    t.diagnostic(`lowest gas a claim with two gas-burning payments goes through with: ${hi}`);
+    assert.ok(hi * 5n < BigInt(CLAIM_GAS) * 4n, `${hi} leaves less than 20% margin under CLAIM_GAS`);
+    assert.match(await passes(hi - 1n), /not enough gas/, 'below the boundary the contract\'s own check refuses');
+    assert.equal(await reverted(evm.send(EC, { ...buildEvmClaim(EG, id6, s6), gas: `0x${hi.toString(16)}` })), 'ok');
+    const l6 = await readEvmLock(evm.url, EG, id6);
+    assert.deepEqual([l6.state, l6.payout], [2, 2], 'claimed; the payment waits');
+    assert.equal((await readEvmFeeConfig(evm.url, EG)).owed, 15n * 10n ** 14n, 'the fee is owed, not lost');
   });
 
   await t.test('fix 2: the claim step refuses a first claim with less than 3 hours left, before the wallet opens', async () => {
@@ -1087,7 +1121,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await m2.page.click('#make');
     await waitFor(m2.page, 'make-status', /Read the summary/);
     assert.match(await m2.page.textContent('#make-review'), /You lock 0\.1 ETH on EVM local test chain \(this computer\) now/);
-    assert.match(await m2.page.textContent('#make-review'), /You get 20 USDC, less the 0\.15% swap fee of 0\.03 USDC/);
+    assert.match(await m2.page.textContent('#make-review'), /You get 20 USDC, less the swap fee \(0\.15%, capped\) of 0\.03 USDC/);
     assert.match(await m2.page.textContent('#make-review'), /They get 0\.00015 ETH|They get 0\.09985 ETH/);
     await m2.page.check('#backup-saved');
     await m2.page.click('#make');

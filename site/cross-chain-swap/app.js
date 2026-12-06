@@ -144,7 +144,7 @@ async function tokenMeta(chain, token) {
 const feeOn = (chain, contract, token, amount) => (chain.kind === 'koinos'
   ? readKoinosFee({ provider: kProvider(chain.rpc), address: contract, token, amount })
   : readEvmFee(chain.rpc, contract, token, amount));
-const feeText = (fee, meta) => (fee > 0n ? `, less the 0.15% swap fee of ${amountText(fee, meta)}` : '');
+const feeText = (fee, meta) => (fee > 0n ? `, less the swap fee (0.15%, capped) of ${amountText(fee, meta)}` : '');
 
 const nowOn = (chain) => (chain.kind === 'koinos' ? chainNow(kProvider(chain.rpc)) : evmNow(chain.rpc));
 
@@ -319,6 +319,11 @@ function fillChains() {
   if (koinosFirst) $('give-chain').value = koinosFirst.key;
   if (evmFirst) $('want-chain').value = evmFirst.key;
   fillTokens();
+}
+
+// The deploy step fills in the project's fee address for a chain that has one (Koinos mainnet: Carl's).
+function fillFeeTo() {
+  $('deploy-fee-to').value = CHAINS[$('deploy-chain').value]?.feeTo ?? '';
 }
 
 function fillDeployChains() {
@@ -875,6 +880,8 @@ if (mainnetReady()) {
 }
 fillChains();
 fillDeployChains();
+$('deploy-chain').addEventListener('change', fillFeeTo);
+fillFeeTo();
 if (forgetOldSecrets()) say('backup-status', 'Swap secrets are no longer kept in this browser: old test-network ones were removed. Those swaps can be refunded after their deadlines.');
 showMyOffers();
 const params = new URLSearchParams(window.location.search);

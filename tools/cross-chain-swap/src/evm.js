@@ -356,6 +356,9 @@ export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, fee = 
   if (!h.ok) throw new Error(`Sent, but the new contract does not read back as expected: ${h.reason}`);
   const set = await readEvmFeeConfig(url, h.address);
   if (!(fee.to ? set.to && sameAddress(set.to, fee.to) : set.to === null)) throw new Error('Sent, but the new contract\'s fee address does not read back as expected.');
+  for (const [token, cap] of fee.to ? fee.caps ?? [] : []) {
+    if ((await readEvmFeeConfig(url, h.address, token)).cap !== BigInt(cap)) throw new Error('Sent, but a fee cap of the new contract does not read back as expected.');
+  }
   return { hash, address: h.address, receipt: r, feeTo: set.to };
 }
 

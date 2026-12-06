@@ -15,8 +15,11 @@ export const KOINOS = Object.freeze({
 });
 
 // Koinos mainnet: KOIN only for now (it can't be frozen or paused; other Koinos tokens run their own code).
+// Koinos mainnet tokens must accept a transfer to the fee address every time: a Koinos claim can't catch a failed
+// transfer, so a refused fee would revert a claim whose secret is already sent. KOIN always does. feeTo: Carl's
+// Koinos fee address (2026-12-06), filled in on the deploy step for this chain.
 export const KOINOS_MAINNET = Object.freeze({
-  'koinos-mainnet': Object.freeze({ kind: 'koinos', key: 'koinos-mainnet', label: 'Koinos', rpc: 'https://api.koinos.io', network: 'mainnet', symbol: 'KOIN', tokens: Object.freeze({ KOIN: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' }) }),
+  'koinos-mainnet': Object.freeze({ kind: 'koinos', key: 'koinos-mainnet', label: 'Koinos', rpc: 'https://api.koinos.io', network: 'mainnet', symbol: 'KOIN', tokens: Object.freeze({ KOIN: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' }), feeTo: '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB' }),
 });
 
 // Native coin: token address 0x0000000000000000000000000000000000000000. USDC: Circle's test USDC

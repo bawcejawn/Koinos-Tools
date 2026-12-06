@@ -135,7 +135,9 @@ most about $30. The fee:
 - can't be paid to itself: the fee address can't be a lock's receiver.
 
 The page shows each side's fee before anyone signs. Versions: EVM `koinos-tools-htlc/3`, Koinos
-`koinos-tools-htlc/2`. Older builds are no longer accepted by the page (none were ever on a mainnet).
+`koinos-tools-htlc/2`. Older builds are no longer accepted by the page (none were ever on a mainnet); a lock on an
+older test-network contract can still be refunded from the contract directly, after its deadline. The deploy step reads
+the fee address and every cap back from the new contract. Koinos mainnet's fee address is filled in for Carl.
 
 ## The mainnet switch (off)
 
