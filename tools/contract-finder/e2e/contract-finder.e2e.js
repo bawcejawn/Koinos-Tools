@@ -91,4 +91,15 @@ test('contract finder page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  await t.test('items 58, 59: the get_pool button finds code by function, with a badge on each result', async () => {
+    const { page, errors } = await open();
+    await page.click('[data-try="get_pool"]');
+    await page.waitForFunction(() => /contracts? match/.test(document.getElementById('count').textContent) && document.getElementById('q').value === 'get_pool');
+    const first = await page.textContent('#results li:first-child');
+    assert.match(first, /Answers get_pool/);
+    assert.ok((await page.locator('#results li').count()) > 1);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });

@@ -377,6 +377,22 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "code-families",
+  "page": "chain-memory",
+  "name": "Names for every code family",
+  "icon": "🏷️",
+  "tagline": "A plain name for each kind of contract code on Koinos",
+  "category": "developer"
+ },
+ {
+  "id": "every-abi",
+  "page": "chain-memory",
+  "name": "Every contract's functions saved",
+  "icon": "📚",
+  "tagline": "The functions of every Koinos contract, saved once",
+  "category": "developer"
+ },
+ {
   "id": "chain-memory-refresh",
   "page": "chain-memory",
   "name": "Chain memory keeps itself fresh",

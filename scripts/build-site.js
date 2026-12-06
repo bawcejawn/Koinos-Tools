@@ -88,6 +88,7 @@ export const TOOL_SOURCES = [
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
 export const DATA_FOLDERS = [
   ['tools/chain-memory/data/mainnet', 'chain-memory/mainnet'],
+  ['tools/contract-audit/data/mainnet/abis', 'contract-audit/abis'], // every contract's functions (item 59)
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it

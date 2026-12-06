@@ -103,3 +103,31 @@ every 30 minutes.
 
 **Safety.** No network. A missing or damaged file is left out (validated before use), and every name and
 address is shown as text.
+
+## Item 58: Names for every code family
+
+**What exists.** The contract audit (`tools/contract-audit`, PR 119) read the code of 321 of the 329 code
+families on mainnet and wrote `site/known-contracts/code-audit.json`: a name, a kind and how sure it is
+(`known` from a verified source, a template or a published build; `likely` from the functions the code
+answers; `unknown`). Nothing else named Koinos contract codes.
+
+**What we built.** Chain memory and the contract finder read that file. A `known` name labels every contract
+that ran the code at scan time (our own token list and known contracts still win); a `likely` name only
+describes ("Likely Token, going by the functions its code answers") and never becomes a label. The overview
+counts named codes, and the biggest families show their names.
+
+## Item 59: Every contract's functions saved
+
+**What exists.** The same audit lists every function each code answers (`methods`) and saves the ABI each
+family was uploaded with (`tools/contract-audit/data/mainnet/abis/`). The plan was a GitHub Action reading
+ABIs from a public node; the audit already reads them from the code itself, which also catches functions an
+ABI leaves out, so we use it instead of a second copy.
+
+**What we built.** The chain memory look-up shows "What its code is": its name and badge, its powers in plain
+words, every function as a chip (each one searches the finder), and "Download the ABI it was uploaded with".
+The Pages build copies the ABI files to `lib/contract-audit/abis/`. The contract finder matches a word that is
+exactly a function name ("get_pool", "transfer") and marks each result "Answers get_pool".
+
+**Safety.** No network. The audit file is validated (`validateAudit`) before use and left out when damaged;
+ABI links only take the `abis/<64 hex>.json` form. ABIs are offered as files to download, never given to
+koilib on the page.
