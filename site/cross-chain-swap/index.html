@@ -18,35 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Cross-chain swaps</h1>
-    <p>Trade Koinos tokens for coins on another chain, without trusting the other person.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🌉</span><h1>Cross-chain swaps</h1></div>
+    <p class="tagline">Swap Koinos tokens for coins on other chains.</p>
+    <ul class="facts" aria-label="At a glance"><li>Test networks only for now</li><li>Signed in your own wallets</li><li>No owner, no fee</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A way to swap coins between Koinos and chains like Ethereum, BNB Chain, Base, Arbitrum, Polygon and
-      Avalanche. Each person locks their coins on their own chain with the same secret lock. When one side opens its
-      lock, the key becomes public, and the other side uses it to open theirs.</p>
-
-    <h2>Why it matters</h2>
-    <p>Trading across chains usually means trusting a bridge, an exchange, or the other person to send second. Here
-      nobody has to trust anyone: either both people get paid, or both get their coins back after a deadline. There is
-      no owner and no fee, and the contracts can never change.</p>
-    <p class="notice">Test networks only for now: nothing here can use real money. This page never asks for a
-      private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a
-      similar wallet) for the other chain.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Swap coins between Koinos and chains like Ethereum or BNB Chain. Each person locks coins on their own chain with the same secret lock; opening one reveals the key to the other.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Cross-chain trades usually mean trusting a bridge, an exchange, or the other person. Here either both get paid, or both get their coins back after a deadline.</p>
+        <p class="example"><strong>Example:</strong> you trade 100 test KOIN for 0.01 test ETH with a stranger. Neither of you sends first, and neither can run off.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>Press <strong>Connect Kondor</strong> and <strong>Connect MetaMask</strong> below.</li>
-      <li><strong>Making an offer:</strong> fill in what you give, what you want, and both receiving addresses (ask
-        the other person for theirs). Press <strong>Lock and make the offer</strong> twice. Send the offer link to the
-        other person.</li>
-      <li><strong>Accepting an offer:</strong> open the link. The page checks the other person's lock. Press
-        <strong>Lock my side</strong> twice, then send the reply link back.</li>
-      <li><strong>Maker:</strong> open the reply link and press <strong>Claim</strong>. <strong>Taker:</strong> open
-        the offer again and press <strong>Claim</strong>. Each of you gets paid.</li>
+      <li><strong>Offer:</strong> fill in what you give and want, both addresses, press <strong>Lock and make the offer</strong> twice, send the link.</li>
+      <li><strong>Accept:</strong> open the link, press <strong>Lock my side</strong> twice, send the reply link back.</li>
+      <li><strong>Maker:</strong> open the reply link and press <strong>Claim</strong>. <strong>Taker:</strong> open the offer again and press <strong>Claim</strong>.</li>
       <li>If the other person stops, wait for your deadline and press <strong>Refund</strong>.</li>
     </ol>
+    <p class="notice safe">Test networks only for now: nothing here can use real money. This page never asks for a private key or seed phrase. Everything is signed in your own wallets: Kondor for Koinos, and MetaMask (or a similar wallet) for the other chain.</p>
 
     <h3>1. Wallets</h3>
     <div class="form">

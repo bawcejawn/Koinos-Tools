@@ -13,30 +13,31 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Burn and block reward calculator</h1>
-    <p>What burning KOIN and producing blocks earns, from the chain's live numbers.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔥</span><h1>Burn and block reward calculator</h1></div>
+    <p class="tagline">What burning KOIN and producing blocks earns.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked against real blocks</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Koinos blocks are made by people who burn KOIN. Burning turns KOIN into VHP (Virtual Hash Power). The more
-      VHP you hold, the more blocks you make, and every block pays new KOIN. This page works out what you would earn,
-      using the numbers the chain uses right now, and checks its math against what real blocks just paid.</p>
-
-    <h2>Why it matters</h2>
-    <p>Burning is a big step: burned KOIN no longer gives you Mana, and it only comes back slowly, as you make blocks.
-      Knowing the real reward, how often you would make a block, and how fast your VHP turns back into KOIN helps you
-      decide how much to burn, if any.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Burning KOIN turns it into VHP. VHP makes blocks, and every block pays new KOIN. This page works out what you would earn with the chain’s live numbers.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Burning is a big step: burned KOIN no longer gives you Mana, and it only comes back slowly as you make blocks.</p>
+        <p class="example"><strong>Example:</strong> you are thinking of burning 10,000 KOIN through a pool with a 5% fee. See what it would earn per day and year, and how often you would make a block.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Type how much KOIN you are thinking of burning. Or paste your address (it starts with <strong>1</strong>)
-        to use the VHP you already hold.</li>
-      <li>Pick how you would make blocks: your own node, or a burn pool (type the pool's fee).</li>
-      <li>Press <strong>Work it out</strong> and read the box: what you would earn a day and a year, and how often
-        you would make a block.</li>
-      <li>Read <strong>What you can do next</strong> for the steps to actually start.</li>
+    <ol class="steps">
+      <li>Type how much KOIN you might burn, or paste your address to use the VHP you hold.</li>
+      <li>Pick how you would make blocks: your own node, or a burn pool (type its fee).</li>
+      <li>Press <strong>Work it out</strong>: earnings per day and year, and how often you make a block.</li>
+      <li>Read <strong>What you can do next</strong> to actually start.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <h3>Your numbers</h3>
     <form id="calc" class="form">
@@ -82,6 +83,10 @@
       <tbody id="producers"></tbody>
     </table>
     <p><button type="button" id="refresh" class="secondary">Read the chain again</button></p>
+
+    <h2>Code example</h2>
+    <p>The same numbers from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/burn-rewards">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">npm run burn-rewards -- --vhp 10000</pre></div>
 
     <details>
       <summary>For developers</summary>

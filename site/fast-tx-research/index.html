@@ -12,35 +12,44 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Faster back-to-back transactions</h1>
-    <p>Research: send the next transaction without waiting for a block.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔬</span><h1>Faster back-to-back transactions</h1></div>
+    <p class="tagline">How apps can send transactions back to back.</p>
+    <ul class="facts" aria-label="At a glance"><li>Research</li><li>Measured on a local test chain</li><li>For app builders</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Many Koinos apps make you wait about 3 seconds, for the next block, between two actions. We checked
-      whether that wait is really needed. <strong>It is not:</strong> Koinos nodes have accepted up to
-      10 waiting transactions per account since February 2025. Most apps just don't use it yet, because
-      the main code library, koilib, still counts from the last block.</p>
-    <p>This page sums up what we measured on our local test chain, and how apps can do it safely.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Many apps wait about 3 seconds for the next block between two actions. We checked: that wait is not needed. Nodes accept up to 10 waiting transactions per account.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Apps can feel instant. Most still wait only because koilib counts from the last block. This page shows how to send safely without waiting.</p>
+        <p class="example"><strong>Example:</strong> a game sends 10 moves in one second. All 10 land in the same block, and together they hold less than 0.3 Mana.</p>
+      </section>
+    </div>
+    <details>
+      <summary>Before and after, side by side</summary>
+      <table>
+        <tr><th>Today in most apps</th><th>Done the right way</th></tr>
+        <tr>
+          <td>The second quick transaction fails with “invalid account nonce”, so apps wait a block each time.</td>
+          <td>10 transactions went to the node in under a second on our test chain, and all landed in the same block.</td>
+        </tr>
+        <tr>
+          <td>Each transaction may hold all your Mana for about 3 minutes, so the next one fails with error 104.</td>
+          <td>Each one holds only what it needs. Ten token transfers held less than 0.3 Mana in total.</td>
+        </tr>
+      </table>
+    </details>
 
-    <h2>Why it matters</h2>
-    <table>
-      <tr><th>Today in most apps</th><th>Done the right way</th></tr>
-      <tr>
-        <td>The second quick transaction fails with “invalid account nonce”, so apps wait a block each time.</td>
-        <td>10 transactions went to the node in under a second on our test chain, and all landed in the same block.</td>
-      </tr>
-      <tr>
-        <td>Each transaction may hold all your Mana for about 3 minutes, so the next one fails with error 104.</td>
-        <td>Each one holds only what it needs. Ten token transfers held less than 0.3 Mana in total.</td>
-      </tr>
-    </table>
+
     <p class="notice"><strong>One catch:</strong> only for actions that don't depend on each other. “Approve, then
       swap” must still wait for the first one's block. Otherwise the second one can fail and still cost Mana.</p>
 
     <h2>How to use it</h2>
     <p>Not a developer? Nothing to do: apps that adopt this just get faster. To see it with your own eyes:</p>
-    <ol>
+    <ol class="steps">
       <li>Set up the <a href="../local-chain/">local test chain</a> once (one line in PowerShell). Set it up
         before this page went live? Paste that line again to get the newest copy.</li>
       <li>Open <strong>Docker Desktop</strong> and wait until it says it is running.</li>

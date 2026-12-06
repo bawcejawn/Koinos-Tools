@@ -18,37 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>DAO voting</h1>
-    <p>Let your token holders decide things together, in the open.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏛️</span><h1>DAO voting</h1></div>
+    <p class="tagline">Let token holders vote on proposals.</p>
+    <ul class="facts" aria-label="At a glance"><li>Every vote on chain</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A voting contract for one community and its token, and a page to use it. Holders start yes/no votes
-      (proposals). To vote, you lock some of your tokens on the proposal: your vote counts the tokens you lock. When
-      the vote is over, you take your tokens back.</p>
-
-    <h2>Why it matters</h2>
-    <p>Polls in a chat can be faked and counted by one person. Here every vote is on the chain and anyone can check
-      the count. Because votes are locked tokens, nobody can vote, send the tokens to a second wallet and vote again.
-      The rules (who can start a vote, how long it lasts, how many tokens must vote, how much yes is needed) are set
-      once and can never change, and nobody can touch the locked tokens except to give them back to their owners.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A voting contract for one community and its token. Holders start yes/no votes; you vote by locking tokens, and take them back when it ends.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Chat polls can be faked. Here anyone can check the count, and locked tokens mean nobody can vote twice from a second wallet.</p>
+        <p class="example"><strong>Example:</strong> your community asks “should 5% of the treasury pay for an audit?”. Holders lock tokens to vote for 7 days; the result is on chain for all to see.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet and press <strong>Connect Kondor</strong> below.</li>
-      <li>Paste your community's DAO address (or open the link someone shared) and press <strong>Open</strong>.
-        The page shows its rules and its votes.</li>
-      <li><strong>To vote:</strong> pick yes, no or abstain on a proposal, type how many tokens to lock, and press
-        <strong>Vote</strong>. You can change your choice or add tokens until the vote ends.</li>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li>Paste your community's DAO address (or open a shared link) and press <strong>Open</strong>.</li>
+      <li><strong>Vote:</strong> pick yes, no or abstain, type how many tokens to lock, press <strong>Vote</strong>.</li>
       <li><strong>When it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
-      <li><strong>To start a vote:</strong> fill in <em>Start a vote</em>, press <strong>Review</strong>, then
-        <strong>Send</strong>.</li>
-      <li>No DAO yet? Open <em>Make a new DAO</em> at the bottom.</li>
+      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>. No DAO yet? Open <em>Make a new DAO</em> at the bottom.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet. A vote only records what holders decided: it does not move any money by itself. Try it first on the
-      <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. A vote only records what holders decided: it does not move any money by itself. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Network, DAO and wallet</h3>
     <div class="form">

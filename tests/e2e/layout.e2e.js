@@ -111,7 +111,21 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     assert.equal(await page.locator('.group:visible').count(), 0);
     assert.equal(await page.locator('.jump a:visible').count(), 0);
     await page.fill('#hub-search', '');
-    assert.equal(await page.locator('.tool-card:visible').count(), tools.length);
+    // with no search, every live tool shows; tools not live yet wait in the folded "Coming soon"
+    const live = tools.filter((t) => t.status === 'live');
+    assert.equal(await page.locator('.tool-card:visible').count(), live.length);
+    const soon = tools.find((t) => t.status !== 'live');
+    if (soon) {
+      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isHidden());
+      await page.fill('#hub-search', soon.name);
+      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isVisible(), 'a search opens "Coming soon"');
+      await page.fill('#hub-search', '');
+    }
+    // the "What do you want to do?" tiles each go to a live page or a group
+    for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
+      if (href.startsWith('#')) assert.ok(await page.locator(href).count(), href);
+      else assert.ok(live.some((t) => href === `./${t.page}/`), href);
+    }
     // a search can come in the link
     await page.goto(`${base}?q=price`);
     await page.waitForSelector('#hub-search');
@@ -195,6 +209,25 @@ test('contract diff: one lookup at a time, so an older answer cannot replace a n
     assert.equal(await page.isDisabled('#lookup button[type=submit]'), true, 'the button waits for the answer');
     await page.waitForFunction(() => !document.querySelector('#lookup button[type=submit]').disabled, null, { timeout: 15_000 });
     assert.match(await page.textContent('#status'), /\S/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a link that picks the test chain opens the Advanced fold, so the choice is never hidden', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    for (const path of ['allowances/', 'wallet-scanner/', 'portfolio/', 'wallet-history/', 'address-book/']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), false, `${path}: closed on mainnet`);
+      await page.goto(`${base}${path}?network=local`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), true, `${path}: open for ?network=local`);
+      assert.equal(await page.inputValue('#network'), 'local', path);
+    }
   } finally {
     await context.close();
   }

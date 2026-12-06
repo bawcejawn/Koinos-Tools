@@ -162,6 +162,7 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
     assert.equal(await page.inputValue('#owner'), A, 'the address from the link is filled in');
     assert.equal(nodeCalls.length, 0, 'nothing runs before Scan is clicked');
 
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', url);
     await page.click('#scan');

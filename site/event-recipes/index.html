@@ -13,22 +13,27 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Event alerts</h1>
-    <p>Get an email when something happens on Koinos.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📬</span><h1>Event alerts</h1></div>
+    <p class="tagline">Get an email when something happens on chain.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Runs in your own GitHub</li><li>Read only</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Ready-made alerts you set up once in your own free GitHub account. Every hour, GitHub reads the Koinos
-      chain for you. When your address receives tokens, a contract's code changes, a block producer stops, or a
-      balance or Mana gets low, it opens an issue and GitHub emails you.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Ready-made alerts you set up once in your own free GitHub account. Every hour GitHub reads the chain for you and emails you when something happens.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>You cannot watch the chain all day. Hear about a payment, a contract upgrade, or a bot wallet running dry, with no server and no paid service.</p>
+        <p class="example"><strong>Example:</strong> you run a bot that needs Mana. Set an alert for “Mana below 10”, and get an email before it stops.</p>
+      </section>
+    </div>
 
-    <h2>Why it matters</h2>
-    <p>You can't watch the chain all day. Alerts tell you about a payment, an unexpected upgrade of a contract
-      you use, or a bot wallet running dry, before it costs you. No server, no paid service, no app to keep open.</p>
-    <p class="notice">Read only. The alert never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
+    <p class="notice safe">Read only. The alert never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>Below, pick what to watch, type the address, and press <strong>Make my alert</strong>.</li>
       <li>Press <strong>Copy</strong> under the result.</li>
       <li>Sign in to GitHub (free) and <a href="https://github.com/new" target="_blank" rel="noopener noreferrer">make a new repository</a>:

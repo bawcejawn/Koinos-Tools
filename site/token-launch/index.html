@@ -18,39 +18,31 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Launch a token</h1>
-    <p>Your own Koinos token in a few minutes, with an optional buy and sell tax. No coding.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🚀</span><h1>Launch a token</h1></div>
+    <p class="tagline">Launch your own token from a checked template.</p>
+    <ul class="facts" aria-label="At a glance"><li>No coding</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A form that launches a real Koinos token (KCS-4, the standard every Koinos wallet and pool reads) from one
-      open, checked piece of code. You pick the name, symbol and supply, and if you want, a buy tax and a sell tax
-      that go to your wallet or are burned. Every token is made once and sent to you. Below the form you can manage
-      a token you launched.</p>
-
-    <h2>Why it matters</h2>
-    <p>Launching a token used to mean writing and building a contract yourself, and buyers had no easy way to know
-      what it could do. Here the rules are fixed in the code and anyone can read them: no new tokens can ever be made,
-      a tax is at most 10% and can only go down, nobody can be frozen, and you can lock the code forever. Our
-      scanner and token checks show those rules to buyers, so an honest token looks honest.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A form that launches a real Koinos token from one open, checked template. You pick the name, symbol and supply, and if you want, a buy and sell tax.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Buyers can read the rules, and they can never get worse: no new tokens can be made, a tax is at most 10% and can only go down, nobody can be frozen.</p>
+        <p class="example"><strong>Example:</strong> your community wants its own token, with 2% of each sale going to the project wallet. Fill in the form, launch, add it to a pool. Done in minutes.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet. In Kondor, add a <strong>new account</strong>: its address becomes your token's address.</li>
-      <li>Send some KOIN to that new account, for Mana. The page shows how much below (the KOIN is not spent: you can
-        send it back after the launch).</li>
-      <li>Fill in the form. Press <strong>Connect Kondor</strong> and share both accounts: the new one and your main
-        wallet. Pick the new one as the <strong>token account</strong> and your main wallet as the <strong>owner</strong>.</li>
-      <li>Press <strong>Review</strong> and read the summary. Press <strong>Launch</strong>. Kondor opens twice: a free
-        test run, then the real one. Check it says <em>Upload contract</em> with the fingerprint shown here.</li>
-      <li>After the launch, add your token to a pool (A Few Pools or KoinDX) from your main wallet. Then, under
-        <strong>Manage a token</strong>, pick <em>Mark a pool</em>, paste the pool's address, press
-        <strong>Review</strong>, then <strong>Send</strong>, so buys and sells pay your tax.</li>
+    <ol class="steps">
+      <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>: its address becomes your token's address. Send it a little KOIN for Mana.</li>
+      <li>Fill in the form. Press <strong>Connect Kondor</strong>: the new account is the <strong>token account</strong>, your main wallet the <strong>owner</strong>.</li>
+      <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor opens twice: a free test run, then the real one.</li>
+      <li>Add your token to a pool. Then, under <strong>Manage a token</strong>, pick <em>Mark or unmark a pool</em> so buys and sells pay your tax.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet, and you see it there before anything is sent. Try it first on the
-      <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet, and you see it there before anything is sent. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Your token</h3>
     <div class="form">

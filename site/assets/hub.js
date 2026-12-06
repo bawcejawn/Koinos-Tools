@@ -12,6 +12,9 @@ function applySearch(registry, query) {
     link.querySelector('.n').textContent = String(groups[link.dataset.jump]);
   }
   document.getElementById('hub-count').textContent = text;
+  // A search that finds a tool still being built opens the folded "Coming soon" list.
+  const soon = target.querySelector('#group-soon details');
+  if (soon && String(query).trim() !== '') soon.open = groups.soon > 0;
 }
 
 try {

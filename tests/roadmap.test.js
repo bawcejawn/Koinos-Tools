@@ -9,7 +9,7 @@ const registry = JSON.parse(read('site/tools.json'));
 
 const tool = (id, status, category = 'wallet', extra = {}) => ({
   id, number: id.length, name: `Name ${id}`, kind: 'tool', category, status,
-  summary: `Does ${id}.`, page: status === 'live' ? id : null, ...extra,
+  summary: `Does ${id}.`, icon: '🔓', tagline: `Does ${id}`, page: status === 'live' ? id : null, ...extra,
 });
 
 test('summary counts each status and picks the next item to build', () => {

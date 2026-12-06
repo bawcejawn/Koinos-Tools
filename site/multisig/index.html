@@ -18,35 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>2-of-3 multisig wallet</h1>
-    <p>A shared wallet with 3 owners. Nothing leaves it unless 2 of them agree.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔑</span><h1>2-of-3 multisig wallet</h1></div>
+    <p class="tagline">A shared wallet that needs 2 of 3 people to agree.</p>
+    <ul class="facts" aria-label="At a glance"><li>2 of 3 must agree</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A wallet that belongs to 3 people (or 3 of your own wallets). To send anything from it, one owner proposes it
-      and a second owner approves it. The moment the second owner approves, it is sent. It holds KOIN and any token,
-      like a normal wallet, and anyone can send to its address. Any 2 owners together can do anything with it,
-      including swapping out the third owner.</p>
-
-    <h2>Why it matters</h2>
-    <p>A project's treasury in one wallet is one lost or stolen key away from being gone. With this wallet, one key
-      alone can move nothing: a thief needs 2 of the 3 keys. If one owner loses their key, the other two can swap
-      them for a new wallet. The code is open, checked, and locked forever, so nobody can change the rules later.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A wallet shared by 3 people (or 3 of your own wallets). One owner proposes a send, a second approves, and it goes. It holds KOIN and any token.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A treasury in one wallet is one lost or stolen key from gone. Here one key alone moves nothing, and if a key is lost the other two can replace it.</p>
+        <p class="example"><strong>Example:</strong> three project leads share the treasury. Alice proposes paying 500 KOIN to a designer; Bob reads it and approves; it is sent.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet. Pick the network below and press <strong>Connect Kondor</strong>.</li>
-      <li>Open your multisig: paste its address and press <strong>Open</strong> (or set one up at the bottom of the page).</li>
-      <li>To send from it: fill in <strong>Propose a send</strong>, press <strong>Review</strong>, read it, then
-        <strong>Send</strong>. Kondor opens twice: a free test run, then the real one.</li>
-      <li>Tell another owner. They open this page, pick their own wallet, and press <strong>Approve</strong> next to
-        the proposal. That sends it.</li>
-      <li>To add money: send KOIN or tokens to the multisig's address from any wallet, as usual.</li>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, pick the network below and press <strong>Connect Kondor</strong>.</li>
+      <li>Paste your multisig's address and press <strong>Open</strong> (or set one up at the bottom).</li>
+      <li><strong>To send:</strong> fill in <strong>Propose a send</strong>, press <strong>Review</strong>, then <strong>Send</strong>.</li>
+      <li>Another owner opens this page and presses <strong>Approve</strong>. That sends it.</li>
+      <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet. Read every proposal before you approve it: the second approval sends at once and can not be undone.
-      Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Read every proposal before you approve it: the second approval sends at once and can not be undone. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Network, your wallet and the multisig</h3>
     <div class="form">

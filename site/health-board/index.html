@@ -14,37 +14,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Network health: nodes and block producers</h1>
-    <p>Is Koinos running well right now?</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🩺</span><h1>Network health: nodes and block producers</h1></div>
+    <p class="tagline">See if Koinos and its public nodes are running well.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked every 30 minutes</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>One page for the health of the Koinos network. It checks the public Koinos nodes (the servers wallets and
-      apps talk to) and shows which block producers made the newest blocks. GitHub also checks every 30 minutes,
-      keeps two weeks of history, and publishes the <strong>public node list</strong>: the nodes in order, best first,
-      in one small file apps read to switch to a working node when one fails.</p>
-
-    <h2>Why it matters</h2>
-    <p>When a node is down, stuck or behind, the wallets and apps that use it show old balances or fail. When one
-      producer makes most of the blocks, the network leans on them. This page shows both in plain words, and can
-      tell you when something goes wrong, with no paid server.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One page for the health of Koinos: are the public nodes (the servers wallets talk to) up and in sync, and which block producers made the newest blocks.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>When a node is down or behind, wallets show old balances or fail. When one producer makes most blocks, the network leans on them.</p>
+        <p class="example"><strong>Example:</strong> your wallet shows an old balance. Open this page: it says one public node is 40 blocks behind, so it is the node, not your money.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>The page checks by itself when it opens. Press <strong>Check now</strong> to check again.</li>
-      <li>Read the box below the button. Green means all good. Amber or red lists each problem in plain words.</li>
-      <li>To be told while you work: tick <strong>Keep watching</strong> (checks every minute while this page is open),
-        then press <strong>Desktop alerts</strong> and click <strong>Allow</strong>.</li>
-      <li>To get an email even with this page closed: open the
-        <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools page on GitHub</a> and sign in (free). Click
-        <strong>Watch</strong> at the top right, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click
-        <strong>Apply</strong>. When GitHub's check sees a problem twice in a row, it opens an
-        <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">alert issue</a> and GitHub emails you.</li>
-      <li>Run your own node, or produce blocks? Add it under <strong>Watch your own node or producer</strong> below. It
-        is saved only in this browser.</li>
-      <li>Building an app, or running a public node for everyone? See <strong>Public node list</strong> below.</li>
+      <li>Green means all good. Amber or red lists each problem in plain words.</li>
+      <li>To be told while you work: tick <strong>Keep watching</strong>, press <strong>Desktop alerts</strong>, click <strong>Allow</strong>.</li>
+      <li>For an email even with this page closed: open <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools on GitHub</a>, sign in (free), click <strong>Watch</strong>, <strong>Custom</strong>, tick <strong>Issues</strong>, <strong>Apply</strong>. A problem seen twice opens an <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Ahealth-alert">alert issue</a>.</li>
+      <li>Run a node or produce blocks? Add it under <strong>Watch your own node or producer</strong>. Building an app? See <strong>Public node list</strong>.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <h3>Right now</h3>
     <div class="form">
@@ -149,6 +144,14 @@ const provider = new TimeoutProvider(urls);</pre></div></li>
         comma before), then click <strong>Commit changes</strong> and <strong>Propose changes</strong>.</p>
       <div class="code"><button type="button" class="copy" data-copy="entry">Copy</button><pre id="entry"></pre></div>
     </div>
+
+    <h2>Code example</h2>
+    <p>Use the public node list in your app, so it moves to a working node when one fails. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { TimeoutProvider } from 'koinos-tools/tools/koilib-fixes/src/index.js';
+import { loadNodes } from 'koinos-tools/tools/rpc-nodes/src/rpc-nodes.js';
+
+const { urls } = await loadNodes();          // best node first; never empty
+const provider = new TimeoutProvider(urls);  // a koilib Provider that moves on when a node fails</pre></div>
 
     <details>
       <summary>For developers</summary>

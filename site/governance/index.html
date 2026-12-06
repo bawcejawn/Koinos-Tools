@@ -13,33 +13,31 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Governance tracker</h1>
-    <p>What is being voted on in Koinos right now?</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🗳️</span><h1>Governance tracker</h1></div>
+    <p class="tagline">Read open governance proposals in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Email at each stage (optional)</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A free page that shows every Koinos governance proposal that is open right now, says in plain words what each
-      one would change, and tells you what you can do about it: who votes, how, and by when.</p>
-
-    <h2>Why it matters</h2>
-    <p>Proposals change the chain itself, like the code of KOIN or of the system contracts. Block producers vote on
-      them with the blocks they make, and a proposal that passes is applied automatically. This page lets anyone see
-      what is coming, and act, before it happens.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every Koinos governance proposal open right now, what it would change in plain words, and who votes, how and by when.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Proposals change the chain itself, like the code of KOIN. Block producers vote, and a proposal that passes is applied automatically.</p>
+        <p class="example"><strong>Example:</strong> a proposal would change how Mana works. Read it here in plain words, see it is “Voting now” for 9 more days, and ask your block producer how they vote.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Open this page. It reads the proposals by itself. Press <strong>Check again</strong> to read them again.</li>
-      <li>Read the top of each proposal: <strong>In plain words</strong> says what it changes, and the stage says
-        what happens next: <strong>In review</strong> (one week), <strong>Voting now</strong> (two weeks) or
-        <strong>Passed, waiting to be applied</strong> (one more week).</li>
-      <li>Pick your line under <strong>What you can do</strong> below: holder, block producer, or app builder.</li>
-      <li>To get an email at each stage: open the
-        <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools page on GitHub</a> and sign in (free). Click
-        <strong>Watch</strong>, click <strong>Custom</strong>, tick <strong>Issues</strong>, and click <strong>Apply</strong>.
-        A check opens one <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal">issue per proposal</a>
-        and updates it at each stage.</li>
+    <ol class="steps">
+      <li>The page reads the proposals by itself. Press <strong>Check again</strong> to refresh.</li>
+      <li><strong>In plain words</strong> says what it changes. The stage says what is next: <strong>In review</strong>, <strong>Voting now</strong> or <strong>Passed, waiting to be applied</strong>.</li>
+      <li>Pick your line under <strong>What you can do</strong>: holder, block producer, or app builder.</li>
+      <li>For an email at each stage: open <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools on GitHub</a>, sign in (free), click <strong>Watch</strong>, <strong>Custom</strong>, tick <strong>Issues</strong>, <strong>Apply</strong>.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <h3>Right now</h3>
     <p><button type="button" id="refresh">Check again</button></p>

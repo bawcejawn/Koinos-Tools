@@ -13,45 +13,47 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Wallet safety scanner</h1>
-    <p>One check for any Koinos address: what could hurt it, and what to do about it.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🛡️</span><h1>Wallet safety scanner</h1></div>
+    <p class="tagline">Scan a wallet for risky approvals and fake tokens.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Any address, no wallet needed</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that looks at a Koinos wallet and lists anything risky, in plain words: who may still spend its tokens,
-      tokens it holds that copy a real token's name, and contracts it used that nobody has checked or that can be
-      changed at any time. It only reads public data from the chain.</p>
-
-    <h2>Why it matters</h2>
-    <p>Most losses do not come from a hacked wallet, but from an old <em>allowance</em> (a permission you gave an app
-      to spend your tokens) or a fake token with a real-looking name. These are easy to miss and easy to fix once
-      you see them.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One check for any Koinos wallet. It lists what could hurt it, in plain words: old permissions to spend its tokens, fake tokens it holds, and risky contracts it used.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Most losses come from an old <em>allowance</em> or a fake token with a real-looking name, not from a hacked wallet. Both are easy to fix once you see them.</p>
+        <p class="example"><strong>Example:</strong> you used many apps last year. Scan your address, see one red line “an app may spend all your KOIN”, and cancel it.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
+    <ol class="steps">
       <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
-      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
       <li>Click <strong>Scan</strong> and wait a few seconds.</li>
-      <li>Read the list. <strong>Red</strong> means fix it now, <strong>amber</strong> means take a look,
-        <strong>grey</strong> is for your information, <strong>green</strong> is fine.</li>
-      <li>To fix an allowance, click <strong>Cancel it in the allowance checker</strong> next to it. Cancelling is
-        signed in your own wallet there.</li>
+      <li><strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look. <strong>Grey</strong>: for your information. <strong>Green</strong>: fine.</li>
+      <li>To fix an allowance, click <strong>Cancel it in the allowance checker</strong> next to it.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan
-      any address: the data is public.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan any address: the data is public.</p>
 
     <h2>Scan a wallet</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <label for="owner">Wallet address</label>
       <div class="row">
         <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">

@@ -18,35 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Token lock</h1>
-    <p>Lock tokens, vest them over time, lock pool shares, and run staking pools with rewards.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔒</span><h1>Token lock</h1></div>
+    <p class="tagline">Lock tokens, release them over time, or pay staking rewards.</p>
+    <ul class="facts" aria-label="At a glance"><li>No owner, rules locked forever</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>One open, checked contract that holds tokens under rules nobody can change. You can lock tokens until a date,
-      release them bit by bit over months (vesting, for a team or investors), lock your pool shares so everyone can see
-      the liquidity can not be pulled, or start a staking pool that pays rewards to everyone who stakes.</p>
-
-    <h2>Why it matters</h2>
-    <p>Buyers trust a token more when the team's tokens and the pool's liquidity are locked where nobody can touch them.
-      This contract has no owner and its code is locked forever: not even the person who set it up can cancel a lock,
-      take tokens out early, or take back staking rewards. Anyone can check a token's locks on this page.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One checked contract that holds tokens under rules nobody can change. Lock tokens until a date, release them over months (vesting), lock pool shares, or run a staking pool with rewards.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Buyers trust a token more when the team's tokens and the pool's liquidity are locked. Not even the person who set a lock up can cancel it.</p>
+        <p class="example"><strong>Example:</strong> your team holds 20% of the supply. Lock it to release 1/12 each month for a year, and share the link so buyers can check it.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet. Pick the network below and press <strong>Connect Kondor</strong>.</li>
-      <li>Open a token lock: paste its address and press <strong>Open</strong> (or set up your own at the bottom of the page).</li>
-      <li>To lock tokens: fill in <strong>Lock tokens</strong>, press <strong>Review</strong>, read what will happen,
-        then press <strong>Send</strong>. Kondor opens twice: a free test run, then the real one.</li>
-      <li>To check a token: paste it under <strong>Find locks</strong>. To claim what has unlocked, press
-        <strong>Claim</strong> next to the lock.</li>
-      <li>To stake: pick a pool under <strong>Staking pools</strong>, press <strong>Stake</strong>, type the amount,
-        Review, Send. Collect rewards or take your stake back at any time.</li>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, pick the network below and press <strong>Connect Kondor</strong>.</li>
+      <li>Paste a token lock address and press <strong>Open</strong> (or set up your own at the bottom).</li>
+      <li><strong>Lock:</strong> fill in <strong>Lock tokens</strong>, press <strong>Review</strong>, then <strong>Send</strong>. Kondor opens twice.</li>
+      <li><strong>Check or claim:</strong> paste a token under <strong>Find locks</strong>; press <strong>Claim</strong> when it unlocks.</li>
+      <li><strong>Stake:</strong> pick a pool under <strong>Staking pools</strong> and press <strong>Stake</strong>.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet. Never send tokens to the token lock by hand: always use this page, which sends them and records them in
-      one transaction. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Network, wallet and token lock</h3>
     <div class="form">

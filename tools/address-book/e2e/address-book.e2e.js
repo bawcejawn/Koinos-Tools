@@ -94,7 +94,8 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     });
     await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(tokenList) }));
     const useNode = async () => {
-      await page.selectOption('#network', 'custom');
+      await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
+    await page.selectOption('#network', 'custom');
       await page.fill('#custom-url', url);
     };
     const check = async () => {
