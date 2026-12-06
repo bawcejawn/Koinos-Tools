@@ -1,0 +1,5 @@
+{
+  "detectors_to_exclude": "reentrancy-balance,reentrancy-benign,reentrancy-events,incorrect-equality,timestamp,assembly,low-level-calls,too-many-digits",
+  "fail_on": "low",
+  "filter_paths": "node_modules"
+}

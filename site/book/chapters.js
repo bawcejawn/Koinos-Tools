@@ -222,15 +222,15 @@ export const CHAPTERS = [
       },
       {
         id: 'gift-link',
-        text: 'It is Lee\'s birthday! Sam puts 3 KOIN in a gift link and writes it in a card. Lee opens the card and claims the gift with one tap.',
+        text: 'It is Lee\'s birthday! Sam sends 3 BUN straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
         scene: { bg: 'market', cast: ['sam:cheer', 'lee:cheer:wow'], props: ['gift', 'phonebig'], say: 'For you!' },
         tools: ['gift-links'],
         action: 'gift-link',
         quiz: {
-          q: 'Who can claim a gift link?',
-          options: ['Anyone who has the link, so share it only with the person it is for', 'Only people with a long address'],
+          q: 'What does Lee have to do to get the gift?',
+          options: ['Nothing: it is already in Lee\'s wallet, with Sam\'s note', 'Pay a fee to open it'],
           answer: 0,
-          why: 'The link is the gift, like cash in a card. Until it is claimed, the giver can take it back.',
+          why: 'A gift arrives by itself. The giver signs and pays the tiny Mana cost. Friend has no wallet yet? Then send a gift link.',
         },
       },
       {
