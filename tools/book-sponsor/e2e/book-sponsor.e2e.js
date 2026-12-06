@@ -80,6 +80,18 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
   const bal = async (token, who) => BigInt((await new Contract({ id: token, abi: REWARD_TOKEN_ABI, provider }).functions.balance_of({ owner: who })).result?.value ?? '0');
   const koinOf = async (who) => BigInt((await chain.koin.functions.balanceOf({ owner: who })).result?.value ?? '0');
   const rcOf = async (who) => BigInt(await provider.getAccountRc(who));
+  // A refusal must happen before the transaction gets into a block (the sponsor pays nothing): the node turns
+  // it away, it is never "reverted", and the sponsor's Mana did not go down.
+  let SPONSOR;
+  const refused = async (promise, pattern = /authoriz/i) => {
+    const before = await rcOf(SPONSOR);
+    await assert.rejects(promise, (e) => {
+      assert.doesNotMatch(e.message, /^reverted/, 'it got into a block: the sponsor paid');
+      assert.match(e.message, pattern);
+      return true;
+    });
+    assert.ok(await rcOf(SPONSOR) >= before, 'the sponsor paid nothing');
+  };
 
   // The two book tokens, plus one the sponsor does NOT pay for.
   const BUN = (await setupRewardToken({ provider, nodeUrl, signer: await funded('500'), bytecode: rewardBytes, settings: BOOK_TOKENS.BUN, network: 'test' })).wallet;
@@ -88,13 +100,15 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
   const OTHER = (await setupRewardToken({ provider, nodeUrl, signer: await funded('500'), bytecode: rewardBytes, settings: { ...BOOK_TOKENS.BUN, symbol: 'OTHER' }, network: 'test' })).wallet;
 
   const sKey = await funded('500');
-  const SPONSOR = sKey.getAddress();
+  SPONSOR = sKey.getAddress();
   let sponsorKoin;
   const settings = { koin: KOIN, owner: OWNER, tokens: [BUN, FLOUR], min_rc: MIN_RC, max_rc: MAX_RC };
 
   // Sends a claim the sponsor pays for, signed by `who`. Options change the transaction to try refusals.
-  const sponsored = async (who, token, drop, { account = who.getAddress(), rcLimit = MIN_RC, extraOps = [], payee } = {}) => {
+  const sponsored = async (who, token, drop, { account = who.getAddress(), rcLimit = MIN_RC, extraOps = [], payee, forceRc } = {}) => {
     const tx = await buildSponsoredClaim({ provider, sponsor: SPONSOR, token, account, drop, rcLimit, signer: who });
+    // forceRc: a Mana limit this code would refuse, set by hand to test the contract itself.
+    if (forceRc !== undefined) tx.transaction.header = { ...(tx.transaction.header ?? {}), rc_limit: String(forceRc) };
     if (payee !== undefined) tx.transaction.header = { ...(tx.transaction.header ?? {}), payee };
     for (const o of extraOps) await tx.pushOperation(o);
     const receipt = await tx.send();
@@ -111,6 +125,9 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.throws(() => checkSettings({ ...settings, min_rc: MAX_RC + 1n }), /Mana limits/);
     assert.throws(() => checkSettings({ ...settings, max_rc: 1.5 }), /whole number/);
     assert.throws(() => checkSettings({ ...settings, owner: SPONSOR }, { sponsor: SPONSOR }), /your own wallet/);
+    assert.throws(() => checkSettings({ ...settings, min_rc: 1_000_000n }), /at least/);
+    assert.throws(() => checkSettings({ ...settings, owner: KOIN }), /not the KOIN contract/);
+    assert.throws(() => checkSettings({ ...settings, tokens: [BUN, OWNER] }), /reward tokens only/);
   });
 
   await t.test('set up: refusals, then one transaction uploads, seals and fixes the rules', async () => {
@@ -126,6 +143,14 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, tokens: [BUN, BUN] })]), /must be different/);
     await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, min_rc: '3' })]), /Mana limits/);
     await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, owner: SPONSOR })]), /owner/);
+    // Only sealed contracts (reward tokens) can be listed: not a plain wallet, not an unsealed contract.
+    const plain = (await funded()).getAddress();
+    await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, tokens: [BUN, plain] })]), /a sealed contract/);
+    const unsealed = await funded();
+    await raw(unsealed, [upload(unsealed.getAddress(), readFileSync(PROXY), false)]);
+    await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, tokens: [unsealed.getAddress()] })]), /a sealed contract/);
+    // This code also refuses a sealed contract that is not a proven reward token (another sponsor, say).
+    await assert.rejects(setupSponsor({ provider, nodeUrl, signer: sKey, bytecode, settings: { ...settings, tokens: [BUN, plain] }, network: 'test' }), /not a proven Koinos Tools reward token/);
 
     const done = await setupSponsor({ provider, nodeUrl, signer: sKey, bytecode, settings, network: 'test' });
     assert.equal(done.read.proven, true);
@@ -163,21 +188,21 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await sponsored(r, BUN, 'welcome');
     // Already claimed.
     assert.equal(await wouldSponsor(provider, SPONSOR, { token: BUN, account: R, drop: 'welcome' }), false);
-    await assert.rejects(sponsored(r, BUN, 'welcome'), /authoriz/i);
+    await refused(sponsored(r, BUN, 'welcome'));
     // Unknown airdrop.
     assert.equal(await wouldSponsor(provider, SPONSOR, { token: BUN, account: R, drop: 'nope' }), false);
-    await assert.rejects(sponsored(r, BUN, 'nope'), /authoriz/i);
+    await refused(sponsored(r, BUN, 'nope'));
     // A transfer is not a claim: refused.
     await raw(r, [(await new Contract({ id: BUN, abi: REWARD_TOKEN_ABI }).functions.transfer({ from: R, to: OWNER, value: String(100n * E8) }, { onlyOperation: true })).operation], { payer: SPONSOR, payee: R, rcLimit: String(MIN_RC) })
       .then(() => assert.fail('the sponsor paid for a transfer'), (e) => assert.match(e.message, /authoriz/i));
     const fresh = reader();
     await sponsored(fresh, FLOUR, 'market'); // the second and last FLOUR claim (max 2)
     assert.equal(await wouldSponsor(provider, SPONSOR, { token: FLOUR, account: R, drop: 'market' }), false);
-    await assert.rejects(sponsored(r, FLOUR, 'market'), /authoriz/i);
+    await refused(sponsored(r, FLOUR, 'market'));
     // A wallet with no BUN asking for the holders airdrop.
     const empty = reader();
     assert.equal(await wouldSponsor(provider, SPONSOR, { token: BUN, account: empty.getAddress(), drop: 'holders' }), false);
-    await assert.rejects(sponsored(empty, BUN, 'holders'), /authoriz/i);
+    await refused(sponsored(empty, BUN, 'holders'));
   });
 
   await t.test('pays for nothing else', async () => {
@@ -185,23 +210,39 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     const R = r.getAddress();
     const other = reader();
     // A claim naming someone else (the reader is payee and signs).
-    await assert.rejects(sponsored(r, BUN, 'welcome', { account: other.getAddress() }), /authoriz/i);
+    await refused(sponsored(r, BUN, 'welcome', { account: other.getAddress() }));
     // Mana limit out of range.
-    await assert.rejects(sponsored(r, BUN, 'welcome', { rcLimit: MIN_RC - 1n }), /authoriz/i);
-    await assert.rejects(sponsored(r, BUN, 'welcome', { rcLimit: MAX_RC + 1n }), /authoriz/i);
+    await refused(sponsored(r, BUN, 'welcome', { forceRc: MIN_RC - 1n }));
+    await refused(sponsored(r, BUN, 'welcome', { forceRc: MAX_RC + 1n }));
     // An extra operation next to the claim.
     const extra = (await chain.koin.functions.transfer({ from: SPONSOR, to: R, value: '1' }, { onlyOperation: true })).operation;
-    await assert.rejects(sponsored(r, BUN, 'welcome', { extraOps: [extra] }), /authoriz/i);
+    await refused(sponsored(r, BUN, 'welcome', { extraOps: [extra] }));
     // A token not on its list.
-    await assert.rejects(sponsored(r, OTHER, 'welcome'), /authoriz/i);
+    await refused(sponsored(r, OTHER, 'welcome'));
     assert.equal(await wouldSponsor(provider, SPONSOR, { token: OTHER, account: R, drop: 'welcome' }), false);
     // No payee: the sponsor's own nonce, signed by the reader.
-    await assert.rejects(raw(r, [await buildClaim({ token: BUN, account: R, drop: 'welcome' })], { payer: SPONSOR, rcLimit: String(MIN_RC) }), /authoriz|nonce/i);
+    await refused(raw(r, [await buildClaim({ token: BUN, account: R, drop: 'welcome' })], { payer: SPONSOR, rcLimit: String(MIN_RC) }), /authoriz|nonce/i);
     // The sponsor as payee.
-    await assert.rejects(sponsored(r, BUN, 'welcome', { payee: SPONSOR }), /authoriz|nonce/i);
+    await refused(sponsored(r, BUN, 'welcome', { payee: SPONSOR }), /authoriz|nonce/i);
     // Uploading code with the sponsor paying.
     // (Too big for the sponsor to even read: that is a refusal too.)
-    await assert.rejects(raw(r, [upload(R, readFileSync(PROXY), false)], { payer: SPONSOR, payee: R, rcLimit: String(MIN_RC) }), /authoriz|buffer is not large enough/i);
+    await refused(raw(r, [upload(R, readFileSync(PROXY), false)], { payer: SPONSOR, payee: R, rcLimit: String(MIN_RC) }), /authoriz|buffer is not large enough/i);
+    // The payee did not sign: someone else signs a claim for a wallet that has not claimed yet.
+    const victim = reader();
+    await refused(raw(r, [await buildClaim({ token: BUN, account: victim.getAddress(), drop: 'welcome' })], { payer: SPONSOR, payee: victim.getAddress(), rcLimit: String(MIN_RC) }), /authoriz|signature/i);
+    // Two signatures (the reader's plus another): refused.
+    const two = await buildSponsoredClaim({ provider, sponsor: SPONSOR, token: BUN, account: victim.getAddress(), drop: 'welcome', rcLimit: MIN_RC, signer: victim });
+    await two.prepare();
+    await two.sign();
+    await r.signTransaction(two.transaction);
+    await refused(two.send());
+    // A payee with code (it could refuse the token's authority check and make the claim fail).
+    const cKey = await funded();
+    await raw(cKey, [upload(cKey.getAddress(), readFileSync(PROXY), true)]);
+    cKey.provider = provider;
+    await refused(sponsored(cKey, BUN, 'welcome'));
+    // The token itself as payee.
+    await refused(raw(r, [await buildClaim({ token: BUN, account: BUN, drop: 'welcome' })], { payer: SPONSOR, payee: BUN, rcLimit: String(MIN_RC) }), /authoriz|nonce|signature/i);
     // None of this cost the reader anything, and the honest claim still works.
     assert.equal(await bal(BUN, R), 0n);
     await sponsored(r, BUN, 'welcome');
@@ -213,10 +254,18 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     const R = r.getAddress();
     const tx = await buildSponsoredClaim({ provider, sponsor: SPONSOR, token: BUN, account: R, drop: 'welcome', rcLimit: MIN_RC, signer: r });
     await tx.prepare();
-    verifySponsoredClaim(tx.transaction, { sponsor: SPONSOR, token: BUN, account: R });
-    assert.throws(() => verifySponsoredClaim({ ...tx.transaction, header: { ...tx.transaction.header, payer: R } }, { sponsor: SPONSOR, token: BUN, account: R }), /another account pays/);
-    assert.throws(() => verifySponsoredClaim({ ...tx.transaction, operations: [...tx.transaction.operations, tx.transaction.operations[0]] }, { sponsor: SPONSOR, token: BUN, account: R }), /exactly one claim/);
-    assert.throws(() => verifySponsoredClaim(tx.transaction, { sponsor: SPONSOR, token: FLOUR, account: R }), /not a claim on this token/);
+    const want = { sponsor: SPONSOR, token: BUN, account: R, drop: 'welcome', rcLimit: MIN_RC, chainId: info.chainId };
+    await verifySponsoredClaim(tx.transaction, want);
+    await assert.rejects(verifySponsoredClaim({ ...tx.transaction, header: { ...tx.transaction.header, payer: R } }, want), /another account pays/);
+    await assert.rejects(verifySponsoredClaim({ ...tx.transaction, header: { ...tx.transaction.header, rc_limit: String(MAX_RC) } }, want), /Mana limit/);
+    await assert.rejects(verifySponsoredClaim({ ...tx.transaction, operations: [...tx.transaction.operations, tx.transaction.operations[0]] }, want), /exactly one claim/);
+    await assert.rejects(verifySponsoredClaim(tx.transaction, { ...want, token: FLOUR }), /not a claim on this token/);
+    await assert.rejects(verifySponsoredClaim(tx.transaction, { ...want, drop: 'holders' }), /claims something else/);
+    await tx.sign();
+    await verifySponsoredClaim(tx.transaction, { ...want, signed: true });
+    await r.signTransaction(tx.transaction);
+    await assert.rejects(verifySponsoredClaim(tx.transaction, { ...want, signed: true }), /exactly one signature/);
+    await assert.rejects(buildSponsoredClaim({ provider, sponsor: SPONSOR, token: BUN, account: R, drop: 'welcome', rcLimit: MAX_RC + 1n }), /pays between/);
     await assert.rejects(buildSponsoredClaim({ provider, sponsor: SPONSOR, token: BUN, account: SPONSOR, drop: 'welcome', rcLimit: MIN_RC }), /can not claim/);
     await assert.rejects(buildSponsoredClaim({ provider, sponsor: SPONSOR, token: BUN, account: R, drop: 'welcome', rcLimit: 1.5 }), /whole number/);
   });

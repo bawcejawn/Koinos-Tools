@@ -4,8 +4,10 @@
 // BUN and FLOUR. It pays for NOTHING else. A reader's transaction names the sponsor as `payer` and the
 // reader as `payee` (the reader signs; the reader's own nonce is used). Before paying, the chain asks this
 // contract (authorize, type transaction_application), and it says yes only when ALL of these hold:
-//  - the transaction has exactly one operation: `claim` on one of the reward tokens fixed at set up;
-//  - the claim is for the payee's own wallet;
+//  - the transaction has exactly one operation: `claim` on one of the reward tokens fixed at set up, with
+//    nothing padded into its arguments;
+//  - the claim is for the payee's own wallet, the payee is a plain wallet (no code) and the transaction's only
+//    signature is the payee's;
 //  - the claim will work: not claimed yet, the airdrop is not full, and the wallet holds what it needs
 //    (it asks the token), so the sponsor never pays for a claim that fails;
 //  - the Mana limit the transaction sets is between min_rc and max_rc.
@@ -119,7 +121,11 @@ export class BookSponsor {
     if (tx.header == null) return false;
     const h = tx.header!;
     if (!Arrays.equal(h.payer, this.contractId)) return false;
-    if (!isAddress(h.payee) || Arrays.equal(h.payee, this.contractId)) return false;
+    if (!isAddress(h.payee) || Arrays.equal(h.payee, this.contractId) || hasAddress(i.tokens, h.payee)) return false;
+    // The reader is a plain wallet that signed this transaction itself, with the only signature on it. A payee
+    // with code could refuse the token's authority check and make the claim fail at the sponsor's cost.
+    if (!this.isPlainWallet(h.payee)) return false;
+    if (tx.signatures.length != 1 || !isSignedBy(h.payee)) return false;
     if (h.rc_limit < i.min_rc || h.rc_limit > i.max_rc) return false;
     if (tx.operations.length != 1) return false;
     const op = tx.operations[0];
@@ -128,7 +134,22 @@ export class BookSponsor {
     if (call.entry_point != CLAIM || !hasAddress(i.tokens, call.contract_id)) return false;
     const c = Protobuf.decode<sponsor.claim_args>(call.args, sponsor.claim_args.decode);
     if (!Arrays.equal(c.account, h.payee)) return false;
+    // No padding: the arguments must be exactly what a claim encodes to.
+    if (!Arrays.equal(Protobuf.encode(c, sponsor.claim_args.encode), call.args)) return false;
     return this.claimWillWork(call.contract_id, c.account, c.drop);
+  }
+
+  // True if no contract was ever uploaded to this address.
+  isPlainWallet(a: Uint8Array): bool {
+    const meta = System.getContractMetadata(a);
+    return meta == null || meta!.hash.length == 0;
+  }
+
+  // A sealed contract (all three "authorizes" switches on): what every reward token is.
+  isSealedContract(a: Uint8Array): bool {
+    const meta = System.getContractMetadata(a);
+    return meta != null && meta!.hash.length > 0 && meta!.authorizes_call_contract && meta!.authorizes_transaction_application &&
+      meta!.authorizes_upload_contract;
   }
 
   // Owner only: send KOIN from the sponsor to a wallet. The owner signs, from its own wallet.
@@ -171,7 +192,8 @@ export class BookSponsor {
     System.require(args.tokens.length >= 1 && args.tokens.length <= MAX_TOKENS, "a sponsor pays for claims of 1 to 10 tokens");
     for (let k = 0; k < args.tokens.length; k++) {
       const t = args.tokens[k];
-      System.require(isAddress(t) && !Arrays.equal(t, this.contractId) && !Arrays.equal(t, args.koin), "tokens: reward token addresses");
+      System.require(isAddress(t) && !Arrays.equal(t, this.contractId) && !Arrays.equal(t, args.koin) && !Arrays.equal(t, args.owner), "tokens: reward token addresses");
+      System.require(this.isSealedContract(t), "tokens: each must be a reward token already set up (a sealed contract)");
       for (let j = 0; j < k; j++) System.require(!Arrays.equal(args.tokens[j], t), "tokens must be different");
     }
     System.require(args.min_rc > 0 && args.min_rc <= args.max_rc, "Mana limits: 0 < min_rc <= max_rc");

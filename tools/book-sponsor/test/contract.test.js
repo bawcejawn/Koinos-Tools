@@ -64,6 +64,11 @@ test('the code keeps the promises: pays only for one claim by the payee, that wi
   assert.match(p, /tx\.operations\.length != 1/);
   assert.match(p, /call\.entry_point != CLAIM \|\| !hasAddress\(i\.tokens, call\.contract_id\)/);
   assert.match(p, /Arrays\.equal\(c\.account, h\.payee\)/);
+  assert.match(p, /tx\.signatures\.length != 1 \|\| !isSignedBy\(h\.payee\)/);
+  assert.match(p, /!this\.isPlainWallet\(h\.payee\)/);
+  assert.match(p, /hasAddress\(i\.tokens, h\.payee\)/);
+  assert.match(p, /Protobuf\.encode\(c, sponsor\.claim_args\.encode\), call\.args/);
+  assert.match(body('initialize'), /this\.isSealedContract\(t\)/);
   assert.match(p, /return this\.claimWillWork\(/);
   const a = body('authorize');
   assert.match(a, /transaction_application\) return new authority\.authorize_result\(this\.paysFor\(i\)\)/);
@@ -93,6 +98,9 @@ test('settings: in plain words', () => {
   assert.throws(() => checkSettings({ ...good, min_rc: 1.5 }), /whole number/);
   assert.throws(() => checkSettings({ ...good, min_rc: '-1' }), /whole number/);
   assert.throws(() => checkSettings({ ...good, min_rc: 0n }), /Mana limits/);
+  assert.throws(() => checkSettings({ ...good, min_rc: 4_999_999n }), /at least 5000000/);
+  assert.throws(() => checkSettings({ ...good, owner: MAINNET_KOIN }), /not the KOIN contract/);
+  assert.throws(() => checkSettings({ ...good, tokens: [B, A] }), /reward tokens only/);
   assert.throws(() => checkSettings(), /KOIN/);
   const info = normalizeInfo({ template: TEMPLATE, koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: '5000000', max_rc: '20000000' });
   assert.equal(matchesSettings(info, s), true);
@@ -101,11 +109,18 @@ test('settings: in plain words', () => {
   assert.equal(matchesSettings({ ...info, owner: B }, s), false);
 });
 
-test('a sponsored claim is checked before and after signing', () => {
-  const tx = { header: { payer: D, payee: A }, operations: [{ call_contract: { contract_id: B, entry_point: CLAIM_ENTRY, args: '' } }] };
-  verifySponsoredClaim(tx, { sponsor: D, token: B, account: A });
-  assert.throws(() => verifySponsoredClaim({ ...tx, header: { payer: A } }, { sponsor: D, token: B, account: A }), /another account pays/);
-  assert.throws(() => verifySponsoredClaim({ ...tx, header: { payer: D, payee: C } }, { sponsor: D, token: B, account: A }), /another wallet/);
-  assert.throws(() => verifySponsoredClaim({ ...tx, operations: [] }, { sponsor: D, token: B, account: A }), /exactly one claim/);
-  assert.throws(() => verifySponsoredClaim({ ...tx, operations: [{ call_contract: { contract_id: B, entry_point: 1 } }] }, { sponsor: D, token: B, account: A }), /not a claim/);
+test('a sponsored claim is checked before and after signing', async () => {
+  const { Contract } = await import('koilib');
+  const { operation } = await new Contract({ id: B, abi: (await import('../../book-rewards/src/abi.js')).REWARD_TOKEN_ABI }).functions.claim({ account: A, drop: 'welcome' }, { onlyOperation: true });
+  const tx = { header: { payer: D, payee: A, rc_limit: '5000000' }, operations: [operation] };
+  const want = { sponsor: D, token: B, account: A, drop: 'welcome', rcLimit: 5_000_000n };
+  await verifySponsoredClaim(tx, want);
+  await assert.rejects(verifySponsoredClaim({ ...tx, header: { ...tx.header, payer: A } }, want), /another account pays/);
+  await assert.rejects(verifySponsoredClaim({ ...tx, header: { ...tx.header, payee: C } }, want), /another wallet/);
+  await assert.rejects(verifySponsoredClaim({ ...tx, header: { ...tx.header, rc_limit: '6000000' } }, want), /Mana limit/);
+  await assert.rejects(verifySponsoredClaim({ ...tx, operations: [] }, want), /exactly one claim/);
+  await assert.rejects(verifySponsoredClaim({ ...tx, operations: [{ call_contract: { contract_id: B, entry_point: 1 } }] }, want), /not a claim/);
+  await assert.rejects(verifySponsoredClaim(tx, { ...want, drop: 'holders' }), /claims something else/);
+  await assert.rejects(verifySponsoredClaim(tx, { ...want, account: C }), /another wallet/);
+  await assert.rejects(verifySponsoredClaim({ ...tx, signatures: ['a', 'b'] }, { ...want, signed: true }), /exactly one signature/);
 });

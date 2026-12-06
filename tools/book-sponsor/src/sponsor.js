@@ -12,7 +12,7 @@
 // reward token for the reader's own wallet, Mana limit between min_rc and max_rc. The reader signs it; they
 // need no KOIN. The sponsor's contract refuses to pay for anything else, and for claims that would fail.
 
-import { Contract, Transaction, utils } from 'koilib';
+import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances } from '../../allowances/src/sealed.js';
 import {
@@ -20,11 +20,12 @@ import {
 } from '../../token-lock/src/lock.js';
 import { ENTRY, BOOK_SPONSOR_ABI } from './abi.js';
 import { REWARD_TOKEN_ABI } from '../../book-rewards/src/abi.js';
+import { readRewardToken } from '../../book-rewards/src/rewards.js';
 
 export const TEMPLATE = 'koinos-tools-book-sponsor/1';
 // SHA-256 of every sponsor build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '53a61b4934231a92b5497265291bf6e3864752dd57ae72425bc1d6fe536620be': TEMPLATE,
+  'f0b534224ccbb42af151fee3aea462452d1c42b2972a28561e3624891ad2dccd': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -32,6 +33,9 @@ export const DROP_ID = /^[a-z0-9-]{1,24}$/;
 export const MAX_TOKENS = 10;
 export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const CLAIM_ENTRY = 0xdd1b3c31;
+// A claim used about 1.75 million (0.0175 KOIN) of Mana on a local chain. min_rc must leave room for the
+// biggest claim transaction the sponsor accepts, so a claim never runs out of Mana and fails at its cost.
+export const MIN_RC_FLOOR = 5_000_000n;
 
 const sponsorContract = (address, provider, signer) => new Contract({ id: address, abi: BOOK_SPONSOR_ABI, provider, signer });
 const big = (v) => BigInt(v ?? 0);
@@ -47,17 +51,19 @@ export function checkSettings({ koin, owner, tokens, min_rc, max_rc } = {}, { sp
   if (!ADDRESS.test(String(koin ?? ''))) throw new Error('KOIN: the KOIN contract\'s address.');
   if (!ADDRESS.test(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address.');
   if (sponsor && owner === sponsor) throw new Error('Owner: use your own wallet, not the sponsor\'s new account.');
+  if (owner === koin) throw new Error('Owner: a wallet, not the KOIN contract.');
   if (!Array.isArray(tokens) || tokens.length < 1 || tokens.length > MAX_TOKENS) throw new Error('Tokens: 1 to 10 reward token addresses.');
   const seen = new Set();
   for (const t of tokens) {
     if (!ADDRESS.test(String(t))) throw new Error(`Tokens: "${t}" is not a Koinos address.`);
-    if (t === koin || (sponsor && t === sponsor)) throw new Error('Tokens: list the reward tokens only.');
+    if (t === koin || t === owner || (sponsor && t === sponsor)) throw new Error('Tokens: list the reward tokens only.');
     if (seen.has(t)) throw new Error(`Tokens: ${t} is listed twice.`);
     seen.add(t);
   }
   const min = units(min_rc, 'min_rc');
   const max = units(max_rc, 'max_rc');
   if (min <= 0n || min > max || max >= 2n ** 64n) throw new Error('Mana limits: 0 < min_rc <= max_rc.');
+  if (min < MIN_RC_FLOOR) throw new Error(`Mana limits: min_rc must be at least ${MIN_RC_FLOOR}, or a claim could run out of Mana and fail at the sponsor's cost.`);
   return { koin, owner, tokens: [...tokens], min_rc: min, max_rc: max };
 }
 
@@ -109,6 +115,15 @@ export function matchesSettings(info, want) {
     info.minRc === want.min_rc && info.maxRc === want.max_rc;
 }
 
+/** The first address in tokens that is not a proven, sealed Koinos Tools reward token (or null). */
+export async function firstUnprovenToken({ provider, nodeUrl }, tokens) {
+  for (const t of tokens) {
+    const r = await readRewardToken({ provider, nodeUrl }, t);
+    if (!r.knownTemplate || !r.sealed || !r.proven) return t;
+  }
+  return null;
+}
+
 /**
  * Reads a sponsor: { exists, isSponsor, knownTemplate, codeSha256, sealed, proven, info, reason }.
  * Use it only when knownTemplate, sealed and proven are all true.
@@ -132,6 +147,8 @@ export async function readSponsor({ provider, nodeUrl }, address) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
+  const bad = await firstUnprovenToken({ provider, nodeUrl }, info.tokens);
+  if (bad) return { ...base, info, reason: `It pays for ${bad}, which is not a proven Koinos Tools reward token. Do not use it.` };
   return { ...base, proven: true, info };
 }
 
@@ -146,6 +163,8 @@ export async function setupSponsor({ provider, nodeUrl, signer, bytecode, settin
   const chainId = await checkNetwork(provider, network);
   const want = checkSettings(settings, { sponsor: wallet });
   if (chainId === MAINNET_CHAIN_ID && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
+  const bad = await firstUnprovenToken({ provider, nodeUrl }, want.tokens);
+  if (bad) throw new Error(`${bad} is not a proven Koinos Tools reward token. Set up BUN and FLOUR first, and list only them. Nothing was sent.`);
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The sponsor code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
   const state = await readContractState(nodeUrl, wallet);
@@ -188,21 +207,40 @@ export async function buildSponsoredClaim({ provider, sponsor, token, account, d
   if (!DROP_ID.test(String(drop))) throw new Error('Airdrop: unknown id.');
   if (sponsor === account) throw new Error('The sponsor can not claim.');
   const rc = units(rcLimit, 'rcLimit');
+  if (provider) {
+    const { result } = await sponsorContract(sponsor, provider).functions.get_sponsor_info({});
+    const info = normalizeInfo(result);
+    if (!info.template) throw new Error('That sponsor is not set up.');
+    if (rc < info.minRc || rc > info.maxRc) throw new Error(`rcLimit: the sponsor pays between ${info.minRc} and ${info.maxRc}.`);
+  }
   const { operation } = await new Contract({ id: token, abi: REWARD_TOKEN_ABI }).functions.claim({ account, drop }, { onlyOperation: true });
   const tx = new Transaction({ provider, signer, options: { payer: sponsor, payee: account, rcLimit: String(rc), ...(chainId && { chainId }) } });
   await tx.pushOperation(operation);
   return tx;
 }
 
-/** Throws unless tx is a sponsored claim exactly as built (check before and after the wallet signs). */
-export function verifySponsoredClaim(tx, { sponsor, token, account }) {
+/**
+ * Throws unless tx is a sponsored claim exactly as built (check before and after the wallet signs).
+ * expect: { sponsor, token, account, drop, rcLimit?, chainId?, signed? (true after signing: exactly one signature) }.
+ */
+export async function verifySponsoredClaim(tx, { sponsor, token, account, drop, rcLimit, chainId, signed = false }) {
   const h = tx?.header ?? {};
   if (h.payer !== sponsor) refuser('another account pays for it');
   if (h.payee !== account) refuser('it uses another wallet');
+  if (rcLimit !== undefined && String(h.rc_limit) !== String(rcLimit)) refuser('its Mana limit was changed');
+  if (chainId !== undefined && h.chain_id !== chainId) refuser('it is for another chain');
   const ops = tx?.operations ?? [];
   if (ops.length !== 1 || Object.keys(ops[0]).length !== 1) refuser('it must be exactly one claim');
   const c = ops[0].call_contract;
   if (!c || c.contract_id !== token || Number(c.entry_point) !== CLAIM_ENTRY) refuser('it is not a claim on this token');
+  let args;
+  try {
+    args = await new Serializer(REWARD_TOKEN_ABI.koilib_types).deserialize(c.args, 'token.claim_args');
+  } catch {
+    refuser('its claim can not be read');
+  }
+  if (args?.account !== account || args?.drop !== drop) refuser('it claims something else');
+  if (signed && (tx.signatures ?? []).length !== 1) refuser('it must carry exactly one signature, the reader\'s');
 }
 
 /** The owner's withdraw operation (signed in the owner's own wallet). */
