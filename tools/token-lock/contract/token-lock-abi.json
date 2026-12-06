@@ -147,16 +147,16 @@
     "stake": {
       "argument": "token_lock.stake_args",
       "return": "token_lock.empty_object",
-      "description": "Stake tokens sent to this contract in the same transaction",
+      "description": "Stake tokens sent to this contract in the same transaction (in a pool with a lock time, only the staker's own wallet may stake, since a stake restarts the lock)",
       "entry_point": 4106941695,
       "read_only": false,
       "entry-point": "0xf4caf4ff",
       "read-only": false
     },
     "unstake": {
-      "argument": "token_lock.stake_args",
+      "argument": "token_lock.unstake_args",
       "return": "token_lock.empty_object",
-      "description": "Take staked tokens back, with rewards earned (signed by the staker)",
+      "description": "Take staked tokens back (signed by the staker); before the lock time ends only in a pool with early exit and with accept_forfeit set, giving up unclaimed rewards to the others",
       "entry_point": 1161580635,
       "read_only": false,
       "entry-point": "0x453c505b",
@@ -165,10 +165,37 @@
     "claim_rewards": {
       "argument": "token_lock.staker_args",
       "return": "token_lock.uint64",
-      "description": "Send a staker the rewards earned (anyone may ask); returns the amount",
+      "description": "Send a staker the rewards earned (anyone may ask; in a pool with early exit, only once the stake's lock time is over); returns the amount",
       "entry_point": 2314801711,
       "read_only": false,
       "entry-point": "0x89f9122f",
+      "read-only": false
+    },
+    "fund_bonus": {
+      "argument": "token_lock.fund_pool_args",
+      "return": "token_lock.empty_object",
+      "description": "Admin: add bonus rewards (the pool's second reward token) sent in the same transaction, paid out evenly over a time",
+      "entry_point": 799046540,
+      "read_only": false,
+      "entry-point": "0x2fa07b8c",
+      "read-only": false
+    },
+    "claim_bonus": {
+      "argument": "token_lock.staker_args",
+      "return": "token_lock.uint64",
+      "description": "Send a staker the bonus rewards earned (same rules as claim_rewards); returns the amount",
+      "entry_point": 2848659456,
+      "read_only": false,
+      "entry-point": "0xa9cb1800",
+      "read-only": false
+    },
+    "loosen_pool_limits": {
+      "argument": "token_lock.pool_limits_args",
+      "return": "token_lock.empty_object",
+      "description": "Admin: lower the minimum stake, or raise or remove the most per wallet and in all (never tighter)",
+      "entry_point": 2707699265,
+      "read_only": false,
+      "entry-point": "0xa1643641",
       "read-only": false
     },
     "initialize": {
@@ -555,6 +582,60 @@
               "title": {
                 "type": "string",
                 "id": 4
+              },
+              "start_ms": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "schedule": {
+                "type": "uint32",
+                "id": 6
+              },
+              "decay_steps": {
+                "type": "uint32",
+                "id": 7
+              },
+              "lock_ms": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "early_exit": {
+                "type": "bool",
+                "id": 9
+              },
+              "min_stake": {
+                "type": "uint64",
+                "id": 10,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_per_wallet": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_total": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_token": {
+                "type": "bytes",
+                "id": 13,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
               }
             }
           },
@@ -675,6 +756,158 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "start_ms": {
+                "type": "uint64",
+                "id": 18,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "schedule": {
+                "type": "uint32",
+                "id": 19
+              },
+              "decay_steps": {
+                "type": "uint32",
+                "id": 20
+              },
+              "step_ms": {
+                "type": "uint64",
+                "id": 21,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "next_step_ms": {
+                "type": "uint64",
+                "id": 22,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "lock_ms": {
+                "type": "uint64",
+                "id": 23,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "early_exit": {
+                "type": "bool",
+                "id": 24
+              },
+              "min_stake": {
+                "type": "uint64",
+                "id": 25,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_per_wallet": {
+                "type": "uint64",
+                "id": 26,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_total": {
+                "type": "uint64",
+                "id": 27,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "unallocated": {
+                "type": "uint64",
+                "id": 28,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "recycled": {
+                "type": "uint64",
+                "id": 29,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_token": {
+                "type": "bytes",
+                "id": 30,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "bonus_rate_hi": {
+                "type": "uint64",
+                "id": 31,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_rate_lo": {
+                "type": "uint64",
+                "id": 32,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_period_end_ms": {
+                "type": "uint64",
+                "id": 33,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_rpt_hi": {
+                "type": "uint64",
+                "id": 34,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_rpt_lo": {
+                "type": "uint64",
+                "id": 35,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_reserve": {
+                "type": "uint64",
+                "id": 36,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_funded": {
+                "type": "uint64",
+                "id": 37,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_paid": {
+                "type": "uint64",
+                "id": 38,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_unallocated": {
+                "type": "uint64",
+                "id": 39,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_recycled": {
+                "type": "uint64",
+                "id": 40,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -725,6 +958,35 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              }
+            }
+          },
+          "unstake_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "staker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "accept_forfeit": {
+                "type": "bool",
+                "id": 4
               }
             }
           },
@@ -793,6 +1055,73 @@
               "earned": {
                 "type": "uint64",
                 "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "unlock_ms": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_paid_hi": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_paid_lo": {
+                "type": "uint64",
+                "id": 10,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_owed": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bonus_earned": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "pool_limits_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_stake": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_per_wallet": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_total": {
+                "type": "uint64",
+                "id": 4,
                 "options": {
                   "jstype": "JS_STRING"
                 }

@@ -340,3 +340,18 @@ test('arguments are sent as padded base64url, as the Koinos JSON-RPC service nee
   const args = chain.calls.find((c) => c.params.entry_point !== undefined).params.args;
   assert.equal(args.length % 4, 0);
 });
+
+test('a held Koinos Tools launch token gets a finding with every option, and template contracts are named', async () => {
+  const launch = { level: 'warning', title: 'Opt (OPT): Koinos Tools launch template token', lines: ['NOT a fixed supply: the owner can still make up to 5 OPT more.', 'Team share: 1 OPT.'] };
+  const f = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [{ address: W, symbol: 'OPT', decimals: 0, balance: 1n, launch }], allowanceRows: [], activity: { available: true }, failed: [] });
+  const x = f.find((y) => y.kind === 'launch-token');
+  assert.equal(x.level, 'warning');
+  assert.match(x.title, /^OPT: Opt \(OPT\): Koinos Tools launch template token\.$/);
+  assert.match(x.detail, /NOT a fixed supply.*Team share/);
+  assert.deepEqual(x.action, { text: 'Read it on the launch page', tool: 'token-launch', params: { token: W } });
+  const calm = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [{ address: W, symbol: 'OPT', decimals: 0, balance: 1n, launch: { ...launch, level: 'ok' } }], allowanceRows: [], activity: { available: true }, failed: [] });
+  assert.equal(calm.find((y) => y.kind === 'launch-token').level, 'info', 'an honest launch token is still worth reading, never "ok" by itself');
+  const { templateOf } = await import('../../contract-diff/src/templates.js');
+  assert.equal(templateOf('579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6').name, 'Koinos Tools token lock, template /2 (build 3)');
+  assert.equal(templateOf('ab'.repeat(32)), null);
+});

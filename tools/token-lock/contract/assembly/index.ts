@@ -78,11 +78,23 @@ switch (call.entry_point) {
     break;
   }
   case 0x453c505b: { // unstake
-    out = Protobuf.encode(contract.unstake(Protobuf.decode<token_lock.stake_args>(call.args, token_lock.stake_args.decode)), token_lock.empty_object.encode);
+    out = Protobuf.encode(contract.unstake(Protobuf.decode<token_lock.unstake_args>(call.args, token_lock.unstake_args.decode)), token_lock.empty_object.encode);
     break;
   }
   case 0x89f9122f: { // claim_rewards
     out = Protobuf.encode(contract.claim_rewards(Protobuf.decode<token_lock.staker_args>(call.args, token_lock.staker_args.decode)), token_lock.uint64.encode);
+    break;
+  }
+  case 0x2fa07b8c: { // fund_bonus
+    out = Protobuf.encode(contract.fund_bonus(Protobuf.decode<token_lock.fund_pool_args>(call.args, token_lock.fund_pool_args.decode)), token_lock.empty_object.encode);
+    break;
+  }
+  case 0xa9cb1800: { // claim_bonus
+    out = Protobuf.encode(contract.claim_bonus(Protobuf.decode<token_lock.staker_args>(call.args, token_lock.staker_args.decode)), token_lock.uint64.encode);
+    break;
+  }
+  case 0xa1643641: { // loosen_pool_limits
+    out = Protobuf.encode(contract.loosen_pool_limits(Protobuf.decode<token_lock.pool_limits_args>(call.args, token_lock.pool_limits_args.decode)), token_lock.empty_object.encode);
     break;
   }
   case 0x470ebe82: { // initialize

@@ -19,6 +19,8 @@ import {
 } from '../../upgrade-transparency/src/upgrades.js';
 import { checkToken, decodeField1, tierOf, validateList } from '../../token-list/src/token-list.js';
 import { validateKnown } from '../../known-contracts/src/known.js';
+import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
+import { templateOf } from '../../contract-diff/src/templates.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -435,6 +437,9 @@ export async function lookUpContract(url, address, knowledge, options) {
   }
   out.isContract = out.state.exists === true;
   out.rule = upgradeRule(out.state);
+  // A Koinos Tools template build is named, with the options it offers.
+  out.template = out.isContract ? templateOf(out.state.codeSha256) : null;
+  if (!out.name && out.template) out.name = out.template.name;
   out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
   const before = knowledge.verifiedAt.get(address);
   out.changedSinceVerified = Boolean(before && out.isContract && before.codeSha256 !== out.state.codeSha256);
@@ -527,6 +532,12 @@ export function buildFindings(report) {
       const tier = check.status === 'listed' ? tierOf(check.token) : 'not listed';
       f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${check.warnings.join(' ')}` : ''}` });
     }
+  }
+  // Koinos Tools launch tokens held: every option in plain words (supply, team share, limits, taxes...).
+  for (const t of report.tokens) {
+    if (!t.launch) continue;
+    const level = t.launch.level === 'ok' ? 'info' : t.launch.level;
+    f.push({ level, kind: 'launch-token', address: t.address, token: t.address, title: `${t.symbol || 'A token you hold'}: ${t.launch.title}.`, detail: t.launch.lines.join(' '), action: { text: 'Read it on the launch page', tool: 'token-launch', params: { token: t.address } } });
   }
   if (verifiedHeld.length) {
     f.push({ level: 'ok', kind: 'tokens-verified', title: `${verifiedHeld.length} verified token${verifiedHeld.length === 1 ? '' : 's'} held: ${verifiedHeld.join(', ')}.`, detail: 'These are the real tokens of those names (by address, on the verified token list).' });
@@ -652,6 +663,16 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
     if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
     onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
     return t;
+  });
+
+  // Held tokens made with the Koinos Tools launch template: read their options (read only).
+  await mapLimit(tokens.filter((t) => !t.error && t.balance > 0n), max.concurrency, async (t) => {
+    try {
+      const info = await readLaunchToken(url, t.address, opts);
+      if (info.isLaunchToken && info.knownTemplate) t.launch = describeLaunchToken(info);
+    } catch {
+      // Not readable as a launch token: nothing to add.
+    }
   });
 
   const allowanceRows = [];

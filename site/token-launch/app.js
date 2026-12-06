@@ -6,6 +6,9 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 
+// Optional options: a tick shows its fields.
+const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
+
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null };
 
@@ -68,9 +71,31 @@ function formValues() {
     sellTax: $('sell-tax').value,
     taxTo: $('tax-to').value.trim() || owner,
     burnTax: $('burn-tax').checked,
+    taxBurnPercent: $('tax-burn-share').value,
     lockCode: $('lock-code').checked,
     token: $('token-account').value,
+    team: $('opt-team').checked,
+    teamAmount: $('team-amount').value,
+    teamWallet: $('team-wallet').value.trim(),
+    teamDays: $('team-days').value,
+    teamCliffDays: $('team-cliff').value,
+    mintable: $('opt-mint').checked,
+    mintCap: $('mint-cap').value,
+    mintDays: $('mint-days').value,
+    limits: $('opt-limits').checked,
+    maxWalletPercent: $('max-wallet').value,
+    maxTxPercent: $('max-tx').value,
+    limitsDays: $('limits-days').value,
+    tradingDelay: $('opt-start').checked,
+    tradingHours: $('trading-hours').value,
+    logoUrl: $('opt-about').checked ? $('logo-url').value : '',
+    website: $('opt-about').checked ? $('website').value : '',
+    description: $('opt-about').checked ? $('description').value : '',
   };
+}
+
+function updateOptions() {
+  for (const [box, row] of Object.entries(OPTIONS)) $(row).hidden = !$(box).checked;
 }
 
 function updateTaxExample() {
@@ -83,6 +108,7 @@ function updateTaxExample() {
     box.textContent = e.message;
   }
   $('tax-to').disabled = $('burn-tax').checked;
+  $('tax-burn-share').disabled = $('burn-tax').checked;
 }
 
 function unreview() {
@@ -259,10 +285,22 @@ async function readToken() {
     box.append(el('p', {}, el('strong', { text: d.title })), el('ul', {}, ...d.lines.map((l) => el('li', { text: l }))));
     if (info.isLaunchToken && !info.notSetUp) {
       box.append(addressList('Pools that pay the tax', info.pools), addressList('Tax-free addresses', info.exempt));
+      // Links are shown as plain text, never opened or loaded: nobody checks them.
+      const s = info.settings;
+      if (s.logo_url || s.website || s.description) {
+        box.append(el('div', {}, el('p', { text: 'Set by the owner (not checked by anyone):' }), el('ul', {},
+          s.description ? el('li', { text: `Description: ${s.description}` }) : null,
+          s.website ? el('li', {}, 'Website: ', el('code', { class: 'addr', text: s.website })) : null,
+          s.logo_url ? el('li', {}, 'Logo link: ', el('code', { class: 'addr', text: s.logo_url })) : null)));
+      }
       state.token = { address, info };
       $('actions').hidden = !info.settings.owner;
       $('action-buy').value = String(info.settings.buy_tax_bps / 100);
       $('action-sell').value = String(info.settings.sell_tax_bps / 100);
+      $('action-percent').value = String((info.settings.tax_burn_bps ?? 0) / 100);
+      $('action-logo').value = info.settings.logo_url ?? '';
+      $('action-website').value = info.settings.website ?? '';
+      $('action-description').value = info.settings.description ?? '';
       updateAction();
     }
   } catch (e) {
@@ -277,6 +315,12 @@ const HELP = {
   set_tax_to: 'Paste the wallet that should receive the tax, or leave it empty to burn the tax.',
   lock_code: 'Nobody, not even you, can ever change the token\'s code again.',
   transfer_ownership: 'Paste the new owner, or leave it empty to give up ownership forever (nobody can change anything after that).',
+  mint: 'Paste the wallet that gets the new tokens. Only up to the cap, and only before minting ends. Everyone sees it.',
+  limit_minting: 'Lower the cap, end minting sooner, or end it forever now. Never higher or later.',
+  set_tax_burn: 'Burn a bigger share of every tax from now on. It can never go back down.',
+  loosen_limits: 'Raise the limits (in % of all tokens) or remove them. They can never be made tighter.',
+  set_trading_start: 'Open buying and selling with pools now, instead of at the planned time.',
+  set_metadata: 'Change the logo link, website and description. Each change is counted and public.',
 };
 
 // An owner action is reviewed first: the plain words show, then the same button sends.
@@ -291,16 +335,22 @@ function updateAction() {
   unreviewAction();
   const action = $('action').value;
   $('row-taxes').hidden = action !== 'set_taxes';
-  $('row-address').hidden = !['set_pool', 'set_tax_exempt', 'set_tax_to', 'transfer_ownership'].includes(action);
+  $('row-address').hidden = !['set_pool', 'set_tax_exempt', 'set_tax_to', 'transfer_ownership', 'mint'].includes(action);
+  $('row-amount').hidden = action !== 'mint';
+  $('row-mintcap').hidden = action !== 'limit_minting';
+  $('row-percent').hidden = action !== 'set_tax_burn';
+  $('row-limits-action').hidden = action !== 'loosen_limits';
+  $('row-about-action').hidden = action !== 'set_metadata';
   $('row-enabled').hidden = !['set_pool', 'set_tax_exempt'].includes(action);
   $('row-confirm').hidden = !ONE_WAY.includes(action);
   $('action-confirm').checked = false;
-  $('action-address-label').textContent = { set_pool: 'Pool address', set_tax_exempt: 'Address', set_tax_to: 'Tax wallet (empty = burn)', transfer_ownership: 'New owner (empty = nobody)' }[action] ?? 'Address';
+  $('action-address-label').textContent = { set_pool: 'Pool address', set_tax_exempt: 'Address', set_tax_to: 'Tax wallet (empty = burn)', transfer_ownership: 'New owner (empty = nobody)', mint: 'Wallet that gets the new tokens' }[action] ?? 'Address';
   $('action-help').textContent = HELP[action] ?? '';
 }
 
 $('action').addEventListener('change', updateAction);
-for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token', 'network', 'custom-url']) $(id).addEventListener('input', unreviewAction);
+for (const id of ['action-buy', 'action-sell', 'action-address', 'action-enabled', 'manage-token', 'network', 'custom-url', 'action-amount', 'action-cap', 'action-days',
+  'action-close', 'action-percent', 'action-max-wallet', 'action-max-tx', 'action-remove-limits', 'action-logo', 'action-website', 'action-description']) $(id).addEventListener('input', unreviewAction);
 
 $('do-action').addEventListener('click', async () => {
   if (!state.token || state.busy) return;
@@ -310,6 +360,17 @@ $('do-action').addEventListener('click', async () => {
     sellTax: $('action-sell').value,
     address: $('action-address').value.trim(),
     enabled: $('action-enabled').value !== 'off',
+    amount: $('action-amount').value,
+    cap: $('action-cap').value,
+    days: $('action-days').value,
+    close: $('action-close').checked,
+    percent: $('action-percent').value,
+    maxWalletPercent: $('action-max-wallet').value,
+    maxTxPercent: $('action-max-tx').value,
+    removeAll: $('action-remove-limits').checked,
+    logoUrl: $('action-logo').value,
+    website: $('action-website').value,
+    description: $('action-description').value,
   };
   let step = 'start';
   setBusy(true);
@@ -366,8 +427,10 @@ $('read-token').addEventListener('click', readToken);
 
 // ---------- start ----------
 
-for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax', 'tax-to', 'burn-tax', 'lock-code', 'owner', 'network', 'custom-url']) {
-  $(id).addEventListener('input', () => { updateTaxExample(); unreview(); });
+for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax', 'tax-to', 'burn-tax', 'tax-burn-share', 'lock-code', 'owner', 'network', 'custom-url',
+  'team-amount', 'team-wallet', 'team-days', 'team-cliff', 'mint-cap', 'mint-days', 'max-wallet', 'max-tx', 'limits-days', 'trading-hours', 'logo-url', 'website', 'description',
+  ...Object.keys(OPTIONS)]) {
+  $(id).addEventListener('input', () => { updateTaxExample(); updateOptions(); unreview(); });
 }
 $('token-account').addEventListener('input', () => { unreview(); showManaNeed(); });
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showManaNeed(); });
@@ -399,6 +462,7 @@ if (LOCAL_NODE.test(params.get('rpc') ?? '')) {
 }
 $('custom-row').hidden = $('network').value !== 'custom';
 updateTaxExample();
+updateOptions();
 updateAction();
 updateButtons();
 loadCode();

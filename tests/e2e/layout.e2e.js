@@ -268,7 +268,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     assert.deepEqual(await shown(), [1], 'a link to a vote opens the votes step');
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
-    assert.deepEqual(await shown(), [4], 'a link to a token opens Manage a token');
+    assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');
     // a result filled in after a click opens the step that holds it
     await page.goto(`${base}token-lock/`);
     await page.waitForSelector('nav.wizard-nav');

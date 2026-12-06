@@ -58,6 +58,18 @@
         }
       ],
       "checked": "2026-12-06"
+    },
+    {
+      "codeSha256": "9e30f8a74438ac6bad641e759714b484c752b7fb2b065260b8095da2752a9f6d",
+      "name": "Koinos Tools launch token template /2 (build 4)",
+      "note": "Tax at most 10%, only goes down. Options shown by get_token_settings, each only able to get better for holders: capped minting until a date, team share unlocking over 30+ days, launch limits ending within 30 days, trading start, tax burn share. No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-06"
     }
   ],
   "tokens": [
