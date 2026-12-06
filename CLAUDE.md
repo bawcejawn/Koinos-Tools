@@ -71,6 +71,11 @@ connect button it opens that step and presses it; elsewhere it connects itself a
 `tests/wallet-bar.test.js` checks it. The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
+The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
+live, add a page for it to `site/book/chapters.js` in the same pull request (how-to at the top of that file;
+`tests/book.test.js` checks every live tool is in it, pages stay at most 32 words, pictures and quizzes are
+valid). Tools not live yet show up by themselves on the book's "Coming soon" page.
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
@@ -148,7 +153,7 @@ npm run build:site    # copy browser bundles and tool code into site/lib/ (git-i
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
 npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
-npm run test:layout   # every page in a real browser at desktop and phone width (needs Playwright's Chromium)
+npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)

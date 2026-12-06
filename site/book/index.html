@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Sam's Big Koinos Day: a picture book · Koinos Tools</title>
+  <meta name="description" content="A picture book for everyone: one day of using a blockchain in everyday life, with every Koinos Tools page in it. Quizzes, toys and Try it buttons.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="./book.css">
+  <script type="module" src="./book.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body class="book-page">
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📖</span><h1>Sam's Big Koinos Day</h1></div>
+    <p class="tagline">A picture book about using a blockchain every day. Every tool on this site is in it.</p>
+  </header>
+  <main>
+    <div class="book-top" id="book-top">
+      <details class="contents" id="contents">
+        <summary>📚 Chapters</summary>
+        <ol id="contents-list"></ol>
+      </details>
+      <span class="stars" id="stars" aria-live="polite">⭐ 0</span>
+      <button type="button" class="read-btn" id="read-aloud" hidden>🔊 Read to me</button>
+    </div>
+    <div id="book" class="book" aria-live="polite">Loading the book…</div>
+    <noscript>Turn on JavaScript to read the book.</noscript>
+    <nav class="book-nav" aria-label="Turn the page">
+      <button type="button" id="prev">◀ Back</button>
+      <div class="page-pos">
+        <progress id="page-bar" max="1" value="0" aria-label="How far you are in the book"></progress>
+        <span id="page-count">Page 1</span>
+      </div>
+      <button type="button" id="next">Next ▶</button>
+    </nav>
+  </main>
+  <footer>
+    <p>
+      Free and open source (MIT license): <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a>.
+      Pictures drawn for this book. The toys are pretend: they never touch a wallet or the chain.
+    </p>
+  </footer>
+</body>
+</html>
