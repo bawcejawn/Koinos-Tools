@@ -26,12 +26,22 @@ test('no key or seed fields; the wallet\'s key is never asked for; transactions 
   assert.match(app, /window\.kondor\.getSigner\(/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(code(app), /\.send\(|submit_transaction|privateKey|fromWif|fromSeed/);
-  assert.doesNotMatch(code(lib), /fromWif|fromSeed|signTransaction\(|\.send\(/, 'the gift key never signs a transaction');
+  assert.doesNotMatch(code(lib), /fromWif|fromSeed|signTransaction\(/);
+  // The one transaction this file signs itself: a free claim, signed by the gift's throwaway key, paid by the gift.
+  const free = code(lib.slice(lib.indexOf('export async function claimGiftFree'), lib.indexOf('/** Takes a gift back to its giver')));
+  const rest = code(lib.replace(lib.slice(lib.indexOf('export async function claimGiftFree'), lib.indexOf('/** Takes a gift back to its giver')), ''));
+  assert.doesNotMatch(rest, /\.send\(|transaction\.sign\(/, 'no other transaction is signed or sent here');
+  assert.match(free, /new Signer\(\{ privateKey: toHex\(link\.key\), provider, chainId \}\)/);
+  assert.match(free, /options: \{ chainId, payer: link\.contract, payee: link\.address, nonce, rcLimit: String\(rcLimit\) \}/);
+  assert.match(free, /h\.payer !== link\.contract \|\| h\.payee !== link\.address \|\| h\.nonce !== nonce \|\| String\(h\.rc_limit\) !== String\(rcLimit\) \|\| transaction\.transaction\.operations\.length !== 1/);
+  assert.ok(free.indexOf('h.payer !== link.contract') < free.indexOf('transaction.sign()'), 'the header is checked before signing');
+  assert.ok(free.indexOf('not the gift you were shown') < free.indexOf('signClaim('));
+  assert.ok(free.indexOf('unverifiedTokens([gift.token], network, verified)') < free.indexOf('signClaim('));
 });
 
 test('the gift key: made with getRandomValues, used only to sign a claim, kept in memory and only after the # of the link', () => {
   assert.match(lib, /globalThis\.crypto\.getRandomValues\(new Uint8Array\(n\)\)/);
-  assert.equal([...code(lib).matchAll(/new Signer\(/g)].length, 4, 'make, address, sign the gift, sign a claim');
+  assert.equal([...code(lib).matchAll(/new Signer\(/g)].length, 5, 'make, address, sign the gift, sign a claim, sign a free claim');
   assert.equal([...code(lib).matchAll(/\.signHash\(/g)].length, 2);
   assert.match(lib, /\.signHash\(await createDigest\(what\)\)/);
   assert.match(lib, /\.signHash\(await claimDigest\(/);
@@ -76,6 +86,8 @@ test('claiming and making: exactly the gift shown, and on mainnet unverified tok
   assert.ok(create.indexOf('unverifiedTokens([args.token], network, verified)') < create.indexOf('signAndSend('));
   assert.match(lib, /me !== gift\.giver && unverifiedTokens\(\[gift\.token\], network, verified\)\.length/);
   assert.match(app, /expect: state\.gift, verified: await verifiedList\(\), allowUnverified: \$\('risk-ok'\)\.checked/);
+  assert.match(app, /free \? await claimGiftFree\(common\) : await claimGift\(\{ \.\.\.common, signer: kondorSigner\(state\.connected\) \}\)/);
+  assert.match(page, /id="pay-mana" type="checkbox" checked/, 'free to claim is on by default (Carl: the sender pays)');
   assert.match(app, /fetch\('\.\.\/token-list\/mainnet\.json'\)/);
   assert.match(app, /Token: \$\{gift\.token\}/, 'the token address is always shown');
   assert.match(app, /history\.replaceState\(null, '', `\$\{location\.pathname\}\$\{location\.search\}`\)/, 'the key leaves the address bar once claimed');

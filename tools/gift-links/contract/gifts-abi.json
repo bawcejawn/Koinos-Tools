@@ -54,6 +54,15 @@
       "entry-point": "0xdd1b3c31",
       "read-only": false
     },
+    "initialize": {
+      "argument": "gifts.initialize_args",
+      "return": "gifts.empty_object",
+      "description": "Set up once, right after upload (signed by the contract address): the KOIN contract",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    },
     "take_back": {
       "argument": "gifts.gift_id_args",
       "return": "gifts.gift",
@@ -180,6 +189,13 @@
               "key_proof": {
                 "type": "bytes",
                 "id": 7
+              },
+              "mana_koin": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -255,6 +271,17 @@
                 "options": {
                   "(btype)": "ADDRESS"
                 }
+              },
+              "mana_koin": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "mana_used": {
+                "type": "bool",
+                "id": 13
               }
             }
           },
@@ -361,6 +388,56 @@
               "max_days": {
                 "type": "uint32",
                 "id": 3
+              },
+              "koin": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "min_rc": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_rc": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_mana_koin": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 8
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "initialize_args": {
+            "fields": {
+              "koin": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
               }
             }
           }

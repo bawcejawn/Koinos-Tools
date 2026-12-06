@@ -1,13 +1,14 @@
 // Gift links page. Making a gift: this page makes a NEW one-time gift key (crypto.getRandomValues), shows the
 // link that holds it, then the giver's own Kondor wallet signs the transaction that puts the tokens in. Claiming:
-// the gift key (from the link's #) signs "send gift N to wallet W", and the claimer's Kondor wallet signs and pays
-// for the transaction. The gift key is kept in memory only, never stored. Nothing from a link, the chain or the
+// the gift key (from the link's #) signs "send gift N to wallet W". A free gift (the giver added KOIN for Mana):
+// the gift key also signs the claim transaction, which the gift contract pays for, so the friend needs no KOIN and
+// no wallet app. Otherwise the claimer's Kondor wallet signs and pays. The gift key is kept in memory only, never stored. Nothing from a link, the chain or the
 // person is shown as HTML: textContent only.
 
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, createGift, deployGifts, describeError, describeGift,
+  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, describeError, describeGift,
   findGiftByKey, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
@@ -192,7 +193,7 @@ $('make-gift').addEventListener('click', async () => {
     const token = await tokenPicked(url, chainId);
     const meta = ADDRESS.test(token) ? await readTokenMeta(url, p, token).catch(() => undefined) : undefined;
     const gift = newGiftKey();
-    const form = { token, amount: $('amount').value, days: $('days').value, note: $('note').value };
+    const form = { token, amount: $('amount').value, days: $('days').value, note: $('note').value, payMana: $('pay-mana').checked };
     const { args, problems } = readCreateForm({ ...form, giver: state.connected }, meta, gift.address, await chainNow(p));
     const verified = await verifiedList();
     const risky = unverifiedTokens([token], networkName(), verified).length > 0;
@@ -288,7 +289,13 @@ async function takeBack(id) {
 function updateClaimButton() {
   const words = state.gift ? describeGift(state.gift, state.meta, Date.now()) : null;
   const riskOk = $('risk-row').hidden || $('risk-ok').checked;
-  $('claim').disabled = !(state.connected && words?.canClaim && riskOk && ADDRESS.test($('claim-to').value.trim()) && !state.busy);
+  // a free gift needs only an address; otherwise Kondor signs and pays
+  const free = Boolean(words?.free);
+  $('claim').textContent = free ? 'Claim for free' : 'Claim to my wallet';
+  $('claim-how').textContent = !words?.canClaim ? '' : free
+    ? 'Free: the giver paid the Mana. Paste any Koinos address you own (or connect Kondor). You sign nothing.'
+    : 'Claiming uses a little Mana, which comes from KOIN: connect Kondor with a wallet that holds some KOIN.';
+  $('claim').disabled = !((free || state.connected) && words?.canClaim && riskOk && ADDRESS.test($('claim-to').value.trim()) && !state.busy);
 }
 $('claim-to').addEventListener('input', updateClaimButton);
 $('risk-ok').addEventListener('change', updateClaimButton);
@@ -341,19 +348,21 @@ $('claim').addEventListener('click', async () => {
   const to = $('claim-to').value.trim();
   try {
     const { rpc: url, network } = net();
+    const free = describeGift(state.gift, state.meta, Date.now()).free;
     const steps = {
       check: 'Checking the gift…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
-      sign: `Kondor opens again: this is the real one. It claims the gift to ${to}. Accept…`,
+      sign: free ? `Signing the claim to ${to} with the gift link (free: the gift pays the Mana)…` : `Kondor opens again: this is the real one. It claims the gift to ${to}. Accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the gift back…',
     };
-    const r = await claimGift({
-      provider: provider(), nodeUrl: url, signer: kondorSigner(state.connected), link: state.link, to, network: network === 'mainnet' ? 'mainnet' : 'test',
+    const common = {
+      provider: provider(), nodeUrl: url, link: state.link, to, network: network === 'mainnet' ? 'mainnet' : 'test',
       expect: state.gift, verified: await verifiedList(), allowUnverified: $('risk-ok').checked,
       onStep: (s) => { step = s; say('open-status', steps[s] ?? s); },
-    });
+    };
+    const r = free ? await claimGiftFree(common) : await claimGift({ ...common, signer: kondorSigner(state.connected) });
     const box = $('open-status');
     box.className = 'result ok';
     box.replaceChildren(`🎉 Claimed! ${describeGift(r.gift, state.meta).what} is now in ${to}. `);
@@ -389,8 +398,9 @@ $('deploy').addEventListener('click', async () => {
     if (!$('deploy-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
     if (!state.bytecode) state.bytecode = await loadCode();
     const { rpc: url, network } = net();
+    const koin = network === 'mainnet' ? MAINNET_KOIN : $('deploy-koin').value.trim();
     const r = await deployGifts({
-      provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test',
+      provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test', koin,
       onStep: (s) => { step = s; say('deploy-status', s === 'sign' ? 'Kondor opens: approve the upload from the NEW account…' : 'Working…'); },
     });
     $('contract').value = r.contract;

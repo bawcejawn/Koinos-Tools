@@ -101,6 +101,7 @@ export namespace gifts {
       if (message.expires != 0) { writer.uint32(40); writer.uint64(message.expires); }
       if (message.note.length != 0) { writer.uint32(50); writer.string(message.note); }
       if (message.key_proof.length != 0) { writer.uint32(58); writer.bytes(message.key_proof); }
+      if (message.mana_koin != 0) { writer.uint32(64); writer.uint64(message.mana_koin); }
     }
 
     static decode(reader: Reader, length: i32): create_args {
@@ -116,6 +117,7 @@ export namespace gifts {
           case 5: message.expires = reader.uint64(); break;
           case 6: message.note = reader.string(); break;
           case 7: message.key_proof = reader.bytes(); break;
+          case 8: message.mana_koin = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -129,6 +131,7 @@ export namespace gifts {
     expires: u64 = 0;
     note: string = "";
     key_proof: Uint8Array = new Uint8Array(0);
+    mana_koin: u64 = 0;
   }
 
   export class gift {
@@ -144,6 +147,8 @@ export namespace gifts {
       if (message.created_at != 0) { writer.uint32(72); writer.uint64(message.created_at); }
       if (message.closed_at != 0) { writer.uint32(80); writer.uint64(message.closed_at); }
       if (message.claimed_by.length != 0) { writer.uint32(90); writer.bytes(message.claimed_by); }
+      if (message.mana_koin != 0) { writer.uint32(96); writer.uint64(message.mana_koin); }
+      if (message.mana_used) { writer.uint32(104); writer.bool(message.mana_used); }
     }
 
     static decode(reader: Reader, length: i32): gift {
@@ -163,6 +168,8 @@ export namespace gifts {
           case 9: message.created_at = reader.uint64(); break;
           case 10: message.closed_at = reader.uint64(); break;
           case 11: message.claimed_by = reader.bytes(); break;
+          case 12: message.mana_koin = reader.uint64(); break;
+          case 13: message.mana_used = reader.bool(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -180,6 +187,8 @@ export namespace gifts {
     created_at: u64 = 0;
     closed_at: u64 = 0;
     claimed_by: Uint8Array = new Uint8Array(0);
+    mana_koin: u64 = 0;
+    mana_used: bool = false;
   }
 
   export class claim_args {
@@ -313,6 +322,12 @@ export namespace gifts {
       if (message.template.length != 0) { writer.uint32(10); writer.string(message.template); }
       if (message.gift_count != 0) { writer.uint32(16); writer.uint64(message.gift_count); }
       if (message.max_days != 0) { writer.uint32(24); writer.uint32(message.max_days); }
+      if (message.koin.length != 0) { writer.uint32(34); writer.bytes(message.koin); }
+      if (message.min_rc != 0) { writer.uint32(40); writer.uint64(message.min_rc); }
+      if (message.max_rc != 0) { writer.uint32(48); writer.uint64(message.max_rc); }
+      if (message.min_mana_koin != 0) { writer.uint32(56); writer.uint64(message.min_mana_koin); }
+      if (message.setup_transaction.length != 0) { writer.uint32(66); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(72); writer.uint64(message.setup_height); }
     }
 
     static decode(reader: Reader, length: i32): info {
@@ -324,6 +339,12 @@ export namespace gifts {
           case 1: message.template = reader.string(); break;
           case 2: message.gift_count = reader.uint64(); break;
           case 3: message.max_days = reader.uint32(); break;
+          case 4: message.koin = reader.bytes(); break;
+          case 5: message.min_rc = reader.uint64(); break;
+          case 6: message.max_rc = reader.uint64(); break;
+          case 7: message.min_mana_koin = reader.uint64(); break;
+          case 8: message.setup_transaction = reader.bytes(); break;
+          case 9: message.setup_height = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -333,6 +354,33 @@ export namespace gifts {
     template: string = "";
     gift_count: u64 = 0;
     max_days: u32 = 0;
+    koin: Uint8Array = new Uint8Array(0);
+    min_rc: u64 = 0;
+    max_rc: u64 = 0;
+    min_mana_koin: u64 = 0;
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
+  }
+
+  export class initialize_args {
+    static encode(message: initialize_args, writer: Writer): void {
+      if (message.koin.length != 0) { writer.uint32(10); writer.bytes(message.koin); }
+    }
+
+    static decode(reader: Reader, length: i32): initialize_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new initialize_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.koin = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    koin: Uint8Array = new Uint8Array(0);
   }
 
 }

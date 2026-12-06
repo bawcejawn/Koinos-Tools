@@ -100,8 +100,13 @@ anyone an address first.
 - The giver can take a gift back until it is claimed; after it expires anyone can send it back to the
   giver, so nothing gets stuck. The link can be copied before the giver signs (the gift is found from
   the key's address), so a closed tab never loses a gift.
-- Claiming needs a little Mana (KOIN in the wallet that sends the claim). A Mana helper for brand-new
-  wallets, like the picture book's sponsor, is a possible later addition.
+- Free to claim (Carl, 2026-12-06: "Receiving tips or gifts should not require holding koin. The sender
+  should pay for mana costs", and no separate Mana helper): the giver adds 0.2 KOIN to the gift, and the gift
+  contract pays the claim's Mana from it. The claim names the gift contract as payer and the gift key as
+  payee, signed by the gift key only, so a brand-new wallet (or just an address) can claim. The contract pays
+  only for one good claim of that gift (see tools/gift-links/README.md). Koinos lets a contract be a
+  transaction's payer when its `authorize` says yes, which is what the picture book's sponsor uses too.
+- Tips (item 56) already need no KOIN to receive: a tip is a plain transfer, and the sender pays its Mana.
 
 ## Item 55: Split the bill
 

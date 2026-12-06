@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Contract, utils } from 'koilib';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { findGiftByKey, readGift, readGiftLink } from '../src/gifts.js';
+import { findGiftByKey, newGiftKey, readGift, readGiftLink } from '../src/gifts.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PAGE_NODE = 'http://127.0.0.1:8280';
@@ -81,6 +81,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await status(page, 'make-status', /Connect Kondor first/);
     await page.click('#connect');
     await status(page, 'make-status', /Connected/);
+    await page.uncheck('#pay-mana'); // this one is claimed the old way: Bob's Kondor pays the Mana
     link = await makeGift(page, '2', 'Happy birthday <b>Bob</b>');
     const parsed = readGiftLink(new URL(link).hash);
     assert.equal(parsed.contract, G);
@@ -105,6 +106,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await page.waitForFunction(() => /2 \S+/.test(document.getElementById('gift-box').textContent));
     assert.match(await page.textContent('#gift-box'), /Happy birthday <b>Bob<\/b>/);
     assert.equal(await page.isDisabled('#claim'), true, 'connect first');
+    assert.equal(await page.textContent('#claim'), 'Claim to my wallet', 'no KOIN was added for Mana: Kondor pays');
     await page.click('#connect');
     assert.equal(await page.inputValue('#claim-to'), bob.getAddress());
     await page.waitForFunction(() => !document.getElementById('claim').disabled);
@@ -117,6 +119,40 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await page.goto(`${site}?again=1${new URL(link).hash}`);
     await page.waitForFunction(() => /Claimed:/.test(document.getElementById('gift-box').textContent));
     assert.equal(await page.isDisabled('#claim'), true);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('someone with NO wallet app and NO KOIN claims a free gift by pasting an address', async () => {
+    const maker = await open(`?network=local&contract=${G}`, alice);
+    await maker.page.click('#connect');
+    await status(maker.page, 'make-status', /Connected/);
+    assert.equal(await maker.page.isChecked('#pay-mana'), true, 'free to claim is on by default');
+    const free = await makeGift(maker.page, '3', 'for a newcomer');
+    await maker.context.close();
+    const newcomer = newGiftKey().address; // an address that never had anything
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('request', (r) => { const u = new URL(r.url()); if (u.hostname !== '127.0.0.1' && u.protocol !== 'data:') problems.push(`left this computer: ${r.url()}`); });
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
+      return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
+    });
+    // no Kondor at all on this computer
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto(site + new URL(free).hash);
+    await page.waitForFunction(() => /3 \S+/.test(document.getElementById('gift-box').textContent));
+    assert.equal(await page.textContent('#claim'), 'Claim for free');
+    assert.match(await page.textContent('#claim-how'), /You sign nothing/);
+    await page.fill('#claim-to', newcomer);
+    await page.waitForFunction(() => !document.getElementById('claim').disabled);
+    await page.click('#claim');
+    await status(page, 'open-status', /Claimed!/);
+    assert.equal(await balance(newcomer), 300000000n, 'the 3 KOIN arrived; the newcomer paid nothing');
+    const gift = await readGift({ provider, contract: G, id: (await findGiftByKey({ provider, contract: G, address: readGiftLink(new URL(free).hash).address })).id });
+    assert.equal(gift.manaUsed, true);
     assert.deepEqual(problems, []);
     await context.close();
   });

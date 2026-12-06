@@ -32,6 +32,7 @@ message create_args {
   uint64 expires = 5 [jstype = JS_STRING];
   string note = 6;
   bytes key_proof = 7;
+  uint64 mana_koin = 8 [jstype = JS_STRING];
 }
 
 message gift {
@@ -46,6 +47,8 @@ message gift {
   uint64 created_at = 9 [jstype = JS_STRING];
   uint64 closed_at = 10 [jstype = JS_STRING];
   bytes claimed_by = 11 [(koinos.btype) = ADDRESS];
+  uint64 mana_koin = 12 [jstype = JS_STRING];
+  bool mana_used = 13;
 }
 
 message claim_args {
@@ -79,4 +82,14 @@ message info {
   string template = 1;
   uint64 gift_count = 2 [jstype = JS_STRING];
   uint32 max_days = 3;
+  bytes koin = 4 [(koinos.btype) = ADDRESS];
+  uint64 min_rc = 5 [jstype = JS_STRING];
+  uint64 max_rc = 6 [jstype = JS_STRING];
+  uint64 min_mana_koin = 7 [jstype = JS_STRING];
+  bytes setup_transaction = 8;
+  uint64 setup_height = 9 [jstype = JS_STRING];
+}
+
+message initialize_args {
+  bytes koin = 1 [(koinos.btype) = ADDRESS];
 }
