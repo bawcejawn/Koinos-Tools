@@ -5,7 +5,7 @@ without trusting the other person. Page: https://bawcejawn.github.io/Koinos-Tool
 
 **Test networks for now.** Mainnets are listed but behind a switch that is **off** (`MAINNET.swaps` in
 `src/chains.js`): no new lock on a mainnet, in the library or on the page. People use these swaps with real coins on
-[A Few Pools](https://afewpools.com/) (Carl's site); this page is the open reference and free test-network practice.
+[A Few Pools](https://afewpools.com/cross-chain.html) (Carl's site); this page is the open reference and free test-network practice.
 
 ## How a swap works
 
