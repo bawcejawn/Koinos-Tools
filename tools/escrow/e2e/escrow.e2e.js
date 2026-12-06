@@ -495,7 +495,9 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       }));
       return { page, errors };
     };
-    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
+    // On a timeout, say what the page showed instead, so a CI failure can be read from the log.
+    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 })
+      .catch(async (e) => { throw new Error(`${e.message}; #${id} showed: ${await page.textContent(`#${id}`).catch(() => '?')}`); });
 
     // 1. the maker's page: deploy, then make a deal
     const { page, errors } = await openPage([{ name: 'Main', address: A }, { name: 'New', address: NEW }]);
