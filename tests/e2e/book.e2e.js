@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { createSiteServer } from '../../scripts/serve.js';
 import { CHAPTERS } from '../../site/book/chapters.js';
+import { CHAPTER_BONUS } from '../../site/book/ledger.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = join(ROOT, 'site');
@@ -39,8 +40,16 @@ after(async () => {
   server?.close();
 });
 
-async function open(width, height, hash = '') {
+// unlocked: start as a reader who already went through every step (all marked skipped), so a test can open any
+// chapter. Only when nothing is saved yet, so a test can still change the saved progress and reload.
+const ALL_STEPS = storyPages.filter((p) => p.action).map((p) => p.id);
+async function open(width, height, hash = '', { unlocked = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true });
+  if (unlocked) {
+    await context.addInitScript((skipped) => {
+      if (!localStorage.getItem('koinos-tools.book.v1')) localStorage.setItem('koinos-tools.book.v1', JSON.stringify({ stars: [], skipped, last: null }));
+    }, ALL_STEPS);
+  }
   const outside = [];
   await context.route('**/*', (route) => {
     const url = route.request().url();
@@ -199,6 +208,16 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       const strip = await page.textContent('#wallet-strip');
       for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
+      // every chapter is done: each chapter bonus waits in the list, and one claim works once
+      await page.click('#contents summary');
+      assert.equal(await page.locator('#contents-list .toc-bonus').count(), Object.keys(CHAPTER_BONUS).length);
+      assert.match(await page.textContent('.toc-progress'), /Your story: (\d+) of \1 steps done/);
+      await page.locator('#contents-list .toc-bonus').first().click();
+      await page.click('.action.bonus button:has-text("Claim my bonus")');
+      await sign(page);
+      assert.match(await page.textContent('.action.bonus'), /You claimed/);
+      await page.click('#contents summary');
+      assert.equal(await page.locator('#contents-list .toc-bonus').count(), Object.keys(CHAPTER_BONUS).length - 1);
       assert.deepEqual(problems, []);
       assert.deepEqual(outside, [], 'the book never calls another site');
     } finally {
@@ -268,7 +287,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
 });
 
 test('back with a wallet, the book picks up where you left off; old stars do not overcount', async () => {
-  const { context, page, problems } = await open(1280, 900, '#make-wallet');
+  const { context, page, problems } = await open(1280, 900, '#make-wallet', { unlocked: true });
   try {
     await B(page, 'Make my wallet');
     await page.goto(`${base}book/#claim-welcome`);
@@ -292,7 +311,7 @@ test('back with a wallet, the book picks up where you left off; old stars do not
 });
 
 test('a damaged saved wallet is not trusted; steps that need an earlier step say so', async () => {
-  const { context, page, problems } = await open(1280, 900, '#swap');
+  const { context, page, problems } = await open(1280, 900, '#swap', { unlocked: true });
   try {
     assert.match(await page.textContent('.action'), /You need a wallet first/);
     await page.click('.action button:has-text("Go make my wallet")');
@@ -341,16 +360,15 @@ test('tapping Sam plays a move each time: sometimes the same again, then somethi
 });
 
 test('a link opens its page; arrow keys and the chapter list turn pages, but not past an undone step', async () => {
-  const { context, page } = await open(1280, 900, '#escrow');
+  const { context, page } = await open(1280, 900, '#escrow', { unlocked: true });
   try {
+    const at = storyPages.findIndex((p) => p.id === 'escrow');
     assert.match(await page.textContent('.story'), /escrow/i);
     await page.keyboard.press('ArrowRight');
-    assert.equal(await page.evaluate(() => location.hash), '#cross-chain');
+    assert.equal(await page.evaluate(() => location.hash), `#${storyPages[at + 1].id}`);
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
-    assert.equal(await page.evaluate(() => location.hash), '#remove-liquidity');
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.evaluate(() => location.hash), '#remove-liquidity', 'the step is not done yet');
+    assert.equal(await page.evaluate(() => location.hash), `#${storyPages[at - 1].id}`);
     await page.click('#contents summary');
     await page.click(`#contents-list button:has-text("${CHAPTERS.at(-1).title}")`);
     assert.equal(await page.evaluate(() => location.hash), `#${CHAPTERS.at(-1).pages[0].id}`);
@@ -364,6 +382,43 @@ test('a link opens its page; arrow keys and the chapter list turn pages, but not
     await page.waitForSelector('.spread');
     assert.match(await page.textContent('#page-count'), /Page 1 of/);
     assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+  // a new reader: Next waits for the step on this page
+  const fresh = await open(1280, 900, '#make-wallet');
+  try {
+    await fresh.page.keyboard.press('ArrowRight');
+    assert.equal(await fresh.page.evaluate(() => location.hash), '#make-wallet', 'the step is not done yet');
+  } finally {
+    await fresh.context.close();
+  }
+});
+
+test('chapters open one by one: a later chapter is locked until the steps before it are done, and the list shows it', async () => {
+  const { context, page, problems } = await open(390, 844, '#swap');
+  try {
+    // a link into a closed chapter brings a new reader to their next step, and says why
+    assert.equal(await page.evaluate(() => location.hash), '#make-wallet');
+    assert.match(await page.textContent('.lock-note'), /opens when you finish the chapters before it/);
+    await page.click('#contents summary');
+    assert.match(await page.textContent('.toc-progress'), /Your story: 0 of \d+ steps done/);
+    const rows = page.locator('#contents-list li.toc-row');
+    assert.equal(await rows.count(), CHAPTERS.length);
+    assert.match(await rows.nth(0).textContent(), /🔓/);
+    assert.match(await rows.nth(2).textContent(), /🔒/);
+    assert.equal(await rows.nth(2).locator('button').first().isDisabled(), true);
+    assert.match(await page.textContent('#contents-list'), /Extra chapters \(open when you finish the story\)/);
+    // doing the first chapter's steps opens the next chapter
+    await B(page, 'Make my wallet');
+    await page.click('#next');
+    await showKey(page);
+    await B(page, 'I wrote it down');
+    assert.match(await rows.nth(0).textContent(), /✅/);
+    assert.match(await rows.nth(1).textContent(), /🔓/);
+    assert.match(await rows.nth(2).textContent(), /🔒/);
+    assert.equal(await rows.nth(1).locator('button').first().isDisabled(), false);
+    assert.deepEqual(problems, []);
   } finally {
     await context.close();
   }
@@ -390,7 +445,7 @@ test('quiz: a wrong answer asks to try again; the right one gives a star that is
 
 test('every toy plays', async () => {
   const at = (toy) => `#${storyPages.find((p) => p.toy === toy).id}`;
-  const { context, page, problems } = await open(390, 844, at('notebook'));
+  const { context, page, problems } = await open(390, 844, at('notebook'), { unlocked: true });
   const go = async (toy) => { await page.goto(`${base}book/${at(toy)}`); await page.waitForSelector('.toy'); };
   const said = () => page.textContent('.toy-say');
   try {
@@ -438,7 +493,7 @@ test('every toy plays', async () => {
 });
 
 test('the real-tool links go to live tool pages; tools not live are listed as coming soon', async () => {
-  const { context, page } = await open(1280, 900);
+  const { context, page } = await open(1280, 900, '', { unlocked: true });
   try {
     const live = new Map(tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').map((t) => [t.id, t])); // an upgrade shares its tool's page
     const seen = new Set();
@@ -450,7 +505,8 @@ test('the real-tool links go to live tool pages; tools not live are listed as co
       assert.deepEqual(hrefs, expected, p.id);
       for (const h of hrefs) seen.add(h);
     }
-    assert.equal(seen.size, live.size, 'every live tool has a link somewhere');
+    const named = new Set(storyPages.flatMap((p) => p.tools ?? []));
+    assert.equal(seen.size, named.size, 'every tool the book names has a link');
     for (const href of seen) {
       const response = await page.goto(new URL(href, `${base}book/`).href);
       assert.equal(response.status(), 200, href);

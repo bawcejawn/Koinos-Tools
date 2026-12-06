@@ -2,29 +2,36 @@
 // inside the book: make a wallet, claim airdrops, swap, add and remove liquidity on A Few Pools,
 // launch a token, airdrop it, lock and stake, and run the BUN DAO.
 //
+// WHICH TOOLS GO IN THE BOOK (Carl, 2026-12-06): only tools a beginner would use, and only where they fit
+// the story. Advanced and developer tools stay out, or go in an extra chapter at the end. Nothing checks
+// that every tool is here.
+//
+// HOW THE STORY GROWS: chapters open one after another. A chapter opens when every step in the chapters
+// before it is done (or skipped, where skipping is allowed). Finishing a chapter opens a bonus airdrop
+// (CHAPTER_BONUS in ledger.js: once per wallet, like every airdrop). Extra chapters (extra: true) have no
+// steps and open when the story is done. The book's "Chapters" list shows all of this.
+//
 // HOW TO ADD A CHAPTER (or a page):
-//  1. Add an object to CHAPTERS below (chapters show in this order).
+//  1. Add an object to CHAPTERS below (chapters show in this order; extra chapters go last).
 //  2. Each page has:
 //     - id:    short and unique in the whole book (used in the link, like book/#claim-welcome).
 //     - text:  the story, in easy words. At most 32 words (tests/book.test.js checks).
 //     - scene: the picture. bg is one of BACKGROUNDS in art.js; cast is 'who:pose' or 'who:pose:mood'
 //              (CAST, POSES, MOODS in art.js); props are PROPS in art.js; say is a short speech bubble.
-//     - tools: ids from site/tools.json this page is about. Every live tool must be in at least one
-//              page (test). The real tool is linked in small print under the page ("The real tool").
+//     - tools: ids of live tools from site/tools.json this page is about (can be empty). The real tool is
+//              linked in small print under the page ("The real tool").
 //     - action (optional): a "Your turn" step from ACTIONS in actions.js. The reader does it right
 //              here in the book; Next waits until it is done (or skipped, where skipping is allowed).
 //     - also (optional): [{ href, label }] links to Carl's sites (A Few Pools, Knode Games), https only.
 //              They open in a new tab. Links only: never copy code from those projects.
 //     - quiz (optional): { q, options: [2 to 4 short answers], answer: index of the right one, why }
 //     - toy (optional): one of TOYS in toys.js, a small pretend version to play with.
-//  3. Tools still being built are added by themselves to the "Coming soon" page at the end (from
-//     site/tools.json), so nothing needs to change here until they go live.
-//  4. Run npm test.
+//  3. Run npm test.
 //
 // Words: short sentences, everyday words, no jargon without a plain meaning next to it.
 
 export const TITLE = "Sam's Big Koinos Day";
-export const SUBTITLE = 'A story you play: make a wallet, collect coins, trade, launch your own coin. Every Koinos Tools page is in it.';
+export const SUBTITLE = 'A story you play: make a wallet, collect coins, trade and launch your own coin. Finish chapters to open new ones and collect bonus coins.';
 
 export const CHAPTERS = [
   {
@@ -106,18 +113,6 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['coins', 'chart'] },
         tools: ['portfolio'],
         action: 'portfolio',
-      },
-      {
-        id: 'koincity',
-        text: 'Sam staked coins on KoinCity long ago. Any rewards left? Sam pastes the address and finds a forgotten gift.',
-        scene: { bg: 'town', cast: ['sam:think:wow'], props: ['gift', 'magnifier'], say: 'Rewards!' },
-        tools: ['koincity-stakes'],
-        quiz: {
-          q: 'A pool pays rewards in a copy of KOIN. What is it worth?',
-          options: ['Likely nothing', 'The same as KOIN'],
-          answer: 0,
-          why: 'A copy only looks like KOIN. The viewer marks it in red.',
-        },
       },
       {
         id: 'names',
@@ -227,9 +222,9 @@ export const CHAPTERS = [
     ],
   },
   {
-    id: 'market',
-    title: 'At the market',
-    emoji: '🛒',
+    id: 'friends',
+    title: 'Paying friends',
+    emoji: '💌',
     pages: [
       {
         id: 'pay-link',
@@ -296,6 +291,13 @@ export const CHAPTERS = [
           why: 'Signing a message is not a transaction. Only sign messages that start with Koinos wallet proof.',
         },
       },
+    ],
+  },
+  {
+    id: 'market',
+    title: 'At the market',
+    emoji: '🛒',
+    pages: [
       {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
@@ -319,18 +321,6 @@ export const CHAPTERS = [
         action: 'swap',
       },
       {
-        id: 'swap-link',
-        text: 'Mia wants to swap too. Sam makes a swap link and sends it. Mia taps it, and A Few Pools opens, ready to go.',
-        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['tag'], say: 'Tap this!' },
-        tools: ['swap-links'],
-      },
-      {
-        id: 'pool-depth',
-        text: 'Before a big swap, Sam checks the pools. Deep pools give fair prices. A red warning means a pool just lost most of its KOIN.',
-        scene: { bg: 'market', cast: ['sam:think'], props: ['chart', 'magnifier'], say: 'Deep enough?' },
-        tools: ['pool-depth'],
-      },
-      {
         id: 'koin-price',
         text: 'What is one KOIN worth in dollars? Sam checks the big pools on A Few Pools and KoinDX. Bigger pools count more.',
         scene: { bg: 'market', cast: ['sam:point:happy'], props: ['coins', 'chart'], say: 'One KOIN is…' },
@@ -340,18 +330,6 @@ export const CHAPTERS = [
           options: ['It is skipped', 'It sets the price'],
           answer: 0,
           why: 'Pools with little money in them are left out, so they cannot fake the price.',
-        },
-      },
-      {
-        id: 'fair-price',
-        text: 'Is the price fair right now? One big trade can push it up for a moment. The fair price looks at the last few minutes instead.',
-        scene: { bg: 'market', cast: ['sam:think'], props: ['chart'] },
-        tools: ['twap-price'],
-        quiz: {
-          q: 'One big trade makes the price jump. What does the fair price do?',
-          options: ['Jumps too', 'Stays calm'],
-          answer: 1,
-          why: 'It is an average over time, so one trade cannot fake it.',
         },
       },
       {
@@ -382,12 +360,6 @@ export const CHAPTERS = [
         scene: { bg: 'market', cast: ['sam:point', 'lee:wave'], props: ['chest'] },
         tools: ['escrow'],
         toy: 'escrow',
-      },
-      {
-        id: 'cross-chain',
-        text: 'Cousin Kim uses another blockchain. Can they trade? Yes! Both lock coins with one secret. Both get paid, or both get coins back.',
-        scene: { bg: 'market', cast: ['sam:wave', 'kim:wave'], props: ['twocoins'], say: 'No bridge!' },
-        tools: ['cross-chain-swap'],
       },
     ],
   },
@@ -491,12 +463,6 @@ export const CHAPTERS = [
         tools: ['raffle'],
         toy: 'raffle',
       },
-      {
-        id: 'governance',
-        text: 'The whole Koinos town votes too, on changes to Koinos itself. Sam reads the open ideas in plain words.',
-        scene: { bg: 'town', cast: ['sam:think'], props: ['ballot', 'scroll'] },
-        tools: ['governance-tracker'],
-      },
     ],
   },
   {
@@ -521,9 +487,35 @@ export const CHAPTERS = [
     ],
   },
   {
+    id: 'night',
+    title: 'Good night',
+    emoji: '⭐',
+    pages: [
+      {
+        id: 'recap',
+        text: 'What a day! You made a wallet, got coins, stayed safe, traded, filled a pool and launched your own coin.',
+        scene: { bg: 'night', cast: ['sam:cheer:happy', 'jo:wave'], props: ['buns'] },
+        tools: [],
+        quiz: {
+          q: 'What should you do before you sign anything?',
+          options: ['Read what it will do', 'Sign fast', 'Share your secret key'],
+          answer: 0,
+          why: 'Read first, then sign. And your secret key stays yours.',
+        },
+      },
+      {
+        id: 'rules',
+        text: "Sam's three rules: Never share your secret key. Read before you sign. Check coins and addresses before you send.",
+        scene: { bg: 'night', cast: ['sam:point'], props: ['shield'] },
+        tools: [],
+      },
+    ],
+  },
+  {
     id: 'evening',
     title: 'Who keeps it running?',
     emoji: '🌙',
+    extra: true, // for the curious: opens when the story is done; no steps
     pages: [
       {
         id: 'nodes',
@@ -556,12 +548,69 @@ export const CHAPTERS = [
         scene: { bg: 'night', cast: ['sam:phone:happy'], props: ['mail'], say: 'Ding!' },
         tools: ['event-recipes'],
       },
+      {
+        id: 'governance',
+        text: 'The whole Koinos town votes too, on changes to Koinos itself. Sam reads the open ideas in plain words.',
+        scene: { bg: 'town', cast: ['sam:think'], props: ['ballot', 'scroll'] },
+        tools: ['governance-tracker'],
+      },
+      {
+        id: 'koincity',
+        text: 'Sam staked coins on KoinCity long ago. Any rewards left? Sam pastes the address and finds a forgotten gift.',
+        scene: { bg: 'town', cast: ['sam:think:wow'], props: ['gift', 'magnifier'], say: 'Rewards!' },
+        tools: ['koincity-stakes'],
+        quiz: {
+          q: 'A pool pays rewards in a copy of KOIN. What is it worth?',
+          options: ['Likely nothing', 'The same as KOIN'],
+          answer: 0,
+          why: 'A copy only looks like KOIN. The viewer marks it in red.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'pools-up-close',
+    title: 'Pools up close',
+    emoji: '🔬',
+    extra: true, // for the curious: opens when the story is done; no steps
+    pages: [
+      {
+        id: 'fair-price',
+        text: 'Is the price fair right now? One big trade can push it up for a moment. The fair price looks at the last few minutes instead.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['chart'] },
+        tools: ['twap-price'],
+        quiz: {
+          q: 'One big trade makes the price jump. What does the fair price do?',
+          options: ['Jumps too', 'Stays calm'],
+          answer: 1,
+          why: 'It is an average over time, so one trade cannot fake it.',
+        },
+      },
+      {
+        id: 'pool-depth',
+        text: 'Before a big swap, Sam checks the pools. Deep pools give fair prices. A red warning means a pool just lost most of its KOIN.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['chart', 'magnifier'], say: 'Deep enough?' },
+        tools: ['pool-depth'],
+      },
+      {
+        id: 'swap-link',
+        text: 'Mia wants to swap too. Sam makes a swap link and sends it. Mia taps it, and A Few Pools opens, ready to go.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['tag'], say: 'Tap this!' },
+        tools: ['swap-links'],
+      },
+      {
+        id: 'cross-chain',
+        text: 'Cousin Kim uses another blockchain. Can they trade? Yes! Both lock coins with one secret. Both get paid, or both get coins back.',
+        scene: { bg: 'market', cast: ['sam:wave', 'kim:wave'], props: ['twocoins'], say: 'No bridge!' },
+        tools: ['cross-chain-swap'],
+      },
     ],
   },
   {
     id: 'builder',
     title: 'Jo builds an app',
     emoji: '🛠️',
+    extra: true, // for the curious: opens when the story is done; no steps
     pages: [
       {
         id: 'test-chain',
@@ -610,31 +659,6 @@ export const CHAPTERS = [
         text: 'Jo adds one line to the app. Now every user sees plain words and Continue or Cancel before signing.',
         scene: { bg: 'lab', cast: ['jo:point', 'sam:happy'], props: ['laptop', 'shield'] },
         tools: ['sign-preview'],
-      },
-    ],
-  },
-  {
-    id: 'night',
-    title: 'Good night',
-    emoji: '⭐',
-    pages: [
-      {
-        id: 'recap',
-        text: 'What a day! You made a wallet, got coins, stayed safe, traded, filled a pool and launched your own coin.',
-        scene: { bg: 'night', cast: ['sam:cheer:happy', 'jo:wave'], props: ['buns'] },
-        tools: [],
-        quiz: {
-          q: 'What should you do before you sign anything?',
-          options: ['Read what it will do', 'Sign fast', 'Share your secret key'],
-          answer: 0,
-          why: 'Read first, then sign. And your secret key stays yours.',
-        },
-      },
-      {
-        id: 'rules',
-        text: "Sam's three rules: Never share your secret key. Read before you sign. Check coins and addresses before you send.",
-        scene: { bg: 'night', cast: ['sam:point'], props: ['shield'] },
-        tools: [],
       },
     ],
   },

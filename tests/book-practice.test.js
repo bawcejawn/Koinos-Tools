@@ -399,3 +399,29 @@ test('a saved book with a damaged poll or pool record is not loaded', () => {
     assert.equal(L.load(JSON.stringify(x), ME), null, String(damage));
   }
 });
+
+test('chapter bonuses: closed until the chapter is done, then once per wallet; a damaged record is refused', () => {
+  const l = L.newLedger(ME);
+  assert.ok(L.AIRDROPS['bonus-safe']);
+  assert.throws(() => L.claim(l, 'bonus-safe'), /Finish this chapter first/);
+  L.finishChapter(l, 'safe');
+  const before = L.balanceOf(l, ME, 'BUN');
+  L.claim(l, 'bonus-safe');
+  assert.equal(L.balanceOf(l, ME, 'BUN') - before, L.units(L.CHAPTER_BONUS.safe.amount));
+  assert.throws(() => L.claim(l, 'bonus-safe'), /already claimed/);
+  assert.throws(() => L.claim(l, 'bonus-market'), /Finish this chapter first/);
+  assert.throws(() => L.finishChapter(l, '<b>'), L.LedgerError);
+  const back = L.load(L.save(l), ME);
+  assert.equal(back.chapters.safe, true);
+  assert.equal(back.claims['bonus-safe'], true);
+  const x = JSON.parse(L.save(l));
+  x.chapters = { safe: 'yes' };
+  assert.equal(L.load(JSON.stringify(x), ME), null);
+  // a book saved before chapters existed still loads; its bonuses open as chapters finish
+  const old = JSON.parse(L.save(L.newLedger(ME)));
+  delete old.chapters;
+  const loaded = L.load(JSON.stringify(old), ME);
+  assert.ok(loaded);
+  L.finishChapter(loaded, 'friends');
+  L.claim(loaded, 'bonus-friends');
+});
