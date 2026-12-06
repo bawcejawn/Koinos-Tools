@@ -212,7 +212,7 @@ function save() {
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address');
 if (fromLink && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
-if (params.get('network') {
+if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }

@@ -148,7 +148,7 @@ function render(p, choice) {
 const params = new URLSearchParams(location.search);
 const fromLink = (params.get('address') ?? '').split(',').filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)).slice(0, LIMITS.owners);
 if (fromLink.length) ui.owners.value = fromLink.join('\n');
-if (params.get('network') {
+if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }

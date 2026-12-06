@@ -213,3 +213,22 @@ test('contract diff: one lookup at a time, so an older answer cannot replace a n
     await context.close();
   }
 });
+
+test('a link that picks the test chain opens the Advanced fold, so the choice is never hidden', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    for (const path of ['allowances/', 'wallet-scanner/', 'portfolio/', 'wallet-history/', 'address-book/']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), false, `${path}: closed on mainnet`);
+      await page.goto(`${base}${path}?network=local`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.$eval('details.advanced', (d) => d.open), true, `${path}: open for ?network=local`);
+      assert.equal(await page.inputValue('#network'), 'local', path);
+    }
+  } finally {
+    await context.close();
+  }
+});
