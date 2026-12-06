@@ -539,10 +539,10 @@
       "icon": "🎁",
       "tagline": "Send KOIN or a token as a link anyone can claim",
       "category": "wallet",
-      "summary": "Put KOIN or a token into a small gift contract and share a secret link or QR code. Whoever opens it first claims the gift in their own wallet; if nobody claims it by a date you pick, you take it back. Part of the Pay me links family: pick people from your address book or by @nickname.",
+      "summary": "Put KOIN or a token in a gift and share its link or QR code. Whoever has the link claims it to their own wallet; a one-time gift key in the link signs the claim, so nobody watching can redirect it. You can take it back until it is claimed, and after it expires anyone can send it back to you. Part of the Pay me links family.",
       "kind": "tool",
-      "status": "planned",
-      "page": null
+      "status": "live",
+      "page": "gift-links"
     },
     {
       "id": "split-bill",

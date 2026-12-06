@@ -190,6 +190,8 @@ npm run token-list:discover # find token contracts on mainnet for the token list
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)
+npm run build:gift-contract # build the gift links contract (used by test:gift-links and the gift links page)
+npm run test:gift-links # gift links end to end: make, claim, take back, expiry, attacks, a random run on a local chain, plus its page (needs Docker)
 npm run test:escrow   # escrow end to end: deploy, make, take, cancel on a local chain, plus its page (needs Docker)
 npm run build:token-contract # build the launch token template (used by test:token-launch and the Pages build)
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)

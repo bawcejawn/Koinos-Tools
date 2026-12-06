@@ -220,6 +220,18 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'gift-link',
+        text: 'It is Lee\'s birthday! Sam puts 3 KOIN in a gift link and writes it in a card. Lee opens the card and claims the gift with one tap.',
+        scene: { bg: 'market', cast: ['sam:cheer', 'lee:cheer:wow'], props: ['gift', 'phonebig'], say: 'For you!' },
+        tools: ['gift-links'],
+        quiz: {
+          q: 'Who can claim a gift link?',
+          options: ['Anyone who has the link, so share it only with the person it is for', 'Only people with a long address'],
+          answer: 0,
+          why: 'The link is the gift, like cash in a card. Until it is claimed, the giver can take it back.',
+        },
+      },
+      {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },

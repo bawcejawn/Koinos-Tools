@@ -34,6 +34,7 @@ const REVIEWED = {
   'tools/community-polls/src/polls.js': 'POLLS_ABI only, generated in this repo (tools/community-polls/src/abi.js, checked by its tests)',
   'tools/book-rewards/src/rewards.js': 'REWARD_TOKEN_ABI only, generated in this repo (tools/book-rewards/src/abi.js, checked by its tests)',
   'tools/book-sponsor/src/sponsor.js': 'BOOK_SPONSOR_ABI and REWARD_TOKEN_ABI only, both generated in this repo and checked by their tests',
+  'tools/gift-links/src/gifts.js': 'GIFTS_ABI (generated from tools/gift-links/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
   'tools/pay-links/src/pay.js': "koilib's built-in utils.tokenAbi only (payments in history are decoded by hand in request.js)",
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
 };

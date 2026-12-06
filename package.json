@@ -51,6 +51,8 @@
     "test:abi-registry": "node --test tools/abi-registry/e2e/abi-registry.e2e.js",
     "governance": "node tools/governance/src/cli.js",
     "build:escrow-contract": "npm ci --prefix tools/escrow/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/escrow/contract",
+    "build:gift-contract": "npm ci --prefix tools/gift-links/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/gift-links/contract",
+    "test:gift-links": "npm run build:gift-contract && npm run build:escrow-contract && node --test tools/gift-links/e2e/gift-links.e2e.js",
     "test:escrow": "npm run build:escrow-contract && npm run build:token-contract && node --test tools/escrow/e2e/escrow.e2e.js",
     "build:dao-contract": "npm ci --prefix tools/dao-voting/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/dao-voting/contract",
     "test:dao-voting": "npm run build:dao-contract && npm run build:token-contract && node --test tools/dao-voting/e2e/dao-voting.e2e.js",

@@ -23,6 +23,7 @@ tools/abi-registry/abi-data/
 site/rpc-nodes/data/
 site/pool-depth/data/
 tools/escrow/contract/build/
+tools/gift-links/contract/build/
 tools/token-launch/contract/build/
 tools/airdrop-claims/contract/build/
 tools/airdrop-claims/contract/node_modules/
