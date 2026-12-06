@@ -51,6 +51,26 @@ npm run build:htlc-evm        # EVM contract with the pinned solc
 npm run test:cross-chain-swap # both local chains + the page in Chromium (needs Docker)
 ```
 
+Extra checks on the EVM contract (both run in CI on every pull request):
+
+```sh
+npm run test:evm-fuzz # random actions: 3,000 random locks, claims, refunds, payOuts, freezes, pauses and clock jumps
+npm run scan:evm      # Slither static scan (needs Python with slither-analyzer and solc-select)
+```
+
+The fuzz test keeps a simple model of the rules and checks after every step that the contract agreed with it
+(succeeded or refused), and that it holds exactly the coins of its open locks and waiting payments, per token.
+`FUZZ_SEED` and `FUZZ_STEPS` replay or lengthen a run.
+
+Slither's notes that are left out on purpose (`evm/slither.config.json`), so that any NEW finding fails CI:
+- `reentrancy-balance`, `reentrancy-benign`, `reentrancy-events`: `lock` reads the balance, calls the token,
+  then writes the lock. Every changing function takes the same `once` lock first, so a token can't call back
+  into `lock`, `claim`, `refund` or `payOut` during that call (the end-to-end test has a reentering token).
+  The balance is read before and after on purpose: it is how fee-on-transfer tokens are refused.
+- `incorrect-equality`: the exact `==` amount checks are the point (a token must move exactly the amount).
+- `timestamp`: deadlines are block times by design; minutes of miner drift don't matter for 1-hour+ locks.
+- `assembly`, `low-level-calls`, `too-many-digits`: the bounded-gas payment and balance reads need them.
+
 ## Put it on a test network
 
 Use the page's "Put the swap contract on a test network" section. Koinos: a NEW Kondor account becomes the

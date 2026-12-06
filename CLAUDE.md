@@ -203,6 +203,8 @@ npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw
 npm run build:htlc-contract # build the Koinos swap lock contract (used by test:cross-chain-swap)
 npm run build:htlc-evm # build the EVM swap lock contract with the pinned Solidity compiler (used by test:cross-chain-swap)
 npm run test:cross-chain-swap # cross-chain swaps end to end: a local Koinos chain and a local EVM chain, swaps both ways, refunds, attacks, plus its page (needs Docker)
+npm run test:evm-fuzz  # EVM swap contract random-action stress test: thousands of random locks, claims, refunds, freezes, every coin checked (FUZZ_SEED, FUZZ_STEPS)
+npm run scan:evm      # Slither static scan of the EVM swap contract (needs Python: pip install slither-analyzer, solc-select; CI runs it)
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
