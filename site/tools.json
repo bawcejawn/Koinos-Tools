@@ -627,9 +627,9 @@
       "tagline": "Find any Koinos contract by name, symbol or what it does",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Type a name, token symbol or function (like \"stake\") and get matching contracts with plain labels, from Chain memory. Not a block explorer: no blocks or transactions, just \"which contract is this\".",
-      "page": null
+      "status": "live",
+      "summary": "Type a token symbol, a name, a project or an address and see every matching contract on Koinos, as you type, with verified ones marked and look-alikes (same symbol) flagged. Searches Chain memory. Not a block explorer: no blocks or transactions, just \"which contract is this\".",
+      "page": "contract-finder"
     },
     {
       "id": "token-creator-history",

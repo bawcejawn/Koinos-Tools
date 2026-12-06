@@ -79,6 +79,7 @@ export const TOOL_SOURCES = [
   'tools/tip-jar/src',
   'tools/wallet-proof/src',
   'tools/chain-memory/src',
+  'tools/contract-finder/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
