@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LEAVING, CHAPTERS } from '../site/book/chapters.js';
+import { CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
 import { escrowStep, manaAfter, MANA_MAX, multisigReady, raffleWinner, wordCount } from '../site/book/logic.js';
 import { ACTIONS } from '../site/book/actions.js';
@@ -16,12 +16,8 @@ const RESERVED = ['start', 'coming-soon', 'the-end']; // pages book.js adds itse
 
 test('every live tool is in the book at least once', () => {
   const inBook = new Set(pages.flatMap((p) => p.tools));
-  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id) && !LEAVING.includes(t.id)).map((t) => t.id);
+  const missing = tools.filter((t) => t.status === 'live' && !inBook.has(t.id)).map((t) => t.id);
   assert.deepEqual(missing, [], 'add a page for each of these tools to site/book/chapters.js');
-});
-
-test('tools on their way out are not in the book', () => {
-  for (const p of pages) for (const id of p.tools) assert.ok(!LEAVING.includes(id), `${p.id}: ${id} is leaving the site`);
 });
 
 test('pages only name tools that exist in tools.json', () => {

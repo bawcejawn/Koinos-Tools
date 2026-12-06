@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { createSiteServer } from '../../scripts/serve.js';
-import { CHAPTERS, LEAVING } from '../../site/book/chapters.js';
+import { CHAPTERS } from '../../site/book/chapters.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = join(ROOT, 'site');
@@ -348,7 +348,7 @@ test('every toy plays', async () => {
 test('the real-tool links go to live tool pages; tools not live are listed as coming soon', async () => {
   const { context, page } = await open(1280, 900);
   try {
-    const live = new Map(tools.filter((t) => t.status === 'live' && !LEAVING.includes(t.id)).map((t) => [t.id, t]));
+    const live = new Map(tools.filter((t) => t.status === 'live').map((t) => [t.id, t]));
     const seen = new Set();
     for (const p of storyPages) {
       await page.goto(`${base}book/#${p.id}`);

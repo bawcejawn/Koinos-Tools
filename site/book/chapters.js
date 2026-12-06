@@ -24,10 +24,6 @@
 export const TITLE = "Sam's Big Koinos Day";
 export const SUBTITLE = 'A story you play: make a wallet, earn coins, trade, launch your own coin. Every Koinos Tools page is in it.';
 
-// Tools Carl decided to take off the site (2026-12-06: the fair launch). The book leaves them out
-// while their removal is on its way; delete an id here once it is gone from tools.json.
-export const LEAVING = ['fair-sale'];
-
 export const CHAPTERS = [
   {
     id: 'morning',
