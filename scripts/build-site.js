@@ -79,6 +79,12 @@ export const TOOL_SOURCES = [
   'tools/split-bill/src',
   'tools/tip-jar/src',
   'tools/wallet-proof/src',
+  'tools/chain-memory/src',
+];
+
+// Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
+export const DATA_FOLDERS = [
+  ['tools/chain-memory/data/mainnet', 'chain-memory/mainnet'],
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
@@ -137,6 +143,15 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(root, from), target);
     copied.push(to);
+  }
+  for (const [from, to] of DATA_FOLDERS) {
+    for (const file of readdirSync(join(root, from))) {
+      if (!/\.(json|jsonl)$/.test(file)) continue;
+      const target = join(out, to, file);
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(join(root, from, file), target);
+      copied.push(`${to}/${file}`);
+    }
   }
   // Which commit of this repo the site was built from (the event alert page pins workflows to it).
   mkdirSync(out, { recursive: true });

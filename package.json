@@ -84,6 +84,7 @@
     "known-contracts:recheck": "node tools/known-contracts/src/recheck.js",
     "contract-audit": "node tools/contract-audit/src/audit.js",
     "test:known-contracts": "node --test tools/known-contracts/e2e/known-contracts.e2e.js",
+    "test:chain-memory": "node --test tools/chain-memory/e2e/chain-memory.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:wallet-connect": "node --test tests/e2e/wallet-connect.e2e.js",
