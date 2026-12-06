@@ -621,7 +621,7 @@ export const ACTIONS = {
         preview(root, [`Lock ${fmt(a)} ${L.own} for ${d} days in the token lock.`, 'Nobody, not even you, can take them out early. Anyone can see the lock.', 'When the days are up, you take them out on this page.'], () => {
           Ledger.lockTokens(L, L.own, a, d, 'team coins');
           ctx.commit(true);
-          return '🎉 Locked. Buyers can trust you will not dump them.';
+          return '🎉 Locked. Buyers can see you can not sell it all at once.';
         });
       }));
     },

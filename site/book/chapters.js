@@ -24,7 +24,7 @@
 // Words: short sentences, everyday words, no jargon without a plain meaning next to it.
 
 export const TITLE = "Sam's Big Koinos Day";
-export const SUBTITLE = 'A story you play: make a wallet, earn coins, trade, launch your own coin. Every Koinos Tools page is in it.';
+export const SUBTITLE = 'A story you play: make a wallet, collect coins, trade, launch your own coin. Every Koinos Tools page is in it.';
 
 export const CHAPTERS = [
   {
@@ -40,7 +40,7 @@ export const CHAPTERS = [
       },
       {
         id: 'what-is-koinos',
-        text: 'What is Koinos? It is like a big notebook that everyone shares. Everyone can read it. Nobody can rub anything out.',
+        text: 'What is Koinos? It is like a big notebook that everyone shares. Everyone can read it. Nobody can erase anything.',
         scene: { bg: 'chain', cast: ['sam:point:wow'], props: ['blocks'] },
         tools: [],
         toy: 'notebook',
@@ -88,7 +88,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-welcome',
-        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You earn it by reading! Claim your welcome gift.',
+        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
         tools: ['airdrop-claims'],
         action: 'claim-welcome',
@@ -393,7 +393,7 @@ export const CHAPTERS = [
       },
       {
         id: 'burn',
-        text: 'Some people burn KOIN to get VHP and help make blocks. They earn new KOIN for it. The calculator shows how much.',
+        text: 'Some people burn KOIN to get VHP and help make blocks. They get new KOIN for it. The calculator shows how much.',
         scene: { bg: 'night', cast: ['ana:cheer'], props: ['fire', 'coins'] },
         tools: ['burn-rewards'],
       },
