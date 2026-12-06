@@ -26,7 +26,8 @@ let base;
 let browser;
 
 before(async () => {
-  // the guest wallet needs koilib in site/lib/ (git-ignored, copied by build:site)
+  // the guest wallet needs koilib in site/lib/ (git-ignored, copied by build:site). test:layout runs the
+  // files one at a time, because layout.e2e.js rebuilds site/lib/ too.
   execFileSync(process.execPath, ['scripts/build-site.js'], { cwd: ROOT, stdio: 'ignore' });
   server = createSiteServer(SITE);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
