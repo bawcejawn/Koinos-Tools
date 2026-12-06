@@ -171,7 +171,10 @@ function render(r) {
 const params = new URLSearchParams(location.search);
 const linkedId = params.get('id');
 if (linkedId && /^0x1220[0-9a-f]{64}$/.test(linkedId)) {
-  if (params.get('network') === 'local') ui.network.value = 'local';
+  if (params.get('network') {
+    ui.network.value = 'local';
+    ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
+  }
   ui.input.value = linkedId;
   run();
 }

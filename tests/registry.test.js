@@ -109,7 +109,7 @@ test('status is a badge on the card; tools not live yet sit in one folded "Comin
   assert.match(renderCard({ ...base, kind: 'standard' }), />Standard</);
   const groups = renderGroups({ tools: [base, { ...base, id: 'b', number: 2, status: 'live', page: 'b' }] });
   assert.match(groups, /1 tool</);
-  assert.match(groups, /<section class="group soon" id="group-soon" data-group="soon"><details><summary><h2>Coming soon <span class="count">1 tool<\/span>/);
+  assert.match(groups, /<section class="group soon" id="group-soon" data-group="soon"><h2>Coming soon <span class="count">1 tool<\/span><\/h2><details><summary>/);
   assert.ok(groups.indexOf('data-id="b"') < groups.indexOf('group-soon'), 'live tools first, coming soon last');
 });
 

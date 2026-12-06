@@ -46,19 +46,16 @@
 
     <h2>Find claims</h2>
     <div class="form">
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-          <option value="custom">Another node…</option>
-        </select>
-        <div id="custom-row" hidden>
-          <label for="custom-url">Node address</label>
-          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-        </div>
-      </details>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
       <div id="contract-row" hidden>
         <label for="contract">Claims contract address (test chains only)</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">

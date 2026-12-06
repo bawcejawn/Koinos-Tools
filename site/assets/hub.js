@@ -14,7 +14,7 @@ function applySearch(registry, query) {
   document.getElementById('hub-count').textContent = text;
   // A search that finds a tool still being built opens the folded "Coming soon" list.
   const soon = target.querySelector('#group-soon details');
-  if (soon) soon.open = String(query).trim() !== '' && groups.soon > 0;
+  if (soon && String(query).trim() !== '') soon.open = groups.soon > 0;
 }
 
 try {

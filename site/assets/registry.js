@@ -160,7 +160,8 @@ export function renderGroups(registry) {
   if (soon.length > 0) {
     groups.push([
       '<section class="group soon" id="group-soon" data-group="soon">',
-      `<details><summary><h2>Coming soon <span class="count">${soon.length} ${soon.length === 1 ? 'tool' : 'tools'}</span></h2></summary>`,
+      `<h2>Coming soon <span class="count">${soon.length} ${soon.length === 1 ? 'tool' : 'tools'}</span></h2>`,
+      `<details><summary>Show what is being built next</summary>`,
       `<div class="cards">${soon.map(renderCard).join('\n')}</div>`,
       '</details></section>',
     ].join(''));

@@ -58,19 +58,16 @@
 
     <h3>Get your own @name</h3>
     <div class="form">
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-          <option value="custom">Another node…</option>
-        </select>
-        <div id="custom-row" hidden>
-          <label for="custom-url">Node address</label>
-          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        </div>
-      </details>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+      </div>
       <div id="contract-row" hidden>
         <label for="contract">Nicknames contract on that chain</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">

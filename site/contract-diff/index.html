@@ -89,8 +89,8 @@
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { compareVersions, readVersions } from 'koinos-tools/tools/contract-diff/src/diff.js';
 
 const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
-const [newest, before] = versions;
-console.log(compareVersions(before, newest).notes); // plain-words lines</pre></div>
+const [newest, before] = versions; // newest first
+if (before) console.log(compareVersions(before, newest).notes); // plain-words lines</pre></div>
 
     <details>
       <summary>For developers</summary>

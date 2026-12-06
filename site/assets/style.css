@@ -260,11 +260,8 @@ a.task:hover, a.task:focus-visible { border-color: var(--accent); box-shadow: 0 
 .tool-card.status-live:hover, .tool-card.status-live:focus-within { border-color: var(--accent); }
 .tool-card.status-live:hover h3 a, .tool-card.status-live:focus-within h3 a { color: var(--accent); }
 .tool-card.status-planned, .tool-card.status-building { border-style: dashed; }
-.group.soon summary { list-style: none; }
-.group.soon summary::-webkit-details-marker { display: none; }
-.group.soon summary h2 { display: inline; color: var(--muted); }
-.group.soon summary h2::before { content: "▸ "; }
-.group.soon details[open] summary h2::before { content: "▾ "; }
+.group.soon h2 { color: var(--muted); }
+.group.soon summary { color: var(--accent); margin-bottom: .75rem; }
 .more-links { margin-top: 2rem; font-weight: 600; }
 
 /* Tool pages: icon and name, one plain line, quick facts; then two cards (What / Why, with an

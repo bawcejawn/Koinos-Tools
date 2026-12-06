@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { escapeHtml } from '../site/assets/registry.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -72,7 +73,7 @@ for (const tool of pages) {
   test(`${tool.page}: header shows the tool's icon, a one-line tagline and quick facts`, () => {
     assert.match(header, /<a class="back" href="\.\.\/">← All tools<\/a>/);
     assert.ok(header.includes(`<div class="title-row"><span class="tool-icon" aria-hidden="true">${tool.icon}</span><h1>`), `${file}: icon from site/tools.json`);
-    assert.ok(header.includes(`<p class="tagline">${tool.tagline}.</p>`), `${file}: tagline from site/tools.json`);
+    assert.ok(header.includes(`<p class="tagline">${escapeHtml(tool.tagline).replaceAll('&#39;', "'")}.</p>`), `${file}: tagline from site/tools.json`);
     const facts = header.match(/<ul class="facts" aria-label="At a glance">([\s\S]*?)<\/ul>/);
     assert.ok(facts, `${file}: quick facts`);
     const items = [...facts[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));
@@ -98,9 +99,16 @@ for (const tool of pages) {
     assert.ok(steps.length >= 2 && steps.length <= 7, `${file}: 2 to 7 steps (${steps.length})`);
   });
 
-  test(`${tool.page}: a network picker on a read-only page sits under Advanced`, () => {
-    if (!html.includes('<select id="network">') || tool.category === 'create' || ['twap-price', 'cross-chain-swap'].includes(tool.page)) return;
+  // Pages that send transactions keep the network in sight: picking the test chain is a real choice there.
+  const SENDS = ['airdrop', 'airdrop-claims', 'names', 'twap-price', 'cross-chain-swap'];
+  test(`${tool.page}: a network picker on a read-only page sits under Advanced, and opens when a link picks another`, () => {
+    if (!html.includes('<select id="network">') || tool.category === 'create' || SENDS.includes(tool.page)) {
+      assert.doesNotMatch(html, /class="advanced"[\s\S]*id="network"/, `${file}: keep the network visible here`);
+      return;
+    }
     assert.match(html, /<details class="advanced">\s*<summary>Advanced: network \(default: Koinos mainnet\)<\/summary>\s*<label for="network">Network<\/label>\s*<select id="network">/);
+    const app = read(`site/${tool.page}/app.js`);
+    if (/get\('network'\)/.test(app)) assert.match(app, /network\.closest\('details'\)\?\.setAttribute\('open', ''\)/, `${file}: a link that picks another network opens Advanced`);
   });
 }
 
