@@ -26,8 +26,8 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   assert.ok(files.includes('lib/koilib/LICENSE') && files.includes('LICENSE') && files.includes('.nojekyll'));
   // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
   assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
-  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/style.css', 'assets/wallet.js']);
-  assert.equal(files.length, bookFiles.length + 3 + 8 + 3 + 1); // + sw.js
+  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/wallet.js']);
+  assert.equal(files.length, bookFiles.length + 5 + 8 + 3 + 1); // + sw.js
 
   // Tool links go to the Koinos Tools site; everything the book loads stays on its own site.
   assert.equal(readFileSync(join(out, 'where.js'), 'utf8').match(/TOOLS_BASE = '([^']+)'/)[1], TOOLS_SITE);
@@ -85,6 +85,20 @@ test('the hub shows the book\'s own address with a Copy button', async () => {
   assert.match(hub, /<script type="module" src="\.\/assets\/copy\.js"><\/script>/);
 });
 
+test('every module wallet.js imports is exported with it, so the book site loads', async () => {
+  const { SHARED } = await import('../src/export.js');
+  const { readFileSync } = await import('node:fs');
+  const sent = new Set(SHARED.map(([from]) => from));
+  const seen = ['assets/wallet.js'];
+  for (const file of seen) {
+    const src = readFileSync(new URL(`../../../site/${file}`, import.meta.url), 'utf8');
+    for (const [, rel] of src.matchAll(/^import[^'"]*['"](\.\/[^'"]+)['"]/gm)) {
+      const dep = `assets/${rel.slice(2)}`;
+      assert.ok(sent.has(dep), `${file} imports ${dep}: add it to SHARED`);
+      if (!seen.includes(dep)) seen.push(dep);
+    }
+  }
+});
 
 // ---- the book as an app: install, icons, offline copy ----
 const pngSize = (buf) => {
