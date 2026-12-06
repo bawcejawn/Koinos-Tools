@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src https://afewpools.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Swap links and swap box · Koinos Tools</title>
+  <meta name="description" content="Make a link that opens a ready-made swap on A Few Pools, or copy the A Few Pools swap box for your own site. Links only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔗</span><h1>Swap links and swap box</h1></div>
+    <p class="tagline">Make a link that opens a ready-made swap on A Few Pools.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Links only</li><li>Swaps happen on A Few Pools</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Pick two tokens and an amount. You get a link that opens that exact swap on A Few Pools, and a snippet that puts the A Few Pools swap box on your own website.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Friends click once and see the swap ready to go. No hunting for tokens, no fake token by mistake: only official tokens work.</p>
+        <p class="example"><strong>Example:</strong> you tell your group "get some UP". Paste a link that opens 10 KOIN for UP on A Few Pools.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Pick what you pay and what you get.</li>
+      <li>Type an amount, or leave it empty.</li>
+      <li>Copy the link, or copy the swap box for your website.</li>
+      <li>Whoever clicks swaps on A Few Pools, in their own wallet.</li>
+    </ol>
+    <p class="notice safe">Links only. This page never asks for a wallet, a key or a seed phrase, reads no chain and sends nothing. Not advice.</p>
+
+    <h2>Make a swap link</h2>
+    <div class="form">
+      <details class="advanced">
+        <summary>Advanced: network and look</summary>
+        <p class="hint">A Few Pools runs on Koinos mainnet, so these links always open mainnet. Nothing here reads a chain, so there is no test chain to pick. To try swaps on a test chain, use the <a href="../swap-quote/">swap quote</a> page.</p>
+        <label for="theme">Swap box colors</label>
+        <select id="theme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </details>
+      <label for="from">You pay</label>
+      <select id="from"></select>
+      <label for="to">You get</label>
+      <select id="to"></select>
+      <label for="amount">Amount you pay (optional)</label>
+      <input id="amount" type="text" inputmode="decimal" placeholder="10" autocomplete="off" spellcheck="false">
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results">
+      <h3>Your link</h3>
+      <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
+      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
+
+      <h3>Swap box for your website</h3>
+      <p class="hint">Paste this where your site allows HTML. The box shows a live quote and opens A Few Pools to swap; nothing is signed inside it.</p>
+      <div class="code"><button type="button" class="copy" data-copy="embed">Copy</button><pre id="embed"></pre></div>
+      <p><button id="preview" type="button" class="secondary">Show the box here</button></p>
+      <div id="preview-box"></div>
+
+      <h3>Plain link for forums and chats</h3>
+      <div class="code"><button type="button" class="copy" data-copy="link-html">Copy</button><pre id="link-html"></pre></div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make the same links from your own code (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { swapLink, embedSnippet } from 'koinos-tools/tools/swap-links/src/links.js';
+
+console.log(swapLink({ from: 'KOIN', to: 'UP', amount: '10' }));
+console.log(embedSnippet({ from: 'KOIN', to: 'vUSDT', theme: 'light' }));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The link is A Few Pools' own swap page with the tokens and amount filled in. Tokens are written as their addresses, so a look-alike symbol can never sneak in.</li>
+        <li>The swap box is A Few Pools' own box in a frame. It only runs its own page and opens afewpools.com in a new tab to swap.</li>
+        <li>Only A Few Pools' official tokens are offered; each one is on this site's <a href="../token-list/">verified token list</a>.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>A Few Pools has the swap page and the box at afewpools.com. This page only makes the links to them, for people who do not want to type addresses.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies. Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/swap-links">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

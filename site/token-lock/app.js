@@ -6,7 +6,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
-  readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, sendAction, setupTokenLock, sha256Hex,
+  readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
@@ -316,12 +316,24 @@ async function poolItem(pool) {
       : 'No rewards are being paid right now.',
   }));
   li.append(el('p', { text: `Rewards added ${await show(pool.rewardsFunded, pool.rewardToken)}, paid ${await show(pool.rewardsPaid, pool.rewardToken)}.` }));
+  if (pool.bonusToken) {
+    const bonusT = await tokenInfo(pool.bonusToken).catch(() => ({ symbol: '?' }));
+    li.append(el('p', {
+      text: pool.bonusPeriodEndMs > BigInt(Date.now())
+        ? `Bonus: about ${await show(bonusPerDay(pool), pool.bonusToken)} ${bonusT.symbol} a day in all, until about ${when(pool.bonusPeriodEndMs)}.`
+        : `Bonus token ${bonusT.symbol}: no bonus is being paid right now.`,
+    }));
+  }
+  // Every option in plain words, so stakers know the rules before they stake.
+  const amounts = new Map();
+  for (const v of [pool.minStake, pool.maxPerWallet, pool.maxTotal]) amounts.set(v, await show(v, pool.stakeToken));
+  li.append(el('ul', {}, ...describePoolOptions(pool, Date.now(), (v) => amounts.get(v) ?? String(v)).map((o) => el('li', { text: `${o.label}: ${o.value}` }))));
   const wallet = $('wallet').value;
   let stake = null;
   if (wallet) {
     try {
       stake = await readStake(conn().provider, state.locker, pool.id, wallet);
-      li.append(el('p', { text: `Your wallet: staked ${await show(stake.staked, pool.stakeToken)}, rewards to collect ${await show(stake.earned, pool.rewardToken)}.` }));
+      li.append(el('p', { text: `Your wallet: staked ${await show(stake.staked, pool.stakeToken)}, rewards to collect ${await show(stake.earned, pool.rewardToken)}${pool.bonusToken ? `, bonus to collect ${await show(stake.bonusEarned, pool.bonusToken)}` : ''}.${stake.unlockMs > BigInt(Date.now()) ? ` Locked until ${when(stake.unlockMs)}.` : ''}` }));
     } catch { /* shown without the wallet's part */ }
   }
   const actions = el('div', { class: 'entry-actions' });
@@ -333,8 +345,11 @@ async function poolItem(pool) {
   button('Stake', () => prepare('stake', { pool }));
   if (stake?.staked > 0n) button('Take stake back', () => prepare('unstake', { pool, stake }));
   if (stake?.earned > 0n) button('Collect rewards', () => prepare('claim_rewards', { pool, stake }));
+  if (stake?.bonusEarned > 0n) button('Collect bonus', () => prepare('claim_bonus', { pool, stake }));
   if (wallet && wallet === pool.admin) {
     button('Add rewards', () => prepare('fund_pool', { pool }));
+    if (pool.bonusToken) button('Add bonus', () => prepare('fund_bonus', { pool }));
+    button('Loosen limits', () => prepare('loosen_pool_limits', { pool }));
     button('Hand over admin', () => prepare('set_pool_admin', { pool }));
   }
   li.append(actions);
@@ -362,9 +377,12 @@ const FIELDS = {
   claim_lock: { title: 'Claim what has unlocked. Anyone may press it: the tokens only ever go to the lock\'s wallet.' },
   set_beneficiary: { title: 'Hand this lock to another wallet.', address: 'New wallet' },
   extend_lock: { title: 'Keep this lock locked for longer. It can never be shortened again.', date: true },
-  stake: { title: 'Stake tokens in this pool. You can take them back at any time.', amount: 'Amount to stake' },
-  unstake: { title: 'Take your stake back. Rewards stay for you: collect them with Collect rewards.', amount: 'Amount to take back' },
+  stake: { title: 'Stake tokens in this pool. Read its lock time above first.', amount: 'Amount to stake' },
+  unstake: { title: 'Take your stake back. Rewards stay for you: collect them with Collect rewards (leaving before a lock time ends may give them up: the review says).', amount: 'Amount to take back' },
   claim_rewards: { title: 'Collect the rewards you have earned.' },
+  claim_bonus: { title: 'Collect the bonus rewards you have earned.' },
+  fund_bonus: { title: 'Add bonus rewards. They are paid out evenly over the days you pick. You can not take them back.', amount: 'Bonus rewards to add', days: true },
+  loosen_pool_limits: { title: 'Make the pool easier to join. Limits can never be made tighter again.', limits: true },
   fund_pool: { title: 'Add rewards. They are paid out evenly over the days you pick. You can not take them back.', amount: 'Rewards to add', days: true },
   set_pool_admin: { title: 'Hand this pool to another admin.', address: 'New admin' },
 };
@@ -390,15 +408,17 @@ function prepare(kind, ctx) {
   $('act-address-row').hidden = !f.address;
   $('act-address-label').textContent = f.address ?? 'Address';
   $('act-date-row').hidden = !f.date;
-  for (const id of ['act-amount', 'act-address', 'act-date']) $(id).value = '';
+  $('act-limits-row').hidden = !f.limits;
+  for (const id of ['act-amount', 'act-address', 'act-date', 'act-min', 'act-max-wallet', 'act-max-total']) $(id).value = '';
   say('status', 'Fill in what is asked (if anything), then press Review.');
   $('act-fields').scrollIntoView({ block: 'nearest' });
-  if (!f.amount && !f.address && !f.date && !f.days) review();
+  if (!f.amount && !f.address && !f.date && !f.days && !f.limits) review();
 }
 
 function tokenOf(kind, ctx) {
   if (ctx.lock) return ctx.lock.token;
   if (kind === 'fund_pool' || kind === 'claim_rewards') return ctx.pool.rewardToken;
+  if (kind === 'fund_bonus' || kind === 'claim_bonus') return ctx.pool.bonusToken;
   if (ctx.pool) return ctx.pool.stakeToken;
   return null;
 }
@@ -413,6 +433,7 @@ async function review() {
     if (!wallet) throw new Error('Connect Kondor and pick your wallet first (step 1).');
     const params = {
       amount: $('act-amount').value, days: $('act-days').value, beneficiary: $('act-address').value, admin: $('act-address').value, end: $('act-date').value,
+      minStake: $('act-min').value, maxPerWallet: $('act-max-wallet').value, maxTotal: $('act-max-total').value,
     };
     if (state.pending.params) Object.assign(params, state.pending.params);
     const token = state.pending.token ?? tokenOf(kind, ctx);
@@ -439,7 +460,8 @@ async function review() {
 }
 
 $('act-review').addEventListener('click', review);
-for (const id of ['act-amount', 'act-days', 'act-address', 'act-date', 'network', 'custom-url', 'locker']) $(id).addEventListener('input', clearReview);
+for (const id of ['act-amount', 'act-days', 'act-address', 'act-date', 'act-min', 'act-max-wallet', 'act-max-total', 'network', 'custom-url', 'locker']) $(id).addEventListener('input', clearReview);
+$('pl-schedule').addEventListener('change', () => { $('pl-steps-row').hidden = $('pl-schedule').value !== 'decaying'; });
 
 $('lk-mode').addEventListener('change', () => {
   const vesting = $('lk-mode').value === 'vesting';
@@ -467,8 +489,24 @@ $('lk-review').addEventListener('click', () => {
 });
 
 $('pl-review').addEventListener('click', () => {
-  state.pending = { kind: 'create_pool', ctx: {}, token: null, params: { stakeToken: $('pl-stake').value.trim(), rewardToken: $('pl-reward').value.trim(), title: $('pl-title').value } };
+  const stakeToken = $('pl-stake').value.trim();
+  state.pending = {
+    kind: 'create_pool',
+    ctx: {},
+    // Amounts (minimum, most per wallet, most in all) are in the stake token's decimals.
+    token: stakeToken,
+    params: {
+      stakeToken, rewardToken: $('pl-reward').value.trim(), title: $('pl-title').value, startDays: $('pl-start').value, schedule: $('pl-schedule').value,
+      decaySteps: $('pl-steps').value, lockDays: $('pl-lock').value, earlyExit: $('pl-early').checked, minStake: $('pl-min').value,
+      maxPerWallet: $('pl-max-wallet').value, maxTotal: $('pl-max-total').value, bonusToken: $('pl-bonus').value.trim(),
+    },
+  };
   $('act-fields').hidden = true;
+  if (!ADDRESS.test(stakeToken)) {
+    clearReview();
+    say('status', 'Token people stake: paste a Koinos token address.', 'bad');
+    return;
+  }
   review();
 });
 

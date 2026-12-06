@@ -392,6 +392,7 @@ fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; p
 fieldset.network-switch label { font-weight: 400; }
 .afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
 .afp-cta .hint { margin: 0; flex: 1 1 18rem; }
+.swap-frame { border: 0; max-width: 100%; }
 
 /* Wallet pages as one app (site/assets/related.js tabs, wallet.js connect prompt, viewer.js reports). */
 .viewer-app { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 1rem 1.2rem 1.3rem; margin: 1.5rem 0; box-shadow: 0 6px 24px rgba(40, 20, 90, .06); }

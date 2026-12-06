@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Launch a token · Koinos Tools</title>
-  <meta name="description" content="Launch your own Koinos token in a few minutes, with optional buy and sell taxes that can only go down, from open, checked code. Signed in your own Kondor wallet.">
+  <meta name="description" content="Launch your own Koinos token in a few minutes, from open, checked code: optional taxes, team share, capped minting and launch limits, each shown to buyers and only able to get better for them. Signed in your own Kondor wallet.">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (token supplies up to 2^64 - 1). -->
   <script src="../lib/long/index.js"></script>
@@ -28,11 +28,11 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>A form that launches a real Koinos token from one open, checked template. You pick the name, symbol and supply, and if you want, a buy and sell tax.</p>
+        <p>A form that launches a real Koinos token from one open, checked template. You pick the name, symbol and supply, and if you want, taxes, a team share, capped minting and launch limits.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
-        <p>Buyers can read the rules, and they can never get worse: no new tokens can be made, a tax is at most 10% and can only go down, nobody can be frozen.</p>
+        <p>Every option is honest by force: buyers see it on chain in plain words, and it can only ever get better for them. A tax is at most 10% and only goes down, a team share must unlock slowly, minting has a hard cap and an end date, nobody can be frozen.</p>
         <p class="example"><strong>Example:</strong> your community wants its own token, with 2% of each sale going to the project wallet. Fill in the form, launch, add it to a pool. Done in minutes.</p>
       </section>
     </div>
@@ -47,7 +47,7 @@
     <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 4 (<a href="../local-chain/">how to start one</a>).</p>
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 5 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Your token</h3>
     <div class="form">
@@ -55,11 +55,11 @@
       <input id="name" type="text" placeholder="My Token" autocomplete="off" spellcheck="false" maxlength="32">
       <label for="symbol">Symbol</label>
       <input id="symbol" type="text" placeholder="MYTKN" autocomplete="off" spellcheck="false" maxlength="10">
-      <label for="supply">Total supply (all of it goes to the owner)</label>
+      <label for="supply">Supply for the owner (the team share in step 3 comes on top)</label>
       <input id="supply" type="text" inputmode="decimal" placeholder="1000000" autocomplete="off" maxlength="30">
       <label for="decimals">Decimals</label>
       <input id="decimals" type="text" inputmode="numeric" value="8" autocomplete="off" maxlength="2">
-      <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later.</p>
+      <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later, unless you pick capped minting in step 3.</p>
     </div>
     </section>
 
@@ -72,7 +72,9 @@
       <input id="sell-tax" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="5">
       <label for="tax-to">Tax wallet (who receives the tax)</label>
       <input id="tax-to" type="text" placeholder="1... (empty = your owner wallet)" autocomplete="off" spellcheck="false" maxlength="40">
-      <label><input id="burn-tax" type="checkbox"> Burn the tax instead (it is destroyed, so the supply shrinks)</label>
+      <label><input id="burn-tax" type="checkbox"> Burn all of the tax instead (it is destroyed, so the supply shrinks)</label>
+      <label for="tax-burn-share">Or burn part of it: burned share, in % (0 to 100)</label>
+      <input id="tax-burn-share" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="6">
       <p class="hint" id="tax-example"></p>
       <p class="hint">Only sends to and from the pools you mark pay the tax: buys, sells, and adding or taking out
         liquidity (your own wallet is tax-free). Sending between wallets is always free. A seller pays the sell tax on
@@ -81,7 +83,60 @@
     </section>
 
     <section class="step-card">
-    <h3>3. Safety</h3>
+    <h3>3. More options (all optional)</h3>
+    <p class="hint">Each one is shown to buyers, and after launch it can only change in their favour.</p>
+    <div class="form options">
+      <label><input id="opt-team" type="checkbox"> Team share, unlocked slowly</label>
+      <div id="row-team" hidden>
+        <label for="team-amount">Team tokens (on top of the supply)</label>
+        <input id="team-amount" type="text" inputmode="decimal" placeholder="100000" autocomplete="off" maxlength="30">
+        <label for="team-wallet">Team wallet (receives them as they unlock)</label>
+        <input id="team-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="team-days">Unlock over how many days (30 or more)</label>
+        <input id="team-days" type="text" inputmode="numeric" value="180" autocomplete="off" maxlength="4">
+        <label for="team-cliff">Nothing unlocks for the first … days (cliff, 0 = none)</label>
+        <input id="team-cliff" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="4">
+        <p class="hint">The token itself holds the team share. Nobody, not even you, can release it sooner.</p>
+      </div>
+      <label><input id="opt-mint" type="checkbox"> Capped minting (you can make more tokens later)</label>
+      <div id="row-mint" hidden>
+        <label for="mint-cap">Most tokens that can ever exist (the cap)</label>
+        <input id="mint-cap" type="text" inputmode="decimal" placeholder="2000000" autocomplete="off" maxlength="30">
+        <label for="mint-days">Minting ends after how many days (1 to 3650)</label>
+        <input id="mint-days" type="text" inputmode="numeric" value="365" autocomplete="off" maxlength="4">
+        <p class="hint">Buyers see "NOT a fixed supply" until minting ends. You can lower the cap or end it early, never raise or extend it.</p>
+      </div>
+      <label><input id="opt-limits" type="checkbox"> Launch limits against snipers</label>
+      <div id="row-limits" hidden>
+        <label for="max-wallet">Max per wallet, in % of all tokens (0.1 or more; 0 = none)</label>
+        <input id="max-wallet" type="text" inputmode="decimal" value="2" autocomplete="off" maxlength="6">
+        <label for="max-tx">Max per buy or sell, in % (0.1 or more; 0 = none)</label>
+        <input id="max-tx" type="text" inputmode="decimal" value="1" autocomplete="off" maxlength="6">
+        <label for="limits-days">Limits switch off after how many days (1 to 30)</label>
+        <input id="limits-days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
+        <p class="hint">Pools and tax-free addresses skip them. You can only loosen them.</p>
+      </div>
+      <label><input id="opt-start" type="checkbox"> Trading starts later</label>
+      <div id="row-start" hidden>
+        <label for="trading-hours">Trading with pools opens after how many hours (1 to 720)</label>
+        <input id="trading-hours" type="text" inputmode="numeric" value="24" autocomplete="off" maxlength="3">
+        <p class="hint">Gives you time to add liquidity first. You can only open it sooner.</p>
+      </div>
+      <label><input id="opt-about" type="checkbox"> Logo, website and description</label>
+      <div id="row-about" hidden>
+        <label for="logo-url">Logo link (https://…)</label>
+        <input id="logo-url" type="text" placeholder="https://" autocomplete="off" spellcheck="false" maxlength="200">
+        <label for="website">Website (https://…)</label>
+        <input id="website" type="text" placeholder="https://" autocomplete="off" spellcheck="false" maxlength="200">
+        <label for="description">Short description (up to 280 signs)</label>
+        <input id="description" type="text" autocomplete="off" maxlength="280">
+        <p class="hint">Saved on chain. Every later change is counted and public.</p>
+      </div>
+    </div>
+    </section>
+
+    <section class="step-card">
+    <h3>4. Safety</h3>
     <div class="form">
       <label><input id="lock-code" type="checkbox" checked> Lock the code forever (recommended)</label>
       <p class="hint">Nobody can ever change the token's code, not even you. Buyers trust this most. You can also lock
@@ -90,7 +145,7 @@
     </section>
 
     <section class="step-card">
-    <h3>4. Launch</h3>
+    <h3>5. Launch</h3>
     <div class="form">
       <label for="network">Network</label>
       <select id="network">
@@ -142,7 +197,43 @@
         <option value="set_tax_to">Change where the tax goes</option>
         <option value="lock_code">Lock the code forever</option>
         <option value="transfer_ownership">Hand over or give up ownership</option>
+        <option value="mint">Make new tokens (mintable tokens only)</option>
+        <option value="limit_minting">Lower the mint cap or end minting</option>
+        <option value="set_tax_burn">Burn a bigger share of the tax</option>
+        <option value="loosen_limits">Loosen or end the launch limits</option>
+        <option value="set_trading_start">Open trading now</option>
+        <option value="set_metadata">Change logo, website or description</option>
       </select>
+      <div id="row-amount" hidden>
+        <label for="action-amount">How many tokens</label>
+        <input id="action-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+      </div>
+      <div id="row-mintcap" hidden>
+        <label for="action-cap">New cap (lower than now)</label>
+        <input id="action-cap" type="text" inputmode="decimal" autocomplete="off" maxlength="30">
+        <label for="action-days">Minting ends in … days (empty = keep the date)</label>
+        <input id="action-days" type="text" inputmode="numeric" autocomplete="off" maxlength="4">
+        <label><input id="action-close" type="checkbox"> End minting forever now</label>
+      </div>
+      <div id="row-percent" hidden>
+        <label for="action-percent">Burned share of the tax, in %</label>
+        <input id="action-percent" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+      </div>
+      <div id="row-limits-action" hidden>
+        <label for="action-max-wallet">New max per wallet, in % (empty = keep, 0 = none)</label>
+        <input id="action-max-wallet" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+        <label for="action-max-tx">New max per buy or sell, in % (empty = keep, 0 = none)</label>
+        <input id="action-max-tx" type="text" inputmode="decimal" autocomplete="off" maxlength="6">
+        <label><input id="action-remove-limits" type="checkbox"> Remove both limits now</label>
+      </div>
+      <div id="row-about-action" hidden>
+        <label for="action-logo">Logo link</label>
+        <input id="action-logo" type="text" autocomplete="off" spellcheck="false" maxlength="200">
+        <label for="action-website">Website</label>
+        <input id="action-website" type="text" autocomplete="off" spellcheck="false" maxlength="200">
+        <label for="action-description">Description</label>
+        <input id="action-description" type="text" autocomplete="off" maxlength="280">
+      </div>
       <div id="row-taxes" hidden>
         <label for="action-buy">New buy tax, in %</label>
         <input id="action-buy" type="text" inputmode="decimal" autocomplete="off" maxlength="5">
@@ -173,11 +264,19 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The template is an AssemblyScript KCS-4 token (<code>koinos-tools-launch-token/1</code>), MIT licensed. Its
+      <p>The template is an AssemblyScript KCS-4 token (<code>koinos-tools-launch-token/2</code>; older <code>/1</code> builds stay recognized), MIT licensed. Its
         KCS-4 part follows the Koinos Box token by Julián González (MIT). Code fingerprint (SHA-256) of the build this
         page uploads: <code id="fingerprint" class="addr"></code>. The build is reproducible: CI rebuilds it and checks
         that fingerprint on every change.</p>
-      <p>Rules in the code: fixed supply (<code>mint</code> always fails); <code>buy_tax_bps</code> and
+      <p>Template /2 options (<code>get_token_settings</code> fields 14 to 32): <code>mint_cap</code> and
+        <code>mint_end_ms</code> (0 = fixed supply; only lowered by <code>limit_minting</code>; <code>minted</code> counts every
+        token ever made, so burns never make room); a team share held by the token's own address and paid only to
+        <code>team_wallet</code> by <code>claim_team</code> (anyone may call it; at least 30 days, optional cliff);
+        <code>max_wallet</code> and <code>max_tx</code> (at least 0.1% of the supply, end within 30 days, only loosened);
+        <code>trading_start_ms</code> (within 30 days, only sooner; before it the owner may only send to a pool, to add liquidity);
+        <code>tax_burn_bps</code> (only raised); <code>logo_url</code>, <code>website</code>, <code>description</code>
+        (counted in <code>metadata_changes</code>).</p>
+      <p>Rules in the code: a fixed supply refuses <code>mint</code> forever; <code>buy_tax_bps</code> and
         <code>sell_tax_bps</code> at most 1000 and only ever lowered; a buy is a transfer from a listed pool (the buyer
         receives less), a sell is a transfer to a listed pool (the seller pays the tax on top, so the pool receives
         exactly what it priced; an allowance is spent for the amount only, the tax is taken on top); pool to pool is not

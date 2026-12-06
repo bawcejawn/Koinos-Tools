@@ -25,7 +25,7 @@ import { readRewardToken } from '../../book-rewards/src/rewards.js';
 export const TEMPLATE = 'koinos-tools-book-sponsor/1';
 // SHA-256 of every sponsor build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  'f0b534224ccbb42af151fee3aea462452d1c42b2972a28561e3624891ad2dccd': TEMPLATE,
+  'fdc1ebd4d9eee6c9d393656f0996cf88fb18b03f7aea86cb8d481a8a37201611': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -33,9 +33,11 @@ export const DROP_ID = /^[a-z0-9-]{1,24}$/;
 export const MAX_TOKENS = 10;
 export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const CLAIM_ENTRY = 0xdd1b3c31;
-// A claim used about 1.75 million (0.0175 KOIN) of Mana on a local chain. min_rc must leave room for the
-// biggest claim transaction the sponsor accepts, so a claim never runs out of Mana and fails at its cost.
-export const MIN_RC_FLOOR = 5_000_000n;
+// A BUN claim used about 2.4 million Mana on a local chain, and the costliest claim there can be (a holders-only
+// airdrop of a token with 10 airdrops, longest ids and names) about 3.3 million (stress test in the e2e). min_rc
+// must leave room for the biggest claim the sponsor accepts, so a claim never runs out of Mana and fails at its
+// cost; Mana prices also move with the chain's resource use. So the floor is twice the costliest claim.
+export const MIN_RC_FLOOR = 7_000_000n;
 
 const sponsorContract = (address, provider, signer) => new Contract({ id: address, abi: BOOK_SPONSOR_ABI, provider, signer });
 const big = (v) => BigInt(v ?? 0);

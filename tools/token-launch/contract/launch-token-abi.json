@@ -129,7 +129,7 @@
     "mint": {
       "argument": "token.mint_args",
       "return": "token.empty_object",
-      "description": "Always refused: the supply is fixed",
+      "description": "Owner: make new tokens, only if the token was launched mintable, up to its cap and before its end date",
       "entry_point": 3698268091,
       "read_only": false,
       "entry-point": "0xdc6f17bb",
@@ -196,6 +196,60 @@
       "entry_point": 961275650,
       "read_only": false,
       "entry-point": "0x394be702",
+      "read-only": false
+    },
+    "claim_team": {
+      "argument": "token.empty_object",
+      "return": "token.uint64",
+      "description": "Send the team share that has unlocked to the team wallet (anyone may ask); returns the amount",
+      "entry_point": 1875314473,
+      "read_only": false,
+      "entry-point": "0x6fc70729",
+      "read-only": false
+    },
+    "limit_minting": {
+      "argument": "token.limit_minting_args",
+      "return": "token.empty_object",
+      "description": "Owner: lower the mint cap or end minting sooner (never higher or later)",
+      "entry_point": 1945788054,
+      "read_only": false,
+      "entry-point": "0x73fa5e96",
+      "read-only": false
+    },
+    "set_tax_burn": {
+      "argument": "token.tax_burn_args",
+      "return": "token.empty_object",
+      "description": "Owner: burn a bigger share of the tax (never smaller)",
+      "entry_point": 3962057596,
+      "read_only": false,
+      "entry-point": "0xec28337c",
+      "read-only": false
+    },
+    "loosen_limits": {
+      "argument": "token.limits_args",
+      "return": "token.empty_object",
+      "description": "Owner: raise or remove the wallet and trade limits, or end them sooner (never tighter)",
+      "entry_point": 2341722008,
+      "read_only": false,
+      "entry-point": "0x8b93d798",
+      "read-only": false
+    },
+    "set_trading_start": {
+      "argument": "token.time_args",
+      "return": "token.empty_object",
+      "description": "Owner: open trading sooner (never later)",
+      "entry_point": 357168995,
+      "read_only": false,
+      "entry-point": "0x1549f763",
+      "read-only": false
+    },
+    "set_metadata": {
+      "argument": "token.metadata_args",
+      "return": "token.empty_object",
+      "description": "Owner: change the logo link, website and description (each change is public)",
+      "entry_point": 1029287705,
+      "read_only": false,
+      "entry-point": "0x3d59af19",
       "read-only": false
     }
   },
@@ -512,6 +566,92 @@
               "lock_code": {
                 "type": "bool",
                 "id": 9
+              },
+              "mint_cap": {
+                "type": "uint64",
+                "id": 10,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "mint_end_ms": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "tax_burn_bps": {
+                "type": "uint32",
+                "id": 12
+              },
+              "max_wallet": {
+                "type": "uint64",
+                "id": 13,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_tx": {
+                "type": "uint64",
+                "id": 14,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limits_end_ms": {
+                "type": "uint64",
+                "id": 15,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "trading_start_ms": {
+                "type": "uint64",
+                "id": 16,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_wallet": {
+                "type": "bytes",
+                "id": 17,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "team_amount": {
+                "type": "uint64",
+                "id": 18,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_cliff_ms": {
+                "type": "uint64",
+                "id": 19,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_end_ms": {
+                "type": "uint64",
+                "id": 20,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "logo_url": {
+                "type": "string",
+                "id": 21
+              },
+              "website": {
+                "type": "string",
+                "id": 22
+              },
+              "description": {
+                "type": "string",
+                "id": 23
               }
             }
           },
@@ -577,6 +717,202 @@
               "max_tax_bps": {
                 "type": "uint32",
                 "id": 13
+              },
+              "mint_cap": {
+                "type": "uint64",
+                "id": 14,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "minted": {
+                "type": "uint64",
+                "id": 15,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "mint_end_ms": {
+                "type": "uint64",
+                "id": 16,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "tax_burn_bps": {
+                "type": "uint32",
+                "id": 17
+              },
+              "max_wallet": {
+                "type": "uint64",
+                "id": 18,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_tx": {
+                "type": "uint64",
+                "id": 19,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limits_end_ms": {
+                "type": "uint64",
+                "id": 20,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "trading_start_ms": {
+                "type": "uint64",
+                "id": 21,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_wallet": {
+                "type": "bytes",
+                "id": 22,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "team_amount": {
+                "type": "uint64",
+                "id": 23,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_claimed": {
+                "type": "uint64",
+                "id": 24,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_start_ms": {
+                "type": "uint64",
+                "id": 25,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_cliff_ms": {
+                "type": "uint64",
+                "id": 26,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "team_end_ms": {
+                "type": "uint64",
+                "id": 27,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "logo_url": {
+                "type": "string",
+                "id": 28
+              },
+              "website": {
+                "type": "string",
+                "id": 29
+              },
+              "description": {
+                "type": "string",
+                "id": 30
+              },
+              "launched_ms": {
+                "type": "uint64",
+                "id": 31,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "metadata_changes": {
+                "type": "uint32",
+                "id": 32
+              }
+            }
+          },
+          "limit_minting_args": {
+            "fields": {
+              "mint_cap": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "mint_end_ms": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "tax_burn_args": {
+            "fields": {
+              "tax_burn_bps": {
+                "type": "uint32",
+                "id": 1
+              }
+            }
+          },
+          "limits_args": {
+            "fields": {
+              "max_wallet": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_tx": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limits_end_ms": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "time_args": {
+            "fields": {
+              "time_ms": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "metadata_args": {
+            "fields": {
+              "logo_url": {
+                "type": "string",
+                "id": 1
+              },
+              "website": {
+                "type": "string",
+                "id": 2
+              },
+              "description": {
+                "type": "string",
+                "id": 3
               }
             }
           },

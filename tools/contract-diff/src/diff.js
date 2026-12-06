@@ -15,6 +15,7 @@ import {
 } from '../../upgrade-transparency/src/upgrades.js';
 import { entryHex, normalizeAbi } from '../../abi-registry/src/abi.js';
 import { readChainAbi, readOnlyRpc } from '../../abi-registry/src/chain.js';
+import { templateOf } from './templates.js';
 
 export { KOINOS_ADDRESS, shortSha };
 export const MAX_PAGES = 20;
@@ -211,6 +212,17 @@ export function compareVersions(a, b) {
     level = 'changed';
     notes.push(`Different code: fingerprint ${shortSha(a.codeSha256)} became ${shortSha(b.codeSha256)}.`);
   } else notes.push('The code of one side could not be read, so the code itself is not compared.');
+  // Koinos Tools templates are named, with the options each build offers.
+  const templates = { a: a.codeSha256 ? templateOf(a.codeSha256) : null, b: b.codeSha256 ? templateOf(b.codeSha256) : null };
+  if (templates.a && templates.b && templates.a.template !== templates.b.template) {
+    const added = templates.b.options.filter((o) => !templates.a.options.includes(o));
+    notes.push(`Koinos Tools template: ${templates.a.name} became ${templates.b.name}.${added.length ? ` Options the newer one offers: ${added.join(' ')}` : ''}`);
+  } else if (templates.a && templates.b) {
+    if (!sameCode) notes.push(`Both are builds of the ${templates.b.name.replace(/ \(build \d+\)$/, '')}: build ${templates.a.build} and build ${templates.b.build}. Its options: ${templates.b.options.join(' ')}`);
+    else notes.push(`It is the ${templates.b.name}. Its options: ${templates.b.options.join(' ')}`);
+  } else {
+    for (const [side, t] of [['First', templates.a], ['Second', templates.b]]) if (t) notes.push(`${side}: the ${t.name}. Its options: ${t.options.join(' ')}`);
+  }
   for (const f of flags) {
     level = f.risky ? 'warning' : level === 'same' ? 'changed' : level;
     notes.push(`${f.risky ? 'Rights gained' : 'Rights given up'}: ${f.words}`);
@@ -238,5 +250,6 @@ export function compareVersions(a, b) {
     abi,
     notes,
     level,
+    templates,
   };
 }

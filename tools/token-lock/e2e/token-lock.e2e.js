@@ -116,7 +116,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     setupDone = done;
     assert.equal(done.read.proven, true, 'its set-up transaction is found and checked on the chain');
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
-    assert.equal(done.read.knownTemplate, 'koinos-tools-token-lock/1');
+    assert.equal(done.read.knownTemplate, 'koinos-tools-token-lock/2');
     assert.equal(done.read.sealed, true);
     assert.equal(done.read.info.name, 'Test locks');
     t.diagnostic(`set up used ${done.rcUsed} rc, usage ${JSON.stringify(done.usage, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
@@ -370,6 +370,204 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await held(RWD), pool.rewardReserve);
     assert.equal(await balance(LOCKER, RWD), pool.rewardReserve);
     assert.equal(pool.rewardsPaid + pool.rewardReserve, U64_MAX);
+
+    // Template /2 at the limit: a decaying payout of 2^64-1 (8 halvings in one minute) and a bonus stream
+    // of 2^64-1 in a third token, a 2^63 stake beside dust. Never more paid than funded, dust stays tiny.
+    // Alice's first RWD all went into the first pool, so the decaying pool pays a fresh max-supply token.
+    const RW2 = await launchMax('RW2');
+    const BON = await launchMax('BON');
+    await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RW2, title: 'max decay', schedule: 1, decay_steps: 8, bonus_token: BON })]);
+    const D = (await listPools(provider, LOCKER)).find((p) => p.title === 'max decay').id;
+    const stakeD = async (s, who, amount) => raw(s, [await transferOp(s, BIG, who, LOCKER, amount), await op(s, 'stake', { id: String(D), staker: who, amount: String(amount) })]);
+    await stakeD(carol, CAROL, 1n);
+    await stakeD(bob, BOB, HALF);
+    await raw(alice, [await transferOp(alice, RW2, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    await raw(alice, [await transferOp(alice, BON, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_bonus', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    for (let k = 0; k < 10; k++) await stakeD(carol, CAROL, 1n);
+    let dp = await readPool(provider, LOCKER, D);
+    await sleep(Math.max(0, Number(dp.periodEndMs > dp.bonusPeriodEndMs ? dp.periodEndMs : dp.bonusPeriodEndMs) - Date.now()) + 2_000);
+    await chain.advanceBlocks(1);
+    const db = await readStake(provider, LOCKER, D, BOB);
+    const dc = await readStake(provider, LOCKER, D, CAROL);
+    tt.diagnostic(`decaying: earned ${db.earned} + ${dc.earned}, dust ${U64_MAX - db.earned - dc.earned}; bonus: ${db.bonusEarned} + ${dc.bonusEarned}, dust ${U64_MAX - db.bonusEarned - dc.bonusEarned}`);
+    assert.ok(db.earned + dc.earned <= U64_MAX && U64_MAX - db.earned - dc.earned <= 10_000n, 'decaying payout: all of it, never more');
+    assert.ok(db.bonusEarned + dc.bonusEarned <= U64_MAX && U64_MAX - db.bonusEarned - dc.bonusEarned <= 10_000n, 'bonus: all of it, never more');
+    assert.ok(dc.earned <= 2n * 11n && dc.bonusEarned <= 2n * 11n, 'dust earns dust');
+    await raw(bob, [await op(bob, 'claim_rewards', { id: String(D), staker: BOB })]);
+    await raw(bob, [await op(bob, 'claim_bonus', { id: String(D), staker: BOB })]);
+    await raw(bob, [await op(bob, 'unstake', { id: String(D), staker: BOB, amount: HALF.toString() })]);
+    await raw(carol, [await op(carol, 'unstake', { id: String(D), staker: CAROL, amount: '11' })]);
+    assert.equal(await balance(BOB, RW2), db.earned);
+    assert.equal(await balance(BOB, BON), db.bonusEarned);
+    dp = await readPool(provider, LOCKER, D);
+    assert.equal(dp.totalStaked, 0n);
+    assert.equal(dp.bonusPaid + dp.bonusReserve, U64_MAX);
+    assert.equal(await balance(LOCKER, BON), dp.bonusReserve);
+    assert.equal(await held(BIG), 0n);
+  });
+
+  // ---------- Pool options (template /2): each works, each is fixed or only loosens ----------
+  await t.test('pool options: start date, decaying payout, limits that only loosen, a bonus token', async () => {
+    const launch0 = async (symbol) => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      await launchToken({ provider, nodeUrl, signer: key, bytecode: readFileSync(LAUNCH_WASM), network: 'test',
+        form: { name: `Opt ${symbol}`, symbol, decimals: '0', supply: '1000000000', owner: ALICE, buyTax: '0', sellTax: '0', taxTo: '', burnTax: true, lockCode: true } });
+      return key.getAddress();
+    };
+    const RW = await launch0('RW');
+    const BN = await launch0('BN');
+    const now = await headMs();
+    const create = async (signer, args) => raw(signer, [await op(signer, 'create_pool', {
+      admin: signer.getAddress(), stake_token: TKN, reward_token: RW, title: '', start_ms: '0', schedule: 0, decay_steps: 0, lock_ms: '0', early_exit: false,
+      min_stake: '0', max_per_wallet: '0', max_total: '0', bonus_token: '', ...args,
+    })]);
+    // The contract refuses options outside its limits.
+    const year = 365n * 86_400_000n;
+    for (const [args, why] of [
+      [{ schedule: 1, decay_steps: 9 }, /halves 2 to 8 times/], [{ schedule: 1, decay_steps: 1 }, /halves 2 to 8 times/], [{ schedule: 0, decay_steps: 3 }, /no halvings/],
+      [{ schedule: 2 }, /0 = even, 1 = decaying/], [{ lock_ms: String(year + 1n) }, /at most 1 year/], [{ start_ms: String(now + year + 60_000n) }, /at most 1 year ahead/],
+      [{ early_exit: true }, /needs a lock time/], [{ bonus_token: RW }, /differ from the reward token/], [{ bonus_token: ALICE }, /bonus token must be a token contract/],
+      [{ min_stake: '10', max_per_wallet: '5' }, /at least the minimum stake/], [{ max_per_wallet: '10', max_total: '5' }, /at least the most per wallet/],
+    ]) await assert.rejects(create(alice, args), why, JSON.stringify(args));
+
+    // A decaying pool that starts in 20 seconds, with limits and a bonus token.
+    const start = (await headMs()) + 20_000n;
+    await create(alice, { title: 'opt decay', start_ms: String(start), schedule: 1, decay_steps: 2, min_stake: String(1n * E8), max_per_wallet: String(100n * E8), max_total: String(150n * E8), bonus_token: BN });
+    let p = (await listPools(provider, LOCKER)).find((x) => x.title === 'opt decay');
+    assert.equal(p.startMs, start);
+    assert.equal(p.decaying, true);
+    assert.equal(p.bonusToken, BN);
+    const stakeRaw = async (signer, amount) => raw(signer, [await transferOp(signer, TKN, signer.getAddress(), LOCKER, amount), await op(signer, 'stake', { id: String(p.id), staker: signer.getAddress(), amount: String(amount) })]);
+    // Limits.
+    await assert.rejects(stakeRaw(bob, E8 / 2n), /below this pool's minimum stake/);
+    await assert.rejects(stakeRaw(bob, 101n * E8), /over this pool's most per wallet/);
+    await stakeRaw(alice, 100n * E8);
+    await assert.rejects(stakeRaw(bob, 60n * E8), /over this pool's most in all/);
+    await act(bob, 'stake', { amount: '50' }, { pool: await readPool(provider, LOCKER, p.id) });
+    const limits = (signer, min, most, all) => op(signer, 'loosen_pool_limits', { id: String(p.id), min_stake: String(min), max_per_wallet: String(most), max_total: String(all) });
+    await assert.rejects(raw(alice, [await limits(alice, 2n * E8, 100n * E8, 150n * E8)]), /minimum stake can only go down/);
+    await assert.rejects(raw(alice, [await limits(alice, E8, 99n * E8, 150n * E8)]), /most per wallet can only go up/);
+    await assert.rejects(raw(alice, [await limits(alice, E8, 100n * E8, 149n * E8)]), /most in all can only go up/);
+    await assert.rejects(raw(bob, [await limits(bob, E8, 100n * E8, 0n)]), /authoriz/i);
+    await act(alice, 'loosen_pool_limits', { maxTotal: '0' }, { pool: await readPool(provider, LOCKER, p.id) });
+    p = await readPool(provider, LOCKER, p.id);
+    assert.equal(p.maxTotal, 0n, 'removed');
+    await assert.rejects(raw(alice, [await limits(alice, E8, 100n * E8, 200n * E8)]), /most in all can only go up or be removed/, 'no limit can not become a limit again');
+    // Rewards before the start: decaying over 60 s in 2 steps, and an even bonus.
+    const rwInfo = await readToken(provider, RW);
+    const bnInfo = await readToken(provider, BN);
+    await act(alice, 'fund_pool', { amount: '1200', days: String(60 / 86400) }, { pool: p, token: rwInfo });
+    await act(alice, 'fund_bonus', { amount: '300', days: String(60 / 86400) }, { pool: await readPool(provider, LOCKER, p.id), token: bnInfo });
+    p = await readPool(provider, LOCKER, p.id);
+    assert.equal(p.periodEndMs, start + 60_000n, 'the payout starts at the start date, not now');
+    assert.equal(p.bonusPeriodEndMs, start + 60_000n);
+    const r0 = p.rate;
+    assert.ok(r0 * 30_000n * 3n / 2n <= 1200n * SCALE, 'the halving schedule never promises more than funded');
+    await assert.rejects(raw(alice, [await transferOp(alice, RW, ALICE, LOCKER, 1n), await op(alice, 'fund_pool', { id: String(p.id), amount: '1', duration_ms: '60000' })]), /only after its payout has ended/);
+    // Before the start nothing is earned.
+    assert.equal((await readStake(provider, LOCKER, p.id, ALICE)).earned, 0n);
+    // After the first step the rate is half.
+    await sleep(Number(start + 32_000n - (await headMs())));
+    await chain.advanceBlocks(1);
+    const mid = await readPool(provider, LOCKER, p.id);
+    assert.equal(mid.rate, r0 >> 1n, 'the rate halved after the first step');
+    const midEarned = (await readStake(provider, LOCKER, p.id, ALICE)).earned + (await readStake(provider, LOCKER, p.id, BOB)).earned;
+    assert.ok(midEarned > 750n && midEarned < 900n, `about 2/3 of 1200 paid in the first half: ${midEarned}`);
+    // After the end: about all paid, never more; bonus the same; each claim pays exactly what was earned.
+    await sleep(Number(start + 62_000n - (await headMs())));
+    await chain.advanceBlocks(1);
+    const sa = await readStake(provider, LOCKER, p.id, ALICE);
+    const sb = await readStake(provider, LOCKER, p.id, BOB);
+    assert.ok(sa.earned + sb.earned <= 1200n && sa.earned + sb.earned >= 1195n, `main: ${sa.earned + sb.earned}`);
+    assert.ok(sa.bonusEarned + sb.bonusEarned <= 300n && sa.bonusEarned + sb.bonusEarned >= 298n, `bonus: ${sa.bonusEarned + sb.bonusEarned}`);
+    assert.ok(sa.earned > sb.earned * 19n / 10n, 'shared by stake (100 vs 50)');
+    const before = { rw: await balance(BOB, RW), bn: await balance(BOB, BN) };
+    await act(bob, 'claim_bonus', {}, { pool: p, stake: sb, token: bnInfo });
+    assert.equal(await balance(BOB, BN) - before.bn, sb.bonusEarned);
+    assert.equal(await balance(BOB, RW), before.rw, 'the bonus claim pays only the bonus token');
+    await act(bob, 'claim_rewards', {}, { pool: p, stake: sb, token: rwInfo });
+    assert.equal(await balance(BOB, RW) - before.rw, sb.earned);
+    p = await readPool(provider, LOCKER, p.id);
+    assert.equal(p.rewardsPaid + p.rewardReserve, 1200n);
+    assert.equal(p.bonusPaid + p.bonusReserve, 300n);
+    assert.equal(await held(RW), p.rewardReserve);
+    assert.equal(await held(BN), p.bonusReserve);
+    // Funding again after the end works (a fresh decaying payout).
+    await raw(alice, [await transferOp(alice, RW, ALICE, LOCKER, 10n), await op(alice, 'fund_pool', { id: String(p.id), amount: '10', duration_ms: '60000' })]);
+    await act(alice, 'unstake', { amount: '100' }, { pool: p, stake: sa });
+    await act(bob, 'unstake', { amount: '50' }, { pool: p, stake: await readStake(provider, LOCKER, p.id, BOB) });
+  });
+
+  await t.test('pool options: a hard lock keeps stakes in; early exit gives unclaimed rewards to the others', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    await launchToken({ provider, nodeUrl, signer: key, bytecode: readFileSync(LAUNCH_WASM), network: 'test',
+      form: { name: 'Opt LK', symbol: 'LK', decimals: '0', supply: '1000000000', owner: ALICE, buyTax: '0', sellTax: '0', taxTo: '', burnTax: true, lockCode: true } });
+    const LK = key.getAddress();
+    const lkInfo = await readToken(provider, LK);
+    const newPool = async (title, lockMs, earlyExit) => {
+      await raw(alice, [await op(alice, 'create_pool', {
+        admin: ALICE, stake_token: TKN, reward_token: LK, title, start_ms: '0', schedule: 0, decay_steps: 0, lock_ms: String(lockMs), early_exit: earlyExit,
+        min_stake: '0', max_per_wallet: '0', max_total: '0', bonus_token: '',
+      })]);
+      return (await listPools(provider, LOCKER)).find((x) => x.title === title);
+    };
+    // Hard lock: 20 seconds, no way out sooner; rewards can be claimed meanwhile.
+    let hard = await newPool('opt hard', 20_000n, false);
+    await act(alice, 'fund_pool', { amount: '600', days: String(60 / 86400) }, { pool: hard, token: lkInfo });
+    await act(bob, 'stake', { amount: '10' }, { pool: await readPool(provider, LOCKER, hard.id) });
+    let s = await readStake(provider, LOCKER, hard.id, BOB);
+    assert.ok(s.unlockMs > (await headMs()), 'locked after staking');
+    // A stake restarts the lock, so nobody else may stake in bob's name (it could keep him locked forever).
+    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'stake', { id: String(hard.id), staker: BOB, amount: '1' })]), /authoriz/i);
+    assert.equal((await readStake(provider, LOCKER, hard.id, BOB)).unlockMs, s.unlockMs, 'the unlock date did not move');
+    await assert.rejects(raw(bob, [await op(bob, 'unstake', { id: String(hard.id), staker: BOB, amount: '1' })]), /locked until/);
+    await assert.rejects(buildAction('unstake', { amount: '1' }, { locker: LOCKER, wallet: BOB, token: tknInfo, nowMs: Number(await headMs()), pool: hard, stake: s }), /locked until/);
+    await sleep(4_000);
+    await chain.advanceBlocks(1);
+    await act(bob, 'claim_rewards', {}, { pool: hard, stake: await readStake(provider, LOCKER, hard.id, BOB), token: lkInfo });
+    await sleep(Number(s.unlockMs - (await headMs())) + 2_000);
+    await chain.advanceBlocks(1);
+    await act(bob, 'unstake', { amount: '10' }, { pool: hard, stake: await readStake(provider, LOCKER, hard.id, BOB) });
+
+    // Early exit: alice and carol stake the same; alice leaves early and gives up her unclaimed rewards.
+    const carol = await chain.newAccount({ koin: '1000', token: '100' });
+    carol.provider = provider;
+    const CAROL = carol.getAddress();
+    let early = await newPool('opt early', 40_000n, true);
+    await act(alice, 'fund_pool', { amount: '600', days: String(60 / 86400) }, { pool: early, token: lkInfo });
+    await act(alice, 'stake', { amount: '10' }, { pool: await readPool(provider, LOCKER, early.id) });
+    await act(carol, 'stake', { amount: '10' }, { pool: await readPool(provider, LOCKER, early.id) });
+    await sleep(8_000);
+    await chain.advanceBlocks(1);
+    const sa = await readStake(provider, LOCKER, early.id, ALICE);
+    assert.ok(sa.earned > 0n);
+    await assert.rejects(raw(alice, [await op(alice, 'claim_rewards', { id: String(early.id), staker: ALICE })]), /once the stake's lock time is over/);
+    early = await readPool(provider, LOCKER, early.id);
+    const rateBefore = early.rate;
+    const tknBefore = await balance(ALICE);
+    const lkBefore = await balance(ALICE, LK);
+    // Leaving early must be confirmed in the call itself: without accept_forfeit the contract refuses.
+    await assert.rejects(raw(alice, [await op(alice, 'unstake', { id: String(early.id), staker: ALICE, amount: '10', accept_forfeit: false })]), /confirm you accept/);
+    const leave = await buildAction('unstake', { amount: '10' }, { locker: LOCKER, wallet: ALICE, token: tknInfo, nowMs: Number(await headMs()), pool: early, stake: sa });
+    assert.equal(leave.oneWay, true);
+    await sendAction({ provider, nodeUrl, signer: alice, locker: LOCKER, built: leave, network: 'test' });
+    assert.equal(await balance(ALICE) - tknBefore, 10n * E8, 'the stake comes back in full');
+    assert.equal(await balance(ALICE, LK), lkBefore, 'no rewards');
+    early = await readPool(provider, LOCKER, early.id);
+    assert.ok(early.recycled >= sa.earned, `the rewards went back into the payout: ${early.recycled}`);
+    assert.ok(early.rate > rateBefore, 'the payout rate rose for those who stayed');
+    assert.equal((await readStake(provider, LOCKER, early.id, ALICE)).earned, 0n);
+    // Carol stays to the end and gets (nearly) everything; never more than funded.
+    await sleep(Math.max(Number(early.periodEndMs - (await headMs())), Number((await readStake(provider, LOCKER, early.id, CAROL)).unlockMs - (await headMs()))) + 2_000);
+    await chain.advanceBlocks(1);
+    const sc = await readStake(provider, LOCKER, early.id, CAROL);
+    assert.ok(sc.earned <= 600n && sc.earned >= 590n, `carol gets the rewards alice gave up: ${sc.earned}`);
+    await act(carol, 'claim_rewards', {}, { pool: early, stake: sc, token: lkInfo });
+    await act(carol, 'unstake', { amount: '10' }, { pool: early, stake: await readStake(provider, LOCKER, early.id, CAROL) });
+    early = await readPool(provider, LOCKER, early.id);
+    assert.equal(early.rewardsPaid + early.rewardReserve, 600n);
+    assert.equal(await held(LK), (await readPool(provider, LOCKER, hard.id)).rewardReserve + early.rewardReserve);
+    assert.equal(early.totalStaked, 0n);
   });
 
   await t.test('a copy whose address held fake records first is refused by initialize and not trusted by the page', async () => {

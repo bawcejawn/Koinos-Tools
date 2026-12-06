@@ -97,6 +97,30 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.transfer_ownership(Protobuf.decode<token.address_args>(call.args, token.address_args.decode)), token.empty_object.encode);
     break;
   }
+  case 0x6fc70729: { // claim_team
+    out = Protobuf.encode(contract.claim_team(), token.uint64.encode);
+    break;
+  }
+  case 0x73fa5e96: { // limit_minting
+    out = Protobuf.encode(contract.limit_minting(Protobuf.decode<token.limit_minting_args>(call.args, token.limit_minting_args.decode)), token.empty_object.encode);
+    break;
+  }
+  case 0xec28337c: { // set_tax_burn
+    out = Protobuf.encode(contract.set_tax_burn(Protobuf.decode<token.tax_burn_args>(call.args, token.tax_burn_args.decode)), token.empty_object.encode);
+    break;
+  }
+  case 0x8b93d798: { // loosen_limits
+    out = Protobuf.encode(contract.loosen_limits(Protobuf.decode<token.limits_args>(call.args, token.limits_args.decode)), token.empty_object.encode);
+    break;
+  }
+  case 0x1549f763: { // set_trading_start
+    out = Protobuf.encode(contract.set_trading_start(Protobuf.decode<token.time_args>(call.args, token.time_args.decode)), token.empty_object.encode);
+    break;
+  }
+  case 0x3d59af19: { // set_metadata
+    out = Protobuf.encode(contract.set_metadata(Protobuf.decode<token.metadata_args>(call.args, token.metadata_args.decode)), token.empty_object.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);

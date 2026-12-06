@@ -120,18 +120,6 @@ export const CHAPTERS = [
         },
       },
       {
-        id: 'pool-share',
-        text: 'Sam put buns and coins in a pool. Did that beat just keeping them? The pool share page shows both, side by side.',
-        scene: { bg: 'market', cast: ['sam:think'], props: ['twocoins', 'scale'], say: 'Pool or keep?' },
-        tools: ['liquidity-positions'],
-      },
-      {
-        id: 'known-contracts',
-        text: 'A long address pops up: 17JXK…DebR. What is it? Sam looks it up. It is the A Few Pools pool. Now Sam knows.',
-        scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'A Few Pools!' },
-        tools: ['known-contracts'],
-      },
-      {
         id: 'names',
         text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },
@@ -182,6 +170,13 @@ export const CHAPTERS = [
         action: 'fake-coin',
       },
       {
+        id: 'known-contracts',
+        text: 'A long address pops up. What is it? Look it up. A known name helps. An unknown one means: slow down and check twice.',
+        scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'Who is this?' },
+        tools: ['known-contracts'],
+        action: 'look-up',
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },
@@ -208,12 +203,31 @@ export const CHAPTERS = [
         action: 'claim-flour',
       },
       {
+        id: 'early-bird',
+        text: 'The bakery opens an early bird airdrop. Each claim gets a little less than the one before. Mia, Lee and Ana came first. Hurry!',
+        scene: { bg: 'bakery', cast: ['sam:cheer:wow', 'mia:wave'], props: ['gift', 'buns'], say: 'Early bird!' },
+        tools: ['airdrop-claims'],
+        action: 'early-bird',
+      },
+      {
         id: 'swap',
         text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?in=KOIN&out=UP&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
+      },
+      {
+        id: 'swap-link',
+        text: 'Mia wants to swap too. Sam makes a swap link and sends it. Mia taps it, and A Few Pools opens, ready to go.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['tag'], say: 'Tap this!' },
+        tools: ['swap-links'],
+      },
+      {
+        id: 'pool-depth',
+        text: 'Before a big swap, Sam checks the pools. Deep pools give fair prices. A red warning means a pool just lost most of its KOIN.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['chart', 'magnifier'], say: 'Deep enough?' },
+        tools: ['pool-depth'],
       },
       {
         id: 'koin-price',
@@ -246,6 +260,13 @@ export const CHAPTERS = [
         tools: [],
         also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
         action: 'add-liquidity',
+      },
+      {
+        id: 'pool-share',
+        text: 'Shoppers swap all day, and the pool keeps a small fee each time. Did pooling beat just keeping your coins? Check both, side by side.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['twocoins', 'scale'], say: 'Pool or keep?' },
+        tools: ['liquidity-positions'],
+        action: 'pool-share',
       },
       {
         id: 'remove-liquidity',
@@ -354,6 +375,7 @@ export const CHAPTERS = [
         text: 'Just asking? Sam opens a free poll: which bun next? Every wallet taps thumbs up or down. Nothing gets locked.',
         scene: { bg: 'town', cast: ['sam:point', 'lee:cheer:happy'], props: ['ballot'], say: '👍 or 👎?' },
         tools: ['community-polls'],
+        action: 'poll',
         quiz: {
           q: 'Sam just wants to know what people like. Which is best?',
           options: ['A free poll', 'A locked token vote'],

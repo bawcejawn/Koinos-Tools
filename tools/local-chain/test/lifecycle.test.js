@@ -100,3 +100,31 @@ test('a block holds only the pending transactions that fit in the chain\'s limit
   assert.deepEqual(await chain.produceBlock(), { height: 3, transactions: 1 });
   assert.deepEqual(blocks.at(-1), ['huge']);
 });
+
+test('a transaction the chain refuses at block time is left out (as a real producer does) and never tried again', async (t) => {
+  const { chain } = fakeChain(t);
+  const blocks = [];
+  const id = (c) => `0x1220${c.repeat(64)}`;
+  const tx = (c) => ({ transaction: { id: id(c) }, compute_bandwidth_used: '1', disk_storage_used: '1', network_bandwidth_used: '1' });
+  const pending = [tx('a'), tx('b'), tx('c')];
+  chain.provider = {
+    getHeadInfo: async () => ({ head_topology: { height: String(blocks.length) }, head_block_time: '1' }),
+    call: async (method) => (method === 'chain.get_resource_limits' ? { resource_limit_data: {} } : { pending_transactions: pending }),
+    submitBlock: async (block) => {
+      const ids = block.transactions.map((x) => x.id);
+      if (ids.includes(id('b'))) throw new Error(JSON.stringify({ error: 'account 1x has not authorized transaction', code: -200, transaction_id: id('b') }));
+      blocks.push(ids);
+    },
+  };
+  chain.genesis = { prepareBlock: async (b) => b, signBlock: async (b) => b };
+  assert.deepEqual(await chain.produceBlock(), { height: 1, transactions: 2 });
+  assert.deepEqual(blocks, [[id('a'), id('c')]]);
+  assert.deepEqual(chain.takeDropped(), [id('b')]);
+  assert.deepEqual(chain.takeDropped(), []);
+  // Still in the mempool, but not tried again.
+  await chain.produceBlock();
+  assert.deepEqual(blocks.at(-1), [id('a'), id('c')]);
+  // Any other refusal still fails the block.
+  chain.provider.submitBlock = async () => { throw new Error('{"error":"bad block","code":-1}'); };
+  await assert.rejects(chain.produceBlock(), /bad block/);
+});
