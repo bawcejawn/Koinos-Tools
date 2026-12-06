@@ -21,7 +21,7 @@ airdrop claims and the cross-chain swap.
 | Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
 | Airdrop claims (`tools/airdrop-claims`) | **Pass after PR 64** | PR 64 merging, then Carl's upload |
 | Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
-| Cross-chain swap (`tools/cross-chain-swap`) | **Not yet**: mainnet switch stays off | PR 79 and its 4 review fixes, then Carl's uploads |
+| Cross-chain swap (`tools/cross-chain-swap`) | **Not yet**: mainnet switch stays off | 4 review fixes (PR 79 merged without them), then Carl's uploads |
 | Allowance revoke (`tools/allowances`) | **Pass** | nothing |
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
 | Book reward tokens BUN and FLOUR | **Not built yet** | the storybook thread; then the same tests and review here |
@@ -167,10 +167,10 @@ chain reorganization dropped that block, those recipients were never paid and th
 Now the next Continue or Check re-checks such batches and sends them again with the same transaction
 number, so nobody can be paid twice.
 
-### Cross-chain swap (PR 79, by its own thread)
+### Cross-chain swap (its own thread)
 
-The mainnet switch stays **off**. The reviewer found no critical problem, plus 4 to fix in PR 79 before
-mainnet: claim and refund must refuse unknown Koinos tokens on mainnet; a griefer can force a USDC claim
+The mainnet switch stays **off**. The reviewer found no critical problem, plus 4 to fix before mainnet
+(PR 79 merged first; the fixes follow in their own pull request): claim and refund must refuse unknown Koinos tokens on mainnet; a griefer can force a USDC claim
 into "waiting" with a tuned gas limit; some token failures still undo a claim after the secret is public;
 and the claim gas is fixed instead of estimated.
 
@@ -217,5 +217,5 @@ or put a small amount in a token lock, and check the result on the page before d
 **Later, when they are ready:**
 - BUN and FLOUR reward tokens and the book's Mana sponsor: after the storybook thread builds them and
   they pass the same stress test and review here. You'll get their own click-by-click guide.
-- Cross-chain swaps: after PR 79 and its fixes merge. Upload on Koinos and on each EVM chain, send the
+- Cross-chain swaps: after the 4 review fixes merge. Upload on Koinos and on each EVM chain, send the
   addresses, and Claude turns the mainnet switch on in a pull request.
