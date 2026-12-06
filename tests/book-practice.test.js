@@ -311,3 +311,91 @@ test('saved practice comes back only for the same wallet', () => {
   assert.equal(L.load('nope', ME), null);
   assert.equal(L.balanceOf(L.load(text, ME), ME, 'BUN'), L.units(100));
 });
+
+// ---- newer tools in the book: early bird airdrop, polls, pool share, known contracts ----
+test('early bird airdrop: each claim gets less, never under the floor; the reader claims once', () => {
+  const E = L.EARLY_BIRD;
+  assert.equal(L.earlyBirdAmount(1), E.first);
+  for (let i = 2; i < 20; i++) {
+    assert.ok(L.earlyBirdAmount(i) <= L.earlyBirdAmount(i - 1));
+    assert.ok(L.earlyBirdAmount(i) >= E.last);
+  }
+  assert.equal(L.earlyBirdAmount(100), E.last);
+  assert.throws(() => L.earlyBirdAmount(0), L.LedgerError);
+  const l = L.newLedger(ME);
+  const n = L.earlyBirdNext(l);
+  assert.equal(n, E.friendsBefore + 1);
+  const got = L.claimEarlyBird(l);
+  assert.equal(got, L.units(L.earlyBirdAmount(n)));
+  assert.equal(L.balanceOf(l, ME, E.token), got);
+  assert.throws(() => L.claimEarlyBird(l), /already claimed/);
+  assert.equal(L.earlyBirdNext(l), n, 'the reader keeps their claim number');
+  assert.match(l.log[0].text, new RegExp(`claim number ${n}`));
+});
+
+test('polls: free, one wallet one vote, nothing locked', () => {
+  const l = L.newLedger(ME);
+  L.claim(l, 'welcome');
+  const before = L.balanceOf(l, ME, 'BUN');
+  assert.throws(() => L.pollVote(l, 'yes'), /Start a poll/);
+  assert.throws(() => L.startPoll(l, 'nope'), /Pick a question/);
+  L.startPoll(l, 'bun');
+  assert.throws(() => L.startPoll(l, 'music'), /already/);
+  const yes = l.poll.yes;
+  assert.throws(() => L.pollVote(l, 'maybe'), /yes or no/);
+  L.pollVote(l, 'yes');
+  assert.equal(l.poll.yes, yes + 1);
+  assert.throws(() => L.pollVote(l, 'no'), /one vote/);
+  assert.equal(L.balanceOf(l, ME, 'BUN'), before, 'no coins locked or spent');
+  const back = L.load(L.save(l), ME);
+  assert.equal(back.poll.mine, 'yes');
+});
+
+test('pool share: what the shares hold now next to just keeping; taking some out shrinks both', () => {
+  const l = L.newLedger(ME);
+  assert.throws(() => L.poolShare(l, 'BUN', 'FLOUR'), /no pool shares/);
+  L.claim(l, 'welcome');
+  L.claim(l, 'flour');
+  const r = L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(50), L.units(10));
+  let s = L.poolShare(l, 'BUN', 'FLOUR');
+  assert.deepEqual(s.put, [r.usedA, r.usedB]);
+  assert.ok(s.now[0] <= r.usedA && r.usedA - s.now[0] <= 1n, 'right after adding, the shares hold what went in (rounded down)');
+  const holdersBefore = L.holders(l, 'BUN').length;
+  for (let i = 0; i < 5; i++) L.shoppersTrade(l);
+  assert.equal(L.holders(l, 'BUN').length, holdersBefore, 'the pretend shoppers are not holders for airdrops');
+  s = L.poolShare(l, 'BUN', 'FLOUR');
+  assert.notEqual(s.nowValue, s.keptValue, 'trades move the numbers');
+  assert.ok(s.now[0] + s.now[1] > 0n);
+  const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
+  L.removeLiquidity(l, ME, 'BUN', 'FLOUR', shares / 2n);
+  const half = L.poolShare(l, 'BUN', 'FLOUR');
+  assert.equal(half.put[0], (s.put[0] * (shares - shares / 2n)) / shares);
+  L.removeLiquidity(l, ME, 'BUN', 'FLOUR', L.balanceOf(l, ME, 'LP:BUN/FLOUR'));
+  assert.equal(l.lpIn['BUN/FLOUR'], undefined);
+  assert.throws(() => L.poolShare(l, 'BUN', 'FLOUR'), /no pool shares/);
+  // a book saved before this page existed has no record: the page still works, without the compare row
+  const old = L.newLedger(ME);
+  L.claim(old, 'welcome');
+  L.claim(old, 'flour');
+  L.addLiquidity(old, ME, 'BUN', 'FLOUR', L.units(50), L.units(10));
+  delete old.lpIn;
+  const loaded = L.load(L.save(old), ME);
+  assert.ok(loaded);
+  assert.equal(L.poolShare(loaded, 'BUN', 'FLOUR').put, null);
+});
+
+test('known contracts: known addresses get their name, anything else is unknown, junk is refused', () => {
+  assert.equal(L.lookUp('17JXKTCKbhAemkUnU7414frEXBj2X6DebR').name, 'A Few Pools: pools');
+  assert.equal(L.lookUp(' 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK ').name, 'KOIN');
+  assert.equal(L.lookUp(L.STRANGER), null);
+  for (const bad of ['', 'hello', '<img src=x>', '0OIl'.repeat(9)]) assert.throws(() => L.lookUp(bad), L.LedgerError);
+});
+
+test('a saved book with a damaged poll or pool record is not loaded', () => {
+  const l = L.newLedger(ME);
+  for (const damage of [(x) => { x.poll = { yes: 'a', no: 1 }; }, (x) => { x.lpIn = { 'BUN/FLOUR': ['1'] }; }, (x) => { x.lpIn = { 'BUN/FLOUR': ['x', '1'] }; }]) {
+    const x = JSON.parse(L.save(l));
+    damage(x);
+    assert.equal(L.load(JSON.stringify(x), ME), null, String(damage));
+  }
+});

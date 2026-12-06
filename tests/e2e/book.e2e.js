@@ -95,6 +95,32 @@ const DO = {
   revoke: async (p) => { await B(p, 'Cancel it'); await sign(p); },
   'fake-coin': async (p) => p.click('.act-btn:text-is("K0IN")'),
   'claim-flour': async (p) => { await B(p, 'Claim it'); await sign(p); },
+  'early-bird': async (p) => {
+    assert.match(await p.textContent('.act-table'), /#4.*You/);
+    await B(p, 'Claim it');
+    await sign(p);
+    assert.match(await p.textContent('.action'), /You claimed 25 BUN as claim number 4/);
+  },
+  'pool-share': async (p) => {
+    assert.match(await p.textContent('.act-table'), /If you had just kept it/);
+    await B(p, 'Practice only: shoppers swap');
+    await B(p, 'Got it');
+  },
+  'look-up': async (p) => {
+    await B(p, 'Try: a stranger');
+    await B(p, 'Look it up');
+    assert.match(await p.textContent('.action'), /Not on the list/);
+    await B(p, 'Try: the A Few Pools one');
+    await B(p, 'Look it up');
+    assert.match(await p.textContent('.action'), /Known: A Few Pools/);
+  },
+  poll: async (p) => {
+    await B(p, 'Which bun should the bakery bake next');
+    await sign(p);
+    await B(p, 'Vote yes');
+    await sign(p);
+    assert.match(await p.textContent('.action'), /One wallet, one vote/);
+  },
   swap: async (p) => { await B(p, 'Swap'); await sign(p); },
   'add-liquidity': async (p) => { await B(p, 'Add to the pool'); await sign(p); },
   'remove-liquidity': async (p) => { await B(p, 'Take out 50%'); await sign(p); },
