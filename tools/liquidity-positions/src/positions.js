@@ -223,15 +223,21 @@ export async function readFlows(url, owner, { afpContract = MAINNET.afp.contract
 /** One A Few Pools pair -> position (or null when the address holds no shares or the pool doesn't exist). */
 export async function readAfpPosition(url, owner, [tokenA, tokenB], { contract = MAINNET.afp.contract, ...options } = {}) {
   const [a, b] = await afpOrder(tokenA, tokenB);
-  const pair = encodeMessage([[1, await addressBytes(a)], [2, await addressBytes(b)]]);
   const shares = num(await read(url, contract, ENTRY.getShares, encodeMessage([[1, await addressBytes(a)], [2, await addressBytes(b)], [3, await addressBytes(owner)]]), options), 1);
   if (shares === 0n) return null;
-  const p = await read(url, contract, ENTRY.getPool, pair, options);
+  const pool = await readAfpPool(url, [a, b], { contract, ...options });
+  return pool && { ...pool, shares };
+}
+
+/** One A Few Pools pair -> { venue, id, contract, tokens, reserves, totalShares, feeBps }, or null when there is no such pool. */
+export async function readAfpPool(url, [tokenA, tokenB], { contract = MAINNET.afp.contract, ...options } = {}) {
+  const [a, b] = await afpOrder(tokenA, tokenB);
+  const p = await read(url, contract, ENTRY.getPool, encodeMessage([[1, await addressBytes(a)], [2, await addressBytes(b)]]), options);
   if (num(p, 1) !== 1n) return null;
   const pa = addr(p, 2);
   const pb = addr(p, 3);
   if (!((pa === a && pb === b) || (pa === b && pb === a))) throw new Error('the A Few Pools pool reports different tokens than asked for');
-  return { venue: 'afp', id: `afp:${pa}|${pb}`, contract, tokens: [pa, pb], reserves: [num(p, 4), num(p, 5)], totalShares: num(p, 8), shares, feeBps: Number(num(p, 6)) };
+  return { venue: 'afp', id: `afp:${pa}|${pb}`, contract, tokens: [pa, pb], reserves: [num(p, 4), num(p, 5)], totalShares: num(p, 8), feeBps: Number(num(p, 6)) };
 }
 
 /** One KoinDX pair contract -> position (or null when the address holds none of its LP token). */

@@ -67,6 +67,7 @@ export const TOOL_SOURCES = [
   'tools/community-polls/src',
   'tools/book-rewards/src',
   'tools/book-sponsor/src',
+  'tools/token-report-card/src',
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it

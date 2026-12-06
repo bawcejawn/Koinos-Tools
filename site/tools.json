@@ -516,9 +516,9 @@
       "tagline": "Paste any token, get one simple grade with plain reasons",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "Paste any token to get one grade (A to F) with plain reasons, built from the checks this hub already has: verified source, token list and look-alikes, owner and upgrade powers, taxes, holder spread, locks and pool depth on A Few Pools first, then KoinDX. Read only, with a big Swap on A Few Pools button.",
-      "page": null
+      "page": "token-report-card"
     },
     {
       "id": "pay-links",

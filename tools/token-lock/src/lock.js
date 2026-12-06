@@ -17,16 +17,10 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
+import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from './template.js';
 
-export const TEMPLATE = 'koinos-tools-token-lock/1';
-// SHA-256 of every token lock build this repo published -> template. Keep old ones once used on mainnet.
-// The last one is the current build; set-up only uses it.
-export const TEMPLATE_CODE = Object.freeze({
-  // First build (PR 57): actions in a person's name also passed for any app contract they signed a transaction for.
-  'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610': TEMPLATE,
-  '8a2f7ef11dccf7e6cf6af75b7dd071e03dd669aba921c45ebcc3e0a93b63f9f6': TEMPLATE,
-});
-export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// The published builds live in template.js (no dependencies, so read-only tools can use them too).
+export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 };
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const LIMITS = Object.freeze({ maxLockMs: 100 * 365 * 24 * 3600 * 1000, minRewardMs: 60 * 1000, maxRewardMs: 5 * 365 * 24 * 3600 * 1000, list: 50 });

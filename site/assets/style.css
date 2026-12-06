@@ -392,3 +392,15 @@ fieldset.network-switch { border: 1px solid var(--border); border-radius: 8px; p
 fieldset.network-switch label { font-weight: 400; }
 .afp-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0 0 1rem; }
 .afp-cta .hint { margin: 0; flex: 1 1 18rem; }
+
+/* Token report card (site/token-report-card/): the big grade and its reasons */
+.report-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.grade-letter { font-size: 3.2rem; font-weight: 800; line-height: 1; width: 4.5rem; height: 4.5rem; border-radius: 14px; display: grid; place-items: center; color: #fff; background: var(--muted); }
+.grade-A, .grade-B { background: #1f8a4c; }
+.grade-C { background: #b26a00; }
+.grade-D, .grade-F { background: #c0392b; }
+.report-head .who { flex: 1 1 14rem; }
+.report-head .who p { margin: .15rem 0; }
+.finding.level-bad { border-left-color: #c0392b; }
+.finding.level-warn { border-left-color: #b26a00; }
+.finding.level-good { border-left-color: #1f8a4c; }
