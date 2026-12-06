@@ -85,6 +85,7 @@
     "test:known-contracts": "node --test tools/known-contracts/e2e/known-contracts.e2e.js",
     "test:chain-memory": "node --test tools/chain-memory/e2e/chain-memory.e2e.js",
     "chain-memory:refresh": "node tools/chain-memory/src/refresh.js",
+    "test:chain-memory-refresh": "node --test tools/chain-memory/e2e/refresh.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
     "test:wallet-connect": "node --test tests/e2e/wallet-connect.e2e.js",
