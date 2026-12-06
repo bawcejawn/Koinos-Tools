@@ -1,0 +1,209 @@
+# Mainnet readiness: every contract and sending tool
+
+Stress test of 2026-12-06. Everything here was tested on a private local test chain only. Nothing was
+sent to Koinos mainnet.
+
+## The short answer
+
+No contract has a known way to steal, mint or freeze anyone's tokens. Six independent reviewers read
+every contract without seeing each other's notes, and none found a critical or high problem. They and
+the new stress tests found 16 smaller problems. All of them are fixed or written down below. Three
+contracts changed because of this work: the launch token, the multisig and (in their own pull requests)
+airdrop claims and the cross-chain swap.
+
+| Contract or tool | Verdict | Waiting on |
+| --- | --- | --- |
+| Launch a token (`tools/token-launch`) | **Pass** | nothing |
+| Token lock and staking (`tools/token-lock`) | **Pass** | nothing |
+| 2-of-3 multisig (`tools/multisig`) | **Pass** (after this PR's fix) | nothing |
+| Escrow (`tools/escrow`) | **Pass** | Carl's upload (and A Few Pools' page, if it uses this contract) |
+| DAO voting (`tools/dao-voting`) | **Pass** | nothing |
+| Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
+| Airdrop claims (`tools/airdrop-claims`) | **Pass after PR 64** | PR 64 merging, then Carl's upload |
+| Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
+| Cross-chain swap (`tools/cross-chain-swap`) | **Not yet**: mainnet switch stays off | PR 79 and its 4 review fixes, then Carl's uploads |
+| Allowance revoke (`tools/allowances`) | **Pass** | nothing |
+| Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
+| Book reward tokens BUN and FLOUR | **Not built yet** | the storybook thread; then the same tests and review here |
+
+"Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
+run on a real local chain, and the full test suite green in CI.
+
+## How to run every test yourself (Windows, fresh PC)
+
+Paste this one line into PowerShell. It installs Node.js, Docker Desktop, git and the test browser if
+they are missing, downloads the newest Koinos Tools, and runs every test, one after another:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1))) -FullCheck
+```
+
+It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that
+failed, and saves `%USERPROFILE%\Koinos-Tools\test-results\summary.md`. If a test fails, send that file
+and the failed test's `.log` file from the same folder. If Docker Desktop was just installed, the line
+stops and asks for a restart: restart, open Docker Desktop once, then paste the line again.
+
+On a PC that already has the repo: `npm run full-check` (add `-- --only escrow,multisig` for just some,
+or `-- --from multisig` to finish a run that stopped).
+
+## What "hard edge testing" covered
+
+Each contract's local-chain test (`npm run test:<tool>`) now ends with a **stress** part:
+
+- **Seeded random runs against an exact model.** A test makes 40 to 80 random actions: good ones, bad
+  ones, amounts of 0, 1, the exact balance, one more than the balance, and 2^64-1. It runs them on the
+  chain and checks every balance, total and state against a small copy of the rules written in the test.
+  Each run prints its seed. `STRESS_SEED=<seed>` replays it exactly, and `STRESS_STEPS=<n>` makes it longer.
+- **The u64 limit.** Tokens with a supply of exactly 2^64-1 (the most a Koinos token can hold): selling
+  all of it with a tax, staking rewards of 2^64-1 over one minute, and every token that can ever exist
+  locked on one DAO vote.
+- **Attacks.** Fake tokens, contracts that call back in, dApps that try to act for the person who signed,
+  zero-amount tricks, raised taxes, mints, owner actions by strangers, and old tokens that answer "false".
+- **Size limits.** The largest proposal, list or record each contract allows is stored and then read back.
+
+| Tool | Stress part | Random run checks |
+| --- | --- | --- |
+| Launch token | max-supply token, every tax edge, zero-amount fakes, send to self | 120 transfers, burns, allowance spends and attacks; supply = sum of balances |
+| Token lock | 2^64-1 rewards, a 2^63 stake beside a 1-unit stake, a dust staker | never pays more than funded; dust under 1,000 units of 2^64-1 |
+| Multisig | 4096-byte proposals, a page of the biggest, a token that answers "false" | 60 propose / approve / revoke / cancel steps by owners and a stranger |
+| Escrow | (existing attack tests) | 50 make / take / cancel steps with two tokens; the escrow always holds every open deal |
+| DAO voting | all 2^64-1 tokens locked on one proposal, then all taken back | 40 votes and withdrawals; totals and balances match the model |
+
+## Findings and what was done
+
+Severity is the reviewer's: medium means "worth fixing before mainnet", low means "small or unlikely".
+
+### Launch token (changed: build 3, `91e1a5a4…`)
+
+1. **Medium, fixed.** Any contract could send or burn **0** tokens "from" any wallet, which made fake
+   history entries. A zero amount now never rides on an allowance.
+2. **Medium, accepted and pinned by a test.** A pool with an allowance of X makes the seller pay X plus
+   the sell tax. This is how pools have to work with this token (they approve the exact amount they
+   sell), and the token's description says it.
+3. **Low, fixed.** Tax was rounded down, so splitting a sell into many small ones paid no tax. It now rounds up.
+4. **Low, fixed.** Tokens sent to the token's own address could be moved by whoever holds that address's
+   key. Sending there is now refused.
+5. **Low, fixed in the page.** After ownership is given up, the tax-free list can never change. The token
+   description now says so and asks people to check who is on it.
+6. **Info, fixed.** The newest-first allowance list was always empty.
+7. **Info, fixed in the page.** Tokens on the first build (where an app could use owner actions) are now
+   shown as a warning, not just a note.
+8. Accepted, documented: the owner can mark any contract as a pool (the list is public), and multi-pool
+   routers need to be marked tax-free.
+
+Builds 1 and 2 were only ever on test chains, but they stay known to the pages so nothing breaks.
+
+### Token lock (no contract change)
+
+1. **Medium, documented.** A token that checks signatures itself (instead of the chain's authority
+   check) would still trust the set-up key after sealing. All standard Koinos tokens (KOIN, KCS-4 tokens,
+   our launch token) use the chain's check. Only lock tokens you trust, and prefer verified tokens.
+2. **Low, documented.** A token that charges a fee to the sender on payout would make claims fail.
+   Fee tokens are already refused on deposit.
+3. **Low, measured.** Rounding dust: 55 units of 2^64-1 in the stress run. It stays in the contract.
+4. **Low, open (page).** Anyone can make hundreds of tiny locks to slow the page's allowance check. The
+   page says when the check is incomplete.
+5. **Info, fixed.** The "add rewards" text now shows the real end date (it only moves later).
+
+### Multisig (changed: `6c1f7761…`)
+
+1. **Found by the stress test, fixed.** The Koinos SDK reads arguments and stored records into a 1 KB
+   buffer by default. A proposal with more than about 1 KB of call data could be saved but never read
+   back, so it could not be approved or cancelled. The wallet now has a 16 KB buffer, a proposal's calls
+   may hold at most 4096 bytes in all, and a page of proposals stops before it gets too big. The page
+   reads proposals one at a time if a page read fails, so no proposal can hide behind a big one.
+2. **Medium, fixed in the page.** An old-style token that answers "false" instead of failing makes a
+   proposal look done when nothing moved. The page now checks the transfer events after the second
+   approval and says plainly if no tokens moved.
+3. **Info, fixed.** The wallet's own history now shows its proposals.
+4. Accepted, documented: an owner can be a contract; DEX routers can't pull from the wallet without an
+   approval; the second approver pays the Mana for the calls.
+
+### Escrow (no contract change)
+
+No contract finding. The reviewer confirmed: reentry is blocked, state is saved before tokens move,
+and take and cancel-by-anyone can never both work at the same moment. **Risk that stays:** a token
+chosen by the other side runs code inside your transaction. On mainnet the page refuses tokens that are
+not on the verified list unless you tick a risk box, and third parties never cancel such deals.
+
+### DAO voting (no contract change)
+
+No contract finding; double voting, flash votes and every edge time hold. Documented: a proposal
+threshold of 0 lets anyone start votes (spam), and the same tokens can start many proposals. Pick a real
+threshold for a real DAO.
+
+### Community polls (no contract change, one note)
+
+1. **Medium, documented.** The "announce, then upload within 24 hours" upgrade rule needs two keys
+   (owner and poll key), but it gives no advance notice: both steps can be in one transaction. Polls hold
+   no tokens and are advisory, so this is written down instead of changed. If you want a real notice
+   period (for example: upload only between 24 and 48 hours after the announcement), say so and it
+   becomes a new build.
+2. Low, documented: the owner can change a question's rule just before its first vote, and token-weighted
+   polls can count the same tokens twice until someone recounts.
+
+### Airdrop claims (PR 64, by its own thread)
+
+Fixed there: a list whose total passes 2^64-1 is refused before anything is signed, and cancel and claim
+re-read just before signing. Documented: anyone can take the next airdrop number each block, so an honest
+first transaction can be refused (nothing is lost but Mana).
+
+### Airdrop sender (fixed)
+
+**Low, fixed.** A batch confirmed in a block that was not final yet was never checked again. If a
+chain reorganization dropped that block, those recipients were never paid and the page said "done".
+Now the next Continue or Check re-checks such batches and sends them again with the same transaction
+number, so nobody can be paid twice.
+
+### Cross-chain swap (PR 79, by its own thread)
+
+The mainnet switch stays **off**. The reviewer found no critical problem, plus 4 to fix in PR 79 before
+mainnet: claim and refund must refuse unknown Koinos tokens on mainnet; a griefer can force a USDC claim
+into "waiting" with a tuned gas limit; some token failures still undo a claim after the secret is public;
+and the claim gas is fixed instead of estimated.
+
+### Allowance revoke and names
+
+No findings. The revoke transaction is checked byte for byte (approve, the listed spender, value 0), and
+names only mint the exact checked name to the connected wallet. Both show chain text as plain text.
+
+## Risks that stay, for every contract
+
+- **Code can't be changed after upload.** That is what makes them safe to trust. It also means a bug
+  found later can't be patched: people would move to a new build.
+- **Unknown tokens run their own code** inside the transactions that use them. The pages warn or refuse
+  on mainnet; people can still sign anything in their own wallet.
+- **Upload accounts.** Always upload from a brand-new Kondor account that has never been used. Never
+  reuse that account, and never give it an allowance. The pages check this and refuse otherwise.
+- **Not covered here:** Kondor itself, the Koinos nodes, and A Few Pools' contracts (we call them, we
+  don't test their code).
+
+## Mainnet deploy order (Carl's clicks)
+
+Claude never does any of these. Do them in this order, one at a time, and stop if anything looks
+different from what is written here.
+
+**Before anything:**
+1. On a spare PC, paste the one line from "How to run every test yourself". Wait for `EVERYTHING PASSED`.
+2. Check that PR 64 (airdrop claims) and this pull request are merged on GitHub (Pull requests tab, Closed).
+
+**For each shared contract you upload (airdrop claims first; escrow only if A Few Pools will use it):**
+1. Open Kondor, click your account name at the top, then **Create new account**. Name it after the
+   contract (for example "Claims contract"). Never use this account for anything else.
+2. From your main account, send it the KOIN the page shows for the upload (the page shows the Mana it
+   needs). The KOIN left in it stays there for good, by design, so send only what the page asks for.
+3. Open the tool's page on bawcejawn.github.io/Koinos-Tools, open **Advanced**, pick **Mainnet**, and
+   use the upload step. Pick the new account in Kondor when it asks.
+4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
+5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull
+   request, and the page then uses it.
+
+**Per-person contracts** (launch token, token lock, multisig, DAO, polls) need no upload from you. Anyone
+uses them from the page. For your first real one, start small: launch a test token with a tiny supply,
+or put a small amount in a token lock, and check the result on the page before doing anything big.
+
+**Later, when they are ready:**
+- BUN and FLOUR reward tokens and the book's Mana sponsor: after the storybook thread builds them and
+  they pass the same stress test and review here. You'll get their own click-by-click guide.
+- Cross-chain swaps: after PR 79 and its fixes merge. Upload on Koinos and on each EVM chain, send the
+  addresses, and Claude turns the mainnet switch on in a pull request.

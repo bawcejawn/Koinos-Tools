@@ -25,11 +25,11 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '14315d204856dbfe79973d33668bc52a3ad97c528f778afdc64bcafda656e934': TEMPLATE,
+  '6c1f77611e5f0fc116c5f48ad19765f85c009177acbc4f849ac7db3e1dc43e93': TEMPLATE, // never on mainnet before this build: older test builds dropped
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 8192, list: 20 });
+export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 8192, maxTotalArgsBytes: 4096, list: 20 });
 export const STATUS = Object.freeze({ 0: 'waiting', 1: 'done', 2: 'cancelled' });
 // KOIN's address on mainnet (a page shortcut; any token address can be typed).
 export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
@@ -117,14 +117,37 @@ export async function listProposals(provider, address, { max = 100 } = {}) {
   const out = [];
   let start = 0n;
   while (out.length < max) {
-    const { result } = await fns.get_proposals({ start: String(start), limit: LIMITS.list });
-    const page = (result?.proposals ?? []).map(normalizeProposal);
+    let page;
+    try {
+      const { result } = await fns.get_proposals({ start: String(start), limit: LIMITS.list });
+      page = (result?.proposals ?? []).map(normalizeProposal);
+    } catch (e) {
+      // A page of very large proposals can pass what one node read may return: read them one at a time,
+      // so no proposal can hide behind a big one.
+      page = await readOneByOne(fns, start, LIMITS.list, e);
+    }
     out.push(...page);
     const last = page.at(-1);
-    if (page.length < LIMITS.list || !last || last.id <= 1n) break;
+    // A page can hold fewer than asked (the wallet stops before a page gets too big): go on until id 1.
+    if (!last || last.id <= 1n) break;
     start = last.id - 1n;
   }
   return out;
+}
+
+async function readOneByOne(fns, start, limit, firstError) {
+  let id = start;
+  if (id === 0n) {
+    const { result } = await fns.get_info({});
+    id = BigInt(result?.proposal_count ?? 0);
+  }
+  const page = [];
+  for (; id > 0n && page.length < limit; id--) {
+    const { result } = await fns.get_proposal({ id: String(id) });
+    if (result) page.push(normalizeProposal(result));
+  }
+  if (!page.length && start !== 0n) throw firstError;
+  return page;
 }
 
 // Token allowances an address gave: the shared check, kept under its old name here.
@@ -327,6 +350,9 @@ export async function buildAction(kind, params, ctx) {
         ],
         oneWay: runs,
         warn: calls.some((d) => d.warn),
+        // Token sends that must show up as transfer events once it runs (some old tokens answer "false"
+        // instead of failing, which looks like success to the wallet contract).
+        expectTransfers: runs ? p.calls.filter((c) => c.entry_point === TRANSFER_ENTRY).map((c) => c.contract_id) : [],
       };
     }
     case 'propose_revoke_allowances': {
@@ -465,7 +491,24 @@ export async function sendAction({ provider, nodeUrl, signer, wallet, built, net
   verify(transaction.transaction, {});
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
   onStep('confirm');
+  const missing = missingTransfers(built.expectTransfers, sent.receipt);
+  if (missing.length) {
+    throw new Error(`The proposal ran and is marked done, but ${missing.join(', ')} reported no transfer: the tokens may not have moved (some old tokens answer "no" instead of failing). Check the wallet's balance, and propose the send again if needed.`);
+  }
   return sent;
+}
+
+/** Token contracts that were expected to send but emitted no transfer event in the receipt. */
+export function missingTransfers(expect = [], receipt) {
+  if (!expect?.length || !receipt) return [];
+  const events = receipt.events ?? [];
+  const left = [...expect];
+  for (const e of events) {
+    if (!/(^|\.)transfer_event$/.test(String(e?.name ?? ''))) continue;
+    const i = left.indexOf(e.source);
+    if (i >= 0) left.splice(i, 1);
+  }
+  return [...new Set(left)];
 }
 
 export { ENTRY, MULTISIG_ABI };

@@ -36,10 +36,12 @@ const ALLOWANCES_SPACE_ID = 3;
 const POOLS_SPACE_ID = 4;
 const EXEMPT_SPACE_ID = 5;
 
-// floor(value * bps / 10000) without 128-bit math (value * bps could pass 2^64).
+// ceil(value * bps / 10000) without 128-bit math (value * bps could pass 2^64). Rounding up means
+// splitting a sell into many tiny ones never skips the tax. With bps <= 1000 the tax never passes value.
 export function taxOf(amount: u64, bps: u32): u64 {
   const b = bps as u64;
-  return (amount / BPS) * b + ((amount % BPS) * b) / BPS;
+  const part = (amount % BPS) * b;
+  return (amount / BPS) * b + part / BPS + (part % BPS > 0 ? 1 : 0);
 }
 
 function yes(): token.boole {
@@ -163,6 +165,9 @@ export class LaunchToken {
     if (args.start.length > 0) {
       System.require(isAddress(args.start), "start must be an address");
       key.set(args.start, 25);
+    } else if (args.descending) {
+      // Newest-last search with no start: begin after this owner's highest possible key.
+      for (let i = 25; i < 50; i++) key[i] = 0xff;
     }
     const result = new token.get_allowances_return();
     result.owner = args.owner;
@@ -213,7 +218,9 @@ export class LaunchToken {
   // The account itself signed, or the caller has enough allowance (which is spent). Koinos Box rule.
   checkAuthority(account: Uint8Array, amount: u64): bool {
     const caller = System.getCaller().caller;
-    if (caller && caller.length > 0) {
+    // A zero amount never rides on an allowance: otherwise any contract could make fake
+    // "0 sent from <someone>" records in that wallet's history.
+    if (amount > 0 && caller && caller.length > 0) {
       const key = this.allowanceKey(account, caller);
       const allowance = this.allowances.get(key)!;
       if (allowance.value >= amount) {
@@ -264,6 +271,7 @@ export class LaunchToken {
     const s = this.ready();
     System.require(isAddress(args.from) && isAddress(args.to), "from and to must be addresses");
     System.require(!Arrays.equal(args.from, args.to), "from and to must differ");
+    System.require(!Arrays.equal(args.to, this.contractId), "tokens can't be sent to the token's own address");
 
     const fromPool = this.isPool(args.from);
     const toPool = this.isPool(args.to);

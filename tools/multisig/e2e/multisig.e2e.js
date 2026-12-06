@@ -8,18 +8,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Contract, Serializer, Transaction, utils } from 'koilib';
+import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { MULTISIG_ABI } from '../src/abi.js';
 import {
   ENTRY, TEMPLATE, TEMPLATE_SHA256, buildAction, checkAllowances, describeCall, listProposals, proposalState, readMultisig, readProposal, readToken, sendAction, setupMultisig,
 } from '../src/multisig.js';
 import { buildSite } from '../../../scripts/build-site.js';
+import { makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 
 const PROJECT = 'koinos-tools-multisig-test';
@@ -28,6 +29,7 @@ const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const WASM = new URL('../contract/build/multisig.wasm', import.meta.url);
 const PRELOAD = new URL('../contract/build/test-contracts/preload.wasm', import.meta.url);
 const REENTER = new URL('../contract/build/test-contracts/reenter.wasm', import.meta.url);
+const FALSE_TOKEN = new URL('../contract/build/test-contracts/false-token.wasm', import.meta.url);
 const E8 = 10n ** 8n;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -256,6 +258,96 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await assert.rejects(raw(alice, [{ call_contract: { contract_id: RE, entry_point: 1, args: reSwap } }]), /only by an approved proposal/);
     assert.deepEqual((await current()).owners, [ALICE, BOB, CAROL]);
     assert.equal((await readProposal(provider, MS, target.id)).status, 0);
+  });
+
+  await t.test('stress: argument limits, a page of the biggest proposals, a token that answers "false", and a seeded random run against a model', async (tt) => {
+    const owners = (await current()).owners;
+    assert.deepEqual([...owners].sort(), [ALICE, BOB, CAROL].sort());
+    const big = (n) => ({ contract_id: TKN, entry_point: 0x27f576ca, args: utils.encodeBase64url(Buffer.alloc(n, 7)) });
+    const life = String(3_600_000);
+    // 4096 bytes in all is fine; one byte more across two calls is refused, and so is one call past the cap.
+    await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'too big', calls: [big(2048), big(2049)], life_ms: life })]), /too long together/);
+    await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'too big', calls: [big(8193)], life_ms: life })]), /too long/);
+    // The biggest allowed proposal (5 calls, 4096 bytes) is stored AND can be read back, approved and cancelled.
+    // A full page of the biggest proposals still reads, by page and through the page's list code.
+    const before = (await current()).proposalCount;
+    for (let k = 0; k < 20; k++) await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: `big ${k} ${'x'.repeat(60)}`, calls: [big(820), big(820), big(820), big(820), big(816)], life_ms: life })]);
+    const page = await msFns().get_proposals({ start: '0', limit: 20 });
+    assert.ok(page.result.proposals.length >= 1 && page.result.proposals.length <= 20, 'a page stops before it gets too big');
+    tt.diagnostic(`a page of the biggest proposals holds ${page.result.proposals.length}`);
+    assert.equal((await readProposal(provider, MS, before + 1n)).calls.length, 5, 'the biggest proposal reads back');
+    const listed = await listProposals(provider, MS);
+    assert.equal(BigInt(listed.length), before + 20n > 100n ? 100n : before + 20n);
+    for (let k = 0; k < 20; k++) await raw(alice, [await op(alice, 'cancel', { id: String(before + 1n + BigInt(k)), owner: ALICE })]);
+
+    // An old-style token that answers "false": the wallet marks the proposal done, the page says no tokens moved.
+    const ftKey = await chain.newAccount({ koin: '500', token: '0' });
+    ftKey.provider = provider;
+    const FT = ftKey.getAddress();
+    await raw(ftKey, [{ upload_contract: { contract_id: FT, bytecode: utils.encodeBase64url(readFileSync(FALSE_TOKEN)), abi: '' } }]);
+    await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'false token', calls: [await transferCall(FT, MS, EVE, 5)], life_ms: life })]);
+    const fp = await newest();
+    await assert.rejects(act(bob, 'approve', {}, { proposal: fp }), /reported no transfer/);
+    assert.equal((await readProposal(provider, MS, fp.id)).status, 1, 'the contract itself can not tell: it is marked done');
+
+    // Seeded random run: propose / approve / revoke / cancel by owners and a stranger, checked against a model.
+    const seed = stressSeed();
+    tt.diagnostic(`stress seed ${seed} (replay with STRESS_SEED=${seed})`);
+    const rng = makeRng(seed);
+    const who = { [ALICE]: alice, [BOB]: bob, [CAROL]: carol, [DAVE]: dave };
+    const SINK = new Signer({ privateKey: randomBytes(32) }).getAddress(); // a fresh receiver, so later tests see EVE untouched
+    const props = new Map(); // id -> { proposer, approvals: Set, status, amount }
+    let bal = await balance(MS);
+    let sinkBal = 0n;
+    const startBal = bal;
+    const tally = { passed: 0, refused: 0 };
+    for (let i = 0; i < Number(process.env.STRESS_STEPS ?? 60); i++) {
+      const actor = rng.pick([ALICE, BOB, CAROL, ALICE, BOB, CAROL, DAVE]);
+      const s = who[actor];
+      const open = [...props.entries()].filter(([, p]) => p.status === 0).map(([id]) => id);
+      const any = [...props.keys()];
+      const kind = open.length === 0 || rng.next() < 0.3 ? 'propose' : rng.pick(['approve', 'approve', 'revoke', 'cancel']);
+      let run; let ok; let after = () => {};
+      if (kind === 'propose') {
+        const amount = rng.pick([1n, 2n, bal > 0n ? bal : 1n, bal + 1n, rng.big(1n, bal > 1n ? bal : 2n)]);
+        run = raw(s, [await op(s, 'propose', { proposer: actor, title: `r${i}`, calls: [await transferCall(TKN, MS, SINK, amount)], life_ms: life })]);
+        ok = actor !== DAVE;
+        after = async () => { props.set((await current()).proposalCount, { proposer: actor, approvals: new Set([actor]), status: 0, amount }); };
+      } else {
+        const id = rng.next() < 0.85 && open.length ? rng.pick(open) : rng.pick(any);
+        const p = props.get(id);
+        run = raw(s, [await op(s, kind, { id: String(id), owner: actor })]);
+        if (actor === DAVE || p.status !== 0) ok = false;
+        else if (kind === 'approve') {
+          ok = !p.approvals.has(actor);
+          const runs = ok && p.approvals.size + 1 >= 2;
+          if (runs && p.amount > bal) ok = false; // the send fails, so the whole approval is undone
+          after = () => { p.approvals.add(actor); if (runs) { p.status = 1; bal -= p.amount; sinkBal += p.amount; } };
+        } else if (kind === 'revoke') {
+          ok = p.approvals.has(actor);
+          after = () => { p.approvals.delete(actor); };
+        } else {
+          ok = p.proposer === actor;
+          after = () => { p.status = 2; };
+        }
+      }
+      if (ok) { await run; await after(); tally.passed++; } else { await assert.rejects(run, undefined, `step ${i}: ${kind} by ${actor}`); tally.refused++; }
+      if (i % 10 === 9) {
+        assert.equal(await balance(MS), bal, `step ${i}: wallet balance`);
+        assert.equal(await balance(SINK), sinkBal, `step ${i}: receiver balance`);
+        for (const [id, p] of props) {
+          const c = await readProposal(provider, MS, id);
+          assert.equal(c.status, p.status, `step ${i}: proposal ${id} status`);
+          if (p.status === 0) assert.deepEqual([...c.approvals].sort(), [...p.approvals].sort(), `step ${i}: proposal ${id} approvals`);
+        }
+      }
+    }
+    tt.diagnostic(`random steps: ${tally.passed} went through, ${tally.refused} refused as the model said`);
+    assert.ok(tally.passed > 0 && tally.refused > 0);
+    for (const [id, p] of props) if (p.status === 0) await raw(who[p.proposer], [await op(who[p.proposer], 'cancel', { id: String(id), owner: p.proposer })]);
+    // Put back what the run sent, for the tests after this one.
+    if (startBal > bal) await raw(alice, [{ call_contract: await transferCall(TKN, ALICE, MS, startBal - bal) }]);
+    assert.equal(await balance(MS), startBal);
   });
 
   await t.test('swap an owner through a proposal; proposals from before the swap can not run', async () => {

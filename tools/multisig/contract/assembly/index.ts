@@ -4,6 +4,8 @@ import { System, Protobuf, authority } from "@koinos/sdk-as";
 import { Multisig } from "./Multisig";
 import { multisig } from "./proto";
 
+// Room for larger arguments and stored records (the SDK's default is 1 KB).
+System.setSystemBufferSize(16384);
 const contract = new Multisig();
 const call = System.getArguments();
 let out = new Uint8Array(0);

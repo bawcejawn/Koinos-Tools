@@ -86,4 +86,9 @@ test('the code keeps the promises the page makes', () => {
   assert.equal(LIMITS.maxCalls, 5);
   assert.match(src, /MAX_ARGS_BYTES: i32 = 8192;/);
   assert.equal(LIMITS.maxArgsBytes, 8192);
+  assert.match(src, /MAX_TOTAL_ARGS_BYTES: i32 = 4096;/);
+  assert.equal(LIMITS.maxTotalArgsBytes, 4096);
+  assert.match(body('propose'), /total <= MAX_TOTAL_ARGS_BYTES/);
+  // The wallet's own history shows its proposals.
+  assert.match(src, /\[owner, this\.contractId\]/);
 });

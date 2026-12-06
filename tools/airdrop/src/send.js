@@ -342,7 +342,8 @@ export async function sendAirdrop({
   const save = () => onProgress(progress);
 
   // First settle anything left from before: nothing is sent while an earlier try is unsettled.
-  if (progress.some((p) => p?.status === 'sent' || p?.status === 'unknown')) {
+  // Confirmed but not yet final counts too: if a reorg dropped that block, its recipients must be sent again.
+  if (progress.some((p) => p?.status === 'sent' || p?.status === 'unknown' || (p?.status === 'confirmed' && p.final !== true))) {
     onStep({ step: 'settle' });
     const r = await resolveUnknown({ provider, sender, progress });
     save();

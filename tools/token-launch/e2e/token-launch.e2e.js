@@ -18,6 +18,7 @@ import { LAUNCH_TOKEN_ABI } from '../src/abi.js';
 import { buildOwnerAction, launchToken, sendOwnerAction } from '../src/launch.js';
 import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf } from '../src/settings.js';
 import { buildSite } from '../../../scripts/build-site.js';
+import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 
 const PROJECT = 'koinos-tools-token-launch-test';
@@ -324,6 +325,175 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: T2, action: 'lock_code', params: {}, network: 'test' });
     await assert.rejects(chain.send([operation], [key2, chain.genesis]), /authoriz/i);
     assert.equal(describeLaunchToken(await readLaunchToken(url, T2)).level, 'ok');
+  });
+
+  // ---------- Stress test: edges and a seeded random run against an exact model ----------
+  await t.test('stress: a max-supply token, every edge, and a seeded random run that must match an exact model', async (tt) => {
+    const seed = stressSeed();
+    tt.diagnostic(`stress seed ${seed} (replay with STRESS_SEED=${seed})`);
+    const rng = makeRng(seed);
+    const key3 = await chain.newAccount({ koin: '500', token: '0' });
+    const T3 = key3.getAddress();
+    const w1 = await chain.newAccount({ koin: '1000', token: '0' });
+    const w2 = await chain.newAccount({ koin: '1000', token: '0' });
+    const W1 = w1.getAddress();
+    const W2 = w2.getAddress();
+    const W3 = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    const TAXW = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    await launchToken({
+      provider, nodeUrl: url, signer: key3, bytecode, network: 'test',
+      form: { name: 'Max Test', symbol: 'MAXT', decimals: '0', supply: U64_MAX.toString(), owner: W1, buyTax: '1', sellTax: '10', taxTo: TAXW, burnTax: false, lockCode: true },
+    });
+    const t3 = (signer) => new Contract({ id: T3, abi: LAUNCH_TOKEN_ABI, provider, signer }).functions;
+    // A relay contract acts as a "pool" (it can send its own tokens) and as a dApp holding allowances.
+    const relayKey = await chain.newAccount({ koin: '1000', token: '0' });
+    const RP = relayKey.getAddress();
+    await chain.send([{ upload_contract: { contract_id: RP, bytecode: utils.encodeBase64url(readFileSync(RELAY)), abi: '' } }], [relayKey]);
+    const viaRelay = async (name, args) => {
+      const { operation } = await t3()[name](args, { onlyOperation: true });
+      const entry = Buffer.alloc(4);
+      entry.writeUInt32BE(operation.call_contract.entry_point);
+      const a = Buffer.concat([Buffer.from(utils.decodeBase58(T3)), entry, Buffer.from(utils.decodeBase64url(operation.call_contract.args))]);
+      return { call_contract: { contract_id: RP, entry_point: 1, args: utils.encodeBase64url(a) } };
+    };
+    const sendOps = async (signer, ops) => {
+      signer.provider = provider;
+      const tx = new Transaction({ signer, provider, options: { rcLimit: '200000000' } });
+      for (const o of ops) await tx.pushOperation(o);
+      const receipt = await tx.send();
+      if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+      await tx.wait('byBlock', 60_000);
+    };
+    await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T3, action: 'set_pool', params: { address: RP, enabled: true }, network: 'test' });
+
+    // The exact model of the contract's rules.
+    const m = { bal: new Map([[W1, U64_MAX]]), supply: U64_MAX, pools: new Set([RP]), exempt: new Set([W1]), taxTo: TAXW, buy: 100, sell: 1000, allow: new Map() };
+    const b = (a) => m.bal.get(a) ?? 0n;
+    const expectTransfer = (from, to, value) => {
+      if (from === to) return 'from and to must differ';
+      if (to === T3) return 'own address';
+      const fromPool = m.pools.has(from); const toPool = m.pools.has(to);
+      let buyTax = 0n; let sellTax = 0n;
+      if (!(fromPool && toPool) && !m.exempt.has(from) && !m.exempt.has(to)) {
+        if (toPool) sellTax = taxOf(value, m.sell); else if (fromPool) buyTax = taxOf(value, m.buy);
+      }
+      if (value > U64_MAX - sellTax) return 'amount too large';
+      if (b(from) < value + sellTax) return sellTax > 0n && b(from) >= value ? 'keep' : 'insufficient';
+      return { debit: value + sellTax, received: value - buyTax, tax: buyTax + sellTax };
+    };
+    const applyTransfer = (from, to, e) => {
+      m.bal.set(from, b(from) - e.debit);
+      m.bal.set(to, b(to) + e.received);
+      if (e.tax > 0n) { if (m.taxTo) m.bal.set(m.taxTo, b(m.taxTo) + e.tax); else m.supply -= e.tax; }
+    };
+    const holders = [W1, W2, W3, RP, TAXW];
+    const checkChain = async (label) => {
+      let sum = 0n;
+      for (const h of holders) {
+        const got = await balance(h, T3);
+        assert.equal(got, b(h), `${label}: balance of ${h}`);
+        sum += got;
+      }
+      const supply = BigInt((await t3().total_supply()).result.value);
+      assert.equal(supply, m.supply, `${label}: supply`);
+      assert.equal(sum, supply, `${label}: all balances add up to the supply`);
+    };
+
+    // Fixed edges first.
+    let e;
+    await sendOps(w1, [(await t3(w1).transfer({ from: W1, to: W2, value: (U64_MAX / 2n).toString() }, { onlyOperation: true })).operation]);
+    applyTransfer(W1, W2, expectTransfer(W1, W2, U64_MAX / 2n));
+    // u64 max to the pool with a 10% sell tax: refused, nothing moves.
+    assert.equal(expectTransfer(W2, RP, U64_MAX), 'amount too large');
+    await assert.rejects(sendOps(w2, [(await t3(w2).transfer({ from: W2, to: RP, value: U64_MAX.toString() }, { onlyOperation: true })).operation]), /amount too large/);
+    // Sending to the token's own address is refused.
+    await assert.rejects(sendOps(w2, [(await t3(w2).transfer({ from: W2, to: T3, value: '5' }, { onlyOperation: true })).operation]), /own address/);
+    // Zero-amount fake records: a contract can't send or burn 0 "from" someone else.
+    await assert.rejects(sendOps(relayKey, [await viaRelay('transfer', { from: W2, to: RP, value: '0' })]), /not authorized|authoriz/i);
+    await assert.rejects(sendOps(relayKey, [await viaRelay('burn', { from: W2, value: '0' })]), /not authorized|authoriz/i);
+    // The wallet itself may still send 0 (KCS-4 behaviour).
+    await sendOps(w2, [(await t3(w2).transfer({ from: W2, to: W3, value: '0' }, { onlyOperation: true })).operation]);
+    // Tiny sells pay the tax (rounded up): 1 unit to the pool costs 2.
+    e = expectTransfer(W2, RP, 1n);
+    assert.equal(e.tax, 1n);
+    await sendOps(w2, [(await t3(w2).transfer({ from: W2, to: RP, value: '1' }, { onlyOperation: true })).operation]);
+    applyTransfer(W2, RP, e);
+    // A pool buy of 1 unit pays the buy tax too: the buyer gets 0.
+    e = expectTransfer(RP, W2, 1n);
+    assert.equal(e.received, 0n);
+    await sendOps(relayKey, [await viaRelay('transfer', { from: RP, to: W2, value: '1' })]);
+    applyTransfer(RP, W2, e);
+    // Newest-first allowance list with no start returns entries (was always empty).
+    await sendOps(w2, [
+      (await t3(w2).approve({ owner: W2, spender: RP, value: '7' }, { onlyOperation: true })).operation,
+      (await t3(w2).approve({ owner: W2, spender: W3, value: '9' }, { onlyOperation: true })).operation,
+    ]);
+    m.allow.set(`${W2}>${RP}`, 7n);
+    const asc = (await t3().get_allowances({ owner: W2 })).result.allowances.map((x) => x.spender);
+    const desc = (await t3().get_allowances({ owner: W2, descending: true })).result.allowances.map((x) => x.spender);
+    assert.equal(asc.length, 2);
+    assert.deepEqual(desc, [...asc].reverse());
+    await checkChain('after the edges');
+
+    // The seeded random run: transfers, burns, allowance spends, and attacks, each checked against the model.
+    const signers = { [W1]: w1, [W2]: w2 };
+    const tally = { passed: 0, refused: 0 };
+    const runOps = async (n) => {
+      for (let i = 0; i < n; i++) {
+        const kind = rng.pick(['transfer', 'transfer', 'transfer', 'pool', 'burn', 'allowance', 'attack']);
+        const label = `op ${i} ${kind}`;
+        if (kind === 'transfer' || kind === 'pool') {
+          const from = kind === 'pool' ? RP : rng.pick([W1, W2]);
+          const to = rng.pick([W1, W2, W3, RP, T3].filter((x) => kind !== 'pool' || x !== RP));
+          const value = rng.edgeAmount(b(from));
+          const want = expectTransfer(from, to, value);
+          const op = kind === 'pool'
+            ? await viaRelay('transfer', { from, to, value: value.toString() })
+            : (await t3(signers[from]).transfer({ from, to, value: value.toString() }, { onlyOperation: true })).operation;
+          const run = sendOps(kind === 'pool' ? relayKey : signers[from], [op]);
+          if (typeof want === 'string') { await assert.rejects(run, undefined, `${label}: ${value} ${from}->${to} should fail (${want})`); tally.refused++; } else { await run; applyTransfer(from, to, want); tally.passed++; }
+        } else if (kind === 'burn') {
+          const from = rng.pick([W1, W2]);
+          const value = rng.edgeAmount(b(from));
+          const run = sendOps(signers[from], [(await t3(signers[from]).burn({ from, value: value.toString() }, { onlyOperation: true })).operation]);
+          if (b(from) < value) await assert.rejects(run, undefined, label);
+          else { await run; m.bal.set(from, b(from) - value); m.supply -= value; }
+        } else if (kind === 'allowance') {
+          // W approves the relay for X, then the relay pulls Y from W to someone.
+          const from = rng.pick([W1, W2]);
+          const x = rng.edgeAmount(b(from));
+          await sendOps(signers[from], [(await t3(signers[from]).approve({ owner: from, spender: RP, value: x.toString() }, { onlyOperation: true })).operation]);
+          m.allow.set(`${from}>${RP}`, x);
+          const y = rng.pick([x, x + 1n, x > 0n ? x - 1n : 0n, 0n]);
+          const to = rng.pick([W3, from === W1 ? W2 : W1]);
+          let want = expectTransfer(from, to, y);
+          // The relay can't use the wallet's signature: zero always fails, more than the allowance fails.
+          if (y === 0n || y > x) want = 'not authorized';
+          const run = sendOps(relayKey, [await viaRelay('transfer', { from, to, value: y.toString() })]);
+          if (typeof want === 'string') await assert.rejects(run, undefined, `${label}: pull ${y} of ${x}`);
+          else { await run; applyTransfer(from, to, want); m.allow.set(`${from}>${RP}`, x - y); }
+          const left = BigInt((await t3().allowance({ owner: from, spender: RP })).result?.value ?? '0');
+          assert.equal(left, m.allow.get(`${from}>${RP}`), `${label}: allowance left`);
+        } else {
+          // Attacks that must always fail: owner actions from a non-owner, a raised tax, a mint.
+          const a = rng.pick(['set_taxes_up', 'mint', 'stranger_set_pool', 'transfer_from_other']);
+          let run;
+          if (a === 'set_taxes_up') run = sendOps(w1, [(await t3(w1).set_taxes({ buy_tax_bps: m.buy + 1, sell_tax_bps: m.sell }, { onlyOperation: true })).operation]);
+          if (a === 'mint') run = sendOps(w1, [(await t3(w1).mint({ to: W1, value: '1' }, { onlyOperation: true })).operation]);
+          if (a === 'stranger_set_pool') run = sendOps(w2, [(await t3(w2).set_pool({ address: RP, enabled: false }, { onlyOperation: true })).operation]);
+          if (a === 'transfer_from_other') run = sendOps(w2, [(await t3(w2).transfer({ from: W1, to: W2, value: '1' }, { onlyOperation: true })).operation]);
+          await assert.rejects(run, undefined, `${label}: ${a}`);
+        }
+      }
+      await checkChain(`after ${n} random steps`);
+    };
+    await runOps(Number(process.env.STRESS_STEPS ?? 80));
+    // Same again with the tax burned instead of sent to a wallet.
+    await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T3, action: 'set_tax_to', params: { address: '' }, network: 'test' });
+    m.taxTo = '';
+    await runOps(Number(process.env.STRESS_STEPS ?? 80) / 2);
+    tt.diagnostic(`random transfers: ${tally.passed} went through, ${tally.refused} refused as the model said`);
+    assert.ok(tally.passed > 0 && tally.refused > 0, 'the run tried both good and bad transfers');
   });
 
   await t.test('giving up ownership freezes the settings forever', async () => {

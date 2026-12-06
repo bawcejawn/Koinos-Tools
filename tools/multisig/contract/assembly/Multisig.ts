@@ -30,6 +30,8 @@ export const MIN_LIFE_MS: u64 = 60 * 1000; // a proposal can be approved for at 
 export const MAX_LIFE_MS: u64 = 30 * 24 * 3600 * 1000; // ... and at most 30 days
 export const MAX_CALLS: u32 = 5;
 const MAX_ARGS_BYTES: i32 = 8192;
+const MAX_TOTAL_ARGS_BYTES: i32 = 4096; // all calls of one proposal together: it must fit the read buffer (index.ts)
+const LIST_BYTES: i32 = 32768; // a page of proposals stops before about this many bytes of call arguments
 const MAX_LIST: u32 = 20;
 const REPLACE_OWNER_ENTRY: u32 = 0xe67d169a; // first 4 bytes of sha256("replace_owner"); a test checks it
 
@@ -155,7 +157,7 @@ export class Multisig {
     e.kind = kind;
     e.id = id;
     e.owner = owner;
-    System.event("multisig.proposal_event", Protobuf.encode(e, multisig.proposal_event.encode), [owner]);
+    System.event("multisig.proposal_event", Protobuf.encode(e, multisig.proposal_event.encode), [owner, this.contractId]);
   }
 
   // ---------- reading ----------
@@ -173,9 +175,17 @@ export class Multisig {
     const count = this.info.get()!.proposal_count;
     let id = args.start == 0 || args.start > count ? count : args.start;
     const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    let bytes: i32 = 0;
     while (id > 0 && <u32>out.proposals.length < limit) {
       const p = this.proposals.get(idKey(id));
-      if (p != null) out.proposals.push(p!);
+      if (p != null) {
+        let size: i32 = 300;
+        for (let k = 0; k < p!.calls.length; k++) size += p!.calls[k].args.length + 40;
+        // Always at least one; then stop before the page gets too big for a node to return.
+        if (out.proposals.length > 0 && bytes + size > LIST_BYTES) break;
+        bytes += size;
+        out.proposals.push(p!);
+      }
       id--;
     }
     return out;
@@ -189,10 +199,13 @@ export class Multisig {
     this.requireOwner(i, args.proposer);
     System.require(validText(args.title, 1, 80), "title: 1 to 80 plain letters, numbers, spaces or signs");
     System.require(args.calls.length >= 1 && <u32>args.calls.length <= MAX_CALLS, "a proposal makes 1 to 5 calls");
+    let total: i32 = 0;
     for (let k = 0; k < args.calls.length; k++) {
       const c = args.calls[k];
       System.require(isAddress(c.contract_id), "each call needs a contract address");
       System.require(c.args.length <= MAX_ARGS_BYTES, "a call's arguments are too long");
+      total += c.args.length;
+      System.require(total <= MAX_TOTAL_ARGS_BYTES, "the calls' arguments are too long together (4096 bytes at most)");
       if (Arrays.equal(c.contract_id, this.contractId)) {
         System.require(c.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner");
       }

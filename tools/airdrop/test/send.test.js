@@ -424,3 +424,18 @@ test('the block search stops after a fixed number of blocks', async () => {
   assert.equal(found, null);
   assert.equal(Math.max(...heights), 10 + SEARCH_BLOCKS);
 });
+
+test('a confirmed batch whose block is not final is checked again first: if a reorg dropped it, it goes again with the same number', async () => {
+  const node = new FakeNode();
+  const progress = toBatches(rows, 2).map(() => null);
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => [p.status, p.final]), [['confirmed', false], ['confirmed', false], ['confirmed', false]]);
+  // A reorg drops the block with batch 3: the chain's nonce goes back to 2 and nothing is waiting.
+  node.chainNonce = 2n;
+  node.pendingNonce = null;
+  node.blocks = node.blocks.filter((b) => !JSON.stringify(b).includes(progress[2].transactionIds[0]));
+  await sendAirdrop(base(node, { progress }));
+  assert.equal(node.sent.length, 4, 'batch 3 was sent again');
+  assert.equal(nonceOf(node.sent[3]), 3n, 'with its own number, so it can never be paid twice');
+  assert.equal(progress[2].status, 'confirmed');
+});

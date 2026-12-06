@@ -343,7 +343,7 @@ export async function buildAction(kind, params, ctx) {
       if (ms < BigInt(LIMITS.minRewardMs) || ms > BigInt(LIMITS.maxRewardMs)) throw new Error('Days: from 1 minute (0.0007) to 5 years (1825).');
       return {
         operations: [await transfer(pool.rewardToken, amount), await op('fund_pool', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
-        lines: [`Send ${show(amount)} of rewards to the pool, paid out evenly over ${days} day(s) to everyone staking${pool.periodEndMs > now ? ' (with the rewards still unpaid, which start again over this new time)' : ''}. You can not take them back.`],
+        lines: [rewardLine(show(amount), days, pool.periodEndMs, now, ms)],
         deposit: { token: pool.rewardToken, amount },
       };
     }
@@ -383,6 +383,19 @@ export async function buildAction(kind, params, ctx) {
     default:
       throw new Error(`Unknown action ${kind}`);
   }
+}
+
+// What fund_pool really does: the end date only ever moves later (the contract keeps the later one), and
+// the rewards still unpaid are spread together with the new ones until that end.
+export function rewardLine(amountText, days, periodEndMs, nowMs, durationMs) {
+  const old = BigInt(periodEndMs ?? 0);
+  const now = BigInt(nowMs);
+  const mine = now + BigInt(durationMs);
+  const end = old > now && old > mine ? old : mine;
+  const when = new Date(Number(end)).toLocaleString();
+  return old > now
+    ? `Send ${amountText} of rewards to the pool. Together with the rewards still unpaid, they are paid out evenly to everyone staking until ${when}${end !== mine ? ' (the current end, which is later than your choice: it never moves earlier)' : ''}. You can not take them back.`
+    : `Send ${amountText} of rewards to the pool, paid out evenly over ${days} day(s) to everyone staking, until ${when}. You can not take them back.`;
 }
 
 export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'stake', 'unstake', 'claim_rewards', 'set_pool_admin']);

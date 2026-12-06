@@ -23,12 +23,15 @@ import { FEE_TOKEN_ABI } from './contracts/fee-token/abi.js';
 import { RELAY_ABI } from './contracts/relay/abi.js';
 import {
   TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, readDeal, readEscrow,
-  readTokenMeta, sendEscrowAction,
+  STATE, readTokenMeta, sendEscrowAction,
 } from '../src/escrow.js';
+import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
+import { launchToken } from '../../token-launch/src/launch.js';
 
 const PROJECT = 'koinos-tools-escrow-test';
 const RPC_PORT = 8480;
 const WASM = new URL('../contract/build/escrow.wasm', import.meta.url);
+const LAUNCH_WASM = new URL('../../token-launch/contract/build/launch-token.wasm', import.meta.url);
 const E8 = 10n ** 8n;
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 
@@ -373,6 +376,78 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       sendEscrowAction({ provider, nodeUrl, signer: alice, escrow: K, network: 'test', action: 'create', form: { giveToken: TKN, giveAmount: '5', getToken: KOIN, getAmount: '1', days: '1' } }),
       /permission to move its tokens/,
     );
+  });
+
+  await t.test('stress: a seeded random run of make, take and cancel; every balance must match an exact model', async (tt) => {
+    const seed = stressSeed();
+    tt.diagnostic(`stress seed ${seed} (replay with STRESS_SEED=${seed})`);
+    const rng = makeRng(seed);
+    // A second KCS-4 token made with the launch template (0% tax), so no Mana is mixed into the balances.
+    const t2Key = await chain.newAccount({ koin: '500', token: '0' });
+    await launchToken({ provider, nodeUrl, signer: t2Key, bytecode: readFileSync(LAUNCH_WASM), network: 'test',
+      form: { name: 'Second', symbol: 'SEC', decimals: '0', supply: '3000000', owner: A, buyTax: '0', sellTax: '0', taxTo: '', burnTax: true, lockCode: true } });
+    const T2 = t2Key.getAddress();
+    const tok = (token, signer) => new Contract({ id: token, abi: utils.tokenAbi, provider, signer }).functions;
+    await raw(alice, [(await tok(T2, alice).transfer({ from: A, to: B, value: '1000000' }, { onlyOperation: true })).operation,
+      (await tok(T2, alice).transfer({ from: A, to: C, value: '1000000' }, { onlyOperation: true })).operation]);
+    const people = { [A]: alice, [B]: bob, [C]: carol };
+    const tokens = [TKN, T2];
+    const bal = new Map();
+    for (const who of [A, B, C, ESC]) for (const tk of tokens) bal.set(`${who}|${tk}`, await balance(tk, who));
+    const b = (who, tk) => bal.get(`${who}|${tk}`);
+    const move = (from, to, tk, v) => { bal.set(`${from}|${tk}`, b(from, tk) - v); bal.set(`${to}|${tk}`, b(to, tk) + v); };
+    const approveOp = async (signer, who, tk, v) => (await new Contract({ id: tk, abi: TOKEN_APPROVE_ABI, provider, signer }).functions.approve({ owner: who, spender: ESC, value: String(v) }, { onlyOperation: true })).operation;
+    const deals = new Map();
+    const t0 = await now();
+    const tally = { passed: 0, refused: 0 };
+    for (let i = 0; i < Number(process.env.STRESS_STEPS ?? 50); i++) {
+      const actor = rng.pick([A, B, C]);
+      const s = people[actor];
+      const open = [...deals.entries()].filter(([, d]) => d.state === 1).map(([id]) => id);
+      const kind = open.length === 0 || rng.next() < 0.4 ? 'create' : rng.pick(['take', 'take', 'cancel']);
+      let ok; let ops; let after = () => {};
+      if (kind === 'create') {
+        const give = rng.pick(tokens);
+        const get = rng.next() < 0.1 ? give : tokens.find((x) => x !== give);
+        const giveAmount = rng.edgeAmount(b(actor, give));
+        const getAmount = rng.pick([1n, rng.big(1n, 500000n), U64_MAX]);
+        const taker = rng.pick(['', '', A, B, C]);
+        const short = rng.next() < 0.1;
+        ops = [await approveOp(s, actor, give, short && giveAmount > 0n ? giveAmount - 1n : giveAmount),
+          await op('create', { maker: actor, taker, give_token: give, give_amount: String(giveAmount), get_token: get, get_amount: String(getAmount), deadline: String(t0 + 86_400_000), note: `r${i}` })];
+        ok = giveAmount > 0n && giveAmount <= U64_MAX && give !== get && taker !== actor && !short && giveAmount <= b(actor, give);
+        after = async () => {
+          const id = BigInt((await esc().functions.get_info({})).result.deal_count);
+          deals.set(id, { maker: actor, taker, give, giveAmount, get, getAmount, state: 1 });
+          move(actor, ESC, give, giveAmount);
+        };
+      } else {
+        const id = rng.next() < 0.85 ? rng.pick(open) : rng.pick([...deals.keys(), 1_000_000n]);
+        const d = deals.get(id);
+        if (kind === 'take') {
+          const short = rng.next() < 0.1;
+          ops = d ? [await approveOp(s, actor, d.get, short ? d.getAmount - 1n : d.getAmount), await op('take', { id: String(id), taker: actor })] : [await op('take', { id: String(id), taker: actor })];
+          ok = !!d && d.state === 1 && actor !== d.maker && (d.taker === '' || d.taker === actor) && !short && b(actor, d.get) >= d.getAmount;
+          after = () => { d.state = 2; move(actor, d.maker, d.get, d.getAmount); move(ESC, actor, d.give, d.giveAmount); };
+        } else {
+          ops = [await op('cancel', { id: String(id) })];
+          ok = !!d && d.state === 1 && actor === d.maker;
+          after = () => { d.state = 3; move(ESC, d.maker, d.give, d.giveAmount); };
+        }
+      }
+      const r = await raw(s, ops);
+      if (ok) { assert.equal(r, 'ok', `step ${i} ${kind} by ${actor}`); await after(); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} ${kind} by ${actor} should be refused`); tally.refused++; }
+      if (i % 10 === 9) {
+        for (const who of [A, B, C, ESC]) for (const tk of tokens) assert.equal(await balance(tk, who), b(who, tk), `step ${i}: ${who} ${tk}`);
+        for (const tk of tokens) {
+          const owed = [...deals.values()].filter((d) => d.state === 1 && d.give === tk).reduce((x, d) => x + d.giveAmount, 0n);
+          assert.ok(await balance(tk, ESC) >= owed, `step ${i}: the escrow holds every open deal's tokens`);
+        }
+      }
+    }
+    for (const [id, d] of deals) assert.equal((await readDeal({ provider, address: ESC, id })).state, STATE[d.state], `deal ${id}`);
+    tt.diagnostic(`random steps: ${tally.passed} went through, ${tally.refused} refused as the model said`);
+    assert.ok(tally.passed > 0 && tally.refused > 0);
   });
 
   await t.test('the web page: put an escrow on the chain, make a deal, take it from the shared link', async (tt) => {
