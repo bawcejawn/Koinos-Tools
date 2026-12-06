@@ -206,6 +206,8 @@ export const PROPS = {
   mail: () => g({ class: 'float f0' }, rect(-30, -20, 60, 40, '#ffffff', { rx: 4, stroke: '#5b3cc4', 'stroke-width': 3 }), path('M-30 -20 L0 4 L30 -20', 'none', { stroke: '#5b3cc4', 'stroke-width': 3 })),
   laptop: () => g({}, rect(-34, -30, 68, 44, '#3b3f5c', { rx: 4 }), rect(-29, -25, 58, 34, '#9fe3ff'), text(0, -2, '</>', { 'font-size': 14, 'font-weight': 800, fill: '#1d4e7a' }), rect(-42, 14, 84, 7, '#535a82', { rx: 3 })),
   wrench: () => g({ transform: 'rotate(-35)' }, rect(-4, -6, 8, 40, '#8a8fa8', { rx: 3 }), path('M-14 -20 A14 14 0 1 0 14 -20 L6 -20 L6 -10 L-6 -10 L-6 -20 Z', '#8a8fa8')),
+  phonebig: () => g({ class: 'float f1' }, rect(-24, -42, 48, 84, '#2a2a35', { rx: 8 }), rect(-19, -34, 38, 62, '#9fe3ff', { rx: 3 }), circle(0, 36, 3, '#535a82'),
+    text(0, -4, '👛', { 'font-size': 22 }), rect(-12, 8, 24, 6, '#ffffff', { rx: 3 })),
   check: () => g({ class: 'pulse' }, circle(0, 0, 22, '#3fbf78'), path('M-10 0 L-2 9 L12 -8', 'none', { stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
 };
 

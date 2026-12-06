@@ -76,6 +76,15 @@ live, add a page for it to `site/book/chapters.js` in the same pull request (how
 `tests/book.test.js` checks every live tool is in it, pages stay at most 32 words, pictures and quizzes are
 valid). Tools not live yet show up by themselves on the book's "Coming soon" page.
 
+Every step in the book is done inside the book (Carl, 2026-12-06), on a practice chain that lives only in the
+browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
+The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
+never typed in, shown only on "Show my key" or in the backup file, kept in localStorage, and checked against its
+address on load. The book's CSP allows `connect-src 'self'` only. The key holds nothing real yet: before any real
+coin goes to a guest wallet, encrypt the stored key with a passcode the reader picks (or stop storing it), because
+every page on this origin can read localStorage; that change needs an independent review. No other page may read
+the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06).
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,
@@ -101,7 +110,8 @@ Check, and fix anything found, before merging:
   code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
   files on this site. `tests/browser-abi-safety.test.js` lists every file allowed to decode.
 - Web pages: all text shown from chain or user data is escaped; no key or seed input fields;
-  transactions are signed only in the user's wallet; no third-party scripts beyond what the tool
+  transactions are signed only in the user's wallet (the one exception is the picture book's guest wallet,
+  below); no third-party scripts beyond what the tool
   needs, pinned to an exact version.
 - Transaction-building code: the independent review passed, amounts and units (satoshi vs KOIN)
   are checked, and every test ran on the local test chain only.

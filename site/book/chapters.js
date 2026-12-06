@@ -1,14 +1,18 @@
-// "Sam's Big Koinos Day": the story, one chapter at a time.
+// "Sam's Big Koinos Day": the story, one chapter at a time. Readers do every step themselves,
+// inside the book: make a wallet, claim airdrops, swap, add and remove liquidity on A Few Pools,
+// launch a token, airdrop it, lock and stake.
 //
 // HOW TO ADD A CHAPTER (or a page):
 //  1. Add an object to CHAPTERS below (chapters show in this order).
 //  2. Each page has:
-//     - id:    short and unique in the whole book (used in the link, like book/#bun-coin).
+//     - id:    short and unique in the whole book (used in the link, like book/#claim-welcome).
 //     - text:  the story, in easy words. At most 32 words (tests/book.test.js checks).
 //     - scene: the picture. bg is one of BACKGROUNDS in art.js; cast is 'who:pose' or 'who:pose:mood'
 //              (CAST, POSES, MOODS in art.js); props are PROPS in art.js; say is a short speech bubble.
-//     - tools: ids from site/tools.json this page is about. Each gets a "Try it" button to the real
-//              page when the tool is live. Every live tool must be in at least one page (test).
+//     - tools: ids from site/tools.json this page is about. Every live tool must be in at least one
+//              page (test). The real tool is linked in small print under the page ("The real tool").
+//     - action (optional): a "Your turn" step from ACTIONS in actions.js. The reader does it right
+//              here in the book; Next waits until it is done (or skipped, where skipping is allowed).
 //     - quiz (optional): { q, options: [2 to 4 short answers], answer: index of the right one, why }
 //     - toy (optional): one of TOYS in toys.js, a small pretend version to play with.
 //  3. Tools still being built are added by themselves to the "Coming soon" page at the end (from
@@ -18,7 +22,7 @@
 // Words: short sentences, everyday words, no jargon without a plain meaning next to it.
 
 export const TITLE = "Sam's Big Koinos Day";
-export const SUBTITLE = 'A picture book about using a blockchain in everyday life, with every Koinos Tools page in it.';
+export const SUBTITLE = 'A story you play: make a wallet, earn coins, trade, launch your own coin. Every Koinos Tools page is in it.';
 
 export const CHAPTERS = [
   {
@@ -28,7 +32,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'meet-sam',
-        text: 'This is Sam. Sam runs a little bakery. Today Sam will use Koinos for everything. Come along!',
+        text: 'This is Sam. Sam runs a little bakery. Today Sam will use Koinos for everything. And so will you!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['buns'] },
         tools: [],
       },
@@ -41,91 +45,118 @@ export const CHAPTERS = [
       },
       {
         id: 'secret-words',
-        text: 'Sam keeps coins in a wallet app called Kondor. Only Sam knows its secret words. Sam never shows them to anyone. Not even to us!',
+        text: 'To use Koinos you need a wallet. A wallet has a secret key. Whoever knows the key owns the coins. So never share it!',
         scene: { bg: 'home', cast: ['sam:phone'], props: ['lock'], say: 'Shh!' },
         tools: [],
         quiz: {
-          q: 'A website asks for your secret words. What do you do?',
-          options: ['Type them in', 'Say no and leave', 'Send them to a friend'],
+          q: 'A website asks for your secret key. What do you do?',
+          options: ['Type it in', 'Say no and leave', 'Send it to a friend'],
           answer: 1,
-          why: 'Your secret words open your wallet. Real apps never ask for them. These tools never will.',
+          why: 'Real apps never ask for it. Your wallet signs for you, and the key stays inside.',
         },
       },
       {
-        id: 'portfolio',
-        text: 'Sam looks at the wallet. What do I have? What is it worth? The portfolio shows it all, and skips fake coins.',
-        scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['coins', 'chart'] },
-        tools: ['portfolio'],
+        id: 'make-wallet',
+        text: 'Your turn! Make your own guest wallet. It lives in this browser, so you can start right now. No download needed.',
+        scene: { bg: 'home', cast: ['sam:cheer:happy'], props: ['phonebig'] },
+        tools: [],
+        action: 'make-wallet',
       },
       {
-        id: 'history',
-        text: 'What happened while Sam slept? The history reads like a diary: "You got 20 KOIN from Mia."',
-        scene: { bg: 'home', cast: ['sam:think'], props: ['scroll'], say: '+20 KOIN!' },
-        tools: ['wallet-history'],
+        id: 'backup',
+        text: 'Sam writes the key on paper and hides it. If the browser forgets, the paper remembers. Back yours up too.',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['scroll', 'lock'] },
+        tools: [],
+        action: 'backup',
       },
+    ],
+  },
+  {
+    id: 'first-coins',
+    title: 'First coins',
+    emoji: '🪙',
+    pages: [
       {
         id: 'mana',
-        text: 'Doing things on Koinos uses Mana. Mana is like energy. When it runs low, just wait. It fills up again, for free!',
+        text: 'Doing things on Koinos uses Mana, like energy. New wallets have none. So the book pays your Mana for you!',
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['bolt'] },
         tools: ['mana-calculator'],
         toy: 'mana',
       },
       {
+        id: 'claim-welcome',
+        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You earn it by reading! Claim your welcome gift.',
+        scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
+        tools: ['airdrop-claims'],
+        action: 'claim-welcome',
+      },
+      {
+        id: 'history',
+        text: 'What happened in my wallet? The history tells it like a diary, newest first, in plain words.',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['scroll'] },
+        tools: ['wallet-history', 'tx-explainer'],
+        action: 'history',
+      },
+      {
+        id: 'portfolio',
+        text: 'What do I have, and what is it worth? The portfolio adds it all up. It never counts fake coins.',
+        scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['coins', 'chart'] },
+        tools: ['portfolio'],
+        action: 'portfolio',
+      },
+      {
         id: 'names',
-        text: 'Wallet addresses are long and hard to read. So Sam makes a short, free name: @sambakes.',
+        text: 'Wallet addresses are long and hard to read. So Sam picks a short name: @sambakes. Pick yours!',
         scene: { bg: 'home', cast: ['sam:wave'], props: ['tag'], say: '@sambakes' },
         tools: ['names'],
-        quiz: {
-          q: 'Which one is easier to tell a friend?',
-          options: ['@sambakes', '1Lq8mZt3oP2wq9DxvR7yh5Kc'],
-          answer: 0,
-          why: 'A name is easy to say. The tool also warns you when a name looks like another one.',
-        },
+        action: 'name',
       },
       {
         id: 'address-book',
         text: 'Sam saves friends in an address book. Before sending, Sam checks: is this really Mia? Or a copy?',
         scene: { bg: 'home', cast: ['sam:think'], props: ['book', 'magnifier'] },
         tools: ['address-book'],
+        action: 'contacts',
       },
     ],
   },
   {
     id: 'safe',
-    title: 'Staying safe',
+    title: 'The Copycat',
     emoji: '🛡️',
     pages: [
       {
+        id: 'copycat',
+        text: 'Uh oh. Meet the Copycat. The Copycat makes fake coins and tricky apps. Let us check your wallet.',
+        scene: { bg: 'market', cast: ['sam:think:wow'], props: ['magnifier'], say: 'Hmm…' },
+        tools: [],
+      },
+      {
         id: 'scan',
-        text: 'First, a safety check. Like a doctor, the scanner looks for risky things in the wallet.',
+        text: 'First, a safety check. Like a doctor, the scanner looks for risky things in your wallet.',
         scene: { bg: 'home', cast: ['sam:phone'], props: ['shield', 'magnifier'] },
         tools: ['wallet-scanner'],
+        action: 'scan',
       },
       {
         id: 'allowances',
-        text: 'Long ago, Sam let a game spend some coins. Sam does not play it anymore. Tap! Permission cancelled.',
+        text: 'The scan found it! An app may spend all your BUN. You never use it. Cancel that permission now.',
         scene: { bg: 'home', cast: ['sam:point'], props: ['lock'] },
         tools: ['allowances'],
-        toy: 'allowance',
+        action: 'revoke',
       },
       {
         id: 'look-alikes',
-        text: 'A coin called K0IN shows up. Look closely! That is a zero, not an O. It is a copy. The token list warns Sam.',
+        text: 'Look! A million K0IN just arrived. That is a zero, not an O. It is a copy. The token list knows.',
         scene: { bg: 'market', cast: ['sam:think:wow'], props: ['magnifier', 'coins'] },
         tools: ['token-list'],
-        toy: 'lookalike',
+        action: 'fake-coin',
       },
       {
         id: 'explain',
-        text: 'An app asks Sam to sign. But what will it do? The explainer says it in plain words: "Send 5 KOIN to @mia."',
-        scene: { bg: 'home', cast: ['sam:phone'], props: ['scroll'], say: 'Send 5 KOIN?' },
-        tools: ['tx-explainer'],
-      },
-      {
-        id: 'preview',
-        text: 'Good apps show those plain words before Sam signs, with two buttons: Continue or Cancel.',
-        scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'] },
-        tools: ['sign-preview'],
+        text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
+        scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },
+        tools: ['tx-explainer', 'sign-preview'],
         quiz: {
           q: 'You do not understand what you are about to sign. What do you do?',
           options: ['Press Cancel', 'Sign it anyway'],
@@ -141,10 +172,18 @@ export const CHAPTERS = [
     emoji: '🛒',
     pages: [
       {
+        id: 'claim-flour',
+        text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
+        scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
+        tools: ['airdrop-claims'],
+        action: 'claim-flour',
+      },
+      {
         id: 'swap',
-        text: 'Sam needs money for flour, so Sam swaps some KOIN. Which shop pays the most? Swap quotes compare them all.',
+        text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
+        action: 'swap',
       },
       {
         id: 'fair-price',
@@ -159,17 +198,25 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'add-liquidity',
+        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in the A Few Pools pool. You earn a share of swap fees!',
+        scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
+        tools: [],
+        action: 'add-liquidity',
+      },
+      {
+        id: 'remove-liquidity',
+        text: 'Your coins are not stuck. Take some back out of the pool whenever you like. You get both coins back.',
+        scene: { bg: 'market', cast: ['sam:point'], props: ['coins'] },
+        tools: [],
+        action: 'remove-liquidity',
+      },
+      {
         id: 'escrow',
         text: 'Lee wants to trade with Sam, but they never met. The escrow box holds both sides. The swap happens only when both are in.',
         scene: { bg: 'market', cast: ['sam:point', 'lee:wave'], props: ['chest'] },
         tools: ['escrow'],
         toy: 'escrow',
-      },
-      {
-        id: 'open-deals',
-        text: 'Sam can also look at a list of open deals. They are like price tags at a market. Pick one and take it!',
-        scene: { bg: 'market', cast: ['sam:think:happy'], props: ['tag', 'coins'] },
-        tools: ['escrow'],
       },
       {
         id: 'cross-chain',
@@ -180,64 +227,70 @@ export const CHAPTERS = [
     ],
   },
   {
-    id: 'bun-coin',
-    title: 'Sam makes Bun Coin',
+    id: 'kondor',
+    title: 'A real wallet',
+    emoji: '🔐',
+    pages: [
+      {
+        id: 'kondor',
+        text: 'Guest wallets are for learning. Real wallets, like Kondor or Koin Vault, keep keys safer. Move your wallet there, or keep going as a guest.',
+        scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['lock', 'shield'] },
+        tools: [],
+        action: 'kondor',
+      },
+      {
+        id: 'claim-holders',
+        text: 'A thank-you from the bakery! This gift is only for people who hold BUN. You do. Claim it!',
+        scene: { bg: 'bakery', cast: ['sam:cheer', 'ana:cheer'], props: ['gift2'] },
+        tools: ['airdrop-claims', 'token-holders'],
+        action: 'claim-holders',
+      },
+    ],
+  },
+  {
+    id: 'your-coin',
+    title: 'Your own coin',
     emoji: '🚀',
     pages: [
       {
         id: 'launch',
-        text: 'Sam has an idea: Bun Coin! Every customer gets one with each bun. Sam makes it from a checked recipe, called a template.',
-        scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['rocket', 'buns'] },
-        tools: ['token-launch'],
+        text: 'Sam made Bun Coin. Now it is your turn! Pick a name and a symbol, and launch your own coin from a checked recipe.',
+        scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['rocket'] },
+        tools: ['token-launch', 'source-verification'],
+        action: 'create-token',
       },
       {
         id: 'launch-rules',
-        text: 'Sam can add a small tax on buys and sells: 10% at most. It can only go down, never up. Then Sam can lock the code forever.',
+        text: 'Good coins have fair rules. Tax on buys and sells is 10% at most. It can only go down. The code can be locked forever.',
         scene: { bg: 'bakery', cast: ['sam:point'], props: ['lock', 'coins'] },
-        tools: ['token-launch'],
+        tools: ['token-launch', 'contract-diff'],
         quiz: {
-          q: 'What is the biggest tax a Bun Coin can have?',
+          q: 'What is the biggest tax a coin made here can have?',
           options: ['10%', '50%', '100%'],
           answer: 0,
           why: 'The template stops at 10%, and the owner can only lower it.',
         },
       },
       {
-        id: 'fair-sale',
-        text: 'Time to sell Bun Coin! The price starts low and goes up as more are sold. The same public rule for everyone.',
-        scene: { bg: 'bakery', cast: ['sam:point', 'mia:cheer'], props: ['chart'] },
-        tools: ['fair-sale'],
-        toy: 'fairsale',
+        id: 'airdrop-send',
+        text: 'Share your coin! Send some to every BUN holder at once. They get it without claiming. Or keep it all. Your choice.',
+        scene: { bg: 'bakery', cast: ['sam:cheer'], props: ['gift', 'people'] },
+        tools: ['airdrop', 'token-holders'],
+        action: 'airdrop-send',
       },
       {
         id: 'lock',
-        text: "Sam locks the team's coins in a time box. They come out bit by bit over a year, so nobody can sell them all at once.",
+        text: 'Lock some of your coins in a time box. They come out later, bit by bit. Buyers can see you will not sell them all at once.',
         scene: { bg: 'bakery', cast: ['sam:think'], props: ['lock', 'clock'] },
         tools: ['token-lock'],
+        action: 'lock',
       },
       {
         id: 'stake',
-        text: 'Holders can put Bun Coin in a staking pool and earn rewards. Sam also locks the trading pool, so it cannot vanish overnight.',
+        text: 'Make a staking pool: people park your coin and earn rewards. Then try one yourself: stake BUN, wait a week, collect.',
         scene: { bg: 'bakery', cast: ['sam:happy', 'ana:cheer'], props: ['coins', 'lock'] },
         tools: ['token-lock'],
-      },
-      {
-        id: 'airdrop',
-        text: 'A thank-you gift! Sam sends Bun Coin to 100 customers at once. The coin must pass the safety checks first.',
-        scene: { bg: 'bakery', cast: ['sam:cheer'], props: ['gift', 'gift2'] },
-        tools: ['airdrop'],
-      },
-      {
-        id: 'claims',
-        text: 'Some gifts wait to be picked up. Mia types in an address, sees the gift, and taps Claim. Gifts that wait too long expire.',
-        scene: { bg: 'home', cast: ['mia:phone:happy'], props: ['gift'] },
-        tools: ['airdrop-claims'],
-      },
-      {
-        id: 'holders',
-        text: 'Who has Bun Coin now? The holder list shows how many there are, who holds the most, and how spread out it is.',
-        scene: { bg: 'bakery', cast: ['sam:think'], props: ['chart', 'people'] },
-        tools: ['token-holders'],
+        action: 'stake',
       },
     ],
   },
@@ -255,15 +308,10 @@ export const CHAPTERS = [
       },
       {
         id: 'vote',
-        text: 'New flavor? Bun Coin holders vote! Each locked coin counts once, so nobody can vote twice.',
+        text: 'New flavor? BUN holders vote! Your BUN is locked while you vote, so nobody can vote twice.',
         scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave'], props: ['ballot'] },
         tools: ['dao-voting'],
-        quiz: {
-          q: 'Why are coins locked while you vote?',
-          options: ['So nobody can vote twice', 'To make voting slow'],
-          answer: 0,
-          why: 'If coins could move, one person could pass them around and vote again.',
-        },
+        action: 'vote',
       },
       {
         id: 'raffle',
@@ -379,19 +427,19 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'recap',
-        text: 'What a day! Sam got paid, checked, traded, made a coin, voted and stayed safe. All on Koinos.',
+        text: 'What a day! You made a wallet, earned coins, stayed safe, traded, filled a pool and launched your own coin.',
         scene: { bg: 'night', cast: ['sam:cheer:happy', 'jo:wave'], props: ['buns'] },
         tools: [],
         quiz: {
           q: 'What should you do before you sign anything?',
-          options: ['Read what it will do', 'Sign fast', 'Share your secret words'],
+          options: ['Read what it will do', 'Sign fast', 'Share your secret key'],
           answer: 0,
-          why: 'Read first, then sign. And your secret words stay yours.',
+          why: 'Read first, then sign. And your secret key stays yours.',
         },
       },
       {
         id: 'rules',
-        text: "Sam's three rules: Never share your secret words. Read before you sign. Check coins and addresses before you send.",
+        text: "Sam's three rules: Never share your secret key. Read before you sign. Check coins and addresses before you send.",
         scene: { bg: 'night', cast: ['sam:point'], props: ['shield'] },
         tools: [],
       },
