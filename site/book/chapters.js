@@ -236,6 +236,12 @@ export const CHAPTERS = [
         tools: ['swap-links'],
       },
       {
+        id: 'pool-depth',
+        text: 'Before a big swap, Sam checks the pools. Deep pools give fair prices. A red warning means a pool just lost most of its KOIN.',
+        scene: { bg: 'market', cast: ['sam:think'], props: ['chart', 'magnifier'], say: 'Deep enough?' },
+        tools: ['pool-depth'],
+      },
+      {
         id: 'koin-price',
         text: 'What is one KOIN worth in dollars? Sam checks the big pools on A Few Pools and KoinDX. Bigger pools count more.',
         scene: { bg: 'market', cast: ['sam:point:happy'], props: ['coins', 'chart'], say: 'One KOIN is…' },

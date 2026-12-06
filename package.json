@@ -71,6 +71,8 @@
     "test:liquidity-positions": "node --test tools/liquidity-positions/e2e/liquidity-positions.e2e.js",
     "test:koin-usd-price": "node --test tools/koin-usd-price/e2e/koin-usd-price.e2e.js",
     "test:swap-links": "node --test tools/swap-links/e2e/swap-links.e2e.js",
+    "pool-depth": "node tools/pool-depth/src/cli.js",
+    "test:pool-depth": "node --test tools/pool-depth/e2e/pool-depth.e2e.js",
     "known-contracts:recheck": "node tools/known-contracts/src/recheck.js",
     "test:known-contracts": "node --test tools/known-contracts/e2e/known-contracts.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
