@@ -27,7 +27,7 @@ test('the page and the scanner show chain data as text only, and have no key or 
 
 test('scripts come from this site only, with no inline script and no eval', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);

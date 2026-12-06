@@ -63,7 +63,12 @@ app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `secti
 bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
 opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
 `data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
-safety notices hold only the "never asks for a key" line and what is special to the page. The hub's
+safety notices hold only the "never asks for a key" line and what is special to the page. Every page loads
+`site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
+for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
+connect button it opens that step and presses it; elsewhere it connects itself and fills
+`input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
+`tests/wallet-bar.test.js` checks it. The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 ## Quality steps for every pull request

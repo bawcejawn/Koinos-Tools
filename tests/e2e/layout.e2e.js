@@ -285,3 +285,44 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await context.close();
   }
 });
+
+test('Connect wallet in the header: connects Kondor or MetaMask, fills the address box, or uses the page’s own button', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const K = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const E = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+  // stand-ins for the wallet extensions: they only share a public address
+  await context.addInitScript(([k, e]) => {
+    if (!location.pathname.includes('token-lock')) window.kondor = { getAccounts: async () => [{ address: k, name: 'Test' }] };
+    window.ethereum = { request: async ({ method }) => (method === 'eth_requestAccounts' ? [e] : null) };
+  }, [K, E]);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}wallet-history/`);
+    await page.click('details.wallet-bar > summary');
+    assert.match(await page.textContent('.wallet-row[data-chain="evm"]'), /Ethereum, Base, BNB Chain, Arbitrum, OP, Polygon, Avalanche/);
+    await page.click('.wallet-row[data-chain="koinos"] button');
+    await page.waitForFunction(() => /Connected/.test(document.querySelector('.wallet-row[data-chain="koinos"] .wallet-address').textContent));
+    assert.equal(await page.inputValue('#owner'), K, 'fills the empty address box');
+    await page.click('.wallet-row[data-chain="evm"] button');
+    await page.waitForFunction(() => /Connected: 0x1c7D…7238/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
+    // the next page in the same tab knows the address
+    await page.goto(`${base}wallet-scanner/`);
+    await page.waitForFunction((k) => document.querySelector('#owner').value === k, K);
+    // no wallet installed: a plain message, nothing breaks
+    await page.evaluate(() => { delete window.ethereum; });
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="evm"] button');
+    await page.waitForFunction(() => /No MetaMask/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
+    // a page with its own connect button: the header opens that step and presses it
+    await page.goto(`${base}token-lock/?step=3`);
+    await page.waitForSelector('nav.wizard-nav');
+    await page.evaluate(() => { window.pressed = 0; document.getElementById('connect').addEventListener('click', () => { window.pressed += 1; }); });
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="koinos"] button');
+    assert.equal(await page.evaluate(() => window.pressed), 1, 'the page’s own Connect Kondor was pressed');
+    await page.waitForFunction(() => !document.getElementById('connect').closest('section.step-card').hidden);
+  } finally {
+    await context.close();
+  }
+});

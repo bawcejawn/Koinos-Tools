@@ -13,6 +13,7 @@
   <script src="../lib/kondor-js/kondor.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
@@ -65,7 +66,7 @@
       </div>
       <label for="address">Address</label>
       <div class="row">
-        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <input id="address" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="connect" type="button" class="secondary">Use my Kondor address</button>
       </div>
       <button id="find" type="button">Find claims</button>

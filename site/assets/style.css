@@ -347,3 +347,19 @@ details.advanced label { display: block; margin-top: .4rem; }
 .wizard-buttons .next { margin-left: auto; }
 .step-card[hidden] { display: none; }
 .step-card h2:focus, .step-card h3:focus { outline: none; }
+
+/* One "Connect wallet" spot in every header (site/assets/wallet.js). */
+details.wallet-bar { margin: .8rem 0 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card, #fff); }
+details.wallet-bar > summary { cursor: pointer; padding: .5rem .9rem; font-weight: 600; list-style: none; }
+details.wallet-bar > summary::-webkit-details-marker { display: none; }
+details.wallet-bar > summary::after { content: " ▾"; color: var(--muted); }
+details.wallet-bar[open] > summary::after { content: " ▴"; }
+.wallet-panel { padding: 0 .9rem .8rem; display: grid; gap: .6rem; }
+.wallet-row { border-top: 1px solid var(--border); padding-top: .6rem; }
+.wallet-row p { margin: 0 0 .25rem; }
+header .wallet-row p { color: var(--text); }
+header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); }
+.wallet-row .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.wallet-address { overflow-wrap: anywhere; }
+.wallet-address.ok { color: var(--good, #1a7f37); font-weight: 600; }
+.wallet-address.bad { color: var(--bad, #cf222e); }

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
@@ -55,7 +56,7 @@
         </div>
       </details>
       <label for="owners">Wallet addresses (one per line, up to 10)</label>
-      <textarea id="owners" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
+      <textarea id="owners" data-wallet-fill="koinos" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
       <details>
         <summary>Also check these tokens (optional)</summary>
         <label for="tokens">Token contract addresses, one per line</label>
