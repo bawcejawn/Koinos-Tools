@@ -289,7 +289,12 @@ async function claim(list) {
     await render();
     say(`Claimed ${list.length} airdrop${list.length === 1 ? '' : 's'}. The tokens are in ${state.address}.`, 'ok');
   } catch (error) {
-    say(String(error?.message ?? error), 'bad');
+    const text = String(error?.message ?? error);
+    say(text, 'bad');
+    // Someone claimed first: show the new amounts, so the next try asks for what the chain gives now.
+    if (/someone claimed first/.test(text)) {
+      await showOpen().then(() => say(`${text} The list below shows the new amounts.`, 'warn')).catch(() => {});
+    }
   } finally {
     setBusy(false);
   }

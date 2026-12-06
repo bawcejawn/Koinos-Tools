@@ -66,8 +66,8 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
     - Anti-bot (these slow bots down; nothing on chain can tell one person from many wallets): one claim per
       wallet per airdrop; the claiming wallet must sign, call directly (no contract can claim) and pay for the
       transaction, so one transaction claims for one wallet only. Nobody can claim in the transaction that
-      opens it, so a creator can't open and take the biggest claims before anyone sees it (afterwards they may
-      claim like anyone). Optional `eligible_token` + `min_holding`: only wallets holding at least that much
+      opens it. (A creator could still claim with other wallets right after it, like any fast bot: the page
+      says so.) Optional `eligible_token` + `min_holding`: only wallets holding at least that much
       of a token claim. The balance is read at claim time, so people could pass the token from wallet to wallet
       between transactions; a minimum that costs something to hold helps.
     - `min_amount` in `claim`: the page sends the amount it showed, so if someone claims first the chain refuses

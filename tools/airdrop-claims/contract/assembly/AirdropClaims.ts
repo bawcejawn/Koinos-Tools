@@ -24,7 +24,7 @@
 //  - Anti-bot rules (they slow bots down; nothing on chain can tell one person from many wallets): one claim per
 //    wallet per airdrop; the wallet itself must sign, call directly (no contract can claim for it) and pay the
 //    transaction, so one transaction claims for one wallet only; nobody can claim in the transaction that opens
-//    it, so the creator can't open and take the biggest claims before anyone sees it; optionally only wallets that hold at
+//    it (the creator could still claim with other wallets right after it, like any fast bot); optionally only wallets that hold at
 //    least min_holding of eligible_token may claim (read at claim time: holders could pass the token on between
 //    transactions). The page sends create + open in one transaction; the contract only needs open before claims.
 //  - min_amount in claim: refuse if someone claimed first and this claim would now get less.
