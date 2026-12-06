@@ -35,3 +35,4 @@ tools/cross-chain-swap/evm/cache/
 tools/cross-chain-swap/evm/artifacts/
 tools/multisig/contract/build/
 tools/community-polls/contract/build/
+test-results/

@@ -88,7 +88,7 @@ export function scanText(text) {
   return findings;
 }
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'coverage', 'local-chain-data']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'coverage', 'local-chain-data', 'test-results']);
 // Generated copies of installed packages and tool code (scripts/build-site.js), git-ignored.
 const SKIP_PATHS = new Set([join('site', 'lib')]);
 const BINARY_EXT = /\.(png|jpe?g|gif|ico|webp|woff2?|ttf|zip|gz|wasm|pdf)$/i;

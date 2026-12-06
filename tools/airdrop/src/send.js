@@ -290,7 +290,10 @@ export async function resolveUnknown({ provider, sender, progress }) {
         waiting = true;
       }
     } else if (found.reverted === null) {
-      waiting = true; // no receipt from this node: not settled
+      // No receipt from this node. A batch already confirmed (with a receipt) whose block is now final is done;
+      // anything else is not settled yet.
+      if (notFinal && found.blockNumber <= head.irreversible) progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, final: true };
+      else waiting = true;
     } else {
       progress[i] = { ...p, status: 'confirmed', blockNumber: found.blockNumber, final: found.blockNumber <= head.irreversible, error: undefined };
     }
@@ -342,7 +345,8 @@ export async function sendAirdrop({
   const save = () => onProgress(progress);
 
   // First settle anything left from before: nothing is sent while an earlier try is unsettled.
-  if (progress.some((p) => p?.status === 'sent' || p?.status === 'unknown')) {
+  // Confirmed but not yet final counts too: if a reorg dropped that block, its recipients must be sent again.
+  if (progress.some((p) => p?.status === 'sent' || p?.status === 'unknown' || (p?.status === 'confirmed' && p.final !== true))) {
     onStep({ step: 'settle' });
     const r = await resolveUnknown({ provider, sender, progress });
     save();

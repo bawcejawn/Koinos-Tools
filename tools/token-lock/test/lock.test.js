@@ -176,3 +176,19 @@ test('the set-up proof: only a real, clean set-up transaction of this address wi
   assert.match((await checkSetupProof(provider([]), LOCKER, { ...info, setupTransaction: utils.encodeBase64url(new Uint8Array([1, 2])) })).reason, /not found/);
   assert.match((await checkSetupProof(provider([]), LOCKER, { setupTransaction: '', setupHeight: 0n })).reason, /does not say/);
 });
+
+test('rewardLine says the real end date: it only ever moves later, like the contract', async () => {
+  const { rewardLine } = await import('../src/lock.js');
+  const day = 86_400_000;
+  const now = 1_800_000_000_000;
+  const fresh = rewardLine('10 X', 30, 0, now, 30 * day);
+  assert.match(fresh, /over 30 day\(s\)/);
+  assert.match(fresh, new RegExp(new Date(now + 30 * day).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const longer = rewardLine('10 X', 30, now + 60 * day, now, 30 * day);
+  assert.match(longer, /never moves earlier/);
+  assert.match(longer, new RegExp(new Date(now + 60 * day).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const shorter = rewardLine('10 X', 30, now + 5 * day, now, 30 * day);
+  assert.match(shorter, /Together with the rewards still unpaid/);
+  assert.doesNotMatch(shorter, /never moves earlier/);
+  assert.doesNotMatch(longer + fresh + shorter, /start again over this new time/);
+});

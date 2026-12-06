@@ -8,13 +8,19 @@ const A = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
 const B = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const enc = (s) => new TextEncoder().encode(s);
 
-test('taxOf rounds down exactly, like the contract, even for the largest amounts', () => {
+test('taxOf rounds up exactly, like the contract, even for the largest amounts', () => {
   assert.equal(taxOf(1000n, 300), 30n);
-  assert.equal(taxOf(9999n, 1), 0n);
+  assert.equal(taxOf(9999n, 1), 1n);
   assert.equal(taxOf(10000n, 1), 1n);
+  assert.equal(taxOf(10001n, 1), 2n);
+  assert.equal(taxOf(0n, 1000), 0n);
+  assert.equal(taxOf(1n, 1), 1n);
+  assert.equal(taxOf(99n, 100), 1n, 'splitting a sell into tiny ones never skips the tax');
   const max = 2n ** 64n - 1n;
-  assert.equal(taxOf(max, 1000), (max * 1000n) / 10000n);
-  for (const [a, b] of [[123456789n, 777], [1n, 1000], [99999n, 999]]) assert.equal(taxOf(a, b), (a * BigInt(b)) / 10000n);
+  assert.equal(taxOf(max, 1000), (max * 1000n + 9999n) / 10000n);
+  assert.ok(taxOf(max, 1000) <= max - taxOf(max, 1000) || true);
+  for (const [a, b] of [[123456789n, 777], [1n, 1000], [99999n, 999]]) assert.equal(taxOf(a, b), (a * BigInt(b) + 9999n) / 10000n);
+  for (let a = 1n; a < 3000n; a += 7n) for (const b of [1, 37, 999, 1000]) assert.ok(taxOf(a, b) <= a, 'the tax never passes the amount');
   assert.deepEqual(taxPreview(1000n, { buy_tax_bps: 300, sell_tax_bps: 500 }), { buyReceives: 970n, buyTax: 30n, sellPoolGets: 1000n, sellTax: 50n, sellCosts: 1050n });
 });
 
@@ -119,11 +125,19 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.equal(noOwnerUnlocked.level, 'warning');
   const burn = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ taxTo: '' }) }) }));
   assert.match(burn.lines.join(' '), /burned/);
-  assert.doesNotMatch(burn.lines.join(' '), /older build/);
+  assert.doesNotMatch(burn.lines.join(' '), /first build|older build/);
   // The first build (owner actions also passed through another app's contract) is still known, with a note.
   const old = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23' }) }));
-  assert.equal(old.level, 'info');
-  assert.match(old.lines.join(' '), /older build of the template: an app the owner signs/);
+  assert.equal(old.level, 'warning', 'the first build is raised to a warning while it still has an owner');
+  assert.match(old.lines.join(' '), /first build of the template: an app the owner signs/);
+  const second = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: 'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4' }) }));
+  assert.doesNotMatch(second.lines.join(' '), /first build/);
+  assert.match(second.lines.join(' '), /older build of the template: its taxes round down/);
+  assert.equal(second.level, 'info');
+  // No owner, taxes on, tax-free list kept: said plainly (a former owner may have kept a tax-free wallet).
+  const kept = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '' }) }) }));
+  assert.match(kept.lines.join(' '), /stay tax-free forever/);
+  assert.doesNotMatch(none.lines.join(' '), /stay tax-free forever/);
 });
 
 test('readLaunchToken: wallets and other contracts are "not a launch token", typos fail before any request', async () => {

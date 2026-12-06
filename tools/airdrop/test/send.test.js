@@ -424,3 +424,34 @@ test('the block search stops after a fixed number of blocks', async () => {
   assert.equal(found, null);
   assert.equal(Math.max(...heights), 10 + SEARCH_BLOCKS);
 });
+
+test('a confirmed batch whose block is not final is checked again first: if a reorg dropped it, it goes again with the same number', async () => {
+  const node = new FakeNode();
+  const progress = toBatches(rows, 2).map(() => null);
+  await sendAirdrop(base(node, { progress }));
+  assert.deepEqual(progress.map((p) => [p.status, p.final]), [['confirmed', false], ['confirmed', false], ['confirmed', false]]);
+  // A reorg drops the block with batch 3: the chain's nonce goes back to 2 and nothing is waiting.
+  node.chainNonce = 2n;
+  node.pendingNonce = null;
+  node.blocks = node.blocks.filter((b) => !JSON.stringify(b).includes(progress[2].transactionIds[0]));
+  await sendAirdrop(base(node, { progress }));
+  assert.equal(node.sent.length, 4, 'batch 3 was sent again');
+  assert.equal(nonceOf(node.sent[3]), 3n, 'with its own number, so it can never be paid twice');
+  assert.equal(progress[2].status, 'confirmed');
+});
+
+test('a confirmed batch whose final block has no receipt on this node does not block the rest of the airdrop', async () => {
+  const node = new FakeNode();
+  const progress = toBatches(rows, 2).map(() => null);
+  await sendAirdrop(base(node, { progress }));
+  const realCall = node.call.bind(node);
+  node.call = async (method, params) => {
+    const r = await realCall(method, params);
+    if (method === 'block_store.get_blocks_by_height') for (const item of r.block_items) item.receipt = {};
+    return r;
+  };
+  const r = await resolveUnknown({ provider: node, sender: SENDER, progress });
+  assert.equal(r.waiting, false, 'its block is final and it was confirmed before: done');
+  assert.deepEqual(progress.map((p) => [p.status, p.final]), [['confirmed', true], ['confirmed', true], ['confirmed', true]]);
+  assert.equal(node.sent.length, 3, 'nothing sent again');
+});

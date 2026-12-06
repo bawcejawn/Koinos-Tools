@@ -15,16 +15,21 @@ export const MAX_LIST = 50;
 export const TEMPLATE_CODE = Object.freeze({
   // First build (PR 46): owner actions also passed for any app contract the owner signed a transaction for.
   'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE,
+  // Second build (PR 69): owner actions only from the owner's own wallet.
   'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4': TEMPLATE,
+  // Third build (stress test): taxes round up, no zero-amount sends through an allowance, no sends to
+  // the token's own address, newest-first allowance lists work.
+  '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
 
-// floor(amount * bps / 10000), exactly like the contract.
+// ceil(amount * bps / 10000), exactly like the contract (rounded up, so tiny sells still pay).
 export function taxOf(amount, bps) {
   const a = BigInt(amount);
   const b = BigInt(bps);
   if (a < 0n || b < 0n) throw new RangeError('negative amount');
-  return (a / 10000n) * b + ((a % 10000n) * b) / 10000n;
+  return (a * b + 9999n) / 10000n;
 }
 
 // What a buy or sell of `amount` base units really moves, with the taxes as they are now.
@@ -233,12 +238,23 @@ export function describeLaunchToken(info) {
   lines.push(`Fixed supply: ${formatAmount(s.initial_supply, s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
   if (s.owner) {
     lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
-    if (info.codeSha256 !== TEMPLATE_SHA256) {
-      raise('info');
-      lines.push('It uses an older build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
+    if (info.codeSha256 === FIRST_BUILD) {
+      raise('warning');
+      lines.push('It uses the first build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
     }
+  }
+  if (info.codeSha256 !== TEMPLATE_SHA256) {
+    raise('info');
+    lines.push('It uses an older build of the template: its taxes round down (tiny sells can skip them), and tokens sent to the token\'s own address can be moved by whoever holds that address\'s key.');
+  }
+  if (s.owner) {
+    // what the owner can do is listed above
   } else if (s.code_locked && info.uploadNeedsContract) {
     lines.push('Nobody owns it any more and its code is locked: its taxes and lists can never change.');
+    if (s.exempt_count > 0 && (s.buy_tax_bps > 0 || s.sell_tax_bps > 0)) {
+      raise('info');
+      lines.push(`Its ${s.exempt_count} tax-free address${s.exempt_count === 1 ? '' : 'es'} stay tax-free forever. Check who they belong to: a former owner may have kept one.`);
+    }
   } else {
     lines.push('Nobody owns it any more, so its settings can\'t be changed through the token, but see the code warning below.');
   }
