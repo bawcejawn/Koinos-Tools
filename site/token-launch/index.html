@@ -44,6 +44,9 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet, and you see it there before anything is sent. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 4.</p>
+    <section class="step-card">
     <h3>1. Your token</h3>
     <div class="form">
       <label for="name">Name</label>
@@ -56,7 +59,9 @@
       <input id="decimals" type="text" inputmode="numeric" value="8" autocomplete="off" maxlength="2">
       <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later.</p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>2. Taxes (optional)</h3>
     <div class="form">
       <label for="buy-tax">Buy tax, in % (0 to 10)</label>
@@ -71,14 +76,18 @@
         liquidity (your own wallet is tax-free). Sending between wallets is always free. A seller pays the sell tax on
         top of what is sold. You can lower a tax later, but never raise it, so start with the most you want.</p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Safety</h3>
     <div class="form">
       <label><input id="lock-code" type="checkbox" checked> Lock the code forever (recommended)</label>
       <p class="hint">Nobody can ever change the token's code, not even you. Buyers trust this most. You can also lock
         it later.</p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>4. Launch</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -109,7 +118,9 @@
     </div>
     <div id="summary"></div>
     <p id="launch-status" class="result" role="status" aria-live="polite"></p>
+    </section>
 
+    <section class="step-card">
     <h3>Manage a token</h3>
     <p>Read any launch template token, and, if you are its owner, change its settings.</p>
     <div class="form">
@@ -155,6 +166,8 @@
       </div>
     </div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
 
     <details>
       <summary>For developers</summary>

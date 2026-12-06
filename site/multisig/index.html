@@ -45,6 +45,9 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Read every proposal before you approve it: the second approval sends at once and can not be undone. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <section class="step-card">
     <h3>1. Network, your wallet and the multisig</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -72,7 +75,9 @@
     </div>
     <p id="ms-status" class="result" role="status" aria-live="polite"></p>
     <ul id="ms-owners" class="findings"></ul>
+    </section>
 
+    <section class="step-card">
     <h3>2. Proposals</h3>
     <p class="hint">Newest first. Approve only what you have read and agree with.</p>
     <ul id="proposals-list" class="findings"></ul>
@@ -83,7 +88,9 @@
         <button type="button" id="open-id-go" class="secondary">Open</button>
       </div>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Propose a send</h3>
     <div class="form">
       <label for="send-token">Token</label>
@@ -141,7 +148,9 @@
         </div>
       </div>
     </details>
+    </section>
 
+    <section class="step-card">
     <h3>4. Review and send</h3>
     <div id="review"></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
@@ -149,6 +158,8 @@
       <button type="button" id="confirm-send" disabled>Send</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
 
     <details>
       <summary>Set up a new multisig wallet</summary>

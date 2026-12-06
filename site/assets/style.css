@@ -325,3 +325,10 @@ details.advanced label { display: block; margin-top: .4rem; }
 .support { margin-top: 2.5rem; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; }
 .support h2 { margin: 0 0 .4rem; font-size: 1.25rem; }
 .support .tip-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
+/* Action pages: the whole tool in one card, one numbered card per step. */
+.steps-app { display: grid; gap: .9rem; background: var(--bg); }
+.steps-app > .where { margin: 0; background: var(--card); }
+.step-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .2rem 1.1rem 1rem; min-width: 0; }
+.step-card > h2, .step-card > h3 { font-size: 1.15rem; margin: .8rem 0 .5rem; padding-bottom: .45rem; border-bottom: 1px solid var(--border); }
+.step-card .form { max-width: none; }

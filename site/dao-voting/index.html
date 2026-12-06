@@ -45,6 +45,9 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. A vote only records what holders decided: it does not move any money by itself. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <section class="step-card">
     <h3>1. Network, DAO and wallet</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -73,7 +76,9 @@
     <p id="setup-status" class="result" role="status" aria-live="polite"></p>
     <div id="rules"></div>
     <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
+    </section>
 
+    <section class="step-card">
     <h3>2. Votes</h3>
     <div class="form">
       <div class="row">
@@ -89,7 +94,9 @@
     <p id="vote-status" class="result" role="status" aria-live="polite"></p>
     <div id="proposals"></div>
     <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Start a vote</h3>
     <div class="form">
       <label for="title">Question or title</label>
@@ -104,6 +111,8 @@
       <div class="row"><button type="button" id="propose">Review</button></div>
     </div>
     <p id="propose-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
 
     <details>
       <summary>Make a new DAO</summary>

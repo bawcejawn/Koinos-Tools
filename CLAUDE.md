@@ -56,8 +56,9 @@ a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 
 itself, then a "Code example" with a Copy button where the tool has a code API. Choices most people
 never change, like the network on read-only pages, go in `details.advanced`. The hub opens with
 "What do you want to do?" tiles; tools not live yet are folded under "Coming soon". Pages that are an
-app (escrow first) put the tool in one `section.app-card`: a plain `#where` status line (which network,
-and what to do when a contract is not on mainnet yet), the wallet on top, then tabs. The hub's
+app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `section.app-card` with a plain
+`.where` line (which network, and what to do when a contract is not on mainnet yet), then one
+`section.step-card` per step (escrow: the wallet on top, then tabs). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 ## Quality steps for every pull request

@@ -44,6 +44,9 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Every transaction is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet, and you see it there before anything is sent. Sent tokens cannot be taken back: check the list first.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Every token is checked before anything is sent. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <section class="step-card">
     <h2>1. Your wallet</h2>
     <div class="form">
       <label for="network">Network</label>
@@ -62,7 +65,9 @@
         <button id="connect" type="button" class="secondary">Connect Kondor</button>
       </div>
     </div>
+    </section>
 
+    <section class="step-card">
     <h2>2. The token</h2>
     <div class="form">
       <label for="token">Token address</label>
@@ -74,7 +79,9 @@
       <ul id="audit-checks" class="checks"></ul>
       <p id="audit-balance"></p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h2>3. Who gets it</h2>
     <div class="form">
       <fieldset class="choice">
@@ -122,7 +129,9 @@
       </table>
       <p id="plan-more" class="notes"></p>
     </section>
+    </section>
 
+    <section class="step-card">
     <h2>4. Send or let people claim</h2>
     <div class="form">
       <fieldset class="choice">
@@ -172,6 +181,8 @@
         <thead><tr><th>Transaction</th><th>Recipients</th><th>Status</th></tr></thead>
         <tbody id="send-rows"></tbody>
       </table>
+    </section>
+    </section>
     </section>
 
     <details>

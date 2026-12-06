@@ -117,6 +117,22 @@ for (const tool of pages) {
   });
 }
 
+// Pages where people act (send, sign, make, draw) are an app: one app card, one card per step, and a
+// line saying where it runs (Carl, 2026-12-06: "a real functional UI ... all of them need this").
+const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'fair-sale', 'raffle', 'cross-chain-swap'];
+for (const page of ACTION_PAGES) {
+  test(`${page}: the tool is one app card that says where it runs`, () => {
+    const html = read(`site/${page}/index.html`);
+    assert.match(html, /<section class="app-card[^"]*"/, 'section.app-card');
+    assert.match(html, /class="where[^"]*"/, 'a plain line saying which network it runs on');
+    if (page !== 'escrow') {
+      const cards = html.match(/<section class="step-card">/g) ?? [];
+      assert.ok(cards.length >= 1, 'one card per step');
+      assert.equal(cards.length, (html.match(/<section class="step-card">[\s\S]*?<\/section>/g) ?? []).length);
+    }
+  });
+}
+
 test('CLAUDE.md has the rule', () => {
   const rules = read('CLAUDE.md');
   assert.match(rules, /What it is, Why it matters, How to use it/);

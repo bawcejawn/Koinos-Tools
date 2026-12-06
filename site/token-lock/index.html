@@ -45,6 +45,9 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <section class="step-card">
     <h3>1. Network, wallet and token lock</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -72,7 +75,9 @@
     </div>
     <p id="lock-status" class="result" role="status" aria-live="polite"></p>
     <ul id="lock-safety" class="findings"></ul>
+    </section>
 
+    <section class="step-card">
     <h3>2. Lock tokens</h3>
     <div class="form">
       <label for="lk-token">Token (or pool share, for a liquidity lock)</label>
@@ -102,7 +107,9 @@
         <button type="button" id="lk-review" class="secondary">Review</button>
       </div>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Find locks</h3>
     <div class="form">
       <label for="find-token">Locks of a token or pool share</label>
@@ -117,7 +124,9 @@
     </div>
     <p id="find-token-result" class="result" role="status" aria-live="polite"></p>
     <ul id="locks-list" class="findings"></ul>
+    </section>
 
+    <section class="step-card">
     <h3>4. Staking pools</h3>
     <ul id="pools-list" class="findings"></ul>
     <details>
@@ -137,7 +146,9 @@
         </div>
       </div>
     </details>
+    </section>
 
+    <section class="step-card">
     <h3>5. Review and send</h3>
     <div id="act-fields" class="form" hidden>
       <p id="act-title" class="hint"></p>
@@ -167,6 +178,8 @@
       <button type="button" id="send" disabled>Send</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
 
     <details>
       <summary>Set up a new token lock</summary>

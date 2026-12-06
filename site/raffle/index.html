@@ -39,6 +39,9 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Reads <strong>Koinos mainnet</strong> blocks through the public nodes. No wallet, nothing to set up.</p>
+    <section class="step-card">
     <h3>1. The entries</h3>
     <div class="form">
       <label for="network">Network</label>
@@ -61,7 +64,9 @@
       <p class="hint">Two alternates are always picked too, in case a winner can't be reached. A person with more
         tickets gets one line per ticket, like alice-1, alice-2.</p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>2. Host: lock the list</h3>
     <div class="form">
       <button type="button" id="lock">Lock the list</button>
@@ -73,7 +78,9 @@
       <p><button type="button" id="download" class="secondary">Download the list file</button>
         <span class="hint">Post it too, so others can check.</span></p>
     </div>
+    </section>
 
+    <section class="step-card">
     <h3>3. Draw, or check a draw</h3>
     <div class="form">
       <label for="hash">Entry list fingerprint (from the post)</label>
@@ -90,6 +97,8 @@
       </table>
       <div class="code"><button type="button" class="copy" data-copy="result">Copy</button><pre id="result"></pre></div>
     </div>
+    </section>
+    </section>
 
     <h2>Code example</h2>
     <p>Lock and draw from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/raffle">the tool's README</a>.</p>
