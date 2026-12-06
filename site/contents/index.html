@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Table of contents · Koinos Tools</title>
+  <meta name="description" content="Every Koinos Tools page, sorted by what you want to do, with what is coming next.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/contents.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body class="contents-page">
+  <header class="page-hero">
+    <a class="back" href="../">← Home</a>
+    <h1>📑 Table of contents</h1>
+    <p class="tagline">Every tool, sorted by what you want to do.</p>
+  </header>
+  <main class="contents">
+    <div class="contents-find">
+      <input id="contents-filter" type="search" placeholder="Filter, e.g. price, airdrop, safe" aria-label="Filter the table of contents" autocomplete="off">
+      <p id="contents-count" class="hint" aria-live="polite"></p>
+    </div>
+    <nav id="contents-parts" class="contents-parts" aria-label="Parts"></nav>
+    <div id="contents">Loading the table of contents…</div>
+    <noscript>Turn on JavaScript to see the table of contents, or read the roadmap in the README on GitHub.</noscript>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

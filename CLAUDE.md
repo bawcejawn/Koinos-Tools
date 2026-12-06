@@ -83,7 +83,9 @@ website with the tool"): a top bar with a menu per group, a search box and the w
 Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
-(`tests/shell.test.js` fails until you do). The hub's
+(`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
+better"): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"). The
+sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes

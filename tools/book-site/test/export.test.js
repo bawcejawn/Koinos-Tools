@@ -26,8 +26,8 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   assert.ok(files.includes('lib/koilib/LICENSE') && files.includes('LICENSE') && files.includes('.nojekyll'));
   // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
   assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
-  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/wallet.js']);
-  assert.equal(files.length, bookFiles.length + 5 + 8 + 3 + 1); // + sw.js
+  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js']);
+  assert.equal(files.length, bookFiles.length + 6 + 8 + 3 + 1); // + sw.js
 
   // Tool links go to the Koinos Tools site; everything the book loads stays on its own site.
   assert.equal(readFileSync(join(out, 'where.js'), 'utf8').match(/TOOLS_BASE = '([^']+)'/)[1], TOOLS_SITE);

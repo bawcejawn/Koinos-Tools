@@ -7,6 +7,7 @@ const target = document.getElementById('tools');
 function applySearch(registry, query) {
   const { ids, groups, text } = filterHub(registry, query);
   for (const card of target.querySelectorAll('.tool-card')) card.hidden = !ids.has(card.dataset.id);
+  for (const block of target.querySelectorAll('.hub-topic-block')) block.hidden = !block.querySelector('.tool-card:not([hidden])');
   for (const group of target.querySelectorAll('.group')) group.hidden = groups[group.dataset.group] === 0;
   for (const link of target.querySelectorAll('[data-jump]')) {
     link.hidden = groups[link.dataset.jump] === 0;
