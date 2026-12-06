@@ -216,6 +216,18 @@ export const CHAPTERS = [
         action: 'swap',
       },
       {
+        id: 'koin-price',
+        text: 'What is one KOIN worth in dollars? Sam checks the big pools on A Few Pools and KoinDX. Bigger pools count more.',
+        scene: { bg: 'market', cast: ['sam:point:happy'], props: ['coins', 'chart'], say: 'One KOIN is…' },
+        tools: ['koin-usd-price'],
+        quiz: {
+          q: 'A tiny pool shows a strange price. What happens?',
+          options: ['It is skipped', 'It sets the price'],
+          answer: 0,
+          why: 'Pools with little money in them are left out, so they cannot fake the price.',
+        },
+      },
+      {
         id: 'fair-price',
         text: 'Is the price fair right now? One big trade can push it up for a moment. The fair price looks at the last few minutes instead.',
         scene: { bg: 'market', cast: ['sam:think'], props: ['chart'] },

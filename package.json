@@ -67,6 +67,7 @@
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:koincity-stakes": "node --test tools/koincity-stakes/e2e/koincity-stakes.e2e.js",
     "test:liquidity-positions": "node --test tools/liquidity-positions/e2e/liquidity-positions.e2e.js",
+    "test:koin-usd-price": "node --test tools/koin-usd-price/e2e/koin-usd-price.e2e.js",
     "known-contracts:recheck": "node tools/known-contracts/src/recheck.js",
     "test:known-contracts": "node --test tools/known-contracts/e2e/known-contracts.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",

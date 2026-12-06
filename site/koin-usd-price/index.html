@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>KOIN price in US dollars · Koinos Tools</title>
+  <meta name="description" content="One fair KOIN price in US dollars from the KOIN/stablecoin pools on A Few Pools and KoinDX, and the pools behind it. Read only.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💵</span><h1>KOIN price in US dollars</h1></div>
+    <p class="tagline">A fair KOIN dollar price, and the pools behind it.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Straight from the pools</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One KOIN price in dollars, worked out from the KOIN/vUSDT and KOIN/vUSDC pools on A Few Pools and KoinDX. Pools with more money count more.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>One small pool can show a wrong price. Here thin or drained pools are skipped, and you see which pools gave the number.</p>
+        <p class="example"><strong>Example:</strong> you want to know what 1,000 KOIN is worth in dollars. Open this page and multiply by the price at the top.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open the page. The price shows by itself in a few seconds.</li>
+      <li>Check the pools list: green ones were counted.</li>
+      <li>Amber means little money is in the pools, so the price can jump.</li>
+      <li>To swap, click <strong>Swap on A Few Pools</strong>.</li>
+    </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Not advice.</p>
+
+    <h2>The price</h2>
+    <div class="form">
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+        <div id="pools-row" hidden>
+          <p class="hint">The pools are on Koinos mainnet. On a test chain, paste your own test copies.</p>
+          <label for="koin-token">KOIN token</label>
+          <input id="koin-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+          <label for="afp-contract">Pool contract (A Few Pools style)</label>
+          <input id="afp-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+          <label for="stables">Stablecoin tokens in that pool contract, one per line</label>
+          <textarea id="stables" rows="2" placeholder="1..." autocomplete="off" spellcheck="false"></textarea>
+          <label for="koindx-pairs">Pair contracts (KoinDX style), one per line</label>
+          <textarea id="koindx-pairs" rows="2" placeholder="1..." autocomplete="off" spellcheck="false"></textarea>
+        </div>
+      </details>
+      <button id="show" type="button">Refresh price</button>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <div id="summary" class="answer"></div>
+      <h3>The pools behind it</h3>
+      <div id="sources" class="cards"></div>
+      <p class="actions">
+        <a class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+        <a href="https://afewpools.com/pools.html" target="_blank" rel="noopener noreferrer">See the pools on A Few Pools</a>
+      </p>
+      <p class="hint">KoinDX pools are on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
+      <ul id="notes" class="notes"></ul>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Get the same price from your own code (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readKoinUsd } from 'koinos-tools/tools/koin-usd-price/src/price.js';
+
+const r = await readKoinUsd({ url: 'https://api.koinos.io' });
+console.log(r.price, r.thin ? '(thin: little money in the pools)' : '');</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists, code</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li><strong>Which pools:</strong> KOIN/vUSDT and KOIN/vUSDC on A Few Pools and on KoinDX. vUSDT and vUSDC are bridged
+          one to one to USDT and USDC, so their price of KOIN is a dollar price.</li>
+        <li><strong>Each pool's price:</strong> dollars in the pool divided by KOIN in the pool, read straight from the pool contract.</li>
+        <li><strong>The fair price:</strong> the middle price when every pool is counted by the money in it (a weighted median).
+          Pools with under $100 in them are skipped, and so are pools more than 15% away from that middle.</li>
+        <li><strong>Thin:</strong> under $500 counted in all. Then the price can jump with one small swap.</li>
+        <li>The same rules as the <a href="../twap-price/">fair price</a> tool. This page reads the pools now; that one averages over time.</li>
+      </ul>
+      <h3>What we found already exists</h3>
+      <ul>
+        <li>Price sites list KOIN from exchanges, not from Koinos pools. A Few Pools and KoinDX each show their own pool's price.
+          We found no page that joins the pools of both and shows which ones fed the number.</li>
+      </ul>
+      <h3>For developers</h3>
+      <p>One file, no dependencies. Message layouts are written in by hand; no ABI from the chain is turned into code.
+        Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koin-usd-price">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

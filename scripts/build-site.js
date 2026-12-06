@@ -53,6 +53,7 @@ export const TOOL_SOURCES = [
   'tools/koincity-stakes/src',
   'tools/liquidity-positions/src',
   'tools/known-contracts/src',
+  'tools/koin-usd-price/src',
   'tools/address-book/src',
   'tools/escrow/src',
   'tools/contract-diff/src',

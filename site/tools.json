@@ -480,9 +480,9 @@
       "tagline": "A fair KOIN dollar price, and the pools behind it",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The KOIN price in US dollars as a median across the deepest KOIN/stablecoin pools on A Few Pools and KoinDX, weighted by liquidity, skipping thin or drained pools. It shows which pools fed the price.",
-      "page": null
+      "page": "koin-usd-price"
     },
     {
       "id": "swap-links",
