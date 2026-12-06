@@ -504,9 +504,9 @@
       "tagline": "How much is in every KOIN pool, with drain warnings",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The reserves of every KOIN pool on A Few Pools and KoinDX, with a warning when a pool drops sharply (like the KOIN/vUSDT drain on 2 to 3 December 2026).",
-      "page": null
+      "page": "pool-depth"
     },
     {
       "id": "token-report-card",
