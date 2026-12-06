@@ -131,25 +131,41 @@ contract HtlcSwap {
         _pay(l.token, l.sender, l.amount);
     }
 
-    // Pays, or answers false if the token or coin refused it. Never pays a different amount: a token that moves
-    // another amount is refused outright (that would touch other locks). If the caller gave so little gas that the
-    // payment ran out of it, the whole claim fails instead, so nobody can force a claim into "waiting" on purpose.
+    // Gas the payment gets inside a claim: fixed, so a caller can't tune the gas limit to make a payment fail on
+    // purpose (USDC is a proxy, so the 63/64 rule applies more than once), and a receiver that burns gas only burns
+    // this much. A plain USDC transfer uses well under half of it; the page checks the token with eth_estimateGas.
+    uint256 public constant PAY_GAS = 200000;
+    uint256 public constant BALANCE_GAS = 50000; // each balanceOf read around it
+
+    // A token's balance of this contract, or ok=false if the token won't say (it reverted or answered garbage).
+    function _balance(address token) private view returns (bool ok, uint256 value) {
+        (bool done, bytes memory ret) = token.staticcall{gas: BALANCE_GAS}(abi.encodeWithSelector(0x70a08231, address(this)));
+        if (!done || ret.length < 32) return (false, 0);
+        return (true, abi.decode(ret, (uint256)));
+    }
+
+    // Pays, or answers false if the token or coin refused it (a frozen address, paused transfers, a receiver that
+    // refuses coins or runs out of its gas). Any refusal becomes a waiting payment, never a failed claim: by now the
+    // secret is in the transaction. The only reverts left: too little gas sent for the fixed payment gas (the caller's
+    // own fault, and it can't be tuned to force "waiting"), and a token that moves a DIFFERENT amount than asked,
+    // which would touch other locks (only tokens off the mainnet list can do that).
     function _tryPay(address token, address to, uint256 amount) private returns (bool) {
-        uint256 gasBefore = gasleft();
-        bool ok;
+        require(gasleft() > ((PAY_GAS + 2 * BALANCE_GAS) * 64) / 63 + 20000, "not enough gas: send the claim again with more gas");
         if (token == address(0)) {
-            (ok, ) = to.call{value: amount}("");
-        } else {
-            uint256 before = IERC20(token).balanceOf(address(this));
-            bytes memory ret;
-            (ok, ret) = token.call(abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
-            ok = ok && (ret.length == 0 || (ret.length == 32 && abi.decode(ret, (bool))));
-            uint256 moved = before - IERC20(token).balanceOf(address(this));
-            if (ok) require(moved == amount, "the token moved a different amount");
-            else require(moved == 0, "the token moved coins but said it failed");
+            (bool sent, ) = to.call{value: amount, gas: PAY_GAS}("");
+            return sent;
         }
-        if (!ok) require(gasleft() > gasBefore / 63, "not enough gas: send the claim again with more gas");
-        return ok;
+        (bool okBefore, uint256 before) = _balance(token);
+        if (!okBefore) return false;
+        (bool done, ) = token.call{gas: PAY_GAS}(abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
+        (bool okAfter, uint256 afterPay) = _balance(token);
+        require(okAfter && afterPay <= before, "the token moved a different amount");
+        uint256 moved = before - afterPay;
+        // the balance decides, not the answer: a token that paid but answered oddly still paid
+        if (moved == amount) return true;
+        require(moved == 0, "the token moved a different amount");
+        done; // a call that "succeeded" but moved nothing is a refusal too
+        return false;
     }
 
     function _pay(address token, address to, uint256 amount) private {

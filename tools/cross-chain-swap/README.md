@@ -92,6 +92,22 @@ public" (a reply link can name any lock number); the backup in memory gains the 
 claim must be on the offer's own chain and contract; Arbitrum claims get a higher gas limit; a Koinos claim uses
 the payer's free Mana (5 to 30 million rc).
 
+The stress-test review (2026-12-06) added four more:
+
+- **Koinos mainnet claims and refunds touch KOIN locks only** (`assertListedLockToken`), so a lock made with a fake
+  token can't run its code inside your transaction.
+- **The EVM payment gets a fixed amount of gas** (`PAY_GAS`, 200,000, and 50,000 for each balance read around it).
+  A receiver or token that burns all its gas can only make the payment wait; it can't make the claim fail. A claim
+  sent with too little gas for that reverts as a whole ("not enough gas"), so nobody can force a payment into
+  waiting by picking a low gas limit. The page sends 600,000 (`CLAIM_GAS`).
+- **Odd token behaviour leaves the payment waiting**: a transfer that reverts, returns false or strange data, or a
+  `balanceOf` that reverts before the payment. The contract trusts only the balance change. If a token moves a
+  different amount than asked (or its balance rises), the claim reverts, so the contract never pays twice; mainnet
+  allows only listed tokens, which never do that.
+- **Before a first claim, the page estimates the payment** (`payGas`, `eth_estimateGas` of the transfer sent as the
+  swap contract, no secret). If it needs more than half of `PAY_GAS`, or can't be estimated, the page says don't
+  claim now.
+
 Known limits: an EVM wallet signs and sends in one step, so a wallet window left open for hours can still send a
 late claim (the page says to confirm right away). Wallets that simulate transactions may show the claim to their
 own service before you confirm.

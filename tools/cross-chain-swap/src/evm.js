@@ -9,10 +9,10 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  '90e1c0ab52c00e47b8a8c891279504c4d0df248b6a86c35186597f29db644406': 'koinos-tools-htlc/2',
+  'f5a9d359b6c690234028ca28b1fe30d65c46d73db66ebf43f9e6da5d56d9dc8a': 'koinos-tools-htlc/2',
 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
-export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
+export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_estimateGas', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
 const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const U256 = 2n ** 256n - 1n;
 
@@ -165,6 +165,22 @@ export async function readEvmLock(url, contract, id, opts) {
  * frozen address and every payment while paused. Returns { ok } or { ok: false, reason }. Use amount 0 before
  * anything is locked (USDC still checks a frozen address), and the locked amount before a claim.
  */
+/**
+ * Gas the payment of a claim would use (eth_estimateGas of the transfer, sent as the swap contract: no secret).
+ * Answers null if the node can't estimate it (the payment would fail: canReceive says why).
+ */
+export async function payGas(url, { contract, token, to, amount }, opts) {
+  const tx = sameAddress(token, NATIVE)
+    ? { from: contract, to, value: `0x${BigInt(amount).toString(16)}` }
+    : { from: contract, to: token, data: `${SEL.transfer}${addrWord(to)}${word(amount)}` };
+  try {
+    return BigInt(await rpc(url, 'eth_estimateGas', [tx], opts));
+  } catch (e) {
+    if (/did not answer|Could not reach|HTTP|not JSON/.test(e.message)) throw e;
+    return null;
+  }
+}
+
 export async function canReceive(url, { contract, token, to, amount }, opts) {
   const tx = sameAddress(token, NATIVE)
     ? { from: contract, to, value: `0x${BigInt(amount).toString(16)}`, data: '0x' }
@@ -229,7 +245,9 @@ export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
-export const CLAIM_GAS = '0x61a80'; // 400000
+export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fixed PAY_GAS for the payment
+// The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must fit in half of it.
+export const PAY_GAS = 200_000n;
 export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
 export const buildEvmClaim = (contract, id, secret, chain) => ({
   to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? CLAIM_GAS,
