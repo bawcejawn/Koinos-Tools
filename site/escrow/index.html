@@ -37,86 +37,119 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
-      <li><strong>Make a deal:</strong> fill in what you give and want, press <strong>Review</strong>, then <strong>Send</strong>.</li>
-      <li>Copy the deal link the page shows and send it to the other person.</li>
-      <li><strong>Take a deal:</strong> open the link (or <em>Find a deal</em>), read it, press <strong>Take</strong>.</li>
-      <li>Changed your mind? Open your deal and press <strong>Cancel</strong>.</li>
+      <li>Press <strong>Connect Kondor</strong> in the box below.</li>
+      <li><strong>Browse deals:</strong> filter by a token, and press <strong>Take</strong> on one you like.</li>
+      <li><strong>Make a deal:</strong> type what you give and what you want, press <strong>Review</strong>, then <strong>Send</strong>.</li>
+      <li>Send the deal link to the other person. Changed your mind? Open your deal and press <strong>Cancel</strong>.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Always check the token addresses: a fake token can copy a real one's name. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
-    <h3>1. Network and wallet</h3>
-    <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another test node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
-      </div>
-      <label for="escrow">Escrow address</label>
-      <div class="row">
-        <input id="escrow" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button type="button" id="check-escrow" class="secondary">Check</button>
-      </div>
-      <p class="hint" id="escrow-note"></p>
-      <div class="row">
-        <button type="button" id="connect">Connect Kondor</button>
-        <span id="connected" class="hint"></span>
-      </div>
-      <label for="wallet">Your wallet</label>
-      <select id="wallet"><option value="">Connect Kondor first</option></select>
-    </div>
-    <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    <p class="hint-inline">Trading with someone on <strong>another chain</strong> (Ethereum, BNB Chain…)? Use
+      <a href="../cross-chain-swap/">Cross-chain swaps</a>: the same idea, across chains, with no bridge.</p>
 
-    <h3>2. Make a deal</h3>
-    <div class="form">
-      <label for="give-token">You give: token address</label>
-      <input id="give-token" type="text" list="known-tokens" placeholder="1... (type a symbol like KOIN to pick)" autocomplete="off" spellcheck="false" maxlength="60">
-      <p class="hint" id="give-token-note"></p>
-      <label for="give-amount">You give: amount</label>
-      <input id="give-amount" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
-      <label for="get-token">You get: token address</label>
-      <input id="get-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
-      <p class="hint" id="get-token-note"></p>
-      <label for="get-amount">You get: amount</label>
-      <input id="get-amount" type="text" inputmode="decimal" placeholder="25" autocomplete="off" maxlength="30">
-      <label for="taker">Who can take it (their wallet address)</label>
-      <input id="taker" type="text" placeholder="1... (empty = anyone)" autocomplete="off" spellcheck="false" maxlength="40">
-      <p class="hint">Best: paste the other person's wallet, so nobody else can take it. Empty means the first person
-        who pays gets it.</p>
-      <label for="days">Open for (days)</label>
-      <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="3">
-      <label for="note">Note (optional, everyone can read it)</label>
-      <input id="note" type="text" placeholder="OTC with Sam, order 12" autocomplete="off" maxlength="100">
-      <label><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
-      <datalist id="known-tokens"></datalist>
-      <div id="create-review"></div>
-      <div class="row">
-        <button type="button" id="create">Review</button>
+    <section class="app-card" aria-label="Escrow">
+      <div class="app-top">
+        <p id="where" class="where" role="status" aria-live="polite"></p>
+        <div class="row wallet-row">
+          <button type="button" id="connect">Connect Kondor</button>
+          <label class="sr-only" for="wallet">Your wallet</label>
+          <select id="wallet"><option value="">Connect Kondor first</option></select>
+          <span id="connected" class="hint"></span>
+        </div>
+        <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: network and escrow address</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+            <option value="custom">Another test node…</option>
+          </select>
+          <div id="custom-row" hidden>
+            <label for="custom-url">Node address</label>
+            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+            <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+          </div>
+          <label for="escrow">Escrow address</label>
+          <div class="row">
+            <input id="escrow" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+            <button type="button" id="check-escrow" class="secondary">Check</button>
+          </div>
+          <p class="hint" id="escrow-note"></p>
+        </details>
       </div>
-    </div>
-    <p id="create-status" class="result" role="status" aria-live="polite"></p>
-    <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
 
-    <h3>3. Find a deal</h3>
-    <div class="form">
-      <label for="deal-id">Deal number</label>
-      <div class="row">
-        <input id="deal-id" type="text" inputmode="numeric" placeholder="12" autocomplete="off" maxlength="20">
-        <button type="button" id="read-deal" class="secondary">Read</button>
+      <div class="tablist" role="tablist" aria-label="Escrow">
+        <button type="button" role="tab" id="tab-browse" aria-controls="panel-browse" aria-selected="true">Browse deals</button>
+        <button type="button" role="tab" id="tab-make" aria-controls="panel-make" aria-selected="false">Make a deal</button>
       </div>
-      <div class="row">
-        <button type="button" id="my-deals" class="secondary">My deals</button>
-        <button type="button" id="recent-deals" class="secondary">Newest deals</button>
+
+      <div class="panel" role="tabpanel" id="panel-browse" aria-labelledby="tab-browse">
+        <div class="deal-tools">
+          <div class="row">
+            <button type="button" id="recent-deals">Newest deals</button>
+            <button type="button" id="my-deals" class="secondary">My deals</button>
+          </div>
+          <div class="row">
+            <label class="sr-only" for="deal-filter">Filter by token</label>
+            <input id="deal-filter" type="search" placeholder="Filter: a token symbol or address, e.g. KOIN" autocomplete="off" spellcheck="false" maxlength="60">
+            <label class="check-inline"><input id="only-open" type="checkbox" checked> Only open deals</label>
+          </div>
+          <div class="row">
+            <label class="sr-only" for="deal-id">Deal number</label>
+            <input id="deal-id" type="text" inputmode="numeric" placeholder="Deal number, e.g. 12" autocomplete="off" maxlength="20">
+            <button type="button" id="read-deal" class="secondary">Open deal</button>
+          </div>
+        </div>
+        <p id="deal-status" class="result" role="status" aria-live="polite"></p>
+        <div id="deals" class="deal-list"></div>
       </div>
-    </div>
-    <p id="deal-status" class="result" role="status" aria-live="polite"></p>
-    <div id="deals"></div>
+
+      <div class="panel" role="tabpanel" id="panel-make" aria-labelledby="tab-make" hidden>
+        <div class="swap-box">
+          <div class="swap-side">
+            <p class="swap-label">You give</p>
+            <div class="swap-row">
+              <label class="sr-only" for="give-amount">You give: amount</label>
+              <input id="give-amount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off" maxlength="30">
+              <label class="sr-only" for="give-token">You give: token address</label>
+              <input id="give-token" type="text" list="known-tokens" placeholder="Token: type KOIN or paste 1…" autocomplete="off" spellcheck="false" maxlength="60">
+            </div>
+            <p class="hint" id="give-token-note"></p>
+          </div>
+          <p class="swap-arrow" aria-hidden="true">↓</p>
+          <div class="swap-side">
+            <p class="swap-label">You get</p>
+            <div class="swap-row">
+              <label class="sr-only" for="get-amount">You get: amount</label>
+              <input id="get-amount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off" maxlength="30">
+              <label class="sr-only" for="get-token">You get: token address</label>
+              <input id="get-token" type="text" list="known-tokens" placeholder="Token: type KOIN or paste 1…" autocomplete="off" spellcheck="false" maxlength="60">
+            </div>
+            <p class="hint" id="get-token-note"></p>
+          </div>
+          <p id="price-line" class="price-line" aria-live="polite"></p>
+        </div>
+        <div class="form">
+          <label for="taker">Who can take it (their wallet address)</label>
+          <input id="taker" type="text" placeholder="1... (empty = anyone)" autocomplete="off" spellcheck="false" maxlength="40">
+          <p class="hint">Best: paste the other person's wallet, so nobody else can take it. Empty means the first person
+            who pays gets it, like an open order.</p>
+          <label for="days">Open for (days)</label>
+          <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="3">
+          <label for="note">Note (optional, everyone can read it)</label>
+          <input id="note" type="text" placeholder="OTC with Sam, order 12" autocomplete="off" maxlength="100">
+          <label><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
+          <datalist id="known-tokens"></datalist>
+          <div id="create-review"></div>
+          <div class="row">
+            <button type="button" id="create">Review</button>
+          </div>
+        </div>
+        <p id="create-status" class="result" role="status" aria-live="polite"></p>
+        <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+      </div>
+    </section>
 
     <details>
       <summary>Put the escrow on a network (once per network)</summary>

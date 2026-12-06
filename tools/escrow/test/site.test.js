@@ -61,3 +61,18 @@ test('links on the page go only to Kondor\'s store page and this project', () =>
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
   for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
 });
+
+test('the page works like an app: wallet on top, Browse deals and Make a deal tabs, a filterable list', () => {
+  const page = readFileSync(new URL('../../../site/escrow/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../../../site/escrow/app.js', import.meta.url), 'utf8');
+  assert.match(page, /<section class="app-card"[\s\S]*id="where"[\s\S]*id="connect"[\s\S]*role="tablist"/);
+  assert.match(page, /id="tab-browse"[^>]*aria-selected="true"/);
+  assert.match(page, /id="panel-make"[^>]*hidden/);
+  for (const id of ['deal-filter', 'only-open', 'recent-deals', 'my-deals', 'read-deal', 'price-line', 'give-amount', 'get-token']) assert.match(page, new RegExp(`id="${id}"`), id);
+  // where the deals live is always said in plain words, and mainnet without an escrow offers the test chain
+  assert.match(app, /the escrow is not live on mainnet yet/);
+  assert.match(app, /Try it on my local test chain/);
+  // a cross-chain trade has its own page, linked both ways
+  assert.match(page, /href="\.\.\/cross-chain-swap\/"/);
+  assert.match(readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8'), /href="\.\.\/escrow\/"/);
+});

@@ -157,3 +157,13 @@ test('hub cards escape text from tools.json', () => {
   assert.ok(!html.includes('<img'));
   assert.ok(!html.includes('<script'));
 });
+
+test('the hub has a "Support this project" spot; a tip address, once set, must be a Koinos address', () => {
+  const html = read('site/index.html');
+  assert.match(html, /<section class="support" id="support"[\s\S]*Support this project[\s\S]*<div id="donate">/);
+  assert.match(read('site/assets/hub.js'), /code\.textContent = address/, 'the address is shown as text');
+  assert.deepEqual(validateRegistry({ ...good(), donate: { koinos: null } }), []);
+  assert.deepEqual(validateRegistry({ ...good(), donate: { koinos: '1KoinosAddressxxxxxxxxxxxxxx' } }), []);
+  assert.ok(validateRegistry({ ...good(), donate: { koinos: '<script>' } }).some((p) => p.includes('donate')));
+  assert.ok(validateRegistry({ ...good(), donate: { koinos: '0xabc' } }).some((p) => p.includes('donate')));
+});
