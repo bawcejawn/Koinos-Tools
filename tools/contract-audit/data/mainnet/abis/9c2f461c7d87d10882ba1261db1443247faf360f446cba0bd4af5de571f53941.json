@@ -1,0 +1,149 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "army_reserve.initialize_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "Initializes this immutable campaign once, authorized by its contract account",
+   "entry-point": "0x470ebe82",
+   "read-only": false,
+   "entry_point": 1192148610,
+   "read_only": false
+  },
+  "get_program": {
+   "argument": "army_reserve.get_program_arguments",
+   "return": "army_reserve.program_object",
+   "description": "get program",
+   "entry-point": "0x2ca77ab4",
+   "read-only": true,
+   "entry_point": 749173428,
+   "read_only": true
+  },
+  "get_effective_policy": {
+   "argument": "army_reserve.get_effective_policy_arguments",
+   "return": "army_reserve.policy_object",
+   "description": "get effective policy",
+   "entry-point": "0x71bad0be",
+   "read-only": true,
+   "entry_point": 1908068542,
+   "read_only": true
+  },
+  "get_scheduled_policy": {
+   "argument": "army_reserve.get_scheduled_policy_arguments",
+   "return": "army_reserve.policy_object",
+   "description": "get scheduled policy",
+   "entry-point": "0xb4ad2047",
+   "read-only": true,
+   "entry_point": 3031244871,
+   "read_only": true
+  },
+  "get_accounting": {
+   "argument": "army_reserve.get_accounting_arguments",
+   "return": "army_reserve.accounting_object",
+   "description": "get accounting",
+   "entry-point": "0x8560c4f0",
+   "read-only": true,
+   "entry_point": 2237711600,
+   "read_only": true
+  },
+  "get_position": {
+   "argument": "army_reserve.get_position_arguments",
+   "return": "army_reserve.position_object",
+   "description": "get position",
+   "entry-point": "0x9c2069d4",
+   "read-only": true,
+   "entry_point": 2619369940,
+   "read_only": true
+  },
+  "get_claimable": {
+   "argument": "army_reserve.get_claimable_arguments",
+   "return": "army_reserve.credit_object",
+   "description": "get claimable",
+   "entry-point": "0x1dcb5763",
+   "read-only": true,
+   "entry_point": 499865443,
+   "read_only": true
+  },
+  "register_activation": {
+   "argument": "army_reserve.register_activation_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "register activation",
+   "entry-point": "0xf32c9c45",
+   "read-only": false,
+   "entry_point": 4079787077,
+   "read_only": false
+  },
+  "on_army_transfer": {
+   "argument": "army_reserve.on_army_transfer_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "on army transfer",
+   "entry-point": "0xf3116298",
+   "read-only": false,
+   "entry_point": 4078002840,
+   "read_only": false
+  },
+  "record_sale_contribution": {
+   "argument": "army_reserve.record_sale_contribution_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "Pulls and verifies payment, then attributes exactly one authenticated sale",
+   "entry-point": "0x89400134",
+   "read-only": false,
+   "entry_point": 2302673204,
+   "read_only": false
+  },
+  "record_army_sale_contribution": {
+   "argument": "army_reserve.record_army_sale_contribution_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "Records a paid Army sale using an independent sequence",
+   "entry-point": "0x3dad1a83",
+   "read-only": false,
+   "entry_point": 1034754691,
+   "read_only": false
+  },
+  "claim": {
+   "argument": "army_reserve.claim_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "claim",
+   "entry-point": "0xdd1b3c31",
+   "read-only": false,
+   "entry_point": 3709549617,
+   "read_only": false
+  },
+  "schedule_fee_policy": {
+   "argument": "army_reserve.schedule_fee_policy_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "schedule fee policy",
+   "entry-point": "0x4dee0684",
+   "read-only": false,
+   "entry_point": 1307444868,
+   "read_only": false
+  },
+  "cancel_scheduled_policy": {
+   "argument": "army_reserve.cancel_scheduled_policy_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "cancel scheduled policy",
+   "entry-point": "0x25e90b4e",
+   "read-only": false,
+   "entry_point": 636029774,
+   "read_only": false
+  },
+  "set_paused": {
+   "argument": "army_reserve.set_paused_arguments",
+   "return": "army_reserve.empty_object",
+   "description": "set paused",
+   "entry-point": "0x35fbb717",
+   "read-only": false,
+   "entry_point": 905688855,
+   "read_only": false
+  },
+  "authorize": {
+   "argument": "koinos.chain.authorize_arguments",
+   "return": "koinos.chain.authorize_result",
+   "description": "Denies external spending, sponsorship and uploads",
+   "entry-point": "0x4a2dbd90",
+   "read-only": true,
+   "entry_point": 1244511632,
+   "read_only": true
+  }
+ },
+ "types": "CqkeCiFhc3NlbWJseS9wcm90by9hcm15X3Jlc2VydmUucHJvdG8SDGFybXlfcmVzZXJ2ZRoUa29pbm9zL29wdGlvbnMucHJvdG8iDgoMZW1wdHlfb2JqZWN0IikKDXVpbnQ2NF9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIjCgtib29sX29iamVjdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiLAoOYWRkcmVzc19vYmplY3QSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIioKDGJhbGFuY2VfY2FsbBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiWQoNdHJhbnNmZXJfY2FsbBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIqIECg5wcm9ncmFtX29iamVjdBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISKQoNYXJteV9jb250cmFjdBgCIAEoDEIEgLUYBlIMYXJteUNvbnRyYWN0EiYKC21hcmtldHBsYWNlGAMgASgMQgSAtRgGUgttYXJrZXRwbGFjZRIpCg1wYXltZW50X3Rva2VuGAQgASgMQgSAtRgGUgxwYXltZW50VG9rZW4SHQoKbWF4X3N1cHBseRgFIAEoDVIJbWF4U3VwcGx5EiQKDHN0YXJ0c19hdF9tcxgGIAEoBEICMAFSCnN0YXJ0c0F0TXMSIAoKZW5kc19hdF9tcxgHIAEoBEICMAFSCGVuZHNBdE1zEh8KCXBlcmlvZF9tcxgIIAEoBEICMAFSCHBlcmlvZE1zEigKEG1heF9wbGF0Zm9ybV9icHMYCSABKA1SDm1heFBsYXRmb3JtQnBzEiYKD21heF9yZXNlcnZlX2JwcxgKIAEoDVINbWF4UmVzZXJ2ZUJwcxIfCglub3RpY2VfbXMYCyABKARCAjABUghub3RpY2VNcxIjCgp0ZXJtc19oYXNoGAwgASgMQgSAtRgCUgl0ZXJtc0hhc2gSJgoPbWluX3Jlc2VydmVfYnBzGA0gASgNUg1taW5SZXNlcnZlQnBzEi4KE3Jlc2VydmVfb25seV9wb2xpY3kYDiABKAhSEXJlc2VydmVPbmx5UG9saWN5IvQCCg1wb2xpY3lfb2JqZWN0EiEKDHBsYXRmb3JtX2JwcxgBIAEoDVILcGxhdGZvcm1CcHMSHwoLcmVzZXJ2ZV9icHMYAiABKA1SCnJlc2VydmVCcHMSHAoHdmVyc2lvbhgDIAEoBEICMAFSB3ZlcnNpb24SJwoNYWN0aXZlX3dlaWdodBgEIAEoBEICMAFSDGFjdGl2ZVdlaWdodBIWCgZwYXVzZWQYBSABKAhSBnBhdXNlZBIaCghlbGlnaWJsZRgGIAEoCFIIZWxpZ2libGUSKQoNcGF5bWVudF90b2tlbhgHIAEoDEIEgLUYBlIMcGF5bWVudFRva2VuEiYKC21hcmtldHBsYWNlGAggASgMQgSAtRgGUgttYXJrZXRwbGFjZRIqCg9lZmZlY3RpdmVfYXRfbXMYCSABKARCAjABUg1lZmZlY3RpdmVBdE1zEiUKC3JlYXNvbl9oYXNoGAogASgMQgSAtRgCUgpyZWFzb25IYXNoIpgDChFhY2NvdW50aW5nX29iamVjdBIoCg1jb250cmlidXRpb25zGAEgASgEQgIwAVINY29udHJpYnV0aW9ucxIaCgZjbGFpbXMYAiABKARCAjABUgZjbGFpbXMSJAoLbGlhYmlsaXRpZXMYAyABKARCAjABUgtsaWFiaWxpdGllcxInCg1hY3RpdmVfd2VpZ2h0GAQgASgEQgIwAVIMYWN0aXZlV2VpZ2h0EiEKDGFjdGl2ZV9jb3VudBgFIAEoDVILYWN0aXZlQ291bnQSGgoIcm90YXRpb24YBiABKA1SCHJvdGF0aW9uEiwKEGxhc3Rfc2FsZV9udW1iZXIYByABKARCAjABUg5sYXN0U2FsZU51bWJlchIWCgZwYXVzZWQYCCABKAhSBnBhdXNlZBIyChNsYXN0X3BvbGljeV92ZXJzaW9uGAkgASgEQgIwAVIRbGFzdFBvbGljeVZlcnNpb24SNQoVbGFzdF9hcm15X3NhbGVfbnVtYmVyGAogASgEQgIwAVISbGFzdEFybXlTYWxlTnVtYmVyIoMBCg9wb3NpdGlvbl9vYmplY3QSFwoHc2xvdF9pZBgBIAEoDVIGc2xvdElkEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEhoKBW93bmVyGAMgASgMQgSAtRgGUgVvd25lchIaCgZ3ZWlnaHQYBCABKARCAjABUgZ3ZWlnaHQiYwoNY3JlZGl0X29iamVjdBIcCgdhY2NydWVkGAEgASgEQgIwAVIHYWNjcnVlZBIcCgdjbGFpbWVkGAIgASgEQgIwAVIHY2xhaW1lZBIWCgZjbG9zZWQYAyABKAhSBmNsb3NlZCKSAQoUaW5pdGlhbGl6ZV9hcmd1bWVudHMSNgoHcHJvZ3JhbRgBIAEoCzIcLmFybXlfcmVzZXJ2ZS5wcm9ncmFtX29iamVjdFIHcHJvZ3JhbRIhCgxwbGF0Zm9ybV9icHMYAiABKA1SC3BsYXRmb3JtQnBzEh8KC3Jlc2VydmVfYnBzGAMgASgNUgpyZXNlcnZlQnBzIhcKFWdldF9wcm9ncmFtX2FyZ3VtZW50cyIgCh5nZXRfZWZmZWN0aXZlX3BvbGljeV9hcmd1bWVudHMiIAoeZ2V0X3NjaGVkdWxlZF9wb2xpY3lfYXJndW1lbnRzIhoKGGdldF9hY2NvdW50aW5nX2FyZ3VtZW50cyIxChZnZXRfcG9zaXRpb25fYXJndW1lbnRzEhcKB3Nsb3RfaWQYASABKA1SBnNsb3RJZCJPChdnZXRfY2xhaW1hYmxlX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISGAoFZXBvY2gYAiABKARCAjABUgVlcG9jaCKRAQodcmVnaXN0ZXJfYWN0aXZhdGlvbl9hcmd1bWVudHMSFwoHc2xvdF9pZBgBIAEoDVIGc2xvdElkEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEhoKBW93bmVyGAMgASgMQgSAtRgGUgVvd25lchIaCgZ3ZWlnaHQYBCABKARCAjABUgZ3ZWlnaHQihgEKGm9uX2FybXlfdHJhbnNmZXJfYXJndW1lbnRzEhcKB3Nsb3RfaWQYASABKA1SBnNsb3RJZBIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgRmcm9tGAMgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAQgASgMQgSAtRgGUgJ0byLGAQoicmVjb3JkX3NhbGVfY29udHJpYnV0aW9uX2FyZ3VtZW50cxIjCgtzYWxlX251bWJlchgBIAEoBEICMAFSCnNhbGVOdW1iZXISGgoFYnV5ZXIYAiABKAxCBIC1GAZSBWJ1eWVyEhgKBXByaWNlGAMgASgEQgIwAVIFcHJpY2USGgoGYW1vdW50GAQgASgEQgIwAVIGYW1vdW50EikKDnBvbGljeV92ZXJzaW9uGAUgASgEQgIwAVINcG9saWN5VmVyc2lvbiLLAQoncmVjb3JkX2FybXlfc2FsZV9jb250cmlidXRpb25fYXJndW1lbnRzEiMKC3NhbGVfbnVtYmVyGAEgASgEQgIwAVIKc2FsZU51bWJlchIaCgVidXllchgCIAEoDEIEgLUYBlIFYnV5ZXISGAoFcHJpY2UYAyABKARCAjABUgVwcmljZRIaCgZhbW91bnQYBCABKARCAjABUgZhbW91bnQSKQoOcG9saWN5X3ZlcnNpb24YBSABKARCAjABUg1wb2xpY3lWZXJzaW9uImMKD2NsYWltX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISGAoFZXBvY2gYAiABKARCAjABUgVlcG9jaBIaCgZhbW91bnQYAyABKARCAjABUgZhbW91bnQitgEKHXNjaGVkdWxlX2ZlZV9wb2xpY3lfYXJndW1lbnRzEiEKDHBsYXRmb3JtX2JwcxgBIAEoDVILcGxhdGZvcm1CcHMSHwoLcmVzZXJ2ZV9icHMYAiABKA1SCnJlc2VydmVCcHMSKgoPZWZmZWN0aXZlX2F0X21zGAMgASgEQgIwAVINZWZmZWN0aXZlQXRNcxIlCgtyZWFzb25faGFzaBgEIAEoDEIEgLUYAlIKcmVhc29uSGFzaCJSCiFjYW5jZWxfc2NoZWR1bGVkX3BvbGljeV9hcmd1bWVudHMSLQoQZXhwZWN0ZWRfdmVyc2lvbhgBIAEoBEICMAFSD2V4cGVjdGVkVmVyc2lvbiIsChRzZXRfcGF1c2VkX2FyZ3VtZW50cxIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiogEKEGFsbG9jYXRpb25fZXZlbnQSIwoLc2FsZV9udW1iZXIYASABKARCAjABUgpzYWxlTnVtYmVyEhgKBWVwb2NoGAIgASgEQgIwAVIFZXBvY2gSGgoFb3duZXIYAyABKAxCBIC1GAZSBW93bmVyEhcKB3Nsb3RfaWQYBCABKA1SBnNsb3RJZBIaCgZhbW91bnQYBSABKARCAjABUgZhbW91bnQitAEKEmNvbnRyaWJ1dGlvbl9ldmVudBIjCgtzYWxlX251bWJlchgBIAEoBEICMAFSCnNhbGVOdW1iZXISGAoFZXBvY2gYAiABKARCAjABUgVlcG9jaBIYCgVwcmljZRgDIAEoBEICMAFSBXByaWNlEhoKBmFtb3VudBgEIAEoBEICMAFSBmFtb3VudBIpCg5wb2xpY3lfdmVyc2lvbhgFIAEoBEICMAFSDXBvbGljeVZlcnNpb24iXwoLY2xhaW1fZXZlbnQSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEhgKBWVwb2NoGAIgASgEQgIwAVIFZXBvY2gSGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50YgZwcm90bzMK5wMKHGtvaW5vcy9jaGFpbi9hdXRob3JpdHkucHJvdG8SDGtvaW5vcy5jaGFpbhoUa29pbm9zL29wdGlvbnMucHJvdG8iVQoLY2FsbF90YXJnZXQSJQoLY29udHJhY3RfaWQYASABKAxCBIC1GAZSCmNvbnRyYWN0SWQSHwoLZW50cnlfcG9pbnQYAiABKA1SCmVudHJ5UG9pbnQiiAEKE2F1dGhvcml6ZV9hcmd1bWVudHMSNAoEdHlwZRgBIAEoDjIgLmtvaW5vcy5jaGFpbi5hdXRob3JpemF0aW9uX3R5cGVSBHR5cGUSMgoEY2FsbBgCIAEoCzIZLmtvaW5vcy5jaGFpbi5jYWxsX3RhcmdldEgAUgRjYWxsiAEBQgcKBV9jYWxsIigKEGF1dGhvcml6ZV9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlKlkKEmF1dGhvcml6YXRpb25fdHlwZRIRCg1jb250cmFjdF9jYWxsEAASGwoXdHJhbnNhY3Rpb25fYXBwbGljYXRpb24QARITCg9jb250cmFjdF91cGxvYWQQAkI0WjJnaXRodWIuY29tL2tvaW5vcy9rb2lub3MtcHJvdG8tZ29sYW5nL2tvaW5vcy9jaGFpbmIGcHJvdG8z"
+}

@@ -375,5 +375,13 @@ export const TOOLS = [
   "icon": "✍️",
   "tagline": "Prove a wallet is yours with a signed message, no coins moved",
   "category": "wallet"
+ },
+ {
+  "id": "contract-finder",
+  "page": "contract-finder",
+  "name": "Contract finder",
+  "icon": "🔎",
+  "tagline": "Find any Koinos contract by name, symbol or what it does",
+  "category": "developer"
  }
 ];

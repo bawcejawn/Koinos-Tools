@@ -1,0 +1,68 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "club.initialize_arguments",
+   "return": "club.empty_object",
+   "description": "Initializes a Club.",
+   "entry-point": "0x470ebe82",
+   "read-only": false
+  },
+  "get_club": {
+   "argument": "club.get_club_arguments",
+   "return": "club.Club",
+   "description": "Gets the tournament data. When the caller is not registered or not the organizer only the public data is returned.",
+   "entry-point": "0x3613196e",
+   "read-only": true
+  },
+  "version": {
+   "argument": "club.version_arguments",
+   "return": "club.version_result",
+   "description": "Get the (contract) version of this club.",
+   "entry-point": "0x5ca4f385",
+   "read-only": true
+  },
+  "join_player": {
+   "argument": "club.join_player_arguments",
+   "return": "club.empty_object",
+   "description": "Join the club as a player.",
+   "entry-point": "0x411d82a4",
+   "read-only": false
+  },
+  "unjoin_player": {
+   "argument": "club.unjoin_player_arguments",
+   "return": "club.empty_object",
+   "description": "Unjoin the player from club.",
+   "entry-point": "0xc721f11d",
+   "read-only": false
+  },
+  "save_tournament": {
+   "argument": "club.save_tournament_arguments",
+   "return": "club.empty_object",
+   "description": "Saves a tournament in the Club.",
+   "entry-point": "0x817615d9",
+   "read-only": false
+  },
+  "remove_tournament": {
+   "argument": "club.remove_tournament_arguments",
+   "return": "club.empty_object",
+   "description": "Removes a tournament from the Club.",
+   "entry-point": "0xc69252d7",
+   "read-only": false
+  },
+  "list_tournaments": {
+   "argument": "club.list_tournaments_arguments",
+   "return": "club.list_tournaments_result",
+   "description": "List public unfinished tournaments for given sport.",
+   "entry-point": "0x7abd71f0",
+   "read-only": true
+  },
+  "clear": {
+   "argument": "club.clear_arguments",
+   "return": "club.empty_object",
+   "description": "List all clubs.",
+   "entry-point": "0x913a4cb9",
+   "read-only": false
+  }
+ },
+ "types": "CuEIChlhc3NlbWJseS9wcm90by9jbHViLnByb3RvEgRjbHViGhRrb2lub3Mvb3B0aW9ucy5wcm90byIOCgxlbXB0eV9vYmplY3QiSAoEQ2x1YhISCgRuYW1lGAEgASgJUgRuYW1lEhIKBHNpdGUYAiABKAlSBHNpdGUSGAoHY291bnRyeRgDIAEoCVIHY291bnRyeSJSChRpbml0aWFsaXplX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoEY2x1YhgCIAEoCzIKLmNsdWIuQ2x1YlIEY2x1YiIUChJnZXRfY2x1Yl9hcmd1bWVudHMiEwoRdmVyc2lvbl9hcmd1bWVudHMiKgoOdmVyc2lvbl9yZXN1bHQSGAoHdmVyc2lvbhgBIAEoDVIHdmVyc2lvbiKwAQoKVG91cm5hbWVudBIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhQKBXNwb3J0GAIgASgJUgVzcG9ydBISCgRuYW1lGAMgASgJUgRuYW1lEisKD3N0YXJ0X3RpbWVzdGFtcBgEIAEoBEICMAJSDnN0YXJ0VGltZXN0YW1wEisKBXN0YXRlGAUgASgOMhUuY2x1Yi5Ub3VybmFtZW50U3RhdGVSBXN0YXRlIiIKDEFkaG9jUGxheWVycxISCgR3aWZzGAEgAygJUgR3aWZzIjwKBlBsYXllchIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhIKBG5hbWUYAiABKAlSBG5hbWUiSwoVam9pbl9wbGF5ZXJfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSEgoEbmFtZRgCIAEoCVIEbmFtZSI5Chd1bmpvaW5fcGxheWVyX2FyZ3VtZW50cxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIk0KGXNhdmVfdG91cm5hbWVudF9hcmd1bWVudHMSMAoKdG91cm5hbWVudBgBIAEoCzIQLmNsdWIuVG91cm5hbWVudFIKdG91cm5hbWVudCJDChtyZW1vdmVfdG91cm5hbWVudF9hcmd1bWVudHMSJAoKdG91cm5hbWVudBgBIAEoDEIEgLUYBlIKdG91cm5hbWVudCJCChpsaXN0X3RvdXJuYW1lbnRzX2FyZ3VtZW50cxIkCgp0b3VybmFtZW50GAEgASgMQgSAtRgGUgp0b3VybmFtZW50Ik0KF2xpc3RfdG91cm5hbWVudHNfcmVzdWx0EjIKC3RvdXJuYW1lbnRzGAEgAygLMhAuY2x1Yi5Ub3VybmFtZW50Ugt0b3VybmFtZW50cyIRCg9jbGVhcl9hcmd1bWVudHMqRAoPVG91cm5hbWVudFN0YXRlEgsKB1dBSVRJTkcQABIJCgVEUkFGVBABEgsKB1NUQVJURUQQAhIMCghGSU5JU0hFRBADYgZwcm90bzMK5wMKHGtvaW5vcy9jaGFpbi9hdXRob3JpdHkucHJvdG8SDGtvaW5vcy5jaGFpbhoUa29pbm9zL29wdGlvbnMucHJvdG8iVQoLY2FsbF90YXJnZXQSJQoLY29udHJhY3RfaWQYASABKAxCBIC1GAZSCmNvbnRyYWN0SWQSHwoLZW50cnlfcG9pbnQYAiABKA1SCmVudHJ5UG9pbnQiiAEKE2F1dGhvcml6ZV9hcmd1bWVudHMSNAoEdHlwZRgBIAEoDjIgLmtvaW5vcy5jaGFpbi5hdXRob3JpemF0aW9uX3R5cGVSBHR5cGUSMgoEY2FsbBgCIAEoCzIZLmtvaW5vcy5jaGFpbi5jYWxsX3RhcmdldEgAUgRjYWxsiAEBQgcKBV9jYWxsIigKEGF1dGhvcml6ZV9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlKlkKEmF1dGhvcml6YXRpb25fdHlwZRIRCg1jb250cmFjdF9jYWxsEAASGwoXdHJhbnNhY3Rpb25fYXBwbGljYXRpb24QARITCg9jb250cmFjdF91cGxvYWQQAkI0WjJnaXRodWIuY29tL2tvaW5vcy9rb2lub3MtcHJvdG8tZ29sYW5nL2tvaW5vcy9jaGFpbmIGcHJvdG8z"
+}

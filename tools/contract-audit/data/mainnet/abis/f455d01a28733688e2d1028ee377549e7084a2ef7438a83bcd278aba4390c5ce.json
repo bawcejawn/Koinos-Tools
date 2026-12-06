@@ -1,0 +1,57 @@
+{
+ "methods": {
+  "get_bytecode": {
+   "argument": "bytestorage.get_bytecode_arguments",
+   "return": "bytestorage.bytecode",
+   "description": "Get bytecode",
+   "entry_point": 3055330172,
+   "read_only": true
+  },
+  "save_bytecode": {
+   "argument": "bytestorage.bytecode",
+   "return": "",
+   "description": "Set bytecode",
+   "entry_point": 3155075740,
+   "read_only": false
+  }
+ },
+ "types": "CqQBChFieXRlc3RvcmFnZS5wcm90bxILYnl0ZXN0b3JhZ2UiTAoIYnl0ZWNvZGUSEgoEbmFtZRgBIAEoCVIEbmFtZRIaCghieXRlY29kZRgCIAEoDFIIYnl0ZWNvZGUSEAoDYWJpGAMgASgJUgNhYmkiLAoWZ2V0X2J5dGVjb2RlX2FyZ3VtZW50cxISCgRuYW1lGAEgASgJUgRuYW1lYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "bytestorage": {
+    "nested": {
+     "bytecode": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "bytecode": {
+        "type": "bytes",
+        "id": 2
+       },
+       "abi": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "get_bytecode_arguments": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "bytestorage.set_bytecode_event": {
+   "type": "bytestorage.bytecode",
+   "argument": "bytestorage.bytecode"
+  }
+ }
+}

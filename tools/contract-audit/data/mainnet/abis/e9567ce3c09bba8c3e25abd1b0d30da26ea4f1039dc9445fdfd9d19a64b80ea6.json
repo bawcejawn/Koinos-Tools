@@ -1,0 +1,116 @@
+{
+ "methods": {
+  "get_state": {
+   "argument": "presale.get_state_arguments",
+   "return": "presale.get_state_result",
+   "entry_point": 1023583049,
+   "description": "Sale state: status (0 pending, 1 active, 2 sold out, 3 finalized, 4 cancelled), sold, raised, current tier",
+   "read_only": true
+  },
+  "get_buyer": {
+   "argument": "presale.get_buyer_arguments",
+   "return": "presale.get_buyer_result",
+   "entry_point": 1872183988,
+   "description": "What a buyer has bought (net), paid, and whether it was claimed or refunded",
+   "read_only": true
+  },
+  "quote": {
+   "argument": "presale.quote_arguments",
+   "return": "presale.quote_result",
+   "entry_point": 1663509596,
+   "description": "KOIN cost of buying `net` more units now",
+   "read_only": true
+  },
+  "open_sale": {
+   "argument": "presale.open_sale_arguments",
+   "return": "presale.open_sale_result",
+   "entry_point": 3579634464,
+   "description": "Anyone: opens the sale once this contract holds the whole token supply",
+   "read_only": false
+  },
+  "buy": {
+   "argument": "presale.buy_arguments",
+   "return": "presale.buy_result",
+   "entry_point": 3893984032,
+   "description": "Reserve `net` units; the buyer signs and approves the KOIN cost to this contract first",
+   "read_only": false
+  },
+  "finalize": {
+   "argument": "presale.finalize_arguments",
+   "return": "presale.finalize_result",
+   "entry_point": 3264789715,
+   "description": "Anyone, once sold out: adds the liquidity (LP to the unrecoverable address), pays the project, opens claims",
+   "read_only": false
+  },
+  "cancel_sale": {
+   "argument": "presale.cancel_sale_arguments",
+   "return": "presale.cancel_sale_result",
+   "entry_point": 2058472950,
+   "description": "Project account only, before sold out: cancels the sale and opens refunds",
+   "read_only": false
+  },
+  "emergency_cancel": {
+   "argument": "presale.emergency_cancel_arguments",
+   "return": "presale.emergency_cancel_result",
+   "entry_point": 2953177653,
+   "description": "Anyone, if finalize has not succeeded within the emergency delay after selling out",
+   "read_only": false
+  },
+  "claim": {
+   "argument": "presale.claim_arguments",
+   "return": "presale.claim_result",
+   "entry_point": 3709549617,
+   "description": "Anyone, after finalize: sends the buyer exactly the net units bought",
+   "read_only": false
+  },
+  "refund": {
+   "argument": "presale.refund_arguments",
+   "return": "presale.refund_result",
+   "entry_point": 493027623,
+   "description": "Anyone, after a cancellation: returns all the KOIN the buyer paid",
+   "read_only": false
+  },
+  "burn_remaining": {
+   "argument": "presale.burn_remaining_arguments",
+   "return": "presale.burn_remaining_result",
+   "entry_point": 2719896523,
+   "description": "Anyone, after finalize or cancellation: burns what can no longer be claimed",
+   "read_only": false
+  }
+ },
+ "events": {
+  "presale.sale_opened_event": {
+   "argument": "presale.sale_opened_event",
+   "type": "presale.sale_opened_event"
+  },
+  "presale.purchase_event": {
+   "argument": "presale.purchase_event",
+   "type": "presale.purchase_event"
+  },
+  "presale.sold_out_event": {
+   "argument": "presale.sold_out_event",
+   "type": "presale.sold_out_event"
+  },
+  "presale.finalized_event": {
+   "argument": "presale.finalized_event",
+   "type": "presale.finalized_event"
+  },
+  "presale.cancelled_event": {
+   "argument": "presale.cancelled_event",
+   "type": "presale.cancelled_event"
+  },
+  "presale.claim_event": {
+   "argument": "presale.claim_event",
+   "type": "presale.claim_event"
+  },
+  "presale.refund_event": {
+   "argument": "presale.refund_event",
+   "type": "presale.refund_event"
+  },
+  "presale.remaining_burned_event": {
+   "argument": "presale.remaining_burned_event",
+   "type": "presale.remaining_burned_event"
+  }
+ },
+ "types": "Co4TCiRhc3NlbWJseS9wcmVzYWxlL3Byb3RvL3ByZXNhbGUucHJvdG8SB3ByZXNhbGUaFGtvaW5vcy9vcHRpb25zLnByb3RvIqkBCgxzdGF0ZV9vYmplY3QSFgoGc3RhdHVzGAEgASgNUgZzdGF0dXMSFgoEc29sZBgCIAEoBEICMAFSBHNvbGQSGgoGcmFpc2VkGAMgASgEQgIwAVIGcmFpc2VkEiIKC3NvbGRfb3V0X2F0GAQgASgEQgIwAVIJc29sZE91dEF0EikKDnJlc2VydmVkX2dyb3NzGAUgASgEQgIwAVINcmVzZXJ2ZWRHcm9zcyJyCgxidXllcl9vYmplY3QSFAoDbmV0GAEgASgEQgIwAVIDbmV0EhYKBHBhaWQYAiABKARCAjABUgRwYWlkEhgKB2NsYWltZWQYAyABKAhSB2NsYWltZWQSGgoIcmVmdW5kZWQYBCABKAhSCHJlZnVuZGVkIhUKE29wZW5fc2FsZV9hcmd1bWVudHMiEgoQb3Blbl9zYWxlX3Jlc3VsdCJBCg1idXlfYXJndW1lbnRzEhoKBWJ1eWVyGAEgASgMQgSAtRgGUgVidXllchIUCgNuZXQYAiABKARCAjABUgNuZXQiOgoKYnV5X3Jlc3VsdBIWCgRjb3N0GAEgASgEQgIwAVIEY29zdBIUCgNuZXQYAiABKARCAjABUgNuZXQiJwoPcXVvdGVfYXJndW1lbnRzEhQKA25ldBgBIAEoBEICMAFSA25ldCImCgxxdW90ZV9yZXN1bHQSFgoEY29zdBgBIAEoBEICMAFSBGNvc3QiFAoSZmluYWxpemVfYXJndW1lbnRzIhEKD2ZpbmFsaXplX3Jlc3VsdCIXChVjYW5jZWxfc2FsZV9hcmd1bWVudHMiFAoSY2FuY2VsX3NhbGVfcmVzdWx0IhwKGmVtZXJnZW5jeV9jYW5jZWxfYXJndW1lbnRzIhkKF2VtZXJnZW5jeV9jYW5jZWxfcmVzdWx0Ii0KD2NsYWltX2FyZ3VtZW50cxIaCgVidXllchgBIAEoDEIEgLUYBlIFYnV5ZXIiDgoMY2xhaW1fcmVzdWx0Ii4KEHJlZnVuZF9hcmd1bWVudHMSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyIg8KDXJlZnVuZF9yZXN1bHQiGgoYYnVybl9yZW1haW5pbmdfYXJndW1lbnRzIhcKFWJ1cm5fcmVtYWluaW5nX3Jlc3VsdCIVChNnZXRfc3RhdGVfYXJndW1lbnRzIvwBChBnZXRfc3RhdGVfcmVzdWx0EhYKBnN0YXR1cxgBIAEoDVIGc3RhdHVzEhYKBHNvbGQYAiABKARCAjABUgRzb2xkEhoKBnJhaXNlZBgDIAEoBEICMAFSBnJhaXNlZBIiCgtzb2xkX291dF9hdBgEIAEoBEICMAFSCXNvbGRPdXRBdBIpCg5yZXNlcnZlZF9ncm9zcxgFIAEoBEICMAFSDXJlc2VydmVkR3Jvc3MSGAoFdG90YWwYBiABKARCAjABUgV0b3RhbBISCgR0aWVyGAcgASgNUgR0aWVyEh8KCXRpZXJfbGVmdBgIIAEoBEICMAFSCHRpZXJMZWZ0IjEKE2dldF9idXllcl9hcmd1bWVudHMSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyInYKEGdldF9idXllcl9yZXN1bHQSFAoDbmV0GAEgASgEQgIwAVIDbmV0EhYKBHBhaWQYAiABKARCAjABUgRwYWlkEhgKB2NsYWltZWQYAyABKAhSB2NsYWltZWQSGgoIcmVmdW5kZWQYBCABKAhSCHJlZnVuZGVkIjkKF3Rva2VuX2lzX3Bvb2xfYXJndW1lbnRzEh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQiLAoUdG9rZW5faXNfcG9vbF9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlIq8CChdhZGRfbGlxdWlkaXR5X2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEiAKCHJlY2VpdmVyGAIgASgMQgSAtRgGUghyZWNlaXZlchIXCgd0b2tlbl9hGAMgASgJUgZ0b2tlbkESFwoHdG9rZW5fYhgEIAEoCVIGdG9rZW5CEiwKEGFtb3VudF9hX2Rlc2lyZWQYBSABKARCAjABUg5hbW91bnRBRGVzaXJlZBIsChBhbW91bnRfYl9kZXNpcmVkGAYgASgEQgIwAVIOYW1vdW50QkRlc2lyZWQSJAoMYW1vdW50X2FfbWluGAcgASgEQgIwAVIKYW1vdW50QU1pbhIkCgxhbW91bnRfYl9taW4YCCABKARCAjABUgphbW91bnRCTWluIi0KEXNhbGVfb3BlbmVkX2V2ZW50EhgKBXRvdGFsGAEgASgEQgIwAVIFdG90YWwicgoOcHVyY2hhc2VfZXZlbnQSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyEhQKA25ldBgCIAEoBEICMAFSA25ldBIWCgRjb3N0GAMgASgEQgIwAVIEY29zdBIWCgRzb2xkGAQgASgEQgIwAVIEc29sZCJECg5zb2xkX291dF9ldmVudBIaCgZyYWlzZWQYASABKARCAjABUgZyYWlzZWQSFgoEdGltZRgCIAEoBEICMAFSBHRpbWUikgEKD2ZpbmFsaXplZF9ldmVudBItChBsaXF1aWRpdHlfdG9rZW5zGAEgASgEQgIwAVIPbGlxdWlkaXR5VG9rZW5zEikKDmxpcXVpZGl0eV9rb2luGAIgASgEQgIwAVINbGlxdWlkaXR5S29pbhIlCgxwcm9qZWN0X2tvaW4YAyABKARCAjABUgtwcm9qZWN0S29pbiIvCg9jYW5jZWxsZWRfZXZlbnQSHAoJZW1lcmdlbmN5GAEgASgIUgllbWVyZ2VuY3kiWQoLY2xhaW1fZXZlbnQSGgoFYnV5ZXIYASABKAxCBIC1GAZSBWJ1eWVyEhQKA25ldBgCIAEoBEICMAFSA25ldBIYCgVncm9zcxgDIAEoBEICMAFSBWdyb3NzIkIKDHJlZnVuZF9ldmVudBIaCgVidXllchgBIAEoDEIEgLUYBlIFYnV5ZXISFgoEa29pbhgCIAEoBEICMAFSBGtvaW4iNAoWcmVtYWluaW5nX2J1cm5lZF9ldmVudBIaCgZhbW91bnQYASABKARCAjABUgZhbW91bnRiBnByb3RvMw=="
+}

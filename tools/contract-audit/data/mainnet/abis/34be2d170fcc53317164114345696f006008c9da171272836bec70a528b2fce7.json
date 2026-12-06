@@ -1,0 +1,19 @@
+{
+ "methods": {
+  "create_profile": {
+   "argument": "profiles.create_profile_arguments",
+   "return": "profiles.empty_message",
+   "description": "Create a profile",
+   "entry-point": "0xdc39b193",
+   "read-only": false
+  },
+  "get_profile": {
+   "argument": "profiles.get_profile_arguments",
+   "return": "profiles.profile",
+   "description": "Get profile",
+   "entry-point": "0x459e9a25",
+   "read-only": true
+  }
+ },
+ "types": "CsoDCh1hc3NlbWJseS9wcm90by9wcm9maWxlcy5wcm90bxIIcHJvZmlsZXMaFGtvaW5vcy9vcHRpb25zLnByb3RvIjYKGGNyZWF0ZV9wcm9maWxlX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiSQoVZ2V0X3Byb2ZpbGVfYXJndW1lbnRzEhQKAmlkGAEgASgMQgSAtRgCUgJpZBIaCgVvd25lchgCIAEoDEIEgLUYBlIFb3duZXIiDwoNZW1wdHlfbWVzc2FnZSI7ChFjb250cmFjdF9tZXRhZGF0YRImCg9sYXN0X3Byb2ZpbGVfaWQYASABKARSDWxhc3RQcm9maWxlSWQiXgoHcHJvZmlsZRIUCgJpZBgBIAEoDEIEgLUYAlICaWQSGgoFb3duZXIYAiABKAxCBIC1GAZSBW93bmVyEiEKCmNyZWF0ZWRfYXQYAyABKARCAjABUgljcmVhdGVkQXQiUAoVcHJvZmlsZV9jcmVhdGVkX2V2ZW50EhQKAmlkGAEgASgMQgSAtRgCUgJpZBIhCgpjcmVhdGVkX2F0GAIgASgEQgIwAVIJY3JlYXRlZEF0YgZwcm90bzM="
+}

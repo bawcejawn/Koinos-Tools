@@ -1,0 +1,19 @@
+{
+ "methods": {
+  "claim": {
+   "argument": "capture_the_flag.claim_arguments",
+   "return": "capture_the_flag.claim_result",
+   "description": "Claims the flag for `account`, replacing the current holder and claim time. `account` must have authorized this call.",
+   "entry-point": "0xdd1b3c31",
+   "read-only": false
+  },
+  "get_state": {
+   "argument": "capture_the_flag.get_state_arguments",
+   "return": "capture_the_flag.get_state_result",
+   "description": "Returns the current flag holder, when they claimed it, and the total number of claims.",
+   "entry-point": "0x3d02a349",
+   "read-only": true
+  }
+ },
+ "types": "CqsCCiVhc3NlbWJseS9wcm90by9jYXB0dXJlX3RoZV9mbGFnLnByb3RvEhBjYXB0dXJlX3RoZV9mbGFnGhRrb2lub3Mvb3B0aW9ucy5wcm90byIxCg9jbGFpbV9hcmd1bWVudHMSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudCIOCgxjbGFpbV9yZXN1bHQiFQoTZ2V0X3N0YXRlX2FyZ3VtZW50cyJ4ChBnZXRfc3RhdGVfcmVzdWx0EhwKBmhvbGRlchgBIAEoDEIEgLUYBlIGaG9sZGVyEiEKCmNsYWltZWRfYXQYAiABKARCAjABUgljbGFpbWVkQXQSIwoLY2xhaW1fY291bnQYAyABKARCAjABUgpjbGFpbUNvdW50YgZwcm90bzM="
+}

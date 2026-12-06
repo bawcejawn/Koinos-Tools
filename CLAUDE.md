@@ -218,7 +218,9 @@ npm run pool-depth    # how much KOIN is in every KOIN pool on A Few Pools and K
 npm run test:pool-depth # pool depth page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code a GitHub Action read (see tools/contract-audit; `check` validates)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
+npm run test:contract-finder # contract finder page in a browser: search as you type, look-alikes flagged, filters (needs Playwright's Chromium)
 npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; the Pages build runs it every 30 minutes)
 npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
@@ -242,6 +244,7 @@ npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local 
 npm run build:claims-contract # build the shared airdrop claims contract (used by test:airdrop-claims)
 npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
+npm run token-list:same-names # every token on chain that shares a name or borrows a famous coin's name, from chain memory, into site/token-list/same-names.json
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)

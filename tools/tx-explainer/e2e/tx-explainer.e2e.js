@@ -82,8 +82,18 @@ test('transaction explainer on a local chain', { timeout: 25 * 60_000 }, async (
     assert.match(Object.fromEntries(r.header.map((h) => [h.label, h.value])).Signatures, /already signed/);
   });
 
-  await t.test('looking up an id needs the node\'s transaction store (the local kit has none): a clear error', async () => {
-    await assert.rejects(fetchTransaction(url, signed.id), /could not look up transactions by id.*Paste the transaction JSON instead/);
+  await t.test('looking up a sent transaction by its id (the kit runs a transaction store)', async () => {
+    // The store indexes a block a moment after the chain accepts it.
+    let found;
+    for (let i = 0; i < 60 && !found; i += 1) {
+      found = await fetchTransaction(url, signed.id).catch(() => null);
+      if (!found) await new Promise((r) => setTimeout(r, 1000));
+    }
+    assert.ok(found, 'the transaction store never found the sent transaction');
+    assert.equal(found.transaction.id, signed.id);
+    const r = await explainTransaction(found, ctx());
+    assert.match(r.receiptText ?? '', /went through|Mana/);
+    await assert.rejects(fetchTransaction(url, `0x1220${'0'.repeat(64)}`), /does not know this transaction/);
   });
 
   await t.test('the web page, in a real browser', async (tt) => {

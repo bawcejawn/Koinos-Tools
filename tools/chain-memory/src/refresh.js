@@ -37,6 +37,7 @@ export function checkMemory(memory, { chainId = MAINNET_CHAIN_ID, base = null } 
     seen.add(c.address);
   }
   if (!Array.isArray(memory.uploads) || memory.uploads.some((u) => !seen.has(u?.contract) || !(u.height <= index.scannedTo))) problems.push('uploads do not match the contracts');
+  else if (memory.uploads.some((u) => u.payer !== undefined && !KOINOS_ADDRESS.test(String(u.payer)))) problems.push('an upload names a payer that is not an address');
   if (base) {
     if (index.scannedTo < base.index.scannedTo) problems.push('older than the starting copy');
     if (base.index.contracts.some((c) => !seen.has(c.address))) problems.push('misses contracts the starting copy has');
@@ -165,12 +166,50 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
   return { memory: { index, uploads, progress }, added: fresh.length, newContracts, upgraded, changed: true };
 }
 
+/**
+ * Fills in who paid for uploads the memory does not know the payer of yet (the first scan did not save it),
+ * at most `max` per run, from the transactions themselves. Returns { memory, filled }.
+ */
+export async function fillPayers(memory, { call, max = 1500, batch = 50, log = console.log } = {}) {
+  const missing = memory.uploads.filter((u) => !u.payer && /^0x[0-9a-f]{68}$/.test(String(u.tx))).slice(0, max);
+  if (!missing.length) return { memory, filled: 0 };
+  log(`Reading who paid for ${missing.length} older uploads...`);
+  const payers = new Map();
+  for (let i = 0; i < missing.length; i += batch) {
+    const ids = [...new Set(missing.slice(i, i + batch).map((u) => u.tx))];
+    let result;
+    try {
+      result = await call('transaction_store.get_transactions_by_id', { transaction_ids: ids });
+    } catch (e) {
+      log(`  stopped early: ${e.message.slice(0, 160)} (the next run carries on)`);
+      break;
+    }
+    for (const item of result?.transactions ?? []) {
+      const tx = item?.transaction;
+      const payer = tx?.header?.payer;
+      // Only a transaction we asked for, that really uploads one of the contracts it is listed for.
+      if (!ids.includes(tx?.id) || typeof payer !== 'string' || !KOINOS_ADDRESS.test(payer)) continue;
+      const uploaded = new Set((tx.operations ?? []).map((op) => op?.upload_contract?.contract_id).filter(Boolean));
+      payers.set(tx.id, { payer, uploaded });
+    }
+  }
+  let filled = 0;
+  const uploads = memory.uploads.map((u) => {
+    const p = !u.payer && payers.get(u.tx);
+    if (!p || !p.uploaded.has(u.contract)) return u;
+    filled += 1;
+    return { ...u, payer: p.payer };
+  });
+  log(`Found who paid for ${filled} uploads.`);
+  return { memory: { ...memory, uploads }, filled };
+}
+
 /** Writes the three files (each to a temporary name first, so a stop never leaves half a file). */
 export function writeMemoryDir(dir, { index, uploads, progress }) {
   mkdirSync(dir, { recursive: true });
   const files = {
     'contract-index.json': `${JSON.stringify(index, null, 1)}\n`,
-    'uploads.jsonl': uploads.map((u) => JSON.stringify({ contract: u.contract, height: u.height, tx: u.tx })).join('\n') + '\n',
+    'uploads.jsonl': uploads.map((u) => JSON.stringify({ contract: u.contract, height: u.height, tx: u.tx, ...(u.payer ? { payer: u.payer } : {}) })).join('\n') + '\n',
     'scan-progress.json': `${JSON.stringify(progress, null, 2)}\n`,
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, `${name}.part`), text);
@@ -203,9 +242,14 @@ export async function main(argv, { fetchFn = globalThis.fetch, log = console.log
   const baseProblems = checkMemory(base);
   if (baseProblems.length) throw new Error(`the starting copy in ${args.base} is damaged: ${baseProblems.join('; ')}`);
   const published = args.previous ? await readPublished(args.previous, { fetchFn, base, log }) : null;
-  const start = published && published.index.scannedTo > base.index.scannedTo ? published : base;
+  // The published copy may know more payers even with no new blocks: use it unless it is behind.
+  const start = published && published.index.scannedTo >= base.index.scannedTo ? published : base;
   log(`Starting from block ${start.index.scannedTo} (${start === base ? 'the repo copy' : 'the copy the site published'}).`);
-  const result = await refresh(start, { call: readOnlyRpc(args.node, { fetchFn }), maxBlocks: args.maxBlocks, log });
+  const call = readOnlyRpc(args.node, { fetchFn });
+  const result = await refresh(start, { call, maxBlocks: args.maxBlocks, log });
+  const payers = await fillPayers(result.memory, { call, log });
+  result.memory = payers.memory;
+  result.payersFilled = payers.filled;
   const problems = checkMemory(result.memory, { base });
   if (problems.length) throw new Error(`refusing to write a damaged memory: ${problems.join('; ')}`);
   writeMemoryDir(args.out, result.memory);

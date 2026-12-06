@@ -2,11 +2,18 @@
 // list and the verified token list). No node, no wallet, nothing signed or sent. Every text from the
 // chain (token names and symbols) is shown with textContent, never as HTML.
 
-import { KOINOS_ADDRESS, knownLabels, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
+import { KOINOS_ADDRESS, auditFamilies, knownLabels, latestUploads, lookup, mostUpgraded, namedFamilies, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
+import { describeFamily, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { report } from '../assets/viewer.js';
 import { plainError } from '../assets/errors.js';
 
 const DATA = '../lib/chain-memory/mainnet/';
+const ABIS = '../lib/contract-audit/'; // + family.abi (abis/<sha>.json)
+const CONFIDENCE_WORDS = {
+  known: 'Named from its source or a known build',
+  likely: 'Likely, from the functions its code answers',
+  unknown: 'Not named yet',
+};
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const $ = (id) => document.getElementById(id);
 const ui = { address: $('address'), lookup: $('lookup'), result: $('result'), overview: $('overview'), families: $('families'), upgraded: $('upgraded'), latest: $('latest') };
@@ -23,7 +30,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-let memory = null; // { index, uploads, labels }
+let memory = null; // { index, uploads, labels, families (codeSha256 -> audit facts), audit (bySha) }
 
 // A link that looks up an address on this page (and works as a plain link too).
 function pick(address) {
@@ -53,7 +60,7 @@ function show(raw) {
     ui.result.replaceChildren(el('p', { class: 'bad', text: 'That is not a Koinos address. It starts with 1 and has 26 to 35 letters and numbers.' }));
     return;
   }
-  const found = lookup(memory.index, memory.uploads, address, memory.labels);
+  const found = lookup(memory.index, memory.uploads, address, memory.labels, memory.families);
   if (!found) {
     ui.result.replaceChildren(el('div', { class: 'card' },
       el('h3', { text: 'Not a contract in the memory' }),
@@ -61,7 +68,7 @@ function show(raw) {
       el('p', {}, el('a', { href: `../address-book/?address=${encodeURIComponent(address)}`, text: 'Check this address in the address book' }))));
     return;
   }
-  const { contract, what, familySize, sameCode, history: ups, upgrades, sharedSymbol } = found;
+  const { contract, what, familySize, family, sameCode, history: ups, upgrades, sharedSymbol } = found;
   const warn = sharedSymbol.length > 0 || upgrades > 0;
   const next = [{ label: upgrades > 0 ? 'Compare its versions, and who can change it' : 'Who can change it', href: `../contract-diff/?a=${encodeURIComponent(contract.address)}`, primary: true }];
   if (contract.token) next.push({ label: 'Token report card', href: `../token-report-card/?token=${encodeURIComponent(contract.address)}` });
@@ -83,6 +90,7 @@ function show(raw) {
     el('h3', { text: what }),
     el('p', {}, el('a', { class: 'addr', href: EXPLORER(contract.address), target: '_blank', rel: 'noopener noreferrer', text: contract.address })),
     summary);
+  card.append(codeBox(contract, family));
   if (contract.token) {
     card.append(el('p', { class: 'hint', text: `It answers like a token: ${contract.token.name} (${contract.token.symbol}), ${contract.token.decimals} decimals. That is what the token says about itself.` }));
   }
@@ -96,9 +104,35 @@ function show(raw) {
   ui.result.replaceChildren(card);
 }
 
+// What its code is (item 58) and every function it answers (item 59), from the contract audit.
+function codeBox(contract, family) {
+  const box = el('section', { class: `cm-code is-${family?.confidence ?? 'unknown'}` }, el('h4', { text: 'What its code is' }));
+  if (!family) {
+    box.append(el('p', { class: 'hint', text: 'The contract audit has not read this code yet (it is newer than the audit, or the audit file did not load).' }));
+    return box;
+  }
+  const full = memory.audit?.bySha.get(contract.codeSha256);
+  const said = full ? describeFamily(full) : null;
+  box.append(
+    el('p', {}, el('strong', { text: family.confidence === 'unknown' ? 'No name yet' : family.name }), ' ',
+      el('span', { class: `cm-badge is-${family.confidence}`, text: CONFIDENCE_WORDS[family.confidence] ?? '' })),
+  );
+  for (const line of (said?.lines ?? []).slice(1, 5)) box.append(el('p', { class: 'hint', text: line }));
+  if (family.methods.length) {
+    box.append(el('p', { class: 'cm-fn-title', text: `Functions its code answers (${family.methods.length}):` }),
+      el('ul', { class: 'cm-fns' }, ...family.methods.map((m) => el('li', {},
+        el('a', { href: `../contract-finder/?q=${encodeURIComponent(m)}`, title: `Every contract that answers ${m}`, text: m })))));
+  } else {
+    box.append(el('p', { class: 'hint', text: 'We could not read which functions its code answers.' }));
+  }
+  if (family.abi) box.append(el('p', {}, el('a', { href: ABIS + family.abi, download: `${contract.address}-abi.json`, text: 'Download the ABI it was uploaded with' }), el('span', { class: 'hint', text: ' (to call it from your own code)' })));
+  return box;
+}
+
 // What a code family is, in a few words. A family is many contracts, so a label of one of them is
 // shown as "includes ...", never as the name of the whole family.
 function familyText(f) {
+  if (f.family && f.family.confidence !== 'unknown') return f.family.confidence === 'likely' ? `likely ${f.family.name}` : f.family.name;
   if (f.symbols.length === 1 && f.symbols[0] === 'KOINDX-LP') return 'KoinDX pool shares (one per pair)';
   if (f.label) return f.count === 1 ? f.label : `includes ${f.label}`;
   if (f.symbols.length) return `tokens, e.g. ${f.symbols.slice(0, 4).join(', ')}${f.symbols.length > 4 ? '…' : ''}`;
@@ -121,19 +155,20 @@ function timeline(index) {
 }
 
 function overview() {
-  const { index, uploads, labels } = memory;
+  const { index, uploads, labels, families } = memory;
   const s = summarize(index, uploads);
+  const named = namedFamilies(index, families);
   report(ui.overview, {
     items: [
       { value: n(s.contracts), label: 'contracts ever uploaded', tone: 'info' },
       { value: n(s.upgraded), label: 'were upgraded at least once', tone: 'warn' },
-      { value: n(s.codeFamilies), label: 'different codes', tone: 'info' },
+      { value: n(s.codeFamilies), label: families.size ? `different codes, ${n(named.known + named.likely)} of them named` : 'different codes', tone: 'info' },
       { value: n(s.otherTokens), label: `tokens, plus ${n(s.koindxPairs)} KoinDX pool shares`, tone: 'info' },
     ],
     says: `Up to block ${n(s.scannedTo)}. Most contracts are copies: the 4 biggest codes are used by ${n(s.biggestFamilies.reduce((a, b) => a + b, 0))} contracts.`,
   });
   timeline(index);
-  ui.families.replaceChildren(...topFamilies(index, labels, 10).map((f) => el('li', {},
+  ui.families.replaceChildren(...topFamilies(index, labels, 10, families).map((f) => el('li', {},
     el('strong', { text: `${n(f.count)} contracts` }), ' ',
     el('span', { text: `· ${familyText(f)} ` }),
     el('span', { class: 'hint', text: 'e.g. ' }), pick(f.example))));
@@ -153,14 +188,20 @@ ui.lookup.addEventListener('click', () => show(ui.address.value));
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(ui.address.value); });
 
 try {
-  const [index, uploadsText, known, tokenList] = await Promise.all([
+  const [index, uploadsText, known, tokenList, auditFile] = await Promise.all([
     getJson(`${DATA}contract-index.json`),
     fetch(`${DATA}uploads.jsonl`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('could not read uploads.jsonl'); return r.text(); }),
     getJson('../known-contracts/mainnet.json').catch(() => null),
     getJson('../token-list/mainnet.json').catch(() => null),
+    getJson('../known-contracts/code-audit.json').catch(() => null),
   ]);
+  // The contract audit names code families and lists their functions; left out when missing or damaged.
+  const audit = auditFile && auditFile.chainId === index.chainId && !validateAudit(auditFile).length ? auditFile : null;
   if (index?.standard !== 'koinos-contract-index/1' || !Array.isArray(index.contracts)) throw new Error('The chain memory file is damaged.');
-  memory = { index, uploads: parseUploads(uploadsText), labels: knownLabels({ known, tokenList }) };
+  memory = {
+    index, uploads: parseUploads(uploadsText), labels: knownLabels({ known, tokenList, audit }),
+    families: auditFamilies(audit), audit: audit ? indexAudit(audit) : null,
+  };
   overview();
   const asked = new URLSearchParams(location.search).get('address');
   if (asked && asked.length <= 40) {

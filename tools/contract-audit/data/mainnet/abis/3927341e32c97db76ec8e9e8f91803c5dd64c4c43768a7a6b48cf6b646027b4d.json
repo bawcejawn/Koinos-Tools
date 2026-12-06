@@ -1,0 +1,110 @@
+{
+ "methods": {
+  "name": {
+   "argument": "token.name_arguments",
+   "return": "token.name_result",
+   "description": "Returns the token's name",
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "token.symbol_arguments",
+   "return": "token.symbol_result",
+   "description": "Returns the token's symbol",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "decimals": {
+   "argument": "token.decimals_arguments",
+   "return": "token.decimals_result",
+   "description": "Returns the token's decimals precision",
+   "entry-point": "0xee80fd2f",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "token.total_supply_arguments",
+   "return": "token.total_supply_result",
+   "description": "Returns the token's total supply",
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "max_supply": {
+   "argument": "token.max_supply_arguments",
+   "return": "token.max_supply_result",
+   "description": "Returns the token's max supply",
+   "entry-point": "0x02c683fd",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "token.balance_of_arguments",
+   "return": "token.balance_of_result",
+   "description": "Checks the balance at an address",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "transfer": {
+   "argument": "token.transfer_arguments",
+   "return": "token.empty_message",
+   "description": "Transfers the token",
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "mint": {
+   "argument": "token.mint_arguments",
+   "return": "token.empty_message",
+   "description": "Mints the token",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  },
+  "get_vault_count": {
+   "argument": "token.get_vault_count_arguments",
+   "return": "token.get_vault_count_result",
+   "description": "returns count of locked vaults of users",
+   "entry-point": "0x6c00a4eb",
+   "read-only": true
+  },
+  "drop_rewards": {
+   "argument": "token.drop_rewards_arguments",
+   "return": "token.empty_message",
+   "description": "drops users rewards",
+   "entry-point": "0xa45f6792",
+   "read-only": false
+  },
+  "set_last_time": {
+   "argument": "token.set_last_time_arguments",
+   "return": "token.empty_message",
+   "description": "sets last drop time",
+   "entry-point": "0x96664b72",
+   "read-only": false
+  },
+  "burn": {
+   "argument": "token.burn_arguments",
+   "return": "token.empty_message",
+   "description": "Burns the token",
+   "entry-point": "0x859facc5",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "token.approve_arguments",
+   "return": "token.empty_message",
+   "description": "Grant permissions to other account to manage the tokens owned by the user.",
+   "entry-point": "0x74e21680",
+   "read-only": false
+  },
+  "allowance": {
+   "argument": "token.allowance_arguments",
+   "return": "token.allowance_result",
+   "description": "returns allowance",
+   "entry-point": "0x32f09fa1",
+   "read-only": true
+  },
+  "get_allowances": {
+   "argument": "token.get_allowances_arguments",
+   "return": "token.get_allowances_result",
+   "description": "returns allowance",
+   "entry-point": "0x8fa16456",
+   "read-only": true
+  }
+ },
+ "types": "CrcRChphc3NlbWJseS9wcm90by90b2tlbi5wcm90bxIFdG9rZW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIg8KDWVtcHR5X21lc3NhZ2UiGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSJOCgRpbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoIZGVjaW1hbHMYAyABKA1SCGRlY2ltYWxzIikKDXVpbnQ2NF9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIsCg5hZGRyZXNzX29iamVjdBIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiEAoObmFtZV9hcmd1bWVudHMiIwoLbmFtZV9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIhIKEHN5bWJvbF9hcmd1bWVudHMiJQoNc3ltYm9sX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiFAoSZGVjaW1hbHNfYXJndW1lbnRzIicKD2RlY2ltYWxzX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIvChN0b3RhbF9zdXBwbHlfcmVzdWx0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiFgoUbWF4X3N1cHBseV9hcmd1bWVudHMiLQoRbWF4X3N1cHBseV9yZXN1bHQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIyChRiYWxhbmNlX29mX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiLQoRYmFsYW5jZV9vZl9yZXN1bHQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSJeChJ0cmFuc2Zlcl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSJACg5taW50X2FyZ3VtZW50cxIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSI7ChlnZXRfdmF1bHRfY291bnRfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiMgoWZ2V0X3ZhdWx0X2NvdW50X3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIi4KFmRyb3BfcmV3YXJkc19hcmd1bWVudHMSFAoCdG8YASADKAxCBIC1GAZSAnRvIjMKF3NldF9sYXN0X3RpbWVfYXJndW1lbnRzEhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiRAoOYnVybl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIioKDmJhbGFuY2Vfb2JqZWN0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiPAoKbWludF9ldmVudBIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSJACgpidXJuX2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSJpChFhcHByb3ZlX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHc3BlbmRlchgCIAEoDEIEgLUYBlIHc3BlbmRlchIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIlEKE2FsbG93YW5jZV9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEh4KB3NwZW5kZXIYAiABKAxCBIC1GAZSB3NwZW5kZXIiLAoQYWxsb3dhbmNlX3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIpgBChhnZXRfYWxsb3dhbmNlc19hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEhoKBXN0YXJ0GAIgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgDIAEoBVIFbGltaXQSLgoJZGlyZWN0aW9uGAQgASgOMhAudG9rZW4uZGlyZWN0aW9uUglkaXJlY3Rpb24iaQoVZ2V0X2FsbG93YW5jZXNfcmVzdWx0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchI0CgphbGxvd2FuY2VzGAIgAygLMhQudG9rZW4uc3BlbmRlcl92YWx1ZVIKYWxsb3dhbmNlcyJJCg1zcGVuZGVyX3ZhbHVlEh4KB3NwZW5kZXIYASABKAxCBIC1GAZSB3NwZW5kZXISGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSJaCg50cmFuc2Zlcl9ldmVudBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlImUKDWFwcHJvdmVfZXZlbnQSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEh4KB3NwZW5kZXIYAiABKAxCBIC1GAZSB3NwZW5kZXISGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSoqCglkaXJlY3Rpb24SDQoJYXNjZW5kaW5nEAASDgoKZGVzY2VuZGluZxABYgZwcm90bzMK1wkKImtvaW5vcy9jb250cmFjdHMvdG9rZW4vdG9rZW4ucHJvdG8SFmtvaW5vcy5jb250cmFjdHMudG9rZW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIhAKDm5hbWVfYXJndW1lbnRzIiMKC25hbWVfcmVzdWx0EhQKBXZhbHVlGAEgASgJUgV2YWx1ZSISChBzeW1ib2xfYXJndW1lbnRzIiUKDXN5bWJvbF9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIhQKEmRlY2ltYWxzX2FyZ3VtZW50cyInCg9kZWNpbWFsc19yZXN1bHQSFAoFdmFsdWUYASABKA1SBXZhbHVlIhgKFnRvdGFsX3N1cHBseV9hcmd1bWVudHMiLwoTdG90YWxfc3VwcGx5X3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIjIKFGJhbGFuY2Vfb2ZfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciItChFiYWxhbmNlX29mX3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIl4KEnRyYW5zZmVyX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIicKD3RyYW5zZmVyX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiQAoObWludF9hcmd1bWVudHMSFAoCdG8YASABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiIwoLbWludF9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlIkQKDmJ1cm5fYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSIjCgtidXJuX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiKgoOYmFsYW5jZV9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSJ5ChNtYW5hX2JhbGFuY2Vfb2JqZWN0EhwKB2JhbGFuY2UYASABKARCAjABUgdiYWxhbmNlEhYKBG1hbmEYAiABKARCAjABUgRtYW5hEiwKEGxhc3RfbWFuYV91cGRhdGUYAyABKARCAjABUg5sYXN0TWFuYVVwZGF0ZSJACgpidXJuX2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSI8CgptaW50X2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIloKDnRyYW5zZmVyX2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWVCPlo8Z2l0aHViLmNvbS9rb2lub3Mva29pbm9zLXByb3RvLWdvbGFuZy9rb2lub3MvY29udHJhY3RzL3Rva2VuYgZwcm90bzM="
+}

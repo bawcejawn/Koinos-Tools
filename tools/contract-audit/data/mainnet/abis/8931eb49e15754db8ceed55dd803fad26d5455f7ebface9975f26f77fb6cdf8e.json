@@ -1,0 +1,1128 @@
+{
+ "methods": {
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "authority.authorize_result",
+   "description": "Authorize function",
+   "entry_point": 1244511632,
+   "entry-point": "0x4a2dbd90",
+   "read_only": false,
+   "read-only": false
+  },
+  "sell": {
+   "argument": "main.sell_arguments",
+   "return": "main.empty_message",
+   "description": "Create a sell order",
+   "entry_point": 3237092677,
+   "entry-point": "0xc0f21d45",
+   "read_only": false,
+   "read-only": false
+  },
+  "buy": {
+   "argument": "main.buy_arguments",
+   "return": "main.empty_message",
+   "description": "Buy a sell order",
+   "entry_point": 3893984032,
+   "entry-point": "0xe8197b20",
+   "read_only": false,
+   "read-only": false
+  },
+  "cancel": {
+   "argument": "main.cancel_arguments",
+   "return": "main.empty_message",
+   "description": "Cancel a sell order",
+   "entry_point": 594860311,
+   "entry-point": "0x2374d917",
+   "read_only": false,
+   "read-only": false
+  },
+  "admin_cancel": {
+   "argument": "main.get_order_by_id_arguments",
+   "return": "main.empty_message",
+   "description": "Cancel a sell orders list",
+   "entry_point": 812350148,
+   "entry-point": "0x306b7ac4",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_orders": {
+   "argument": "main.get_order_by_id_arguments",
+   "return": "main.order_list",
+   "description": "Return active orders index array",
+   "entry_point": 4149723748,
+   "entry-point": "0xf757c264",
+   "read_only": true,
+   "read-only": true
+  },
+  "get_total_orders": {
+   "argument": "main.empty_message",
+   "return": "main.uint32",
+   "description": "Retrieve a count of orders",
+   "entry_point": 2018616095,
+   "entry-point": "0x7851a31f",
+   "read_only": true,
+   "read-only": true
+  }
+ },
+ "types": "CswOCgptYWluLnByb3RvEgRtYWluGhRrb2lub3Mvb3B0aW9ucy5wcm90byIPCg1lbXB0eV9tZXNzYWdlIh8KB2Jvb2xlYW4SFAoFdmFsdWUYASABKAhSBXZhbHVlIhsKA3N0chIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiHgoGdWludDMyEhQKBXZhbHVlGAEgASgNUgV2YWx1ZSIdCgVpbnQzMhIUCgV2YWx1ZRgBIAEoBVIFdmFsdWUiLQoKdWludDMyTGlzdBIfCgt1aW50MzJfbGlzdBgBIAMoDVIKdWludDMyTGlzdCIiCgZ1aW50NjQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIlCgdhZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSJnCg5zZWxsX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyEhoKBmFtb3VudBgFIAEoBEICMAFSBmFtb3VudCJKCg1idXlfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhgKBHVzZXIYAiABKAxCBIC1GAZSBHVzZXIiTQoQY2FuY2VsX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyIj8KHGdldF9vcmRlcl9ieV90b2tlbl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQihAEKFGdldF9vcmRlcnNfYXJndW1lbnRzEg4KAmlkGAEgASgNUgJpZBISCgR0eXBlGAIgASgJUgR0eXBlEhgKBHVzZXIYAyABKAxCBIC1GAZSBHVzZXISGAoFc3RhcnQYBCABKARCAjABUgVzdGFydBIUCgVsaW1pdBgFIAEoDVIFbGltaXQiWgoaZ2V0X3RvdGFsX29yZGVyc19hcmd1bWVudHMSDgoCaWQYASABKA1SAmlkEhIKBHR5cGUYAiABKAlSBHR5cGUSGAoEdXNlchgDIAEoDEIEgLUYBlIEdXNlciLsAQoMb3JkZXJfcmVzdWx0EhgKBW9yZGVyGAEgASgEQgIwAVIFb3JkZXISDgoCaWQYAiABKA1SAmlkEhIKBHR5cGUYAyABKAlSBHR5cGUSGAoEdXNlchgEIAEoDEIEgLUYBlIEdXNlchIcCgdjcmVhdGVkGAUgASgEQgIwAVIHY3JlYXRlZBIcCgd1cGRhdGVkGAYgASgEQgIwAVIHdXBkYXRlZBIWCgZhY3RpdmUYByABKAhSBmFjdGl2ZRISCgRzb2xkGAggASgIUgRzb2xkEhwKCWNhbmNlbGxlZBgJIAEoCFIJY2FuY2VsbGVkIjsKDW9yZGVyX3Jlc3VsdHMSKgoGcmVzdWx0GAEgAygLMhIubWFpbi5vcmRlcl9yZXN1bHRSBnJlc3VsdCIiCgpvcmRlcl9saXN0EhQKBWl0ZW1zGAEgAygNUgVpdGVtcyI8ChlnZXRfb3JkZXJfYnlfaWRfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgAygMQgSAtRgCUgd0b2tlbklkIpECCgpvcmRlcl9pdGVtEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhgKBHVzZXIYAiABKAxCBIC1GAZSBHVzZXISGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50EhoKBWJ1eWVyGAQgASgMQgSAtRgGUgVidXllchIhCgp0aW1lX3N0YXJ0GAUgASgEQgIwAVIJdGltZVN0YXJ0EiMKC3RpbWVfdXBkYXRlGAYgASgEQgIwAVIKdGltZVVwZGF0ZRIWCgZhY3RpdmUYByABKAhSBmFjdGl2ZRISCgRzb2xkGAggASgIUgRzb2xkEhwKCWNhbmNlbGxlZBgJIAEoCFIJY2FuY2VsbGVkIscCCglkZGRfZXZlbnQSGAoEcGFpchgBIAEoDEIEgLUYBlIEcGFpchIdCgd0b2tlbl9hGAIgASgMQgSAtRgGUgZ0b2tlbkESIAoMdG9rZW5fYV9uYW1lGAMgASgJUgp0b2tlbkFOYW1lEiQKDnRva2VuX2Ffc3ltYm9sGAQgASgJUgx0b2tlbkFTeW1ib2wSKAoQdG9rZW5fYV9kZWNpbWFscxgFIAEoDVIOdG9rZW5BRGVjaW1hbHMSHQoHdG9rZW5fYhgGIAEoDEIEgLUYBlIGdG9rZW5CEiAKDHRva2VuX2JfbmFtZRgHIAEoCVIKdG9rZW5CTmFtZRIkCg50b2tlbl9iX3N5bWJvbBgIIAEoCVIMdG9rZW5CU3ltYm9sEigKEHRva2VuX2JfZGVjaW1hbHMYCSABKA1SDnRva2VuQkRlY2ltYWxzYgZwcm90bzMK+ggKC29yZGVyLnByb3RvEgVvcmRlchoUa29pbm9zL29wdGlvbnMucHJvdG8iDwoNZW1wdHlfbWVzc2FnZSIfCgdib29sZWFuEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiaAoPb3JkZXJfaXRlbV9hcmdzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhgKBHVzZXIYAiABKAxCBIC1GAZSBHVzZXISGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50IqcCCgpvcmRlcl9pdGVtEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhgKBHVzZXIYAiABKAxCBIC1GAZSBHVzZXISGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50EhoKBWJ1eWVyGAQgASgMQgSAtRgGUgVidXllchIhCgp0aW1lX3N0YXJ0GAUgASgEQgIwAVIJdGltZVN0YXJ0EiMKC3RpbWVfdXBkYXRlGAYgASgEQgIwAVIKdGltZVVwZGF0ZRIWCgZhY3RpdmUYByABKAhSBmFjdGl2ZRISCgRzb2xkGAggASgIUgRzb2xkEhwKCWNhbmNlbGxlZBgJIAEoCFIJY2FuY2VsbGVkEhQKBWJ1cm50GAogASgNUgVidXJudCIoChBsaXN0X29yZGVyX2l0ZW1zEhQKBWl0ZW1zGAEgAygNUgVpdGVtcyJ9Cg5zZWxsX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyEhQKBWJ1cm50GAMgASgNUgVidXJudBIaCgZhbW91bnQYBCABKARCAjABUgZhbW91bnQibQoUc2VsbF9vcmRlcl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQSGAoEdXNlchgCIAEoDEIEgLUYBlIEdXNlchIaCgZhbW91bnQYAyABKARCAjABUgZhbW91bnQiUwoWY2FuY2VsX29yZGVyX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyIooBChNidXlfb3JkZXJfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhwKBnNlbGxlchgCIAEoDEIEgLUYBlIGc2VsbGVyEhoKBWJ1eWVyGAMgASgMQgSAtRgGUgVidXllchIYCgVwcmljZRgEIAEoBEICMAFSBXByaWNlYgZwcm90bzMKvhAKDHN0b2tlbi5wcm90bxIGc3Rva2VuGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIiIKBGFkZHISGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIhEKD2VtcHR5X2FyZ3VtZW50cyIOCgxlbXB0eV9yZXN1bHQiTgoEaW5mbxISCgRuYW1lGAEgASgJUgRuYW1lEhYKBnN5bWJvbBgCIAEoCVIGc3ltYm9sEhoKBnN1cHBseRgDIAEoBEICMAFSBnN1cHBseSJeChJ0cmFuc2Zlcl9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSJ+Chd0cmFuc2Zlcl9jYXJkX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZBISCgRtZW1vGAQgASgJUgRtZW1vImkKEWFwcHJvdmVfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIeCgdzcGVuZGVyGAIgASgMQgSAtRgGUgdzcGVuZGVyEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiMgoUYmFsYW5jZV9vZl9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIjAKEm93bmVyX29mX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYAlIFb3duZXIiMQoVYXBwcm92ZWRfb2ZfYXJndW1lbnRzEhgKBGNhcmQYASABKAxCBIC1GAJSBGNhcmQiOwoDVnJmEhoKBXByb29mGAEgASgMQgSAtRgCUgVwcm9vZhIYCgRoYXNoGAIgASgMQgSAtRgCUgRoYXNoIjsKGGdldF9hdHRyaWJ1dGVzX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCLgAQoVZ2V0X2F0dHJpYnV0ZXNfcmVzdWx0EhgKB2VkaXRpb24YASABKA1SB2VkaXRpb24SHgoKc3ViZWRpdGlvbhgCIAEoDVIKc3ViZWRpdGlvbhImCgZyYXJpdHkYAyABKA4yDi5zdG9rZW4uUmFyaXR5UgZyYXJpdHkSFwoHY2FyZF9pZBgEIAEoDVIGY2FyZElkEiAKBGZvaWwYBSABKA4yDC5zdG9rZW4uRm9pbFIEZm9pbBIUCgVub25jZRgGIAEoDVIFbm9uY2USFAoFYnVybnQYByABKA1SBWJ1cm50Io0BCh1nZXRfdG9rZW5zX2J5X293bmVyX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISGgoFc3RhcnQYAiABKAxCBIC1GAJSBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBIeCgpkZXNjZW5kaW5nGAQgASgIUgpkZXNjZW5kaW5nIn4KGmdldF90b2tlbnNfYnlfb3duZXJfcmVzdWx0EiEKCXRva2VuX2lkcxgBIAMoDEIEgLUYAlIIdG9rZW5JZHMSPQoKYXR0cmlidXRlcxgCIAMoCzIdLnN0b2tlbi5nZXRfYXR0cmlidXRlc19yZXN1bHRSCmF0dHJpYnV0ZXMiEwoRZ2V0X3VyaV9hcmd1bWVudHMiJgoOZ2V0X3VyaV9yZXN1bHQSFAoFdmFsdWUYASABKAlSBXZhbHVlIjkKFmdldF9vd25lcl9vZl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiMQoTZ2V0X293bmVyX29mX3Jlc3VsdBIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiPAoZZ2V0X21ldGFkYXRhX29mX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCIuChZnZXRfbWV0YWRhdGFfb2ZfcmVzdWx0EhQKBXZhbHVlGAEgASgJUgV2YWx1ZSJoChRnZXRfdG9rZW5zX2FyZ3VtZW50cxIaCgVzdGFydBgBIAEoDEIEgLUYAlIFc3RhcnQSFAoFbGltaXQYAiABKAVSBWxpbWl0Eh4KCmRlc2NlbmRpbmcYAyABKAhSCmRlc2NlbmRpbmciNgoRZ2V0X3Rva2Vuc19yZXN1bHQSIQoJdG9rZW5faWRzGAEgAygMQgSAtRgCUgh0b2tlbklkcyI5ChZnZXRfYXBwcm92ZWRfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkIjEKE2dldF9hcHByb3ZlZF9yZXN1bHQSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlKkkKBlJhcml0eRIQCgxVTkRFRl9SQVJJVFkQABIKCgZDT01NT04QARIICgRSQVJFEAISCAoERVBJQxADEg0KCUxFR0VOREFSWRAEKiwKBEZvaWwSDgoKVU5ERUZfRk9JTBAAEgoKBlNJTFZFUhABEggKBEdPTEQQAmIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "main": {
+    "nested": {
+     "empty_message": {
+      "fields": {}
+     },
+     "boolean": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "int32": {
+      "fields": {
+       "value": {
+        "type": "int32",
+        "id": 1
+       }
+      }
+     },
+     "uint32List": {
+      "fields": {
+       "uint32_list": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "sell_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "buy_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "cancel_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_order_by_token_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_orders_arguments": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "type": {
+        "type": "string",
+        "id": 2
+       },
+       "user": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "limit": {
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "get_total_orders_arguments": {
+      "fields": {
+       "id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "type": {
+        "type": "string",
+        "id": 2
+       },
+       "user": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "order_result": {
+      "fields": {
+       "order": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "type": {
+        "type": "string",
+        "id": 3
+       },
+       "user": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "created": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "updated": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "active": {
+        "type": "bool",
+        "id": 7
+       },
+       "sold": {
+        "type": "bool",
+        "id": 8
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 9
+       }
+      }
+     },
+     "order_results": {
+      "fields": {
+       "result": {
+        "rule": "repeated",
+        "type": "order_result",
+        "id": 1
+       }
+      }
+     },
+     "order_list": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "get_order_by_id_arguments": {
+      "fields": {
+       "token_id": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "order_item": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "time_start": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "time_update": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "active": {
+        "type": "bool",
+        "id": 7
+       },
+       "sold": {
+        "type": "bool",
+        "id": 8
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 9
+       }
+      }
+     },
+     "ddd_event": {
+      "fields": {
+       "pair": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a_name": {
+        "type": "string",
+        "id": 3
+       },
+       "token_a_symbol": {
+        "type": "string",
+        "id": 4
+       },
+       "token_a_decimals": {
+        "type": "uint32",
+        "id": 5
+       },
+       "token_b": {
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_b_name": {
+        "type": "string",
+        "id": 7
+       },
+       "token_b_symbol": {
+        "type": "string",
+        "id": 8
+       },
+       "token_b_decimals": {
+        "type": "uint32",
+        "id": 9
+       }
+      }
+     }
+    }
+   },
+   "order": {
+    "nested": {
+     "empty_message": {
+      "fields": {}
+     },
+     "boolean": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "order_item_args": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "order_item": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "time_start": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "time_update": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "active": {
+        "type": "bool",
+        "id": 7
+       },
+       "sold": {
+        "type": "bool",
+        "id": 8
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 9
+       },
+       "burnt": {
+        "type": "uint32",
+        "id": 10
+       }
+      }
+     },
+     "list_order_items": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "sell_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "burnt": {
+        "type": "uint32",
+        "id": 3
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "sell_order_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "cancel_order_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "buy_order_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "seller": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "price": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "stoken": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "addr": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "empty_arguments": {
+      "fields": {}
+     },
+     "empty_result": {
+      "fields": {}
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "transfer_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "transfer_card_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_id": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "memo": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "approve_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "balance_of_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "owner_of_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "approved_of_arguments": {
+      "fields": {
+       "card": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "Vrf": {
+      "fields": {
+       "proof": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "hash": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "Rarity": {
+      "values": {
+       "UNDEF_RARITY": 0,
+       "COMMON": 1,
+       "RARE": 2,
+       "EPIC": 3,
+       "LEGENDARY": 4
+      }
+     },
+     "Foil": {
+      "values": {
+       "UNDEF_FOIL": 0,
+       "SILVER": 1,
+       "GOLD": 2
+      }
+     },
+     "get_attributes_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_attributes_result": {
+      "fields": {
+       "edition": {
+        "type": "uint32",
+        "id": 1
+       },
+       "subedition": {
+        "type": "uint32",
+        "id": 2
+       },
+       "rarity": {
+        "type": "Rarity",
+        "id": 3
+       },
+       "card_id": {
+        "type": "uint32",
+        "id": 4
+       },
+       "foil": {
+        "type": "Foil",
+        "id": 5
+       },
+       "nonce": {
+        "type": "uint32",
+        "id": 6
+       },
+       "burnt": {
+        "type": "uint32",
+        "id": 7
+       }
+      }
+     },
+     "get_tokens_by_owner_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "descending": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "get_tokens_by_owner_result": {
+      "fields": {
+       "token_ids": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "attributes": {
+        "rule": "repeated",
+        "type": "get_attributes_result",
+        "id": 2
+       }
+      }
+     },
+     "get_uri_arguments": {
+      "fields": {}
+     },
+     "get_uri_result": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "get_owner_of_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_owner_of_result": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_metadata_of_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_metadata_of_result": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "get_tokens_arguments": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "get_tokens_result": {
+      "fields": {
+       "token_ids": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_approved_arguments": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "get_approved_result": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "sell_event": {
+   "argument": "order.sell_order_arguments"
+  },
+  "buy_event": {
+   "argument": "order.buy_order_arguments"
+  },
+  "cancel_event": {
+   "argument": "order.cancel_order_arguments"
+  }
+ }
+}

@@ -1,0 +1,166 @@
+{
+ "methods": {
+  "init_token": {
+   "argument": "token.init_token_arguments",
+   "return": "token.empty_message",
+   "description": "Set the token info (name, symbol, decimals) - used at deployment",
+   "entry-point": "0xd5d7a6c4",
+   "read-only": false
+  },
+  "get_info": {
+   "argument": "token.get_info_arguments",
+   "return": "token.info",
+   "description": "Get the token info (name, symbol, decimals)",
+   "entry-point": "0xbd7f6850",
+   "read-only": true
+  },
+  "name": {
+   "argument": "token.name_arguments",
+   "return": "token.str",
+   "description": "Get the name of the token",
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "token.symbol_arguments",
+   "return": "token.str",
+   "description": "Get the symbol of the token",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "decimals": {
+   "argument": "token.decimals_arguments",
+   "return": "token.uint32",
+   "description": "Get the decimals of the token",
+   "entry-point": "0xee80fd2f",
+   "read-only": true
+  },
+  "initial_total_supply": {
+   "argument": "token.initial_total_supply_arguments",
+   "return": "token.uint64",
+   "description": "Get the initial total supply of tokens",
+   "entry-point": "0xbb2f2fc9",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "token.total_supply_arguments",
+   "return": "token.uint64",
+   "description": "Get the current total supply of tokens",
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "token.balance_of_arguments",
+   "return": "token.uint64",
+   "description": "Get the token balance of an account",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "balance_of_t": {
+   "argument": "token.balance_of_t_arguments",
+   "return": "token.uint64",
+   "description": "Get the token balance of an account (not reflected)",
+   "entry-point": "0x0c762220",
+   "read-only": true
+  },
+  "allowance": {
+   "argument": "token.allowance_arguments",
+   "return": "token.uint64",
+   "description": "Get allowance of an account to transfer tokens",
+   "entry-point": "0x32f09fa1",
+   "read-only": true
+  },
+  "get_allowances": {
+   "argument": "token.get_allowances_arguments",
+   "return": "token.get_allowances_result",
+   "description": "Get allowances list of an account to transfer tokens",
+   "entry-point": "0x8fa16456",
+   "read-only": true
+  },
+  "get_burn_addresses": {
+   "argument": "token.get_burn_addresses_arguments",
+   "return": "token.address_array",
+   "description": "Get the burn addresses list",
+   "entry-point": "0xde4f4af4",
+   "read-only": true
+  },
+  "get_excluded_fee_collection_state": {
+   "argument": "token.get_excluded_fee_collection_state_arguments",
+   "return": "token.boolean",
+   "description": "Get the fee collection state of an account - included or excluded from fees collection",
+   "entry-point": "0xec433977",
+   "read-only": true
+  },
+  "get_excluded_reward_collection_state": {
+   "argument": "token.get_excluded_reward_collection_state_arguments",
+   "return": "token.boolean",
+   "description": "Get the reward collection state of an account - included or excluded from rewards collection",
+   "entry-point": "0xfb2555a1",
+   "read-only": true
+  },
+  "get_excluded_from_rewards_array": {
+   "argument": "token.get_excluded_from_rewards_array_arguments",
+   "return": "token.address_array",
+   "description": "Get the array of accounts excluded from rewards collection",
+   "entry-point": "0x4a1cfa69",
+   "read-only": true
+  },
+  "get_owner": {
+   "argument": "token.get_owner_arguments",
+   "return": "token.address",
+   "description": "Get the owner of the contract",
+   "entry-point": "0xecabdcbb",
+   "read-only": true
+  },
+  "transfer": {
+   "argument": "token.transfer_arguments",
+   "return": "token.empty_message",
+   "description": "Transfer tokens from one account to another",
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "token.approve_arguments",
+   "return": "token.empty_message",
+   "description": "Approve an account to transfer tokens",
+   "entry-point": "0x74e21680",
+   "read-only": false
+  },
+  "burn": {
+   "argument": "token.burn_arguments",
+   "return": "token.empty_message",
+   "description": "Burn tokens from an account by sending them to the burn address",
+   "entry-point": "0x859facc5",
+   "read-only": false
+  },
+  "add_burn_account": {
+   "argument": "token.add_burn_account_arguments",
+   "return": "token.empty_message",
+   "description": "Add a burn address",
+   "entry-point": "0x12c2aed7",
+   "read-only": false
+  },
+  "exclude_fee_collection_state": {
+   "argument": "token.exclude_fee_collection_state_arguments",
+   "return": "token.empty_message",
+   "description": "Exclude an account from fees collection",
+   "entry-point": "0xa7f67cca",
+   "read-only": false
+  },
+  "exclude_reward_collection_state": {
+   "argument": "token.exclude_reward_collection_state_arguments",
+   "return": "token.empty_message",
+   "description": "Exclude an account from rewards collection",
+   "entry-point": "0x424d98ae",
+   "read-only": false
+  },
+  "set_owner": {
+   "argument": "token.set_owner_arguments",
+   "return": "token.empty_message",
+   "description": "Set the new owner of the contract",
+   "entry-point": "0x0e3c7f5b",
+   "read-only": false
+  }
+ },
+ "types": "Cr0WChphc3NlbWJseS9wcm90by90b2tlbi5wcm90bxIFdG9rZW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIg8KDWVtcHR5X21lc3NhZ2UiHwoHYm9vbGVhbhIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlImQKBGluZm8SEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCghkZWNpbWFscxgDIAEoDVIIZGVjaW1hbHMSFAoDZmVlGAQgASgEQgIwAVIDZmVlIkgKDmN1cnJlbnRfc3VwcGx5EhgKB3JTdXBwbHkYASABKAlSB3JTdXBwbHkSHAoHdFN1cHBseRgCIAEoBEICMAFSB3RTdXBwbHkiJQoHYWRkcmVzcxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiMwoNYWRkcmVzc19hcnJheRIiCglhZGRyZXNzZXMYASADKAxCBIC1GAZSCWFkZHJlc3NlcyK7AQobcmVmbGVjdGlvbl9hbmRfdG9rZW5fdmFsdWVzEhgKB3JBbW91bnQYASABKAlSB3JBbW91bnQSKAoPclRyYW5zZmVyQW1vdW50GAIgASgJUg9yVHJhbnNmZXJBbW91bnQSEgoEckZlZRgDIAEoCVIEckZlZRIsCg90VHJhbnNmZXJBbW91bnQYBCABKARCAjABUg90VHJhbnNmZXJBbW91bnQSFgoEdEZlZRgFIAEoBEICMAFSBHRGZWUiawoRcmVmbGVjdGlvbl92YWx1ZXMSGAoHckFtb3VudBgBIAEoCVIHckFtb3VudBIoCg9yVHJhbnNmZXJBbW91bnQYAiABKAlSD3JUcmFuc2ZlckFtb3VudBISCgRyRmVlGAMgASgJUgRyRmVlIlQKDHRva2VuX3ZhbHVlcxIsCg90VHJhbnNmZXJBbW91bnQYASABKARCAjABUg90VHJhbnNmZXJBbW91bnQSFgoEdEZlZRgCIAEoBEICMAFSBHRGZWUiSQoNc3BlbmRlcl92YWx1ZRIeCgdzcGVuZGVyGAEgASgMQgSAtRgGUgdzcGVuZGVyEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUimgEKFGluaXRfdG9rZW5fYXJndW1lbnRzEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSFAoDZmVlGAMgASgEQgIwAVIDZmVlEh0KB21pbnRfdG8YBCABKAxCBIC1GAZSBm1pbnRUbxIhCgptaW50X3ZhbHVlGAUgASgEQgIwAVIJbWludFZhbHVlIhQKEmdldF9pbmZvX2FyZ3VtZW50cyIQCg5uYW1lX2FyZ3VtZW50cyISChBzeW1ib2xfYXJndW1lbnRzIhQKEmRlY2ltYWxzX2FyZ3VtZW50cyIgCh5pbml0aWFsX3RvdGFsX3N1cHBseV9hcmd1bWVudHMiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIyChRiYWxhbmNlX29mX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiNAoWYmFsYW5jZV9vZl90X2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiUQoTYWxsb3dhbmNlX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHgoHc3BlbmRlchgCIAEoDEIEgLUYBlIHc3BlbmRlciKYAQoYZ2V0X2FsbG93YW5jZXNfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIaCgVzdGFydBgCIAEoDEIEgLUYBlIFc3RhcnQSFAoFbGltaXQYAyABKAVSBWxpbWl0Ei4KCWRpcmVjdGlvbhgEIAEoDjIQLnRva2VuLmRpcmVjdGlvblIJZGlyZWN0aW9uImkKFWdldF9hbGxvd2FuY2VzX3Jlc3VsdBIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISNAoKYWxsb3dhbmNlcxgCIAMoCzIULnRva2VuLnNwZW5kZXJfdmFsdWVSCmFsbG93YW5jZXMiHgocZ2V0X2J1cm5fYWRkcmVzc2VzX2FyZ3VtZW50cyJNCitnZXRfZXhjbHVkZWRfZmVlX2NvbGxlY3Rpb25fc3RhdGVfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiUAouZ2V0X2V4Y2x1ZGVkX3Jld2FyZF9jb2xsZWN0aW9uX3N0YXRlX2FyZ3VtZW50cxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIisKKWdldF9leGNsdWRlZF9mcm9tX3Jld2FyZHNfYXJyYXlfYXJndW1lbnRzIhUKE2dldF9vd25lcl9hcmd1bWVudHMiXgoSdHJhbnNmZXJfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiaQoRYXBwcm92ZV9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEh4KB3NwZW5kZXIYAiABKAxCBIC1GAZSB3NwZW5kZXISGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSJECg5idXJuX2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiPAoaYWRkX2J1cm5fYWNjb3VudF9hcmd1bWVudHMSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcyJICiZleGNsdWRlX2ZlZV9jb2xsZWN0aW9uX3N0YXRlX2FyZ3VtZW50cxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIksKKWV4Y2x1ZGVfcmV3YXJkX2NvbGxlY3Rpb25fc3RhdGVfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiMQoTc2V0X293bmVyX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiWgoOdHJhbnNmZXJfZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSI8CgptaW50X2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIlYKCmJ1cm5fZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSJlCg1hcHByb3ZlX2V2ZW50EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIeCgdzcGVuZGVyGAIgASgMQgSAtRgGUgdzcGVuZGVyEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8z"
+}

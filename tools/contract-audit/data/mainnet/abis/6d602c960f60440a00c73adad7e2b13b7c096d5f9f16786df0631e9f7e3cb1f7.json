@@ -1,0 +1,63 @@
+{
+ "methods": {
+  "test_date": {
+   "argument": "",
+   "return": "datetest.data",
+   "description": "Test date",
+   "entry_point": 2162565276,
+   "read_only": true
+  }
+ },
+ "types": "CmQKDmRhdGV0ZXN0LnByb3RvEghkYXRldGVzdBoUa29pbm9zL29wdGlvbnMucHJvdG8iKgoEZGF0YRIQCgNzdHIYASABKAlSA3N0chIQCgN1NjQYAiABKARSA3U2NGIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "datetest": {
+    "nested": {
+     "data": {
+      "fields": {
+       "str": {
+        "type": "string",
+        "id": 1
+       },
+       "u64": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   }
+  }
+ }
+}

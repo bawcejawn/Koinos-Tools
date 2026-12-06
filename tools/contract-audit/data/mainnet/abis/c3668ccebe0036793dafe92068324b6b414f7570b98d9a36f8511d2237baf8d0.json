@@ -1,0 +1,944 @@
+{
+ "methods": {
+  "patch": {
+   "argument": "common.uint32",
+   "return": "",
+   "description": "patch data",
+   "entry_point": 2760466100,
+   "read_only": false,
+   "entry-point": "0xa4895eb4",
+   "read-only": false
+  },
+  "setOwnerMessage": {
+   "argument": "nftmessage.onwer_message",
+   "return": "",
+   "description": "Define a message to the world for a specific NFT",
+   "entry_point": 1674365775,
+   "read_only": false,
+   "entry-point": "0x63cccb4f",
+   "read-only": false
+  },
+  "getOwnerMessage": {
+   "argument": "nft.token",
+   "return": "common.str",
+   "description": "Get the message defined in a NFT by the owner",
+   "entry_point": 3687017166,
+   "read_only": true,
+   "entry-point": "0xdbc36ace",
+   "read-only": true
+  },
+  "createAuction": {
+   "argument": "auctionnft.bid",
+   "return": "",
+   "description": "Create a new auction for a token id",
+   "entry_point": 962924421,
+   "read_only": false,
+   "entry-point": "0x39650f85",
+   "read-only": false
+  },
+  "getAuction": {
+   "argument": "nft.token",
+   "return": "auctionnft.auction",
+   "description": "Get the last bid of a token id",
+   "entry_point": 1773811317,
+   "read_only": true,
+   "entry-point": "0x69ba3675",
+   "read-only": true
+  },
+  "listAuctions": {
+   "argument": "common.list_args",
+   "return": "auctionnft.auctions",
+   "description": "List paginated auctions",
+   "entry_point": 779877346,
+   "read_only": true,
+   "entry-point": "0x2e7bfbe2",
+   "read-only": true
+  },
+  "bid": {
+   "argument": "auctionnft.bid",
+   "return": "",
+   "description": "Submit a new bid",
+   "entry_point": 3235966916,
+   "read_only": false,
+   "entry-point": "0xc0e0efc4",
+   "read-only": false
+  },
+  "claimToken": {
+   "argument": "nft.token",
+   "return": "",
+   "description": "Claim the NFT token",
+   "entry_point": 741690265,
+   "read_only": false,
+   "entry-point": "0x2c354b99",
+   "read-only": false
+  },
+  "addCredit": {
+   "argument": "auctionnft.userKoin",
+   "return": "",
+   "description": "Add credit to an user",
+   "entry_point": 899577980,
+   "read_only": false,
+   "entry-point": "0x359e787c",
+   "read-only": false
+  },
+  "getCredit": {
+   "argument": "common.address",
+   "return": "common.uint64",
+   "description": "Get user credit",
+   "entry_point": 78491178,
+   "read_only": true,
+   "entry-point": "0x04adae2a",
+   "read-only": true
+  },
+  "set_rc_limit": {
+   "argument": "common.uint64",
+   "return": "",
+   "description": "Set rc limit for mana sharing",
+   "entry_point": 4061103095,
+   "read_only": false,
+   "entry-point": "0xf20f83f7",
+   "read-only": false
+  },
+  "get_rc_limit": {
+   "argument": "",
+   "return": "common.uint64",
+   "description": "Get rc limit for mana sharing",
+   "entry_point": 3291177720,
+   "read_only": true,
+   "entry-point": "0xc42b62f8",
+   "read-only": true
+  },
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "authority.authorize_result",
+   "description": "Authority function to share mana",
+   "entry_point": 1244511632,
+   "read_only": false,
+   "entry-point": "0x4a2dbd90",
+   "read-only": false
+  },
+  "name": {
+   "argument": "",
+   "return": "common.str",
+   "description": "Get name of the NFT",
+   "entry_point": 2191741823,
+   "read_only": true,
+   "entry-point": "0x82a3537f",
+   "read-only": true
+  },
+  "symbol": {
+   "argument": "",
+   "return": "common.str",
+   "description": "Get the symbol of the NFT",
+   "entry_point": 3077209249,
+   "read_only": true,
+   "entry-point": "0xb76a7ca1",
+   "read-only": true
+  },
+  "uri": {
+   "argument": "",
+   "return": "common.str",
+   "description": "Get URI of the NFT",
+   "entry_point": 1894111158,
+   "read_only": true,
+   "entry-point": "0x70e5d7b6",
+   "read-only": true
+  },
+  "get_info": {
+   "argument": "",
+   "return": "nft.info",
+   "description": "Get name, symbol and decimals",
+   "entry_point": 3179243600,
+   "read_only": true,
+   "entry-point": "0xbd7f6850",
+   "read-only": true
+  },
+  "owner": {
+   "argument": "",
+   "return": "common.address",
+   "description": "Get the owner of the collection",
+   "entry_point": 1276127593,
+   "read_only": true,
+   "entry-point": "0x4c102969",
+   "read-only": true
+  },
+  "total_supply": {
+   "argument": "",
+   "return": "common.uint64",
+   "description": "Get total supply",
+   "entry_point": 2967091508,
+   "read_only": true,
+   "entry-point": "0xb0da3934",
+   "read-only": true
+  },
+  "royalties": {
+   "argument": "",
+   "return": "nft.royalties",
+   "description": "Get royalties",
+   "entry_point": 921242832,
+   "read_only": true,
+   "entry-point": "0x36e90cd0",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "nft.balance_of_args",
+   "return": "common.uint64",
+   "description": "Get balance of an account",
+   "entry_point": 1550980247,
+   "read_only": true,
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "owner_of": {
+   "argument": "nft.token",
+   "return": "common.address",
+   "description": "Get the owner of a token",
+   "entry_point": 3982608455,
+   "read_only": true,
+   "entry-point": "0xed61c847",
+   "read-only": true
+  },
+  "metadata_of": {
+   "argument": "nft.token",
+   "return": "common.str",
+   "description": "Get the metadata of a token",
+   "entry_point": 392990591,
+   "read_only": true,
+   "entry-point": "0x176c8f7f",
+   "read-only": true
+  },
+  "get_tokens": {
+   "argument": "nft.get_tokens_args",
+   "return": "nft.token_ids",
+   "description": "Get list of token IDs",
+   "entry_point": 2103140055,
+   "read_only": true,
+   "entry-point": "0x7d5b5ed7",
+   "read-only": true
+  },
+  "get_tokens_by_owner": {
+   "argument": "nft.get_tokens_by_owner_args",
+   "return": "nft.token_ids",
+   "description": "Get tokens owned by an address",
+   "entry_point": 4229163893,
+   "read_only": true,
+   "entry-point": "0xfc13eb75",
+   "read-only": true
+  },
+  "get_approved": {
+   "argument": "nft.token",
+   "return": "common.address",
+   "description": "Check if an account is approved to operate a token ID",
+   "entry_point": 1282609184,
+   "read_only": true,
+   "entry-point": "0x4c731020",
+   "read-only": true
+  },
+  "is_approved_for_all": {
+   "argument": "nft.is_approved_for_all_args",
+   "return": "common.boole",
+   "description": "Check if an account is approved to operate all tokens owned by other account",
+   "entry_point": 3886779621,
+   "read_only": true,
+   "entry-point": "0xe7ab8ce5",
+   "read-only": true
+  },
+  "get_operator_approvals": {
+   "argument": "nft.get_operators_args",
+   "return": "nft.get_operators_return",
+   "description": "Get allowances of an account",
+   "entry_point": 3676042766,
+   "read_only": true,
+   "entry-point": "0xdb1bf60e",
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "common.address",
+   "return": "",
+   "description": "Transfer ownership of the collection",
+   "entry_point": 961275650,
+   "read_only": false,
+   "entry-point": "0x394be702",
+   "read-only": false
+  },
+  "set_royalties": {
+   "argument": "nft.royalties",
+   "return": "",
+   "description": "Set royalties",
+   "entry_point": 995865963,
+   "read_only": false,
+   "entry-point": "0x3b5bb56b",
+   "read-only": false
+  },
+  "set_metadata": {
+   "argument": "nft.metadata_args",
+   "return": "",
+   "description": "Set metadata",
+   "entry_point": 1029287705,
+   "read_only": false,
+   "entry-point": "0x3d59af19",
+   "read-only": false
+  },
+  "approve": {
+   "argument": "nft.approve_args",
+   "return": "",
+   "description": "Grant permissions to other account to manage a specific Token owned by the user. The user must approve only the accounts he trust.",
+   "entry_point": 1960973952,
+   "read_only": false,
+   "entry-point": "0x74e21680",
+   "read-only": false
+  },
+  "set_approval_for_all": {
+   "argument": "nft.set_approval_for_all_args",
+   "return": "",
+   "description": "Grant permissions to other account to manage all Tokens owned by the user. The user must approve only the accounts he trust.",
+   "entry_point": 541336086,
+   "read_only": false,
+   "entry-point": "0x20442216",
+   "read-only": false
+  },
+  "transfer": {
+   "argument": "nft.transfer_args",
+   "return": "",
+   "description": "Transfer NFT",
+   "entry_point": 670398154,
+   "read_only": false,
+   "entry-point": "0x27f576ca",
+   "read-only": false
+  },
+  "mint": {
+   "argument": "nft.mint_args",
+   "return": "",
+   "description": "Mint NFT",
+   "entry_point": 3698268091,
+   "read_only": false,
+   "entry-point": "0xdc6f17bb",
+   "read-only": false
+  }
+ },
+ "types": "CoQDCidrb2lub3Nib3gtcHJvdG8vbWFuYXNoYXJlci9jb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIlCgdhZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSJdCglsaXN0X2FyZ3MSGgoFc3RhcnQYASABKAxCBIC1GAZSBXN0YXJ0EhQKBWxpbWl0GAIgASgFUgVsaW1pdBIeCgpkZXNjZW5kaW5nGAMgASgIUgpkZXNjZW5kaW5nIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHNiBnByb3RvMwqkDAoda29pbm9zYm94LXByb3RvL25mdC9uZnQucHJvdG8SA25mdBoUa29pbm9zL29wdGlvbnMucHJvdG8iTQoHcm95YWx0eRIiCgpwZXJjZW50YWdlGAEgASgEQgIwAVIKcGVyY2VudGFnZRIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzIi8KCXJveWFsdGllcxIiCgV2YWx1ZRgBIAMoCzIMLm5mdC5yb3lhbHR5UgV2YWx1ZSJMCg1tZXRhZGF0YV9hcmdzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhoKCG1ldGFkYXRhGAIgASgJUghtZXRhZGF0YSJmCgRpbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSEAoDdXJpGAMgASgJUgN1cmkSIAoLZGVzY3JpcHRpb24YBCABKAlSC2Rlc2NyaXB0aW9uIi0KD2JhbGFuY2Vfb2ZfYXJncxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiKAoFdG9rZW4SHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiWAoYaXNfYXBwcm92ZWRfZm9yX2FsbF9hcmdzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIgCghvcGVyYXRvchgCIAEoDEIEgLUYBlIIb3BlcmF0b3IiQgoJbWludF9hcmdzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCIsCglidXJuX2FyZ3MSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQidAoNdHJhbnNmZXJfYXJncxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZBISCgRtZW1vGAQgASgJUgRtZW1vInYKDGFwcHJvdmVfYXJncxIvChBhcHByb3Zlcl9hZGRyZXNzGAEgASgMQgSAtRgGUg9hcHByb3ZlckFkZHJlc3MSFAoCdG8YAiABKAxCBIC1GAZSAnRvEh8KCHRva2VuX2lkGAMgASgMQgSAtRgCUgd0b2tlbklkIpkBChlzZXRfYXBwcm92YWxfZm9yX2FsbF9hcmdzEi8KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAZSD2FwcHJvdmVyQWRkcmVzcxIvChBvcGVyYXRvcl9hZGRyZXNzGAIgASgMQgSAtRgGUg9vcGVyYXRvckFkZHJlc3MSGgoIYXBwcm92ZWQYAyABKAhSCGFwcHJvdmVkIoIBChJnZXRfb3BlcmF0b3JzX2FyZ3MSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyEhoKBXN0YXJ0GAIgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgDIAEoBVIFbGltaXQSHgoKZGVzY2VuZGluZxgEIAEoCFIKZGVzY2VuZGluZyJWChRnZXRfb3BlcmF0b3JzX3JldHVybhIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISIgoJb3BlcmF0b3JzGAIgAygMQgSAtRgGUglvcGVyYXRvcnMiYwoPZ2V0X3Rva2Vuc19hcmdzEhoKBXN0YXJ0GAEgASgMQgSAtRgCUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSHgoKZGVzY2VuZGluZxgDIAEoCFIKZGVzY2VuZGluZyKIAQoYZ2V0X3Rva2Vuc19ieV9vd25lcl9hcmdzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIaCgVzdGFydBgCIAEoDEIEgLUYAlIFc3RhcnQSFAoFbGltaXQYAyABKAVSBWxpbWl0Eh4KCmRlc2NlbmRpbmcYBCABKAhSCmRlc2NlbmRpbmciLgoJdG9rZW5faWRzEiEKCXRva2VuX2lkcxgBIAMoDEIEgLUYAlIIdG9rZW5JZHNiBnByb3RvMwqIAQoQbmZ0bWVzc2FnZS5wcm90bxIKbmZ0bWVzc2FnZRoUa29pbm9zL29wdGlvbnMucHJvdG8iSgoNb253ZXJfbWVzc2FnZRIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlYgZwcm90bzMKzQMKEGF1Y3Rpb25uZnQucHJvdG8SCmF1Y3Rpb25uZnQaFGtvaW5vcy9vcHRpb25zLnByb3RvIpQBCgNiaWQSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZBIjCgtrb2luX2Ftb3VudBgDIAEoBEICMAFSCmtvaW5BbW91bnQSJwoNY3JlZGl0X2Ftb3VudBgEIAEoBEICMAFSDGNyZWRpdEFtb3VudCJ5CgdhdWN0aW9uEiEKA2JpZBgBIAEoCzIPLmF1Y3Rpb25uZnQuYmlkUgNiaWQSHQoIdGltZV9iaWQYAiABKARCAjABUgd0aW1lQmlkEhgKB3N0YXJ0ZWQYAyABKAhSB3N0YXJ0ZWQSEgoEc29sZBgEIAEoCFIEc29sZCI1CghhdWN0aW9ucxIpCgV2YWx1ZRgBIAMoCzITLmF1Y3Rpb25uZnQuYXVjdGlvblIFdmFsdWUiRgoIdXNlcktvaW4SHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBIaCgZhbW91bnQYAiABKARCAjABUgZhbW91bnRiBnByb3RvMwqPBAoca29pbm9zL2NoYWluL2F1dGhvcml0eS5wcm90bxIMa29pbm9zLmNoYWluGhRrb2lub3Mvb3B0aW9ucy5wcm90byJ/CgljYWxsX2RhdGESJQoLY29udHJhY3RfaWQYASABKAxCBIC1GAZSCmNvbnRyYWN0SWQSHwoLZW50cnlfcG9pbnQYAiABKA1SCmVudHJ5UG9pbnQSFgoGY2FsbGVyGAMgASgMUgZjYWxsZXISEgoEZGF0YRgEIAEoDFIEZGF0YSKGAQoTYXV0aG9yaXplX2FyZ3VtZW50cxI0CgR0eXBlGAEgASgOMiAua29pbm9zLmNoYWluLmF1dGhvcml6YXRpb25fdHlwZVIEdHlwZRIwCgRjYWxsGAIgASgLMhcua29pbm9zLmNoYWluLmNhbGxfZGF0YUgAUgRjYWxsiAEBQgcKBV9jYWxsIigKEGF1dGhvcml6ZV9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlKlkKEmF1dGhvcml6YXRpb25fdHlwZRIRCg1jb250cmFjdF9jYWxsEAASGwoXdHJhbnNhY3Rpb25fYXBwbGljYXRpb24QARITCg9jb250cmFjdF91cGxvYWQQAkI0WjJnaXRodWIuY29tL2tvaW5vcy9rb2lub3MtcHJvdG8tZ29sYW5nL2tvaW5vcy9jaGFpbmIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     },
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_data": {
+        "fields": {
+         "contract_id": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entry_point": {
+          "type": "uint32",
+          "id": 2
+         },
+         "caller": {
+          "type": "bytes",
+          "id": 3
+         },
+         "data": {
+          "type": "bytes",
+          "id": 4
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_data",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "nft": {
+    "nested": {
+     "royalty": {
+      "fields": {
+       "percentage": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "royalties": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "royalty",
+        "id": 1
+       }
+      }
+     },
+     "metadata_args": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "metadata": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "uri": {
+        "type": "string",
+        "id": 3
+       },
+       "description": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "token": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "is_approved_for_all_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "operator": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_id": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_id": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "memo": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "approve_args": {
+      "fields": {
+       "approver_address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_id": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "set_approval_for_all_args": {
+      "fields": {
+       "approver_address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "operator_address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "approved": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "get_operators_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "descending": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "get_operators_return": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "operators": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_tokens_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "get_tokens_by_owner_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "descending": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "token_ids": {
+      "fields": {
+       "token_ids": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     }
+    }
+   },
+   "nftmessage": {
+    "nested": {
+     "onwer_message": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "message": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     }
+    }
+   },
+   "auctionnft": {
+    "nested": {
+     "bid": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_id": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "koin_amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "credit_amount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "auction": {
+      "fields": {
+       "bid": {
+        "type": "bid",
+        "id": 1
+       },
+       "time_bid": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "started": {
+        "type": "bool",
+        "id": 3
+       },
+       "sold": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "auctions": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "auction",
+        "id": 1
+       }
+      }
+     },
+     "userKoin": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "collections.owner_event": {
+   "argument": "common.address"
+  },
+  "collections.royalties_event": {
+   "argument": "nft.royalties"
+  },
+  "collections.set_metadata_event": {
+   "argument": "nft.metadata_args"
+  },
+  "collections.token_approval_event": {
+   "argument": "nft.approve_args"
+  },
+  "collections.operator_approval_event": {
+   "argument": "nft.set_approval_for_all_args"
+  },
+  "collections.transfer_event": {
+   "argument": "nft.transfer_args"
+  },
+  "collections.mint_event": {
+   "argument": "nft.mint_args"
+  }
+ }
+}
