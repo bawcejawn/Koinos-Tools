@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { utils } from 'koilib';
-import { checkMemory, main, parseArgs, readMemoryDir, refresh, writeMemoryDir } from '../src/refresh.js';
+import { checkMemory, fillPayers, main, parseArgs, readMemoryDir, refresh, writeMemoryDir } from '../src/refresh.js';
+import { parseUploads } from '../src/summary.js';
 import { loadMemory } from '../src/memory.js';
 import { MAINNET_CHAIN_ID } from '../../token-list/src/token-list.js';
 
@@ -13,6 +14,8 @@ const END = base.index.scannedTo;
 const NEW = '1NewContractAddressxxxxxxxxxxxxxx'.replace(/x/g, '2');
 const OLD = base.index.contracts.find((c) => c.uploads === 1).address;
 const HASH = 'ab'.repeat(32);
+const PAYER = '1PayerWa11etAddressxxxxxxxxxxxxx'.replace(/x/g, '3');
+const txOf = new Map(base.uploads.map((u) => [u.tx, u.contract]));
 
 // A pretend node: blocks END+1.. with an upgrade of OLD at END+5 and a new contract at END+150.
 function fakeNode({ lib = END + 300, chainId = MAINNET_CHAIN_ID, uploads = [[END + 5, OLD, '0x1220aa'], [END + 150, NEW, '0x1220bb']] } = {}) {
@@ -26,7 +29,7 @@ function fakeNode({ lib = END + 300, chainId = MAINNET_CHAIN_ID, uploads = [[END
       return {
         block_items: Array.from({ length: params.num_blocks }, (_, i) => {
           const h = start + i;
-          const txs = uploads.filter(([at]) => at === h).map(([, contract, id]) => ({ id, operations: [{ upload_contract: { contract_id: contract } }] }));
+          const txs = uploads.filter(([at]) => at === h).map(([, contract, id]) => ({ id, header: { payer: PAYER }, operations: [{ upload_contract: { contract_id: contract } }] }));
           return { block_height: String(h), block_id: `0x1220id${h}`, block: { transactions: txs } };
         }),
       };
@@ -36,6 +39,9 @@ function fakeNode({ lib = END + 300, chainId = MAINNET_CHAIN_ID, uploads = [[END
       return { value: utils.encodeBase64url(Uint8Array.from([0x0a, inner.length, ...inner])) };
     }
     if (method === 'chain.read_contract') return { result: '' };
+    if (method === 'transaction_store.get_transactions_by_id') {
+      return { transactions: params.transaction_ids.filter((id) => txOf.has(id)).map((id) => ({ transaction: { id, header: { payer: PAYER }, operations: [{ upload_contract: { contract_id: txOf.get(id) } }] } })) };
+    }
     throw new Error(`unexpected ${method}`);
   };
   return { call, calls };
@@ -56,6 +62,7 @@ test('adds new uploads up to the last irreversible block: a new contract and an 
   const added = r.memory.index.contracts.find((c) => c.address === NEW);
   assert.deepEqual(added.firstUpload, { height: END + 150, tx: '0x1220bb' });
   assert.equal(r.memory.uploads.length, base.uploads.length + 2);
+  assert.ok(r.memory.uploads.filter((u) => u.height > END).every((u) => u.payer === PAYER), 'new uploads keep who paid');
   assert.deepEqual(checkMemory(r.memory, { base }), []);
   assert.ok(calls.every((m) => !/submit/.test(m)));
   assert.equal(base.index.scannedTo, END, 'the starting copy is not changed');
@@ -136,4 +143,48 @@ test('parseArgs checks every option', () => {
   assert.throws(() => parseArgs(['--out', 'x', '--max-blocks', '0']), /max-blocks/);
   assert.throws(() => parseArgs(['--out', 'x', '--what', '1']), /unknown option/);
   assert.equal(parseArgs(['--out', 'x']).node, 'https://api.koinos.io');
+});
+
+test('fillPayers: fills who paid for older uploads, a few per run, only from matching transactions', async () => {
+  const { call, calls } = fakeNode();
+  const first = await fillPayers(base, { call, max: 120, batch: 50, log: () => {} });
+  assert.equal(first.filled, 120);
+  assert.equal(calls.filter((m) => m === 'transaction_store.get_transactions_by_id').length, 3);
+  assert.equal(base.uploads.some((u) => u.payer), false, 'the starting copy is not changed');
+  const second = await fillPayers(first.memory, { call, max: 100_000, log: () => {} });
+  assert.equal(second.filled, base.uploads.length - 120, 'the next run carries on where the last one stopped');
+  assert.equal((await fillPayers(second.memory, { call, log: () => {} })).filled, 0);
+  assert.deepEqual(checkMemory(second.memory, { base }), []);
+  // Written and read back, the payers survive.
+  const dir = mkdtempSync(join(tmpdir(), 'chain-memory-payers-'));
+  try {
+    writeMemoryDir(dir, second.memory);
+    assert.ok(readMemoryDir(dir).uploads.every((u) => u.payer === PAYER));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fillPayers ignores answers it did not ask for, a wrong contract, a bad payer, and a node that fails', async () => {
+  const target = base.uploads[0];
+  const liar = async () => ({ transactions: [
+    { transaction: { id: '0x1220' + 'f'.repeat(64), header: { payer: PAYER }, operations: [{ upload_contract: { contract_id: target.contract } }] } },
+    { transaction: { id: target.tx, header: { payer: PAYER }, operations: [{ upload_contract: { contract_id: OLD === target.contract ? NEW : OLD } }] } },
+    { transaction: { id: target.tx, header: { payer: '<img src=x>' }, operations: [{ upload_contract: { contract_id: target.contract } }] } },
+  ] });
+  assert.equal((await fillPayers(base, { call: liar, max: 1, log: () => {} })).filled, 0);
+  const logs = [];
+  const down = await fillPayers(base, { call: async () => { throw new Error('busy'); }, max: 10, log: (s) => logs.push(s) });
+  assert.equal(down.filled, 0);
+  assert.match(logs.join(), /stopped early: busy/);
+  assert.match(checkMemory({ ...base, uploads: [{ ...target, payer: 'nope' }] }).join(), /payer that is not an address/);
+});
+
+test('parseUploads keeps one copy of each upload, the one that knows who paid', () => {
+  const u = base.uploads[0];
+  const text = [JSON.stringify(u), JSON.stringify({ ...u, payer: PAYER }), JSON.stringify(u), JSON.stringify({ ...base.uploads[1], payer: 'bad' })].join('\n');
+  const out = parseUploads(text);
+  assert.equal(out.length, 2);
+  assert.equal(out.find((x) => x.tx === u.tx).payer, PAYER);
+  assert.equal(out.find((x) => x.tx === base.uploads[1].tx).payer, undefined, 'a payer that is not an address is dropped');
 });

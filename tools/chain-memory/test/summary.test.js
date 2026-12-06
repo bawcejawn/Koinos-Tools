@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, knownLabels, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, topFamilies } from '../src/summary.js';
+import { describe, knownLabels, whoMade, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, topFamilies } from '../src/summary.js';
 import { loadMemory } from '../src/memory.js';
 
 const { index, uploads } = loadMemory();
@@ -63,4 +63,35 @@ test('new contracts over time: every contract in one bucket, buckets cover block
   assert.equal(b.reduce((s, x) => s + x.count, 0), index.contracts.length);
   assert.ok(b.some((x) => x.count === 0), 'the quiet months show as empty bars');
   assert.deepEqual(newContractsOverTime({ scannedTo: 10, contracts: [{ firstUpload: { height: 10 } }, { firstUpload: { height: 1 } }] }, 2).map((x) => x.count), [1, 1]);
+});
+
+test('whoMade: the paying wallet and everything else it uploaded or paid for, oldest first', () => {
+  const [a, b, c, d] = index.contracts.filter((x) => x.uploads === 1 && x.address !== LIVE_KOIN).slice(10, 14);
+  const payer = '1PayerWa11etAddress3333333333333';
+  const at = (x) => uploads.find((u) => u.contract === x.address);
+  // a and c paid by the same wallet; b paid for itself; d uploaded by a's own key paying.
+  const withPayers = uploads.map((u) => {
+    if (u.contract === a.address || u.contract === c.address) return { ...u, payer };
+    if (u.contract === b.address) return { ...u, payer: b.address };
+    if (u.contract === d.address) return { ...u, payer: a.address };
+    return u;
+  });
+  const r = whoMade(index, withPayers, a.address, labels);
+  assert.equal(r.payer, payer);
+  assert.equal(r.selfPaid, false);
+  assert.deepEqual(r.first, { height: at(a).height, tx: at(a).tx });
+  assert.deepEqual(r.others.map((o) => o.address).sort(), [c.address, d.address].sort());
+  assert.equal(r.others.find((o) => o.address === c.address).how, 'paid');
+  assert.ok(r.others.every((o, i) => i === 0 || r.others[i - 1].firstHeight <= o.firstHeight));
+  const self = whoMade(index, withPayers, b.address, labels);
+  assert.equal(self.selfPaid, true);
+  assert.equal(self.total, 0);
+  const unknown = whoMade(index, uploads, a.address, labels);
+  assert.equal(unknown.payerKnown, false);
+  assert.equal(whoMade(index, uploads, '1NotInTheMemory22222222222222222'), null);
+  // A busy paying wallet: only the first `limit` are listed, the total is kept.
+  const busy = uploads.map((u) => ({ ...u, payer }));
+  const many = whoMade(index, busy, a.address, labels, 5);
+  assert.equal(many.others.length, 5);
+  assert.ok(many.total > 1000);
 });

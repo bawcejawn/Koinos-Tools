@@ -567,3 +567,13 @@ body.shell > footer { max-width: 1200px; }
 .finder-hit h3 { margin: 0 0 .2rem; font-size: 1.05rem; overflow-wrap: anywhere; }
 .finder-hit p { margin: .2rem 0; }
 .finder-actions { font-size: .9rem; }
+/* Token report card: "Who made this token?" (item 62), a trail of the maker's other contracts */
+.maker { margin: 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: 14px; background: var(--soft); }
+.maker h2 { margin-top: 0; }
+.maker .notice.warn { border-left-color: #b26a00; }
+.maker-trail { list-style: none; margin: .5rem 0; padding: 0 0 0 1.1rem; border-left: 3px dotted var(--accent); }
+.maker-trail li { position: relative; margin: .45rem 0; overflow-wrap: anywhere; }
+.maker-trail li::before { content: ""; position: absolute; left: -1.6rem; top: .45rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); }
+.maker-trail li.is-token::before { background: #b26a00; border-color: #b26a00; }
+.maker-trail li.is-known::before { background: var(--good); border-color: var(--good); }
+.maker-block { display: inline-block; min-width: 8.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }

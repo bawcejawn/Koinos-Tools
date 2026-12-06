@@ -639,9 +639,9 @@
       "tagline": "See who made a token and what else they made",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
-      "summary": "The token report card shows the wallet that uploaded a token and everything else that wallet made, with grades, to spot copy-paste scams and repeat rug pulls.",
-      "page": null,
+      "status": "live",
+      "summary": "The token report card shows when a token was put on chain, the wallet that paid for it, and every other contract that wallet made, each one a click from its own grade, to spot copy-paste scams and repeat rug pulls.",
+      "page": "token-report-card",
       "upgrades": "token-report-card"
     },
     {

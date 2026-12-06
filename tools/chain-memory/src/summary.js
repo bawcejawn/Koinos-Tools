@@ -5,10 +5,20 @@ export const KOINDX_LP_SYMBOL = 'KOINDX-LP';
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const SITE_DATA = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
 
-/** Each upload once (a scan that was stopped and started again can write a line twice), oldest first. */
+/**
+ * Each upload once (a scan that was stopped and started again can write a line twice), oldest first.
+ * Uploads are the same when contract and transaction match; the copy that knows who paid is kept.
+ */
 export function parseUploads(text) {
-  const lines = [...new Set(String(text).split('\n').map((l) => l.trim()).filter(Boolean))];
-  return lines.map((line) => JSON.parse(line)).sort((a, b) => a.height - b.height);
+  const byKey = new Map();
+  for (const line of String(text).split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const u = JSON.parse(line);
+    if (u.payer !== undefined && !KOINOS_ADDRESS.test(String(u.payer))) delete u.payer;
+    const key = `${u.contract} ${u.tx}`;
+    const seen = byKey.get(key);
+    if (!seen || (!seen.payer && u.payer)) byKey.set(key, u);
+  }
+  return [...byKey.values()].sort((a, b) => a.height - b.height);
 }
 
 /** codeSha256 -> list of contracts that run that code. */
@@ -112,4 +122,38 @@ export function newContractsOverTime(index, buckets = 20) {
   const out = Array.from({ length: buckets }, (_, i) => ({ from: i * size + 1, to: Math.min(end, (i + 1) * size), count: 0 }));
   for (const c of index.contracts) out[Math.min(buckets - 1, Math.floor((c.firstUpload.height - 1) / size))].count += 1;
   return out;
+}
+
+/**
+ * Who made a contract, from the chain memory. On Koinos a contract lives at the address of the key that
+ * uploaded it, and the upload transaction names a payer (often that same key, sometimes another wallet).
+ * Returns null for an address that is not in the memory, else
+ * { address, first: { height, tx }, payer (null when not known yet), selfPaid, wallets, others }, where
+ * `others` lists every other contract that one of these wallets uploaded or paid for, oldest first.
+ */
+export function whoMade(index, uploads, address, labels = new Map(), limit = 50) {
+  const contract = index.contracts.find((c) => c.address === address);
+  if (!contract) return null;
+  const mine = uploads.filter((u) => u.contract === address).sort((a, b) => a.height - b.height);
+  const first = mine[0] ?? { height: contract.firstUpload.height, tx: contract.firstUpload.tx };
+  const payer = first.payer ?? null;
+  const wallets = new Set([address, ...mine.map((u) => u.payer).filter(Boolean)]);
+  const byAddress = new Map(index.contracts.map((c) => [c.address, c]));
+  const found = new Map();
+  for (const u of uploads) {
+    if (u.contract === address) continue;
+    const how = wallets.has(u.payer) ? 'paid' : wallets.has(u.contract) ? 'self' : null;
+    if (how && !found.has(u.contract)) found.set(u.contract, { height: u.height, how, by: how === 'paid' ? u.payer : u.contract });
+  }
+  for (const w of wallets) {
+    if (w !== address && byAddress.has(w) && !found.has(w)) found.set(w, { height: byAddress.get(w).firstUpload.height, how: 'self', by: w });
+  }
+  const others = [...found.entries()].map(([a, f]) => {
+    const c = byAddress.get(a);
+    return { address: a, what: c ? describe(c, labels) : 'A contract', token: c?.token ?? null, firstHeight: c?.firstUpload.height ?? f.height, how: f.how, by: f.by };
+  }).sort((x, y) => x.firstHeight - y.firstHeight);
+  return {
+    address, first: { height: first.height, tx: first.tx }, payer, selfPaid: payer === address,
+    payerKnown: Boolean(payer), wallets: [...wallets], total: others.length, others: others.slice(0, limit),
+  };
 }

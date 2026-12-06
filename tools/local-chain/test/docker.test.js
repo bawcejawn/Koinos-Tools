@@ -71,6 +71,7 @@ test('compose file: pinned official images, local-only ports, no peer-to-peer', 
     'koinos/koinos-contract-meta-store:v1.1.0',
     'koinos/koinos-jsonrpc:v1.2.0',
     'koinos/koinos-mempool:v1.5.0',
+    'koinos/koinos-transaction-store:v1.1.0',
     'rabbitmq:3.13.7-alpine',
   ]);
   const ports = [...text.matchAll(/^\s*-\s*"([^"]+)"\s*$/gm)].map((m) => m[1]).filter((p) => p.includes(':'));

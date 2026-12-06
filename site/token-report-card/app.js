@@ -3,6 +3,9 @@
 
 import { MAINNET, checkTokenAddress, loadSiteFiles, reportCard } from '../lib/tools/token-report-card/src/report.js';
 import { plainError } from '../assets/errors.js';
+import { KOINDX_LP_SYMBOL, knownLabels, parseUploads, whoMade } from '../lib/tools/chain-memory/src/summary.js';
+
+const MEMORY = '../lib/chain-memory/mainnet/';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -16,6 +19,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), venuesRow: $('venues-row'), afp: $('afp-contract'),
   token: $('token'), grade: $('grade'), status: $('status'), results: $('results'), head: $('head'), reasons: $('reasons'),
+  maker: $('maker'), makerLine: $('maker-line'), makerWarn: $('maker-warn'), makerTrail: $('maker-trail'), makerMore: $('maker-more'),
   holders: $('holder-rows'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), where: $('where'),
 };
 
@@ -93,6 +97,7 @@ async function run() {
       onProgress: (text) => say(text),
     });
     render(card, choice);
+    await showMaker(card.token, choice).catch(() => { ui.maker.hidden = true; });
     say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not grade this token: '), 'bad');
@@ -145,6 +150,71 @@ function render(card, choice) {
   const q = encodeURIComponent(card.token);
   $('more-holders').href = `../token-holders/?token=${q}`;
   ui.results.hidden = false;
+}
+
+// "Who made this token?": from the chain memory (every upload on mainnet, and who paid for it). Mainnet only.
+let memory = null;
+async function loadMemory() {
+  const text = async (url) => {
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  };
+  const [index, uploads] = await Promise.all([
+    text(`${MEMORY}contract-index.json`).then((r) => r.json()),
+    text(`${MEMORY}uploads.jsonl`).then((r) => r.text()),
+  ]);
+  if (index?.standard !== 'koinos-contract-index/1' || !Array.isArray(index.contracts)) throw new Error('damaged chain memory');
+  return { index, uploads: parseUploads(uploads), labels: knownLabels({ known: lists?.files?.knownContracts, tokenList: lists?.files?.tokenList }) };
+}
+
+const n = (x) => Number(x).toLocaleString('en-US');
+
+async function showMaker(token, choice) {
+  ui.maker.hidden = true;
+  if (choice !== 'mainnet') return;
+  memory ??= await loadMemory();
+  const who = whoMade(memory.index, memory.uploads, token, memory.labels, 12);
+  if (!who) {
+    ui.makerLine.replaceChildren(el('span', { text: `This address is not in the chain memory yet (it reaches block ${n(memory.index.scannedTo)}). A brand-new token shows up within about half an hour.` }));
+    ui.makerWarn.hidden = true;
+    ui.makerTrail.replaceChildren();
+    ui.makerMore.replaceChildren();
+    ui.maker.hidden = false;
+    return;
+  }
+  const wallet = (a) => el('a', { href: `../wallet-history/?address=${encodeURIComponent(a)}`, text: short(a), title: a });
+  const line = [el('span', { text: `Put on chain at block ${n(who.first.height)}. ` })];
+  if (!who.payerKnown) line.push(el('span', { text: 'Who paid for it is still being read from the chain (a little more every half hour). ' }));
+  else if (who.selfPaid) line.push(el('span', { text: 'Its own key paid for the upload, so the maker is the wallet at the token\'s own address. ' }));
+  else line.push(el('span', { text: 'Paid for by wallet ' }), wallet(who.payer), el('span', { text: '. ' }));
+  line.push(who.total
+    ? el('strong', { text: `The same wallet made ${who.total} other contract${who.total === 1 ? '' : 's'}.` })
+    : el('span', { text: who.payerKnown ? 'We found nothing else this wallet made.' : '' }));
+  ui.makerLine.replaceChildren(...line);
+
+  const tokens = who.others.filter((o) => o.token && o.token.symbol !== KOINDX_LP_SYMBOL);
+  const unlisted = tokens.filter((o) => !memory.labels.has(o.address));
+  const warn = unlisted.length >= 3
+    ? `This wallet made ${who.total > who.others.length ? 'at least ' : ''}${unlisted.length} tokens that are not on our verified list. A project can have several tokens, but many quick tokens from one wallet is how copy-paste scams look. Grade each one below.`
+    : '';
+  ui.makerWarn.hidden = !warn;
+  ui.makerWarn.className = 'notice warn';
+  ui.makerWarn.textContent = warn;
+
+  ui.makerTrail.replaceChildren(...who.others.map((o) => {
+    const isToken = o.token && o.token.symbol !== KOINDX_LP_SYMBOL;
+    const href = isToken ? `?token=${encodeURIComponent(o.address)}` : `../chain-memory/?address=${encodeURIComponent(o.address)}`;
+    return el('li', { class: memory.labels.has(o.address) ? 'is-known' : isToken ? 'is-token' : '' },
+      el('span', { class: 'maker-block', text: `Block ${n(o.firstHeight)}` }),
+      el('a', { href, text: isToken ? `${o.token.symbol} · grade it` : short(o.address) }),
+      el('span', { class: 'hint', text: ` ${o.what}` }));
+  }));
+  ui.makerMore.replaceChildren(
+    who.total > who.others.length ? el('span', { text: `Showing the first ${who.others.length} of ${who.total}. ` }) : '',
+    el('a', { href: `../chain-memory/?address=${encodeURIComponent(token)}`, text: 'Everything the chain memory knows about this token' }),
+    el('span', { text: ` · up to block ${n(memory.index.scannedTo)}` }));
+  ui.maker.hidden = false;
 }
 
 // A link with ?token=1... fills it in and grades it (read only, so it is safe to start at once).

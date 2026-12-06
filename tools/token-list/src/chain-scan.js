@@ -28,6 +28,7 @@ export const READ_METHODS = Object.freeze([
   'block_store.get_blocks_by_height',
   'chain.read_contract',
   'chain.invoke_system_call', // only with name get_contract_metadata (checked below)
+  'transaction_store.get_transactions_by_id', // who paid for an upload (chain memory)
 ]);
 const READ_SYSTEM_CALLS = Object.freeze(['get_contract_metadata']);
 
@@ -69,7 +70,9 @@ export function uploadsIn(result) {
     for (const tx of item?.block?.transactions ?? []) {
       for (const op of tx?.operations ?? []) {
         const contract = op?.upload_contract?.contract_id;
-        if (typeof contract === 'string' && KOINOS_ADDRESS.test(contract)) found.push({ contract, height, tx: String(tx.id ?? '') });
+        if (typeof contract !== 'string' || !KOINOS_ADDRESS.test(contract)) continue;
+        const payer = tx?.header?.payer;
+        found.push({ contract, height, tx: String(tx.id ?? ''), ...(typeof payer === 'string' && KOINOS_ADDRESS.test(payer) ? { payer } : {}) });
       }
     }
   }
