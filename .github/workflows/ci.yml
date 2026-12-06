@@ -383,6 +383,42 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:cross-chain-swap
 
+  book-rewards:
+    # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
+    # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
+    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key.
+    # Linux only.
+    name: Book reward token end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:book-rewards
+
+  book-sponsor:
+    # The picture book's Mana sponsor: built with the pinned compiler (the build must match
+    # tools/book-sponsor/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and FLOUR.
+    # Brand-new wallets with no KOIN claim with the sponsor paying; every other transaction, a claim that would
+    # fail, its own key and a withdraw by anyone but the owner are refused. Linux only.
+    name: Book Mana sponsor end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:book-sponsor
+
   multisig:
     # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
     # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN
