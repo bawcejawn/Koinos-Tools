@@ -166,13 +166,13 @@ test('Mana calculator on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     const before = nodeCalls.length;
     const typo = `${alice.getAddress().slice(0, -1)}${alice.getAddress().endsWith('z') ? 'y' : 'z'}`;
     await page.fill('#who', typo);
-    await page.click('#lookup button');
+    await page.click('#lookup button[type=submit]');
     await page.waitForFunction(() => /typo|not a Koinos address/.test(document.querySelector('#status').textContent));
     assert.equal(nodeCalls.length, before);
     // An amount of KOIN instead: starts full.
     firstDown = false;
     await page.fill('#who', '100');
-    await page.click('#lookup button');
+    await page.click('#lookup button[type=submit]');
     await page.waitForFunction(() => /100 Mana of 100 Mana \(100%\)/.test(document.querySelector('#summary').textContent));
     assert.match(await page.textContent('#summary'), /20 Mana a day/);
 
