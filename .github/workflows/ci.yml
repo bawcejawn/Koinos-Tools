@@ -383,6 +383,44 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:cross-chain-swap
 
+  evm-fuzz:
+    # The EVM swap contract (published build, checked against evm/runtime.sha256) under 3,000 random actions on
+    # a local hardhat chain: locks, claims with right and wrong secrets, refunds, payOuts, token freezes and
+    # pauses, clock jumps. Every coin is accounted for after every step. No Docker. Linux only.
+    name: EVM swap contract random actions (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:evm-fuzz
+
+  evm-scan:
+    # Slither (free static analysis by Trail of Bits) on the EVM swap contract, pinned versions. Fails on any
+    # finding not explained in tools/cross-chain-swap/README.md ("Slither's notes that are left out on purpose").
+    name: EVM swap contract Slither scan (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Slither and the pinned solc 0.8.28
+        run: |
+          python3 -m venv "$RUNNER_TEMP/slither"
+          "$RUNNER_TEMP/slither/bin/pip" install --disable-pip-version-check slither-analyzer==0.11.6 solc-select==1.2.0 crytic-compile==0.4.2
+          echo "$RUNNER_TEMP/slither/bin" >> "$GITHUB_PATH"
+      - run: |
+          solc-select install 0.8.28
+          solc-select use 0.8.28
+          solc --version
+      - run: npm run scan:evm
+
   book-rewards:
     # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
     # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
@@ -720,6 +758,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:known-contracts
+
+  book-app:
+    # The picture book as an app, in a real browser: install details, offline after one visit, Get the app, Share.
+    name: Book app (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:book-app
 
   koin-usd-price:
     # The KOIN price page in a real browser, against a pretend node with real mainnet pool answers.

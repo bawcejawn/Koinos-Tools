@@ -1,5 +1,9 @@
 # Prompts: teach Claude Code all of Koinos and every contract
 
+> On hold (Carl, 2026-12-06): Carl works with the project threads for now, not Claude Code on his PC. The
+> threads do this learning themselves (into the same files), and ideas 2 and 48 use a GitHub Action instead
+> of his node. Keep these for later.
+
 Paste these into Claude Code on your own PC, one at a time, in order. Each one ends with a pull request,
 so what Claude learns is saved in the repo and the next session (or a project thread) starts from it.
 Claude Code forgets everything between sessions; files in the repo are its memory.

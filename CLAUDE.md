@@ -32,6 +32,10 @@ Windows.
   numbered one after the last with no gaps), mark it `building` when its pull request opens, and
   switch it to `live` (with its `page`) in the pull request that builds it. Keep its id, name and
   number stable. `tests/roadmap.test.js` checks all of this.
+- Roadmap kinds: `tool`, `standard`, `research`, `guide`, and `upgrade` (a numbered change to a tool we
+  already have, named in its `upgrades` field; once live its `page` is that tool's page and the hub shows no
+  card of its own, so no tool is listed twice). Items 58 to 107 are Carl's picks from
+  `docs/chain-memory/next-100.md` (2026-12-06); the other ideas there are phase 2.
 - Before building an item, check whether something like it already exists in the Koinos community
   (official repos, docs.koinos.io/resources, npm, GitHub topic `koinos`). Say what was found, and
   link to or build on it instead of copying.
@@ -68,7 +72,12 @@ safety notices hold only the "never asks for a key" line and what is special to 
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
 connect button it opens that step and presses it; elsewhere it connects itself and fills
 `input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
-`tests/wallet-bar.test.js` checks it. The hub's
+`tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
+website with the tool"): a top bar with a menu per group, a search box and the wallet button; "Home › Group ›
+Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
+list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
+(`tests/shell.test.js` fails until you do). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
@@ -82,9 +91,11 @@ The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made 
 never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
 address on load. The book's CSP allows `connect-src 'self'` only. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
-`tools/book-site` exports it (`npm run book:export`), a pull request to `sams-koinos-book/sams-koinos-book.github.io`
-publishes it, and the Koinos Tools Pages build turns the old `book/` address into a forwarding page
-(`npm run book:forward`). After every book change merged here, publish it there too. Never add another page to the
+`tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
+every 30 minutes, so a merge here is all it takes to publish. The Koinos Tools Pages build turns the old `book/`
+address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
+it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
+on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
 book's site. No other page may read
 the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
 every link in the book opens a new tab.
@@ -232,6 +243,8 @@ npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw
 npm run build:htlc-contract # build the Koinos swap lock contract (used by test:cross-chain-swap)
 npm run build:htlc-evm # build the EVM swap lock contract with the pinned Solidity compiler (used by test:cross-chain-swap)
 npm run test:cross-chain-swap # cross-chain swaps end to end: a local Koinos chain and a local EVM chain, swaps both ways, refunds, attacks, plus its page (needs Docker)
+npm run test:evm-fuzz  # EVM swap contract random-action stress test: thousands of random locks, claims, refunds, freezes, every coin checked (FUZZ_SEED, FUZZ_STEPS)
+npm run scan:evm      # Slither static scan of the EVM swap contract (needs Python: pip install slither-analyzer, solc-select; CI runs it)
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
@@ -241,6 +254,8 @@ npm run test:book-rewards # book reward token end to end: set up, claims once pe
 npm run build:book-sponsor-contract # build the picture book's Mana sponsor (and the reward token it pays claims for)
 npm run book:export   # the picture book's own site (sams-koinos-book.github.io) into tools/book-site/out/
 npm run book:forward  # (Pages build only) turn site/book/ into a page that forwards to the book's own site
+npm run book:icons    # redraw the book app's PNG icons from site/book/icon.svg (needs Playwright's Chromium)
+npm run test:book-app # the book as an app in a browser: install details, opens offline after one visit, Get the app, Share (needs Playwright's Chromium)
 npm run test:book-sponsor # book Mana sponsor end to end: new wallets with no KOIN claim, the sponsor pays for nothing else (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)
 npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
