@@ -48,23 +48,28 @@ export function guardsIn(texts = []) {
 }
 
 // The powers a family's code has. methods: names found in the code. isToken: it answers like a token.
-export function powersOf({ methods = [], isToken = false, switches = {}, upgraded = 0, members = 1, texts = [], system = false }) {
+export function powersOf({ methods = [], isToken = false, switches = {}, upgraded = 0, members = 1, texts = [], system = false, kind = null }) {
   const have = new Set(methods);
   const out = [];
   for (const p of POWERS) {
     if (p.tokenOnly && !isToken) continue;
     const hit = p.names.filter((n) => have.has(n));
-    if (hit.length) out.push({ id: p.id, level: p.level, words: p.words, functions: hit });
+    if (!hit.length) continue;
+    const power = { id: p.id, level: p.level, words: p.words, functions: hit };
+    if (p.id === 'mint' && kind === 'pair') Object.assign(power, { level: 'note', words: 'Makes new pool shares when people add liquidity (normal for a pool).' });
+    if (p.id === 'mint' && kind === 'nft') power.words = 'Can create new NFTs in this collection.';
+    if (p.id === 'burn' && kind === 'pair') power.words = 'Pool shares are burned when people take their liquidity out.';
+    out.push(power);
   }
   if (system) {
     out.push({ id: 'system-upgrade', level: 'note', words: 'A Koinos system contract: only a governance vote of the block producers can replace its code.', functions: [] });
   } else if (switches.authorizesUploadContract) {
-    out.push({ id: 'self-upgrade', level: 'watch', words: 'The contract itself decides who may replace its code.', functions: [] });
+    out.push({ id: 'self-upgrade', level: 'note', words: 'The contract itself decides who may replace its code.', functions: [] });
   } else {
     out.push({ id: 'key-upgrade', level: 'note', words: "Whoever holds the contract's own key can replace its code.", functions: [] });
   }
   if (!system && (switches.authorizesCallContract || switches.authorizesTransactionApplication)) {
-    out.push({ id: 'smart-wallet', level: 'note', words: 'Acts as a smart wallet: its code, not just a key, approves what it does.', functions: [] });
+    out.push({ id: 'smart-wallet', level: 'note', words: 'Its own code, not just a key, approves what this address does.', functions: [] });
   }
   if (upgraded > 0) {
     out.push({ id: 'upgraded', level: 'note', words: members > 1 ? `${upgraded} of these contracts had their code replaced at least once.` : 'Its code was replaced at least once.', functions: [] });

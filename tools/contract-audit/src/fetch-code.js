@@ -56,20 +56,22 @@ export function decodeBytes(text) {
 export const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // One family per code fingerprint, with the uploads that may hold that code, most likely first:
-// a contract uploaded once certainly has it; otherwise its latest upload is its current code.
+// contracts uploaded once (they certainly have it), then each member's uploads newest first.
+export const MAX_TRIES = 8;
 export function familyTargets({ index, uploads }) {
   const byContract = new Map();
   for (const u of uploads) byContract.set(u.contract, [...(byContract.get(u.contract) ?? []), u]);
   const families = new Map();
   for (const c of index.contracts) {
     const list = families.get(c.codeSha256) ?? [];
-    const ups = (byContract.get(c.address) ?? []).sort((a, b) => b.height - a.height);
-    if (ups.length) list.push({ address: c.address, uploads: c.uploads, height: ups[0].height, tx: ups[0].tx });
+    const seen = new Set();
+    const ups = (byContract.get(c.address) ?? []).filter((u) => !seen.has(u.tx) && seen.add(u.tx)).sort((a, b) => b.height - a.height);
+    ups.forEach((u, i) => list.push({ address: c.address, once: c.uploads === 1, rank: i, height: u.height, tx: u.tx }));
     families.set(c.codeSha256, list);
   }
   return [...families].map(([codeSha256, list]) => ({
     codeSha256,
-    candidates: list.sort((a, b) => (a.uploads === 1) - (b.uploads === 1) || a.height - b.height).reverse().slice(0, 4),
+    candidates: list.sort((a, b) => Number(b.once) - Number(a.once) || a.rank - b.rank || b.height - a.height).slice(0, MAX_TRIES),
   }));
 }
 
@@ -85,15 +87,16 @@ export function findUpload(result, contract, tx) {
   return null;
 }
 
-export async function fetchFamily(call, headId, family) {
+export async function fetchFamily(call, headId, family, log = () => {}) {
   for (const c of family.candidates) {
     const result = await call('block_store.get_blocks_by_height', {
       head_block_id: headId, ancestor_start_height: String(c.height), num_blocks: 1, return_block: true, return_receipt: false,
     });
     const op = findUpload(result, c.address, c.tx);
-    if (!op?.bytecode) continue;
+    if (!op?.bytecode) { log(`${family.codeSha256.slice(0, 12)}: no upload of ${c.address} in block ${c.height}`); continue; }
     const wasm = decodeBytes(op.bytecode);
-    if (sha256Hex(wasm) !== family.codeSha256) continue;
+    const got = sha256Hex(wasm);
+    if (got !== family.codeSha256) { log(`${family.codeSha256.slice(0, 12)}: upload of ${c.address} in block ${c.height} has code ${got.slice(0, 12)}`); continue; }
     return {
       wasm,
       info: {
@@ -125,7 +128,7 @@ async function main(argv) {
     const file = join(out, `${family.codeSha256}.json`);
     if (existsSync(file)) { ok += 1; continue; }
     try {
-      const got = await fetchFamily(call, memory.progress.headId, family);
+      const got = await fetchFamily(call, memory.progress.headId, family, console.log);
       if (!got) { missing.push(family.codeSha256); continue; }
       writeFileSync(join(out, `${family.codeSha256}.wasm`), got.wasm);
       writeFileSync(file, `${JSON.stringify(got.info, null, 1)}\n`);

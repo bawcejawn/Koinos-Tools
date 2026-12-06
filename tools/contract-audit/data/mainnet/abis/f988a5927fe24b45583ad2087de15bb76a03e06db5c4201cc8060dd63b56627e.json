@@ -1,0 +1,221 @@
+{
+ "methods": {
+  "stake": {
+   "argument": "coinflipgame.stake_arguments",
+   "return": "coinflipgame.stake_result",
+   "description": "stake",
+   "entry_point": 4106941695,
+   "read_only": false,
+   "entry-point": "0xf4caf4ff",
+   "read-only": false
+  },
+  "withdraw": {
+   "argument": "coinflipgame.withdraw_arguments",
+   "return": "coinflipgame.withdraw_result",
+   "description": "withdraw",
+   "entry_point": 3262063323,
+   "read_only": false,
+   "entry-point": "0xc26f22db",
+   "read-only": false
+  }
+ },
+ "types": "CvkFChJjb2luZmxpcGdhbWUucHJvdG8SDGNvaW5mbGlwZ2FtZRoUa29pbm9zL29wdGlvbnMucHJvdG8iNAoIdXNlcmRhdGESEgoEbmFtZRgBIAEoCVIEbmFtZRIUCgV2YWx1ZRgCIAEoBFIFdmFsdWUiWwoNdXNlcmRhdGFfYXJncxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50EioKBGRhdGEYAiABKAsyFi5jb2luZmxpcGdhbWUudXNlcmRhdGFSBGRhdGEiNgoUYmFsYW5jZV9vZl9hcmd1bWVudHMSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudCItChFiYWxhbmNlX29mX3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlInMKD3N0YWtlX2FyZ3VtZW50cxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50EhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUSJgoMaGVhZHNPclRhaWxzGAMgASgEQgIwAVIMaGVhZHNPclRhaWxzIigKDHN0YWtlX3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIjQKEndpdGhkcmF3X2FyZ3VtZW50cxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50IicKD3dpdGhkcmF3X3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiKgoOYmFsYW5jZV9vYmplY3QSGAoFdmFsdWUYZCABKARCAjABUgV2YWx1ZSJHCgtzdGFrZV9ldmVudBIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50EhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiSgoOd2l0aGRyYXdfZXZlbnQSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "coinflipgame": {
+    "nested": {
+     "userdata": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     },
+     "userdata_args": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "data": {
+        "type": "userdata",
+        "id": 2
+       }
+      }
+     },
+     "balance_of_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "balance_of_result": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "stake_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "headsOrTails": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "stake_result": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdraw_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "withdraw_result": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "balance_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 100,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "stake_event": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdraw_event": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "stake_event": {
+   "argument": "coinflipgame.stake_arguments"
+  },
+  "withdraw_event": {
+   "argument": "coinflipgame.withdraw_arguments"
+  }
+ }
+}

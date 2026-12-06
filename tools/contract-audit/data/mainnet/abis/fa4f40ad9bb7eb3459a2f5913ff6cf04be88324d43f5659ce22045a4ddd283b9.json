@@ -1,0 +1,135 @@
+{
+ "methods": {
+  "reward_players": {
+   "argument": "meowgame.reward_users_args",
+   "return": "",
+   "description": "Set user data",
+   "entry_point": 324593367,
+   "read_only": false,
+   "entry-point": "0x1358e6d7",
+   "read-only": false
+  }
+ },
+ "types": "Co8DCg5tZW93Z2FtZS5wcm90bxIIbWVvd2dhbWUaFGtvaW5vcy9vcHRpb25zLnByb3RvIjQKCHVzZXJkYXRhEhIKBG5hbWUYASABKAlSBG5hbWUSFAoFdmFsdWUYAiABKARSBXZhbHVlIlcKDXVzZXJkYXRhX2FyZ3MSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBImCgRkYXRhGAIgASgLMhIubWVvd2dhbWUudXNlcmRhdGFSBGRhdGEiRQoRcmV3YXJkX3VzZXJzX2FyZ3MSGAoEbGlzdBgBIAMoDEIEgLUYBlIEbGlzdBIWCgZhbW91bnQYAiADKAlSBmFtb3VudCI9Cgl0ZW1wX2FyZ3MSGAoEbGlzdBgBIAMoDEIEgLUYBlIEbGlzdBIWCgZhbW91bnQYAiADKAlSBmFtb3VudCJACghuZXdfYXJncxIYCgRsaXN0GAEgAygMQgSAtRgGUgRsaXN0EhoKBmFtb3VudBgCIAMoBEICMAFSBmFtb3VudGIGcHJvdG8zChwKC2VtcHR5LnByb3RvEgVlbXB0eWIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "meowgame": {
+    "nested": {
+     "userdata": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2
+       }
+      }
+     },
+     "userdata_args": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "data": {
+        "type": "userdata",
+        "id": 2
+       }
+      }
+     },
+     "reward_users_args": {
+      "fields": {
+       "list": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "rule": "repeated",
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "temp_args": {
+      "fields": {
+       "list": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "rule": "repeated",
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "new_args": {
+      "fields": {
+       "list": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "rule": "repeated",
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "empty": {}
+  }
+ }
+}

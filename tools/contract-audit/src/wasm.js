@@ -81,7 +81,7 @@ export function textsIn(bytes, min = 4) {
   }
   for (const start of [0, 1]) {
     run = '';
-    for (let i = start; i + 1 <= bytes.length; i += 2) {
+    for (let i = start; i <= bytes.length; i += 2) {
       const lo = bytes[i]; const hi = bytes[i + 1];
       if (i + 1 < bytes.length && hi === 0 && lo >= 0x20 && lo < 0x7f) run += String.fromCharCode(lo);
       else { if (run.length >= min) out.add(run); run = ''; }
@@ -150,12 +150,15 @@ export async function entryPointId(name) {
 }
 
 // Which of `names` the code answers (entry points) and which it only uses (calls to other contracts).
+// names: a list of names, or a Map name -> extra entry point numbers an ABI gave it (most ABIs use the
+// sha256 number; a few, like system call hooks, pick their own).
 export async function namesIn(parsed, names) {
+  const map = names instanceof Map ? names : new Map([...names].map((n) => [n, []]));
   const methods = []; const uses = [];
-  for (const name of [...new Set(names)].sort()) {
-    const id = await entryPointId(name);
-    if (parsed.compared.has(id)) methods.push(name);
-    else if (parsed.constants.has(id)) uses.push(name);
+  for (const name of [...map.keys()].sort()) {
+    const ids = new Set([await entryPointId(name), ...(map.get(name) ?? [])]);
+    if ([...ids].some((id) => parsed.compared.has(id))) methods.push(name);
+    else if ([...ids].some((id) => parsed.constants.has(id))) uses.push(name);
   }
   return { methods, uses };
 }

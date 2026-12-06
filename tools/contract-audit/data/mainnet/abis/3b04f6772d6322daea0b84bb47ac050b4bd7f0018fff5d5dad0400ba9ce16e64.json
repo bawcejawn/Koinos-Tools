@@ -1,0 +1,68 @@
+{
+ "methods": {
+  "get_pool": {
+   "argument": "staking.get_pool_arguments",
+   "return": "staking.pool_object",
+   "description": "get pool",
+   "entry-point": "0x5c137711",
+   "read-only": true
+  },
+  "balance_of": {
+   "argument": "staking.balance_of_arguments",
+   "return": "staking.balance_object",
+   "description": "get balance of user in pool",
+   "entry-point": "0x5c721497",
+   "read-only": true
+  },
+  "initialize": {
+   "argument": "staking.initialize_arguments",
+   "return": "staking.empty_object",
+   "description": "initialize pool",
+   "entry-point": "0x470ebe82",
+   "read-only": false
+  },
+  "update": {
+   "argument": "staking.update_arguments",
+   "return": "staking.empty_object",
+   "description": "update pool",
+   "entry-point": "0x2937013f",
+   "read-only": false
+  },
+  "emergency_withdraw": {
+   "argument": "staking.emergency_withdraw_arguments",
+   "return": "staking.empty_object",
+   "description": "withdraw without caring about rewards. EMERGENCY ONLY.",
+   "entry-point": "0xf9d54899",
+   "read-only": false
+  },
+  "deposit": {
+   "argument": "staking.deposit_arguments",
+   "return": "staking.empty_object",
+   "description": "deposit tokens in pool",
+   "entry-point": "0xc3b9fb78",
+   "read-only": false
+  },
+  "withdraw": {
+   "argument": "staking.withdraw_arguments",
+   "return": "staking.empty_object",
+   "description": "withdraw tokens in pool",
+   "entry-point": "0xc26f22db",
+   "read-only": false
+  },
+  "claim_pending_reward": {
+   "argument": "staking.claim_pending_reward_arguments",
+   "return": "staking.empty_object",
+   "description": "withdraw rewards of pool",
+   "entry-point": "0x39a222b9",
+   "read-only": false
+  },
+  "get_pending_reward": {
+   "argument": "staking.get_pending_reward_arguments",
+   "return": "staking.uint64",
+   "description": "View function to see pending Reward on frontend.",
+   "entry-point": "0xb044cb9d",
+   "read-only": true
+  }
+ },
+ "types": "CusMChxhc3NlbWJseS9wcm90by9zdGFraW5nLnByb3RvEgdzdGFraW5nGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIg4KDGVtcHR5X29iamVjdCJPCg5iYWxhbmNlX29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlEiMKC3Jld2FyZF9kZWJ0GAIgASgEQgIwAVIKcmV3YXJkRGVidCKNAwoLcG9vbF9vYmplY3QSIwoNdG9rZW5fZGVwb3NpdBgBIAEoCVIMdG9rZW5EZXBvc2l0EiEKDHRva2VuX3Jld2FyZBgCIAEoCVILdG9rZW5SZXdhcmQSGwoJaXNfYWN0aXZlGAMgASgIUghpc0FjdGl2ZRIjCg1pc19pbml0aWFsaXplGAQgASgIUgxpc0luaXRpYWxpemUSJQoMYmxvY2tfcmV3YXJkGAUgASgEQgIwAVILYmxvY2tSZXdhcmQSIwoLYmxvY2tfc3RhcnQYBiABKARCAjABUgpibG9ja1N0YXJ0Eh8KCWJsb2NrX2VuZBgHIAEoBEICMAFSCGJsb2NrRW5kEi4KEWxhc3RfcmV3YXJkX2Jsb2NrGAggASgEQgIwAVIPbGFzdFJld2FyZEJsb2NrEiwKEHJld2FyZF9wZXJfc2hhcmUYCSABKARCAjABUg5yZXdhcmRQZXJTaGFyZRIpCg5zdXBwbHlfZGVwb3NpdBgKIAEoBEICMAFSDXN1cHBseURlcG9zaXQiFAoSZ2V0X3Bvb2xfYXJndW1lbnRzIjIKFGJhbGFuY2Vfb2ZfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciLLAQoUaW5pdGlhbGl6ZV9hcmd1bWVudHMSIwoNdG9rZW5fZGVwb3NpdBgBIAEoCVIMdG9rZW5EZXBvc2l0EiEKDHRva2VuX3Jld2FyZBgCIAEoCVILdG9rZW5SZXdhcmQSJQoMYmxvY2tfcmV3YXJkGAMgASgEQgIwAVILYmxvY2tSZXdhcmQSIwoLYmxvY2tfc3RhcnQYBCABKARCAjABUgpibG9ja1N0YXJ0Eh8KCWJsb2NrX2VuZBgFIAEoBEICMAFSCGJsb2NrRW5kIn8KEHVwZGF0ZV9hcmd1bWVudHMSJQoMYmxvY2tfcmV3YXJkGAEgASgEQgIwAVILYmxvY2tSZXdhcmQSIwoLYmxvY2tfc3RhcnQYAiABKARCAjABUgpibG9ja1N0YXJ0Eh8KCWJsb2NrX2VuZBgDIAEoBEICMAFSCGJsb2NrRW5kIjgKHGVtZXJnZW5jeV93aXRoZHJhd19hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbSJHChFkZXBvc2l0X2FyZ3VtZW50cxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiSAoSd2l0aGRyYXdfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSI6Ch5jbGFpbV9wZW5kaW5nX3Jld2FyZF9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbSI6ChxnZXRfcGVuZGluZ19yZXdhcmRfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciI/Cg1kZXBvc2l0X2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIkQKDndpdGhkcmF3X2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSJOChhlbWVyZ2VuY3lfd2l0aGRyYXdfZXZlbnQSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlYgZwcm90bzM="
+}

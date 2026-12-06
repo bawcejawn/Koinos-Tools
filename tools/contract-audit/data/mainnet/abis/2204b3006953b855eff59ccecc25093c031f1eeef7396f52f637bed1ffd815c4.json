@@ -1,0 +1,3333 @@
+{
+ "methods": {
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "authority.authorize_result",
+   "description": "Authorize function",
+   "entry_point": 1244511632,
+   "entry-point": "0x4a2dbd90",
+   "read_only": false,
+   "read-only": false
+  },
+  "finalize": {
+   "argument": "presalemap.finalize",
+   "return": "",
+   "description": "Finalize a launchpad (e.g. add and lock liquidity tokens)",
+   "entry_point": 3264789715,
+   "entry-point": "0xc298bcd3",
+   "read_only": false,
+   "read-only": false
+  },
+  "create": {
+   "argument": "presale.presale_create",
+   "return": "",
+   "description": "Create a new launchpad",
+   "entry_point": 4203235248,
+   "entry-point": "0xfa8847b0",
+   "read_only": false,
+   "read-only": false
+  },
+  "createWithToken": {
+   "argument": "presale.create_token_presale",
+   "return": "",
+   "description": "Initialize Launchpad with new token contract",
+   "entry_point": 3143598070,
+   "entry-point": "0xbb5f7ff6",
+   "read_only": false,
+   "read-only": false
+  },
+  "getMyPresalesCount": {
+   "argument": "common.address",
+   "return": "common.uint32",
+   "description": "Get count of my token contributed presales",
+   "entry_point": 2216684867,
+   "entry-point": "0x841fed43",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyPresales": {
+   "argument": "presalemap.list_address_args",
+   "return": "presalemap.list_presales",
+   "description": "Get my presales with parameters",
+   "entry_point": 261200975,
+   "entry-point": "0x0f919c4f",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyLaunchpads": {
+   "argument": "presalemap.list_address_args",
+   "return": "presalemap.list_launchpads",
+   "description": "Get my presales with parameters",
+   "entry_point": 1753052085,
+   "entry-point": "0x687d73b5",
+   "read_only": true,
+   "read-only": true
+  },
+  "rewardKcmbHolders": {
+   "argument": "presalemap.subcontract",
+   "return": "common.boole",
+   "description": "Reward Koincity Moon Boys holders",
+   "entry_point": 2622791482,
+   "entry-point": "0x9c549f3a",
+   "read_only": false,
+   "read-only": false
+  },
+  "search": {
+   "argument": "presalemap.search_args",
+   "return": "presalemap.list_presales",
+   "description": "Search presales with detailed response",
+   "entry_point": 605631120,
+   "entry-point": "0x24193290",
+   "read_only": true,
+   "read-only": true
+  },
+  "quicksearch": {
+   "argument": "presalemap.search_args",
+   "return": "presalemap.search_presales",
+   "description": "Search presales",
+   "entry_point": 271541387,
+   "entry-point": "0x102f648b",
+   "read_only": true,
+   "read-only": true
+  },
+  "updates": {
+   "argument": "presalemap.list_args",
+   "return": "presalemap.list_updates",
+   "description": "Get relevant launchpad updates",
+   "entry_point": 896899900,
+   "entry-point": "0x35759b3c",
+   "read_only": true,
+   "read-only": true
+  },
+  "getPresales": {
+   "argument": "presalemap.list_args",
+   "return": "presalemap.list_presales",
+   "description": "Get presales with parameters",
+   "entry_point": 4239929043,
+   "entry-point": "0xfcb82ed3",
+   "read_only": true,
+   "read-only": true
+  },
+  "getLogos": {
+   "argument": "presalemap.list_args",
+   "return": "presalemap.list_logos",
+   "description": "Get presale logos",
+   "entry_point": 1543698329,
+   "entry-point": "0x5c02f799",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyLogos": {
+   "argument": "presalemap.list_address_args",
+   "return": "presalemap.list_logos",
+   "description": "Get my presale logos",
+   "entry_point": 3617134552,
+   "entry-point": "0xd79917d8",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTotalPresales": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total presales count",
+   "entry_point": 540960639,
+   "entry-point": "0x203e677f",
+   "read_only": true,
+   "read-only": true
+  },
+  "getKoincityFees": {
+   "argument": "",
+   "return": "presalemap.koincity_fees",
+   "description": "Get total presales count",
+   "entry_point": 2573962307,
+   "entry-point": "0x996b8c43",
+   "read_only": true,
+   "read-only": true
+  },
+  "getLaunchpadFees": {
+   "argument": "common.uint32",
+   "return": "presale.launchpad_fees",
+   "description": "Get total presales count",
+   "entry_point": 1198642313,
+   "entry-point": "0x4771d489",
+   "read_only": true,
+   "read-only": true
+  },
+  "getKoinDxPair": {
+   "argument": "common.uint32",
+   "return": "exchange.address",
+   "description": "Get KoinDX pair",
+   "entry_point": 4214073472,
+   "entry-point": "0xfb2da880",
+   "read_only": true,
+   "read-only": true
+  },
+  "getRewardsKCMBAvailable": {
+   "argument": "common.uint32",
+   "return": "common.boole",
+   "description": "Check if KCMB holders can be rewarded",
+   "entry_point": 3449492173,
+   "entry-point": "0xcd9b12cd",
+   "read_only": true,
+   "read-only": true
+  },
+  "getCanReturnTokens": {
+   "argument": "common.uint32",
+   "return": "common.boole",
+   "description": "Check if Presale tokens can be returned (e.g. failed or timed out presale)",
+   "entry_point": 3123450857,
+   "entry-point": "0xba2c13e9",
+   "read_only": true,
+   "read-only": true
+  },
+  "getPresaleTokens": {
+   "argument": "common.uint32",
+   "return": "common.uint64",
+   "description": "",
+   "entry_point": 2865779544,
+   "entry-point": "0xaad05358",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMetadata": {
+   "argument": "common.uint32",
+   "return": "presale.presale_metadata",
+   "description": "",
+   "entry_point": 1673440228,
+   "entry-point": "0x63beabe4",
+   "read_only": true,
+   "read-only": true
+  },
+  "setMetadata": {
+   "argument": "presale.presale_metadata_args",
+   "return": "",
+   "description": "",
+   "entry_point": 2923631272,
+   "entry-point": "0xae4312a8",
+   "read_only": false,
+   "read-only": false
+  },
+  "setLogo": {
+   "argument": "presale.presale_logo_args",
+   "return": "",
+   "description": "",
+   "entry_point": 3104228999,
+   "entry-point": "0xb906c687",
+   "read_only": false,
+   "read-only": false
+  },
+  "getRequiredTokens": {
+   "argument": "common.uint32",
+   "return": "presale.required_tokens",
+   "description": "",
+   "entry_point": 2860870760,
+   "entry-point": "0xaa856c68",
+   "read_only": true,
+   "read-only": true
+  },
+  "getUserPresaleTokens": {
+   "argument": "presalemap.address",
+   "return": "common.uint64",
+   "description": "",
+   "entry_point": 3404334528,
+   "entry-point": "0xcaea05c0",
+   "read_only": true,
+   "read-only": true
+  },
+  "getUserPresaleKoin": {
+   "argument": "presalemap.address",
+   "return": "common.uint64",
+   "description": "",
+   "entry_point": 1285121591,
+   "entry-point": "0x4c996637",
+   "read_only": true,
+   "read-only": true
+  },
+  "getTrust": {
+   "argument": "common.uint32",
+   "return": "presale.trust",
+   "description": "",
+   "entry_point": 3513514029,
+   "entry-point": "0xd16bf82d",
+   "read_only": true,
+   "read-only": true
+  },
+  "setTrust": {
+   "argument": "presale.trust_args",
+   "return": "",
+   "description": "",
+   "entry_point": 949650746,
+   "entry-point": "0x389a853a",
+   "read_only": false,
+   "read-only": false
+  },
+  "getTokens": {
+   "argument": "presalemap.getToken_attributes",
+   "return": "presalemap.koincity_tokens_list_attributes_result",
+   "description": "Get a token quick info",
+   "entry_point": 3097339994,
+   "entry-point": "0xb89da85a",
+   "read_only": true,
+   "read-only": true
+  },
+  "addToken": {
+   "argument": "presalemap.addToken_attributes",
+   "return": "",
+   "description": "",
+   "entry_point": 424302764,
+   "entry-point": "0x194a58ac",
+   "read_only": false,
+   "read-only": false
+  },
+  "setBurnLiquidity": {
+   "argument": "presale.burnLiquidity_args",
+   "return": "",
+   "description": "",
+   "entry_point": 1084932179,
+   "entry-point": "0x40aac053",
+   "read_only": false,
+   "read-only": false
+  },
+  "getUserPresaleEntry": {
+   "argument": "presalemap.address",
+   "return": "presalemap.user_presale_contribution",
+   "description": "",
+   "entry_point": 1997972531,
+   "entry-point": "0x7716a433",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMetrics": {
+   "argument": "",
+   "return": "presalemap.koincity_metrics",
+   "description": "",
+   "entry_point": 829483607,
+   "entry-point": "0x3170ea57",
+   "read_only": true,
+   "read-only": true
+  },
+  "isPresaleLive": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 3870470517,
+   "entry-point": "0xe6b2b175",
+   "read_only": true,
+   "read-only": true
+  },
+  "claim": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 3709549617,
+   "entry-point": "0xdd1b3c31",
+   "read_only": false,
+   "read-only": false
+  },
+  "returnTokens": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 221471468,
+   "entry-point": "0x0d3362ec",
+   "read_only": false,
+   "read-only": false
+  },
+  "contribute": {
+   "argument": "presale.contribution_args",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 2326215862,
+   "entry-point": "0x8aa73cb6",
+   "read_only": false,
+   "read-only": false
+  },
+  "withdraw": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 3262063323,
+   "entry-point": "0xc26f22db",
+   "read_only": false,
+   "read-only": false
+  },
+  "emergencyWithdraw": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 3269952356,
+   "entry-point": "0xc2e78364",
+   "read_only": false,
+   "read-only": false
+  },
+  "cancel": {
+   "argument": "presalemap.address",
+   "return": "common.boole",
+   "description": "",
+   "entry_point": 594860311,
+   "entry-point": "0x2374d917",
+   "read_only": false,
+   "read-only": false
+  },
+  "addTokenContract": {
+   "argument": "presalemap.add_token_contract",
+   "return": "presalemap.empty_message",
+   "description": "add a new token that can be used for new contracts",
+   "entry_point": 912743951,
+   "entry-point": "0x36675e0f",
+   "read_only": false,
+   "read-only": false
+  },
+  "createPresale": {
+   "argument": "presale.create_presale",
+   "return": "",
+   "description": "Create a new presale",
+   "entry_point": 2390265245,
+   "entry-point": "0x8e788d9d",
+   "read_only": false,
+   "read-only": false
+  },
+  "Launchpad": {
+   "argument": "presale.create_launchpad",
+   "return": "",
+   "description": "Create a new presale",
+   "entry_point": 147396748,
+   "entry-point": "0x08c9188c",
+   "read_only": false,
+   "read-only": false
+  },
+  "approveApiKey": {
+   "argument": "presalemap.approve_api_key_args",
+   "return": "presalemap.empty_message",
+   "description": "Approve an API key",
+   "entry_point": 2567718026,
+   "entry-point": "0x990c448a",
+   "read_only": false,
+   "read-only": false
+  },
+  "getApiKeyPresales": {
+   "argument": "presalemap.list_address_args",
+   "return": "presalemap.list_presales",
+   "description": "Get reseller presales with parameters",
+   "entry_point": 2851272735,
+   "entry-point": "0xa9f2f81f",
+   "read_only": true,
+   "read-only": true
+  },
+  "createTradingPair": {
+   "argument": "presalemap.createTradingPair_args",
+   "return": "presalemap.empty_message",
+   "description": "create a KoinDX trading pair",
+   "entry_point": 1755673853,
+   "entry-point": "0x68a574fd",
+   "read_only": false,
+   "read-only": false
+  },
+  "getResellerTokenReserve": {
+   "argument": "",
+   "return": "presalemap.koincity_token_bucket",
+   "description": "",
+   "entry_point": 377109793,
+   "entry-point": "0x167a3d21",
+   "read_only": true,
+   "read-only": true
+  },
+  "getApiKeyInfo": {
+   "argument": "presalemap.getApiKeyInfo_args",
+   "return": "presalemap.apiKeyObject",
+   "description": "",
+   "entry_point": 397518112,
+   "entry-point": "0x17b1a520",
+   "read_only": true,
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Set owner",
+   "entry_point": 961275650,
+   "entry-point": "0x394be702",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_owner": {
+   "argument": "ownablemap.args",
+   "return": "common.address",
+   "description": "Get owner",
+   "entry_point": 3970686139,
+   "entry-point": "0xecabdcbb",
+   "read_only": true,
+   "read-only": true
+  },
+  "get_unlock_time": {
+   "argument": "ownablemap.args",
+   "return": "common.uint64",
+   "description": "Get unlock time",
+   "entry_point": 289652369,
+   "entry-point": "0x1143be91",
+   "read_only": true,
+   "read-only": true
+  },
+  "ownership_lock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Lock the ownership. The time must be in milliseconds",
+   "entry_point": 1883477030,
+   "entry-point": "0x70439426",
+   "read_only": false,
+   "read-only": false
+  },
+  "ownership_unlock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Unlock ownership",
+   "entry_point": 2621556904,
+   "entry-point": "0x9c41c8a8",
+   "read_only": false,
+   "read-only": false
+  }
+ },
+ "types": "CrE+Cg1wcmVzYWxlLnByb3RvEgdwcmVzYWxlGhRrb2lub3Mvb3B0aW9ucy5wcm90byIiCgZ1aW50NjQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIlCgdhZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSKABAoOcHJlc2FsZV9wYXJhbXMSGgoFdG9rZW4YASABKAxCBIC1GAZSBXRva2VuEhwKB3NvZnRDYXAYAiABKARCAjABUgdzb2Z0Q2FwEhwKB2hhcmRDYXAYAyABKARCAjABUgdoYXJkQ2FwEiwKD21pbkNvbnRyaWJ1dGlvbhgEIAEoBEICMAFSD21pbkNvbnRyaWJ1dGlvbhIsCg9tYXhDb250cmlidXRpb24YBSABKARCAjABUg9tYXhDb250cmlidXRpb24SIAoJc3RhcnREYXRlGAYgASgEQgIwAVIJc3RhcnREYXRlEhwKB2VuZERhdGUYByABKARCAjABUgdlbmREYXRlEjQKE3Rva2VuUGVyS29pblByZXNhbGUYCCABKARCAjABUhN0b2tlblBlcktvaW5QcmVzYWxlEh4KB2NyZWF0b3IYCSABKAxCBIC1GAZSB2NyZWF0b3ISNAoTdG9rZW5QZXJLb2luTGlzdGluZxgKIAEoBEICMAFSE3Rva2VuUGVyS29pbkxpc3RpbmcSPAoXbGlxdWlkaXR5UG9vbFBlcmNlbnRhZ2UYCyABKARCAjABUhdsaXF1aWRpdHlQb29sUGVyY2VudGFnZRIwChFsaXF1aWRpdHlMb2NrRGF0ZRgMIAEoBEICMAFSEWxpcXVpZGl0eUxvY2tEYXRlIocBCg9yZXF1aXJlZF90b2tlbnMSKAoNdG9rZW5zUHJlc2FsZRgBIAEoBEICMAFSDXRva2Vuc1ByZXNhbGUSKAoNdG9rZW5zTGlzdGluZxgCIAEoBEICMAFSDXRva2Vuc0xpc3RpbmcSIAoJdG9rZW5zRmVlGAMgASgEQgIwAVIJdG9rZW5zRmVlIvkCCgptaXNjVmFsdWVzEiwKEGtjbWJfa29pbl9zaW5nbGUYASABKARCAjABUg5rY21iS29pblNpbmdsZRIqCg9rY21iX2tvaW5fdG90YWwYAiABKARCAjABUg1rY21iS29pblRvdGFsEiwKEmxvY2tfdW5zb2xkX3Rva2VucxgDIAEoCFIQbG9ja1Vuc29sZFRva2VucxI5Chdsb2NrX3Vuc29sZF90b2tlbnNfZGF0ZRgEIAEoBEICMAFSFGxvY2tVbnNvbGRUb2tlbnNEYXRlEj0KGWxvY2tfdW5zb2xkX3Rva2Vuc19hbW91bnQYBSABKARCAjABUhZsb2NrVW5zb2xkVG9rZW5zQW1vdW50EiUKDmxhdW5jaHBhZF90eXBlGAYgASgNUg1sYXVuY2hwYWRUeXBlEiYKDnByZXNhbGVQYWNrYWdlGAcgASgNUg5wcmVzYWxlUGFja2FnZRIaCghjdXJyZW5jeRgIIAEoCVIIY3VycmVuY3kilgEKDmxhdW5jaHBhZF9mZWVzEhYKBGtvaW4YASABKARCAjABUgRrb2luEhgKBXRva2VuGAIgASgEQgIwAVIFdG9rZW4SKAoOc29sZF90b2tlbl9wY3QYAyABKARCAjABUgxzb2xkVG9rZW5QY3QSKAoOc29sZF92YWx1ZV9wY3QYBCABKARCAjABUgxzb2xkVmFsdWVQY3QiwAIKEHByZXNhbGVfbWV0YWRhdGESIAoLZGVzY3JpcHRpb24YASABKAlSC2Rlc2NyaXB0aW9uEhIKBGxvZ28YAiABKAlSBGxvZ28SGAoHd2Vic2l0ZRgDIAEoCVIHd2Vic2l0ZRIeCgp3aGl0ZXBhcGVyGAQgASgJUgp3aGl0ZXBhcGVyEhoKCHRlbGVncmFtGAUgASgJUgh0ZWxlZ3JhbRIYCgdkaXNjb3JkGAYgASgJUgdkaXNjb3JkEhYKBm1lZGl1bRgHIAEoCVIGbWVkaXVtEiAKC2JpdGNvaW50YWxrGAggASgJUgtiaXRjb2ludGFsaxIWCgZyZWRkaXQYCSABKAlSBnJlZGRpdBIYCgd0d2l0dGVyGAogASgJUgd0d2l0dGVyEhoKCGZhY2Vib29rGAsgASgJUghmYWNlYm9vayKGAwoVcHJlc2FsZV9tZXRhZGF0YV9hcmdzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEhgKBHVzZXIYAiABKAxCBIC1GAZSBHVzZXISIAoLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9uEhIKBGxvZ28YBCABKAlSBGxvZ28SGAoHd2Vic2l0ZRgFIAEoCVIHd2Vic2l0ZRIeCgp3aGl0ZXBhcGVyGAYgASgJUgp3aGl0ZXBhcGVyEhoKCHRlbGVncmFtGAcgASgJUgh0ZWxlZ3JhbRIYCgdkaXNjb3JkGAggASgJUgdkaXNjb3JkEhYKBm1lZGl1bRgJIAEoCVIGbWVkaXVtEiAKC2JpdGNvaW50YWxrGAogASgJUgtiaXRjb2ludGFsaxIWCgZyZWRkaXQYCyABKAlSBnJlZGRpdBIYCgd0d2l0dGVyGAwgASgJUgd0d2l0dGVyEhoKCGZhY2Vib29rGA0gASgJUghmYWNlYm9vayJoChFwcmVzYWxlX2xvZ29fYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyEhIKBGxvZ28YAyABKAlSBGxvZ28i/gcKDnByZXNhbGVfY3JlYXRlEhoKBXRva2VuGAEgASgMQgSAtRgGUgV0b2tlbhIcCgdzb2Z0Q2FwGAIgASgEQgIwAVIHc29mdENhcBIcCgdoYXJkQ2FwGAMgASgEQgIwAVIHaGFyZENhcBIsCg9taW5Db250cmlidXRpb24YBCABKARCAjABUg9taW5Db250cmlidXRpb24SLAoPbWF4Q29udHJpYnV0aW9uGAUgASgEQgIwAVIPbWF4Q29udHJpYnV0aW9uEiAKCXN0YXJ0RGF0ZRgGIAEoBEICMAFSCXN0YXJ0RGF0ZRIcCgdlbmREYXRlGAcgASgEQgIwAVIHZW5kRGF0ZRI0ChN0b2tlblBlcktvaW5QcmVzYWxlGAggASgEQgIwAVITdG9rZW5QZXJLb2luUHJlc2FsZRI0ChN0b2tlblBlcktvaW5MaXN0aW5nGAkgASgEQgIwAVITdG9rZW5QZXJLb2luTGlzdGluZxI8ChdsaXF1aWRpdHlQb29sUGVyY2VudGFnZRgKIAEoBEICMAFSF2xpcXVpZGl0eVBvb2xQZXJjZW50YWdlEh4KB2NyZWF0b3IYCyABKAxCBIC1GAZSB2NyZWF0b3ISIAoLZGVzY3JpcHRpb24YDCABKAlSC2Rlc2NyaXB0aW9uEhIKBGxvZ28YDSABKAlSBGxvZ28SGAoHd2Vic2l0ZRgOIAEoCVIHd2Vic2l0ZRIeCgp3aGl0ZXBhcGVyGA8gASgJUgp3aGl0ZXBhcGVyEhoKCHRlbGVncmFtGBAgASgJUgh0ZWxlZ3JhbRIYCgdkaXNjb3JkGBEgASgJUgdkaXNjb3JkEhYKBm1lZGl1bRgSIAEoCVIGbWVkaXVtEiAKC2JpdGNvaW50YWxrGBMgASgJUgtiaXRjb2ludGFsaxIWCgZyZWRkaXQYFCABKAlSBnJlZGRpdBIYCgd0d2l0dGVyGBUgASgJUgd0d2l0dGVyEhoKCGZhY2Vib29rGBYgASgJUghmYWNlYm9vaxIwChFsaXF1aWRpdHlMb2NrRGF0ZRgXIAEoBEICMAFSEWxpcXVpZGl0eUxvY2tEYXRlEhwKCXdoaXRlbGlzdBgYIAEoCFIJd2hpdGVsaXN0Eh4KCmJ1cm5VbnNvbGQYGSABKAhSCmJ1cm5VbnNvbGQSJgoOZW5hYmxlRGVjaW1hbHMYGiABKAhSDmVuYWJsZURlY2ltYWxzEiQKDWxhdW5jaHBhZFR5cGUYGyABKA1SDWxhdW5jaHBhZFR5cGUSJgoOcHJlc2FsZVBhY2thZ2UYHCABKA1SDnByZXNhbGVQYWNrYWdlEhoKCGN1cnJlbmN5GB0gASgJUghjdXJyZW5jeSKZAQoTcHJlc2FsZV9jcmVhdGVfYXJncxI+Cg5wcmVzYWxlX2NyZWF0ZRgBIAEoCzIXLnByZXNhbGUucHJlc2FsZV9jcmVhdGVSDXByZXNhbGVDcmVhdGUSGgoIbmV3VG9rZW4YAiABKAhSCG5ld1Rva2VuEhQKBWF1ZGl0GAMgASgIUgVhdWRpdBIQCgNreWMYBCABKAhSA2t5YyJ7Cgp0cnVzdF9hcmdzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEhQKBWF1ZGl0GAIgASgIUgVhdWRpdBIQCgNreWMYAyABKAhSA2t5YxIeCgdhZGRyZXNzGAQgASgMQgSAtRgGUgdhZGRyZXNzIn8KEmJ1cm5MaXF1aWRpdHlfYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzEiIKDGJ1cm5MaXF1aWR0eRgDIAEoCFIMYnVybkxpcXVpZHR5Ii8KBXRydXN0EhQKBWF1ZGl0GAEgASgIUgVhdWRpdBIQCgNreWMYAiABKAhSA2t5YyJWCgx0b2tlbl9jcmVhdGUSEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCgZzdXBwbHkYAyABKARCAjABUgZzdXBwbHki3AgKFGNyZWF0ZV90b2tlbl9wcmVzYWxlEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoGc3VwcGx5GAMgASgEQgIwAVIGc3VwcGx5EhwKB3NvZnRDYXAYBCABKARCAjABUgdzb2Z0Q2FwEhwKB2hhcmRDYXAYBSABKARCAjABUgdoYXJkQ2FwEiwKD21pbkNvbnRyaWJ1dGlvbhgGIAEoBEICMAFSD21pbkNvbnRyaWJ1dGlvbhIsCg9tYXhDb250cmlidXRpb24YByABKARCAjABUg9tYXhDb250cmlidXRpb24SIAoJc3RhcnREYXRlGAggASgEQgIwAVIJc3RhcnREYXRlEhwKB2VuZERhdGUYCSABKARCAjABUgdlbmREYXRlEjQKE3Rva2VuUGVyS29pblByZXNhbGUYCiABKARCAjABUhN0b2tlblBlcktvaW5QcmVzYWxlEjQKE3Rva2VuUGVyS29pbkxpc3RpbmcYCyABKARCAjABUhN0b2tlblBlcktvaW5MaXN0aW5nEjwKF2xpcXVpZGl0eVBvb2xQZXJjZW50YWdlGAwgASgEQgIwAVIXbGlxdWlkaXR5UG9vbFBlcmNlbnRhZ2USHgoHY3JlYXRvchgNIAEoDEIEgLUYBlIHY3JlYXRvchIgCgtkZXNjcmlwdGlvbhgOIAEoCVILZGVzY3JpcHRpb24SEgoEbG9nbxgPIAEoCVIEbG9nbxIYCgd3ZWJzaXRlGBAgASgJUgd3ZWJzaXRlEh4KCndoaXRlcGFwZXIYESABKAlSCndoaXRlcGFwZXISGgoIdGVsZWdyYW0YEiABKAlSCHRlbGVncmFtEhgKB2Rpc2NvcmQYEyABKAlSB2Rpc2NvcmQSFgoGbWVkaXVtGBQgASgJUgZtZWRpdW0SIAoLYml0Y29pbnRhbGsYFSABKAlSC2JpdGNvaW50YWxrEhYKBnJlZGRpdBgWIAEoCVIGcmVkZGl0EhgKB3R3aXR0ZXIYFyABKAlSB3R3aXR0ZXISGgoIZmFjZWJvb2sYGCABKAlSCGZhY2Vib29rEjAKEWxpcXVpZGl0eUxvY2tEYXRlGBkgASgEQgIwAVIRbGlxdWlkaXR5TG9ja0RhdGUSHAoJd2hpdGVsaXN0GBogASgIUgl3aGl0ZWxpc3QSHgoKYnVyblVuc29sZBgbIAEoCFIKYnVyblVuc29sZBImCg5lbmFibGVEZWNpbWFscxgcIAEoCFIOZW5hYmxlRGVjaW1hbHMSKgoOcmVkaXN0cmlidXRpb24YHSABKARCAjABUg5yZWRpc3RyaWJ1dGlvbhIkCg1sYXVuY2hwYWRUeXBlGB4gASgNUg1sYXVuY2hwYWRUeXBlEiYKDnByZXNhbGVQYWNrYWdlGB8gASgNUg5wcmVzYWxlUGFja2FnZRIaCghjdXJyZW5jeRggIAEoCVIIY3VycmVuY3ki9AgKDmNyZWF0ZV9wcmVzYWxlEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoGc3VwcGx5GAMgASgEQgIwAVIGc3VwcGx5EhwKB3NvZnRDYXAYBCABKARCAjABUgdzb2Z0Q2FwEhwKB2hhcmRDYXAYBSABKARCAjABUgdoYXJkQ2FwEiwKD21pbkNvbnRyaWJ1dGlvbhgGIAEoBEICMAFSD21pbkNvbnRyaWJ1dGlvbhIsCg9tYXhDb250cmlidXRpb24YByABKARCAjABUg9tYXhDb250cmlidXRpb24SIAoJc3RhcnREYXRlGAggASgEQgIwAVIJc3RhcnREYXRlEhwKB2VuZERhdGUYCSABKARCAjABUgdlbmREYXRlEjQKE3Rva2VuUGVyS29pblByZXNhbGUYCiABKARCAjABUhN0b2tlblBlcktvaW5QcmVzYWxlEjQKE3Rva2VuUGVyS29pbkxpc3RpbmcYCyABKARCAjABUhN0b2tlblBlcktvaW5MaXN0aW5nEjwKF2xpcXVpZGl0eVBvb2xQZXJjZW50YWdlGAwgASgEQgIwAVIXbGlxdWlkaXR5UG9vbFBlcmNlbnRhZ2USHgoHY3JlYXRvchgNIAEoDEIEgLUYBlIHY3JlYXRvchIgCgtkZXNjcmlwdGlvbhgOIAEoCVILZGVzY3JpcHRpb24SEgoEbG9nbxgPIAEoCVIEbG9nbxIYCgd3ZWJzaXRlGBAgASgJUgd3ZWJzaXRlEh4KCndoaXRlcGFwZXIYESABKAlSCndoaXRlcGFwZXISGgoIdGVsZWdyYW0YEiABKAlSCHRlbGVncmFtEhgKB2Rpc2NvcmQYEyABKAlSB2Rpc2NvcmQSFgoGbWVkaXVtGBQgASgJUgZtZWRpdW0SIAoLYml0Y29pbnRhbGsYFSABKAlSC2JpdGNvaW50YWxrEhYKBnJlZGRpdBgWIAEoCVIGcmVkZGl0EhgKB3R3aXR0ZXIYFyABKAlSB3R3aXR0ZXISGgoIZmFjZWJvb2sYGCABKAlSCGZhY2Vib29rEjAKEWxpcXVpZGl0eUxvY2tEYXRlGBkgASgEQgIwAVIRbGlxdWlkaXR5TG9ja0RhdGUSHgoKYnVyblVuc29sZBgaIAEoCFIKYnVyblVuc29sZBImCg5lbmFibGVEZWNpbWFscxgbIAEoCFIOZW5hYmxlRGVjaW1hbHMSKgoOcmVkaXN0cmlidXRpb24YHCABKARCAjABUg5yZWRpc3RyaWJ1dGlvbhIcCgZhcGlLZXkYHSABKAxCBIC1GAZSBmFwaUtleRIcCgl0b2tlbnR5cGUYHiABKA1SCXRva2VudHlwZRIkCg1sYXVuY2hwYWRUeXBlGB8gASgNUg1sYXVuY2hwYWRUeXBlEiYKDnByZXNhbGVQYWNrYWdlGCAgASgNUg5wcmVzYWxlUGFja2FnZRIaCghjdXJyZW5jeRghIAEoCVIIY3VycmVuY3kisAEKEGNyZWF0ZV9sYXVuY2hwYWQSEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBISCgRsb2dvGAMgASgJUgRsb2dvEh4KB2NyZWF0b3IYBCABKAxCBIC1GAZSB2NyZWF0b3ISIAoLZGVzY3JpcHRpb24YBSABKAlSC2Rlc2NyaXB0aW9uEhoKCGN1cnJlbmN5GAYgASgJUghjdXJyZW5jeSJUChJwcmVzYWxlX2luaXRfZXZlbnQSPgoOcHJlc2FsZV9jcmVhdGUYASABKAsyFy5wcmVzYWxlLnByZXNhbGVfY3JlYXRlUg1wcmVzYWxlQ3JlYXRlInIKDHRva2VuX3BhcmFtcxISCgRuYW1lGAEgASgJUgRuYW1lEhYKBnN5bWJvbBgCIAEoCVIGc3ltYm9sEhoKCGRlY2ltYWxzGAMgASgNUghkZWNpbWFscxIaCgZzdXBwbHkYBCABKARCAjABUgZzdXBwbHkiVwoNc2VhcmNoX3BhcmFtcxIaCgV0b2tlbhgBIAEoDEIEgLUYBlIFdG9rZW4SEgoEbmFtZRgCIAEoCVIEbmFtZRIWCgZzeW1ib2wYAyABKAlSBnN5bWJvbCKrAQoNcHJlc2FsZV9zdGF0ZRIcCgdlbnRyaWVzGAEgASgEQgIwAVIHZW50cmllcxIgCglzb2xkVG9rZW4YAiABKARCAjABUglzb2xkVG9rZW4SIAoJc29sZFZhbHVlGAMgASgEQgIwAVIJc29sZFZhbHVlEhwKCWNhbmNlbGxlZBgEIAEoCFIJY2FuY2VsbGVkEhoKCGNhbkNsYWltGAUgASgIUghjYW5DbGFpbSI6CgxtaW5fbWF4X2FyZ3MSFAoDbWluGAEgASgEQgIwAVIDbWluEhQKA21heBgCIAEoBEICMAFSA21heCI/CgdjbGFpbWVkEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISGgoGYW1vdW50GAIgASgEQgIwAVIGYW1vdW50IkwKFGNvbnRyaWJ1dGVfbGF1bmNocGFkEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISGgoGdG9rZW5zGAIgASgEQgIwAVIGdG9rZW5zIkoKFmNvbnRyaWJ1dGVfZmFpcl9sYXVuY2gSGAoEdXNlchgBIAEoDEIEgLUYBlIEdXNlchIWCgRrb2luGAIgASgEQgIwAVIEa29pbiJ5ChFjb250cmlidXRpb25fYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyEiMKC2tvaW5fYW1vdW50GAMgASgEQgIwAVIKa29pbkFtb3VudCJWChV3aXRoZHJhd19jb250cmlidXRpb24SGAoEdXNlchgBIAEoDEIEgLUYBlIEdXNlchIjCgtrb2luX2Ftb3VudBgCIAEoBEICMAFSCmtvaW5BbW91bnQiUwoSd2l0aGRyYXdfZW1lcmdlbmN5EhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISIwoLa29pbl9hbW91bnQYAiABKARCAjABUgprb2luQW1vdW50ImkKF2VtZXJnZW5jeV93aXRoZHJhd19hcmdzEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISHAoGbFRva2VuGAIgASgMQgSAtRgGUgZsVG9rZW4SFgoEZmVlcxgDIAEoBEICMAFSBGZlZXMiJQoNbGlzdF9wcmVzYWxlcxIUCgVpdGVtcxgBIAMoDVIFaXRlbXMieAoUcmV3YXJkc19kaXN0cmlidXRpb24SGAoFc3RhcnQYASABKARCAjABUgVzdGFydBIUCgNlbmQYAiABKARCAjABUgNlbmQSFAoFcm91bmQYAyABKA1SBXJvdW5kEhoKBmFtb3VudBgEIAEoBEICMAFSBmFtb3VudCKxAQoNZmluYWxpemVfYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzEh8KC2NyZWF0ZV9wYWlyGAMgASgIUgpjcmVhdGVQYWlyEhoKCHJlc2VsbGVyGAQgASgIUghyZXNlbGxlchIcCgZhcGlLZXkYBSABKAxCBIC1GAZSBmFwaUtleSLYAgoPZmluYWxpemVfcmVzdWx0EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SIAoIcmVjZWl2ZXIYAiABKAxCBIC1GAZSCHJlY2VpdmVyEhcKB3Rva2VuX2EYAyABKAlSBnRva2VuQRIXCgd0b2tlbl9iGAQgASgJUgZ0b2tlbkISLAoQYW1vdW50X2FfZGVzaXJlZBgFIAEoBEICMAFSDmFtb3VudEFEZXNpcmVkEiwKEGFtb3VudF9iX2Rlc2lyZWQYBiABKARCAjABUg5hbW91bnRCRGVzaXJlZBIkCgxhbW91bnRfYV9taW4YByABKARCAjABUgphbW91bnRBTWluEiQKDGFtb3VudF9iX21pbhgIIAEoBEICMAFSCmFtb3VudEJNaW4SLwoRcmVzZWxsZXJfZWFybmluZ3MYCSABKARCAjABUhByZXNlbGxlckVhcm5pbmdzYgZwcm90bzMKqgMKDGNvbW1vbi5wcm90bxIGY29tbW9uGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIikKB2FkZHJlc3MSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudCJuCglsaXN0X2FyZ3MSGgoFc3RhcnQYASABKAxCBIC1GAZSBXN0YXJ0EhQKBWxpbWl0GAIgASgFUgVsaW1pdBIvCglkaXJlY3Rpb24YAyABKA4yES5jb21tb24uZGlyZWN0aW9uUglkaXJlY3Rpb24iLQoJYWRkcmVzc2VzEiAKCGFjY291bnRzGAEgAygMQgSAtRgGUghhY2NvdW50cyoqCglkaXJlY3Rpb24SDQoJYXNjZW5kaW5nEAASDgoKZGVzY2VuZGluZxABYgZwcm90bzMKwwEKEG93bmFibGVtYXAucHJvdG8SCm93bmFibGVtYXAaDGNvbW1vbi5wcm90byKMAQoEYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIrCgdhZGRyZXNzGAIgASgLMg8uY29tbW9uLmFkZHJlc3NIAFIHYWRkcmVzcxIoCgZ1aW50NjQYAyABKAsyDi5jb21tb24udWludDY0SABSBnVpbnQ2NEIGCgRraW5kYgZwcm90bzMK+yoKEHByZXNhbGVtYXAucHJvdG8SCnByZXNhbGVtYXAaDXByZXNhbGUucHJvdG8aDGNvbW1vbi5wcm90bxoUa29pbm9zL29wdGlvbnMucHJvdG8iVwoGdWludDY0EiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEiYKBnVpbnQ2NBgCIAEoCzIOLmNvbW1vbi51aW50NjRSBnVpbnQ2NCJQCgdhZGRyZXNzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEh4KB2FkZHJlc3MYAiABKAxCBIC1GAZSB2FkZHJlc3MiOQoTZ2V0VG9rZW5fYXR0cmlidXRlcxIiCglhZGRyZXNzZXMYASADKAxCBIC1GAZSCWFkZHJlc3NlcyI0CgtzdWJjb250cmFjdBIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZCJyCghmaW5hbGl6ZRIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzEh8KC2NyZWF0ZV9wYWlyGAMgASgIUgpjcmVhdGVQYWlyIl0KFmNyZWF0ZVRyYWRpbmdQYWlyX2FyZ3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSHAoGYXBpS2V5GAIgASgMQgSAtRgGUgZhcGlLZXkiDwoNZW1wdHlfbWVzc2FnZSKWAQoNc2VhcmNoX3BhcmFtcxIaCgV0b2tlbhgBIAEoDEIEgLUYBlIFdG9rZW4SEgoEbmFtZRgCIAEoCVIEbmFtZRIWCgZzeW1ib2wYAyABKAlSBnN5bWJvbBIWCgZzdGF0dXMYBCABKAVSBnN0YXR1cxIlCg5zdWJjb250cmFjdF9pZBgFIAEoDVINc3ViY29udHJhY3RJZCK4AgoQa29pbmNpdHlfbWV0cmljcxIiCgprb2luUmFpc2VkGAEgASgEQgIwAVIKa29pblJhaXNlZBIiCgprb2luTG9ja2VkGAIgASgEQgIwAVIKa29pbkxvY2tlZBImCgxwYXJ0aWNpcGFudHMYAyABKARCAjABUgxwYXJ0aWNpcGFudHMSIgoMcmVzYWxlc1RvdGFsGAQgASgNUgxyZXNhbGVzVG90YWwSJgoMa29pblJlc2FsZXJzGAUgASgEQgIwAVIMa29pblJlc2FsZXJzEiAKCWthc1JhaXNlZBgGIAEoBEICMAFSCWthc1JhaXNlZBIgCglrYXNMb2NrZWQYByABKARCAjABUglrYXNMb2NrZWQSJAoLa2FzUmVzYWxlcnMYCCABKARCAjABUgtrYXNSZXNhbGVycyLaAgoNa29pbmNpdHlfZmVlcxIgCglsYXVuY2hwYWQYASABKARCAjABUglsYXVuY2hwYWQSGAoFYXVkaXQYAiABKARCAjABUgVhdWRpdBIUCgNreWMYAyABKARCAjABUgNreWMSIwoLdG9rZW5fdHlwZTAYBCABKARCAjABUgp0b2tlblR5cGUwEiMKC3Rva2VuX3R5cGUxGAUgASgEQgIwAVIKdG9rZW5UeXBlMRIjCgt0b2tlbl90eXBlMhgGIAEoBEICMAFSCnRva2VuVHlwZTISKAoOc29sZF90b2tlbl9wY3QYByABKARCAjABUgxzb2xkVG9rZW5QY3QSKAoOc29sZF92YWx1ZV9wY3QYCCABKARCAjABUgxzb2xkVmFsdWVQY3QSNAoUc29sZF9pbmRlcGVuZGVudF9wY3QYCSABKARCAjABUhJzb2xkSW5kZXBlbmRlbnRQY3QijwEKE2FkZFRva2VuX2F0dHJpYnV0ZXMSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcxIaCgV0b2tlbhgCIAEoDEIEgLUYBlIFdG9rZW4SEgoEdHlwZRgDIAEoDVIEdHlwZRIUCgNmZWUYBCABKARCAjABUgNmZWUSEgoEbG9nbxgFIAEoCVIEbG9nbyJaChprb2luY2l0eV90b2tlbnNfYXR0cmlidXRlcxISCgR0eXBlGAEgASgNUgR0eXBlEhQKA2ZlZRgCIAEoBEICMAFSA2ZlZRISCgRsb2dvGAMgASgJUgRsb2dvIn8KH2tvaW5jaXR5X3Rva2Vuc19saXN0X2F0dHJpYnV0ZXMSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcxISCgR0eXBlGAIgASgNUgR0eXBlEhQKA2ZlZRgDIAEoBEICMAFSA2ZlZRISCgRsb2dvGAQgASgJUgRsb2dvImsKJmtvaW5jaXR5X3Rva2Vuc19saXN0X2F0dHJpYnV0ZXNfcmVzdWx0EkEKBXZhbHVlGAEgAygLMisucHJlc2FsZW1hcC5rb2luY2l0eV90b2tlbnNfbGlzdF9hdHRyaWJ1dGVzUgV2YWx1ZSJyCg9wcmVzYWxlX3VwZGF0ZXMSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSFgoGc3RhdHVzGAIgASgFUgZzdGF0dXMSIAoJc29sZFZhbHVlGAMgASgEQgIwAVIJc29sZFZhbHVlIlMKBWJvb2xlEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEiMKBWJvb2xlGAIgASgLMg0uY29tbW9uLmJvb2xlUgVib29sZSJsCglsaXN0X2FyZ3MSFAoFc3RhcnQYASABKA1SBXN0YXJ0EhQKBWxpbWl0GAIgASgFUgVsaW1pdBIzCglkaXJlY3Rpb24YAyABKA4yFS5wcmVzYWxlbWFwLmRpcmVjdGlvblIJZGlyZWN0aW9uIpQBChFsaXN0X2FkZHJlc3NfYXJncxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhQKBXN0YXJ0GAIgASgNUgVzdGFydBIUCgVsaW1pdBgDIAEoBVIFbGltaXQSMwoJZGlyZWN0aW9uGAQgASgOMhUucHJlc2FsZW1hcC5kaXJlY3Rpb25SCWRpcmVjdGlvbiKSAQoLc2VhcmNoX2FyZ3MSIgoMc2VhcmNoc3RyaW5nGAEgASgJUgxzZWFyY2hzdHJpbmcSFAoFc3RhcnQYAiABKA1SBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBIzCglkaXJlY3Rpb24YBCABKA4yFS5wcmVzYWxlbWFwLmRpcmVjdGlvblIJZGlyZWN0aW9uIkEKDWxpc3RfcHJlc2FsZXMSMAoFdmFsdWUYASADKAsyGi5wcmVzYWxlbWFwLnByZXNhbGVfcGFyYW1zUgV2YWx1ZSJFCg9saXN0X2xhdW5jaHBhZHMSMgoFdmFsdWUYASADKAsyHC5wcmVzYWxlbWFwLmxhdW5jaHBhZF9wYXJhbXNSBXZhbHVlIkEKDGxpc3RfdXBkYXRlcxIxCgV2YWx1ZRgBIAMoCzIbLnByZXNhbGVtYXAucHJlc2FsZV91cGRhdGVzUgV2YWx1ZSJCCg9zZWFyY2hfcHJlc2FsZXMSLwoFdmFsdWUYASADKAsyGS5wcmVzYWxlbWFwLnNlYXJjaF9wYXJhbXNSBXZhbHVlIkYKCWxvZ29fZGF0YRIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBISCgRsb2dvGAIgASgJUgRsb2dvIjkKCmxpc3RfbG9nb3MSKwoFdmFsdWUYASADKAsyFS5wcmVzYWxlbWFwLmxvZ29fZGF0YVIFdmFsdWUiqQYKDnByZXNhbGVfcGFyYW1zEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEj4KDnByZXNhbGVfcGFyYW1zGAIgASgLMhcucHJlc2FsZS5wcmVzYWxlX3BhcmFtc1INcHJlc2FsZVBhcmFtcxIsCgVzdGF0ZRgDIAEoCzIWLnByZXNhbGUucHJlc2FsZV9zdGF0ZVIFc3RhdGUSFgoGc3RhdHVzGAQgASgFUgZzdGF0dXMSIAoJYmxvY2t0aW1lGAUgASgEQgIwAVIJYmxvY2t0aW1lEjgKDHRva2VuX3BhcmFtcxgGIAEoCzIVLnByZXNhbGUudG9rZW5fcGFyYW1zUgt0b2tlblBhcmFtcxI6ChhlbWVyZ2VuY3lXaXRoZHJhd0VuYWJsZWQYByABKAhSGGVtZXJnZW5jeVdpdGhkcmF3RW5hYmxlZBIoCg93aXRoZHJhd0VuYWJsZWQYCCABKAhSD3dpdGhkcmF3RW5hYmxlZBIiCgpsYXVuY2hEYXRlGAkgASgEQgIwAVIKbGF1bmNoRGF0ZRIkCgV0cnVzdBgKIAEoCzIOLnByZXNhbGUudHJ1c3RSBXRydXN0EhwKCXdoaXRlbGlzdBgLIAEoCFIJd2hpdGVsaXN0Eh4KCmJ1cm5VbnNvbGQYDCABKAhSCmJ1cm5VbnNvbGQSJgoOZW5hYmxlRGVjaW1hbHMYDSABKAhSDmVuYWJsZURlY2ltYWxzEiYKDnJldHVybmVkVG9rZW5zGA4gASgIUg5yZXR1cm5lZFRva2VucxIkCg1idXJuTGlxdWlkaXR5GA8gASgIUg1idXJuTGlxdWlkaXR5EiYKDnByZXNhbGVQYWNrYWdlGBAgASgNUg5wcmVzYWxlUGFja2FnZRIyChJjdXJyZW50UHJlc2FsZVJhdGUYESABKARCAjABUhJjdXJyZW50UHJlc2FsZVJhdGUSMgoSY3VycmVudExpc3RpbmdSYXRlGBIgASgEQgIwAVISY3VycmVudExpc3RpbmdSYXRlEhoKCGN1cnJlbmN5GBMgASgJUghjdXJyZW5jeSKUAwoQbGF1bmNocGFkX3BhcmFtcxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBI+Cg5wcmVzYWxlX3BhcmFtcxgCIAEoCzIXLnByZXNhbGUucHJlc2FsZV9wYXJhbXNSDXByZXNhbGVQYXJhbXMSFgoGc3RhdHVzGAMgASgFUgZzdGF0dXMSOAoMdG9rZW5fcGFyYW1zGAQgASgLMhUucHJlc2FsZS50b2tlbl9wYXJhbXNSC3Rva2VuUGFyYW1zEjoKGGVtZXJnZW5jeVdpdGhkcmF3RW5hYmxlZBgFIAEoCFIYZW1lcmdlbmN5V2l0aGRyYXdFbmFibGVkEigKD3dpdGhkcmF3RW5hYmxlZBgGIAEoCFIPd2l0aGRyYXdFbmFibGVkEmEKGXVzZXJfcHJlc2FsZV9jb250cmlidXRpb24YByABKAsyJS5wcmVzYWxlbWFwLnVzZXJfcHJlc2FsZV9jb250cmlidXRpb25SF3VzZXJQcmVzYWxlQ29udHJpYnV0aW9uIm4KDG1pbl9tYXhfYXJncxIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZBI3CgxtaW5fbWF4X2FyZ3MYAiABKAsyFS5wcmVzYWxlLm1pbl9tYXhfYXJnc1IKbWluTWF4QXJncyKIAQoRY29udHJpYnV0aW9uX2FyZ3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSJwoEdXNlchgCIAEoCzITLnByZXNhbGVtYXAuYWRkcmVzc1IEdXNlchIjCgtrb2luX2Ftb3VudBgDIAEoBEICMAFSCmtvaW5BbW91bnQimgEKF2VtZXJnZW5jeV93aXRoZHJhd19hcmdzEiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkElgKF2VtZXJnZW5jeV93aXRoZHJhd19hcmdzGAIgASgLMiAucHJlc2FsZS5lbWVyZ2VuY3lfd2l0aGRyYXdfYXJnc1IVZW1lcmdlbmN5V2l0aGRyYXdBcmdzIosBChl1c2VyX3ByZXNhbGVfY29udHJpYnV0aW9uEigKD3VzZXJQcmVzYWxlS29pbhgBIAEoBFIPdXNlclByZXNhbGVLb2luEioKEHVzZXJQcmVzYWxlVG9rZW4YAiABKARSEHVzZXJQcmVzYWxlVG9rZW4SGAoHY2xhaW1lZBgDIAEoCFIHY2xhaW1lZCJBCgt0b2tlbmJ1Y2tldBIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEhIKBHR5cGUYAiABKA1SBHR5cGUiTwoQbGlzdF90b2tlbmJ1Y2tldBI7Cgx0b2tlbmJ1Y2tldHMYASADKAsyFy5wcmVzYWxlbWFwLnRva2VuYnVja2V0Ugx0b2tlbmJ1Y2tldHMivQEKDGFwaUtleU9iamVjdBIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzEh8KC3ByZXNhbGVfaWRzGAIgAygNUgpwcmVzYWxlSWRzEiUKDnRvdGFsX3ByZXNhbGVzGAMgASgNUg10b3RhbFByZXNhbGVzEikKDnRvdGFsX2Vhcm5pbmdzGAQgASgEQgIwAVINdG90YWxFYXJuaW5ncxIaCghhcHByb3ZlZBgFIAEoCFIIYXBwcm92ZWQiNAoSYWRkX3Rva2VuX2NvbnRyYWN0Eh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiWwoVa29pbmNpdHlfdG9rZW5fYnVja2V0EhoKCHN0YW5kYXJkGAEgASgNUghzdGFuZGFyZBImCg5yZWRpc3RyaWJ1dGlvbhgCIAEoDVIOcmVkaXN0cmlidXRpb24icQoUYXBwcm92ZV9hcGlfa2V5X2FyZ3MSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcxIdCgdhcGlfa2V5GAIgASgMQgSAtRgGUgZhcGlLZXkSGgoIYXBwcm92ZWQYAyABKAhSCGFwcHJvdmVkIjMKEmdldEFwaUtleUluZm9fYXJncxIdCgdhcGlfa2V5GAEgASgMQgSAtRgGUgZhcGlLZXkieAoVcmVzZWxsZXJQcmVzYWxlT2JqZWN0EiUKDnN1YmNvbnRyYWN0X2lkGAEgASgNUg1zdWJjb250cmFjdElkEhwKBmFwaUtleRgCIAEoDEIEgLUYBlIGYXBpS2V5EhoKCHJlc2VsbGVyGAMgASgIUghyZXNlbGxlcioqCglkaXJlY3Rpb24SDQoJYXNjZW5kaW5nEAASDgoKZGVzY2VuZGluZxABYgZwcm90bzMKrAYKDmV4Y2hhbmdlLnByb3RvEghleGNoYW5nZRoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIiUKB2FkZHJlc3MSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSJGChJnZXRfcGFpcl9hcmd1bWVudHMSFwoHdG9rZW5fYRgBIAEoCVIGdG9rZW5BEhcKB3Rva2VuX2IYAiABKAlSBnRva2VuQiJJChVjcmVhdGVfcGFpcl9hcmd1bWVudHMSFwoHdG9rZW5fYRgBIAEoCVIGdG9rZW5BEhcKB3Rva2VuX2IYAiABKAlSBnRva2VuQiKvAgoXYWRkX2xpcXVpZGl0eV9hcmd1bWVudHMSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIgCghyZWNlaXZlchgCIAEoDEIEgLUYBlIIcmVjZWl2ZXISFwoHdG9rZW5fYRgDIAEoCVIGdG9rZW5BEhcKB3Rva2VuX2IYBCABKAlSBnRva2VuQhIsChBhbW91bnRfYV9kZXNpcmVkGAUgASgEQgIwAVIOYW1vdW50QURlc2lyZWQSLAoQYW1vdW50X2JfZGVzaXJlZBgGIAEoBEICMAFSDmFtb3VudEJEZXNpcmVkEiQKDGFtb3VudF9hX21pbhgHIAEoBEICMAFSCmFtb3VudEFNaW4SJAoMYW1vdW50X2JfbWluGAggASgEQgIwAVIKYW1vdW50Qk1pbiJ2ChRhZGRfbGlxdWlkaXR5X3Jlc3VsdBIgCglsaXF1aWRpdHkYASABKARCAjABUglsaXF1aWRpdHkSHQoIYW1vdW50X2EYAiABKARCAjABUgdhbW91bnRBEh0KCGFtb3VudF9iGAMgASgEQgIwAVIHYW1vdW50QiIOCgxlbXB0eV9vYmplY3RiBnByb3RvMwqvCgoPdG9rZW5sb2NrLnByb3RvEgl0b2tlbmxvY2saFGtvaW5vcy9vcHRpb25zLnByb3RvIhsKA3N0chIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiHgoGdWludDMyEhQKBXZhbHVlGAEgASgNUgV2YWx1ZSIiCgZ1aW50NjQSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSIlCgdhZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSIdCgVib29sZRIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiDgoMZW1wdHlfb2JqZWN0IsMBCgtsb2Nrc19lbnRyeRIaCgV0b2tlbhgBIAEoDEIEgLUYBlIFdG9rZW4SGgoFb3duZXIYAiABKAxCBIC1GAZSBW93bmVyEiAKCHJlY2VpdmVyGAMgASgMQgSAtRgGUghyZWNlaXZlchIcCgdlbmREYXRlGAQgASgEQgIwAVIHZW5kRGF0ZRIaCgZhbW91bnQYBSABKARCAjABUgZhbW91bnQSIAoLZGVzY3JpcHRpb24YBiABKAlSC2Rlc2NyaXB0aW9uIv4BCgpsb2Nrc19pdGVtEhoKBXRva2VuGAEgASgMQgSAtRgGUgV0b2tlbhIaCgVvd25lchgCIAEoDEIEgLUYBlIFb3duZXISIAoIcmVjZWl2ZXIYAyABKAxCBIC1GAZSCHJlY2VpdmVyEiAKCXN0YXJ0RGF0ZRgEIAEoBEICMAFSCXN0YXJ0RGF0ZRIcCgdlbmREYXRlGAUgASgEQgIwAVIHZW5kRGF0ZRIaCgZhbW91bnQYBiABKARCAjABUgZhbW91bnQSIAoLZGVzY3JpcHRpb24YByABKAlSC2Rlc2NyaXB0aW9uEhgKB2NsYWltZWQYCCABKAhSB2NsYWltZWQiTwoUdG9rZW5sb2NrX2luaXRfZXZlbnQSNwoLbG9ja3NfZW50cnkYASABKAsyFi50b2tlbmxvY2subG9ja3NfZW50cnlSCmxvY2tzRW50cnkiRwoPbG9ja3NfaXRlbV9saXN0EjQKCmxvY2tzX2l0ZW0YASADKAsyFS50b2tlbmxvY2subG9ja3NfaXRlbVIJbG9ja3NJdGVtIn0KC2xvY2tfcGFyYW1zEjQKCmxvY2tzX2l0ZW0YASABKAsyFS50b2tlbmxvY2subG9ja3NfaXRlbVIJbG9ja3NJdGVtEhYKBmxvY2tlZBgCIAEoCFIGbG9ja2VkEiAKCWJsb2NrdGltZRgDIAEoBEICMAFSCWJsb2NrdGltZSJUCgp0b2tlbl9pbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoIZGVjaW1hbHMYAyABKA1SCGRlY2ltYWxzIpwBChJsb2NrX3BhcmFtc19yZXN1bHQSFwoHbG9ja19pZBgBIAEoDVIGbG9ja0lkEjcKC2xvY2tfcGFyYW1zGAIgASgLMhYudG9rZW5sb2NrLmxvY2tfcGFyYW1zUgpsb2NrUGFyYW1zEjQKCnRva2VuX2luZm8YAyABKAsyFS50b2tlbmxvY2sudG9rZW5faW5mb1IJdG9rZW5JbmZvIkEKCmxpc3RfbG9ja3MSMwoFdmFsdWUYASADKAsyHS50b2tlbmxvY2subG9ja19wYXJhbXNfcmVzdWx0UgV2YWx1ZSIkCgxsaXN0X215TG9ja3MSFAoFaXRlbXMYASADKA1SBWl0ZW1zYgZwcm90bzMK2wYKDHN0b2tlbi5wcm90bxIGc3Rva2VuGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIk4KBGluZm8SEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZzeW1ib2wYAiABKAlSBnN5bWJvbBIaCgZzdXBwbHkYAyABKARCAjABUgZzdXBwbHkiVwoTaW5mb19yZWRpc3RyaWJ1dGlvbhISCgRuYW1lGAEgASgJUgRuYW1lEhYKBnN5bWJvbBgCIAEoCVIGc3ltYm9sEhQKA2ZlZRgDIAEoBEICMAFSA2ZlZSJICiZleGNsdWRlX2ZlZV9jb2xsZWN0aW9uX3N0YXRlX2FyZ3VtZW50cxIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIksKKWV4Y2x1ZGVfcmV3YXJkX2NvbGxlY3Rpb25fc3RhdGVfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiMQoTc2V0X293bmVyX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiLQoPYmFsYW5jZV9vZl9hcmdzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciJZCg10cmFuc2Zlcl9hcmdzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEhgKBXZhbHVlGAMgASgEQgIwAVIFdmFsdWUiOwoJbWludF9hcmdzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIj8KCWJ1cm5fYXJncxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUiKgoOYmFsYW5jZV9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZWIGcHJvdG8z",
+ "koilib_types": {
+  "nested": {
+   "presale": {
+    "nested": {
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "presale_params": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "minContribution": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxContribution": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinPresale": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 9,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tokenPerKoinListing": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityPoolPercentage": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityLockDate": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "required_tokens": {
+      "fields": {
+       "tokensPresale": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokensListing": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokensFee": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "miscValues": {
+      "fields": {
+       "kcmb_koin_single": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kcmb_koin_total": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lock_unsold_tokens": {
+        "type": "bool",
+        "id": 3
+       },
+       "lock_unsold_tokens_date": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lock_unsold_tokens_amount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "launchpad_type": {
+        "type": "uint32",
+        "id": 6
+       },
+       "presalePackage": {
+        "type": "uint32",
+        "id": 7
+       },
+       "currency": {
+        "type": "string",
+        "id": 8
+       }
+      }
+     },
+     "launchpad_fees": {
+      "fields": {
+       "koin": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold_token_pct": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold_value_pct": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "presale_metadata": {
+      "fields": {
+       "description": {
+        "type": "string",
+        "id": 1
+       },
+       "logo": {
+        "type": "string",
+        "id": 2
+       },
+       "website": {
+        "type": "string",
+        "id": 3
+       },
+       "whitepaper": {
+        "type": "string",
+        "id": 4
+       },
+       "telegram": {
+        "type": "string",
+        "id": 5
+       },
+       "discord": {
+        "type": "string",
+        "id": 6
+       },
+       "medium": {
+        "type": "string",
+        "id": 7
+       },
+       "bitcointalk": {
+        "type": "string",
+        "id": 8
+       },
+       "reddit": {
+        "type": "string",
+        "id": 9
+       },
+       "twitter": {
+        "type": "string",
+        "id": 10
+       },
+       "facebook": {
+        "type": "string",
+        "id": 11
+       }
+      }
+     },
+     "presale_metadata_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 3
+       },
+       "logo": {
+        "type": "string",
+        "id": 4
+       },
+       "website": {
+        "type": "string",
+        "id": 5
+       },
+       "whitepaper": {
+        "type": "string",
+        "id": 6
+       },
+       "telegram": {
+        "type": "string",
+        "id": 7
+       },
+       "discord": {
+        "type": "string",
+        "id": 8
+       },
+       "medium": {
+        "type": "string",
+        "id": 9
+       },
+       "bitcointalk": {
+        "type": "string",
+        "id": 10
+       },
+       "reddit": {
+        "type": "string",
+        "id": 11
+       },
+       "twitter": {
+        "type": "string",
+        "id": 12
+       },
+       "facebook": {
+        "type": "string",
+        "id": 13
+       }
+      }
+     },
+     "presale_logo_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "logo": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "presale_create": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "minContribution": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxContribution": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinPresale": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinListing": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityPoolPercentage": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 11,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 12
+       },
+       "logo": {
+        "type": "string",
+        "id": 13
+       },
+       "website": {
+        "type": "string",
+        "id": 14
+       },
+       "whitepaper": {
+        "type": "string",
+        "id": 15
+       },
+       "telegram": {
+        "type": "string",
+        "id": 16
+       },
+       "discord": {
+        "type": "string",
+        "id": 17
+       },
+       "medium": {
+        "type": "string",
+        "id": 18
+       },
+       "bitcointalk": {
+        "type": "string",
+        "id": 19
+       },
+       "reddit": {
+        "type": "string",
+        "id": 20
+       },
+       "twitter": {
+        "type": "string",
+        "id": 21
+       },
+       "facebook": {
+        "type": "string",
+        "id": 22
+       },
+       "liquidityLockDate": {
+        "type": "uint64",
+        "id": 23,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "whitelist": {
+        "type": "bool",
+        "id": 24
+       },
+       "burnUnsold": {
+        "type": "bool",
+        "id": 25
+       },
+       "enableDecimals": {
+        "type": "bool",
+        "id": 26
+       },
+       "launchpadType": {
+        "type": "uint32",
+        "id": 27
+       },
+       "presalePackage": {
+        "type": "uint32",
+        "id": 28
+       },
+       "currency": {
+        "type": "string",
+        "id": 29
+       }
+      }
+     },
+     "presale_create_args": {
+      "fields": {
+       "presale_create": {
+        "type": "presale_create",
+        "id": 1
+       },
+       "newToken": {
+        "type": "bool",
+        "id": 2
+       },
+       "audit": {
+        "type": "bool",
+        "id": 3
+       },
+       "kyc": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "trust_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "audit": {
+        "type": "bool",
+        "id": 2
+       },
+       "kyc": {
+        "type": "bool",
+        "id": 3
+       },
+       "address": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "burnLiquidity_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "burnLiquidty": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "trust": {
+      "fields": {
+       "audit": {
+        "type": "bool",
+        "id": 1
+       },
+       "kyc": {
+        "type": "bool",
+        "id": 2
+       }
+      }
+     },
+     "token_create": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "create_token_presale": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "minContribution": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxContribution": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinPresale": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinListing": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityPoolPercentage": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 13,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 14
+       },
+       "logo": {
+        "type": "string",
+        "id": 15
+       },
+       "website": {
+        "type": "string",
+        "id": 16
+       },
+       "whitepaper": {
+        "type": "string",
+        "id": 17
+       },
+       "telegram": {
+        "type": "string",
+        "id": 18
+       },
+       "discord": {
+        "type": "string",
+        "id": 19
+       },
+       "medium": {
+        "type": "string",
+        "id": 20
+       },
+       "bitcointalk": {
+        "type": "string",
+        "id": 21
+       },
+       "reddit": {
+        "type": "string",
+        "id": 22
+       },
+       "twitter": {
+        "type": "string",
+        "id": 23
+       },
+       "facebook": {
+        "type": "string",
+        "id": 24
+       },
+       "liquidityLockDate": {
+        "type": "uint64",
+        "id": 25,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "whitelist": {
+        "type": "bool",
+        "id": 26
+       },
+       "burnUnsold": {
+        "type": "bool",
+        "id": 27
+       },
+       "enableDecimals": {
+        "type": "bool",
+        "id": 28
+       },
+       "redistribution": {
+        "type": "uint64",
+        "id": 29,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "launchpadType": {
+        "type": "uint32",
+        "id": 30
+       },
+       "presalePackage": {
+        "type": "uint32",
+        "id": 31
+       },
+       "currency": {
+        "type": "string",
+        "id": 32
+       }
+      }
+     },
+     "create_presale": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "softCap": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "hardCap": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "minContribution": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "maxContribution": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinPresale": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tokenPerKoinListing": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "liquidityPoolPercentage": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 13,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 14
+       },
+       "logo": {
+        "type": "string",
+        "id": 15
+       },
+       "website": {
+        "type": "string",
+        "id": 16
+       },
+       "whitepaper": {
+        "type": "string",
+        "id": 17
+       },
+       "telegram": {
+        "type": "string",
+        "id": 18
+       },
+       "discord": {
+        "type": "string",
+        "id": 19
+       },
+       "medium": {
+        "type": "string",
+        "id": 20
+       },
+       "bitcointalk": {
+        "type": "string",
+        "id": 21
+       },
+       "reddit": {
+        "type": "string",
+        "id": 22
+       },
+       "twitter": {
+        "type": "string",
+        "id": 23
+       },
+       "facebook": {
+        "type": "string",
+        "id": 24
+       },
+       "liquidityLockDate": {
+        "type": "uint64",
+        "id": 25,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "burnUnsold": {
+        "type": "bool",
+        "id": 26
+       },
+       "enableDecimals": {
+        "type": "bool",
+        "id": 27
+       },
+       "redistribution": {
+        "type": "uint64",
+        "id": 28,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "apiKey": {
+        "type": "bytes",
+        "id": 29,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tokentype": {
+        "type": "uint32",
+        "id": 30
+       },
+       "launchpadType": {
+        "type": "uint32",
+        "id": 31
+       },
+       "presalePackage": {
+        "type": "uint32",
+        "id": 32
+       },
+       "currency": {
+        "type": "string",
+        "id": 33
+       }
+      }
+     },
+     "create_launchpad": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "logo": {
+        "type": "string",
+        "id": 3
+       },
+       "creator": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 5
+       },
+       "currency": {
+        "type": "string",
+        "id": 6
+       }
+      }
+     },
+     "presale_init_event": {
+      "fields": {
+       "presale_create": {
+        "type": "presale_create",
+        "id": 1
+       }
+      }
+     },
+     "token_params": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "search_params": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "name": {
+        "type": "string",
+        "id": 2
+       },
+       "symbol": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "presale_state": {
+      "fields": {
+       "entries": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "soldToken": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "soldValue": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 4
+       },
+       "canClaim": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "min_max_args": {
+      "fields": {
+       "min": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "claimed": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "contribute_launchpad": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tokens": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "contribute_fair_launch": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "contribution_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin_amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdraw_contribution": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin_amount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "withdraw_emergency": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin_amount": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "emergency_withdraw_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "lToken": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fees": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "list_presales": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "rewards_distribution": {
+      "fields": {
+       "start": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "end": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "round": {
+        "type": "uint32",
+        "id": 3
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "finalize_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "create_pair": {
+        "type": "bool",
+        "id": 3
+       },
+       "reseller": {
+        "type": "bool",
+        "id": 4
+       },
+       "apiKey": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "finalize_result": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "string",
+        "id": 3
+       },
+       "token_b": {
+        "type": "string",
+        "id": 4
+       },
+       "amount_a_desired": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b_desired": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_a_min": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b_min": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "reseller_earnings": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ownablemap": {
+    "nested": {
+     "args": {
+      "oneofs": {
+       "kind": {
+        "oneof": [
+         "address",
+         "uint64"
+        ]
+       }
+      },
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "common.address",
+        "id": 2
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "presalemap": {
+    "nested": {
+     "uint64": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 2
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "getToken_attributes": {
+      "fields": {
+       "addresses": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "subcontract": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "finalize": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "create_pair": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "createTradingPair_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "apiKey": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "empty_message": {
+      "fields": {}
+     },
+     "search_params": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "name": {
+        "type": "string",
+        "id": 2
+       },
+       "symbol": {
+        "type": "string",
+        "id": 3
+       },
+       "status": {
+        "type": "int32",
+        "id": 4
+       },
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "koincity_metrics": {
+      "fields": {
+       "koinRaised": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "koinLocked": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "participants": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "resalesTotal": {
+        "type": "uint32",
+        "id": 4
+       },
+       "koinResalers": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kasRaised": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kasLocked": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kasResalers": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "koincity_fees": {
+      "fields": {
+       "launchpad": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "audit": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kyc": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token_type0": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token_type1": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token_type2": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold_token_pct": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold_value_pct": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "sold_independent_pct": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "addToken_attributes": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "type": {
+        "type": "uint32",
+        "id": 3
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "logo": {
+        "type": "string",
+        "id": 5
+       }
+      }
+     },
+     "koincity_tokens_attributes": {
+      "fields": {
+       "type": {
+        "type": "uint32",
+        "id": 1
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "logo": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "koincity_tokens_list_attributes": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "type": {
+        "type": "uint32",
+        "id": 2
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "logo": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "koincity_tokens_list_attributes_result": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "koincity_tokens_list_attributes",
+        "id": 1
+       }
+      }
+     },
+     "presale_updates": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "status": {
+        "type": "int32",
+        "id": 2
+       },
+       "soldValue": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "boole": {
+        "type": "common.boole",
+        "id": 2
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     },
+     "search_args": {
+      "fields": {
+       "searchstring": {
+        "type": "string",
+        "id": 1
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     },
+     "list_presales": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "presalemap.presale_params",
+        "id": 1
+       }
+      }
+     },
+     "list_launchpads": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "presalemap.launchpad_params",
+        "id": 1
+       }
+      }
+     },
+     "list_updates": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "presalemap.presale_updates",
+        "id": 1
+       }
+      }
+     },
+     "search_presales": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "presalemap.search_params",
+        "id": 1
+       }
+      }
+     },
+     "logo_data": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "logo": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "list_logos": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "logo_data",
+        "id": 1
+       }
+      }
+     },
+     "presale_params": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "presale_params": {
+        "type": "presale.presale_params",
+        "id": 2
+       },
+       "state": {
+        "type": "presale.presale_state",
+        "id": 3
+       },
+       "status": {
+        "type": "int32",
+        "id": 4
+       },
+       "blocktime": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token_params": {
+        "type": "presale.token_params",
+        "id": 6
+       },
+       "emergencyWithdrawEnabled": {
+        "type": "bool",
+        "id": 7
+       },
+       "withdrawEnabled": {
+        "type": "bool",
+        "id": 8
+       },
+       "launchDate": {
+        "type": "uint64",
+        "id": 9,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "trust": {
+        "type": "presale.trust",
+        "id": 10
+       },
+       "whitelist": {
+        "type": "bool",
+        "id": 11
+       },
+       "burnUnsold": {
+        "type": "bool",
+        "id": 12
+       },
+       "enableDecimals": {
+        "type": "bool",
+        "id": 13
+       },
+       "returnedTokens": {
+        "type": "bool",
+        "id": 14
+       },
+       "burnLiquidity": {
+        "type": "bool",
+        "id": 15
+       },
+       "presalePackage": {
+        "type": "uint32",
+        "id": 16
+       },
+       "currentPresaleRate": {
+        "type": "uint64",
+        "id": 17,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currentListingRate": {
+        "type": "uint64",
+        "id": 18,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currency": {
+        "type": "string",
+        "id": 19
+       }
+      }
+     },
+     "launchpad_params": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "presale_params": {
+        "type": "presale.presale_params",
+        "id": 2
+       },
+       "status": {
+        "type": "int32",
+        "id": 3
+       },
+       "token_params": {
+        "type": "presale.token_params",
+        "id": 4
+       },
+       "emergencyWithdrawEnabled": {
+        "type": "bool",
+        "id": 5
+       },
+       "withdrawEnabled": {
+        "type": "bool",
+        "id": 6
+       },
+       "user_presale_contribution": {
+        "type": "presalemap.user_presale_contribution",
+        "id": 7
+       }
+      }
+     },
+     "min_max_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "min_max_args": {
+        "type": "presale.min_max_args",
+        "id": 2
+       }
+      }
+     },
+     "contribution_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "address",
+        "id": 2
+       },
+       "koin_amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "emergency_withdraw_args": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "emergency_withdraw_args": {
+        "type": "presale.emergency_withdraw_args",
+        "id": 2
+       }
+      }
+     },
+     "user_presale_contribution": {
+      "fields": {
+       "userPresaleKoin": {
+        "type": "uint64",
+        "id": 1
+       },
+       "userPresaleToken": {
+        "type": "uint64",
+        "id": 2
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "tokenbucket": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "type": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "list_tokenbucket": {
+      "fields": {
+       "tokenbuckets": {
+        "rule": "repeated",
+        "type": "tokenbucket",
+        "id": 1
+       }
+      }
+     },
+     "apiKeyObject": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "presale_ids": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 2
+       },
+       "total_presales": {
+        "type": "uint32",
+        "id": 3
+       },
+       "total_earnings": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "approved": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "add_token_contract": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "koincity_token_bucket": {
+      "fields": {
+       "standard": {
+        "type": "uint32",
+        "id": 1
+       },
+       "redistribution": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "approve_api_key_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "api_key": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "approved": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "getApiKeyInfo_args": {
+      "fields": {
+       "api_key": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "resellerPresaleObject": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "apiKey": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "reseller": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "exchange": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "get_pair_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "string",
+        "id": 1
+       },
+       "token_b": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "create_pair_arguments": {
+      "fields": {
+       "token_a": {
+        "type": "string",
+        "id": 1
+       },
+       "token_b": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "add_liquidity_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_a": {
+        "type": "string",
+        "id": 3
+       },
+       "token_b": {
+        "type": "string",
+        "id": 4
+       },
+       "amount_a_desired": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b_desired": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_a_min": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b_min": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "add_liquidity_result": {
+      "fields": {
+       "liquidity": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_a": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount_b": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     }
+    }
+   },
+   "tokenlock": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "locks_entry": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 6
+       }
+      }
+     },
+     "locks_item": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "owner": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "receiver": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "startDate": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "endDate": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "description": {
+        "type": "string",
+        "id": 7
+       },
+       "claimed": {
+        "type": "bool",
+        "id": 8
+       }
+      }
+     },
+     "tokenlock_init_event": {
+      "fields": {
+       "locks_entry": {
+        "type": "locks_entry",
+        "id": 1
+       }
+      }
+     },
+     "locks_item_list": {
+      "fields": {
+       "locks_item": {
+        "rule": "repeated",
+        "type": "tokenlock.locks_item",
+        "id": 1
+       }
+      }
+     },
+     "lock_params": {
+      "fields": {
+       "locks_item": {
+        "type": "tokenlock.locks_item",
+        "id": 1
+       },
+       "locked": {
+        "type": "bool",
+        "id": 2
+       },
+       "blocktime": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "token_info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "lock_params_result": {
+      "fields": {
+       "lock_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "lock_params": {
+        "type": "tokenlock.lock_params",
+        "id": 2
+       },
+       "token_info": {
+        "type": "tokenlock.token_info",
+        "id": 3
+       }
+      }
+     },
+     "list_locks": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "tokenlock.lock_params_result",
+        "id": 1
+       }
+      }
+     },
+     "list_myLocks": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "stoken": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "supply": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "info_redistribution": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "exclude_fee_collection_state_arguments": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "exclude_reward_collection_state_arguments": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "set_owner_arguments": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "balance_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "ownership_transferred": {
+   "argument": "common.address"
+  }
+ }
+}

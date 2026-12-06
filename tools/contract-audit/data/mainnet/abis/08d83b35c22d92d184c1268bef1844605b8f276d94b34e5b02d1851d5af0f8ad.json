@@ -1,0 +1,50 @@
+{
+ "methods": {
+  "get_app": {
+   "argument": "registry.get_app_arguments",
+   "return": "registry.get_app_result",
+   "description": "Return the map stored for a nickname",
+   "entry_point": 2798755822,
+   "read_only": true,
+   "entry-point": "0xa6d19fee",
+   "read-only": true
+  },
+  "publish": {
+   "argument": "registry.publish_arguments",
+   "return": "registry.publish_result",
+   "description": "Store a map. The caller must own the nickname",
+   "entry_point": 2782165571,
+   "read_only": false,
+   "entry-point": "0xa5d47a43",
+   "read-only": false
+  },
+  "get_page": {
+   "argument": "registry.get_app_arguments",
+   "return": "registry.get_app_result",
+   "description": "Return a site page. Pages are separate from nickname apps",
+   "entry_point": 1780596961,
+   "read_only": true,
+   "entry-point": "0x6a21c0e1",
+   "read-only": true
+  },
+  "install": {
+   "argument": "registry.publish_arguments",
+   "return": "registry.publish_result",
+   "description": "Store a site page. Only the owner of openk-registry can call this",
+   "entry_point": 1780596962,
+   "read_only": false,
+   "entry-point": "0x6a21c0e2",
+   "read-only": false
+  },
+  "remove": {
+   "argument": "registry.get_app_arguments",
+   "return": "registry.publish_result",
+   "description": "Delete a map. The nickname owner or the site admin can call this",
+   "entry_point": 1780596963,
+   "read_only": false,
+   "entry-point": "0x6a21c0e3",
+   "read-only": false
+  }
+ },
+ "types": "CuMBCh1hc3NlbWJseS9wcm90by9yZWdpc3RyeS5wcm90bxIIcmVnaXN0cnkiJwoRZ2V0X2FwcF9hcmd1bWVudHMSEgoEbmFtZRgBIAEoCVIEbmFtZSIuCg5nZXRfYXBwX3Jlc3VsdBIcCglzdHJ1Y3R1cmUYASABKAlSCXN0cnVjdHVyZSJFChFwdWJsaXNoX2FyZ3VtZW50cxISCgRuYW1lGAEgASgJUgRuYW1lEhwKCXN0cnVjdHVyZRgCIAEoCVIJc3RydWN0dXJlIhAKDnB1Ymxpc2hfcmVzdWx0YgZwcm90bzM="
+}

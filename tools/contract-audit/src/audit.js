@@ -34,6 +34,20 @@ export const EXTRA_NAMES = Object.freeze([
   'claim', 'register', 'deposit', 'create_pair', 'get_pair', 'swap_exact_tokens_for_tokens', 'skim', 'sync',
 ]);
 
+// The entry point numbers an ABI gives its functions: Map name -> number (when it gives one).
+export function abiEntryPoints(abiText) {
+  const out = new Map();
+  try {
+    const abi = JSON.parse(abiText);
+    for (const [name, m] of Object.entries(abi?.methods ?? {})) {
+      const v = m?.['entry-point'] ?? m?.entry_point ?? m?.entryPoint;
+      const n = typeof v === 'string' ? Number.parseInt(v, v.startsWith('0x') ? 16 : 10) : v;
+      if (Number.isInteger(n) && n >= 0 && n <= 0xffffffff && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)) out.set(name, n);
+    }
+  } catch { /* not JSON: no numbers */ }
+  return out;
+}
+
 export function abiMethods(abiText) {
   if (typeof abiText !== 'string' || !abiText) return null;
   try {
@@ -45,15 +59,15 @@ export function abiMethods(abiText) {
   }
 }
 
-function kindFromCode({ methods, tokens, members, switches }) {
+function kindFromCode({ methods, tokens, switches }) {
   const has = (n) => methods.includes(n);
   if (tokens.length && tokens.every((t) => t.symbol === KOINDX_LP_SYMBOL)) return 'pair';
-  if (switches.authorizesCallContract || switches.authorizesTransactionApplication || (has('authorize') && !has('transfer'))) return 'smart-wallet';
   if (has('owner_of') || has('get_approved')) return 'nft';
-  if (tokens.length || (has('transfer') && has('balance_of'))) return 'token';
+  if (has('stake') && has('unstake')) return has('authorize') ? 'pool' : 'staking';
+  if (tokens.length || (has('transfer') && has('balance_of') && has('decimals'))) return 'token';
+  if (switches.authorizesCallContract || switches.authorizesTransactionApplication || has('authorize')) return 'smart-wallet';
   if (has('swap') || has('add_liquidity')) return 'dex';
-  if (has('stake') || has('unstake')) return 'staking';
-  return members ? 'contract' : 'contract';
+  return 'contract';
 }
 
 function likelyName(kind, members) {
@@ -65,6 +79,7 @@ function likelyName(kind, members) {
     token: 'Token',
     dex: 'Swap pool',
     staking: 'Staking contract',
+    pool: 'KOIN staking pool',
     contract: 'Unnamed contract',
   }[kind] + many;
 }
@@ -103,7 +118,14 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names,
   const parsed = parseWasm(wasm);
   const { methods, uses } = await namesIn(parsed, names);
   const listed = abiMethods(fetched.abi);
-  const hidden = listed ? methods.filter((m) => !listed.includes(m)) : [];
+  const switches0 = Boolean(fetched.authorizesCallContract || fetched.authorizesTransactionApplication);
+  // A contract that approves calls for itself (authorize) compares the function numbers of the calls it
+  // approves, so those are checks, not hidden functions. authorize itself is called by the chain and is
+  // often left out of ABIs on purpose.
+  const approves = switches0 || methods.includes('authorize');
+  const notListed = listed ? methods.filter((m) => !listed.includes(m) && m !== 'authorize') : [];
+  const hidden = approves ? [] : notListed;
+  const checks = approves ? notListed : [];
   const unanswered = listed ? listed.filter((m) => !methods.includes(m)) : [];
   const switches = {
     authorizesCallContract: Boolean(fetched.authorizesCallContract),
@@ -112,7 +134,7 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names,
   };
   const isToken = tokens.length > 0 || (methods.includes('transfer') && methods.includes('balance_of'));
   const kind = note?.kind ?? kindFromCode({ methods, tokens, members: contracts.length, switches });
-  const { powers, guards } = powersOf({ methods, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system' });
+  const { powers, guards } = powersOf({ methods, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system', kind });
   const confidence = note ? 'known' : (kind === 'contract' ? 'unknown' : 'likely');
   return {
     ...base,
@@ -128,6 +150,7 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names,
     uses,
     abiMethods: listed,
     hidden,
+    ...(checks.length ? { checks } : {}),
     unanswered,
     switches,
     powers,
@@ -159,13 +182,15 @@ export function loadNotes(file = NOTES_FILE) {
 export async function buildAudit({ memory = loadMemory(), code = new Map(), builds = [], notes = new Map(), date = new Date().toISOString().slice(0, 10) } = {}) {
   const families = new Map();
   for (const c of memory.index.contracts) families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
-  const names = new Set([...EXTRA_NAMES, ...powerNames()]);
-  for (const { info } of code.values()) for (const m of abiMethods(info.abi) ?? []) names.add(m);
-  for (const b of builds) for (const m of b.methods ?? []) names.add(m);
+  const names = new Map([...EXTRA_NAMES, ...powerNames()].map((n) => [n, []]));
+  for (const { info } of code.values()) {
+    for (const m of abiMethods(info.abi) ?? []) if (!names.has(m)) names.set(m, []);
+    for (const [m, id] of abiEntryPoints(info.abi)) if (!names.get(m).includes(id)) names.get(m).push(id);
+  }
   const list = [];
   for (const [codeSha256, contracts] of families) {
     const got = code.get(codeSha256);
-    list.push(await auditFamily({ codeSha256, contracts, fetched: got?.info, wasm: got?.wasm, names: [...names], builds, note: notes.get(codeSha256) ?? null }));
+    list.push(await auditFamily({ codeSha256, contracts, fetched: got?.info, wasm: got?.wasm, names, builds, note: notes.get(codeSha256) ?? null }));
   }
   list.sort((a, b) => b.members - a.members || a.codeSha256.localeCompare(b.codeSha256));
   return {

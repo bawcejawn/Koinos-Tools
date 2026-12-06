@@ -18,6 +18,17 @@ const REPO = 'https://github.com/bawcejawn/Koinos-Tools/blob/main/';
 
 const KNOWN_KIND = { pools: 'dex', baskets: 'dex', router: 'dex', 'order-book': 'dex', staking: 'staking', locks: 'lock' };
 
+const GENERIC = new Set(['contract', 'index', 'main', 'release', 'build', 'debug', 'out', 'dist', 'prebuilt']);
+
+// A readable name for a published build: its file (or folder, when the file is generic), version on npm.
+export function buildName(b) {
+  const parts = String(b.file).replace(/\.wasm$/, '').split('/');
+  let base = parts.pop();
+  while (GENERIC.has(base) && parts.length) base = parts.pop();
+  const version = b.source === 'npm' ? ` ${b.version}` : '';
+  return `${base}${version} (${b.where})`.slice(0, 80);
+}
+
 export function loadLists() {
   const read = (p) => JSON.parse(readFileSync(site(p), 'utf8'));
   return {
@@ -68,9 +79,6 @@ export function namesFromLists({ index, lists, notes = new Map(), builds = [] })
     const sha = shaOf.get(t.address);
     setOnce(out, sha, { byAddress: t.address, name: `${t.symbol} token`, kind: 'token', source: { name: 'Koinos Tools verified token list', url: `${SITE_BASE}token-list/?q=${t.address}` } });
   }
-  for (const b of builds) {
-    const file = b.file.split('/').pop().replace(/\.wasm$/, '');
-    setOnce(out, b.codeSha256, { name: `${file} (${b.where})`, source: { name: `${b.where} ${b.version}`, url: b.url } });
-  }
+  for (const b of builds) setOnce(out, b.codeSha256, { name: buildName(b), source: { name: `${b.where} ${b.version}`, url: b.url } });
   return out;
 }

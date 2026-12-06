@@ -1,0 +1,103 @@
+{
+ "methods": {
+  "get_effective_policy": {
+   "argument": "marketplace.get_effective_policy_arguments",
+   "return": "marketplace.reserve_policy",
+   "description": "Returns the authoritative current fee policy (version zero only in legacy mode)",
+   "entry-point": "0x71bad0be",
+   "read-only": true
+  },
+  "configure_reserve": {
+   "argument": "marketplace.configure_reserve_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Irreversibly connects a reserve while paused; owner authority required",
+   "entry-point": "0x94d4d179",
+   "read-only": false
+  },
+  "get_config": {
+   "argument": "marketplace.get_config_arguments",
+   "return": "marketplace.config_object",
+   "description": "Returns the marketplace configuration",
+   "entry-point": "0xbc4fcdd4",
+   "read-only": true
+  },
+  "get_listing": {
+   "argument": "marketplace.get_listing_arguments",
+   "return": "marketplace.listing_object",
+   "description": "Returns an active fixed-price listing",
+   "entry-point": "0x8c0c0900",
+   "read-only": true
+  },
+  "sale_count": {
+   "argument": "marketplace.sale_count_arguments",
+   "return": "marketplace.uint64_object",
+   "description": "Returns the number of completed sales",
+   "entry-point": "0x8fd12007",
+   "read-only": true
+  },
+  "token_sale_count": {
+   "argument": "marketplace.token_sale_count_arguments",
+   "return": "marketplace.uint64_object",
+   "description": "Returns the number of completed sales for one NFT",
+   "entry-point": "0x98fa3420",
+   "read-only": true
+  },
+  "is_blocked": {
+   "argument": "marketplace.is_blocked_arguments",
+   "return": "marketplace.moderation_object",
+   "description": "Returns whether an NFT is blocked from the official marketplace",
+   "entry-point": "0x10bf8d3f",
+   "read-only": true
+  },
+  "list": {
+   "argument": "marketplace.list_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Lists an approved NFT at a fixed payment-token price",
+   "entry-point": "0xa330395c",
+   "read-only": false
+  },
+  "cancel": {
+   "argument": "marketplace.cancel_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Cancels a listing created by the seller",
+   "entry-point": "0x2374d917",
+   "read-only": false
+  },
+  "invalidate": {
+   "argument": "marketplace.invalidate_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Removes a listing whose ownership or approval became stale",
+   "entry-point": "0xf5d4e42d",
+   "read-only": false
+  },
+  "buy": {
+   "argument": "marketplace.buy_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Atomically pays all recipients and transfers the NFT",
+   "entry-point": "0xe8197b20",
+   "read-only": false
+  },
+  "set_fees": {
+   "argument": "marketplace.set_fees_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Updates fee recipients and basis points",
+   "entry-point": "0x5a37b73a",
+   "read-only": false
+  },
+  "set_enabled": {
+   "argument": "marketplace.set_enabled_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Enables or pauses new listings and purchases",
+   "entry-point": "0xa57d5e99",
+   "read-only": false
+  },
+  "set_blocked": {
+   "argument": "marketplace.set_blocked_arguments",
+   "return": "marketplace.empty_object",
+   "description": "Blocks or unblocks an NFT without changing its ownership",
+   "entry-point": "0x8639a999",
+   "read-only": false
+  }
+ },
+ "types": "CognCiBhc3NlbWJseS9wcm90by9tYXJrZXRwbGFjZS5wcm90bxILbWFya2V0cGxhY2UaFGtvaW5vcy9vcHRpb25zLnByb3RvIg4KDGVtcHR5X29iamVjdCIpCg11aW50NjRfb2JqZWN0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiIwoLYm9vbF9vYmplY3QSFAoFdmFsdWUYASABKAhSBXZhbHVlIk4KEW1vZGVyYXRpb25fb2JqZWN0Eh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkEhgKB2Jsb2NrZWQYAiABKAhSB2Jsb2NrZWQiLAoOYWRkcmVzc19vYmplY3QSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIsIFCg1jb25maWdfb2JqZWN0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchInCgxuZnRfY29udHJhY3QYAiABKAxCBIC1GAZSC25mdENvbnRyYWN0EikKDXBheW1lbnRfdG9rZW4YAyABKAxCBIC1GAZSDHBheW1lbnRUb2tlbhIzChJwbGF0Zm9ybV9yZWNpcGllbnQYBCABKAxCBIC1GAZSEXBsYXRmb3JtUmVjaXBpZW50EisKDm1hbmFfcmVjaXBpZW50GAUgASgMQgSAtRgGUg1tYW5hUmVjaXBpZW50EigKEHBsYXRmb3JtX2ZlZV9icHMYBiABKA1SDnBsYXRmb3JtRmVlQnBzEiAKDG1hbmFfZmVlX2JwcxgHIAEoDVIKbWFuYUZlZUJwcxIYCgdlbmFibGVkGAggASgIUgdlbmFibGVkEiYKD2NyZWF0b3JfZmVlX2JwcxgJIAEoDVINY3JlYXRvckZlZUJwcxInCg1taW5pbXVtX3ByaWNlGAogASgEQgIwAVIMbWluaW11bVByaWNlEjMKFmh1bnRlcl9wcmltYXJ5X2ZlZV9icHMYCyABKA1SE2h1bnRlclByaW1hcnlGZWVCcHMSNwoYaHVudGVyX3NlY29uZGFyeV9mZWVfYnBzGAwgASgNUhVodW50ZXJTZWNvbmRhcnlGZWVCcHMSNgoXaHVudGVyX3Jld2FyZGVkX3Jlc2FsZXMYDSABKA1SFWh1bnRlclJld2FyZGVkUmVzYWxlcxIvChByZXNlcnZlX2NvbnRyYWN0GA4gASgMQgSAtRgGUg9yZXNlcnZlQ29udHJhY3QSKQoOcG9saWN5X3ZlcnNpb24YDyABKARCAjABUg1wb2xpY3lWZXJzaW9uEiYKD3Jlc2VydmVfZmVlX2JwcxgQIAEoDVINcmVzZXJ2ZUZlZUJwcyKuAQoObGlzdGluZ19vYmplY3QSHAoGc2VsbGVyGAEgASgMQgSAtRgGUgZzZWxsZXISGAoFcHJpY2UYAiABKARCAjABUgVwcmljZRIpCg5wb2xpY3lfdmVyc2lvbhgDIAEoBEICMAFSDXBvbGljeVZlcnNpb24SOQoZYWNjZXB0ZWRfcGxhdGZvcm1fZmVlX2JwcxgEIAEoDVIWYWNjZXB0ZWRQbGF0Zm9ybUZlZUJwcyKiAgoOcmVzZXJ2ZV9wb2xpY3kSIQoMcGxhdGZvcm1fYnBzGAEgASgNUgtwbGF0Zm9ybUJwcxIfCgtyZXNlcnZlX2JwcxgCIAEoDVIKcmVzZXJ2ZUJwcxIcCgd2ZXJzaW9uGAMgASgEQgIwAVIHdmVyc2lvbhInCg1hY3RpdmVfd2VpZ2h0GAQgASgEQgIwAVIMYWN0aXZlV2VpZ2h0EhYKBnBhdXNlZBgFIAEoCFIGcGF1c2VkEhoKCGVsaWdpYmxlGAYgASgIUghlbGlnaWJsZRIpCg1wYXltZW50X3Rva2VuGAcgASgMQgSAtRgGUgxwYXltZW50VG9rZW4SJgoLbWFya2V0cGxhY2UYCCABKAxCBIC1GAZSC21hcmtldHBsYWNlIr0BChlyZXNlcnZlX2NvbnRyaWJ1dGlvbl9jYWxsEiMKC3NhbGVfbnVtYmVyGAEgASgEQgIwAVIKc2FsZU51bWJlchIaCgVidXllchgCIAEoDEIEgLUYBlIFYnV5ZXISGAoFcHJpY2UYAyABKARCAjABUgVwcmljZRIaCgZhbW91bnQYBCABKARCAjABUgZhbW91bnQSKQoOcG9saWN5X3ZlcnNpb24YBSABKARCAjABUg1wb2xpY3lWZXJzaW9uIiAKHmdldF9lZmZlY3RpdmVfcG9saWN5X2FyZ3VtZW50cyKKAQobY29uZmlndXJlX3Jlc2VydmVfYXJndW1lbnRzEi8KEHJlc2VydmVfY29udHJhY3QYASABKAxCBIC1GAZSD3Jlc2VydmVDb250cmFjdBI6ChdleHBlY3RlZF9wb2xpY3lfdmVyc2lvbhgCIAEoBEICMAFSFWV4cGVjdGVkUG9saWN5VmVyc2lvbiIxCg5uZnRfdG9rZW5fY2FsbBIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCJkChFuZnRfdHJhbnNmZXJfY2FsbBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZCJhChVwYXltZW50X3RyYW5zZmVyX2NhbGwSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIUCgJ0bxgCIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAyABKARCAjABUgV2YWx1ZSIWChRnZXRfY29uZmlnX2FyZ3VtZW50cyI4ChVnZXRfbGlzdGluZ19hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiFgoUc2FsZV9jb3VudF9hcmd1bWVudHMiPQoadG9rZW5fc2FsZV9jb3VudF9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiNwoUaXNfYmxvY2tlZF9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQikQIKDmxpc3RfYXJndW1lbnRzEhwKBnNlbGxlchgBIAEoDEIEgLUYBlIGc2VsbGVyEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEhgKBXByaWNlGAMgASgEQgIwAVIFcHJpY2USOgoXZXhwZWN0ZWRfcG9saWN5X3ZlcnNpb24YBCABKARCAjABUhVleHBlY3RlZFBvbGljeVZlcnNpb24SOQoZYWNjZXB0ZWRfcGxhdGZvcm1fZmVlX2JwcxgFIAEoDVIWYWNjZXB0ZWRQbGF0Zm9ybUZlZUJwcxIvChNwb2xpY3lfYWNrbm93bGVkZ2VkGAYgASgIUhJwb2xpY3lBY2tub3dsZWRnZWQiUQoQY2FuY2VsX2FyZ3VtZW50cxIcCgZzZWxsZXIYASABKAxCBIC1GAZSBnNlbGxlchIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCI3ChRpbnZhbGlkYXRlX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCKkAgoNYnV5X2FyZ3VtZW50cxIaCgVidXllchgBIAEoDEIEgLUYBlIFYnV5ZXISHwoIdG9rZW5faWQYAiABKAxCBIC1GAJSB3Rva2VuSWQSLQoPZXhwZWN0ZWRfc2VsbGVyGAMgASgMQgSAtRgGUg5leHBlY3RlZFNlbGxlchIpCg5leHBlY3RlZF9wcmljZRgEIAEoBEICMAFSDWV4cGVjdGVkUHJpY2USOgoXZXhwZWN0ZWRfcG9saWN5X3ZlcnNpb24YBSABKARCAjABUhVleHBlY3RlZFBvbGljeVZlcnNpb24SQAoZZXhwZWN0ZWRfcmVzZXJ2ZV9jb250cmFjdBgGIAEoDEIEgLUYBlIXZXhwZWN0ZWRSZXNlcnZlQ29udHJhY3QiwgEKEnNldF9mZWVzX2FyZ3VtZW50cxIzChJwbGF0Zm9ybV9yZWNpcGllbnQYASABKAxCBIC1GAZSEXBsYXRmb3JtUmVjaXBpZW50EisKDm1hbmFfcmVjaXBpZW50GAIgASgMQgSAtRgGUg1tYW5hUmVjaXBpZW50EigKEHBsYXRmb3JtX2ZlZV9icHMYAyABKA1SDnBsYXRmb3JtRmVlQnBzEiAKDG1hbmFfZmVlX2JwcxgEIAEoDVIKbWFuYUZlZUJwcyItChVzZXRfZW5hYmxlZF9hcmd1bWVudHMSFAoFdmFsdWUYASABKAhSBXZhbHVlIk4KFXNldF9ibG9ja2VkX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIUCgV2YWx1ZRgCIAEoCFIFdmFsdWUizgEKDWxpc3RpbmdfZXZlbnQSHAoGc2VsbGVyGAEgASgMQgSAtRgGUgZzZWxsZXISHwoIdG9rZW5faWQYAiABKAxCBIC1GAJSB3Rva2VuSWQSGAoFcHJpY2UYAyABKARCAjABUgVwcmljZRIpCg5wb2xpY3lfdmVyc2lvbhgEIAEoBEICMAFSDXBvbGljeVZlcnNpb24SOQoZYWNjZXB0ZWRfcGxhdGZvcm1fZmVlX2JwcxgFIAEoDVIWYWNjZXB0ZWRQbGF0Zm9ybUZlZUJwcyJ1ChdyZXNlcnZlX2Nvbm5lY3RlZF9ldmVudBIvChByZXNlcnZlX2NvbnRyYWN0GAEgASgMQgSAtRgGUg9yZXNlcnZlQ29udHJhY3QSKQoOcG9saWN5X3ZlcnNpb24YAiABKARCAjABUg1wb2xpY3lWZXJzaW9uIvACChJyZXNlcnZlX3NhbGVfZXZlbnQSIwoLc2FsZV9udW1iZXIYASABKARCAjABUgpzYWxlTnVtYmVyEi8KEHJlc2VydmVfY29udHJhY3QYAiABKAxCBIC1GAZSD3Jlc2VydmVDb250cmFjdBIpCg5wb2xpY3lfdmVyc2lvbhgDIAEoBEICMAFSDXBvbGljeVZlcnNpb24SKAoQcGxhdGZvcm1fZmVlX2JwcxgEIAEoDVIOcGxhdGZvcm1GZWVCcHMSJgoPcmVzZXJ2ZV9mZWVfYnBzGAUgASgNUg1yZXNlcnZlRmVlQnBzEikKDnBsYXRmb3JtX2dyb3NzGAYgASgEQgIwAVINcGxhdGZvcm1Hcm9zcxIlCgxwbGF0Zm9ybV9uZXQYByABKARCAjABUgtwbGF0Zm9ybU5ldBI1ChRyZXNlcnZlX2NvbnRyaWJ1dGlvbhgIIAEoBEICMAFSE3Jlc2VydmVDb250cmlidXRpb24iUwoSY2FuY2VsbGF0aW9uX2V2ZW50EhwKBnNlbGxlchgBIAEoDEIEgLUYBlIGc2VsbGVyEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkIlMKEmludmFsaWRhdGlvbl9ldmVudBIcCgZzZWxsZXIYASABKAxCBIC1GAZSBnNlbGxlchIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCLPAwoKc2FsZV9ldmVudBIcCgZzZWxsZXIYASABKAxCBIC1GAZSBnNlbGxlchIaCgVidXllchgCIAEoDEIEgLUYBlIFYnV5ZXISHwoIdG9rZW5faWQYAyABKAxCBIC1GAJSB3Rva2VuSWQSGAoFcHJpY2UYBCABKARCAjABUgVwcmljZRIrCg9zZWxsZXJfcHJvY2VlZHMYBSABKARCAjABUg5zZWxsZXJQcm9jZWVkcxIlCgxwbGF0Zm9ybV9mZWUYBiABKARCAjABUgtwbGF0Zm9ybUZlZRIdCghtYW5hX2ZlZRgHIAEoBEICMAFSB21hbmFGZWUSIwoLc2FsZV9udW1iZXIYCCABKARCAjABUgpzYWxlTnVtYmVyEh4KB2NyZWF0b3IYCSABKAxCBIC1GAZSB2NyZWF0b3ISIwoLY3JlYXRvcl9mZWUYCiABKARCAjABUgpjcmVhdG9yRmVlEhwKBmh1bnRlchgLIAEoDEIEgLUYBlIGaHVudGVyEiEKCmh1bnRlcl9mZWUYDCABKARCAjABUglodW50ZXJGZWUSLgoRdG9rZW5fc2FsZV9udW1iZXIYDSABKARCAjABUg90b2tlblNhbGVOdW1iZXIiugEKCmZlZXNfZXZlbnQSMwoScGxhdGZvcm1fcmVjaXBpZW50GAEgASgMQgSAtRgGUhFwbGF0Zm9ybVJlY2lwaWVudBIrCg5tYW5hX3JlY2lwaWVudBgCIAEoDEIEgLUYBlINbWFuYVJlY2lwaWVudBIoChBwbGF0Zm9ybV9mZWVfYnBzGAMgASgNUg5wbGF0Zm9ybUZlZUJwcxIgCgxtYW5hX2ZlZV9icHMYBCABKA1SCm1hbmFGZWVCcHMiJQoNZW5hYmxlZF9ldmVudBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiTQoQbW9kZXJhdGlvbl9ldmVudBIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgdibG9ja2VkGAIgASgIUgdibG9ja2VkYgZwcm90bzM="
+}

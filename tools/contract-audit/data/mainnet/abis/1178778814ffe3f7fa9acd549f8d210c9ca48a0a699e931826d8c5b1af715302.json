@@ -1,0 +1,553 @@
+{
+ "methods": {
+  "register_pool": {
+   "argument": "common.address",
+   "return": "common.boole",
+   "description": "Register a Fogata pool that has delegated ownerVotesKfs here",
+   "entry_point": 2433606183,
+   "read_only": false,
+   "entry-point": "0x910de227",
+   "read-only": false
+  },
+  "get_pool_meta": {
+   "argument": "common.address",
+   "return": "poolvoteskfs.pool_meta",
+   "description": "Get pool meta",
+   "entry_point": 3660163156,
+   "read_only": true,
+   "entry-point": "0xda29a854",
+   "read-only": true
+  },
+  "set_preference": {
+   "argument": "poolvoteskfs.set_preference_args",
+   "return": "common.boole",
+   "description": "Set a single project preference",
+   "entry_point": 2122389682,
+   "read_only": false,
+   "entry-point": "0x7e8118b2",
+   "read-only": false
+  },
+  "on_stake_changed": {
+   "argument": "poolvoteskfs.on_stake_changed_args",
+   "return": "common.boole",
+   "description": "Called by Fogata after stake/unstake when ownerVotesKfs is this contract",
+   "entry_point": 292220985,
+   "read_only": false,
+   "entry-point": "0x116af039",
+   "read-only": false
+  },
+  "refresh_voter": {
+   "argument": "poolvoteskfs.refresh_voter_args",
+   "return": "common.boole",
+   "description": "Permissionless refresh from live Fogata stake (fallback for old bytecode)",
+   "entry_point": 890089474,
+   "read_only": false,
+   "entry-point": "0x350db002",
+   "read-only": false
+  },
+  "sync_pool_votes": {
+   "argument": "common.address",
+   "return": "common.boole",
+   "description": "Permissionless sync of pool tallies to KFS",
+   "entry_point": 4265781368,
+   "read_only": false,
+   "entry-point": "0xfe42a878",
+   "read-only": false
+  },
+  "get_preference": {
+   "argument": "poolvoteskfs.get_preference_args",
+   "return": "poolvoteskfs.user_prefs",
+   "description": "Get preferences for an account on a pool",
+   "entry_point": 4060082009,
+   "read_only": true,
+   "entry-point": "0xf1ffef59",
+   "read-only": true
+  },
+  "get_pool_scores": {
+   "argument": "common.address",
+   "return": "poolvoteskfs.pool_scores",
+   "description": "Get pool scores and desired KFS weights",
+   "entry_point": 622901328,
+   "read_only": true,
+   "entry-point": "0x2520b850",
+   "read-only": true
+  },
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "common.boole",
+   "description": "Authorize nested authority checks from KFS (sync allowance)",
+   "entry_point": 1244511632,
+   "read_only": false,
+   "entry-point": "0x4a2dbd90",
+   "read-only": false
+  }
+ },
+ "types": "CoQDCidrb2lub3Nib3gtcHJvdG8vbWFuYXNoYXJlci9jb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIlCgdhZGRyZXNzEhoKBXZhbHVlGAEgASgMQgSAtRgGUgV2YWx1ZSJdCglsaXN0X2FyZ3MSGgoFc3RhcnQYASABKAxCBIC1GAZSBXN0YXJ0EhQKBWxpbWl0GAIgASgFUgVsaW1pdBIeCgpkZXNjZW5kaW5nGAMgASgIUgpkZXNjZW5kaW5nIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHNiBnByb3RvMwqtCQoScG9vbHZvdGVza2ZzLnByb3RvEgxwb29sdm90ZXNrZnMaFGtvaW5vcy9vcHRpb25zLnByb3RvIkUKDHByb2plY3Rfdm90ZRIdCgpwcm9qZWN0X2lkGAEgASgNUglwcm9qZWN0SWQSFgoGd2VpZ2h0GAIgASgNUgZ3ZWlnaHQifwoKdXNlcl9wcmVmcxIYCgVzdGFrZRgBIAEoBEICMAFSBXN0YWtlEjAKBXZvdGVzGAIgAygLMhoucG9vbHZvdGVza2ZzLnByb2plY3Rfdm90ZVIFdm90ZXMSJQoMc2NvcmVkX3N0YWtlGAMgASgEQgIwAVILc2NvcmVkU3Rha2UiqwEKCXBvb2xfbWV0YRIeCgpyZWdpc3RlcmVkGAEgASgIUgpyZWdpc3RlcmVkEjMKE3BhcnRpY2lwYXRpbmdfc3Rha2UYAiABKARCAjABUhJwYXJ0aWNpcGF0aW5nU3Rha2USKAoObGFzdF9zeW5jX3RpbWUYAyABKARCAjABUgxsYXN0U3luY1RpbWUSHwoLcHJvamVjdF9pZHMYBCADKA1SCnByb2plY3RJZHMiIQoFc2NvcmUSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSKGAQoTc2V0X3ByZWZlcmVuY2VfYXJncxIYCgRwb29sGAEgASgMQgSAtRgGUgRwb29sEh4KB2FjY291bnQYAiABKAxCBIC1GAZSB2FjY291bnQSHQoKcHJvamVjdF9pZBgDIAEoDVIJcHJvamVjdElkEhYKBndlaWdodBgEIAEoDVIGd2VpZ2h0Ik8KE2dldF9wcmVmZXJlbmNlX2FyZ3MSGAoEcG9vbBgBIAEoDEIEgLUYBlIEcG9vbBIeCgdhY2NvdW50GAIgASgMQgSAtRgGUgdhY2NvdW50IlgKFW9uX3N0YWtlX2NoYW5nZWRfYXJncxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50Eh8KCW5ld19zdGFrZRgCIAEoBEICMAFSCG5ld1N0YWtlIk4KEnJlZnJlc2hfdm90ZXJfYXJncxIYCgRwb29sGAEgASgMQgSAtRgGUgRwb29sEh4KB2FjY291bnQYAiABKAxCBIC1GAZSB2FjY291bnQikQEKC3Bvb2xfc2NvcmVzEhgKBHBvb2wYASABKAxCBIC1GAZSBHBvb2wSMwoTcGFydGljaXBhdGluZ19zdGFrZRgCIAEoBEICMAFSEnBhcnRpY2lwYXRpbmdTdGFrZRIzCgZzY29yZXMYAyADKAsyGy5wb29sdm90ZXNrZnMucHJvamVjdF9zY29yZVIGc2NvcmVzIm8KDXByb2plY3Rfc2NvcmUSHQoKcHJvamVjdF9pZBgBIAEoDVIJcHJvamVjdElkEhgKBXNjb3JlGAIgASgEQgIwAVIFc2NvcmUSJQoOZGVzaXJlZF93ZWlnaHQYAyABKA1SDWRlc2lyZWRXZWlnaHQiSQoQcXVhbnRpemVkX3dlaWdodBIdCgpwcm9qZWN0X2lkGAEgASgNUglwcm9qZWN0SWQSFgoGd2VpZ2h0GAIgASgNUgZ3ZWlnaHRiBnByb3RvMwqPBAoca29pbm9zL2NoYWluL2F1dGhvcml0eS5wcm90bxIMa29pbm9zLmNoYWluGhRrb2lub3Mvb3B0aW9ucy5wcm90byJ/CgljYWxsX2RhdGESJQoLY29udHJhY3RfaWQYASABKAxCBIC1GAZSCmNvbnRyYWN0SWQSHwoLZW50cnlfcG9pbnQYAiABKA1SCmVudHJ5UG9pbnQSFgoGY2FsbGVyGAMgASgMUgZjYWxsZXISEgoEZGF0YRgEIAEoDFIEZGF0YSKGAQoTYXV0aG9yaXplX2FyZ3VtZW50cxI0CgR0eXBlGAEgASgOMiAua29pbm9zLmNoYWluLmF1dGhvcml6YXRpb25fdHlwZVIEdHlwZRIwCgRjYWxsGAIgASgLMhcua29pbm9zLmNoYWluLmNhbGxfZGF0YUgAUgRjYWxsiAEBQgcKBV9jYWxsIigKEGF1dGhvcml6ZV9yZXN1bHQSFAoFdmFsdWUYASABKAhSBXZhbHVlKlkKEmF1dGhvcml6YXRpb25fdHlwZRIRCg1jb250cmFjdF9jYWxsEAASGwoXdHJhbnNhY3Rpb25fYXBwbGljYXRpb24QARITCg9jb250cmFjdF91cGxvYWQQAkI0WjJnaXRodWIuY29tL2tvaW5vcy9rb2lub3MtcHJvdG8tZ29sYW5nL2tvaW5vcy9jaGFpbmIGcHJvdG8zCvACCgpmdW5kLnByb3RvEgRmdW5kImYKCXZvdGVfaW5mbxIdCgpwcm9qZWN0X2lkGAEgASgNUglwcm9qZWN0SWQSFgoGd2VpZ2h0GAIgASgNUgZ3ZWlnaHQSIgoKZXhwaXJhdGlvbhgDIAEoBEICMAFSCmV4cGlyYXRpb24iZAoVdXBkYXRlX3ZvdGVfYXJndW1lbnRzEhQKBXZvdGVyGAEgASgMUgV2b3RlchIdCgpwcm9qZWN0X2lkGAIgASgNUglwcm9qZWN0SWQSFgoGd2VpZ2h0GAMgASgNUgZ3ZWlnaHQiFAoSdXBkYXRlX3ZvdGVfcmVzdWx0IjAKGGdldF91c2VyX3ZvdGVzX2FyZ3VtZW50cxIUCgV2b3RlchgBIAEoDFIFdm90ZXIiPgoVZ2V0X3VzZXJfdm90ZXNfcmVzdWx0EiUKBXZvdGVzGAEgAygLMg8uZnVuZC52b3RlX2luZm9SBXZvdGVzYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     },
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_data": {
+        "fields": {
+         "contract_id": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entry_point": {
+          "type": "uint32",
+          "id": 2
+         },
+         "caller": {
+          "type": "bytes",
+          "id": 3
+         },
+         "data": {
+          "type": "bytes",
+          "id": 4
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_data",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "poolvoteskfs": {
+    "nested": {
+     "project_vote": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "weight": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     },
+     "user_prefs": {
+      "fields": {
+       "stake": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "votes": {
+        "rule": "repeated",
+        "type": "project_vote",
+        "id": 2
+       },
+       "scored_stake": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "pool_meta": {
+      "fields": {
+       "registered": {
+        "type": "bool",
+        "id": 1
+       },
+       "participating_stake": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "last_sync_time": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "project_ids": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "score": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "set_preference_args": {
+      "fields": {
+       "pool": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 3
+       },
+       "weight": {
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "get_preference_args": {
+      "fields": {
+       "pool": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "on_stake_changed_args": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "new_stake": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "refresh_voter_args": {
+      "fields": {
+       "pool": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "account": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "pool_scores": {
+      "fields": {
+       "pool": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "participating_stake": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "scores": {
+        "rule": "repeated",
+        "type": "project_score",
+        "id": 3
+       }
+      }
+     },
+     "project_score": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "score": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "desired_weight": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "quantized_weight": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "weight": {
+        "type": "uint32",
+        "id": 2
+       }
+      }
+     }
+    }
+   },
+   "fund": {
+    "nested": {
+     "vote_info": {
+      "fields": {
+       "project_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "weight": {
+        "type": "uint32",
+        "id": 2
+       },
+       "expiration": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "update_vote_arguments": {
+      "fields": {
+       "voter": {
+        "type": "bytes",
+        "id": 1
+       },
+       "project_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "weight": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "update_vote_result": {
+      "fields": {}
+     },
+     "get_user_votes_arguments": {
+      "fields": {
+       "voter": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "get_user_votes_result": {
+      "fields": {
+       "votes": {
+        "rule": "repeated",
+        "type": "vote_info",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "pool_registered": {
+   "type": "common.address",
+   "argument": "common.address"
+  },
+  "preference_set": {
+   "type": "poolvoteskfs.set_preference_args",
+   "argument": "poolvoteskfs.set_preference_args"
+  },
+  "pool_votes_synced": {
+   "type": "",
+   "argument": ""
+  }
+ }
+}

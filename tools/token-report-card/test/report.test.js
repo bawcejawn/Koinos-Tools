@@ -1,7 +1,7 @@
 // Token report card: every reason, the grade math, and whole report cards against a pretend node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADING, KOIN as LIB_KOIN, changesReason, codeReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
+import { GRADING, KOIN as LIB_KOIN, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
 import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
 import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
 
@@ -68,6 +68,26 @@ test('code and changes: system, verified, template, fake template, unknown, chan
   const locked = { isLaunchToken: true, knownTemplate: 'x', uploadNeedsContract: true, settings: { code_locked: true } };
   assert.equal(changesReason(c(), locked).level, 'good');
   assert.equal(changesReason(c(), { ...locked, uploadNeedsContract: false }).level, 'warn', 'the setting alone is not enough');
+});
+
+test('powers: from the code audit; hidden functions are bad, mint/pause/block warn, none is good', () => {
+  const c = (audit) => ({ isContract: true, state: { system: false }, audit });
+  const mint = { id: 'mint', level: 'watch', words: 'Can create new coins (more supply).', functions: ['mint'] };
+  const fam = { codeRead: true, name: 'Token', confidence: 'likely', members: 3, methods: ['transfer', 'mint'], powers: [mint], hidden: [], guards: ['owner'] };
+  assert.equal(powersReason({ isContract: false }), null);
+  assert.equal(powersReason(c(fam), { isLaunchToken: true }), null, 'the launch template is read in full above');
+  assert.equal(powersReason({ isContract: true, state: { system: true }, audit: fam }), null);
+  assert.equal(powersReason(c(null)).level, 'unknown');
+  const w = powersReason(c(fam));
+  assert.equal(w.level, 'warn');
+  assert.match(w.title, /can mint more/);
+  assert.match(w.detail, /owner controls/);
+  assert.equal(powersReason(c({ ...fam, hidden: ['drain'] })).level, 'bad');
+  assert.equal(powersReason(c({ ...fam, powers: [{ id: 'key-upgrade', level: 'note', words: 'x', functions: [] }] })).level, 'good');
+  const known = codeReason(c({ ...fam, confidence: 'known', name: 'Discover Koinos token template', source: [{ where: 'therexdev/discover-koinos', url: 'https://github.com/therexdev/discover-koinos' }] }));
+  assert.equal(known.level, 'info');
+  assert.match(known.title, /known code \(Discover Koinos token template\)/);
+  assert.match(known.detail, /2 other contracts/);
 });
 
 test('taxes: only the launch template is read; high taxes warn', () => {

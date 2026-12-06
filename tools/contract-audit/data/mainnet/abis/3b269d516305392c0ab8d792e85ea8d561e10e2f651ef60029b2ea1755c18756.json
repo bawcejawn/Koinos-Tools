@@ -1,0 +1,26 @@
+{
+ "methods": {
+  "get_account_rc": {
+   "argument": "manasharing.get_account_rc_arguments",
+   "return": "manasharing.get_account_rc_result",
+   "description": "Get the RC available for an account",
+   "entry-point": "0x2d464aab",
+   "read-only": true
+  },
+  "set_metadata": {
+   "argument": "manasharing.set_metadata_arguments",
+   "return": "manasharing.empty_object",
+   "description": "Set contract's metadata",
+   "entry-point": "0x3d59af19",
+   "read-only": false
+  },
+  "get_metadata": {
+   "argument": "manasharing.get_metadata_arguments",
+   "return": "manasharing.contract_metadata",
+   "description": "Get contract's metadata",
+   "entry-point": "0xfcf7a68f",
+   "read-only": true
+  }
+ },
+ "types": "CoIDCiBhc3NlbWJseS9wcm90by9tYW5hc2hhcmluZy5wcm90bxILbWFuYXNoYXJpbmcaFGtvaW5vcy9vcHRpb25zLnByb3RvIjoKGGdldF9hY2NvdW50X3JjX2FyZ3VtZW50cxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50IisKFWdldF9hY2NvdW50X3JjX3Jlc3VsdBISCgJyYxgBIAEoBEICMAFSAnJjImUKFnNldF9tZXRhZGF0YV9hcmd1bWVudHMSSwoRY29udHJhY3RfbWV0YWRhdGEYASABKAsyHi5tYW5hc2hhcmluZy5jb250cmFjdF9tZXRhZGF0YVIQY29udHJhY3RNZXRhZGF0YSIYChZnZXRfbWV0YWRhdGFfYXJndW1lbnRzIg4KDGVtcHR5X29iamVjdCI5ChFjb250cmFjdF9tZXRhZGF0YRIkCgxtYXhfcmNfbGltaXQYASABKARCAjABUgptYXhSY0xpbWl0YgZwcm90bzMKjwQKHGtvaW5vcy9jaGFpbi9hdXRob3JpdHkucHJvdG8SDGtvaW5vcy5jaGFpbhoUa29pbm9zL29wdGlvbnMucHJvdG8ifwoJY2FsbF9kYXRhEiUKC2NvbnRyYWN0X2lkGAEgASgMQgSAtRgGUgpjb250cmFjdElkEh8KC2VudHJ5X3BvaW50GAIgASgNUgplbnRyeVBvaW50EhYKBmNhbGxlchgDIAEoDFIGY2FsbGVyEhIKBGRhdGEYBCABKAxSBGRhdGEihgEKE2F1dGhvcml6ZV9hcmd1bWVudHMSNAoEdHlwZRgBIAEoDjIgLmtvaW5vcy5jaGFpbi5hdXRob3JpemF0aW9uX3R5cGVSBHR5cGUSMAoEY2FsbBgCIAEoCzIXLmtvaW5vcy5jaGFpbi5jYWxsX2RhdGFIAFIEY2FsbIgBAUIHCgVfY2FsbCIoChBhdXRob3JpemVfcmVzdWx0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSpZChJhdXRob3JpemF0aW9uX3R5cGUSEQoNY29udHJhY3RfY2FsbBAAEhsKF3RyYW5zYWN0aW9uX2FwcGxpY2F0aW9uEAESEwoPY29udHJhY3RfdXBsb2FkEAJCNFoyZ2l0aHViLmNvbS9rb2lub3Mva29pbm9zLXByb3RvLWdvbGFuZy9rb2lub3MvY2hhaW5iBnByb3RvMw=="
+}

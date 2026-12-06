@@ -355,3 +355,25 @@ test('a held Koinos Tools launch token gets a finding with every option, and tem
   assert.equal(templateOf('579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6').name, 'Koinos Tools token lock, template /2 (build 3)');
   assert.equal(templateOf('ab'.repeat(32)), null);
 });
+
+test('code audit: a held token whose code can mint or hide functions gets a finding; the audit names unknown spenders', async () => {
+  const { readFileSync } = await import('node:fs');
+  const audit = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
+  const k = buildKnowledge({ chainId: MAINNET_CHAIN_ID, codeAudit: audit });
+  assert.ok(k.audit.byAddress.size > 1000, 'the audit is used on mainnet');
+  assert.equal(buildKnowledge({ chainId: 'other', codeAudit: audit }).audit, null, 'never on another chain');
+  const family = { codeRead: true, level: 'watch', name: 'Token', confidence: 'likely', kind: 'token', powers: [{ id: 'mint', level: 'watch', words: 'Can create new coins (more supply).', functions: ['mint'] }], hidden: [] };
+  const held = (audit) => ({ address: W, symbol: 'ABC', decimals: 0, balance: 5n, audit });
+  const f = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [held(family)], allowanceRows: [], activity: { available: true }, failed: [] });
+  const x = f.find((y) => y.kind === 'token-code');
+  assert.equal(x.level, 'info');
+  assert.match(x.detail, /Can create new coins/);
+  const hidden = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [held({ ...family, hidden: ['drain'] })], allowanceRows: [], activity: { available: true }, failed: [] });
+  assert.equal(hidden.find((y) => y.kind === 'token-code').level, 'warning');
+  const calm = buildFindings({ owner: W, network: 'mainnet', contracts: new Map(), tokens: [held({ ...family, level: 'note', powers: [] })], allowanceRows: [], activity: { available: true }, failed: [] });
+  assert.equal(calm.find((y) => y.kind === 'token-code'), undefined);
+  const spender = { address: W, isContract: true, state: { exists: true }, rule: { level: 'one-key' }, audit: { ...family, name: 'Smart wallet', kind: 'smart-wallet' } };
+  const row = { token: { address: W, symbol: 'ABC', decimals: 0 }, spender: W, value: 5n, unlimited: false };
+  const s = buildFindings({ owner: '1x', network: 'mainnet', contracts: new Map([[W, spender]]), tokens: [], allowanceRows: [row], activity: { available: true }, failed: [] });
+  assert.match(s.find((y) => y.kind === 'allowance').detail, /Its code is: Smart wallet\./);
+});

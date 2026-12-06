@@ -1,0 +1,382 @@
+{
+ "methods": {
+  "register": {
+   "argument": "modsignopenid.register_arguments",
+   "return": "",
+   "description": "",
+   "entry_point": 2272792485,
+   "read_only": false,
+   "entry-point": "0x87780fa5",
+   "read-only": false
+  },
+  "unregister": {
+   "argument": "modsignopenid.unregister_arguments",
+   "return": "",
+   "description": "",
+   "entry_point": 1408118084,
+   "read_only": false,
+   "entry-point": "0x53ee2d44",
+   "read-only": false
+  },
+  "is_valid_signature": {
+   "argument": "modsign.is_valid_signature_args",
+   "return": "modsign.is_valid_signature_result",
+   "description": "",
+   "entry_point": 1253549243,
+   "read_only": false,
+   "entry-point": "0x4ab7a4bb",
+   "read-only": false
+  },
+  "get_credentials": {
+   "argument": "modsignopenid.get_credentials_args",
+   "return": "modsignopenid.get_credentials_result",
+   "description": "Get credential pairs",
+   "entry_point": 2161188462,
+   "read_only": true,
+   "entry-point": "0x80d11e6e",
+   "read-only": true
+  },
+  "get_address": {
+   "argument": "modsignopenid.get_address_args",
+   "return": "modsignopenid.address",
+   "description": "Get address by sub",
+   "entry_point": 2786780648,
+   "read_only": true,
+   "entry-point": "0xa61ae5e8",
+   "read-only": true
+  },
+  "get_cert": {
+   "argument": "modsignopenid.get_cert_args",
+   "return": "modsignopenid.cert",
+   "description": "Get user data",
+   "entry_point": 1956240889,
+   "read_only": true,
+   "entry-point": "0x7499ddf9",
+   "read-only": true
+  },
+  "set_cert": {
+   "argument": "modsignopenid.set_cert_args",
+   "return": "",
+   "description": "Set user data",
+   "entry_point": 937302891,
+   "read_only": false,
+   "entry-point": "0x37de1b6b",
+   "read-only": false
+  },
+  "on_install": {
+   "argument": "modsign.on_install_args",
+   "return": "",
+   "description": "",
+   "entry_point": 3548460345,
+   "read_only": false,
+   "entry-point": "0xd3813539",
+   "read-only": false
+  },
+  "manifest": {
+   "argument": "",
+   "return": "modsign.manifest",
+   "description": "",
+   "entry_point": 95661042,
+   "read_only": true,
+   "entry-point": "0x05b3abf2",
+   "read-only": true
+  },
+  "on_uninstall": {
+   "argument": "modsign.on_uninstall_args",
+   "return": "",
+   "description": "Handles the uninstallation of the module. This method is called when the module is uninstalled. It can include logic for cleanup tasks, such as removing storage or other resources used by the module.",
+   "entry_point": 846787204,
+   "read_only": false,
+   "entry-point": "0x3278f284",
+   "read-only": false
+  },
+  "is_type": {
+   "argument": "modsign.is_type_args",
+   "return": "modsign.is_type_result",
+   "description": "Checks if the module matches a specific type. This method is called to verify if the module is of a certain type. It returns a boolean indicating whether the module type matches the provided type ID.",
+   "entry_point": 3036447173,
+   "read_only": true,
+   "entry-point": "0xb4fc81c5",
+   "read-only": true
+  }
+ },
+ "types": "CpsGChNtb2RzaWdub3BlbmlkLnByb3RvEg1tb2RzaWdub3BlbmlkGhRrb2lub3Mvb3B0aW9ucy5wcm90byIwCgpjcmVkZW50aWFsEhAKA3N1YhgBIAEoCVIDc3ViEhAKA2lzcxgCIAEoCVIDaXNzIlUKA2p3dBIWCgZoZWFkZXIYASABKAxSBmhlYWRlchIYCgdwYXlsb2FkGAIgASgMUgdwYXlsb2FkEhwKCXNpZ25hdHVyZRgDIAEoDFIJc2lnbmF0dXJlIlIKEnJlZ2lzdGVyX2FyZ3VtZW50cxIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyEhAKA3N1YhgCIAEoCVIDc3ViEhAKA2lzcxgDIAEoCVIDaXNzIlQKFHVucmVnaXN0ZXJfYXJndW1lbnRzEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXISEAoDc3ViGAIgASgJUgNzdWISEAoDaXNzGAMgASgJUgNpc3MiMAoUZ2V0X2NyZWRlbnRpYWxzX2FyZ3MSGAoEdXNlchgBIAEoDEIEgLUYBlIEdXNlciJJChZnZXRfY3JlZGVudGlhbHNfcmVzdWx0Ei8KBXZhbHVlGAEgAygLMhkubW9kc2lnbm9wZW5pZC5jcmVkZW50aWFsUgV2YWx1ZSI2ChBnZXRfYWRkcmVzc19hcmdzEhAKA3N1YhgBIAEoCVIDc3ViEhAKA2lzcxgCIAEoCVIDaXNzIiUKB2FkZHJlc3MSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIjcKBGNlcnQSHQoKcHVibGljX2tleRgBIAEoDFIJcHVibGljS2V5EhAKA2lzcxgCIAEoCVIDaXNzIiEKDWdldF9jZXJ0X2FyZ3MSEAoDa2lkGAEgASgJUgNraWQibAoNc2V0X2NlcnRfYXJncxIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyEhAKA2tpZBgCIAEoCVIDa2lkEh0KCnB1YmxpY19rZXkYAyABKAxSCXB1YmxpY0tleRIQCgNpc3MYBCABKAlSA2lzc2IGcHJvdG8zCvkDChVtb2RzaWduL21vZHNpZ24ucHJvdG8SB21vZHNpZ24aFGtvaW5vcy9vcHRpb25zLnByb3RvIiUKD29uX2luc3RhbGxfYXJncxISCgRkYXRhGAEgASgMUgRkYXRhIicKEW9uX3VuaW5zdGFsbF9hcmdzEhIKBGRhdGEYASABKAxSBGRhdGEiJwoMaXNfdHlwZV9hcmdzEhcKB3R5cGVfaWQYASABKA1SBnR5cGVJZCImCg5pc190eXBlX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUicwoIbWFuaWZlc3QSEgoEbmFtZRgBIAEoCVIEbmFtZRIXCgd0eXBlX2lkGAIgASgNUgZ0eXBlSWQSGAoHdmVyc2lvbhgDIAEoCVIHdmVyc2lvbhIgCgtkZXNjcmlwdGlvbhgEIAEoCVILZGVzY3JpcHRpb24icAoXaXNfdmFsaWRfc2lnbmF0dXJlX2FyZ3MSHAoGc2VuZGVyGAEgASgMQgSAtRgGUgZzZW5kZXISHAoJc2lnbmF0dXJlGAIgASgMUglzaWduYXR1cmUSGQoFdHhfaWQYAyABKAxCBIC1GAJSBHR4SWQiMQoZaXNfdmFsaWRfc2lnbmF0dXJlX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWViBnByb3RvMwocCgtlbXB0eS5wcm90bxIFZW1wdHliBnByb3RvMw==",
+ "koilib_types": {
+  "nested": {
+   "modsignopenid": {
+    "nested": {
+     "credential": {
+      "fields": {
+       "sub": {
+        "type": "string",
+        "id": 1
+       },
+       "iss": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "jwt": {
+      "fields": {
+       "header": {
+        "type": "bytes",
+        "id": 1
+       },
+       "payload": {
+        "type": "bytes",
+        "id": 2
+       },
+       "signature": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "register_arguments": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "sub": {
+        "type": "string",
+        "id": 2
+       },
+       "iss": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "unregister_arguments": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "sub": {
+        "type": "string",
+        "id": 2
+       },
+       "iss": {
+        "type": "string",
+        "id": 3
+       }
+      }
+     },
+     "get_credentials_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_credentials_result": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "credential",
+        "id": 1
+       }
+      }
+     },
+     "get_address_args": {
+      "fields": {
+       "sub": {
+        "type": "string",
+        "id": 1
+       },
+       "iss": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "cert": {
+      "fields": {
+       "public_key": {
+        "type": "bytes",
+        "id": 1
+       },
+       "iss": {
+        "type": "string",
+        "id": 2
+       }
+      }
+     },
+     "get_cert_args": {
+      "fields": {
+       "kid": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "set_cert_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "kid": {
+        "type": "string",
+        "id": 2
+       },
+       "public_key": {
+        "type": "bytes",
+        "id": 3
+       },
+       "iss": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "modsign": {
+    "nested": {
+     "on_install_args": {
+      "fields": {
+       "data": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "on_uninstall_args": {
+      "fields": {
+       "data": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "is_type_args": {
+      "fields": {
+       "type_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "is_type_result": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "manifest": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "type_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "version": {
+        "type": "string",
+        "id": 3
+       },
+       "description": {
+        "type": "string",
+        "id": 4
+       }
+      }
+     },
+     "is_valid_signature_args": {
+      "fields": {
+       "sender": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "signature": {
+        "type": "bytes",
+        "id": 2
+       },
+       "tx_id": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "is_valid_signature_result": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "empty": {}
+  }
+ }
+}
