@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { LAUNCH_TOKEN_ABI } from '../src/abi.js';
-import { buildOwnerAction, launchToken, sendOwnerAction } from '../src/launch.js';
-import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf } from '../src/settings.js';
+import { buildLaunchOperations, buildOwnerAction, launchToken, readLaunchForm, sendOwnerAction } from '../src/launch.js';
+import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf, teamVested } from '../src/settings.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
@@ -66,7 +66,10 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   const runDir = mkdtempSync(join(tmpdir(), 'token-launch-test-'));
-  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  // Started 45 days in the past, so the /2 options' dates (limits, trading start, minting, team share)
+  // can be passed with skipTime instead of waiting.
+  const DAY = 86_400_000;
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -45 * DAY, log: (m) => t.diagnostic(m) });
   t.after(async () => {
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
@@ -128,7 +131,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(s.initial_supply, 1_000_000n * E8);
     assert.equal(s.max_tax_bps, 1000);
     assert.equal(launched.info.codeSha256, TEMPLATE_SHA256);
-    assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/1');
+    assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/2');
     assert.equal(launched.info.uploadNeedsContract, true);
     assert.deepEqual(launched.info.exempt, [OWNER]);
     assert.deepEqual(launched.info.pools, []);
@@ -496,6 +499,222 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await runOps(Number(process.env.STRESS_STEPS ?? 80) / 2);
     tt.diagnostic(`random transfers: ${tally.passed} went through, ${tally.refused} refused as the model said`);
     assert.ok(tally.passed > 0 && tally.refused > 0, 'the run tried both good and bad transfers');
+  });
+
+  // ---------- Template /2 options: each one works, and each can only move in holders' favour ----------
+  await t.test('template /2 options: team share, minting, launch limits, trading start, tax burn share, about', async (tt) => {
+    const head = async () => Number((await provider.getHeadInfo()).head_block_time);
+    const w1 = await chain.newAccount({ koin: '1000', token: '0' });
+    const w2 = await chain.newAccount({ koin: '1000', token: '0' });
+    const w3 = await chain.newAccount({ koin: '1000', token: '0' });
+    const W1 = w1.getAddress();
+    const W2 = w2.getAddress();
+    const W3 = w3.getAddress();
+    const TEAM = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    const TAXW = new Signer({ privateKey: randomBytes(32) }).getAddress();
+    const relayKey = await chain.newAccount({ koin: '1000', token: '0' });
+    const RP = relayKey.getAddress();
+    await chain.send([{ upload_contract: { contract_id: RP, bytecode: utils.encodeBase64url(readFileSync(RELAY)), abi: '' } }], [relayKey]);
+    const sendOps = async (signer, ops) => {
+      signer.provider = provider;
+      const tx = new Transaction({ signer, provider, options: { rcLimit: '200000000' } });
+      for (const o of ops) await tx.pushOperation(o);
+      const receipt = await tx.send();
+      if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+      await tx.wait('byBlock', 60_000);
+    };
+    const fns = (id, signer) => new Contract({ id, abi: LAUNCH_TOKEN_ABI, provider, signer }).functions;
+    const op = async (id, signer, name, args) => (await fns(id, signer)[name](args, { onlyOperation: true })).operation;
+    const viaRelay = async (id, name, args) => {
+      const o = await op(id, undefined, name, args);
+      const entry = Buffer.alloc(4);
+      entry.writeUInt32BE(o.call_contract.entry_point);
+      const a = Buffer.concat([Buffer.from(utils.decodeBase58(id)), entry, Buffer.from(utils.decodeBase64url(o.call_contract.args))]);
+      return { call_contract: { contract_id: RP, entry_point: 1, args: utils.encodeBase64url(a) } };
+    };
+    const settingsOf = async (id) => (await readLaunchToken(url, id)).settings;
+    const supplyOf = async (id) => BigInt((await fns(id).total_supply()).result?.value ?? '0');
+
+    // The contract itself refuses dishonest options, even when a launch skips the page's checks.
+    await tt.test('the contract refuses options outside the honest limits', async () => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      const T = key.getAddress();
+      const now = await head();
+      const base = readLaunchForm({ name: 'Bad', symbol: 'BAD', decimals: '0', supply: '1000000', owner: W1, buyTax: '0', sellTax: '0', lockCode: true }, now).args;
+      const bad = [
+        [{ max_wallet: '10', limits_end_ms: String(now + DAY) }, /at least 0\.1% of the supply/],
+        [{ max_tx: '5000', limits_end_ms: String(now + 31 * DAY) }, /end within 30 days/],
+        [{ max_tx: '5000' }, /end within 30 days/],
+        [{ trading_start_ms: String(now + 31 * DAY) }, /within 30 days/],
+        [{ team_amount: '100', team_wallet: TEAM, team_end_ms: String(now + 29 * DAY) }, /at least 30 days/],
+        [{ team_amount: '100', team_wallet: T, team_end_ms: String(now + 40 * DAY) }, /another wallet/],
+        [{ team_amount: '0', team_wallet: TEAM }, /no team share/],
+        [{ mint_cap: '999999', mint_end_ms: String(now + DAY) }, /at least the supply/],
+        [{ mint_cap: '2000000', mint_end_ms: '0' }, /within 10 years/],
+        [{ mint_cap: '0', mint_end_ms: String(now + DAY) }, /fixed supply has no mint end/],
+        [{ tax_burn_bps: 10001 }, /0% to 100%/],
+        [{ website: 'javascript:alert(1)' }, /https:\/\//],
+        [{ logo_url: 'https://x.test/"><script>' }, /https:\/\//],
+      ];
+      for (const [change, why] of bad) {
+        const ops = await buildLaunchOperations({ token: T, bytecode, args: { ...base, ...change } });
+        await assert.rejects(chain.send(ops, [key]), why, JSON.stringify(change));
+      }
+    });
+
+    // One token with most options on: 0 decimals, 1,000,000 for the owner + 100,000 team share.
+    const key4 = await chain.newAccount({ koin: '500', token: '0' });
+    const T4 = key4.getAddress();
+    const L4 = await launchToken({
+      provider, nodeUrl: url, signer: key4, bytecode, network: 'test',
+      form: {
+        name: 'Options Test', symbol: 'OPT', decimals: '0', supply: '1000000', owner: W1, buyTax: '0', sellTax: '10', taxTo: TAXW, taxBurnPercent: '50',
+        lockCode: false, team: true, teamAmount: '100000', teamWallet: TEAM, teamDays: '30', teamCliffDays: '0',
+        mintable: true, mintCap: '1200000', mintDays: '20', limits: true, maxWalletPercent: '2', maxTxPercent: '1', limitsDays: '2',
+        tradingDelay: true, tradingHours: '12', logoUrl: 'https://example.com/logo.png', website: 'https://example.com', description: 'Options test.',
+      },
+    });
+    const s4 = L4.info.settings;
+    await tt.test('launch: every option reads back from the chain', async () => {
+      assert.equal(s4.template, 'koinos-tools-launch-token/2');
+      assert.equal(s4.initial_supply, 1_000_000n);
+      assert.equal(s4.team_amount, 100_000n);
+      assert.equal(s4.minted, 1_100_000n);
+      assert.equal(s4.mint_cap, 1_200_000n);
+      assert.equal(s4.max_wallet, 22_000n);
+      assert.equal(s4.max_tx, 11_000n);
+      assert.equal(s4.tax_burn_bps, 5000);
+      assert.equal(s4.website, 'https://example.com');
+      assert.ok(s4.trading_start_ms > s4.launched_ms && s4.limits_end_ms > s4.launched_ms);
+      assert.equal(await supplyOf(T4), 1_100_000n);
+      assert.equal(await balance(T4, T4), 100_000n, 'the token address holds the team share, in plain sight');
+      assert.equal(await balance(W1, T4), 1_000_000n);
+      const d = describeLaunchToken(L4.info, await head());
+      assert.equal(d.level, 'warning', 'open minting and an unlocked code are warnings');
+      assert.match(d.lines.join(' '), /NOT a fixed supply/);
+      assert.match(d.lines.join(' '), /Team share: 100,000 OPT/);
+    });
+
+    await tt.test('trading start: before it, nobody but the owner trades with a pool, not even a tax-free address', async () => {
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_pool', params: { address: RP, enabled: true }, network: 'test' });
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_tax_exempt', params: { address: W3, enabled: true }, network: 'test' });
+      // The owner adds "liquidity" (sends to the pool) before trading opens: allowed.
+      await sendOps(w1, [await op(T4, w1, 'transfer', { from: W1, to: RP, value: '500000' })]);
+      await sendOps(w1, [await op(T4, w1, 'transfer', { from: W1, to: W3, value: '30000' })]);
+      // W3 is tax-free but not the owner: still waits for trading to open.
+      await assert.rejects(sendOps(w3, [await op(T4, w3, 'transfer', { from: W3, to: RP, value: '10' })]), /trading has not started yet/);
+      await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '10' })]), /trading has not started yet/);
+      // It can only move sooner.
+      const later = (await settingsOf(T4)).trading_start_ms + DAY;
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'set_trading_start', { time_ms: String(later) })]), /only open sooner/);
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_trading_start', params: {}, network: 'test' });
+      assert.equal((await settingsOf(T4)).trading_start_ms, 0);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'set_trading_start', { time_ms: String(later) })]), /only open sooner/);
+    });
+
+    await tt.test('launch limits: per trade and per wallet, pools and tax-free addresses skip them, they only loosen', async () => {
+      // A buy over 1% of the supply (11,000) is refused; at the limit it passes.
+      await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '11001' })]), /over the launch limit of 11000/);
+      await sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '11000' })]);
+      await sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '11000' })]);
+      // W2 holds 22,000 = 2%: one more token is over the wallet limit, by a buy or a plain send.
+      await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '1' })]), /more than the launch limit of 22000/);
+      await sendOps(w1, [await op(T4, w1, 'transfer', { from: W1, to: W2, value: '1' })]); // the owner is tax-free: skips the limits
+      await sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: W3, value: '1' })]); // to a tax-free address: skips them too
+      // A sell over the trade limit is refused (W2 pays the 10% sell tax on top when it goes through).
+      await assert.rejects(sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: RP, value: '11001' })]), /over the launch limit/);
+      // Tighter is refused; looser and removing work.
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'loosen_limits', { max_wallet: '21000', max_tx: '11000', limits_end_ms: String(s4.limits_end_ms) })]), /only go up or be removed/);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'loosen_limits', { max_wallet: '22000', max_tx: '11000', limits_end_ms: String(s4.limits_end_ms + DAY) })]), /only end sooner/);
+      await sendOps(w1, [await op(T4, w1, 'loosen_limits', { max_wallet: '50000', max_tx: '11000', limits_end_ms: String(s4.limits_end_ms) })]);
+      await sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '11000' })]);
+      // After the end date they are off by themselves.
+      await chain.skipTime(3 * DAY);
+      await sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '40000' })]);
+      assert.match(describeLaunchToken(await readLaunchToken(url, T4), await head()).lines.join(' '), /Launch limits: Ended/);
+    });
+
+    await tt.test('team share: only claim_team moves it, only to the team wallet, never faster than the schedule', async () => {
+      // Even the token address's own key (the code is not locked) can't move, approve or burn it.
+      await assert.rejects(sendOps(key4, [await op(T4, key4, 'transfer', { from: T4, to: W2, value: '1' })]), /leaves only through claim_team/);
+      await assert.rejects(sendOps(key4, [await op(T4, key4, 'approve', { owner: T4, spender: W2, value: '1' })]), /can't approve/);
+      await assert.rejects(sendOps(key4, [await op(T4, key4, 'burn', { from: T4, value: '1' })]), /can't be burned/);
+      // The limits test before this one moved the chain 3 days on.
+      await sendOps(w2, [await op(T4, w2, 'claim_team', {})]); // anyone may ask
+      const s = await settingsOf(T4);
+      const now = await head();
+      assert.ok(s.team_claimed > 0n && s.team_claimed <= teamVested(s, now), 'never more than has unlocked');
+      assert.ok(s.team_claimed < 100_000n / 9n, 'about a tenth after 3 of 30 days, not more');
+      assert.equal(await balance(TEAM, T4), s.team_claimed);
+      assert.equal(await balance(T4, T4), 100_000n - s.team_claimed);
+      assert.equal(await supplyOf(T4), 1_100_000n, 'claiming moves tokens, it makes none');
+    });
+
+    await tt.test('a cliff: nothing unlocks before it', async () => {
+      const k = await chain.newAccount({ koin: '500', token: '0' });
+      const T = k.getAddress();
+      await launchToken({ provider, nodeUrl: url, signer: k, bytecode, network: 'test',
+        form: { name: 'Cliff', symbol: 'CLF', decimals: '0', supply: '1000', owner: W1, buyTax: '0', sellTax: '0', lockCode: true, team: true, teamAmount: '1000', teamWallet: TEAM, teamDays: '60', teamCliffDays: '10' } });
+      await chain.skipTime(DAY);
+      await assert.rejects(sendOps(w2, [await op(T, w2, 'claim_team', {})]), /no team tokens have unlocked yet/);
+    });
+
+    await tt.test('tax burn share: half the sell tax is burned, half goes to the tax wallet; the share only goes up', async () => {
+      const before = { supply: await supplyOf(T4), tax: await balance(TAXW, T4), seller: await balance(W2, T4), pool: await balance(RP, T4) };
+      await sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: RP, value: '1000' })]);
+      assert.equal(await balance(RP, T4), before.pool + 1000n);
+      assert.equal(await balance(W2, T4), before.seller - 1100n);
+      assert.equal(await balance(TAXW, T4), before.tax + 50n);
+      assert.equal(await supplyOf(T4), before.supply - 50n);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'set_tax_burn', { tax_burn_bps: 4999 })]), /only go up/);
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_tax_burn', params: { percent: '100' }, network: 'test' });
+      const t2 = await balance(TAXW, T4);
+      await sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: RP, value: '1000' })]);
+      assert.equal(await balance(TAXW, T4), t2, 'all burned now');
+    });
+
+    await tt.test('minting: only the owner, only up to the cap, only before the end; the cap only goes down', async () => {
+      await assert.rejects(sendOps(w2, [await op(T4, w2, 'mint', { to: W2, value: '1' })]), /authoriz|owner/i);
+      const s = await settingsOf(T4);
+      const room = s.mint_cap - s.minted;
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'mint', { to: W2, value: String(room + 1n) })]), /pass the mint cap/);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'mint', { to: T4, value: '1' })]), /own address/);
+      const supply = await supplyOf(T4);
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'mint', params: { address: W3, amount: '50000' }, network: 'test' });
+      assert.equal(await supplyOf(T4), supply + 50_000n);
+      assert.equal((await settingsOf(T4)).minted, s.minted + 50_000n);
+      // Burning never makes room under the cap: minted counts every token ever made.
+      await sendOps(w3, [await op(T4, w3, 'burn', { from: W3, value: '10000' })]);
+      assert.equal((await settingsOf(T4)).minted, s.minted + 50_000n);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'limit_minting', { mint_cap: String(s.mint_cap + 1n), mint_end_ms: String(s.mint_end_ms) })]), /only go down/);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'limit_minting', { mint_cap: String(s.mint_cap), mint_end_ms: String(s.mint_end_ms + 1) })]), /only end sooner/);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'limit_minting', { mint_cap: String(s.minted + 49_999n), mint_end_ms: String(s.mint_end_ms) })]), /not below what was already made/);
+      await sendOps(w1, [await op(T4, w1, 'limit_minting', { mint_cap: String(s.minted + 60_000n), mint_end_ms: String(s.mint_end_ms) })]);
+      // After the end date (20 days), minting is over for good.
+      await chain.skipTime(17 * DAY);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'mint', { to: W3, value: '1' })]), /minting has ended for good/);
+      assert.match(describeLaunchToken(await readLaunchToken(url, T4), await head()).lines.join(' '), /Minting has ended for good/);
+    });
+
+    await tt.test('about: owner-only, links checked by the contract, every change counted', async () => {
+      await assert.rejects(sendOps(w2, [await op(T4, w2, 'set_metadata', { logo_url: '', website: 'https://evil.test', description: '' })]), /authoriz|owner/i);
+      await assert.rejects(sendOps(w1, [await op(T4, w1, 'set_metadata', { logo_url: '', website: 'https://a.test/ x', description: '' })]), /https:\/\//);
+      await sendOwnerAction({ provider, nodeUrl: url, signer: w1, token: T4, action: 'set_metadata', params: { website: 'https://new.example.com', description: 'New words.' }, network: 'test' });
+      const s = await settingsOf(T4);
+      assert.equal(s.website, 'https://new.example.com');
+      assert.equal(s.logo_url, '');
+      assert.equal(s.metadata_changes, 1);
+    });
+
+    await tt.test('the team share keeps unlocking after everything else, to the team wallet only', async () => {
+      await chain.skipTime(10 * DAY);
+      await sendOps(w3, [await op(T4, w3, 'claim_team', {})]);
+      const s = await settingsOf(T4);
+      assert.equal(s.team_claimed, 100_000n, 'all of it after the end date');
+      assert.equal(await balance(TEAM, T4), 100_000n);
+      assert.equal(await balance(T4, T4), 0n);
+      await assert.rejects(sendOps(w3, [await op(T4, w3, 'claim_team', {})]), /all claimed/);
+    });
   });
 
   await t.test('giving up ownership freezes the settings forever', async () => {

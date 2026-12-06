@@ -15,7 +15,10 @@ import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
-import { MAX_TAX_BPS, TEMPLATE_SHA256, bpsToPercent, formatAmount, parseAmount, percentToBps, readLaunchToken } from './settings.js';
+import {
+  DAY_MS, MAX_FUTURE_DAYS, MAX_LAUNCH_RULE_DAYS, MAX_TAX_BPS, MIN_TEAM_VEST_DAYS, TEMPLATE_SHA256, bpsToPercent, dateText, formatAmount, parseAmount,
+  percentToBps, readLaunchToken, sharePercentToBps,
+} from './settings.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -28,11 +31,24 @@ const REFUSE = 'The transaction is not the one that was built';
 
 // ---------- the form ----------
 
+const HOUR_MS = 3600 * 1000;
+const LINK = /^https:\/\/[\x21-\x7e]{1,192}$/;
+const BAD_LINK_SIGN = /["'<>\\`]/;
+
+function wholeNumber(text, min, max) {
+  const t = String(text ?? '').trim();
+  if (!/^\d{1,5}$/.test(t)) return NaN;
+  const n = Number(t);
+  return n >= min && n <= max ? n : NaN;
+}
+
 /**
  * The launch form in plain text -> { args, problems }. args is initialize's arguments (numbers as
  * strings, the way koilib wants them); problems is a list of plain sentences (empty when all is well).
+ * Dates are typed as days (or hours) from now; nowMs is the time they count from. Minimums get an hour
+ * of room so the block's time, a little later than the page's, still passes the contract's checks.
  */
-export function readLaunchForm(form) {
+export function readLaunchForm(form, nowMs = Date.now()) {
   const problems = [];
   const name = String(form.name ?? '').trim();
   const symbol = String(form.symbol ?? '').trim().toUpperCase();
@@ -68,32 +84,162 @@ export function readLaunchForm(form) {
   if ((buy > 0 || sell > 0) && !form.burnTax && !ADDRESS.test(taxTo)) problems.push('Tax wallet: paste the wallet that receives the tax, or tick "burn the tax".');
   if (form.token && owner === form.token) problems.push('The owner must be another wallet, not the new token address.');
   if (form.token && taxTo && taxTo === form.token) problems.push('The tax wallet must be another wallet, not the new token address.');
+  const dec = Number.isInteger(decimals) ? decimals : 0;
+  const amountOf = (field, label) => {
+    try {
+      return parseAmount(form[field], dec);
+    } catch (e) {
+      problems.push(`${label}: ${e.message}`);
+      return 0n;
+    }
+  };
+
+  // Team share: extra tokens, held by the token and unlocked bit by bit to the team wallet.
+  let team = 0n;
+  let teamWallet = '';
+  let teamEnd = 0;
+  let teamCliff = 0;
+  if (form.team) {
+    team = amountOf('teamAmount', 'Team share');
+    if (team === 0n) problems.push('Team share: type how many tokens the team gets, or untick the team share.');
+    teamWallet = String(form.teamWallet ?? '').trim();
+    if (!ADDRESS.test(teamWallet)) problems.push('Team wallet: paste the wallet that receives the team share as it unlocks.');
+    if (form.token && teamWallet === form.token) problems.push('The team wallet must be another wallet, not the new token address.');
+    const days = wholeNumber(form.teamDays, MIN_TEAM_VEST_DAYS, MAX_FUTURE_DAYS);
+    const cliffDays = wholeNumber(form.teamCliffDays || '0', 0, MAX_FUTURE_DAYS);
+    if (Number.isNaN(days)) problems.push(`Team unlock time: ${MIN_TEAM_VEST_DAYS} to ${MAX_FUTURE_DAYS} days (a team share must unlock over at least ${MIN_TEAM_VEST_DAYS} days).`);
+    else if (Number.isNaN(cliffDays) || cliffDays > days) problems.push('Team cliff: 0 days up to the unlock time.');
+    else {
+      // The end gets an hour of room (minimum 30 days at the block's time); the cliff never passes the end.
+      teamEnd = nowMs + days * DAY_MS + HOUR_MS;
+      teamCliff = cliffDays > 0 ? Math.min(nowMs + cliffDays * DAY_MS + HOUR_MS, teamEnd) : 0;
+    }
+  }
+  if (supply > 2n ** 64n - 1n - team) problems.push('Supply plus team share is more than a Koinos token can hold.');
+  const total = supply + team;
+
+  // Mintable: a hard cap and an end date.
+  let mintCap = 0n;
+  let mintEnd = 0;
+  if (form.mintable) {
+    mintCap = amountOf('mintCap', 'Mint cap');
+    if (mintCap < total) problems.push('Mint cap: at least the supply made at launch (team share included).');
+    const days = wholeNumber(form.mintDays, 1, MAX_FUTURE_DAYS);
+    if (Number.isNaN(days)) problems.push(`Minting ends after: 1 to ${MAX_FUTURE_DAYS} days.`);
+    else mintEnd = nowMs + days * DAY_MS;
+  }
+
+  // Launch limits, as a percent of everything made at launch.
+  let maxWallet = 0n;
+  let maxTx = 0n;
+  let limitsEnd = 0;
+  if (form.limits) {
+    const pctOf = (field, label) => {
+      try {
+        const bps = sharePercentToBps(form[field]);
+        if (bps === 0) return 0n;
+        if (bps < 10) throw new Error('at least 0.1%.');
+        return (total * BigInt(bps)) / 10_000n;
+      } catch (e) {
+        problems.push(`${label}: ${e.message}`);
+        return 0n;
+      }
+    };
+    maxWallet = pctOf('maxWalletPercent', 'Max per wallet');
+    maxTx = pctOf('maxTxPercent', 'Max per buy or sell');
+    // Integer division can land a hair under 0.1%: lift it to the contract's minimum.
+    const min = total / 1000n;
+    if (maxWallet > 0n && maxWallet < min) maxWallet = min;
+    if (maxTx > 0n && maxTx < min) maxTx = min;
+    if (maxWallet === 0n && maxTx === 0n) problems.push('Launch limits: type a max per wallet or per trade, or untick the limits.');
+    const days = wholeNumber(form.limitsDays, 1, MAX_LAUNCH_RULE_DAYS);
+    if (Number.isNaN(days)) problems.push(`Limits end after: 1 to ${MAX_LAUNCH_RULE_DAYS} days.`);
+    else limitsEnd = nowMs + days * DAY_MS;
+  }
+
+  let tradingStart = 0;
+  if (form.tradingDelay) {
+    const hours = wholeNumber(form.tradingHours, 1, MAX_LAUNCH_RULE_DAYS * 24);
+    if (Number.isNaN(hours)) problems.push(`Trading opens after: 1 to ${MAX_LAUNCH_RULE_DAYS * 24} hours.`);
+    else tradingStart = nowMs + hours * HOUR_MS;
+  }
+
+  let burnShare = 0;
+  if ((buy > 0 || sell > 0) && !form.burnTax) {
+    try {
+      burnShare = sharePercentToBps(form.taxBurnPercent);
+    } catch (e) {
+      problems.push(`Burned share of the tax: ${e.message}`);
+    }
+  }
+
+  const logo = String(form.logoUrl ?? '').trim();
+  const website = String(form.website ?? '').trim();
+  const description = String(form.description ?? '').trim();
+  for (const [label, link] of [['Logo link', logo], ['Website', website]]) {
+    if (link && (!LINK.test(link) || BAD_LINK_SIGN.test(link))) problems.push(`${label}: a link that starts with https://, with no spaces or quotes (at most 200 signs).`);
+  }
+  if (!/^[\x20-\x7e]{0,280}$/.test(description)) problems.push('Description: at most 280 plain letters, numbers, spaces or signs (no emoji or accents).');
+
   const args = {
     name,
     symbol,
-    decimals: Number.isInteger(decimals) ? decimals : 0,
+    decimals: dec,
     supply: supply.toString(),
     owner,
     buy_tax_bps: buy,
     sell_tax_bps: sell,
     tax_to: buy > 0 || sell > 0 ? taxTo : '',
     lock_code: form.lockCode !== false,
+    mint_cap: mintCap.toString(),
+    mint_end_ms: String(mintEnd),
+    tax_burn_bps: burnShare,
+    max_wallet: maxWallet.toString(),
+    max_tx: maxTx.toString(),
+    limits_end_ms: String(limitsEnd),
+    trading_start_ms: String(tradingStart),
+    team_wallet: teamWallet,
+    team_amount: team.toString(),
+    team_cliff_ms: String(teamCliff),
+    team_end_ms: String(teamEnd),
+    logo_url: logo,
+    website,
+    description,
   };
   return { args, problems };
 }
 
 // Plain-word summary of what will be launched, shown before the wallet opens.
 export function launchSummary(args) {
+  const amount = (v) => `${formatAmount(v, args.decimals)} ${args.symbol}`;
+  const team = BigInt(args.team_amount ?? 0);
   const lines = [
     `${args.name} (${args.symbol}), ${args.decimals} decimals.`,
-    `Total supply: ${formatAmount(args.supply, args.decimals)} ${args.symbol}.`,
-    `Every token goes to the owner wallet ${args.owner}. No more can ever be made.`,
+    `Total supply: ${amount(BigInt(args.supply) + team)}.`,
+    `${team > 0n ? amount(args.supply) : 'Every token'} goes to the owner wallet ${args.owner}.${BigInt(args.mint_cap ?? 0) > 0n ? '' : ' No more can ever be made.'}`,
   ];
+  if (team > 0n) {
+    lines.push(`Team share: ${amount(team)} stays locked in the token and unlocks bit by bit to ${args.team_wallet}${Number(args.team_cliff_ms) ? `, starting ${dateText(args.team_cliff_ms)}` : ''}, all of it by ${dateText(args.team_end_ms)}. Nobody can release it sooner, not even you.`);
+  }
+  if (BigInt(args.mint_cap ?? 0) > 0n) {
+    lines.push(`Mintable: you can make new tokens up to a total of ${amount(args.mint_cap)}, until ${dateText(args.mint_end_ms)}. Everyone sees this. You can lower the cap or end minting early, never raise or extend it.`);
+  }
   if (args.buy_tax_bps || args.sell_tax_bps) {
-    lines.push(`Buy tax ${bpsToPercent(args.buy_tax_bps)}, sell tax ${bpsToPercent(args.sell_tax_bps)}. ${args.tax_to ? `The tax goes to ${args.tax_to}.` : 'The tax is burned.'} You can lower them later, never raise them.`);
+    const where = !args.tax_to ? 'The tax is burned.' : args.tax_burn_bps ? `${bpsToPercent(args.tax_burn_bps)} of the tax is burned, the rest goes to ${args.tax_to}.` : `The tax goes to ${args.tax_to}.`;
+    lines.push(`Buy tax ${bpsToPercent(args.buy_tax_bps)}, sell tax ${bpsToPercent(args.sell_tax_bps)}. ${where} You can lower them later, never raise them.`);
   } else {
     lines.push('No taxes. (They can never be added later: taxes only go down.)');
   }
+  if (BigInt(args.max_wallet ?? 0) > 0n || BigInt(args.max_tx ?? 0) > 0n) {
+    const parts = [];
+    if (BigInt(args.max_wallet) > 0n) parts.push(`at most ${amount(args.max_wallet)} per wallet`);
+    if (BigInt(args.max_tx) > 0n) parts.push(`at most ${amount(args.max_tx)} per buy or sell`);
+    lines.push(`Launch limits: ${parts.join(' and ')}, until ${dateText(args.limits_end_ms)}. Then they switch off by themselves. You can only loosen them.`);
+  }
+  if (Number(args.trading_start_ms ?? 0) > 0) {
+    lines.push(`Trading with pools opens ${dateText(args.trading_start_ms)}. Before that only you can add liquidity. You can only open it sooner.`);
+  }
+  if (args.logo_url || args.website || args.description) lines.push('Logo link, website and description are saved on chain. Every change you make later is counted and public.');
   lines.push(args.lock_code ? 'The code is locked forever: nobody can ever change it, not even you.' : 'The code is not locked yet: the token address\'s key can upload new code until you lock it.');
   return lines;
 }
@@ -174,6 +320,17 @@ async function checkNetwork(provider, network) {
   return chainId;
 }
 
+// The head block's time in ms (falls back to this computer's clock if the node does not say).
+export async function chainTime(provider) {
+  try {
+    const head = await provider.getHeadInfo();
+    const t = Number(head?.head_block_time);
+    return Number.isSafeInteger(t) && t > 0 ? t : Date.now();
+  } catch {
+    return Date.now();
+  }
+}
+
 export async function sha256Hex(bytes) {
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -222,10 +379,14 @@ async function signAndSend(transaction, verify, onStep, waitMs) {
 export async function launchToken({ provider, nodeUrl, signer, bytecode, form, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const token = signer.getAddress();
-  const { args, problems } = readLaunchForm({ ...form, token });
-  if (problems.length) throw new Error(problems.join(' '));
+  // A first check before any request, so a mistake never reaches the node.
+  const first = readLaunchForm({ ...form, token });
+  if (first.problems.length) throw new Error(first.problems.join(' '));
   onStep('check');
   const chainId = await checkNetwork(provider, network);
+  // Dates count from the chain's own time, which the contract checks them against.
+  const { args, problems } = readLaunchForm({ ...form, token }, await chainTime(provider));
+  if (problems.length) throw new Error(problems.join(' '));
   const sha = await sha256Hex(bytecode);
   if (sha !== TEMPLATE_SHA256) throw new Error(`The token code is not the current build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, token);
@@ -245,7 +406,10 @@ export async function launchToken({ provider, nodeUrl, signer, bytecode, form, n
   const s = info.settings ?? {};
   if (!info.isLaunchToken || !info.knownTemplate || !info.uploadNeedsContract || s.name !== args.name || s.symbol !== args.symbol
     || s.decimals !== args.decimals || s.owner !== args.owner || s.buy_tax_bps !== args.buy_tax_bps || s.sell_tax_bps !== args.sell_tax_bps
-    || s.tax_to !== args.tax_to || s.code_locked !== args.lock_code || String(s.initial_supply) !== args.supply) {
+    || s.tax_to !== args.tax_to || s.code_locked !== args.lock_code || String(s.initial_supply) !== args.supply
+    || String(s.mint_cap) !== args.mint_cap || String(s.team_amount) !== args.team_amount || s.team_wallet !== args.team_wallet
+    || String(s.max_wallet) !== args.max_wallet || String(s.max_tx) !== args.max_tx || s.tax_burn_bps !== args.tax_burn_bps
+    || s.website !== args.website || s.logo_url !== args.logo_url || s.description !== args.description) {
     throw new Error(`Sent (transaction ${sent.transactionId}), but the token does not read back as expected yet. Open it below in a minute.`);
   }
   return { token, ...sent, info };
@@ -260,10 +424,16 @@ export const ACTIONS = Object.freeze({
   set_tax_to: 'Change where the tax goes',
   lock_code: 'Lock the code forever',
   transfer_ownership: 'Hand over or give up ownership',
+  mint: 'Make new tokens (mintable tokens only)',
+  limit_minting: 'Lower the mint cap or end minting sooner',
+  set_tax_burn: 'Burn a bigger share of the tax',
+  loosen_limits: 'Loosen or end the launch limits',
+  set_trading_start: 'Open trading sooner',
+  set_metadata: 'Change the logo link, website or description',
 });
 
 // Actions that can never be undone: the page asks for a tick first.
-export const ONE_WAY = Object.freeze(['lock_code', 'transfer_ownership']);
+export const ONE_WAY = Object.freeze(['lock_code', 'transfer_ownership', 'limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start']);
 
 /**
  * Checks an owner action against the token's settings as they are now, and builds it.
@@ -273,6 +443,7 @@ export const ONE_WAY = Object.freeze(['lock_code', 'transfer_ownership']);
  */
 export async function buildOwnerAction(token, action, params, settings) {
   if (!ACTIONS[action]) throw new Error('Unknown action.');
+  const nowMs = Number(params?.nowMs ?? Date.now());
   let args = {};
   let words;
   const address = String(params?.address ?? '').trim();
@@ -320,6 +491,73 @@ export async function buildOwnerAction(token, action, params, settings) {
         : 'Give up ownership forever. Nobody will ever be able to change the taxes or lists again, and your wallet stops being tax-free.';
       break;
     }
+    case 'mint': {
+      if (!settings || BigInt(settings.mint_cap ?? 0) === 0n) throw new Error('This token has a fixed supply: no new tokens can ever be made.');
+      if (nowMs >= settings.mint_end_ms) throw new Error('Minting has ended for good.');
+      if (!ADDRESS.test(address)) throw new Error('Paste the wallet that receives the new tokens.');
+      if (address === token) throw new Error('Tokens can\'t be made for the token\'s own address.');
+      const value = parseAmount(params.amount, settings.decimals);
+      if (value === 0n) throw new Error('Type an amount more than 0.');
+      if (value > settings.mint_cap - settings.minted) throw new Error(`That passes the mint cap: at most ${formatAmount(settings.mint_cap - settings.minted, settings.decimals)} more can be made.`);
+      args = { to: address, value: value.toString() };
+      words = `Make ${formatAmount(value, settings.decimals)} ${settings.symbol} for ${address}. Everyone can see it.`;
+      break;
+    }
+    case 'limit_minting': {
+      if (!settings || BigInt(settings.mint_cap ?? 0) === 0n) throw new Error('This token has a fixed supply already.');
+      const cap = params.close ? settings.minted : parseAmount(params.cap, settings.decimals);
+      if (cap > settings.mint_cap || cap < settings.minted) throw new Error(`The cap can only go down, and not below what was already made (${formatAmount(settings.minted, settings.decimals)}).`);
+      let end = settings.mint_end_ms;
+      if (!params.close && String(params.days ?? '').trim()) {
+        const days = wholeNumber(params.days, 0, MAX_FUTURE_DAYS);
+        if (Number.isNaN(days)) throw new Error('Days: a whole number.');
+        end = Math.min(settings.mint_end_ms, nowMs + days * DAY_MS);
+      }
+      args = { mint_cap: cap.toString(), mint_end_ms: String(end) };
+      words = cap === settings.minted
+        ? 'End minting forever: no more tokens can ever be made.'
+        : `Lower the mint cap to ${formatAmount(cap, settings.decimals)} ${settings.symbol}, minting until ${dateText(end)}. This can never be raised or extended again.`;
+      break;
+    }
+    case 'set_tax_burn': {
+      const bps = sharePercentToBps(params.percent);
+      if (settings && bps < settings.tax_burn_bps) throw new Error(`The burned share can only go up. Now: ${bpsToPercent(settings.tax_burn_bps)}.`);
+      args = { tax_burn_bps: bps };
+      words = `Burn ${bpsToPercent(bps)} of every tax from now on. This can never go back down.`;
+      break;
+    }
+    case 'loosen_limits': {
+      if (!settings) throw new Error('Read the token first.');
+      const total = settings.minted > 0n ? settings.minted : settings.initial_supply;
+      const pick = (field, now) => {
+        if (params.removeAll) return 0n;
+        const t = String(params[field] ?? '').trim();
+        if (!t) return now;
+        const bps = sharePercentToBps(t);
+        return bps === 0 ? 0n : (total * BigInt(bps)) / 10_000n;
+      };
+      const w = pick('maxWalletPercent', settings.max_wallet);
+      const x = pick('maxTxPercent', settings.max_tx);
+      const looser = (now, v) => (now === 0n ? v === 0n : v === 0n || v >= now);
+      if (!looser(settings.max_wallet, w) || !looser(settings.max_tx, x)) throw new Error('Limits can only go up or be removed, never tighter.');
+      args = { max_wallet: w.toString(), max_tx: x.toString(), limits_end_ms: String(settings.limits_end_ms) };
+      words = w === 0n && x === 0n ? 'Remove the launch limits for good.' : 'Raise the launch limits. They can never be made tighter again.';
+      break;
+    }
+    case 'set_trading_start': {
+      if (!settings || !(settings.trading_start_ms > nowMs)) throw new Error('Trading is already open.');
+      args = { time_ms: '0' };
+      words = 'Open trading now. This can never be undone.';
+      break;
+    }
+    case 'set_metadata': {
+      const check = readLaunchForm({ name: 'x', symbol: 'X', decimals: '0', supply: '1', owner: token, logoUrl: params.logoUrl, website: params.website, description: params.description });
+      const bad = check.problems.filter((p) => /^(Logo link|Website|Description)/.test(p));
+      if (bad.length) throw new Error(bad.join(' '));
+      args = { logo_url: check.args.logo_url, website: check.args.website, description: check.args.description };
+      words = 'Change the logo link, website and description. The change is counted and public.';
+      break;
+    }
     default:
       break;
   }
@@ -341,7 +579,7 @@ export async function sendOwnerAction({ provider, nodeUrl, signer, token, action
   const owner = signer.getAddress();
   if (!before.settings.owner) throw new Error('This token has no owner any more: nothing can be changed. Nothing was sent.');
   if (before.settings.owner !== owner) throw new Error(`Only the owner (${before.settings.owner}) can do this. Pick that account in Kondor. Nothing was sent.`);
-  const { operation } = await buildOwnerAction(token, action, params, before.settings);
+  const { operation } = await buildOwnerAction(token, action, { ...params, nowMs: await chainTime(provider) }, before.settings);
   const target = { owner, token, operation };
   const verify = (tx, extra) => verifyOwnerTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: owner } });

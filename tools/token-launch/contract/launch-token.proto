@@ -90,6 +90,20 @@ message initialize_args {
   uint32 sell_tax_bps = 7;
   bytes tax_to = 8 [(koinos.btype) = ADDRESS];
   bool lock_code = 9;
+  uint64 mint_cap = 10 [jstype = JS_STRING];
+  uint64 mint_end_ms = 11 [jstype = JS_STRING];
+  uint32 tax_burn_bps = 12;
+  uint64 max_wallet = 13 [jstype = JS_STRING];
+  uint64 max_tx = 14 [jstype = JS_STRING];
+  uint64 limits_end_ms = 15 [jstype = JS_STRING];
+  uint64 trading_start_ms = 16 [jstype = JS_STRING];
+  bytes team_wallet = 17 [(koinos.btype) = ADDRESS];
+  uint64 team_amount = 18 [jstype = JS_STRING];
+  uint64 team_cliff_ms = 19 [jstype = JS_STRING];
+  uint64 team_end_ms = 20 [jstype = JS_STRING];
+  string logo_url = 21;
+  string website = 22;
+  string description = 23;
 }
 
 message token_settings {
@@ -106,6 +120,50 @@ message token_settings {
   uint32 pool_count = 11;
   uint32 exempt_count = 12;
   uint32 max_tax_bps = 13;
+  uint64 mint_cap = 14 [jstype = JS_STRING];
+  uint64 minted = 15 [jstype = JS_STRING];
+  uint64 mint_end_ms = 16 [jstype = JS_STRING];
+  uint32 tax_burn_bps = 17;
+  uint64 max_wallet = 18 [jstype = JS_STRING];
+  uint64 max_tx = 19 [jstype = JS_STRING];
+  uint64 limits_end_ms = 20 [jstype = JS_STRING];
+  uint64 trading_start_ms = 21 [jstype = JS_STRING];
+  bytes team_wallet = 22 [(koinos.btype) = ADDRESS];
+  uint64 team_amount = 23 [jstype = JS_STRING];
+  uint64 team_claimed = 24 [jstype = JS_STRING];
+  uint64 team_start_ms = 25 [jstype = JS_STRING];
+  uint64 team_cliff_ms = 26 [jstype = JS_STRING];
+  uint64 team_end_ms = 27 [jstype = JS_STRING];
+  string logo_url = 28;
+  string website = 29;
+  string description = 30;
+  uint64 launched_ms = 31 [jstype = JS_STRING];
+  uint32 metadata_changes = 32;
+}
+
+message limit_minting_args {
+  uint64 mint_cap = 1 [jstype = JS_STRING];
+  uint64 mint_end_ms = 2 [jstype = JS_STRING];
+}
+
+message tax_burn_args {
+  uint32 tax_burn_bps = 1;
+}
+
+message limits_args {
+  uint64 max_wallet = 1 [jstype = JS_STRING];
+  uint64 max_tx = 2 [jstype = JS_STRING];
+  uint64 limits_end_ms = 3 [jstype = JS_STRING];
+}
+
+message time_args {
+  uint64 time_ms = 1 [jstype = JS_STRING];
+}
+
+message metadata_args {
+  string logo_url = 1;
+  string website = 2;
+  string description = 3;
 }
 
 message set_taxes_args {

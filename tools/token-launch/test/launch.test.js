@@ -11,7 +11,11 @@ const GOOD = { name: 'My Token', symbol: 'mytkn', decimals: '8', supply: '1,000,
 test('readLaunchForm: good input becomes exact arguments', () => {
   const { args, problems } = readLaunchForm(GOOD);
   assert.deepEqual(problems, []);
-  assert.deepEqual(args, { name: 'My Token', symbol: 'MYTKN', decimals: 8, supply: '100000000000000', owner: OWNER, buy_tax_bps: 300, sell_tax_bps: 550, tax_to: OWNER, lock_code: true });
+  assert.deepEqual(args, {
+    name: 'My Token', symbol: 'MYTKN', decimals: 8, supply: '100000000000000', owner: OWNER, buy_tax_bps: 300, sell_tax_bps: 550, tax_to: OWNER, lock_code: true,
+    mint_cap: '0', mint_end_ms: '0', tax_burn_bps: 0, max_wallet: '0', max_tx: '0', limits_end_ms: '0', trading_start_ms: '0',
+    team_wallet: '', team_amount: '0', team_cliff_ms: '0', team_end_ms: '0', logo_url: '', website: '', description: '',
+  });
   // no taxes: no tax wallet needed, and none is set
   assert.equal(readLaunchForm({ ...GOOD, buyTax: '0', sellTax: '', taxTo: '' }).args.tax_to, '');
   assert.equal(readLaunchForm({ ...GOOD, burnTax: true }).args.tax_to, '');
@@ -106,8 +110,8 @@ test('buildOwnerAction checks the rules before the wallet opens', async () => {
   await assert.rejects(buildOwnerAction(TOKEN, 'transfer_ownership', { address: '' }, settings), /Lock the code first/);
   assert.match((await buildOwnerAction(TOKEN, 'transfer_ownership', { address: '' }, { ...settings, code_locked: true })).words, /Give up ownership forever/);
   await assert.rejects(buildOwnerAction(TOKEN, 'set_tax_to', { address: TOKEN }, settings), /not the token address/);
-  await assert.rejects(buildOwnerAction(TOKEN, 'mint', {}, settings), /Unknown action/);
-  assert.deepEqual([...ONE_WAY], ['lock_code', 'transfer_ownership']);
+  await assert.rejects(buildOwnerAction(TOKEN, 'approve', {}, settings), /Unknown action/);
+  assert.deepEqual([...ONE_WAY], ['lock_code', 'transfer_ownership', 'limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start']);
 });
 
 test('verifyOwnerTransaction refuses anything but the one built call, paid by the owner', async () => {
@@ -145,4 +149,91 @@ test('describeError in plain words', () => {
   assert.match(describeError(Object.assign(new Error('User rejected'), { fromWallet: true }), 'sign'), /You said no in Kondor/);
   assert.match(describeError(new Error('The transaction is not the one that was built (x). Nothing was sent.'), 'sign'), /^Stopped for your safety/);
   assert.match(describeError(new Error('timeout'), 'wait'), /did not confirm it in time/);
+});
+
+const NOW = Date.UTC(2027, 0, 1);
+const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+const ALL = {
+  ...GOOD, taxBurnPercent: '25', mintable: true, mintCap: '2,000,000', mintDays: '365', team: true, teamAmount: '100,000', teamWallet: OTHER,
+  teamDays: '90', teamCliffDays: '30', limits: true, maxWalletPercent: '1', maxTxPercent: '0.5', limitsDays: '7', tradingDelay: true, tradingHours: '24',
+  logoUrl: 'https://example.com/logo.png', website: 'https://example.com', description: 'A test token.',
+};
+
+test('readLaunchForm: every /2 option becomes exact arguments, with room for the block time', () => {
+  const { args, problems } = readLaunchForm(ALL, NOW);
+  assert.deepEqual(problems, []);
+  assert.equal(args.tax_burn_bps, 2500);
+  assert.equal(args.mint_cap, '200000000000000');
+  assert.equal(args.mint_end_ms, String(NOW + 365 * DAY));
+  assert.equal(args.team_amount, '10000000000000');
+  assert.equal(args.team_wallet, OTHER);
+  assert.equal(args.team_end_ms, String(NOW + 90 * DAY + HOUR), 'an hour of room over the 30-day minimum');
+  assert.equal(args.team_cliff_ms, String(NOW + 30 * DAY + HOUR));
+  // Limits are a percent of everything made at launch (supply + team share).
+  assert.equal(args.max_wallet, String(110_000_000_000_000n / 100n));
+  assert.equal(args.max_tx, String(110_000_000_000_000n / 200n));
+  assert.equal(args.limits_end_ms, String(NOW + 7 * DAY));
+  assert.equal(args.trading_start_ms, String(NOW + 24 * HOUR));
+  assert.equal(args.website, 'https://example.com');
+  // Burning all of the tax: no share to pick.
+  assert.equal(readLaunchForm({ ...ALL, burnTax: true }, NOW).args.tax_burn_bps, 0);
+  // 0.1% that rounds a hair under the contract's minimum is lifted to it.
+  const tiny = readLaunchForm({ ...GOOD, supply: '1234.56789', decimals: '8', limits: true, maxWalletPercent: '0.1', maxTxPercent: '', limitsDays: '1' }, NOW);
+  assert.deepEqual(tiny.problems, []);
+  assert.equal(BigInt(tiny.args.max_wallet), 123456789000n / 1000n);
+});
+
+test('readLaunchForm: /2 options outside the honest limits are refused in plain words', () => {
+  const cases = [
+    [{ teamDays: '29' }, /at least 30 days/], [{ teamDays: '3651' }, /Team unlock time/], [{ teamCliffDays: '91' }, /Team cliff/],
+    [{ teamWallet: 'x' }, /Team wallet/], [{ teamAmount: '0' }, /Team share: type/], [{ token: OTHER }, /team wallet must be another wallet/],
+    [{ mintCap: '1,000,000' }, /at least the supply made at launch/], [{ mintDays: '0' }, /Minting ends after/], [{ mintDays: '3651' }, /Minting ends after/],
+    [{ maxWalletPercent: '0.05' }, /at least 0\.1%/], [{ maxWalletPercent: '', maxTxPercent: '' }, /type a max per wallet/],
+    [{ limitsDays: '31' }, /1 to 30 days/], [{ tradingHours: '721' }, /1 to 720 hours/], [{ tradingHours: '0' }, /1 to 720 hours/],
+    [{ taxBurnPercent: '101' }, /At most 100%/],
+    [{ logoUrl: 'http://example.com/a.png' }, /Logo link/], [{ website: 'https://example.com/a b' }, /Website/],
+    [{ website: 'https://example.com/"onload' }, /Website/], [{ website: 'javascript:alert(1)' }, /Website/],
+    [{ description: 'x'.repeat(281) }, /Description/], [{ description: 'Émoji 🚀' }, /Description/],
+  ];
+  for (const [change, why] of cases) {
+    const { problems } = readLaunchForm({ ...ALL, ...change }, NOW);
+    assert.ok(problems.some((p) => why.test(p)), `${JSON.stringify(change)}: ${problems.join(' | ')}`);
+  }
+});
+
+test('launchSummary names every /2 option before the wallet opens', () => {
+  const text = launchSummary(readLaunchForm(ALL, NOW).args).join(' ');
+  assert.match(text, /Total supply: 1,100,000 MYTKN\./);
+  assert.match(text, /1,000,000 MYTKN goes to the owner wallet/);
+  assert.match(text, /Team share: 100,000 MYTKN stays locked in the token and unlocks bit by bit to 1KD9.*starting 2027-01-31.*by 2027-04-01.*Nobody can release it sooner/);
+  assert.match(text, /Mintable: you can make new tokens up to a total of 2,000,000 MYTKN, until 2028-01-01/);
+  assert.match(text, /25% of the tax is burned, the rest goes to 19GY/);
+  assert.match(text, /Launch limits: at most 11,000 MYTKN per wallet and at most 5,500 MYTKN per buy or sell, until 2027-01-08/);
+  assert.match(text, /Trading with pools opens 2027-01-02/);
+  assert.match(text, /counted and public/);
+  assert.doesNotMatch(text, /No more can ever be made/, 'a mintable token never says it is fixed');
+});
+
+test('owner actions for /2 options only move in holders\' favour', async () => {
+  const s = { symbol: 'MYTKN', decimals: 8, mint_cap: 200n, minted: 100n, mint_end_ms: Date.now() + DAY, tax_burn_bps: 2500, max_wallet: 10n, max_tx: 5n, limits_end_ms: Date.now() + DAY, trading_start_ms: Date.now() + DAY, initial_supply: 100n };
+  const mint = await buildOwnerAction(TOKEN, 'mint', { address: OTHER, amount: '0.00000100' }, s);
+  assert.deepEqual(mint.args, { to: OTHER, value: '100' });
+  await assert.rejects(buildOwnerAction(TOKEN, 'mint', { address: OTHER, amount: '0.00000101' }, s), /passes the mint cap/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'mint', { address: OTHER, amount: '1' }, { ...s, mint_cap: 0n }), /fixed supply/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'mint', { address: OTHER, amount: '0.00000001' }, { ...s, mint_end_ms: Date.now() - 1 }), /ended for good/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'mint', { address: TOKEN, amount: '0.00000001' }, s), /own address/);
+  assert.match((await buildOwnerAction(TOKEN, 'limit_minting', { close: true }, s)).words, /End minting forever/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'limit_minting', { cap: '0.00000201' }, s), /only go down/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'limit_minting', { cap: '0.00000099' }, s), /only go down/);
+  assert.equal((await buildOwnerAction(TOKEN, 'limit_minting', { cap: '0.0000015', days: '3000' }, s)).args.mint_end_ms, String(s.mint_end_ms), 'the end never moves later');
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_tax_burn', { percent: '10' }, s), /only go up/);
+  assert.equal((await buildOwnerAction(TOKEN, 'set_tax_burn', { percent: '100' }, s)).args.tax_burn_bps, 10000);
+  await assert.rejects(buildOwnerAction(TOKEN, 'loosen_limits', { maxWalletPercent: '1' }, { ...s, max_wallet: 10n ** 6n }), /never tighter/);
+  assert.deepEqual((await buildOwnerAction(TOKEN, 'loosen_limits', { removeAll: true }, s)).args, { max_wallet: '0', max_tx: '0', limits_end_ms: String(s.limits_end_ms) });
+  assert.deepEqual((await buildOwnerAction(TOKEN, 'set_trading_start', {}, s)).args, { time_ms: '0' });
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_trading_start', {}, { ...s, trading_start_ms: 0 }), /already open/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_metadata', { website: 'javascript:alert(1)' }, s), /Website/);
+  assert.deepEqual((await buildOwnerAction(TOKEN, 'set_metadata', { website: 'https://a.test', description: 'Hi' }, s)).args, { logo_url: '', website: 'https://a.test', description: 'Hi' });
+  for (const a of ['limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start']) assert.ok(ONE_WAY.includes(a), a);
 });

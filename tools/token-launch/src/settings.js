@@ -6,23 +6,34 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, argsBase64, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-launch-token/1';
+export const TEMPLATE_V1 = 'koinos-tools-launch-token/1';
+export const TEMPLATE = 'koinos-tools-launch-token/2';
+export const TEMPLATES = Object.freeze([TEMPLATE_V1, TEMPLATE]);
 export const MAX_TAX_BPS = 1000; // 10%, enforced by the contract
 export const MAX_LIST = 50;
+// Limits of the /2 options, the same numbers as the contract.
+export const DAY_MS = 24 * 3600 * 1000;
+export const MAX_LAUNCH_RULE_DAYS = 30; // wallet/trade limits and trading start end within 30 days
+export const MIN_TEAM_VEST_DAYS = 30; // a team share unlocks over at least 30 days
+export const MAX_FUTURE_DAYS = 3650; // mint end and team end within 10 years
 
 // The SHA-256 of every launch template build this repo has published, and its template name. A test
 // checks the newest one equals contract/wasm.sha256, so the page can't offer code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
   // First build (PR 46): owner actions also passed for any app contract the owner signed a transaction for.
-  'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE,
+  'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE_V1,
   // Second build (PR 69): owner actions only from the owner's own wallet.
-  'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4': TEMPLATE,
+  'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4': TEMPLATE_V1,
   // Third build (stress test): taxes round up, no zero-amount sends through an allowance, no sends to
   // the token's own address, newest-first allowance lists work.
-  '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe': TEMPLATE,
+  '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe': TEMPLATE_V1,
+  // Template /2 (more options, each one-way): capped minting until a date, team share with vesting,
+  // wallet and trade limits, trading start, tax burn share, logo/website/description.
+  '7e91e6557c8bdca17884d858ac96301ed56610a8103bca769255ff7d1bd30b4a': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
+const V1_LAST_BUILD = '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe';
 
 // ceil(amount * bps / 10000), exactly like the contract (rounded up, so tiny sells still pay).
 export function taxOf(amount, bps) {
@@ -47,6 +58,16 @@ export function percentToBps(text) {
   const [whole, frac = ''] = s.split('.');
   const bps = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
   if (bps > MAX_TAX_BPS) throw new Error('A tax can be at most 10%.');
+  return bps;
+}
+
+// "50" -> 5000. Percent 0 to 100 with at most 2 decimals (the tax burn share).
+export function sharePercentToBps(text) {
+  const s = String(text ?? '').trim().replace(/%$/, '').trim() || '0';
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) throw new Error('Type a percent like 0, 50 or 100.');
+  const [whole, frac = ''] = s.split('.');
+  const bps = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  if (bps > 10_000) throw new Error('At most 100%.');
   return bps;
 }
 
@@ -114,7 +135,7 @@ export async function rpc(url, method, params, { fetchFn = globalThis.fetch, tim
 
 // What a launch uses, measured on the local test chain by the end-to-end test (which fails if a new
 // build drifts more than 10% from these). Disk and network depend on the code size, not on the chain.
-export const LAUNCH_USAGE = Object.freeze({ disk: 67_702n, network: 76_743n, compute: 1_198_512n });
+export const LAUNCH_USAGE = Object.freeze({ disk: 89_900n, network: 103_300n, compute: 1_300_000n });
 
 /**
  * The Mana a launch needs on the node at `url` right now: the measured usage times the chain's current
@@ -152,7 +173,87 @@ export function decodeSettings(bytes) {
     pool_count: Number(num(f, 11)),
     exempt_count: Number(num(f, 12)),
     max_tax_bps: Number(num(f, 13)),
+    // Template /2 (0 or empty on /1 tokens).
+    mint_cap: BigInt(num(f, 14)),
+    minted: BigInt(num(f, 15)),
+    mint_end_ms: Number(num(f, 16)),
+    tax_burn_bps: Number(num(f, 17)),
+    max_wallet: BigInt(num(f, 18)),
+    max_tx: BigInt(num(f, 19)),
+    limits_end_ms: Number(num(f, 20)),
+    trading_start_ms: Number(num(f, 21)),
+    team_wallet: addr(f, 22),
+    team_amount: BigInt(num(f, 23)),
+    team_claimed: BigInt(num(f, 24)),
+    team_start_ms: Number(num(f, 25)),
+    team_cliff_ms: Number(num(f, 26)),
+    team_end_ms: Number(num(f, 27)),
+    logo_url: text(f[28]?.[0]),
+    website: text(f[29]?.[0]),
+    description: text(f[30]?.[0]),
+    launched_ms: Number(num(f, 31)),
+    metadata_changes: Number(num(f, 32)),
   };
+}
+
+// What a team share has unlocked at time `nowMs`, exactly like the contract.
+export function teamVested(s, nowMs) {
+  const amount = BigInt(s.team_amount ?? 0);
+  if (amount === 0n || nowMs < s.team_cliff_ms) return 0n;
+  if (nowMs >= s.team_end_ms) return amount;
+  return (amount * BigInt(Math.floor(nowMs - s.team_start_ms))) / BigInt(s.team_end_ms - s.team_start_ms);
+}
+
+export const dateText = (ms) => new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
+const pct = (part, whole) => {
+  const w = BigInt(whole);
+  if (w === 0n) return '0%';
+  const bps = (BigInt(part) * 10_000n) / w;
+  return bpsToPercent(Number(bps));
+};
+
+/**
+ * Every option of a launch token as a list of { key, label, value } in plain words, one per power, for
+ * the token pages, the wallet safety scanner and contract diff. `nowMs` decides what has ended.
+ */
+export function describeOptions(s, nowMs = Date.now()) {
+  const out = [];
+  const add = (key, label, value) => out.push({ key, label, value });
+  const total = s.minted > 0n ? s.minted : BigInt(s.initial_supply ?? 0);
+  const amount = (v) => `${formatAmount(v, s.decimals)} ${s.symbol}`;
+  if (s.mint_cap > 0n && s.owner && nowMs < s.mint_end_ms && s.mint_cap > s.minted) {
+    add('mint', 'Supply', `Mintable: the owner can still make up to ${amount(s.mint_cap - s.minted)} more, until ${dateText(s.mint_end_ms)}. The cap and date can only go down.`);
+  } else if (s.mint_cap > 0n) {
+    add('mint', 'Supply', `Minting has ended for good: ${amount(s.minted)} were ever made, no more can be.`);
+  } else {
+    add('mint', 'Supply', 'Fixed: no more can ever be made.');
+  }
+  if (s.team_amount > 0n) {
+    const left = s.team_amount - s.team_claimed;
+    add('team', 'Team share', `${amount(s.team_amount)} (${pct(s.team_amount, total)} of all made) for ${s.team_wallet}, unlocking bit by bit from ${dateText(s.team_cliff_ms)} to ${dateText(s.team_end_ms)}. ${left > 0n ? `${amount(left)} still held by the token.` : 'All of it has been sent.'} Nobody can release it sooner.`);
+  }
+  if (s.buy_tax_bps || s.sell_tax_bps) {
+    const burn = s.tax_to ? (s.tax_burn_bps ? `${bpsToPercent(s.tax_burn_bps)} of it is burned, the rest goes to ${s.tax_to}` : `it goes to ${s.tax_to}`) : 'all of it is burned';
+    add('tax', 'Taxes', `Buy ${bpsToPercent(s.buy_tax_bps)}, sell ${bpsToPercent(s.sell_tax_bps)}; ${burn}. Taxes only go down; the burned share only goes up.`);
+  } else {
+    add('tax', 'Taxes', 'None, and they can never be added.');
+  }
+  if ((s.max_wallet > 0n || s.max_tx > 0n) && nowMs < s.limits_end_ms) {
+    const parts = [];
+    if (s.max_wallet > 0n) parts.push(`a wallet can hold at most ${amount(s.max_wallet)} (${pct(s.max_wallet, total)})`);
+    if (s.max_tx > 0n) parts.push(`one buy or sell can move at most ${amount(s.max_tx)} (${pct(s.max_tx, total)})`);
+    add('limits', 'Launch limits', `Until ${dateText(s.limits_end_ms)}: ${parts.join(', and ')}. They switch off by themselves and can only be loosened.`);
+  } else if (s.limits_end_ms > 0) {
+    add('limits', 'Launch limits', 'Ended: no wallet or trade limit.');
+  }
+  if (s.trading_start_ms > nowMs) {
+    add('start', 'Trading start', `Buying and selling with a pool opens ${dateText(s.trading_start_ms)} (only the owner, adding liquidity, trades before). It can only move sooner.`);
+  }
+  if (s.logo_url || s.website || s.description) {
+    add('about', 'About', `Set by the owner${s.metadata_changes ? `, changed ${s.metadata_changes} time${s.metadata_changes === 1 ? '' : 's'} since launch` : ''}. Links are not checked by anyone: be careful.`);
+  }
+  return out;
 }
 
 async function readContract(url, contract, entryPoint, args, options) {
@@ -191,7 +292,7 @@ export async function readLaunchToken(url, address, options) {
     if (error?.name === 'NodeSaid') return { ...base, isLaunchToken: false, reason: 'This contract is not a launch template token.' };
     throw error;
   }
-  if (settings.template !== TEMPLATE) return { ...base, isLaunchToken: false, reason: 'This contract is not a launch template token.' };
+  if (!TEMPLATES.includes(settings.template)) return { ...base, isLaunchToken: false, reason: 'This contract is not a launch template token.' };
   if (!settings.name) return { ...base, isLaunchToken: true, settings, pools: [], exempt: [], notSetUp: true };
   const pools = await readList(url, address, ENTRY.get_pools, options);
   const exempt = await readList(url, address, ENTRY.get_tax_exempt, options);
@@ -204,7 +305,7 @@ export async function readLaunchToken(url, address, options) {
  * Never claims more than the chain shows: the code fingerprint must be a published template build,
  * and "locked forever" needs both the setting and the upload switch.
  */
-export function describeLaunchToken(info) {
+export function describeLaunchToken(info, nowMs = Date.now()) {
   if (!info?.isLaunchToken) return { level: 'info', title: 'Not a launch template token', lines: [info?.reason ?? 'Not a launch template token.'] };
   const s = info.settings;
   const lines = [];
@@ -231,19 +332,38 @@ export function describeLaunchToken(info) {
   } else {
     raise('info');
     lines.push(`Buy tax ${bpsToPercent(s.buy_tax_bps)}: a buyer gets that much less from the pool. Sell tax ${bpsToPercent(s.sell_tax_bps)}: a seller pays that much extra on top of what is sold.`);
-    lines.push(s.tax_to ? `The tax goes to the wallet ${s.tax_to}.` : 'The tax is burned (destroyed), so the supply shrinks.');
+    if (!s.tax_to) lines.push('The tax is burned (destroyed), so the supply shrinks.');
+    else if (s.tax_burn_bps >= 10_000) lines.push('The tax is burned (destroyed), so the supply shrinks.');
+    else if (s.tax_burn_bps > 0) lines.push(`${bpsToPercent(s.tax_burn_bps)} of the tax is burned; the rest goes to the wallet ${s.tax_to}. The burned share can only go up.`);
+    else lines.push(`The tax goes to the wallet ${s.tax_to}.`);
     lines.push(`The taxes can only go down, never up (the code allows at most ${bpsToPercent(s.max_tax_bps || MAX_TAX_BPS)}). Only sends to and from the ${s.pool_count} marked pool${s.pool_count === 1 ? '' : 's'} pay it: buys, sells, and adding or taking out liquidity. Sending between wallets is free.`);
     lines.push(`${s.exempt_count} tax-free address${s.exempt_count === 1 ? '' : 'es'} never pay${s.exempt_count === 1 ? 's' : ''} it (see the list). When you approve a pool to sell X, the sell tax is taken from your wallet on top of X.`);
   }
-  lines.push(`Fixed supply: ${formatAmount(s.initial_supply, s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
+  const v2 = s.template === TEMPLATE;
+  const mintOpen = v2 && s.mint_cap > 0n && Boolean(s.owner) && nowMs < s.mint_end_ms && s.mint_cap > s.minted;
+  if (!v2 || s.mint_cap === 0n) {
+    lines.push(`Fixed supply: ${formatAmount(s.initial_supply + (s.team_amount ?? 0n), s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
+  } else if (mintOpen) {
+    raise('warning');
+    lines.push(`NOT a fixed supply: the owner can still make up to ${formatAmount(s.mint_cap - s.minted, s.decimals)} ${s.symbol} more (cap ${formatAmount(s.mint_cap, s.decimals)}), until ${dateText(s.mint_end_ms)}. New tokens lower the share everyone else holds. The cap and the date can only go down.`);
+  } else {
+    lines.push(`Minting has ended for good: ${formatAmount(s.minted, s.decimals)} ${s.symbol} were ever made and no more can be.`);
+  }
+  if (v2) {
+    for (const o of describeOptions(s, nowMs)) {
+      if (o.key === 'mint' || o.key === 'tax') continue;
+      if (o.key === 'team' || o.key === 'limits' || o.key === 'start') raise('info');
+      lines.push(`${o.label}: ${o.value}`);
+    }
+  }
   if (s.owner) {
-    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses and change the tax wallet. The owner can't make new tokens, raise taxes, freeze anyone or move anyone's tokens.`);
+    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses${v2 ? ' (they also skip the launch limits)' : ''} and change the tax wallet.${v2 ? ' Every other option can only move in holders\' favour.' : ''} The owner can't ${mintOpen ? 'pass the mint cap' : 'make new tokens'}, raise taxes, freeze anyone or move anyone's tokens.`);
     if (info.codeSha256 === FIRST_BUILD) {
       raise('warning');
       lines.push('It uses the first build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
     }
   }
-  if (info.codeSha256 !== TEMPLATE_SHA256) {
+  if (info.knownTemplate === TEMPLATE_V1 && info.codeSha256 !== V1_LAST_BUILD) {
     raise('info');
     lines.push('It uses an older build of the template: its taxes round down (tiny sells can skip them), and tokens sent to the token\'s own address can be moved by whoever holds that address\'s key.');
   }

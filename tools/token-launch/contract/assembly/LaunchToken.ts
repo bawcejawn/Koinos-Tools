@@ -1,8 +1,20 @@
-// Koinos Tools launch token (template "koinos-tools-launch-token/1"). MIT licensed.
+// Koinos Tools launch token (template "koinos-tools-launch-token/2"). MIT licensed.
 //
-// A KCS-4 token anyone can launch from the Koinos Tools "Launch a token" page, with honest, fixed rules
-// that wallets and our scanners can read with get_token_settings:
-//  - Fixed supply: every token is made once, at launch, and sent to the owner. mint always fails.
+// A KCS-4 token anyone can launch from the Koinos Tools "Launch a token" page, with honest rules that
+// wallets and our scanners can read with get_token_settings. Every option is picked at launch, shown on
+// chain, and can afterwards only move in the holders' favour:
+//  - Supply: fixed (every token made at launch, mint always fails), or mintable by the owner up to a hard
+//    cap until an end date. The cap and the end date can only go down; minting can never be reopened.
+//    Tokens burned later never make room under the cap ("minted" counts every token ever made).
+//  - Team share (optional): extra tokens held by the token's own address and unlocked bit by bit to the
+//    team wallet (at least 30 days, optional cliff). Nobody can move them sooner, not even the owner.
+//  - Wallet and trade limits (optional, against snipers): a buy or sell can move at most max_tx, and a
+//    wallet can hold at most max_wallet. They switch off by themselves at limits_end_ms (at most 30 days
+//    after launch) and can only be loosened or ended sooner. Pools and tax-free addresses skip them.
+//  - Trading start (optional): buys and sells with a listed pool open at trading_start_ms (at most 30
+//    days after launch; only the owner, adding the first liquidity, can trade before). Only sooner later.
+//  - Tax burn share: part of each tax can be burned instead of sent to the tax wallet. Only goes up.
+//  - Logo link, website and description on chain. Name and symbol never change; edits are counted.
 //  - Optional buy and sell tax, each at most 10% (MAX_TAX_BPS). Taxes can only go DOWN, never up.
 //  - A "buy" is a transfer FROM a listed pool, a "sell" is a transfer TO a listed pool. Transfers between
 //    wallets, and pool to pool (routes through several pools), are never taxed.
@@ -22,12 +34,18 @@
 // Julián González (MIT, @koinosbox/contracts 3.0.0), so wallets and apps read it the same way.
 
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { u128 } from "as-bignum/assembly";
 import { token } from "./proto";
 
-export const TEMPLATE = "koinos-tools-launch-token/1";
+export const TEMPLATE = "koinos-tools-launch-token/2";
 export const MAX_TAX_BPS: u32 = 1000; // 10%
 export const MAX_LIST: u32 = 50; // pools and tax-free addresses, each
 const BPS: u64 = 10000;
+const DAY_MS: u64 = 24 * 3600 * 1000;
+export const MAX_LAUNCH_RULE_MS: u64 = 30 * DAY_MS; // limits and trading start end at most 30 days after launch
+export const MIN_TEAM_VEST_MS: u64 = 30 * DAY_MS; // a team share unlocks over at least 30 days
+export const MAX_FUTURE_MS: u64 = 10 * 365 * DAY_MS; // mint end and team end at most 10 years ahead
+export const MIN_LIMIT_DIVISOR: u64 = 1000; // a limit is at least 0.1% of the supply
 
 const SETTINGS_SPACE_ID = 0;
 const SUPPLY_SPACE_ID = 1;
@@ -71,6 +89,30 @@ function validSymbol(s: string): bool {
     if (!((c >= 65 && c <= 90) || (c >= 48 && c <= 57))) return false;
   }
   return true;
+}
+
+// A link: empty, or https:// with 1 to 200 plain signs and no spaces, quotes or angle brackets.
+function validLink(t: string): bool {
+  if (t.length == 0) return true;
+  if (t.length > 200 || !t.startsWith("https://") || t.length < 9) return false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c <= 32 || c > 126 || c == 34 || c == 39 || c == 60 || c == 62 || c == 92 || c == 96) return false;
+  }
+  return true;
+}
+
+function validText(t: string, max: i32): bool {
+  if (t.length > max) return false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
+  }
+  return true;
+}
+
+function now(): u64 {
+  return System.getHeadInfo().head_block_time;
 }
 
 // True if the transaction carries a signature by `address` (Koinos Box System2.isSignedBy, MIT).
@@ -259,6 +301,7 @@ export class LaunchToken {
     this.ready();
     const key = this.allowanceKey(args.owner, args.spender);
     System.require(!Arrays.equal(args.owner, args.spender), "owner and spender must differ");
+    System.require(!Arrays.equal(args.owner, this.contractId), "the token's own address can't approve: its team share leaves only through claim_team");
     System.require(System.checkAccountAuthority(args.owner), "approve operation not authorized");
     const a = new token.uint64();
     a.value = args.value;
@@ -272,14 +315,27 @@ export class LaunchToken {
     System.require(isAddress(args.from) && isAddress(args.to), "from and to must be addresses");
     System.require(!Arrays.equal(args.from, args.to), "from and to must differ");
     System.require(!Arrays.equal(args.to, this.contractId), "tokens can't be sent to the token's own address");
+    System.require(!Arrays.equal(args.from, this.contractId), "the team share held by the token leaves only through claim_team");
 
     const fromPool = this.isPool(args.from);
     const toPool = this.isPool(args.to);
+    const exempt = this.isExempt(args.from) || this.isExempt(args.to);
     let buyTax: u64 = 0;
     let sellTax: u64 = 0;
-    if (!(fromPool && toPool) && !this.isExempt(args.from) && !this.isExempt(args.to)) {
+    if (!(fromPool && toPool) && !exempt) {
       if (toPool) sellTax = taxOf(args.value, s.sell_tax_bps);
       else if (fromPool) buyTax = taxOf(args.value, s.buy_tax_bps);
+    }
+    const t = now();
+    // Trading start: only the owner (adding the first liquidity) trades with a pool before it.
+    if ((fromPool || toPool) && t < s.trading_start_ms) {
+      const ownerSide = s.owner.length > 0 && (Arrays.equal(args.from, s.owner) || Arrays.equal(args.to, s.owner));
+      System.require(ownerSide, "trading has not started yet: it opens at " + s.trading_start_ms.toString() + " (ms since 1970)");
+    }
+    // Launch limits, until they end. Pools and tax-free addresses skip them.
+    const limited = t < s.limits_end_ms && !exempt;
+    if (limited && s.max_tx > 0 && (fromPool || toPool) && !(fromPool && toPool)) {
+      System.require(args.value <= s.max_tx, "this trade is over the launch limit of " + s.max_tx.toString() + " (in base units) per buy or sell");
     }
 
     System.require(this.checkAuthority(args.from, args.value), "from has not authorized transfer");
@@ -297,20 +353,28 @@ export class LaunchToken {
     this.balances.put(args.from, fromBalance);
 
     const received = args.value - buyTax;
+    if (limited && s.max_wallet > 0 && !toPool) {
+      const b = this.balances.get(args.to)!.value;
+      System.require(b <= s.max_wallet && received <= s.max_wallet - b, "the receiving wallet would hold more than the launch limit of " + s.max_wallet.toString() + " (in base units)");
+    }
     this.credit(args.to, received);
     this.transferEvent(args.from, args.to, received, args.memo);
 
     const tax = buyTax + sellTax;
     if (tax > 0) {
       const memo = buyTax > 0 ? "buy tax" : "sell tax";
-      if (s.tax_to.length > 0) {
-        this.credit(s.tax_to, tax);
-        this.transferEvent(args.from, s.tax_to, tax, memo);
-      } else {
+      // Part of the tax (or all of it, with no tax wallet) is burned; the rest goes to the tax wallet.
+      const burned = s.tax_to.length == 0 ? tax : (tax / BPS) * (s.tax_burn_bps as u64) + ((tax % BPS) * (s.tax_burn_bps as u64)) / BPS;
+      const kept = tax - burned;
+      if (kept > 0) {
+        this.credit(s.tax_to, kept);
+        this.transferEvent(args.from, s.tax_to, kept, memo);
+      }
+      if (burned > 0) {
         const supply = this.supply.get()!;
-        supply.value -= tax;
+        supply.value -= burned;
         this.supply.put(supply);
-        this.burnEvent(args.from, tax);
+        this.burnEvent(args.from, burned);
       }
     }
     return new token.empty_object();
@@ -319,6 +383,7 @@ export class LaunchToken {
   burn(args: token.burn_args): token.empty_object {
     this.ready();
     System.require(isAddress(args.from), "from must be an address");
+    System.require(!Arrays.equal(args.from, this.contractId), "the team share held by the token can't be burned");
     System.require(this.checkAuthority(args.from, args.value), "from has not authorized burn");
     const b = this.balances.get(args.from)!;
     System.require(b.value >= args.value, "account 'from' has insufficient balance");
@@ -331,8 +396,25 @@ export class LaunchToken {
     return new token.empty_object();
   }
 
+  // Only for a token launched mintable: the owner, up to the cap, before the end date. A fixed-supply
+  // token (mint_cap 0) refuses forever.
   mint(args: token.mint_args): token.empty_object {
-    System.fail("this token has a fixed supply: no new tokens can ever be made");
+    const r = this.ready();
+    System.require(r.mint_cap > 0, "this token has a fixed supply: no new tokens can ever be made");
+    const s = this.requireOwner();
+    System.require(now() < s.mint_end_ms, "minting has ended for good: no new tokens can ever be made");
+    System.require(isAddress(args.to), "to must be an address");
+    System.require(!Arrays.equal(args.to, this.contractId), "tokens can't be made for the token's own address");
+    System.require(args.value > 0, "the amount must be more than 0");
+    System.require(s.minted <= s.mint_cap && args.value <= s.mint_cap - s.minted, "that would pass the mint cap of " + s.mint_cap.toString() + " (in base units)");
+    s.minted += args.value;
+    this.settings.put(s);
+    const supply = this.supply.get()!;
+    supply.value += args.value;
+    this.supply.put(supply);
+    this.credit(args.to, args.value);
+    System.event("token.mint_event", Protobuf.encode(args, token.mint_args.encode), [args.to]);
+    this.settingsEvent(s);
     return new token.empty_object();
   }
 
@@ -356,6 +438,39 @@ export class LaunchToken {
     System.require(!Arrays.equal(args.tax_to, this.contractId), "the tax wallet must be another wallet, not the token address");
     System.require(!Arrays.equal(args.owner, this.contractId), "the owner must be another wallet, not the token address");
 
+    const t = now();
+    System.require(args.tax_burn_bps <= 10000, "tax burn share: 0% to 100%");
+    // Team share: vests to the team wallet over at least 30 days.
+    if (args.team_amount > 0) {
+      System.require(isAddress(args.team_wallet) && !Arrays.equal(args.team_wallet, this.contractId), "team wallet must be another wallet's address");
+      System.require(args.team_end_ms > t && args.team_end_ms - t >= MIN_TEAM_VEST_MS, "a team share must unlock over at least 30 days");
+      System.require(args.team_end_ms - t <= MAX_FUTURE_MS, "a team share must be fully unlocked within 10 years");
+      System.require(args.team_cliff_ms == 0 || (args.team_cliff_ms >= t && args.team_cliff_ms <= args.team_end_ms), "the team cliff must be between launch and the end date");
+    } else {
+      System.require(args.team_wallet.length == 0 && args.team_cliff_ms == 0 && args.team_end_ms == 0, "no team share: leave the team wallet and dates empty");
+    }
+    System.require(args.supply <= u64.MAX_VALUE - args.team_amount, "supply plus team share is more than a Koinos token can hold");
+    const total = args.supply + args.team_amount;
+    // Mintable: a hard cap and an end date, both set now.
+    if (args.mint_cap > 0) {
+      System.require(args.mint_cap >= total, "the mint cap must be at least the supply made at launch");
+      System.require(args.mint_end_ms > t && args.mint_end_ms - t <= MAX_FUTURE_MS, "minting must end within 10 years");
+    } else {
+      System.require(args.mint_end_ms == 0, "a fixed supply has no mint end date");
+    }
+    // Launch limits: each at least 0.1% of the supply, ending within 30 days.
+    const minLimit = total / MIN_LIMIT_DIVISOR;
+    System.require(args.max_wallet == 0 || args.max_wallet >= minLimit, "the wallet limit must be at least 0.1% of the supply");
+    System.require(args.max_tx == 0 || args.max_tx >= minLimit, "the trade limit must be at least 0.1% of the supply");
+    if (args.max_wallet > 0 || args.max_tx > 0) {
+      System.require(args.limits_end_ms > t && args.limits_end_ms - t <= MAX_LAUNCH_RULE_MS, "the limits must end within 30 days of launch");
+    } else {
+      System.require(args.limits_end_ms == 0, "no limits: leave their end date empty");
+    }
+    System.require(args.trading_start_ms == 0 || args.trading_start_ms <= t + MAX_LAUNCH_RULE_MS, "trading must open within 30 days of launch");
+    System.require(validLink(args.logo_url) && validLink(args.website), "links must start with https:// and have no spaces or quotes (at most 200 signs)");
+    System.require(validText(args.description, 280), "description: at most 280 plain letters, numbers, spaces or signs");
+
     s.name = args.name;
     s.symbol = args.symbol;
     s.decimals = args.decimals;
@@ -367,6 +482,23 @@ export class LaunchToken {
     s.initial_supply = args.supply;
     s.template = TEMPLATE;
     s.max_tax_bps = MAX_TAX_BPS;
+    s.mint_cap = args.mint_cap;
+    s.minted = total;
+    s.mint_end_ms = args.mint_end_ms;
+    s.tax_burn_bps = args.tax_burn_bps;
+    s.max_wallet = args.max_wallet;
+    s.max_tx = args.max_tx;
+    s.limits_end_ms = args.limits_end_ms;
+    s.trading_start_ms = args.trading_start_ms > t ? args.trading_start_ms : 0;
+    s.team_wallet = args.team_wallet;
+    s.team_amount = args.team_amount;
+    s.team_start_ms = args.team_amount > 0 ? t : 0;
+    s.team_cliff_ms = args.team_amount > 0 ? (args.team_cliff_ms == 0 ? t : args.team_cliff_ms) : 0;
+    s.team_end_ms = args.team_end_ms;
+    s.logo_url = args.logo_url;
+    s.website = args.website;
+    s.description = args.description;
+    s.launched_ms = t;
     // The owner is tax-free from the start, so it can add the first liquidity to a pool. It shows in
     // get_tax_exempt and the owner can remove it.
     this.exempt.put(args.owner, yes());
@@ -374,13 +506,21 @@ export class LaunchToken {
     this.settings.put(s);
 
     const supply = new token.uint64();
-    supply.value = args.supply;
+    supply.value = total;
     this.supply.put(supply);
     this.credit(args.owner, args.supply);
     const m = new token.mint_args();
     m.to = args.owner;
     m.value = args.supply;
     System.event("token.mint_event", Protobuf.encode(m, token.mint_args.encode), [args.owner]);
+    if (args.team_amount > 0) {
+      // Held by the token's own address, so balance_of(token) shows what is still locked for the team.
+      this.credit(this.contractId, args.team_amount);
+      const tm = new token.mint_args();
+      tm.to = this.contractId;
+      tm.value = args.team_amount;
+      System.event("token.mint_event", Protobuf.encode(tm, token.mint_args.encode), [this.contractId]);
+    }
     this.flagEvent("launch_token.exempt_event", args.owner, true);
     this.settingsEvent(s);
     return new token.empty_object();
@@ -485,6 +625,94 @@ export class LaunchToken {
       this.flagEvent("launch_token.exempt_event", s.owner, false);
     }
     s.owner = args.address;
+    this.settings.put(s);
+    this.settingsEvent(s);
+    return new token.empty_object();
+  }
+
+  // ---------- Team share ----------
+
+  teamVested(s: token.token_settings, t: u64): u64 {
+    if (s.team_amount == 0 || t < s.team_cliff_ms) return 0;
+    if (t >= s.team_end_ms) return s.team_amount;
+    return u128.muldiv(u128.fromU64(s.team_amount), u128.fromU64(t - s.team_start_ms), u128.fromU64(s.team_end_ms - s.team_start_ms)).toU64();
+  }
+
+  // Anyone may ask: the unlocked part always goes to the team wallet, never anywhere else.
+  claim_team(): token.uint64 {
+    const s = this.ready();
+    const vested = this.teamVested(s, now());
+    System.require(vested > s.team_claimed, "no team tokens have unlocked yet, or they were all claimed");
+    const amount = vested - s.team_claimed;
+    s.team_claimed = vested;
+    this.settings.put(s);
+    const held = this.balances.get(this.contractId)!;
+    System.require(held.value >= amount, "the team share held by the token is wrong");
+    held.value -= amount;
+    this.balances.put(this.contractId, held);
+    this.credit(s.team_wallet, amount);
+    this.transferEvent(this.contractId, s.team_wallet, amount, "team share unlocked");
+    this.settingsEvent(s);
+    const r = new token.uint64();
+    r.value = amount;
+    return r;
+  }
+
+  // ---------- Owner: options that only move in the holders' favour ----------
+
+  limit_minting(args: token.limit_minting_args): token.empty_object {
+    const s = this.requireOwner();
+    System.require(s.mint_cap > 0, "this token has a fixed supply already");
+    System.require(args.mint_cap <= s.mint_cap && args.mint_cap >= s.minted, "the mint cap can only go down, and not below what was already made");
+    System.require(args.mint_end_ms <= s.mint_end_ms, "minting can only end sooner, never later");
+    s.mint_cap = args.mint_cap;
+    s.mint_end_ms = args.mint_cap == s.minted ? (now() < args.mint_end_ms ? now() : args.mint_end_ms) : args.mint_end_ms;
+    this.settings.put(s);
+    this.settingsEvent(s);
+    return new token.empty_object();
+  }
+
+  set_tax_burn(args: token.tax_burn_args): token.empty_object {
+    const s = this.requireOwner();
+    System.require(args.tax_burn_bps <= 10000 && args.tax_burn_bps >= s.tax_burn_bps, "the burned share of the tax can only go up, to at most 100%");
+    s.tax_burn_bps = args.tax_burn_bps;
+    this.settings.put(s);
+    this.settingsEvent(s);
+    return new token.empty_object();
+  }
+
+  loosen_limits(args: token.limits_args): token.empty_object {
+    const s = this.requireOwner();
+    // 0 means no limit, the loosest of all.
+    System.require(s.max_wallet == 0 ? args.max_wallet == 0 : (args.max_wallet == 0 || args.max_wallet >= s.max_wallet), "the wallet limit can only go up or be removed");
+    System.require(s.max_tx == 0 ? args.max_tx == 0 : (args.max_tx == 0 || args.max_tx >= s.max_tx), "the trade limit can only go up or be removed");
+    System.require(args.limits_end_ms <= s.limits_end_ms, "the limits can only end sooner, never later");
+    s.max_wallet = args.max_wallet;
+    s.max_tx = args.max_tx;
+    s.limits_end_ms = args.max_wallet == 0 && args.max_tx == 0 ? 0 : args.limits_end_ms;
+    this.settings.put(s);
+    this.settingsEvent(s);
+    return new token.empty_object();
+  }
+
+  set_trading_start(args: token.time_args): token.empty_object {
+    const s = this.requireOwner();
+    System.require(s.trading_start_ms > 0 && args.time_ms <= s.trading_start_ms, "trading can only open sooner, never later");
+    s.trading_start_ms = args.time_ms > now() ? args.time_ms : 0;
+    this.settings.put(s);
+    this.settingsEvent(s);
+    return new token.empty_object();
+  }
+
+  set_metadata(args: token.metadata_args): token.empty_object {
+    const s = this.requireOwner();
+    System.require(validLink(args.logo_url) && validLink(args.website), "links must start with https:// and have no spaces or quotes (at most 200 signs)");
+    System.require(validText(args.description, 280), "description: at most 280 plain letters, numbers, spaces or signs");
+    System.require(s.metadata_changes < 1000, "the description was changed too many times");
+    s.logo_url = args.logo_url;
+    s.website = args.website;
+    s.description = args.description;
+    s.metadata_changes += 1;
     this.settings.put(s);
     this.settingsEvent(s);
     return new token.empty_object();
