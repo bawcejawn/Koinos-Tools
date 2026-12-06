@@ -126,9 +126,12 @@ for (const page of ACTION_PAGES) {
     assert.match(html, /<section class="app-card[^"]*"/, 'section.app-card');
     assert.match(html, /class="where[^"]*"/, 'a plain line saying which network it runs on');
     if (page !== 'escrow') {
-      const cards = html.match(/<section class="step-card">/g) ?? [];
+      const cards = html.match(/<section class="step-card"[^>]*>/g) ?? [];
       assert.ok(cards.length >= 1, 'one card per step');
-      assert.equal(cards.length, (html.match(/<section class="step-card">[\s\S]*?<\/section>/g) ?? []).length);
+      assert.equal(cards.length, (html.match(/<section class="step-card"[^>]*>[\s\S]*?<\/section>/g) ?? []).length);
+      // two or more steps: shown one at a time by the shared step guide
+      assert.equal(html.includes('<script type="module" src="../assets/wizard.js"></script>'), cards.length >= 2, 'pages with 2+ steps load ../assets/wizard.js');
+      assert.match(html, /<section class="app-card steps-app"/, 'the step guide looks for section.steps-app');
     }
   });
 }

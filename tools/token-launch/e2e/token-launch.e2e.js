@@ -376,7 +376,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         }),
       };`,
     }));
-    await page.goto(`${base}/token-launch/?network=local&rpc=${encodeURIComponent(url)}`);
+    await page.goto(`${base}/token-launch/?steps=all&network=local&rpc=${encodeURIComponent(url)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.fill('#name', 'Page Token');
     await page.fill('#symbol', 'PAGE');

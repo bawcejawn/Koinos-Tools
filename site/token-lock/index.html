@@ -14,6 +14,7 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
 </head>
 <body>
   <header>
@@ -43,10 +44,10 @@
       <li><strong>Check or claim:</strong> paste a token under <strong>Find locks</strong>; press <strong>Claim</strong> when it unlocks.</li>
       <li><strong>Stake:</strong> pick a pool under <strong>Staking pools</strong> and press <strong>Stake</strong>.</li>
     </ol>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Network, wallet and token lock</h3>
     <div class="form">
@@ -150,7 +151,7 @@
 
     <section class="step-card">
     <h3>5. Review and send</h3>
-    <div id="act-fields" class="form" hidden>
+    <div id="act-fields" class="form" data-wizard-go hidden>
       <p id="act-title" class="hint"></p>
       <div id="act-amount-row" hidden>
         <label for="act-amount" id="act-amount-label">Amount</label>
@@ -172,7 +173,7 @@
         <button type="button" id="act-review" class="secondary">Review</button>
       </div>
     </div>
-    <div id="review"></div>
+    <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I understand this can never be undone</label>
     <div class="row">
       <button type="button" id="send" disabled>Send</button>

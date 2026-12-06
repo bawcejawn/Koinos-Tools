@@ -436,7 +436,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     };
 
     // Read the multisig the test set up: owners and proposals in plain words.
-    await page.goto(`${base}multisig/?network=local&rpc=${encodeURIComponent(nodeUrl)}&wallet=${MS}`);
+    await page.goto(`${base}multisig/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&wallet=${MS}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('ms-status', /Team/, 30_000);
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));

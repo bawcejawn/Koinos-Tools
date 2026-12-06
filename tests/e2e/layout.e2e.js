@@ -232,3 +232,56 @@ test('a link that picks the test chain opens the Advanced fold, so the choice is
     await context.close();
   }
 });
+
+test('step-by-step pages show one step at a time, with Back, Next, step buttons and links to a step', async () => {
+  const context = await browser.newContext();
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
+  try {
+    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'dao-voting/', 'fair-sale/', 'raffle/', 'cross-chain-swap/']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav');
+      const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
+      assert.deepEqual(await shown(), [0], `${path}: only the first step`);
+      assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step 1 of ${total}: `), path);
+      assert.equal(await page.$$eval('.wizard-chips button', (b) => b.length), total, path);
+      await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      assert.deepEqual(await shown(), [1], `${path}: Next opens step 2`);
+      assert.equal(await page.$eval('nav.wizard-nav progress', (p) => p.value), 2, path);
+      assert.equal(await page.$eval('.wizard-chips li:nth-child(2) button', (b) => b.getAttribute('aria-current')), 'step', path);
+      assert.equal(await page.$eval('.wizard-chips li:nth-child(1) button', (b) => b.classList.contains('done')), true, path);
+      await page.click('section.step-card:not([hidden]) .wizard-buttons button.secondary');
+      assert.deepEqual(await shown(), [0], `${path}: Back returns to step 1`);
+      await page.click(`.wizard-chips li:nth-child(${total}) button`);
+      assert.deepEqual(await shown(), [total - 1], `${path}: a step button jumps there`);
+      await page.goto(`${base}${path}?steps=all`);
+      await page.waitForTimeout(200);
+      assert.equal((await shown()).length, total, `${path}: ?steps=all shows every step`);
+      assert.equal(await page.$('nav.wizard-nav'), null, path);
+    }
+    await page.goto(`${base}token-lock/?step=3`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
+    await page.goto(`${base}dao-voting/?proposal=1`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [1], 'a link to a vote opens the votes step');
+    await page.goto(`${base}token-launch/?token=1BadToken`);
+    await page.waitForSelector('nav.wizard-nav');
+    assert.deepEqual(await shown(), [4], 'a link to a token opens Manage a token');
+    // a result filled in after a click opens the step that holds it
+    await page.goto(`${base}token-lock/`);
+    await page.waitForSelector('nav.wizard-nav');
+    await page.click('.wizard-chips li:nth-child(2) button');
+    await page.$eval('#review', (box) => { box.textContent = 'You are about to: lock 5 test tokens'; });
+    await page.waitForFunction(() => !document.querySelector('#review').closest('section.step-card').hidden);
+    assert.deepEqual(await shown(), [4], 'the review step opens by itself');
+    // an emptied review does not move anyone
+    await page.click('.wizard-chips li:nth-child(2) button');
+    await page.$eval('#review', (box) => box.replaceChildren());
+    await page.waitForTimeout(200);
+    assert.deepEqual(await shown(), [1], 'clearing the review leaves the step alone');
+  } finally {
+    await context.close();
+  }
+});

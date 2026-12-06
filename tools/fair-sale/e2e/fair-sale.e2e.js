@@ -422,7 +422,7 @@ test('fair sale on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // 1. alice makes a sale from a new account, then puts the tokens in
     const { page, errors } = await openPage([{ name: 'Main', address: A }, { name: 'New', address: NEW }]);
-    await page.goto(`${base}/fair-sale/?rpc=${encodeURIComponent(nodeUrl)}`);
+    await page.goto(`${base}/fair-sale/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
@@ -473,7 +473,7 @@ test('fair sale on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // 3. bob opens the shared link and buys
     const buyer = await openPage([{ name: 'Bob', address: B }]);
-    await buyer.page.goto(link);
+    await buyer.page.goto(`${link}&steps=all`);
     await waitFor(buyer.page, 'sale-box', /Open for/);
     assert.match(await buyer.page.textContent('#steps'), /0\.04 t?KOIN/);
     await buyer.page.click('#connect');

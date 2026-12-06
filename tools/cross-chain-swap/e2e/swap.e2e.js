@@ -465,7 +465,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
 
     // 1. the maker (Alice) locks 7 TKN on Koinos for Bob and asks 0.25 ETH on the EVM chain
     const maker = await openPage(A, EA);
-    await maker.page.goto(`${base}/cross-chain-swap/`);
+    await maker.page.goto(`${base}/cross-chain-swap/?steps=all`);
     assert.equal(await maker.page.locator('h2').first().textContent(), 'What it is');
     await setNodes(maker.page);
     await connect(maker.page);
@@ -493,7 +493,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
 
     // someone else (Carol) who got the link forwarded can't lock: the maker's coins go to Bob, not to her
     const other = await openPage(C, EC);
-    await other.page.goto(offerLink);
+    await other.page.goto(`${offerLink}&steps=all`);
     await setNodes(other.page, false);
     await connect(other.page);
     await other.page.click('#open');
@@ -504,7 +504,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
 
     // 2. the taker (Bob) opens the link, checks Alice's lock, locks 0.25 ETH for Alice
     const taker = await openPage(B, EB);
-    await taker.page.goto(offerLink);
+    await taker.page.goto(`${offerLink}&steps=all`);
     await setNodes(taker.page, false);
     await connect(taker.page);
     await taker.page.click('#open');
@@ -564,7 +564,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const fresh = await chain.newAccount({ koin: '500', token: '0' });
     keys[fresh.getAddress()] = fresh;
     const dep = await openPage([A, fresh.getAddress()], EA);
-    await dep.page.goto(`${base}/cross-chain-swap/`);
+    await dep.page.goto(`${base}/cross-chain-swap/?steps=all`);
     await setNodes(dep.page, false);
     await dep.page.click('#connect-kondor');
     await waitFor(dep.page, 'kondor-status', /2 accounts shared/);

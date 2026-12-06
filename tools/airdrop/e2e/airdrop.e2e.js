@@ -217,7 +217,7 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     }));
 
     const base = `http://127.0.0.1:${server.address().port}`;
-    await page.goto(`${base}/airdrop/`);
+    await page.goto(`${base}/airdrop/?steps=all`);
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
     await page.click('#connect');

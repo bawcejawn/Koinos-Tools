@@ -58,7 +58,12 @@ never change, like the network on read-only pages, go in `details.advanced`. The
 "What do you want to do?" tiles; tools not live yet are folded under "Coming soon". Pages that are an
 app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `section.app-card` with a plain
 `.where` line (which network, and what to do when a contract is not on mainnet yet), then one
-`section.step-card` per step (escrow: the wallet on top, then tabs). The hub's
+`section.step-card` per step (escrow: the wallet on top, then tabs). Pages with two or more step cards load
+`site/assets/wizard.js` (class `app-card steps-app`), which shows one step at a time with a progress
+bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
+opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
+`data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
+safety notices hold only the "never asks for a key" line and what is special to the page. The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 ## Quality steps for every pull request

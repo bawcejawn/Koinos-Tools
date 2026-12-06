@@ -14,6 +14,7 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
 </head>
 <body>
   <header>
@@ -42,10 +43,10 @@
       <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor opens twice: a free test run, then the real one.</li>
       <li>Add your token to a pool. Then, under <strong>Manage a token</strong>, pick <em>Mark or unmark a pool</em> so buys and sells pay your tax.</li>
     </ol>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet, and you see it there before anything is sent. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 4.</p>
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 4 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Your token</h3>
     <div class="form">
@@ -120,7 +121,7 @@
     <p id="launch-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="step-card">
+    <section class="step-card" data-wizard-param="token">
     <h3>Manage a token</h3>
     <p>Read any launch template token, and, if you are its owner, change its settings.</p>
     <div class="form">
