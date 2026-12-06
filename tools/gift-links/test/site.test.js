@@ -1,0 +1,82 @@
+// The Gift links page: text only, no key fields, the gift key only in memory and in the link's #, the wallet
+// signs every transaction, scripts and contract code from this site only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BUILT_CODE, TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { DEFAULTS } from '../../local-chain/src/local-chain.js';
+import { NETWORKS } from '../src/gifts.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const page = read('site/gift-links/index.html');
+const app = read('site/gift-links/app.js');
+const lib = read('tools/gift-links/src/gifts.js');
+const code = (text) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+test('everything from a link, the chain or a person is shown as text', () => {
+  for (const c of [app, lib]) assert.doesNotMatch(code(c), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+  assert.doesNotMatch(code(app), /createSvgTag|createImgTag|createTableTag|createDataURL/, 'the QR library\'s HTML helpers are never used');
+});
+
+test('no key or seed fields; the wallet\'s key is never asked for; transactions are signed only in Kondor', () => {
+  assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
+  for (const m of page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)) assert.doesNotMatch(m[0], /seed|phrase|password|mnemonic|secret|wif|private/i, m[0]);
+  assert.match(page, /never asks for your wallet's key or seed phrase/);
+  assert.match(app, /window\.kondor\.getSigner\(/);
+  assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
+  assert.doesNotMatch(code(app), /\.send\(|submit_transaction|privateKey|fromWif|fromSeed/);
+  assert.doesNotMatch(code(lib), /fromWif|fromSeed|signTransaction\(|\.send\(/, 'the gift key never signs a transaction');
+});
+
+test('the gift key: made with getRandomValues, used only to sign a claim, kept in memory and only after the # of the link', () => {
+  assert.match(lib, /globalThis\.crypto\.getRandomValues\(new Uint8Array\(n\)\)/);
+  assert.equal([...code(lib).matchAll(/new Signer\(/g)].length, 4, 'make, address, sign the gift, sign a claim');
+  assert.equal([...code(lib).matchAll(/\.signHash\(/g)].length, 2);
+  assert.match(lib, /\.signHash\(await createDigest\(what\)\)/);
+  assert.match(lib, /\.signHash\(await claimDigest\(/);
+  for (const c of [app, lib]) assert.doesNotMatch(code(c), /localStorage|sessionStorage|indexedDB|document\.cookie/);
+  assert.match(lib, /url\.search = '';\s*url\.hash = `gift=/);
+  assert.match(page, /<meta name="referrer" content="no-referrer">/);
+});
+
+test('scripts and the contract code come from this site, checked against the pinned fingerprint', () => {
+  const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.match(app, /fetch\('\.\.\/lib\/gift-links\/gifts\.wasm'\)/);
+  assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
+  assert.ok(BUILT_CODE.some(([from, to]) => from === 'tools/gift-links/contract/build/gifts.wasm' && to === 'gift-links/gifts.wasm'));
+  const imports = [...lib.matchAll(/from '\.\.\/\.\.\/([^/]+)\/src\/[^']+'/g)].map((m) => `tools/${m[1]}/src`);
+  for (const dir of ['tools/gift-links/src', ...imports]) assert.ok(TOOL_SOURCES.includes(dir), dir);
+});
+
+test('nodes: mainnet is the official node, local is the kit; outside links open safely', () => {
+  assert.equal(NETWORKS.mainnet.rpc, 'https://api.koinos.io');
+  assert.equal(NETWORKS.local.rpc, `http://127.0.0.1:${DEFAULTS.rpcPort}`);
+  for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
+    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  }
+});
+
+test('the page is an app: where line, wallet on top, make and open views, my gifts with take back; tied to Pay me links', () => {
+  assert.match(page, /<section class="app-card">[\s\S]*id="where"[\s\S]*id="connect"[\s\S]*id="make"[\s\S]*id="open" class="panel" hidden/);
+  for (const id of ['amount', 'token-pick', 'days', 'note', 'make-gift', 'made-link', 'qr', 'mine', 'claim-to', 'claim', 'deploy']) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(app, /The gift contract is not on mainnet yet\. Try gifts on the local test chain/);
+  assert.match(page, /href="\.\.\/pay-links\/"/);
+});
+
+test('claiming and making: exactly the gift shown, and on mainnet unverified tokens only after the person accepts the risk', () => {
+  const claim = lib.slice(lib.indexOf('export async function claimGift'), lib.indexOf('export async function takeBackGift'));
+  assert.ok(claim.indexOf('not the gift you were shown') < claim.indexOf('signClaim('));
+  assert.ok(claim.indexOf('unverifiedTokens([gift.token], network, verified)') < claim.indexOf('signClaim('));
+  const create = lib.slice(lib.indexOf('export async function createGift'), lib.indexOf('export async function claimGift'));
+  assert.ok(create.indexOf('unverifiedTokens([args.token], network, verified)') < create.indexOf('signAndSend('));
+  assert.match(lib, /me !== gift\.giver && unverifiedTokens\(\[gift\.token\], network, verified\)\.length/);
+  assert.match(app, /expect: state\.gift, verified: await verifiedList\(\), allowUnverified: \$\('risk-ok'\)\.checked/);
+  assert.match(app, /fetch\('\.\.\/token-list\/mainnet\.json'\)/);
+  assert.match(app, /Token: \$\{gift\.token\}/, 'the token address is always shown');
+  assert.match(app, /history\.replaceState\(null, '', `\$\{location\.pathname\}\$\{location\.search\}`\)/, 'the key leaves the address bar once claimed');
+});

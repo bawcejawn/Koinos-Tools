@@ -128,7 +128,9 @@ function row(chain, title, who, use, getUrl, getText) {
     const own = pageButton(chain);
     if (own) {
       // the page connects (and keeps its own state); open its step and press its button
-      if (location.hash !== `#${own.id}`) location.hash = own.id;
+      // A # that carries data (like a gift link's key, #gift=...) is kept: only scroll to the button then.
+      if (location.hash.includes('=')) own.scrollIntoView({ block: 'center' });
+      else if (location.hash !== `#${own.id}`) location.hash = own.id;
       own.click();
       state.className = 'wallet-address';
       state.textContent = 'Opened in the page below.';

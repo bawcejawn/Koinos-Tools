@@ -1,0 +1,371 @@
+{
+  "methods": {
+    "get_info": {
+      "argument": "gifts.empty_object",
+      "return": "gifts.info",
+      "description": "Template name and number of gifts so far",
+      "entry_point": 3179243600,
+      "read_only": true,
+      "entry-point": "0xbd7f6850",
+      "read-only": true
+    },
+    "get_gift": {
+      "argument": "gifts.gift_id_args",
+      "return": "gifts.gift",
+      "description": "One gift by its number",
+      "entry_point": 3485717283,
+      "read_only": true,
+      "entry-point": "0xcfc3d323",
+      "read-only": true
+    },
+    "get_gifts": {
+      "argument": "gifts.list_args",
+      "return": "gifts.gifts",
+      "description": "Gifts by number (up to 50); start 0 = from the first or the newest",
+      "entry_point": 2533749824,
+      "read_only": true,
+      "entry-point": "0x9705f440",
+      "read-only": true
+    },
+    "get_account_gifts": {
+      "argument": "gifts.account_list_args",
+      "return": "gifts.gifts",
+      "description": "Gifts an account gave or claimed, or the gift locked to a gift key's address (up to 50)",
+      "entry_point": 1268148149,
+      "read_only": true,
+      "entry-point": "0x4b9667b5",
+      "read-only": true
+    },
+    "create": {
+      "argument": "gifts.create_args",
+      "return": "gifts.gift",
+      "description": "Giver: put tokens in a gift that the holder of its link can claim until it expires",
+      "entry_point": 4203235248,
+      "read_only": false,
+      "entry-point": "0xfa8847b0",
+      "read-only": false
+    },
+    "claim": {
+      "argument": "gifts.claim_args",
+      "return": "gifts.gift",
+      "description": "Send a gift to the wallet its key signed for (anyone may send the claim; only that wallet gets the tokens)",
+      "entry_point": 3709549617,
+      "read_only": false,
+      "entry-point": "0xdd1b3c31",
+      "read-only": false
+    },
+    "take_back": {
+      "argument": "gifts.gift_id_args",
+      "return": "gifts.gift",
+      "description": "Give the giver back their tokens: the giver any time before it is claimed, anyone after it expires",
+      "entry_point": 3965023269,
+      "read_only": false,
+      "entry-point": "0xec557425",
+      "read-only": false
+    }
+  },
+  "events": {
+    "gifts.created_event": {
+      "type": "gifts.gift",
+      "argument": "gifts.gift"
+    },
+    "gifts.claimed_event": {
+      "type": "gifts.gift",
+      "argument": "gifts.gift"
+    },
+    "gifts.returned_event": {
+      "type": "gifts.gift",
+      "argument": "gifts.gift"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "gifts": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "memo": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "create_args": {
+            "fields": {
+              "giver": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "token": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "claim_key": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "expires": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 6
+              },
+              "key_proof": {
+                "type": "bytes",
+                "id": 7
+              }
+            }
+          },
+          "gift": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "giver": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "claim_key": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "expires": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 7
+              },
+              "state": {
+                "type": "uint32",
+                "id": 8
+              },
+              "created_at": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "closed_at": {
+                "type": "uint64",
+                "id": 10,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "claimed_by": {
+                "type": "bytes",
+                "id": 11,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "claim_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "signature": {
+                "type": "bytes",
+                "id": 3
+              }
+            }
+          },
+          "gift_id_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "list_args": {
+            "fields": {
+              "start": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 2
+              },
+              "descending": {
+                "type": "bool",
+                "id": 3
+              }
+            }
+          },
+          "account_list_args": {
+            "fields": {
+              "account": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "start": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 3
+              },
+              "descending": {
+                "type": "bool",
+                "id": 4
+              }
+            }
+          },
+          "gifts": {
+            "fields": {
+              "gifts": {
+                "type": "gift",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
+          "info": {
+            "fields": {
+              "template": {
+                "type": "string",
+                "id": 1
+              },
+              "gift_count": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_days": {
+                "type": "uint32",
+                "id": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

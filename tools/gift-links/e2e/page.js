@@ -1,0 +1,150 @@
+// The Gift links page in a real browser (Chromium), against the local chain of gift-links.e2e.js.
+// The page's "Local test chain" node (127.0.0.1:8280) is answered by the test chain; Kondor is a stand-in
+// that signs with the test account's key (memory only). Nothing reaches the internet.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { Contract, utils } from 'koilib';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { findGiftByKey, readGift, readGiftLink } from '../src/gifts.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const PAGE_NODE = 'http://127.0.0.1:8280';
+
+export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}/gift-links/`;
+  const { provider } = chain;
+  const balance = async (who) => BigInt((await new Contract({ id: KOIN, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: who })).result?.value ?? '0');
+
+  async function open(path, signer) {
+    const context = await browser.newContext();
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const page = await context.newPage();
+    const problems = [];
+    const signed = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
+    page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (u.hostname !== '127.0.0.1' && u.protocol !== 'data:') problems.push(`left this computer: ${r.url()}`);
+    });
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
+      return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
+    });
+    await page.exposeFunction('testWalletSign', async (txJson, abisJson) => {
+      signed.push(JSON.parse(abisJson));
+      return JSON.stringify(await signer.signTransaction(JSON.parse(txJson)));
+    });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => [{ name: 'test', address: ${JSON.stringify(signer.getAddress())} }],
+        getSigner: (address) => ({
+          getAddress: () => address,
+          signTransaction: async (tx, abis) => JSON.parse(await window.testWalletSign(JSON.stringify(tx), JSON.stringify(abis ?? {}))),
+        }),
+      };`,
+    }));
+    await page.goto(site + path);
+    return { page, problems, signed, context };
+  }
+  const status = (page, id, re, timeout = 120_000) => page.waitForFunction(([i, src]) => new RegExp(src).test(document.getElementById(i).textContent), [id, re.source], { timeout })
+    .catch(async (e) => { throw new Error(`${e.message}; ${id}: ${await page.textContent(`#${id}`)}`); });
+
+  async function makeGift(page, amount, note) {
+    await page.selectOption('#token-pick', 'other');
+    await page.fill('#token', KOIN);
+    await page.fill('#amount', amount);
+    await page.fill('#days', '3');
+    await page.fill('#note', note);
+    await page.click('#make-gift');
+    await status(page, 'make-status', /is ready: send the link/);
+    return page.textContent('#made-link');
+  }
+
+  let link;
+  await t.test('Alice makes a gift: the link shows before Kondor signs, and the gift is listed under My gifts', async () => {
+    const { page, problems, signed, context } = await open(`?network=local&contract=${G}`, alice);
+    assert.match(await page.textContent('#where'), /local test chain/);
+    await page.click('#make-gift');
+    await status(page, 'make-status', /Connect Kondor first/);
+    await page.click('#connect');
+    await status(page, 'make-status', /Connected/);
+    link = await makeGift(page, '2', 'Happy birthday <b>Bob</b>');
+    const parsed = readGiftLink(new URL(link).hash);
+    assert.equal(parsed.contract, G);
+    assert.equal(parsed.network, 'local');
+    assert.equal(new URL(link).search, '', 'the key is only after the #');
+    const gift = await findGiftByKey({ provider, contract: G, address: parsed.address });
+    assert.equal(gift.amount, 200000000n);
+    assert.equal(gift.note, 'Happy birthday <b>Bob</b>');
+    assert.match(await page.getAttribute('#qr-download', 'href'), /^data:image\/png;base64,/);
+    assert.equal(signed.length, 2, 'the free test run, then the real one');
+    assert.ok(signed[1][G]?.methods?.create, 'Kondor was given the gift contract\'s ABI');
+    await page.click('#made button.copy');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+    await page.waitForSelector(`#mine [data-take-back="${gift.id}"]`);
+    assert.equal(await page.locator('#mine b').count(), 0, 'the note is text');
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('Bob opens the link, connects and claims it to his wallet', async () => {
+    const { page, problems, context } = await open(new URL(link).hash, bob);
+    await page.waitForFunction(() => /2 \S+/.test(document.getElementById('gift-box').textContent));
+    assert.match(await page.textContent('#gift-box'), /Happy birthday <b>Bob<\/b>/);
+    assert.equal(await page.isDisabled('#claim'), true, 'connect first');
+    await page.click('#connect');
+    assert.equal(await page.inputValue('#claim-to'), bob.getAddress());
+    await page.waitForFunction(() => !document.getElementById('claim').disabled);
+    const before = await balance(bob.getAddress());
+    await page.click('#claim');
+    await status(page, 'open-status', /Claimed!/);
+    assert.equal(await balance(bob.getAddress()) - before, 200000000n);
+    // the key left the address bar; the link opened again shows Claimed, with nothing to press
+    assert.equal(new URL(page.url()).hash, '');
+    await page.goto(`${site}?again=1${new URL(link).hash}`);
+    await page.waitForFunction(() => /Claimed:/.test(document.getElementById('gift-box').textContent));
+    assert.equal(await page.isDisabled('#claim'), true);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('Alice takes back a gift nobody claimed; its link then opens nothing to claim', async () => {
+    const { page, problems, context } = await open(`?network=local&contract=${G}`, alice);
+    await page.click('#connect');
+    await status(page, 'make-status', /Connected/);
+    const second = await makeGift(page, '1.5', 'maybe later');
+    const gift = await findGiftByKey({ provider, contract: G, address: readGiftLink(new URL(second).hash).address });
+    const before = await balance(alice.getAddress());
+    await page.click(`#mine [data-take-back="${gift.id}"]`);
+    await status(page, 'mine-status', new RegExp(`Gift ${gift.id} is back in your wallet`));
+    assert.ok(await balance(alice.getAddress()) > before);
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'returned');
+    await page.goto(site + new URL(second).hash);
+    await page.waitForFunction(() => /Taken back/.test(document.getElementById('gift-box').textContent));
+    assert.equal(await page.isDisabled('#claim'), true);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('a damaged link claims nothing and says why', async () => {
+    // "0", "O", "I" and "l" are not base58 letters: a link with a mistyped key
+    const { page, problems, context } = await open(`#gift=${G}.0OIl&network=local`, bob);
+    await page.waitForFunction(() => /damaged/.test(document.getElementById('gift-box').textContent));
+    assert.equal(await page.isDisabled('#claim'), true);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+}

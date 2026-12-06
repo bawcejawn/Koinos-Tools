@@ -73,3 +73,32 @@ wallet, and both see Paid.
   every signed transaction checked field by field, a paid request refused a second time.
 - QR codes come from qrcode-generator 2.0.4 (MIT, Kazuhiko Arase, no dependencies, pinned), drawn on a
   canvas from its module grid so no HTML from the library reaches the page.
+
+## Item 54: Gift links
+
+**Real-world use.** A birthday card with a QR code for 20 KOIN. A streamer drops a gift link in chat
+for the first viewer to grab. A friend who is new to Koinos gets their first tokens without sending
+anyone an address first.
+
+**What exists.**
+- Other chains: claim links ("Linkdrop" on Ethereum, Solana's gift links in some wallets), and red
+  envelopes in Asian wallet apps. They either put a whole throwaway wallet's key in the link (the
+  claimer's page then signs as that wallet) or lock tokens to a secret in a contract.
+- Koinos: we found no gift or claim-link contract. The airdrop claims tool (item 43) pays a fixed list
+  of addresses, which is the opposite case (the giver knows who).
+
+**How it is built.**
+- One shared contract (`koinos-tools-gifts/1`) holds every gift, on the escrow's proven pattern:
+  reentrancy lock, fee tokens refused, only direct calls act for a person, code sealed forever, no owner.
+- The page makes a new one-time gift key per gift; only its address goes on the chain. The key sits
+  after the `#` of the link, so browsers never send it to a server.
+- To claim, the key signs `sha256("koinos-tools-gift/1 claim", chain id, contract, gift id, wallet)`.
+  The contract recovers the signer and sends the tokens only to that wallet. A plain secret ("whoever
+  shows the password gets it") would let anyone who sees the claim on its way copy the secret and send
+  the gift to themselves; the signature binds the wallet, so that can't happen. Because of that, anyone
+  may send the claim (and pay its Mana).
+- The giver can take a gift back until it is claimed; after it expires anyone can send it back to the
+  giver, so nothing gets stuck. The link can be copied before the giver signs (the gift is found from
+  the key's address), so a closed tab never loses a gift.
+- Claiming needs a little Mana (KOIN in the wallet that sends the claim). A Mana helper for brand-new
+  wallets, like the picture book's sponsor, is a possible later addition.

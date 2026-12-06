@@ -61,6 +61,7 @@ export const TOOL_SOURCES = [
   'tools/swap-links/src',
   'tools/address-book/src',
   'tools/escrow/src',
+  'tools/gift-links/src',
   'tools/contract-diff/src',
   'tools/token-launch/src',
   'tools/airdrop-claims/src',
@@ -77,11 +78,12 @@ export const TOOL_SOURCES = [
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
   ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
+  ['tools/gift-links/contract/build/gifts.wasm', 'gift-links/gifts.wasm'],
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
   ['tools/cross-chain-swap/contract/build/htlc.wasm', 'cross-chain-swap/htlc.wasm'],
