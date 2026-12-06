@@ -7,6 +7,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, readRewardToken, setupRewardToken } from '../lib/tools/book-rewards/src/rewards.js';
 import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
 import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -164,7 +165,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('status', 'Waiting for Kondor… share the new accounts and your main wallet.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));

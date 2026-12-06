@@ -7,6 +7,7 @@ import {
   ADDRESS, NETWORKS, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, poll: null, armed: null, openReviewed: null, deployReviewed: null, ownerArmed: null, older: null };
@@ -173,7 +174,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('setup-status', 'Waiting for Kondor…');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
       .filter((a) => ADDRESS.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));

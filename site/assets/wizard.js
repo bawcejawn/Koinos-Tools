@@ -86,7 +86,8 @@ export function startWizard() {
 
   // A result shown after a click opens its step.
   let clickedAt = -Infinity;
-  app.addEventListener('click', () => { clickedAt = performance.now(); }, true);
+  // A remembered wallet reconnecting the page on load (wallet.js) is not the person's click.
+  app.addEventListener('click', (e) => { if (!e.walletRestore) clickedAt = performance.now(); }, true);
   const visible = (el) => !el.closest('[hidden]:not(section.step-card)') && el.childNodes.length > 0;
   const watch = new MutationObserver((records) => {
     if (performance.now() - clickedAt > 120_000) return;

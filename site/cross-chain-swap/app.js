@@ -18,6 +18,7 @@ import {
   backupFileName, checkAddressFor, checkMakerLock, checkOffer, checkTokenFor, decodeBackup, decodeOffer, encodeBackup, encodeOffer, hashOf, knownToken,
   makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
+import { evmAccounts, kondorAccounts } from '../assets/wallet.js';
 
 const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
@@ -178,7 +179,7 @@ $('connect-kondor').addEventListener('click', async () => {
   setBusy(true);
   try {
     if (!window.kondor) throw new Error('Kondor is not installed. Install it, reload this page and try again.');
-    const accounts = await window.kondor.getAccounts();
+    const accounts = await kondorAccounts();
     state.kondor = (Array.isArray(accounts) ? accounts : []).filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: plain(a.name) }));
     if (!state.kondor.length) throw new Error('Kondor did not share an account.');
@@ -197,7 +198,7 @@ $('connect-evm').addEventListener('click', async () => {
   setBusy(true);
   try {
     if (!window.ethereum?.request) throw new Error('No Ethereum wallet found. Install MetaMask (or a similar wallet), reload this page and try again.');
-    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const accounts = await evmAccounts();
     const a = Array.isArray(accounts) ? String(accounts[0] ?? '') : '';
     if (!/^0x[0-9a-fA-F]{40}$/.test(a)) throw new Error('The wallet did not share an account.');
     state.evm = checkAddressFor('evm-31337', a);

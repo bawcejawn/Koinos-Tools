@@ -293,7 +293,8 @@ test('Connect wallet in the header: connects Kondor or MetaMask, fills the addre
   const E = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
   // stand-ins for the wallet extensions: they only share a public address
   await context.addInitScript(([k, e]) => {
-    if (!location.pathname.includes('token-lock')) window.kondor = { getAccounts: async () => [{ address: k, name: 'Test' }] };
+    // fixed, so the real kondor-js on the page cannot replace the stand-in
+    Object.defineProperty(window, 'kondor', { value: { getAccounts: async () => [{ address: k, name: 'Test' }], getSigner: () => ({}) }, writable: false });
     window.ethereum = { request: async ({ method }) => (method === 'eth_requestAccounts' ? [e] : null) };
   }, [K, E]);
   const page = await context.newPage();
@@ -306,21 +307,24 @@ test('Connect wallet in the header: connects Kondor or MetaMask, fills the addre
     assert.equal(await page.inputValue('#owner'), K, 'fills the empty address box');
     await page.click('.wallet-row[data-chain="evm"] button');
     await page.waitForFunction(() => /Connected: 0x1c7D…7238/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
-    // the next page in the same tab knows the address
+    // the next page knows the address (remembered until Disconnect)
     await page.goto(`${base}wallet-scanner/`);
     await page.waitForFunction((k) => document.querySelector('#owner').value === k, K);
-    // no wallet installed: a plain message, nothing breaks
+    // no wallet installed: a plain message, nothing breaks, and the remembered connection stays
     await page.evaluate(() => { delete window.ethereum; });
     await page.click('details.wallet-bar > summary');
-    await page.click('.wallet-row[data-chain="evm"] button');
+    await page.click('.wallet-row[data-chain="evm"] button.change-account');
     await page.waitForFunction(() => /No MetaMask/.test(document.querySelector('.wallet-row[data-chain="evm"] .wallet-address').textContent));
-    // a page with its own connect button: the header opens that step and presses it
+    // a page with its own connect button is connected from memory on load, without jumping away from its step
     await page.goto(`${base}token-lock/?step=3`);
     await page.waitForSelector('nav.wizard-nav');
+    await page.waitForFunction(() => /1 account shared/.test(document.getElementById('connected')?.textContent ?? ''));
+    assert.equal(await page.evaluate(() => document.getElementById('connect').closest('section.step-card').hidden), true, 'still on step 3');
+    // pressing the header then opens that step
     await page.evaluate(() => { window.pressed = 0; document.getElementById('connect').addEventListener('click', () => { window.pressed += 1; }); });
     await page.click('details.wallet-bar > summary');
-    await page.click('.wallet-row[data-chain="koinos"] button');
-    assert.equal(await page.evaluate(() => window.pressed), 1, 'the page’s own Connect Kondor was pressed');
+    await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+    await page.waitForFunction(() => window.pressed === 1);
     await page.waitForFunction(() => !document.getElementById('connect').closest('section.step-card').hidden);
   } finally {
     await context.close();
@@ -337,20 +341,20 @@ test('Connect wallet: flip between the wallet\'s accounts without disconnecting'
   try {
     await page.goto(`${base}wallet-scanner/`);
     await page.click('details.wallet-bar > summary');
-    await page.click('.wallet-row[data-chain="koinos"] button');
+    await page.click('.wallet-row[data-chain="koinos"] button.connect');
     await page.waitForFunction((k) => document.querySelector('#owner').value === k, K1);
-    assert.equal(await page.textContent('.wallet-bar-label'), '1AdzuX…grc9');
-    const pick = '.wallet-row[data-chain="koinos"] select.wallet-switch';
+    assert.match(await page.textContent('.wallet-summary'), /1AdzuX…grc9/);
+    const pick = '.wallet-row[data-chain="koinos"] select.account-pick';
     assert.equal(await page.isVisible(pick), true, 'two accounts: the switch shows');
-    assert.match(await page.textContent(pick), /Savings · 1BdzuX…grc9/);
+    assert.match(await page.textContent(pick), /1BdzuX…grc9/);
     await page.selectOption(pick, K2);
     await page.waitForFunction((k) => document.querySelector('#owner').value === k, K2);
-    assert.equal(await page.textContent('.wallet-bar-label'), '1BdzuX…grc9');
+    assert.match(await page.textContent('.wallet-summary'), /1BdzuX…grc9/);
     // the next page keeps the account picked, and still offers the switch
     await page.goto(`${base}wallet-history/`);
     await page.waitForFunction((k) => document.querySelector('#owner').value === k, K2);
     assert.equal(await page.inputValue(pick), K2);
-    assert.equal(await page.textContent('.wallet-bar-label'), '1BdzuX…grc9');
+    assert.match(await page.textContent('.wallet-summary'), /1BdzuX…grc9/);
   } finally {
     await context.close();
   }

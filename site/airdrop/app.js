@@ -19,6 +19,7 @@ import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkT
 import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
+import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -175,7 +176,7 @@ $('connect').addEventListener('click', async () => {
   setBusy(true);
   say('Waiting for Kondor… pick an account in the Kondor window.');
   try {
-    const accounts = await withTimeout(window.kondor.getAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
+    const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     let address;
     for (const a of Array.isArray(accounts) ? accounts : []) {
       try {
