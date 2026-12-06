@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Set up the book's coins · Koinos Tools</title>
+  <meta name="description" content="For the picture book's owner: set up BUN, FLOUR and the Mana sponsor with Kondor, then check them.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../book/">← The picture book</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🥐</span><h1>Set up the book's coins</h1></div>
+    <p class="tagline">BUN, FLOUR and the Mana sponsor, in a few clicks with Kondor.</p>
+    <ul class="facts" aria-label="At a glance"><li>For the book's owner</li><li>Signed in your own Kondor wallet</li><li>Try on a test chain first</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>The picture book's reward coins (BUN and FLOUR) and the sponsor that pays the Mana for readers' claims. You set each one up once, and its rules are locked forever.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Coins exist only when readers claim them, once per wallet. The sponsor lets a brand-new reader claim without owning any KOIN, and it pays for nothing else.</p>
+        <p class="example"><strong>Example:</strong> you set up BUN, FLOUR and the sponsor, send the sponsor 100 KOIN, and new readers claim their first BUN for free.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>In Kondor, add three <strong>new</strong> accounts: "BUN token", "FLOUR token" and "Book sponsor".</li>
+      <li>Send each one a little KOIN for the set-up's Mana. Kondor's free test run shows the amount.</li>
+      <li>Press <strong>Connect Kondor</strong> and share all of them, plus your main wallet.</li>
+      <li>Set up BUN, then FLOUR, then the sponsor. Check each one in Kondor before you accept.</li>
+      <li>Send the sponsor KOIN from your main wallet, and paste the three addresses in the thread.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. KOIN left in a token's account stays there forever: send it only what the set-up needs.</p>
+
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Practise first on a <em>Local test chain</em> (<a href="../local-chain/">how to start one</a>).</p>
+    <section class="step-card">
+    <h3>1. Network and Kondor</h3>
+    <div class="form">
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>2. Set up BUN</h3>
+    <p class="hint">Airdrops, fixed forever: <span id="bun-drops"></span></p>
+    <div class="form">
+      <label for="bun-account">The new "BUN token" account</label>
+      <select id="bun-account" class="account"><option value="">Connect Kondor first</option></select>
+      <div class="row"><button type="button" id="bun-setup" class="setup" data-token="BUN" disabled>Set up BUN</button></div>
+    </div>
+    <p id="bun-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>3. Set up FLOUR</h3>
+    <p class="hint">Airdrops, fixed forever: <span id="flour-drops"></span></p>
+    <div class="form">
+      <label for="flour-account">The new "FLOUR token" account</label>
+      <select id="flour-account" class="account"><option value="">Connect Kondor first</option></select>
+      <div class="row"><button type="button" id="flour-setup" class="setup" data-token="FLOUR" disabled>Set up FLOUR</button></div>
+    </div>
+    <p id="flour-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>4. Set up the Mana sponsor</h3>
+    <div class="form">
+      <label for="sponsor-account">The new "Book sponsor" account</label>
+      <select id="sponsor-account" class="account"><option value="">Connect Kondor first</option></select>
+      <label for="owner">Owner: your main wallet (the only one that can take KOIN back out)</label>
+      <input id="owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" data-wallet-fill="koinos">
+      <label for="bun-address">BUN address</label>
+      <input id="bun-address" type="text" placeholder="Filled in by step 2" autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="flour-address">FLOUR address</label>
+      <input id="flour-address" type="text" placeholder="Filled in by step 3" autocomplete="off" spellcheck="false" maxlength="40">
+      <div id="koin-row" hidden>
+        <label for="koin-address">KOIN contract (test chains only)</label>
+        <input id="koin-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <label for="min-rc">Mana per claim: at least (KOIN)</label>
+      <input id="min-rc" type="text" value="0.1" autocomplete="off" spellcheck="false" maxlength="12">
+      <label for="max-rc">Mana per claim: at most (KOIN)</label>
+      <input id="max-rc" type="text" value="0.3" autocomplete="off" spellcheck="false" maxlength="12">
+      <p class="hint">A claim used about 0.0175 KOIN of Mana on a test chain. "At least" leaves room so a claim never runs out and fails at the sponsor's cost.</p>
+      <div class="row"><button type="button" id="sponsor-setup" disabled>Set up the sponsor</button></div>
+    </div>
+    <p id="sponsor-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>5. Check and share</h3>
+    <div class="form">
+      <label for="check-address">Any BUN, FLOUR or sponsor address</label>
+      <div class="row">
+        <input id="check-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="check" class="secondary">Check</button>
+      </div>
+    </div>
+    <p id="check-status" class="result" role="status" aria-live="polite"></p>
+    <ul id="done-list" class="findings"></ul>
+    </section>
+    </section>
+
+    <details>
+      <summary>For developers</summary>
+      <p>Reward token <code>koinos-tools-reward-token/1</code>, fingerprint <code id="fp-token" class="addr"></code>. Book sponsor
+        <code>koinos-tools-book-sponsor/1</code>, fingerprint <code id="fp-sponsor" class="addr"></code>. CI rebuilds both and checks the
+        fingerprints on every change.</p>
+      <p>Each set-up is one transaction from a new account: the upload with all three "authorizes" switches on, then
+        <code>initialize</code>. The page checks what Kondor signed, then reads the contract back and checks its set-up transaction
+        on the chain. The sponsor only accepts tokens that check out as proven reward tokens.</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:book-sponsor-contract</pre></div>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-rewards">Reward token code and tests</a> ·
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-sponsor">Sponsor code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -13,7 +13,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
+import { fileURLToPath } from 'node:url';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
 import { BOOK_TOKENS, REWARD_TOKEN_ABI, buildClaim, setupRewardToken } from '../../book-rewards/src/rewards.js';
 import {
   BOOK_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildSponsoredClaim, buildWithdraw, checkSettings, readSponsor, setupSponsor,
@@ -26,6 +29,7 @@ const WASM = new URL('../contract/build/book-sponsor.wasm', import.meta.url);
 const REWARD_WASM = new URL('../../book-rewards/contract/build/reward-token.wasm', import.meta.url);
 const PROXY = new URL('../../book-rewards/contract/build/test-contracts/proxy.wasm', import.meta.url);
 const E8 = 10n ** 8n;
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const MIN_RC = 20_000_000n; // 0.2 KOIN of Mana: plenty for one claim (measured below)
 const MAX_RC = 60_000_000n;
 
@@ -336,5 +340,93 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.match(read.reason, /not an upload followed by initialize/);
     // An unknown contract is not a sponsor.
     assert.equal((await readSponsor({ provider, nodeUrl }, BUN)).isSponsor, false);
+  });
+
+  await t.test('the book set-up page in a real browser: BUN, FLOUR and a sponsor, signed by a stand-in Kondor', async () => {
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const [bunAcc, flourAcc, sponsorAcc] = [await funded('500'), await funded('500'), await funded('500')];
+    const keys = Object.fromEntries([bunAcc, flourAcc, sponsorAcc, owner].map((k) => [k.getAddress(), k]));
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // A stand-in for the Kondor extension: signs in Node.js with the test keys (memory only).
+    await page.exposeFunction('__testSign', async (address, txJson) => {
+      const signer = keys[address];
+      if (!signer) throw new Error(`no test key for ${address}`);
+      return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+    });
+    const accounts = JSON.stringify([['BUN token', bunAcc], ['FLOUR token', flourAcc], ['Book sponsor', sponsorAcc], ['Main', owner]].map(([name, k]) => ({ name, address: k.getAddress() })));
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => ${accounts},
+        getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }),
+      };`,
+    }));
+    const statusIs = async (id, re, timeout = 120_000) => {
+      try {
+        await page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
+      } catch (e) {
+        throw new Error(`#${id} never matched ${re}: it says "${await page.textContent(`#${id}`).catch(() => '?')}" (${e.message})`);
+      }
+    };
+
+    await page.goto(`${base}book-setup/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
+    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.match(await page.textContent('#bun-drops'), /welcome 100 BUN, holders 50 BUN \(needs 1 BUN\)/);
+    await page.waitForFunction(() => !document.getElementById('bun-setup').disabled && !document.getElementById('sponsor-setup').disabled);
+    await page.click('#connect');
+    await statusIs('status', /Connected/);
+
+    // The sponsor first: refused, because BUN and FLOUR are not set up yet.
+    await page.selectOption('#sponsor-account', sponsorAcc.getAddress());
+    await page.fill('#owner', OWNER);
+    await page.fill('#koin-address', KOIN);
+    await page.fill('#bun-address', OWNER);
+    await page.click('#sponsor-setup');
+    await statusIs('sponsor-status', /not a proven Koinos Tools reward token|reward tokens only/);
+
+    await page.selectOption('#bun-account', bunAcc.getAddress());
+    await page.click('#bun-setup');
+    await statusIs('bun-status', /Done: BUN is at/);
+    await page.selectOption('#flour-account', flourAcc.getAddress());
+    await page.click('#flour-setup');
+    await statusIs('flour-status', /Done: FLOUR is at/);
+    assert.equal(await page.inputValue('#bun-address'), bunAcc.getAddress());
+    assert.equal(await page.inputValue('#flour-address'), flourAcc.getAddress());
+
+    // Mana limits below the floor are refused in plain words.
+    await page.fill('#min-rc', '0.01');
+    await page.click('#sponsor-setup');
+    await statusIs('sponsor-status', /at least/);
+    await page.fill('#min-rc', '0.2');
+    await page.fill('#max-rc', '0.6');
+    await page.click('#sponsor-setup');
+    await statusIs('sponsor-status', /Done: the sponsor is at/);
+    const read = await readSponsor({ provider, nodeUrl }, sponsorAcc.getAddress());
+    assert.equal(read.proven, true);
+    assert.deepEqual(read.info.tokens, [bunAcc.getAddress(), flourAcc.getAddress()]);
+    assert.equal(read.info.minRc, 20_000_000n);
+    assert.equal(read.info.owner, OWNER);
+    assert.equal(await page.locator('#done-list li').count(), 3);
+
+    // Check: each address, and one that is neither.
+    await page.fill('#check-address', bunAcc.getAddress());
+    await page.click('#check');
+    await statusIs('check-status', /Bun Coin \(BUN\): a proven Koinos Tools reward token/);
+    await page.fill('#check-address', sponsorAcc.getAddress());
+    await page.click('#check');
+    await statusIs('check-status', /A proven book sponsor/);
+    await page.fill('#check-address', OWNER);
+    await page.click('#check');
+    await page.waitForFunction(() => document.getElementById('check-status').className.includes('bad'));
+    assert.deepEqual(errors, []);
   });
 });

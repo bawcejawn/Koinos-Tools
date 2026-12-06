@@ -65,6 +65,8 @@ jobs:
       - run: npm run build:multisig-contract
       # The community polls page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:polls-contract
+      # The book set-up page uploads these builds: the reward token (BUN, FLOUR) and the Mana sponsor.
+      - run: npm run build:book-sponsor-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       - id: pages
