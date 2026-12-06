@@ -14,6 +14,8 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const REVIEWED = {
   'tools/koilib-fixes/src/timeout-provider.js': 'a koilib Provider with a time limit: apps send their own signed transactions through it',
   'tools/rpc-nodes/src/rpc-nodes.js': 'a failover client for apps; it refuses chain.submit_transaction and chain.submit_block (WRITE_METHODS, tested)',
+  'tools/kit/testing/pretend-node.js': 'a pretend node for page tests: it answers JSON-RPC calls in the browser, it sends none',
+  'tools/kit/scaffold/templates.js': 'the starter kit\'s file templates: the JSON-RPC text is a pretend node answer in a generated unit test',
   'site/local-chain/check.js': 'reads chain.get_head_info and chain.get_chain_id from the local test chain on 127.0.0.1 only',
 };
 

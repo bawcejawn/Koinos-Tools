@@ -109,7 +109,9 @@
     "build:multisig-contract": "npm ci --prefix tools/multisig/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/multisig/contract",
     "test:multisig": "npm run build:multisig-contract && npm run build:test --prefix tools/multisig/contract && node --test tools/multisig/e2e/multisig.e2e.js",
     "build:polls-contract": "npm ci --prefix tools/community-polls/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/community-polls/contract",
-    "test:community-polls": "npm run build:polls-contract && node --test tools/community-polls/e2e/community-polls.e2e.js"
+    "test:community-polls": "npm run build:polls-contract && node --test tools/community-polls/e2e/community-polls.e2e.js",
+    "new-tool": "node tools/kit/scaffold/new-tool.js",
+    "test:kit": "node --test tools/kit/e2e/new-tool.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
