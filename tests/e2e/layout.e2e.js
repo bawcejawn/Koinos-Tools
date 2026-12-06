@@ -91,7 +91,7 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 });
 
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools;
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed');
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
@@ -239,7 +239,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
   const page = await context.newPage();
   const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
   try {
-    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'dao-voting/', 'fair-sale/', 'raffle/', 'cross-chain-swap/']) {
+    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'dao-voting/', 'raffle/', 'cross-chain-swap/']) {
       await page.goto(`${base}${path}`);
       await page.waitForSelector('nav.wizard-nav');
       const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);

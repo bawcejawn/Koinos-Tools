@@ -53,8 +53,6 @@
     "test:escrow": "npm run build:escrow-contract && node --test tools/escrow/e2e/escrow.e2e.js",
     "build:dao-contract": "npm ci --prefix tools/dao-voting/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/dao-voting/contract",
     "test:dao-voting": "npm run build:dao-contract && node --test tools/dao-voting/e2e/dao-voting.e2e.js",
-    "build:fair-sale-contract": "npm ci --prefix tools/fair-sale/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/fair-sale/contract",
-    "test:fair-sale": "npm run build:fair-sale-contract && node --test tools/fair-sale/e2e/fair-sale.e2e.js",
     "raffle": "node tools/raffle/src/cli.js",
     "test:raffle": "node --test tools/raffle/e2e/raffle.e2e.js",
     "build:htlc-contract": "npm ci --prefix tools/cross-chain-swap/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/cross-chain-swap/contract",

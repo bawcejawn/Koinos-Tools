@@ -384,9 +384,9 @@
       "tagline": "Sell a token at a fair price that rises as it sells",
       "kind": "tool",
       "category": "create",
-      "status": "live",
-      "summary": "Sell a token at a price that rises as more is sold, by a fixed public formula, so early and late buyers know the rules. Buyers can sell back to the curve. A simple template, not a launchpad.",
-      "page": "fair-sale"
+      "status": "removed",
+      "summary": "Taken off the site on 2026-12-06 at Carl's request; the number stays so later items keep theirs. It was a token sale at a price that rises as more is sold.",
+      "page": null
     },
     {
       "id": "raffle",

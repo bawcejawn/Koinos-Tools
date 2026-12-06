@@ -328,25 +328,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:dao-voting
 
-  fair-sale:
-    # The fair sale contract: built with the pinned compiler (the build must match
-    # tools/fair-sale/contract/wasm.sha256), made and used on a real local chain in Docker (fund, buy, sell back,
-    # the curve checked against the contract, the end with a fast-clock TEST ONLY build, every refusal, attacks),
-    # then its web page in a real browser. Linux only.
-    name: Fair sale end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:fair-sale
-
   raffle:
     # The raffle draw with real blocks of a local chain in Docker: lock, wait for the deciding blocks to be
     # final, draw, check on the command line and in its web page in a real browser. Linux only.
