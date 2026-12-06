@@ -391,5 +391,13 @@ export const TOOLS = [
   "icon": "🔎",
   "tagline": "Find any Koinos contract by name, symbol or what it does",
   "category": "developer"
+ },
+ {
+  "id": "token-creator-history",
+  "page": "token-report-card",
+  "name": "Who made this token?",
+  "icon": "🕵️",
+  "tagline": "See who made a token and what else they made",
+  "category": "trading"
  }
 ];
