@@ -373,13 +373,15 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // Template /2 at the limit: a decaying payout of 2^64-1 (8 halvings in one minute) and a bonus stream
     // of 2^64-1 in a third token, a 2^63 stake beside dust. Never more paid than funded, dust stays tiny.
+    // Alice's first RWD all went into the first pool, so the decaying pool pays a fresh max-supply token.
+    const RW2 = await launchMax('RW2');
     const BON = await launchMax('BON');
-    await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RWD, title: 'max decay', schedule: 1, decay_steps: 8, bonus_token: BON })]);
+    await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RW2, title: 'max decay', schedule: 1, decay_steps: 8, bonus_token: BON })]);
     const D = (await listPools(provider, LOCKER)).find((p) => p.title === 'max decay').id;
     const stakeD = async (s, who, amount) => raw(s, [await transferOp(s, BIG, who, LOCKER, amount), await op(s, 'stake', { id: String(D), staker: who, amount: String(amount) })]);
     await stakeD(carol, CAROL, 1n);
     await stakeD(bob, BOB, HALF);
-    await raw(alice, [await transferOp(alice, RWD, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    await raw(alice, [await transferOp(alice, RW2, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
     await raw(alice, [await transferOp(alice, BON, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_bonus', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
     for (let k = 0; k < 10; k++) await stakeD(carol, CAROL, 1n);
     let dp = await readPool(provider, LOCKER, D);
@@ -395,7 +397,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await raw(bob, [await op(bob, 'claim_bonus', { id: String(D), staker: BOB })]);
     await raw(bob, [await op(bob, 'unstake', { id: String(D), staker: BOB, amount: HALF.toString() })]);
     await raw(carol, [await op(carol, 'unstake', { id: String(D), staker: CAROL, amount: '11' })]);
-    assert.equal(await balance(BOB, RWD) - rb - sb.earned, db.earned);
+    assert.equal(await balance(BOB, RW2), db.earned);
     assert.equal(await balance(BOB, BON), db.bonusEarned);
     dp = await readPool(provider, LOCKER, D);
     assert.equal(dp.totalStaked, 0n);
