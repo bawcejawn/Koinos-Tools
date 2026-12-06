@@ -65,14 +65,15 @@ test('guest wallet: the warning stays until a real wallet is connected', () => {
 test('no other page of the site reads the guest wallet', async () => {
   const { readdirSync, statSync } = await import('node:fs');
   const { join } = await import('node:path');
-  const site = new URL('../site/', import.meta.url).pathname;
+  const { fileURLToPath } = await import('node:url');
+  const site = fileURLToPath(new URL('../site/', import.meta.url));
   const hits = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
       if (name === 'lib') continue; // built bundles, git-ignored
       if (statSync(full).isDirectory()) walk(full);
-      else if (/\.(js|html)$/.test(name) && readFileSync(full, 'utf8').includes('book.guest')) hits.push(full.slice(site.length));
+      else if (/\.(js|html)$/.test(name) && readFileSync(full, 'utf8').includes('book.guest')) hits.push(full.slice(site.length).replaceAll('\\', '/'));
     }
   };
   walk(site);
