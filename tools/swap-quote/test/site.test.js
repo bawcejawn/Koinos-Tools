@@ -24,7 +24,7 @@ test('the page only reads: no wallet, no keys, text only, and a strict CSP', () 
   }
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   assert.doesNotMatch(page, /<script(?![^>]*src=)[^>]*>/, 'no inline scripts');
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'");

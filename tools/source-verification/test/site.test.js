@@ -32,7 +32,7 @@ test('source links open only on github.com; app links only plain https, with the
 
 test('only scripts from this site; the CSP allows nothing else, and records come from this site', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/koilib/koinos.min.js', 'app.js']);
+  assert.deepEqual(srcs, ['../lib/koilib/koinos.min.js', 'app.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[^']+'(;|$)/);

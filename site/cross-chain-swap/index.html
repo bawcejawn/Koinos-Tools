@@ -14,6 +14,8 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
@@ -104,7 +106,7 @@
     </div>
     </section>
 
-    <section class="step-card">
+    <section class="step-card" data-wizard-param="offer">
     <h3>3. Open an offer or a reply</h3>
     <div class="form">
       <label for="link">Offer or reply link</label>
@@ -119,7 +121,7 @@
     <label id="risk-box" hidden><input id="risk-ok" type="checkbox"> I checked the token address with someone I trust and understand a fake token can be worthless or take my coins</label>
     <div id="actions" class="row"></div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
-    <div id="share-box" hidden>
+    <div id="share-box" data-wizard-go hidden>
       <p id="share-what"></p>
       <div class="code"><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
     </div>

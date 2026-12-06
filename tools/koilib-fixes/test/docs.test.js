@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 test('the page loads only the shared copy script, and has no forms or key fields', () => {
   const page = read('site/koilib-fixes/index.html');
   const scripts = [...page.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
-  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">']);
+  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">', '<script type="module" src="../assets/wallet.js">']);
   assert.doesNotMatch(page, /<form|<input|<textarea|<iframe|type="password"/i);
   assert.match(page, /Nothing here ever sees a private key/);
   assert.match(page, /href="\.\.\/local-chain\/"/);

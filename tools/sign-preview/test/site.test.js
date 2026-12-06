@@ -70,7 +70,7 @@ test('the box: the node is the app\'s choice, else the official mainnet node, ne
 
 test('pages: scripts from this site, CSP allows the frame from this site only', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['v1/preview.js', '../assets/copy.js', 'app.js']);
+  assert.deepEqual(srcs, ['v1/preview.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /script-src 'self';/);
   assert.match(csp, /frame-src 'self';/);

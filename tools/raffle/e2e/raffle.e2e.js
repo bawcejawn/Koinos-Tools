@@ -103,7 +103,7 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       // nothing on the internet: the page must only talk to the local chain
       await page.route('**/*', (route) => (route.request().url().startsWith('http://127.0.0.1') ? route.continue() : route.abort('internetdisconnected')));
-      await page.goto(url);
+      await page.goto(url + (url.includes('?') ? '&' : '?') + 'steps=all');
       return { page, errors };
     };
     const waitFor = (page, id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });

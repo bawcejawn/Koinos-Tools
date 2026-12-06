@@ -14,6 +14,8 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
@@ -43,10 +45,10 @@
       <li><strong>Sell back</strong> before the end: type how many and press <strong>Sell back</strong> twice.</li>
       <li>After the end, anyone presses <strong>Finish</strong>. Selling your own token? Open <em>Start a sale</em> at the bottom.</li>
     </ol>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. The price of a token can still go up or down: selling back pays the price of the top step at that moment, which can be less than you paid. Early buyers, the creator too if they buy, can sell back at a higher price than they paid, and that lowers what later buyers get back. Only use tokens you trust: a token's own code runs in every trade, and a bad token could block sell-backs or take the money the sale holds. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Prices can go down: selling back pays the price of the top step at that moment, which can be less than you paid, and early buyers (the creator too) can sell back for more than later buyers. Only use tokens you trust: a bad token could block sell-backs or take the money the sale holds.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Network, sale and wallet</h3>
     <div class="form">
@@ -90,7 +92,7 @@
       </div>
     </div>
     <p id="trade-status" class="result" role="status" aria-live="polite"></p>
-    <div class="code" id="share-box" hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    <div class="code" id="share-box" data-wizard-go hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
     </section>
     </section>
 

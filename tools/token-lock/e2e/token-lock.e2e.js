@@ -427,7 +427,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const statusIs = (id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
 
     // Read the token lock the test set up.
-    await page.goto(`${base}token-lock/?network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
+    await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
     await page.waitForSelector('#locks-list li', { timeout: 30_000 });

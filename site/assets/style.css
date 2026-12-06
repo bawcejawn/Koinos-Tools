@@ -333,6 +333,36 @@ details.advanced label { display: block; margin-top: .4rem; }
 .step-card > h2, .step-card > h3 { font-size: 1.15rem; margin: .8rem 0 .5rem; padding-bottom: .45rem; border-bottom: 1px solid var(--border); }
 .step-card .form { max-width: none; }
 
+/* Guided steps (site/assets/wizard.js): one step at a time, progress, Back / Next. */
+.wizard-nav { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .7rem 1rem; display: grid; gap: .5rem; }
+.wizard-count { margin: 0; font-weight: 700; }
+.wizard-nav progress { width: 100%; height: .6rem; accent-color: var(--accent); }
+.wizard-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.wizard-chips button.chip { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: .25rem .75rem; font-size: .9rem; }
+.wizard-chips button.chip .n { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--border); font-size: .78rem; font-weight: 700; margin-right: .2rem; }
+.wizard-chips button.chip.done .n { background: var(--good); color: #fff; }
+.wizard-chips button.chip[aria-current="step"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.wizard-chips button.chip[aria-current="step"] .n { background: var(--accent); color: #fff; }
+.wizard-buttons { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-top: 1.1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.wizard-buttons .next { margin-left: auto; }
+.step-card[hidden] { display: none; }
+.step-card h2:focus, .step-card h3:focus { outline: none; }
+
+/* One "Connect wallet" spot in every header (site/assets/wallet.js). */
+details.wallet-bar { margin: .8rem 0 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card, #fff); }
+details.wallet-bar > summary { cursor: pointer; padding: .5rem .9rem; font-weight: 600; list-style: none; }
+details.wallet-bar > summary::-webkit-details-marker { display: none; }
+details.wallet-bar > summary::after { content: " ▾"; color: var(--muted); }
+details.wallet-bar[open] > summary::after { content: " ▴"; }
+.wallet-panel { padding: 0 .9rem .8rem; display: grid; gap: .6rem; }
+.wallet-row { border-top: 1px solid var(--border); padding-top: .6rem; }
+.wallet-row p { margin: 0 0 .25rem; }
+header .wallet-row p { color: var(--text); }
+header .wallet-row p.hint, header .wallet-panel > p.hint { color: var(--muted); }
+.wallet-row .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.wallet-address { overflow-wrap: anywhere; }
+.wallet-address.ok { color: var(--good, #1a7f37); font-weight: 600; }
+.wallet-address.bad { color: var(--bad, #cf222e); }
 /* Hub: the way into the book */
 .book-banner { display: flex; align-items: center; gap: .9rem; text-decoration: none; color: inherit; margin: 1rem 0 0;
   background: linear-gradient(120deg, #fff1d6, #efe6ff); border: 2px solid #e7d8ff; border-radius: 18px; padding: .8rem 1.1rem; }

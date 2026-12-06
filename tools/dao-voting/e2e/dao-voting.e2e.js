@@ -444,7 +444,7 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // 1. make a DAO
     const { page, errors } = await openPage([{ name: 'Main', address: A }, { name: 'New', address: NEW }]);
-    await page.goto(`${base}/dao-voting/?rpc=${encodeURIComponent(nodeUrl)}`);
+    await page.goto(`${base}/dao-voting/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
@@ -503,7 +503,7 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // 5. bob opens the shared link and votes no
     const voter = await openPage([{ name: 'Bob', address: B }]);
-    await voter.page.goto(link);
+    await voter.page.goto(`${link}&steps=all`);
     await waitFor(voter.page, 'proposals', /Voting is open/);
     await voter.page.click('#connect');
     await voter.page.waitForFunction(() => document.querySelector('#wallet').value !== '');

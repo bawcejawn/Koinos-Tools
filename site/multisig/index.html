@@ -14,6 +14,8 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
   <header>
@@ -43,10 +45,10 @@
       <li>Another owner opens this page and presses <strong>Approve</strong>. That sends it.</li>
       <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Read every proposal before you approve it: the second approval sends at once and can not be undone. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: the second approval sends at once and can not be undone.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1.</p>
+    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Network, your wallet and the multisig</h3>
     <div class="form">
@@ -152,7 +154,7 @@
 
     <section class="step-card">
     <h3>4. Review and send</h3>
-    <div id="review"></div>
+    <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
     <div class="row">
       <button type="button" id="confirm-send" disabled>Send</button>

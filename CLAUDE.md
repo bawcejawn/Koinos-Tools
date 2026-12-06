@@ -58,7 +58,17 @@ never change, like the network on read-only pages, go in `details.advanced`. The
 "What do you want to do?" tiles; tools not live yet are folded under "Coming soon". Pages that are an
 app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `section.app-card` with a plain
 `.where` line (which network, and what to do when a contract is not on mainnet yet), then one
-`section.step-card` per step (escrow: the wallet on top, then tabs). The hub's
+`section.step-card` per step (escrow: the wallet on top, then tabs). Pages with two or more step cards load
+`site/assets/wizard.js` (class `app-card steps-app`), which shows one step at a time with a progress
+bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
+opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
+`data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
+safety notices hold only the "never asks for a key" line and what is special to the page. Every page loads
+`site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
+for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
+connect button it opens that step and presses it; elsewhere it connects itself and fills
+`input[data-wallet-fill="koinos"]`. Only the public address is kept, in sessionStorage.
+`tests/wallet-bar.test.js` checks it. The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
