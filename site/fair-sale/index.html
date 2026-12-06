@@ -18,39 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Fair sale with a bonding curve</h1>
-    <p>Sell a token at a price everyone can see in advance.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🛒</span><h1>Fair sale with a bonding curve</h1></div>
+    <p class="tagline">Sell a token at a fair price that rises as it sells.</p>
+    <ul class="facts" aria-label="At a glance"><li>Prices public before you buy</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A sale contract for one token, and a page to use it. The tokens for sale are split into steps. The first step
-      is the cheapest, and each next step costs a bit more, by a formula fixed at the start. Buyers can sell their
-      tokens back to the sale until it ends (only tokens bought here). After the end, the creator gets the money raised and any tokens nobody
-      bought.</p>
-
-    <h2>Why it matters</h2>
-    <p>Everyone sees the same prices before buying, so nobody gets a secret deal. The creator can't take the money
-      until the sale is over, and until then buyers can change their mind and sell back. The sale always holds
-      exactly enough to pay everyone who sells back. It has no owner and no fee, and its rules can never change. It is
-      a simple template you run yourself, not a launchpad.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A sale for one token. The price rises step by step as tokens sell, by a formula fixed at the start. Buyers can sell back until the end.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Everyone sees the same prices, so nobody gets a secret deal, and the creator gets the money only after the sale ends.</p>
+        <p class="example"><strong>Example:</strong> you sell 1 million tokens starting at 0.001 KOIN each. Early buyers pay less, everyone sees the next price, and anyone can sell back before the end.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet and press <strong>Connect Kondor</strong> below.</li>
-      <li>Paste the sale address (or open the link someone shared) and press <strong>Open</strong>. The page shows
-        the price steps and what is sold so far.</li>
-      <li><strong>To buy:</strong> type how many tokens and press <strong>Buy</strong>. The page shows the most you
-        will pay. Press <strong>Buy</strong> again to open Kondor.</li>
-      <li><strong>To sell back</strong> before the end: type how many and press <strong>Sell back</strong> twice.</li>
-      <li>After the end, anyone can press <strong>Finish</strong>: the money and unsold tokens go to the creator.</li>
-      <li>Selling your own token? Open <em>Start a sale</em> at the bottom.</li>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li>Paste the sale address (or open a shared link) and press <strong>Open</strong>.</li>
+      <li><strong>Buy:</strong> type how many and press <strong>Buy</strong>; check the most you will pay, then <strong>Buy</strong> again.</li>
+      <li><strong>Sell back</strong> before the end: type how many and press <strong>Sell back</strong> twice.</li>
+      <li>After the end, anyone presses <strong>Finish</strong>. Selling your own token? Open <em>Start a sale</em> at the bottom.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet. The price of a token can still go up or down: selling back pays the price of the top step at that
-      moment, which can be less than you paid. Early buyers, the creator too if they buy, can sell back at a higher price than they paid, and that lowers what later buyers get back. Only use tokens you trust: a token's own code runs in every trade,
-      and a bad token could block sell-backs or take the money the sale holds. Try it first on the <a href="../local-chain/">local test chain</a>: it
-      is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. The price of a token can still go up or down: selling back pays the price of the top step at that moment, which can be less than you paid. Early buyers, the creator too if they buy, can sell back at a higher price than they paid, and that lowers what later buyers get back. Only use tokens you trust: a token's own code runs in every trade, and a bad token could block sell-backs or take the money the sale holds. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Network, sale and wallet</h3>
     <div class="form">

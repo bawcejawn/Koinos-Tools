@@ -13,29 +13,31 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Contract diff</h1>
-    <p>What changed between two versions of a contract, in plain words.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔍</span><h1>Contract diff</h1></div>
+    <p class="tagline">See what changed between two versions of a contract.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Every version the chain kept</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Many Koinos contracts can be upgraded: their owner uploads new code to the same address. This page lists every
-      version of a contract's code that the chain kept, and compares any two: is it the same code, did it gain new
-      rights, which functions were added or removed. It can also compare two different contracts, to see if one is a
-      copy of the other.</p>
-
-    <h2>Why it matters</h2>
-    <p>An upgrade can change what a contract does with your tokens, and nobody has to tell you. Seeing what changed,
-      and above all any new rights it gave itself, tells you whether to keep trusting it. Comparing two contracts
-      shows if a "new" token is really a copy of a known one.</p>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Many contracts can be upgraded: their owner uploads new code to the same address. This page lists every version and compares any two, or two different contracts.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>An upgrade can change what a contract does with your tokens, and nobody has to tell you. New rights it gave itself are the thing to look for.</p>
+        <p class="example"><strong>Example:</strong> a pool you use was upgraded last night. Paste its address: the diff says it added a new function and gave itself no new rights.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Paste a contract address (it starts with <strong>1</strong>) and press <strong>Show versions</strong>.</li>
-      <li>The table lists each version, newest first. The newest one is compared with the one before it.</li>
-      <li>To compare other versions, pick them under <strong>Compare</strong> and press <strong>Compare these</strong>.</li>
-      <li>To compare two different contracts, also paste the second address before pressing <strong>Show versions</strong>.</li>
+    <ol class="steps">
+      <li>Paste a contract address (starts with <strong>1</strong>) and press <strong>Show versions</strong>.</li>
+      <li>The newest version is compared with the one before it.</li>
+      <li>To compare others, pick them under <strong>Compare</strong> and press <strong>Compare these</strong>.</li>
+      <li>To compare two contracts, also paste the second address before pressing <strong>Show versions</strong>.</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
     <form id="lookup" class="form">
       <label for="first">Contract address</label>
@@ -81,6 +83,14 @@
           a contract's code changes.</li>
       </ol>
     </section>
+
+    <h2>Code example</h2>
+    <p>Compare versions from your own code. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { compareVersions, readVersions } from 'koinos-tools/tools/contract-diff/src/diff.js';
+
+const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
+const [newest, before] = versions;
+console.log(compareVersions(before, newest).notes); // plain-words lines</pre></div>
 
     <details>
       <summary>For developers</summary>

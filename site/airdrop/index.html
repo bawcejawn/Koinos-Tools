@@ -17,58 +17,48 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Token airdrop</h1>
-    <p>Send a token to many addresses at once, or to everyone who holds a token.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎁</span><h1>Token airdrop</h1></div>
+    <p class="tagline">Send a token to many wallets at once.</p>
+    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Signed in your own Kondor wallet</li><li>Up to 40 transfers per transaction</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that sends one token to a list of wallets. Paste or upload your list of addresses and amounts, or pick a
-      token and send to all of its holders. You can send to everyone now (up to 40 transfers in each transaction), or
-      lock the tokens for people to claim themselves on the <a href="../airdrop-claims/">claim page</a>, which costs you
-      about 18 times less Mana. You sign everything in your own Kondor wallet.</p>
-
-    <h2>Why it matters</h2>
-    <p>Sending to hundreds of people one by one is slow and easy to get wrong. Airdrops are also a favourite trick of
-      scammers, who push fake tokens into many wallets. So this page only sends tokens that pass our checks: their code
-      was checked, they are not a copy of another token, and you see who can change them.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Send one token to a list of wallets, or to everyone who holds a token. Send now, or let people claim on the <a href="../airdrop-claims/">claim page</a> for about 18 times less Mana.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Sending to hundreds of people one by one is slow and easy to get wrong. Scammers also airdrop fake tokens, so this page only sends tokens that pass our checks.</p>
+        <p class="example"><strong>Example:</strong> you reward your 300 holders with 10 tokens each. Pick “Holders of a token”, check the list, and send in 8 transactions.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet in Chrome, Brave or Edge, and have the tokens and some Mana in it.</li>
-      <li>In <strong>1. Your wallet</strong>, leave the network on <strong>Koinos mainnet</strong> and click
-        <strong>Connect Kondor</strong>.</li>
-      <li>In <strong>2. The token</strong>, paste the token's address and click <strong>Check the token</strong>. Every
-        line must show ✓. If one shows ✗, the page will not send it, and says how to fix it.</li>
-      <li>In <strong>3. Who gets it</strong>, paste your list (one <code>address, amount</code> per line) or upload a
-        .csv file. Or pick <strong>Holders of a token</strong> and click <strong>Read the holders</strong>.</li>
-      <li>Click <strong>Check the list</strong>. Read the total, the number of transactions and the Mana it needs. Fix
-        any line marked as a problem.</li>
-      <li>In <strong>4. Send or let people claim</strong>, pick how people get the tokens. <strong>Send to everyone
-        now</strong>: Kondor opens once for a free test run, then once per transaction; check each one says
-        <code>transfer</code>, then accept. <strong>Let people claim them</strong>: pick an end date (or never), and
-        Kondor opens once per transaction (one for every 200 addresses or so); then share the claim page link.</li>
-      <li>When it is done, click <strong>Download the report</strong> to keep a list of who got what.</li>
+    <ol class="steps">
+      <li>Have the tokens and some Mana in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>. In <strong>1. Your wallet</strong> click <strong>Connect Kondor</strong>.</li>
+      <li>In <strong>2. The token</strong>, paste its address and click <strong>Check the token</strong>. Every line must show ✓.</li>
+      <li>In <strong>3. Who gets it</strong>, paste <code>address, amount</code> lines, upload a .csv, or pick <strong>Holders of a token</strong>. Click <strong>Check the list</strong>.</li>
+      <li>In <strong>4. Send or let people claim</strong>, pick one and accept in Kondor (a free test run first).</li>
+      <li>When done, click <strong>Download the report</strong>.</li>
     </ol>
-
-    <p class="notice">
-      This page never asks for a private key or seed phrase. Every transaction is signed in your own
-      <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet,
-      and you see it there before anything is sent. Sent tokens cannot be taken back: check the list first.
-    </p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Every transaction is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet, and you see it there before anything is sent. Sent tokens cannot be taken back: check the list first.</p>
 
     <h2>1. Your wallet</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <label for="sender">Sending wallet</label>
       <div class="row">
         <input id="sender" type="text" placeholder="Click Connect Kondor" autocomplete="off" spellcheck="false" maxlength="40" readonly>

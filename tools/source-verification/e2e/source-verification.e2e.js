@@ -202,6 +202,7 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
       ['Project website (tiny.example.com)', 'https://tiny.example.com/', 'noopener noreferrer'],
     ]);
     assert.equal(await page.$$eval('#verified-list img', (i) => i.length), 0);
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
 
@@ -252,6 +253,7 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
       contentType: 'application/json', body: JSON.stringify({ ...record, codeSha256: TOKEN_WASM_SHA256 }),
     }));
     await damaged.goto(`${base}/source-verification/`);
+    await damaged.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await damaged.selectOption('#network', 'custom');
     await damaged.fill('#custom-url', chain.rpcUrl);
     await damaged.fill('#address', second.getId());

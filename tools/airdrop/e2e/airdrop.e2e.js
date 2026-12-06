@@ -218,6 +218,7 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/airdrop/`);
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
     await page.click('#connect');
@@ -263,6 +264,7 @@ test('airdrop on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     // The same list again: the page remembers it was sent and sends nothing more.
     await page.reload();
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
     await page.click('#connect');

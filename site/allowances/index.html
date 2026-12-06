@@ -13,58 +13,52 @@
   <script src="../lib/kondor-js/kondor.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/copy.js"></script>
 </head>
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Allowance checker and revoke</h1>
-    <p>See which apps and contracts may still spend your tokens, and cancel the ones you no longer want.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔓</span><h1>Allowance checker and revoke</h1></div>
+    <p class="tagline">See who may spend your tokens, and cancel it.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Looking only reads</li><li>Cancel in your own Kondor wallet</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that lists every <em>allowance</em> your wallet has given, and lets you cancel them. When a swap, pool
-      or game asks you to <em>approve</em> it, you allow its contract to move up to a set amount of one token from
-      your wallet without asking you again. That allowance stays after you are done.</p>
-
-    <h2>Why it matters</h2>
-    <p>If a contract you approved is ever hacked or turns bad, it can take what you allowed, even years later.
-      Cancelling sets the allowance back to 0. It costs a little Mana, which refills by itself.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>When you <em>approve</em> a swap, pool or game, its contract may move your tokens later without asking. This page lists every approval your wallet has given, and lets you cancel them.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Approvals stay after you are done. If that contract is ever hacked, it can take what you allowed.</p>
+        <p class="example"><strong>Example:</strong> you tried a new swap site last month and approved “unlimited” KOIN. Check here, see it, and cancel it in one click.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet extension in Chrome, Brave or Edge, if you have not already. To only look, you do not need it.</li>
-      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
-      <li>Click <strong>Connect Kondor</strong> and pick your account in the Kondor window, or paste any wallet address
-        into <strong>Wallet address</strong>.</li>
-      <li>Click <strong>Check allowances</strong>. The list shows each token, who may spend it and how much.
-        <strong>Unlimited</strong> means the spender can take all of that token.</li>
-      <li>To cancel one, click <strong>Cancel</strong> on its line. To cancel several, tick them and click
-        <strong>Cancel the ones ticked</strong>.</li>
-      <li>Kondor opens <strong>twice</strong>. The first time is a free test run: the node only tries it, to
-        measure how much Mana the cancel needs, and does not put it in a block. The second time is the real one. Check that it says <code>approve</code> with
-        value <code>0</code>, then accept both.</li>
-      <li>Wait a few seconds. The page reads the allowance again from the chain and shows <strong>Cancelled</strong>.</li>
+    <ol class="steps">
+      <li>Click <strong>Connect Kondor</strong>, or paste any wallet address.</li>
+      <li>Click <strong>Check allowances</strong>. <strong>Unlimited</strong> means it can take all of that token.</li>
+      <li>Click <strong>Cancel</strong> on a line, or tick several and click <strong>Cancel the ones ticked</strong>.</li>
+      <li>Accept in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> twice: first a free test run, then the real one (it says <code>approve</code>, value <code>0</code>).</li>
     </ol>
-
-    <p class="notice">
-      This page never asks for a private key or seed phrase. Looking up a wallet only reads public data.
-      Cancelling is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-      wallet, and you see the transaction there before anything is sent.
-    </p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Looking up a wallet only reads public data. Cancelling is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet, and you see the transaction there before anything is sent.</p>
 
     <h2>Check a wallet</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
 
       <label for="owner">Wallet address</label>
       <div class="row">
@@ -98,6 +92,15 @@
       </p>
       <ul id="notes" class="notes"></ul>
     </section>
+
+    <h2>Code example</h2>
+    <p>List a wallet's allowances from your own app (Node.js 22 or a browser). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/allowances">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { TimeoutProvider } from 'koinos-tools/tools/koilib-fixes/src/index.js';
+import { checkWallet, NETWORKS } from 'koinos-tools/tools/allowances/src/allowances.js';
+
+const provider = new TimeoutProvider(NETWORKS.mainnet.rpc);
+const result = await checkWallet(provider, '1YourAddress...', { knownTokens: NETWORKS.mainnet.knownTokens });
+for (const row of result.rows) console.log(row.token.symbol, row.spender, row.value, row.unlimited);</pre></div>
 
     <details>
       <summary>More details: how it works, what already exists, code</summary>

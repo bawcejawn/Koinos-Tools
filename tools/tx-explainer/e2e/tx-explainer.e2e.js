@@ -124,6 +124,7 @@ test('transaction explainer on a local chain', { timeout: 25 * 60_000 }, async (
 
     // The real transaction, read with the local chain.
     await page.fill('#input', JSON.stringify(unsigned));
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', url);
     await page.click('#explain');

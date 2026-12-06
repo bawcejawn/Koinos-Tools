@@ -129,6 +129,7 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await browserPage.inputValue('#owner'), A, 'the address from the link is filled in');
     assert.equal(nodeCalls.length, 0, 'nothing is read before Show history is clicked');
 
+    await browserPage.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await browserPage.selectOption('#network', 'custom');
     await browserPage.fill('#custom-url', url);
     await browserPage.click('#show');

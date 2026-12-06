@@ -17,49 +17,48 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Airdrop claims</h1>
-    <p>See every airdrop waiting for an address, and claim it.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📥</span><h1>Airdrop claims</h1></div>
+    <p class="tagline">Find airdrops waiting for you, and claim them.</p>
+    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Claim in your own Kondor wallet</li><li>Code can never change</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Some airdrops are not sent: the tokens wait in a shared claims contract, and each person claims their own share.
-      Type any address to see every airdrop waiting for it, how much, and when it ends. Then claim with your own Kondor
-      wallet. To make one, use the <a href="../airdrop/">airdrop tool</a> and pick "Let people claim them".</p>
-
-    <h2>Why it matters</h2>
-    <p>The sender pays far less Mana, and you decide when to take the tokens. Each airdrop says plainly whether it ever
-      ends: after its end date, the claims contract keeps the unclaimed tokens locked for good or burns them, so they
-      never go back to the sender. The claims contract's code can never change: nobody, not even whoever uploaded it,
-      can make it move tokens another way.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Some airdrops wait in a shared claims contract for each person to claim. Type any address to see every airdrop waiting for it, how much, and when it ends.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>The sender pays far less Mana, and you choose when to take the tokens. Unclaimed tokens never go back to the sender.</p>
+        <p class="example"><strong>Example:</strong> a project says “claim your airdrop by Friday”. Paste your address, see 250 tokens waiting, and click <strong>Claim</strong>.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Type your Koinos address (or click <strong>Use my Kondor address</strong>) and click
-        <strong>Find claims</strong>.</li>
-      <li>Read each airdrop: the token, the amount, whether the token passed our checks, and when it ends.</li>
-      <li>Click <strong>Claim</strong> (or <strong>Claim all</strong>). Kondor opens: check it says <code>claim</code>,
-        then accept. You pay a little Mana, so the wallet needs a little KOIN. No KOIN? Anyone can claim for your
-        address with their wallet: the tokens still only go to you.</li>
+    <ol class="steps">
+      <li>Type your address (or click <strong>Use my Kondor address</strong>) and click <strong>Find claims</strong>.</li>
+      <li>Read each airdrop: the token, the amount, whether it passed our checks, and when it ends.</li>
+      <li>Click <strong>Claim</strong> (or <strong>Claim all</strong>). Kondor opens: check it says <code>claim</code>, then accept.</li>
+      <li>No KOIN for Mana? Anyone can claim for your address: the tokens still only go to you.</li>
     </ol>
-
-    <p class="notice">
-      This page never asks for a private key or seed phrase. Claims are signed in your own
-      <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet. The
-      page only claims tokens that pass our checks, because a claim runs the token's own code.
-    </p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Claims are signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet. The page only claims tokens that pass our checks, because a claim runs the token's own code.</p>
+    <p class="hint-inline">To make one, use the <a href="../airdrop/">airdrop tool</a> and pick “Let people claim them”.</p>
 
     <h2>Find claims</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <div id="contract-row" hidden>
         <label for="contract">Claims contract address (test chains only)</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">

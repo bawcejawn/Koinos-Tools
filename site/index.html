@@ -9,20 +9,36 @@
   <link rel="stylesheet" href="./assets/style.css">
   <script type="module" src="./assets/hub.js"></script>
 </head>
-<body>
-  <header>
+<body class="hub">
+  <header class="hero">
     <h1>Koinos Tools</h1>
-    <p>Free, open tools and standards for the whole Koinos community. MIT licensed.</p>
-    <p class="hub-links"><a class="button" href="./roadmap/">See the roadmap</a></p>
+    <p class="lead">Free tools for everyone on Koinos. Nothing to install, no sign-up.</p>
+    <ul class="facts" aria-label="Safe by design">
+      <li>🔒 Never asks for your keys</li>
+      <li>✍️ You sign in your own wallet</li>
+      <li>📖 Open source, MIT licensed</li>
+    </ul>
   </header>
   <main>
-    <p class="notice">
-      These pages never ask for your private key or seed phrase. Anything that sends a
-      transaction is signed in your own wallet, and you can read every line of code on
-      <a href="https://github.com/bawcejawn/Koinos-Tools">GitHub</a>.
-    </p>
-    <section id="tools" aria-live="polite">Loading the tool list…</section>
-    <noscript>Turn on JavaScript to see the tool list, or read it in the README on GitHub.</noscript>
+    <section class="start" aria-labelledby="start-title">
+      <h2 id="start-title">What do you want to do?</h2>
+      <div class="tasks">
+        <a class="task" href="./token-list/"><span class="tool-icon" aria-hidden="true">🪙</span><span>Check a token before I buy it</span></a>
+        <a class="task" href="./wallet-scanner/"><span class="tool-icon" aria-hidden="true">🛡️</span><span>Check my wallet is safe</span></a>
+        <a class="task" href="./portfolio/"><span class="tool-icon" aria-hidden="true">💼</span><span>See what my wallet holds</span></a>
+        <a class="task" href="./wallet-history/"><span class="tool-icon" aria-hidden="true">📜</span><span>See what my wallet did</span></a>
+        <a class="task" href="./token-launch/"><span class="tool-icon" aria-hidden="true">🚀</span><span>Make my own token</span></a>
+        <a class="task" href="./airdrop/"><span class="tool-icon" aria-hidden="true">🎁</span><span>Send tokens to many wallets</span></a>
+        <a class="task" href="./health-board/"><span class="tool-icon" aria-hidden="true">🩺</span><span>Check Koinos is running well</span></a>
+        <a class="task" href="#group-developer"><span class="tool-icon" aria-hidden="true">🛠️</span><span>Build a Koinos app</span></a>
+      </div>
+    </section>
+    <section class="all-tools" aria-labelledby="all-title">
+      <h2 id="all-title">All tools</h2>
+      <div id="tools" aria-live="polite">Loading the tool list…</div>
+      <noscript>Turn on JavaScript to see the tool list, or read it in the README on GitHub.</noscript>
+    </section>
+    <p class="more-links"><a href="./roadmap/">See what is coming next on the roadmap →</a></p>
   </main>
   <footer>
     <p>

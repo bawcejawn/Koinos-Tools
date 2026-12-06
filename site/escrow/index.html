@@ -18,36 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Escrow for OTC and P2P deals</h1>
-    <p>Swap tokens with someone you don't have to trust.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🤝</span><h1>Escrow for OTC and P2P deals</h1></div>
+    <p class="tagline">Trade tokens safely with someone you do not know.</p>
+    <ul class="facts" aria-label="At a glance"><li>No fee, no owner</li><li>Signed in your own Kondor wallet</li><li>Try free on a test chain first</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A shared escrow contract on Koinos and a page to use it. You put your tokens in and say what you want for them.
-      The other person pays, and in that same step you get their tokens and they get yours. Until someone takes the
-      deal you can cancel it and get your tokens back.</p>
-
-    <h2>Why it matters</h2>
-    <p>In an OTC or person-to-person trade, someone usually has to send first and hope the other side pays. Here
-      nobody sends first: the swap happens all at once or not at all. The escrow has no owner and no fee, and its code
-      can never change. If a deal runs out of time, anyone can send the tokens back to the maker, so they can't get
-      stuck.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Put your tokens in and say what you want for them. When the other person pays, both sides swap in the same step. Until then you can cancel.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>In a person-to-person trade, someone usually sends first and hopes. Here nobody sends first: the swap happens all at once, or not at all.</p>
+        <p class="example"><strong>Example:</strong> you agreed in a chat to sell 1,000 KAN for 50 KOIN. Make the deal, send the link, and the buyer pays. Nobody can run off with the tokens.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Install the <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>
-        wallet and press <strong>Connect Kondor</strong> below.</li>
-      <li><strong>To make a deal:</strong> fill in what you give, what you want, and who can take it. Press
-        <strong>Review</strong>, read the summary, then press <strong>Send</strong>. Kondor opens twice: a free test
-        run, then the real one.</li>
+    <ol class="steps">
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li><strong>Make a deal:</strong> fill in what you give and want, press <strong>Review</strong>, then <strong>Send</strong>.</li>
       <li>Copy the deal link the page shows and send it to the other person.</li>
-      <li><strong>To take a deal:</strong> open the link (or type the deal number under <em>Find a deal</em>), read
-        it, and press <strong>Take</strong>.</li>
-      <li>Changed your mind? Open your deal and press <strong>Cancel</strong>. Your tokens come back.</li>
+      <li><strong>Take a deal:</strong> open the link (or <em>Find a deal</em>), read it, press <strong>Take</strong>.</li>
+      <li>Changed your mind? Open your deal and press <strong>Cancel</strong>.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor
-      wallet. Always check the token addresses: a fake token can copy a real one's name. Try it first on the
-      <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Always check the token addresses: a fake token can copy a real one's name. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <h3>1. Network and wallet</h3>
     <div class="form">

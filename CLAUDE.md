@@ -49,6 +49,14 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
+Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
+a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
+(`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words
+`p.example` ("Example: you ..."); How to use it as `ol.steps` (2 to 7 short steps); then the tool
+itself, then a "Code example" with a Copy button where the tool has a code API. Choices most people
+never change, like the network on read-only pages, go in `details.advanced`. The hub opens with
+"What do you want to do?" tiles; tools not live yet are folded under "Coming soon".
+
 ## Quality steps for every pull request
 
 Carl's bar: fully tested, secure, audited and safe, then tested again. For every pull request,

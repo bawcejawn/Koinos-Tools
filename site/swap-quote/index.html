@@ -13,34 +13,30 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Swap and quote standard</h1>
-    <p>Find the best price for a swap on Koinos, across every pool and order book at once.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💱</span><h1>Swap and quote standard</h1></div>
+    <p class="tagline">Find the best swap price across Koinos exchanges.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Never swaps anything</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Koinos has more than one place to swap tokens: KoinDX pools, the Trade Koinos order book, and new pools as
-      they launch. This is one shared way to ask all of them “how much would I get?” and to write the answer down,
-      so any wallet or app can find the best price and show you exactly what will happen before you swap.</p>
-
-    <h2>Why it matters</h2>
-    <ul>
-      <li><strong>Better prices.</strong> A big swap in one pool moves its price. Splitting it across pools, or going
-        through a second token, often gets you more. This works that out for you.</li>
-      <li><strong>No surprises.</strong> Every quote says the least you will get. If the price moves more than you
-        allowed before your swap lands, the swap is refused and nothing moves.</li>
-      <li><strong>Read straight from the chain.</strong> Prices come from the pools themselves, not from a website
-        that could be down or wrong. The math is checked against KoinDX's own math on chain.</li>
-    </ul>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One shared way to ask every Koinos pool and order book “how much would I get?”, so any app can find the best price and show it before you swap.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A big swap in one pool moves its price. Splitting it, or going through a second token, often gets you more. Every quote says the least you will get.</p>
+        <p class="example"><strong>Example:</strong> you swap 5,000 KOIN for vUSDT. The quote splits it over two pools and gets you about 2% more than one pool would.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Pick <strong>Demo</strong> to play with made-up pools, or <strong>Live</strong> to see real prices on
-        Koinos mainnet right now.</li>
+    <ol class="steps">
+      <li>Pick <strong>Demo</strong> to play with made-up pools, or <strong>Live</strong> for real mainnet prices.</li>
       <li>Pick the token you give, the token you want, and how much.</li>
-      <li>Press <strong>Get quote</strong>. You see the best way, step by step, and the quote in the shared format.</li>
+      <li>Press <strong>Get quote</strong>: the best way, step by step, and the quote in the shared format.</li>
     </ol>
-    <p class="notice">This page only reads. It never asks for a key or a wallet, and it never swaps anything.
-      Live mode reads public data from a Koinos node (api.koinos.io).</p>
+    <p class="notice safe">This page only reads. It never asks for a key or a wallet, and it never swaps anything. Live mode reads public data from a Koinos node (api.koinos.io).</p>
 
     <h2>Try it</h2>
     <div class="tablist" role="tablist" aria-label="Mode">

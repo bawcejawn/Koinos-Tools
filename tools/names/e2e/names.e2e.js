@@ -179,6 +179,7 @@ test('names on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     disagree = false;
 
     // Create @bob-page on the "other node" (the local chain), with the stand-in Kondor.
+    await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', url);
     await page.fill('#contract', CONTRACT);

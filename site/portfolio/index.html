@@ -13,45 +13,47 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Portfolio</h1>
-    <p>Everything your Koinos wallets hold, and what it is worth.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💼</span><h1>Portfolio</h1></div>
+    <p class="tagline">What a wallet holds, and what it is worth.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Prices from on-chain pools</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A page that finds every token one or more Koinos wallets hold, adds them up, and shows what each is worth
-      in KOIN and in US dollars. Prices come straight from the KoinDX pools on the chain, not from a website.
-      It also shows what selling would really pay, because a small pool pays much less than its price.</p>
-
-    <h2>Why it matters</h2>
-    <p>Koinos tokens are spread over many contracts and wallets, and no wallet shows them all with values.
-      A big number can also be misleading: a token in a tiny pool, or a copy of a real token, is worth far less
-      than it looks. This page says so plainly, and leaves copies out of the total.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every token your Koinos wallets hold, added up, with its value in KOIN and US dollars. Prices come straight from the KoinDX pools on chain.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>No wallet shows all your tokens with values. And a token in a tiny pool is worth far less than its price says: this page shows what selling would really pay.</p>
+        <p class="example"><strong>Example:</strong> you have three wallets. Paste all three, one per line, and see one total, with copies of real tokens left out.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li>Paste one wallet address (it starts with <strong>1</strong>), or several, one per line.</li>
-      <li>Leave <strong>Network</strong> on <strong>Koinos mainnet</strong>.</li>
+    <ol class="steps">
+      <li>Paste one wallet address (starts with <strong>1</strong>), or several, one per line.</li>
       <li>Click <strong>Show portfolio</strong> and wait a few seconds.</li>
-      <li>Read the total at the top, then each token below it. Notes in amber or red tell you when a value is
-        not what it seems.</li>
-      <li>Missing a token? Open <strong>Also check these tokens</strong>, paste its address, and click
-        <strong>Show portfolio</strong> again.</li>
+      <li>Read the total, then each token. Amber or red notes mean a value is not what it seems.</li>
+      <li>Missing a token? Open <strong>Also check these tokens</strong>, paste its address, and click again.</li>
     </ol>
-    <p class="notice">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.
-      Prices are a guide, not advice.</p>
+    <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Prices are a guide, not advice.</p>
 
     <h2>See a portfolio</h2>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        </div>
+      </details>
       <label for="owners">Wallet addresses (one per line, up to 10)</label>
       <textarea id="owners" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
       <details>
@@ -73,6 +75,15 @@
       <ul id="notes" class="notes"></ul>
       <p><a id="share" href="#">Link to this portfolio</a> <span class="hint">(fills in the wallets; it reads when you click Show portfolio)</span></p>
     </section>
+
+    <h2>Code example</h2>
+    <p>Read a portfolio from your own code (Node.js 22 or a browser, no dependencies). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/portfolio">the tool's README</a>.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readPortfolio, MAINNET_CHAIN_ID } from 'koinos-tools/tools/portfolio/src/portfolio.js';
+import { loadSiteFiles } from 'koinos-tools/tools/wallet-scanner/src/scanner.js';
+
+const { files, notes } = await loadSiteFiles();
+const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_CHAIN_ID, owners: ['1...'], files, notes });
+console.log(p.totals.usd, p.rows.map((r) =&gt; r.symbol));</pre></div>
 
     <details>
       <summary>More details: how prices are worked out, what already exists, code</summary>

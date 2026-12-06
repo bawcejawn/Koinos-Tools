@@ -14,24 +14,27 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Transaction preview for apps</h1>
-    <p>One line for Koinos apps: people read what a transaction does before their wallet signs it.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">👀</span><h1>Transaction preview for apps</h1></div>
+    <p class="tagline">Show your app users what they sign, in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>For app builders</li><li>One line of code</li><li>Never touches keys</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>A small add-on for Koinos apps and websites. When someone clicks a button that sends a transaction, a box
-      opens first and says in plain words what will happen ("Send 10 KOIN to …", "Allow … to spend all your KOIN"),
-      with warnings for risky things. They press <strong>Continue to my wallet</strong> or <strong>Cancel</strong>.
-      Cancel stops it: nothing is signed or sent.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A small add-on for Koinos apps. Before a wallet opens, a box says in plain words what the transaction does, with warnings. People press <strong>Continue to my wallet</strong> or <strong>Cancel</strong>.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Wallet pop-ups show raw data, so people click Approve and hope. This box catches unlimited allowances, fake tokens and changed contracts before anything is signed.</p>
+        <p class="example"><strong>Example:</strong> a user clicks “Claim reward” in your app. The box says “Allow 1abc… to spend ALL your KOIN”, in red, and they can cancel before signing.</p>
+      </section>
+    </div>
 
-    <h2>Why it matters</h2>
-    <p>Wallet pop-ups show raw data that most people cannot read, so they click Approve and hope. This box catches
-      unlimited allowances, fake look-alike tokens, unknown or changed contracts and code uploads before anything
-      is signed, so people know what they approve.</p>
 
     <h2>How to use it</h2>
     <p>For app builders. It takes one line, and it never touches keys.</p>
-    <ol>
+    <ol class="steps">
       <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
         <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
         That is all for apps that use Kondor that way: every transaction from <code>kondor.getSigner()</code> or

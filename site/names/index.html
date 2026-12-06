@@ -18,35 +18,32 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <h1>Name lookup and @names</h1>
-    <p>Who is @someone? And get your own @name, free.</p>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏷️</span><h1>Name lookup and @names</h1></div>
+    <p class="tagline">Look up an @name, or make your own.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Look up: read only</li><li>Create in your own Kondor wallet</li></ul>
   </header>
   <main class="guide">
-    <h2>What it is</h2>
-    <p>Koinos has free @names, like <code>@alice</code>, that point to a wallet address. This page looks a name up
-      (or shows the names of an address), warns you when a name could be a copy of another one, and lets you create
-      your own @name. It uses the Koinos Nicknames contract, the same one Kollection and Knode Games use.
-      About to send to someone? The <a href="../address-book/">address check</a> looks up @names too, and also compares
-      the address with the ones you saved.</p>
-
-    <h2>Why it matters</h2>
-    <p>A name is easier to read than an address, so people trust it. But names are free and first come, first served:
-      anyone can create <code>@koinos-support</code>. This page always shows the real address next to a name, checks two
-      nodes agree, and points out names that only look official.</p>
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Koinos has free @names, like <code>@alice</code>, that point to a wallet. Look one up, see if it copies another name, or create your own. It uses the Koinos Nicknames contract.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Names are first come, first served: anyone can create <code>@koinos-support</code>. This page always shows the real address next to a name.</p>
+        <p class="example"><strong>Example:</strong> a stranger says “send it to @koinos-help”. Look it up: you see a fresh address and a warning that it only looks official.</p>
+      </section>
+    </div>
 
     <h2>How to use it</h2>
-    <ol>
-      <li><strong>Look up:</strong> type an @name or paste an address in the first box and press <strong>Look up</strong>.
-        Read any warning in the box, and use the address shown, never the name alone.</li>
-      <li><strong>Get your own @name:</strong> install the
-        <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet,
-        then press <strong>Connect Kondor</strong> below and pick your account.</li>
-      <li>Type the name you want and press <strong>Check name</strong>. The contract answers if it is free.</li>
-      <li>Press <strong>Create</strong>. Kondor opens <strong>twice</strong>: first a free test run (nothing is sent),
-        then the real one. Check it says <code>mint</code> with your address, and accept both. It costs only a little Mana.</li>
+    <ol class="steps">
+      <li><strong>Look up:</strong> type an @name or address in the first box, press <strong>Look up</strong>, and use the address shown.</li>
+      <li><strong>Your own name:</strong> install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, press <strong>Connect Kondor</strong>, type a name and press <strong>Check name</strong>.</li>
+      <li>Press <strong>Create</strong>. Kondor opens twice: a free test run, then the real one (it says <code>mint</code>). Accept both.</li>
     </ol>
-    <p class="notice">This page never asks for a private key or seed phrase. Looking up only reads public data. Creating
-      a name is signed in your own Kondor wallet, and you see it there before anything is sent.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Looking up only reads public data. Creating a name is signed in your own Kondor wallet, and you see it there before anything is sent.</p>
+    <p class="hint-inline">About to send to someone? The <a href="../address-book/">address check</a> also looks up @names,
+      and compares the address with the ones you saved.</p>
 
     <h3>Look up a name or address</h3>
     <form id="lookup" class="form">
@@ -61,16 +58,19 @@
 
     <h3>Get your own @name</h3>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        </div>
+      </details>
       <div id="contract-row" hidden>
         <label for="contract">Nicknames contract on that chain</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
