@@ -1,0 +1,75 @@
+# Pay and trust tools (items 52 to 57)
+
+Carl approved these on 2026-12-06: a token report card, then a "Pay & Gift" family for everyday payments
+(Pay me links, gift links, split the bill, a tip jar) and a way to prove you own a wallet. Each one is
+built in its own pull request. This note says what already exists, what we reuse, and why each is built
+the way it is. It names no addresses: those live in the code, next to the tests that check them.
+
+## Item 52: Token report card
+
+**Real-world use.** Someone sends you a new token in a chat, or you see one trending. Before you buy,
+you paste its address and get one grade, A to F, with a short reason for each check.
+
+**What exists.**
+- Other chains have token checkers: Token Sniffer and the DEXTools score (Ethereum and others),
+  RugCheck (Solana), GeckoTerminal's pool checks. They look for copies of famous names, owner powers,
+  taxes, holder concentration and thin or locked liquidity.
+- Koinos: we found no token checker. The pieces exist on this site already, each on its own page:
+  the verified token list and look-alike check (item 2), source verification (item 1), upgrade
+  transparency (item 5), token holders (item 25), the launch template's settings in words (item 32),
+  token locks (item 37), and pool reads for A Few Pools and KoinDX (items 13 and 47).
+
+**How it is built.** The report card adds no check of its own: every reason calls one of those
+libraries, so a fix in one tool fixes the report card too. Two small changes made that possible
+without copying code: the liquidity positions tool now exports its A Few Pools pool read
+(`readAfpPool`), and the token lock's published build fingerprints moved to a file with no
+dependencies (`tools/token-lock/src/template.js`), so a read-only page can spot a lock without koilib.
+
+**The grade.** Every token starts at 100. Each reason takes points off: red 35, amber 15, grey
+(unknown, or not on a list) 5, green nothing. A is 90 or more, B 75, C 60, D 40, below that F. A copy
+of a famous token, or an address that is not a token, is always F. The numbers are in `GRADING` in the
+code and on the page, so anyone can see why a token got its grade.
+
+**Choices.**
+- Pools and token locks are not counted as people when looking at who holds a token: a pool holding 60%
+  is normal, a wallet holding 60% is a risk.
+- Holders are graded only when the token's whole history was read (up to 3,000 entries or 25 seconds).
+  A partial list shows only recently active accounts and would mislead, so it is marked "not checked"
+  and links to the token holders page, which can read all of it.
+- Taxes can only be read from the launch template. For any other token the page says so and suggests a
+  small test buy and sell.
+- Pool depth is the KOIN side of each pool (stablecoin pools converted with the A Few Pools KOIN/vUSDT
+  price). A Few Pools is read and shown first, then KoinDX, and the main button is "Swap on A Few Pools".
+  There is no swap button for an F.
+- Read only: no wallet, no key, nothing sent. The page shows chain text with textContent only.
+
+## Item 53: Pay me links
+
+**Real-world use.** A bakery prints one QR code, "5 KOIN, one loaf", at its stall. A friend sends
+"Pay 12 KOIN to @jo for pizza" in a chat. The payer opens the link, checks a preview, pays in their own
+wallet, and both see Paid.
+
+**What exists.**
+- Other chains: Solana Pay (a link and QR format with a reference key to find the payment), EIP-681
+  links on Ethereum, Stellar payment requests in wallets like Scopuly, and payment links in custodial
+  apps. Venmo and Cash App do the same with accounts on a server.
+- Koinos: we found no payment link or QR format. Wallets show an address QR code only (no amount,
+  no way to see it was paid). The KCS-4 token standard has a `memo` field on `transfer`, which koilib's
+  built-in token ABI already supports.
+
+**How it is built.**
+- The link holds everything (address, @name, token, amount, note, a 12-letter random request number),
+  so there is no server and nothing to keep online. The note never goes on the chain.
+- Paying is one ordinary token transfer with the memo `pay:<request number>`, like Solana Pay's
+  reference key, but with the memo field every Koinos token already has. Any wallet that can set a memo
+  could pay a link by hand.
+- Paid or not is read from the payee's account history: a transfer of that token, to that address,
+  with that memo, in a transaction that did not fail. What the token's own transfer event says arrived
+  is what counts, so a token with a tax shows "part paid" honestly.
+- The page reuses the address book (pick a saved contact; the payee is checked for look-alike
+  addresses of saved contacts; save a payee), @names (a link made with @sam shows a red warning if
+  @sam later points to another wallet, and the payment still goes to the link's address), and the same
+  safety steps as every sending page: koilib's built-in token ABI only, a free dry run for the Mana,
+  every signed transaction checked field by field, a paid request refused a second time.
+- QR codes come from qrcode-generator 2.0.4 (MIT, Kazuhiko Arase, no dependencies, pinned), drawn on a
+  canvas from its module grid so no HTML from the library reaches the page.

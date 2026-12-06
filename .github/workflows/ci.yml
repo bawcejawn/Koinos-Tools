@@ -688,6 +688,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:liquidity-positions
 
+  token-report-card:
+    # The token report card page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
+    name: Token report card page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:token-report-card
+
   known-contracts:
     # The known contracts page in a real browser, against a pretend node.
     name: Known contracts page (ubuntu-latest)
@@ -786,6 +802,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:names
+
+  pay-links:
+    # Pay me links on a real local chain in Docker: real payments with a memo found in the payee's history,
+    # a wallet that changes the payment caught, double payments refused, then the page in a real browser
+    # with a stand-in Kondor. Linux only. Never touches mainnet.
+    name: Pay me links end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:pay-links
 
   health-board:
     # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,

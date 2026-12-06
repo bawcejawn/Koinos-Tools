@@ -516,9 +516,9 @@
       "tagline": "Paste any token, get one simple grade with plain reasons",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "Paste any token to get one grade (A to F) with plain reasons, built from the checks this hub already has: verified source, token list and look-alikes, owner and upgrade powers, taxes, holder spread, locks and pool depth on A Few Pools first, then KoinDX. Read only, with a big Swap on A Few Pools button.",
-      "page": null
+      "page": "token-report-card"
     },
     {
       "id": "pay-links",
@@ -528,9 +528,9 @@
       "tagline": "Ask for a payment with a link or QR code, see when it's paid",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Make a \"Pay 50 KOIN to @name\" link or QR code with an optional note. The payer opens it, checks a preview, pays in their own wallet, and the page shows paid or not paid by reading the chain. Pick payees from your address book or by @nickname. No server: a static page plus chain reads.",
-      "page": null
+      "page": "pay-links"
     },
     {
       "id": "gift-links",

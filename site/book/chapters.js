@@ -170,6 +170,18 @@ export const CHAPTERS = [
         action: 'fake-coin',
       },
       {
+        id: 'report-card',
+        text: 'Jo wants Sam to buy a brand new coin. Sam checks its report card first: one grade, A to F. It gets an F. One wallet holds almost all of it!',
+        scene: { bg: 'market', cast: ['sam:think:wow', 'jo:point'], props: ['magnifier', 'coins'], say: 'F?' },
+        tools: ['token-report-card'],
+        quiz: {
+          q: 'A new coin gets an F on its report card. What do you do?',
+          options: ['Buy it fast before it goes up', 'Read why, and keep my KOIN'],
+          answer: 1,
+          why: 'An F means big risks, like one wallet that can sell everything at once. Read the reasons first.',
+        },
+      },
+      {
         id: 'known-contracts',
         text: 'A long address pops up. What is it? Look it up. A known name helps. An unknown one means: slow down and check twice.',
         scene: { bg: 'lab', cast: ['sam:point:happy'], props: ['tag', 'magnifier'], say: 'Who is this?' },
@@ -195,6 +207,18 @@ export const CHAPTERS = [
     title: 'At the market',
     emoji: '🛒',
     pages: [
+      {
+        id: 'pay-link',
+        text: 'A customer wants a loaf. Sam shows a QR code: Pay 5 KOIN for one loaf. The customer scans it, checks it and pays. Sam\'s phone says Paid!',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'lee:cheer'], props: ['buns', 'phonebig'], say: 'Paid!' },
+        tools: ['pay-links'],
+        quiz: {
+          q: 'Why is a pay link safer than typing an address?',
+          options: ['Nobody types the address or amount, so nothing goes to the wrong place', 'It is faster to type'],
+          answer: 0,
+          why: 'The link carries the address and amount. You only check them and say yes in your wallet.',
+        },
+      },
       {
         id: 'claim-flour',
         text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',

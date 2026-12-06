@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Pay me links · Koinos Tools</title>
+  <meta name="description" content="Ask for a KOIN or token payment with a link or QR code. The payer checks a preview and pays in their own wallet; the page shows paid or not paid from the chain.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💸</span><h1>Pay me links</h1></div>
+    <p class="tagline">Ask for a payment with a link or QR code, see when it's paid.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free, no sign-up</li><li>Paid in your own wallet</li><li>Link or QR code</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A link that asks for a payment: "Pay 50 KOIN to @sam for bread". Send it in a chat, or show its QR code at your stall. The payer opens it, checks it and pays in their own wallet.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Nobody has to copy a long address or type an amount, so nobody sends to the wrong place. And both of you can see when it is paid, straight from the chain.</p>
+        <p class="example"><strong>Example:</strong> you sell bread at a market. Print one QR code for "5 KOIN, one loaf". Customers scan it, pay, and you see Paid on your phone.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li><strong>To get paid:</strong> fill in who gets paid, the amount and a note, then press <strong>Make my link</strong>.</li>
+      <li>Send the link, or show the QR code.</li>
+      <li><strong>To pay:</strong> open the link, check who and how much, press <strong>Connect Kondor</strong>, then <strong>Pay</strong>.</li>
+      <li>Open the link again any time to see <strong>Paid</strong> or <strong>Not paid yet</strong>.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You pay in your own Kondor wallet, after a preview. The note stays in the link; the payment's memo (a request number) is public on the chain.</p>
+
+    <section class="app-card">
+      <p id="where" class="where good">Payments on <strong>Koinos mainnet</strong>, paid in your own Kondor wallet.</p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+
+      <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span class="hint">Fills in your address to get paid, or lets you pay a link.</span></p>
+
+      <section id="make" class="panel">
+        <h2>Make a link</h2>
+        <div class="form">
+          <label for="to">Who gets paid (an address or an @name)</label>
+          <input id="to" type="text" data-wallet-fill="koinos" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+          <div id="contacts-row" hidden>
+            <label for="contacts">Or pick from your address book</label>
+            <select id="contacts"><option value="">Pick a saved address…</option></select>
+          </div>
+          <label for="amount">Amount</label>
+          <div class="row">
+            <input id="amount" type="text" inputmode="decimal" placeholder="50" autocomplete="off" maxlength="30">
+            <select id="token-pick" aria-label="Token">
+              <option value="KOIN">KOIN</option>
+              <option value="other">Another token…</option>
+            </select>
+          </div>
+          <div id="token-row" hidden>
+            <label for="token">Token address</label>
+            <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          </div>
+          <label for="note">Note (optional, stays in the link)</label>
+          <input id="note" type="text" placeholder="Bread for Friday" autocomplete="off" maxlength="120">
+          <button id="make-link" type="button">Make my link</button>
+        </div>
+        <p id="make-status" class="result" role="status" aria-live="polite"></p>
+        <div id="made" class="answer good" hidden>
+          <p><strong id="made-title"></strong></p>
+          <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>
+          <canvas id="qr" width="264" height="264" aria-label="QR code of the link"></canvas>
+          <p class="actions"><a id="qr-download" href="#" download="pay-me-qr.png">Save the QR code</a> · <a id="made-open" href="#">Open the link (see paid or not)</a></p>
+        </div>
+      </section>
+
+      <section id="pay" class="panel" hidden>
+        <div id="request" class="answer"></div>
+        <ul id="payee-checks" class="findings"></ul>
+        <p id="paid-status" class="result" role="status" aria-live="polite"></p>
+        <div id="preview" class="where" hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="preview-lines"></ul>
+        </div>
+        <p id="unchecked-row" hidden><label><input id="unchecked-ok" type="checkbox"> The receiver's history is long and older payments were not checked. I asked them: it is not paid yet.</label></p>
+        <p class="actions">
+          <button id="pay-now" type="button" disabled>Pay</button>
+          <button id="check" type="button">Check again</button>
+          <button id="save-payee" type="button">Save to my address book</button>
+        </p>
+        <p id="pay-status" class="result" role="status" aria-live="polite"></p>
+        <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>. Want to ask for a payment yourself? <a href="./">Make your own link</a>.</p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make a payment link from your own shop or bot, and check whether it was paid (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkRequest, findPayment, newRequestId, readRequestToken, requestLink } from './tools/pay-links/src/request.js';
+
+const req = await checkRequest({ to: '1YourShopAddress...', amount: '5', note: 'One loaf', id: newRequestId() });
+console.log(requestLink(req)); // send this, or turn it into a QR code
+const { raw } = await readRequestToken('https://api.koinos.io', req);
+const { status } = await findPayment('https://api.koinos.io', req, raw); // 'paid', 'part' or 'unpaid'</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The link holds who gets paid, the token, the amount, the note and a random request number. Nothing is kept on a server.</li>
+        <li>Paying is one token transfer from your wallet to the address in the link, with the memo <code>pay:</code> and the request number.
+          The page checks every detail the wallet signed before sending it.</li>
+        <li>Paid or not is read from the receiver's history: a transfer of that token, to that address, with that memo, that did not fail.
+          A token with a tax counts what arrived.</li>
+        <li>An @name is shown as well as the address. If the name now points to another wallet, the page warns you; the payment always goes to the address in the link.</li>
+        <li>The payee is checked like on the <a href="../address-book/">address book</a> page: look-alike addresses of your saved contacts are red.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Other chains have payment links and QR codes (Solana Pay, EIP-681 links on Ethereum, Stellar payment requests). We found none for Koinos.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/pay-links">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
