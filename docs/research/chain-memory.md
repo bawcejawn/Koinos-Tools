@@ -28,3 +28,20 @@ token says about itself.
 
 **Safety.** The page reads only this site's files: no node, no wallet, nothing signed. Token names and symbols
 come from the chain, so they are shown with `textContent`, never as HTML.
+
+## Item 60: Chain memory keeps itself fresh
+
+**What exists.** Nothing that keeps a Koinos contract list current was found. Our own site already refreshes
+data in the Pages build every 30 minutes (health board, Mana costs, pool depth), each step adding to the copy
+the site published last time.
+
+**What we built.** `npm run chain-memory:refresh` runs in the same Pages build: it starts from the published
+copy (or the repo's copy when that one is missing, damaged or older), reads only irreversible blocks from a
+public node, adds new uploads and new contracts, re-reads the code fingerprint and token answer of anything
+uploaded again, and writes the three files whole (temporary names first). At most 100,000 blocks per run, so a
+long gap is caught up over a few runs.
+
+**Safety.** Read only through the scanner's `readOnlyRpc` (read methods only). A published copy is used only
+if it is mainnet, valid, not older than the repo copy and holds every contract the repo copy has; a node that
+sends the wrong number of blocks or blocks out of order is refused. If the step fails, the site is published
+with the repo's copy and the next run carries on.

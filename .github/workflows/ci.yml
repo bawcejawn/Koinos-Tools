@@ -874,6 +874,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:contract-diff
 
+  chain-memory-refresh:
+    # The chain memory refresh on a real local chain in Docker: a test contract uploaded and upgraded,
+    # read only up to the last irreversible block. Never touches mainnet.
+    name: Chain memory refresh end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:chain-memory-refresh
+
   names:
     # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
     # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page

@@ -8,7 +8,8 @@ import { escapeHtml } from '../site/assets/registry.js';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const { tools } = JSON.parse(read('site/tools.json'));
-const pages = tools.filter((t) => t.page);
+// A live upgrade shares the page of the tool it upgrades: that page is checked once, as that tool's.
+const pages = tools.filter((t) => t.page && t.kind !== 'upgrade');
 
 const SECTIONS = ['What it is', 'Why it matters', 'How to use it'];
 
