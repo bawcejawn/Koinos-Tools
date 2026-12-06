@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, buildCancelOperations, buildCreateOperations, buildDeployOperations, buildTakeOperations,
   createSummary, describeDeal, describeError, formatAmount, normalizeDeal, parseAmount, readCreateForm, timeLeft, verifyTransaction,
-  checkedSigner, signedAsBuilt,
+  checkedSigner, signedAsBuilt, checkWalletRc, b64,
 } from '../src/escrow.js';
 import { Transaction } from 'koilib';
 
@@ -154,6 +154,21 @@ test('Kondor writes the operations its own way: kept when the signed id is ours,
   assert.deepEqual((await signer.signTransaction(built)).operations, operations);
   const plain = checkedSigner({ getAddress: () => ESC, signTransaction: async (tx) => ({ ...tx, signatures: ['s'] }) }, () => undefined);
   assert.deepEqual((await plain.signTransaction(built)).signatures, ['s'], 'a check that returns nothing keeps the signed copy');
+});
+
+test('a Mana limit the wallet sets: a whole number above 0, at most what the payer has', () => {
+  assert.equal(checkWalletRc('500', 1000n), 500n);
+  assert.equal(checkWalletRc('1000', 1000n), 1000n);
+  for (const bad of ['1001', '0', '-5', '1e3', 'abc', '', '12.5']) assert.throws(() => checkWalletRc(bad, 1000n), /Mana limit above what the account has/, bad);
+});
+
+test('base64 written either way counts as the same bytes (a wallet may re-encode the header)', () => {
+  assert.equal(b64('EiBZK/GGVP0H+fXVAM3j6EAuz3+B+l3ejxRSewi7qIBfSA=='), b64('EiBZK_GGVP0H-fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA'));
+  const operations = [{ call_contract: { contract_id: ESC, entry_point: 1, args: 'AA==' } }];
+  const header = { chain_id: 'EiBZK_GGVP0H-fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', rc_limit: '100', nonce: 'KAE=', payer: A, operation_merkle_root: 'EiA_x' };
+  const wallet = { header: { ...header, chain_id: 'EiBZK/GGVP0H+fXVAM3j6EAuz3+B+l3ejxRSewi7qIBfSA', nonce: 'KAE', operation_merkle_root: 'EiA/x=' }, operations };
+  verifyTransaction(wallet, { payer: A, operations }, { chainId: header.chain_id, header });
+  assert.throws(() => verifyTransaction({ ...wallet, header: { ...wallet.header, nonce: 'KAI' } }, { payer: A, operations }, { header }), /changed its nonce/);
 });
 
 test('errors in plain words', () => {

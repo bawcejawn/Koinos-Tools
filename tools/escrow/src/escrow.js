@@ -333,15 +333,19 @@ export function buildDeployOperations(escrow, bytecode) {
 
 // ---------- checking what the wallet signed ----------
 
+// The same bytes in base64 written either way (url-safe or not, with or without '=' padding): a wallet may re-encode.
+export const b64 = (v) => String(v ?? '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
 function checkHeader(h, payer, expect, refuse) {
   if (h.payer !== payer) refuse('another account pays for it');
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
-  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
+  if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && b64(h.chain_id) !== b64(MAINNET_CHAIN_ID)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
-      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
+      const norm = ['chain_id', 'nonce', 'operation_merkle_root'].includes(field) ? b64 : String;
+      if (norm(h[field] ?? '') !== norm(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
     }
   }
 }
@@ -369,6 +373,12 @@ export async function checkNetwork(provider, network) {
 export async function sha256Hex(bytes) {
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Kondor may set its own Mana limit after signing: a whole number above 0, at most the Mana the payer has. */
+export function checkWalletRc(rc, available) {
+  if (!/^\d+$/.test(String(rc)) || BigInt(rc) <= 0n || BigInt(rc) > BigInt(available)) throw new Error(`${REFUSE} (the wallet set a Mana limit above what the account has). Nothing was sent.`);
+  return BigInt(rc);
 }
 
 // check(signedTx) throws to stop; it may return the transaction to use instead (see signedAsBuilt).
@@ -410,7 +420,7 @@ export async function signedAsBuilt(tx, target, expect = {}) {
   } catch {
     refuse('the operations were changed');
   }
-  if (!tx.id || rebuilt.id !== tx.id || rebuilt.header.operation_merkle_root !== h.operation_merkle_root) refuse('the operations were changed');
+  if (!tx.id || rebuilt.id !== tx.id || b64(rebuilt.header.operation_merkle_root) !== b64(h.operation_merkle_root)) refuse('the operations were changed');
   return { ...tx, operations: clone(target.operations) };
 }
 
@@ -445,12 +455,12 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   // other header field must stay, and signedAsBuilt checks the signed id against our own operations.
   const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
   const rcChanged = signedRc !== String(header.rc_limit ?? '');
-  if (rcChanged) {
-    const { available } = await getMana(provider, payer);
-    if (!/^\d+$/.test(signedRc) || BigInt(signedRc) <= 0n || BigInt(signedRc) > available) throw new Error(`${REFUSE} (the wallet set a Mana limit above what the account has). Nothing was sent.`);
-  }
-  transaction.transaction = await signedAsBuilt(transaction.transaction, target, { chainId, network, header: rcChanged ? { ...header, rc_limit: signedRc } : header });
-  if (!rcChanged && transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  if (rcChanged) checkWalletRc(signedRc, (await getMana(provider, payer)).available);
+  const wantHeader = rcChanged ? { ...header, rc_limit: signedRc } : header;
+  transaction.transaction = await signedAsBuilt(transaction.transaction, target, { chainId, network, header: wantHeader });
+  // the id must be the hash of the header we accept (ours, or ours with the wallet's Mana limit)
+  const wantId = rcChanged ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id : id;
+  if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   if (beforeSend) await beforeSend();
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });

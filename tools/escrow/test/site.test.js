@@ -37,8 +37,12 @@ test('signing: only through Kondor, and the page sends only what the library che
   assert.match(app, /window\.kondor\.getSigner\(address\)/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(app, /\.send\(|submit_transaction/);
-  assert.match(lib, /transaction\.transaction = await signedAsBuilt\(transaction\.transaction, target, \{ chainId, network, header: rcChanged/);
+  assert.match(lib, /transaction\.transaction = await signedAsBuilt\(transaction\.transaction, target, \{ chainId, network, header: wantHeader \}\)/);
   assert.match(lib, /checkNetwork\(provider, network\)/);
+  assert.match(lib, /if \(rcChanged\) checkWalletRc\(signedRc, \(await getMana\(provider, payer\)\)\.available\)/);
+  assert.match(lib, /if \(transaction\.transaction\.id !== wantId\) throw/);
+  // the one-account upload: allowed only when that account is the only one shared (setup checks still run after)
+  assert.match(app, /account === \$\('wallet'\)\.value && state\.accounts\.length > 1\) throw new Error\('Pick a NEW account/);
 });
 
 test('the wasm is loaded from this site and checked against the pinned fingerprint before use', () => {
