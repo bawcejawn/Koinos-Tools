@@ -26,7 +26,8 @@ before anything went to mainnet.
 | Cross-chain swap (`tools/cross-chain-swap`) | **Pass** (4 review fixes merged in PR 85); mainnet switch stays off | Carl's uploads, then one PR turns the switch on |
 | Allowance revoke (`tools/allowances`) | **Pass** | nothing |
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
-| Book reward tokens BUN and FLOUR (`tools/book-rewards`) | **Pass** (after PR 95's fix) | Carl's set-up on the book set-up page |
+| Book reward token BUN (`tools/book-rewards`) | **Pass** (after PR 95's fix); **live on mainnet** since 2026-12-07 | nothing |
+| Book taxed token FLOUR (`tools/book-flour`) | **Pass** (after its independent review's fixes) | Carl's set-up on the book set-up page, then the FLOUR/BUN pool on A Few Pools |
 | Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes) | Carl's set-up, then KOIN sent to it |
 | Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
 | Gift links (`tools/gift-links`) | **Pass** (after its review fixes) | Carl's upload of the gift contract (Advanced, "Set up the gift contract") |
@@ -211,6 +212,25 @@ Coins are made only by claiming an airdrop, once per wallet. A seeded random run
 allowances (direct and through a contract) and burns at the u64 edges is checked against a model: every
 balance, the supply (always the sum of balances) and the allowance lists, both ways and one page at a time.
 Found: the newest-first allowance list with no start point always came back empty. Fixed.
+
+### Book taxed token FLOUR (new: `koinos-tools-flour-token/1`)
+
+Carl, 2026-12-07: FLOUR is made like BUN (claims only), plus a 2% buy and 2% sell tax on pools the owner marks
+(A Few Pools at set-up). All of the tax goes into the FLOUR/BUN pool: `run` (anyone) swaps half for BUN and adds
+both halves, and the pool shares stay in the token (no method takes them out). Tested on a local chain next to BUN
+and A Few Pools' real pool contract: taxes, runs, the 0.5%-of-the-pool cap, every owner rule, attacks on the
+token's coins and pool shares (its own key, a co-signed transaction, a contract in the owner's transaction), a
+sponsored claim, and a seeded random run that checks the books after every few steps (token FLOUR = waiting tax,
+token BUN = BUN left for the next run, sum of balances = supply, pool books = pool balances).
+
+Independent review: nothing lets anyone take the waiting tax or the pool shares, or trick `authorize`. Fixed:
+many runs at one moved price in one transaction (sell, run, run, run, buy back) could pay once a lot of tax was
+waiting, so now there is one run per block. The set-up page now accepts on mainnet only A Few Pools' pool and the
+book's proven BUN. Said plainly, not changed: the shares are locked as long as A Few Pools' own code keeps them
+(its owner can upgrade it, after an announcement); the owner's own first liquidity is NOT locked unless added with
+`shares_to` = the FLOUR address; a spender approved for X moves X and the seller pays the tax on top; adding or
+removing liquidity with a marked pool is taxed like a sell or a buy; the owner can mark any contract (at most 10)
+until the role is given up.
 
 ### Book Mana sponsor (changed: `fdc1ebd4…`)
 

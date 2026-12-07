@@ -69,6 +69,8 @@ jobs:
       - run: npm run build:polls-contract
       # The book set-up page uploads these builds: the reward token (BUN, FLOUR) and the Mana sponsor.
       - run: npm run build:book-sponsor-contract
+      # ... and FLOUR, the taxed reward token.
+      - run: npm run build:book-flour-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       # The picture book lives on its own site (sams-koinos-book.github.io, so no other page can read its guest

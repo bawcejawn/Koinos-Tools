@@ -457,6 +457,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:book-rewards
 
+  book-flour:
+    # FLOUR, the picture book's taxed reward token: built with the pinned compiler (the build must match
+    # tools/book-flour/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and A Few Pools'
+    # published pool contract (pinned download): claims, 2% taxes on buys and sells, runs that add the tax to the
+    # FLOUR/BUN pool with the shares locked, owner rules, every refusal and attack, a random stress run. Linux only.
+    name: Book FLOUR token end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:book-flour
+
   book-sponsor:
     # The picture book's Mana sponsor: built with the pinned compiler (the build must match
     # tools/book-sponsor/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and FLOUR.

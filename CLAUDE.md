@@ -277,6 +277,8 @@ npm run book:forward  # (Pages build only) turn site/book/ into a page that forw
 npm run book:icons    # redraw the book app's PNG icons from site/book/icon.svg (needs Playwright's Chromium)
 npm run test:book-app # the book as an app in a browser: install details, opens offline after one visit, Get the app, Share (needs Playwright's Chromium)
 npm run test:book-sponsor # book Mana sponsor end to end: new wallets with no KOIN claim, the sponsor pays for nothing else (needs Docker)
+npm run build:book-flour-contract # build FLOUR, the picture book's taxed reward token (used by test:book-flour and the book set-up page)
+npm run test:book-flour # FLOUR end to end next to BUN and A Few Pools' real pool: claims, 2% taxes, runs that add the tax to the FLOUR/BUN pool with the shares locked, attacks, stress (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)
 npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
 npm run test:community-polls # community polls end to end: set up, questions, votes, recounts, owner hand-over, two-key upgrade, its page (needs Docker)

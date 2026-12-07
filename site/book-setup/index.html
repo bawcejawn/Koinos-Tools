@@ -85,7 +85,11 @@
     <section class="step-card">
     <h3>3. Set up FLOUR</h3>
     <p class="hint">Airdrops, fixed forever: <span id="flour-drops"></span></p>
+    <p class="hint">Tax: 2% on every buy and 2% on every sell with A Few Pools. All of it goes into the FLOUR/BUN pool, and those pool
+      shares stay in the token for good. Your main wallet is the owner: it trades tax-free and can only lower the taxes.</p>
     <div class="form">
+      <label for="flour-pool">A Few Pools pool contract</label>
+      <input id="flour-pool" type="text" autocomplete="off" spellcheck="false" maxlength="40">
       <label for="flour-account">The new "FLOUR token" account</label>
       <select id="flour-account" class="account"><option value="">Connect Kondor first</option></select>
       <div class="row"><button type="button" id="flour-setup" class="setup" data-token="FLOUR" disabled>Set up FLOUR</button></div>
@@ -134,14 +138,16 @@
 
     <details>
       <summary>For developers</summary>
-      <p>Reward token <code>koinos-tools-reward-token/1</code>, fingerprint <code id="fp-token" class="addr"></code>. Book sponsor
+      <p>Reward token <code>koinos-tools-reward-token/1</code>, fingerprint <code id="fp-token" class="addr"></code>. FLOUR (taxed reward token)
+        <code>koinos-tools-flour-token/1</code>, fingerprint <code id="fp-flour" class="addr"></code>. Book sponsor
         <code>koinos-tools-book-sponsor/1</code>, fingerprint <code id="fp-sponsor" class="addr"></code>. CI rebuilds both and checks the
         fingerprints on every change.</p>
       <p>Each set-up is one transaction from a new account: the upload with all three "authorizes" switches on, then
         <code>initialize</code>. The page checks what Kondor signed, then reads the contract back and checks its set-up transaction
         on the chain. The sponsor only accepts tokens that check out as proven reward tokens.</p>
-      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:book-sponsor-contract</pre></div>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:book-sponsor-contract && npm run build:book-flour-contract</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-rewards">Reward token code and tests</a> ·
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-flour">FLOUR code and tests</a> ·
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-sponsor">Sponsor code and tests</a></p>
     </details>
   </main>

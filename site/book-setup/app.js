@@ -5,13 +5,14 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, readRewardToken, setupRewardToken } from '../lib/tools/book-rewards/src/rewards.js';
+import { BOOK_FLOUR, MAINNET_BUN, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
 import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
 import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-const state = { accounts: [], busy: false, code: { token: null, sponsor: null }, lockedUntil: {}, verified: null };
+const state = { accounts: [], busy: false, code: { token: null, flour: null, sponsor: null }, lockedUntil: {}, verified: null };
 const SENT_STEPS = new Set(['send', 'wait', 'confirm']);
 const STEPS = {
   check: 'Checking the network and the new account…',
@@ -121,7 +122,7 @@ function setBusy(busy) {
   state.busy = busy;
   $('connect').disabled = busy;
   $('check').disabled = busy;
-  for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code.token || locked(b.id);
+  for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code[b.dataset.token === 'FLOUR' ? 'flour' : 'token'] || locked(b.id);
   $('sponsor-setup').disabled = busy || !state.code.sponsor || locked('sponsor-setup');
 }
 
@@ -200,11 +201,25 @@ for (const button of document.querySelectorAll('button.setup')) {
     try {
       const { provider, nodeUrl, net } = conn();
       await checkNewAccount(provider, account, `${lower}-account`);
-      const done = await setupRewardToken({
-        provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.token, settings: BOOK_TOKENS[symbol], network: net.network,
-        extraTokens: await tokensToCheck(),
-        onStep: (s) => { step = s; say(`${lower}-status`, STEPS[s] ?? s); },
-      });
+      const onStep = (s) => { step = s; say(`${lower}-status`, STEPS[s] ?? s); };
+      let done;
+      if (symbol === 'FLOUR') {
+        // FLOUR is the taxed coin: its owner is your main wallet, its pair is BUN (step 2), its pool A Few Pools'.
+        const owner = $('owner').value;
+        if (!owner) throw new Error('Pick your main wallet as the owner first (step 4 lists it; Connect Kondor and share it).');
+        const pair = $('bun-address').value.trim();
+        if (!ADDRESS.test(pair)) throw new Error('Set up BUN first (step 2), or type its address under step 4.');
+        const settings = { ...BOOK_FLOUR, owner, pool: $('flour-pool').value.trim(), pair };
+        done = await setupFlour({
+          provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.flour, settings, network: net.network,
+          extraTokens: await tokensToCheck(), onStep,
+        });
+      } else {
+        done = await setupRewardToken({
+          provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.token, settings: BOOK_TOKENS[symbol], network: net.network,
+          extraTokens: await tokensToCheck(), onStep,
+        });
+      }
       say(`${lower}-status`, `Done: ${symbol} is at ${done.wallet}. Its rules are locked forever.`, 'ok');
       $(`${lower}-address`).value = done.wallet;
       addDone(symbol, done.wallet);
@@ -264,7 +279,15 @@ $('check').addEventListener('click', async () => {
     if (token.isRewardToken) {
       if (!token.proven) throw new Error(token.reason);
       const i = token.info;
-      say('check-status', `✅ ${i.name} (${i.symbol}): a proven Koinos Tools reward token. Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.${on}`, 'ok');
+      let taxLine = '';
+      if (token.codeSha256 === FLOUR_SHA256) {
+        const f = await readFlour({ provider, nodeUrl }, address);
+        const x = f.tax;
+        if (x) {
+          taxLine = ` Tax: ${x.buyTaxBps / 100}% buy, ${x.sellTaxBps / 100}% sell, on ${x.marked.length} pool contract(s). Waiting for the next run: ${formatAmount(x.waiting, i.decimals)}. Runs so far: ${x.runs}, pool shares locked in the token: ${x.lpShares}. Owner: ${x.owner || 'nobody'}.`;
+        }
+      }
+      say('check-status', `✅ ${i.name} (${i.symbol}): a proven Koinos Tools reward token. Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.${taxLine}${on}`, 'ok');
       return;
     }
     const sponsor = await readSponsor({ provider, nodeUrl }, address);
@@ -302,12 +325,22 @@ async function loadCode(kind, path, sha) {
 function showRows() {
   $('custom-row').hidden = $('network').value !== 'custom';
   $('koin-row').hidden = $('network').value === 'mainnet';
+  // On mainnet FLOUR pairs only with the book's BUN on A Few Pools (the set-up refuses anything else).
+  const main = $('network').value === 'mainnet';
+  $('flour-pool').readOnly = main;
+  if (main) {
+    $('flour-pool').value = MAINNET_POOL;
+    if (!$('bun-address').value.trim()) $('bun-address').value = MAINNET_BUN;
+  } else if ($('flour-pool').value === MAINNET_POOL) {
+    $('flour-pool').value = '';
+  }
 }
 $('network').addEventListener('change', showRows);
 $('fp-token').textContent = TOKEN_SHA256;
 $('fp-sponsor').textContent = SPONSOR_SHA256;
+$('fp-flour').textContent = FLOUR_SHA256;
 $('bun-drops').textContent = drops(BOOK_TOKENS.BUN);
-$('flour-drops').textContent = drops(BOOK_TOKENS.FLOUR);
+$('flour-drops').textContent = drops(BOOK_FLOUR);
 
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
@@ -318,4 +351,5 @@ if (params.get('rpc')) {
 showRows();
 setBusy(false);
 loadCode('token', '../lib/book-rewards/reward-token.wasm', TOKEN_SHA256);
+loadCode('flour', '../lib/book-flour/flour-token.wasm', FLOUR_SHA256);
 loadCode('sponsor', '../lib/book-sponsor/book-sponsor.wasm', SPONSOR_SHA256);
