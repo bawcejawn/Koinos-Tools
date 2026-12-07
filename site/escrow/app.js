@@ -78,7 +78,7 @@ function fillDefaultEscrow() {
     $('escrow').value = DEPLOYMENTS.mainnet ?? '';
     $('escrow-note').textContent = DEPLOYMENTS.mainnet
       ? 'The shared Koinos Tools escrow on mainnet.'
-      : 'The escrow is not on mainnet yet. Try it on the local test chain for now.';
+      : 'For real deals on mainnet, use the escrow on A Few Pools: https://afewpools.com/escrow.html. Here you can paste an escrow address, or try it free on the local test chain.';
   } else {
     $('escrow-note').textContent = 'Paste the escrow address on this test chain, or put one there (see "Put the escrow on a network" below).';
   }
