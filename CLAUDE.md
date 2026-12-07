@@ -280,6 +280,8 @@ npm run test:community-polls # community polls end to end: set up, questions, vo
 npm run test:multisig # multisig end to end: set up, propose, approve and send, swap an owner, every rule and attack, its page (needs Docker)
 npm run token-grades  # grade the next tokens for the Every token, graded list (--grade N; read only; the Pages build grades 20 every 30 minutes)
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
+npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every 30 minutes)
+npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

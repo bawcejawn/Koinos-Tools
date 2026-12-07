@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/) and the token grades (site/token-grades/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/) and New on Koinos (site/new-on-koinos/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -141,6 +141,11 @@ jobs:
         run: >-
           npm run token-grades -- --memory site/lib/chain-memory/mainnet --out site/token-grades/grades.json
           --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
+      # No network: the last 30 days of new contracts and tokens from the refreshed chain memory, with names,
+      # grades and warning signs (site/new-on-koinos/new.json). If it fails, the repo's list is published.
+      - name: New on Koinos, from the refreshed chain memory (no network)
+        continue-on-error: true
+        run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

@@ -677,9 +677,9 @@
       "tagline": "New contracts and tokens each day, in plain words",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day.",
-      "page": null
+      "page": "new-on-koinos"
     },
     {
       "id": "ai-facts-pack",

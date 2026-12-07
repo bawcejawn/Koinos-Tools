@@ -566,6 +566,12 @@ export const CHAPTERS = [
           why: 'A copy only looks like KOIN. The viewer marks it in red.',
         },
       },
+      {
+        id: 'new-on-koinos',
+        text: 'Every morning Sam checks what is new on Koinos. A new coin called ETH? Sam sees the warning: that name is borrowed. Not today!',
+        scene: { bg: 'home', cast: ['sam:think:wow'], props: ['bell', 'magnifier'], say: 'Borrowed name!' },
+        tools: ['new-on-koinos'],
+      },
     ],
   },
   {

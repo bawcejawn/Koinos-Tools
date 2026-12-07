@@ -84,6 +84,7 @@ export const TOOL_SOURCES = [
   'tools/chain-memory/src',
   'tools/contract-finder/src',
   'tools/token-grades/src',
+  'tools/new-on-koinos/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

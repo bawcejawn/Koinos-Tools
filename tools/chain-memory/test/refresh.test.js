@@ -15,6 +15,7 @@ const NEW = '1NewContractAddressxxxxxxxxxxxxxx'.replace(/x/g, '2');
 const OLD = base.index.contracts.find((c) => c.uploads === 1).address;
 const HASH = 'ab'.repeat(32);
 const PAYER = '1PayerWa11etAddressxxxxxxxxxxxxx'.replace(/x/g, '3');
+const BLOCK_TIME = (h) => 1_765_000_000_000 + h * 3000; // a believable block time for height h
 const txOf = new Map(base.uploads.map((u) => [u.tx, u.contract]));
 
 // A pretend node: blocks END+1.. with an upgrade of OLD at END+5 and a new contract at END+150.
@@ -30,7 +31,7 @@ function fakeNode({ lib = END + 300, chainId = MAINNET_CHAIN_ID, uploads = [[END
         block_items: Array.from({ length: params.num_blocks }, (_, i) => {
           const h = start + i;
           const txs = uploads.filter(([at]) => at === h).map(([, contract, id]) => ({ id, header: { payer: PAYER }, operations: [{ upload_contract: { contract_id: contract } }] }));
-          return { block_height: String(h), block_id: `0x1220id${h}`, block: { transactions: txs } };
+          return { block_height: String(h), block_id: `0x1220id${h}`, block: { header: { timestamp: String(BLOCK_TIME(h)) }, transactions: txs } };
         }),
       };
     }
@@ -63,6 +64,7 @@ test('adds new uploads up to the last irreversible block: a new contract and an 
   assert.deepEqual(added.firstUpload, { height: END + 150, tx: '0x1220bb' });
   assert.equal(r.memory.uploads.length, base.uploads.length + 2);
   assert.ok(r.memory.uploads.filter((u) => u.height > END).every((u) => u.payer === PAYER), 'new uploads keep who paid');
+  assert.ok(r.memory.uploads.filter((u) => u.height > END).every((u) => u.time === BLOCK_TIME(u.height)), 'new uploads keep their block time');
   assert.deepEqual(checkMemory(r.memory, { base }), []);
   assert.ok(calls.every((m) => !/submit/.test(m)));
   assert.equal(base.index.scannedTo, END, 'the starting copy is not changed');
@@ -178,6 +180,7 @@ test('fillPayers ignores answers it did not ask for, a wrong contract, a bad pay
   assert.equal(down.filled, 0);
   assert.match(logs.join(), /stopped early: busy/);
   assert.match(checkMemory({ ...base, uploads: [{ ...target, payer: 'nope' }] }).join(), /payer that is not an address/);
+  assert.match(checkMemory({ ...base, uploads: [{ ...target, time: 5 }] }).join(), /not a block time/);
 });
 
 test('parseUploads keeps one copy of each upload, the one that knows who paid', () => {
@@ -187,4 +190,23 @@ test('parseUploads keeps one copy of each upload, the one that knows who paid', 
   assert.equal(out.length, 2);
   assert.equal(out.find((x) => x.tx === u.tx).payer, PAYER);
   assert.equal(out.find((x) => x.tx === base.uploads[1].tx).payer, undefined, 'a payer that is not an address is dropped');
+});
+
+test('upload times: kept when they are block times, dropped otherwise, and checked', () => {
+  const lines = [
+    { contract: '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9', height: 5, tx: '0x01', time: 1_765_000_000_000 },
+    { contract: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', height: 6, tx: '0x02', time: 12 },
+    { contract: '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh', height: 7, tx: '0x03', time: 'soon' },
+  ].map((u) => JSON.stringify(u)).join('\n');
+  const out = parseUploads(lines);
+  assert.equal(out[0].time, 1_765_000_000_000);
+  assert.equal(out[1].time, undefined);
+  assert.equal(out[2].time, undefined);
+  // The same upload twice: the copy with a time wins when both name the same payer.
+  const twice = parseUploads([
+    JSON.stringify({ contract: '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9', height: 5, tx: '0x01' }),
+    JSON.stringify({ contract: '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9', height: 5, tx: '0x01', time: 1_765_000_000_000 }),
+  ].join('\n'));
+  assert.equal(twice.length, 1);
+  assert.equal(twice[0].time, 1_765_000_000_000);
 });

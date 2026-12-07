@@ -431,5 +431,13 @@ export const TOOLS = [
   "icon": "🎓",
   "tagline": "A grade for every token on Koinos, in one list",
   "category": "trading"
+ },
+ {
+  "id": "new-on-koinos",
+  "page": "new-on-koinos",
+  "name": "New on Koinos",
+  "icon": "🆕",
+  "tagline": "New contracts and tokens each day, in plain words",
+  "category": "network"
  }
 ];
