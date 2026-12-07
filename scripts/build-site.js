@@ -74,6 +74,7 @@ export const TOOL_SOURCES = [
   'tools/community-polls/src',
   'tools/book-rewards/src',
   'tools/book-sponsor/src',
+  'tools/book-flour/src',
   'tools/token-report-card/src',
   'tools/pay-links/src',
   'tools/split-bill/src',
@@ -108,6 +109,7 @@ export const BUILT_CODE = [
   ['tools/community-polls/contract/build/community-polls.wasm', 'community-polls/community-polls.wasm'],
   ['tools/book-rewards/contract/build/reward-token.wasm', 'book-rewards/reward-token.wasm'],
   ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
+  ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

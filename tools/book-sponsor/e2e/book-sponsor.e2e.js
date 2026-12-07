@@ -383,6 +383,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await page.goto(`${base}book-setup/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     assert.match(await page.textContent('#bun-drops'), /welcome 100 BUN, holders 50 BUN \(needs 1 BUN\)/);
+    assert.match(await page.textContent('#flour-drops'), /welcome 100 FLOUR, holders 50 FLOUR \(needs 1 FLOUR\)/);
     await page.waitForFunction(() => !document.getElementById('bun-setup').disabled && !document.getElementById('sponsor-setup').disabled);
     await page.click('#connect');
     await statusIs('status', /Connected/);
@@ -406,6 +407,9 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await page.selectOption('#bun-account', bunAcc.getAddress());
     await page.click('#bun-setup');
     await statusIs('bun-status', /Done: BUN is at/);
+    // FLOUR (the taxed coin) needs a pool contract: any contract will do for the set-up here (the FLOUR e2e
+    // tests it with A Few Pools' real pool).
+    await page.fill('#flour-pool', OTHER);
     await page.selectOption('#flour-account', bunAcc.getAddress());
     await page.click('#flour-setup');
     await statusIs('flour-status', /picked in another step|already set up as a coin/);
@@ -455,6 +459,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     // Code with the wrong fingerprint: setting up stays off.
     const bad = await browser.newPage();
     await bad.route('**/lib/book-rewards/reward-token.wasm', (route) => route.fulfill({ contentType: 'application/wasm', body: Buffer.from('not the template') }));
+    await bad.route('**/lib/book-flour/flour-token.wasm', (route) => route.fulfill({ contentType: 'application/wasm', body: Buffer.from('not the template') }));
     await bad.goto(`${base}book-setup/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     await bad.waitForFunction(() => /fingerprint does not match/.test(document.getElementById('status').textContent));
     assert.equal(await bad.isDisabled('#bun-setup'), true);

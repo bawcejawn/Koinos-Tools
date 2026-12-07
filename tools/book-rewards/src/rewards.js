@@ -17,6 +17,7 @@ import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
 import { ENTRY, REWARD_TOKEN_ABI } from './abi.js';
+import { FLOUR_CODE } from '../../book-flour/src/code.js';
 
 export const TEMPLATE = 'koinos-tools-reward-token/1';
 // SHA-256 of every reward token build this repo published -> template. Keep old ones once used on mainnet.
@@ -24,6 +25,10 @@ export const TEMPLATE_CODE = Object.freeze({
   '3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// Codes that READ like a reward token (same airdrop info and claim): this one and FLOUR, the taxed reward token
+// (tools/book-flour). readRewardToken accepts both, so the book and its sponsor treat FLOUR like BUN. Set-up here
+// only ever uploads TEMPLATE_CODE.
+export const READABLE_CODE = Object.freeze({ ...TEMPLATE_CODE, ...FLOUR_CODE });
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const DROP_ID = /^[a-z0-9-]{1,24}$/;
 export const MAX_DROPS = 10;
@@ -147,7 +152,7 @@ export async function readRewardToken({ provider, nodeUrl }, address) {
   if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
-  const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
+  const knownTemplate = READABLE_CODE[state.codeSha256] ?? null;
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
   const base = { exists: true, isRewardToken: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, sealed, proven: false };
   if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a reward token published by Koinos Tools.' };
@@ -157,7 +162,7 @@ export async function readRewardToken({ provider, nodeUrl }, address) {
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
   try {
-    proof = await checkSetupProof(provider, address, info, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+    proof = await checkSetupProof(provider, address, info, { initializeEntry: ENTRY.initialize, codes: READABLE_CODE });
   } catch (e) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }

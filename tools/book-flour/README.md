@@ -1,0 +1,26 @@
+# FLOUR: the picture book's taxed reward token
+
+FLOUR is made like BUN (`tools/book-rewards`): coins come only from claiming one of its airdrops, once per wallet,
+and its airdrop info reads exactly like BUN's, so the book and its Mana sponsor treat both the same.
+
+On top (Carl, 2026-12-07): a **2% buy tax and 2% sell tax** on trades with pools the owner marks (A Few Pools'
+pool contract is marked at set-up). All of the tax goes into the FLOUR/BUN pool:
+
+- A buy (FLOUR coming from a marked pool) arrives 2% short. A sell (FLOUR going to a marked pool) costs 2% on top,
+  so the pool gets exactly what it priced. Wallet to wallet, pool to pool and the owner are never taxed.
+- The tax waits in the token. `run` (anyone, once per block) takes at most 0.5% of the pool's FLOUR, swaps half for
+  BUN on A Few Pools and adds both halves to the FLOUR/BUN pool. The pool shares stay in the token: no method takes
+  them out.
+- The owner (one wallet) can only lower the taxes, mark or unmark pool contracts (at most 10), and hand over or give up
+  the role. Nobody can mint, raise the taxes, change the pool or BUN, or move anyone's coins.
+
+Set-up is one transaction from a new Kondor account on the book set-up page (`site/book-setup/`): the upload with all
+three "authorizes" switches on, then `initialize`. After that the account's key can do nothing.
+
+```sh
+npm run build:book-flour-contract   # build it (the build must match contract/wasm.sha256)
+npm run test:book-flour             # end to end on a local chain with A Few Pools' real pool (needs Docker)
+```
+
+`contract/messages.js` is the single source: `node scripts/contract-codegen.js tools/book-flour/contract` writes the
+generated files, and `test/contract.test.js` checks they are up to date. Review notes: `docs/mainnet-readiness.md`.
