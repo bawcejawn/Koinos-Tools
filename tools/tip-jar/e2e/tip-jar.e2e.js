@@ -100,6 +100,7 @@ test('tip jar page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(href);
     await page.waitForSelector('#amount-buttons button');
     assert.equal(await page.isVisible('#make'), false);
+    assert.doesNotMatch(await page.textContent('#jar-head'), /null/, 'a tip jar must not print the word null under the title');
     assert.deepEqual(await page.locator('#amount-buttons button').allTextContents(), ['2 KOIN', '5 KOIN', '20 KOIN']);
     assert.equal(await page.getAttribute('#amount-buttons button >> nth=1', 'aria-pressed'), 'true', 'the middle amount is picked first');
     await page.click('#amount-buttons button >> nth=2');
