@@ -46,10 +46,11 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 6. https://github.com/bawcejawn/Koinos-Tools/pull/146 Book: one wallet bar and a shorter phone header (book review 5 and 6).
 7. https://github.com/bawcejawn/Koinos-Tools/pull/148 Book: shuffle quiz answers and show a hint (book review 7).
 8. https://github.com/bawcejawn/Koinos-Tools/pull/149 Book: the swap link no longer opens KOIN to UP (book review 10, link only).
+9. https://github.com/bawcejawn/Koinos-Tools/pull/150 Docs: FLOUR and the Mana sponsor are set up (book review 14).
 
 ## In progress
 
-This branch `cursor/book-readiness-doc-ade6`: docs/mainnet-readiness.md now says FLOUR and the Mana sponsor are set up and funded. The FLOUR/BUN pool was not created. Pull request link goes here when opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/150 updates the readiness doc. FLOUR and the sponsor are set up and funded. Ready after CI is green.
 
 https://github.com/bawcejawn/Koinos-Tools/pull/149 is the swap link. It opens the A Few Pools swap page with no pair. No pool was created. Ready after CI is green.
 
@@ -57,7 +58,7 @@ https://github.com/bawcejawn/Koinos-Tools/pull/148 shuffles the quiz answers and
 
 https://github.com/bawcejawn/Koinos-Tools/pull/146 is the one wallet bar and shorter phone header. Ready after CI is green.
 
-Next book tasks: update the readiness doc, rename practice coins, then off-by-default real BUN claims. The swap link is pull request 149. Tools still to do: token launch field checks (UX fix 7), then fix 9.
+Next book tasks: rename practice coins (show them as Practice BUN and Practice FLOUR, keep the internal ids and do not change FLOUR claim amounts), then bigger tap targets, a shorter Coming soon page, and the book-setup guide. After those, off-by-default real BUN claims. Show who pays and the estimated Mana. Never sign or send. The pull request must say Carl does one real test claim first, because the sponsor cap is 1.0 Mana and many mainnet transactions use about 1.1. FLOUR stays practice-only. Tools still to do: token launch field checks (UX fix 7), then fix 9.
 
 ## Next, in order
 
