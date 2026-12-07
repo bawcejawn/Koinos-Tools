@@ -16,7 +16,7 @@ import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import {
-  BOOK_TOKENS, ENTRY, REWARD_TOKEN_ABI, TEMPLATE, TEMPLATE_SHA256, buildClaim, checkSettings, hasClaimed, readRewardToken, setupRewardToken,
+  BOOK_TOKENS, ENTRY, REWARD_TOKEN_ABI, TEMPLATE, TEMPLATE_SHA256, buildClaim, buildSetupOperations, checkSettings, hasClaimed, readRewardToken, setupRewardToken,
 } from '../src/rewards.js';
 
 const PROJECT = 'koinos-tools-book-rewards-test';
@@ -358,11 +358,49 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     }
   });
 
+  // Like the real Kondor: it signs, then hands back the operations written its own way (keys in another order,
+  // base64 with +/ and padding) and the chain id the same way; with rc, it also sets its own Mana limit (a new id).
+  const kondorLike = (key, { rc, ops } = {}) => ({
+    getAddress: () => key.getAddress(),
+    async signTransaction(tx) {
+      const pad = (v) => `${v.replace(/-/g, '+').replace(/_/g, '/')}${'='.repeat((4 - (v.length % 4)) % 4)}`;
+      let t = JSON.parse(JSON.stringify(tx));
+      if (rc || ops) {
+        const h = t.header;
+        t = await Transaction.prepareTransaction({ header: { chain_id: h.chain_id, rc_limit: rc ?? h.rc_limit, nonce: h.nonce, payer: h.payer }, operations: ops ?? t.operations });
+      }
+      const signed = await key.signTransaction(t);
+      const rewritten = signed.operations.map((o) => (o.upload_contract
+        ? { upload_contract: { authorizes_upload_contract: o.upload_contract.authorizes_upload_contract, abi: o.upload_contract.abi, bytecode: pad(o.upload_contract.bytecode), contract_id: o.upload_contract.contract_id, authorizes_transaction_application: o.upload_contract.authorizes_transaction_application, authorizes_call_contract: o.upload_contract.authorizes_call_contract } }
+        : { call_contract: { args: pad(o.call_contract.args), entry_point: o.call_contract.entry_point, contract_id: o.call_contract.contract_id } }));
+      return { ...signed, header: { ...signed.header, chain_id: pad(signed.header.chain_id) }, operations: rewritten };
+    },
+  });
+
+  await t.test('Kondor writes the signed set-up its own way, and may set its own Mana limit: still set up; other operations refused', async () => {
+    const kKey = await chain.newAccount({ koin: '500', token: '0' });
+    const settings = { ...BOOK_TOKENS.FLOUR, name: 'Kondor Flour', symbol: 'KFLOUR' };
+    // A wallet that signed something else (a safety switch off) under the same header: refused, nothing sent.
+    const ops = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet: kKey.getAddress(), bytecode, settings })));
+    ops[0].upload_contract.authorizes_upload_contract = false;
+    await assert.rejects(setupRewardToken({ provider, nodeUrl, signer: kondorLike(kKey, { ops }), bytecode, settings, network: 'test' }), /not the one that was built/);
+    assert.equal((await readRewardToken({ provider, nodeUrl }, kKey.getAddress())).exists, false, 'nothing was sent');
+    // A Mana limit above what the account has: refused.
+    await assert.rejects(setupRewardToken({ provider, nodeUrl, signer: kondorLike(kKey, { rc: '99999999999999' }), bytecode, settings, network: 'test' }), /Mana limit above|does not have the rc/);
+    assert.equal((await readRewardToken({ provider, nodeUrl }, kKey.getAddress())).exists, false, 'still nothing sent');
+    // Its own (lower) Mana limit and its own way of writing: set up, proven, sealed.
+    const mana = BigInt((await provider.call('chain.get_account_rc', { account: kKey.getAddress() })).rc);
+    const done = await setupRewardToken({ provider, nodeUrl, signer: kondorLike(kKey, { rc: String(mana / 2n) }), bytecode, settings, network: 'test' });
+    assert.equal(done.read.proven, true);
+    assert.equal(done.read.sealed, true);
+  });
+
   await t.test('a capped airdrop stops at its limit; a second token has its own claims', async () => {
     const fKey = await chain.newAccount({ koin: '500', token: '0' });
     fKey.provider = provider;
     const settings = { ...BOOK_TOKENS.FLOUR, drops: [{ id: 'market', amount: 20n * E8, needs_balance: 0n, max_claims: 2n }] };
-    const done = await setupRewardToken({ provider, nodeUrl, signer: fKey, bytecode, settings, network: 'test' });
+    // Plain text Kondor copy (same id) without a new Mana limit: set up too.
+    const done = await setupRewardToken({ provider, nodeUrl, signer: kondorLike(fKey), bytecode, settings, network: 'test' });
     const FLOUR = done.wallet;
     await claim(alice, FLOUR, 'market');
     await claim(bob, FLOUR, 'market');

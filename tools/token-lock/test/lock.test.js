@@ -294,3 +294,57 @@ test('describePoolOptions and bonusPerDay', () => {
   const old = describePoolOptions(normalizePool({ id: '4' }), NOW).map((x) => x.key);
   assert.deepEqual(old, ['schedule', 'lock', 'limits', 'admin'], 'a pool from an older build reads as even, no lock, no limits');
 });
+
+test('Kondor writes the signed set-up its own way: our operations go out when the signed id is ours; anything else is refused before any dry run', async () => {
+  const { Transaction, Signer: S } = await import('koilib');
+  const { checkedSigner, keepOwnOperations, checkWalletRc, b64, checkHeader, refuser } = await import('../src/lock.js');
+  const key = new S({ privateKey: crypto.getRandomValues(new Uint8Array(32)) });
+  const me = key.getAddress();
+  const ops = JSON.parse(JSON.stringify(await buildSetupOperations({ locker: me, bytecode: new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]), name: 'Lock' })));
+  const built = await Transaction.prepareTransaction({ header: { chain_id: MAINNET_CHAIN_ID, rc_limit: '1000', nonce: 'KAE=', payer: me }, operations: JSON.parse(JSON.stringify(ops)) });
+  const pad = (v) => `${v.replace(/-/g, '+').replace(/_/g, '/')}${'='.repeat((4 - (v.length % 4)) % 4)}`;
+  const u = ops[0].upload_contract;
+  const rewrite = (o) => [
+    { upload_contract: { authorizes_upload_contract: true, abi: u.abi, bytecode: pad(u.bytecode), contract_id: me, authorizes_transaction_application: true, authorizes_call_contract: true } },
+    { call_contract: { args: pad(o[1].call_contract.args), entry_point: o[1].call_contract.entry_point, contract_id: o[1].call_contract.contract_id } },
+  ];
+  const signedByKey = await key.signTransaction(JSON.parse(JSON.stringify(built)));
+  const kondorCopy = { ...signedByKey, header: { ...signedByKey.header, chain_id: pad(signedByKey.header.chain_id) }, operations: rewrite(ops) };
+  // keepOwnOperations: our operations when the id is ours
+  assert.deepEqual((await keepOwnOperations(kondorCopy, ops)).operations, ops);
+  // ... and the wallet's own copy when it signed something else (another id)
+  const otherOps = JSON.parse(JSON.stringify(ops));
+  otherOps[0].upload_contract.authorizes_upload_contract = false;
+  const other = await key.signTransaction(await Transaction.prepareTransaction({ header: { chain_id: MAINNET_CHAIN_ID, rc_limit: '1000', nonce: 'KAE=', payer: me }, operations: otherOps }));
+  assert.equal((await keepOwnOperations(other, ops)).operations, other.operations);
+  assert.equal((await keepOwnOperations({ ...kondorCopy, id: undefined }, ops)).id, undefined);
+  // checkedSigner: Kondor's copy passes and comes back written our way; the check sees exactly what was built
+  const seen = [];
+  const verify = (tx) => {
+    seen.push(tx);
+    verifySetupTransaction(tx, { locker: me, operations: ops }, { network: 'mainnet', chainId: MAINNET_CHAIN_ID });
+  };
+  const good = checkedSigner({ getAddress: () => me, signTransaction: async () => kondorCopy }, verify);
+  const out = await good.signTransaction(JSON.parse(JSON.stringify(built)));
+  assert.deepEqual(out.operations, ops);
+  assert.equal(out.header.chain_id, built.header.chain_id, 'the header is written our way (the node reads base64url)');
+  assert.deepEqual(out.signatures, signedByKey.signatures);
+  // a wallet that signed other operations is refused inside the signer, before the copy can go to a dry run
+  const bad = checkedSigner({ getAddress: () => me, signTransaction: async () => other }, verify);
+  await assert.rejects(bad.signTransaction(JSON.parse(JSON.stringify(built))), /not the one that was built/);
+  // header fields: the same bytes written another way pass, other bytes do not
+  const h = built.header;
+  checkHeader({ ...h, chain_id: pad(h.chain_id), nonce: 'KAE' }, me, { chainId: MAINNET_CHAIN_ID, network: 'mainnet', header: h }, refuser);
+  assert.throws(() => checkHeader({ ...h, nonce: 'KAI' }, me, { header: h }, refuser), /changed its nonce/);
+  assert.throws(() => checkHeader({ ...h, chain_id: pad(h.chain_id) }, me, { network: 'test' }, refuser), /it is for mainnet/);
+  assert.equal(b64('a+b/c=='), 'a-b_c');
+  // a Mana limit the wallet sets: a whole number above 0, at most what the payer has
+  assert.equal(checkWalletRc('500', 1000n), 500n);
+  for (const no of ['1001', '0', '-1', '1e3', '', 'x', '1.5']) assert.throws(() => checkWalletRc(no, 1000n), /Mana limit/, no);
+});
+
+test('the shared signing code refuses a wallet copy with changed operations before any dry run (source)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/lock.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function checkedSigner'), src.indexOf('export async function signAndSend'));
+  assert.doesNotMatch(body, /catch/, 'checkedSigner never swallows a failed check');
+});
