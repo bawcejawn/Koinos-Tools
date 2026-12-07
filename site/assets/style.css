@@ -622,6 +622,37 @@ body.shell > footer { max-width: 1200px; }
 .same-count { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
 .same-note { margin-top: .75rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
 .same-list { margin: .25rem 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+
+/* Every token, graded (item 64): the grade wall, the spread bar and the token rows. */
+.grade-wall { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .6rem; margin: 1rem 0 .6rem; }
+.grade-tile { display: grid; justify-items: center; gap: .1rem; padding: .7rem .4rem; border-radius: 14px; border: 3px solid transparent; color: #fff; cursor: pointer; opacity: .9; }
+.grade-tile:hover, .grade-tile:focus-visible { opacity: 1; transform: translateY(-2px); }
+.grade-tile.on { border-color: var(--text); opacity: 1; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.tile-letter { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+.tile-count { font-size: 1.15rem; font-weight: 700; }
+.tile-words { font-size: .8rem; }
+.grade-waiting { background: var(--muted); }
+.grade-spread { display: flex; height: .7rem; border-radius: 99px; overflow: hidden; margin-bottom: 1rem; }
+.grade-spread span { min-width: 3px; }
+.grade-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .6rem; }
+.grade-tools input[type="search"] { flex: 1 1 16rem; }
+.grade-tools select { width: auto; flex: 0 1 auto; }
+.grade-tools label { margin: 0; }
+.grade-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .8rem; }
+.grade-row { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .8rem; display: grid; gap: .5rem; align-content: start; }
+.grade-head { display: flex; gap: .7rem; align-items: center; min-width: 0; }
+.grade-badge { flex: none; width: 2.8rem; height: 2.8rem; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 1.6rem; font-weight: 800; }
+.grade-name { display: grid; min-width: 0; }
+.grade-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grade-address { font-size: .72rem; color: var(--muted); }
+.grade-why { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.grade-why .pill { font-size: .78rem; }
+.why-bad { background: #fde8e6; color: #8e2418; }
+.why-warn { background: #fff1db; color: #7a4800; }
+.why-info, .why-unknown { background: var(--soft); color: var(--text); }
+.grade-when { margin: 0; font-size: .8rem; }
+.grade-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.grade-actions .button { padding: .4rem .8rem; font-size: .9rem; }
 /* Chain memory: what a contract's code is and every function it answers (items 58, 59) */
 .cm-code { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; background: var(--card); }
 .cm-code.is-known { border-left-color: var(--good); }

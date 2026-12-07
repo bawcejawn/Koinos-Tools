@@ -11,7 +11,7 @@ export const TOPICS = {
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names'] },
   ],
   trading: [
-    { id: 'check', label: 'Check a token', ids: ['token-report-card'] },
+    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
     { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
     { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links', 'cross-chain-swap'] },
   ],

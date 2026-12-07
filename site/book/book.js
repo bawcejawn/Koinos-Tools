@@ -4,8 +4,8 @@
 import { CHAPTERS, SUBTITLE, TITLE } from './chapters.js';
 import { describeScene, drawScene } from './art.js';
 import { TOYS } from './toys.js';
-import { nextMove } from './logic.js';
-import { ACTIONS, outLink, setContext } from './actions.js';
+import { chapterStatus, nextMove } from './logic.js';
+import { ACTIONS, bonusBox, outLink, setContext } from './actions.js';
 import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
@@ -25,6 +25,7 @@ const progress = loadProgress();
 let wallet = null;
 let ledger = null;
 let flashMessage = null;
+let lockNote = null;
 let lastMove = null;
 
 function make(tag, className, textValue) {
@@ -85,9 +86,11 @@ const ctx = {
     drawWalletBar();
   },
   commit(cheer = false) {
+    syncChapters();
     saveLedger();
     drawWalletBar();
     updateNext();
+    buildContents();
     if (cheer) celebrate();
   },
   flash(message) { flashMessage = message; },
@@ -170,6 +173,33 @@ function playMove(name) {
   void art.offsetWidth; // restart the move
   art.classList.add(`move-${name}`);
 }
+
+// ---- the story opens one chapter at a time (logic.js chapterStatus) ----
+const chapterState = () => chapterStatus(CHAPTERS, stepDone);
+function pageOpen(index) {
+  const page = pages[index];
+  if (page?.kind !== 'story') return true;
+  return chapterState().find((s) => s.id === page.chapter.id)?.open ?? false;
+}
+// Where to go when a page is still closed: the first step not done yet.
+function firstOpenStep() {
+  const i = pages.findIndex((p) => p.kind === 'story' && p.action && !stepDone(p));
+  return i === -1 ? 1 : i;
+}
+// A finished chapter opens its bonus airdrop on the practice chain (once; claimed with bonusBox).
+function syncChapters() {
+  if (!ledger) return false;
+  let changed = false;
+  for (const s of chapterState()) {
+    if (s.complete && Object.hasOwn(Ledger.CHAPTER_BONUS, s.id) && !ledger.chapters?.[s.id]) {
+      Ledger.finishChapter(ledger, s.id);
+      flashMessage ??= `🎉 Chapter done! A bonus is waiting: ${Ledger.CHAPTER_BONUS[s.id].title}.`;
+      changed = true;
+    }
+  }
+  return changed;
+}
+const bonusWaiting = (chapterId) => Boolean(ledger?.chapters?.[chapterId] && !ledger.claims[`bonus-${chapterId}`]);
 
 // Every page of the book, in order: the cover, the story, what is coming, the end.
 function buildPages() {
@@ -284,7 +314,7 @@ function coverWords(words) {
 function soonWords(words) {
   words.append(make('h2', 'page-title', '🔮 Coming soon'));
   const next = [...registry.values()].filter((t) => t.status === 'planned' || t.status === 'building');
-  words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built, and each one gets its own page in this book.'));
+  words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built. The ones for everyday use will join the story.'));
   if (next.length > 0) {
     const ul = make('ul', 'soon-list');
     for (const t of next) {
@@ -322,6 +352,7 @@ function endWords(words) {
 }
 
 function render(scrollTop = true) {
+  if (syncChapters()) saveLedger();
   const page = pages[current];
   window.speechSynthesis?.cancel();
   const spread = make('article', `spread kind-${page.kind}`);
@@ -342,7 +373,11 @@ function render(scrollTop = true) {
 
   const words = make('div', 'words');
   if (page.kind === 'story') {
-    words.append(make('p', 'chapter-label', `${page.chapter.emoji} Chapter ${page.chapterNumber} · ${page.chapter.title}`));
+    if (lockNote) {
+      words.append(make('p', 'act-say oops lock-note', lockNote));
+      lockNote = null;
+    }
+    words.append(make('p', 'chapter-label', `${page.chapter.emoji} ${page.chapter.extra ? 'Extra chapter' : `Chapter ${page.chapterNumber}`} · ${page.chapter.title}`));
     words.append(make('p', 'story', page.text));
     if (page.action) words.append(actionBox(page));
     if (page.toy && TOYS[page.toy]) {
@@ -351,6 +386,11 @@ function render(scrollTop = true) {
       words.append(toy);
     }
     if (page.quiz) words.append(quizBox(page));
+    const lastOfChapter = page.chapter.pages.at(-1).id === page.id;
+    if (lastOfChapter && Object.hasOwn(Ledger.CHAPTER_BONUS, page.chapter.id) && ledger?.chapters?.[page.chapter.id]) {
+      setContext(ctx);
+      words.append(bonusBox(page.chapter.id, ctx));
+    }
     const links = (page.tools ?? []).map(toolLink).filter(Boolean);
     if (links.length) {
       const box = make('p', 'real-tools');
@@ -376,7 +416,7 @@ function render(scrollTop = true) {
   bar.value = current;
   document.getElementById('prev').disabled = current === 0;
   updateNext();
-  for (const b of contents.querySelectorAll('button[data-page]')) b.toggleAttribute('aria-current', Number(b.dataset.page) <= current && Number(b.dataset.last) >= current);
+  buildContents();
   if (page.kind === 'story' && progress.last !== page.id) {
     progress.last = page.id;
     saveProgress();
@@ -397,7 +437,15 @@ function updateNext() {
 }
 
 function go(index) {
-  current = Math.max(0, Math.min(pages.length - 1, index));
+  let target = Math.max(0, Math.min(pages.length - 1, index));
+  if (!pageOpen(target)) {
+    const chapter = pages[target].chapter;
+    lockNote = chapter.extra
+      ? `🔒 "${chapter.title}" opens when you finish the story. Keep going!`
+      : `🔒 "${chapter.title}" opens when you finish the chapters before it. Here is your next step.`;
+    target = firstOpenStep();
+  }
+  current = target;
   render();
 }
 function goNext() {
@@ -405,19 +453,54 @@ function goNext() {
   go(current + 1);
 }
 
+// The table of contents: every chapter with its steps done, open or locked, and any bonus waiting.
 function buildContents() {
+  contents.replaceChildren();
+  const state = chapterState();
+  const story = state.filter((x) => !x.extra);
+  const stepsAll = story.reduce((n, x) => n + x.steps, 0);
+  const stepsDone = story.reduce((n, x) => n + x.done, 0);
+  const head = make('li', 'toc-progress');
+  const bar = make('progress');
+  bar.max = stepsAll;
+  bar.value = stepsDone;
+  bar.setAttribute('aria-label', 'Steps done in the story');
+  head.append(make('span', null, `Your story: ${stepsDone} of ${stepsAll} steps done`), bar);
+  contents.append(head);
   let index = 1;
+  let shownExtraHeading = false;
   CHAPTERS.forEach((chapter, c) => {
-    const li = make('li');
-    const b = make('button', 'chip', `${chapter.emoji} ${c + 1}. ${chapter.title}`);
-    b.type = 'button';
-    b.dataset.page = String(index);
-    b.dataset.last = String(index + chapter.pages.length - 1);
-    const target = index;
-    b.addEventListener('click', () => { go(target); document.getElementById('contents').open = false; });
-    li.append(b);
-    contents.append(li);
+    const s = state[c];
+    if (chapter.extra && !shownExtraHeading) {
+      shownExtraHeading = true;
+      contents.append(make('li', 'toc-heading', s.open ? '🔭 Extra chapters for the curious' : '🔭 Extra chapters (open when you finish the story)'));
+    }
+    const first = index;
+    const last = index + chapter.pages.length - 1;
     index += chapter.pages.length;
+    const li = make('li', `toc-row ${s.complete ? 'is-done' : s.open ? 'is-open' : 'is-locked'}`);
+    const mark = s.complete ? '✅' : s.open ? '🔓' : '🔒';
+    const label = `${mark} ${chapter.emoji} ${chapter.extra ? '' : `${c + 1}. `}${chapter.title}`;
+    const b = make('button', 'chip', label);
+    b.type = 'button';
+    b.dataset.page = String(first);
+    b.dataset.last = String(last);
+    b.dataset.chapter = chapter.id;
+    b.toggleAttribute('aria-current', first <= current && last >= current);
+    if (!s.open) {
+      b.disabled = true;
+      b.title = 'Finish the chapters before this one to open it';
+    }
+    b.addEventListener('click', () => { go(first); document.getElementById('contents').open = false; });
+    li.append(b);
+    if (s.steps > 0) li.append(make('span', 'toc-steps', `${s.done}/${s.steps} steps`));
+    if (bonusWaiting(chapter.id)) {
+      const gift = make('button', 'chip toc-bonus', '🎁 Bonus waiting');
+      gift.type = 'button';
+      gift.addEventListener('click', () => { go(last); document.getElementById('contents').open = false; });
+      li.append(gift);
+    }
+    contents.append(li);
   });
   // Start the practice over (keeps the wallet), in two presses so it is never by accident.
   const li = make('li');
@@ -431,7 +514,6 @@ function buildContents() {
       return;
     }
     armed = false;
-    reset.textContent = '↺ Start the practice over';
     if (wallet) ledger = Ledger.newLedger(wallet.address);
     saveLedger();
     progress.skipped.clear();

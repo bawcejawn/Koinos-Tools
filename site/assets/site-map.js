@@ -383,5 +383,13 @@ export const TOOLS = [
   "icon": "🔎",
   "tagline": "Find any Koinos contract by name, symbol or what it does",
   "category": "developer"
+ },
+ {
+  "id": "token-grades",
+  "page": "token-grades",
+  "name": "Every token, graded",
+  "icon": "🎓",
+  "tagline": "A grade for every token on Koinos, in one list",
+  "category": "trading"
  }
 ];

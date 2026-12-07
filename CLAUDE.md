@@ -88,10 +88,14 @@ better"): when a tool goes live, add its id to the section it fits (otherwise it
 sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
-The picture book (`site/book/`, Carl's rule 2026-12-06) has a page for every live tool: when a tool goes
-live, add a page for it to `site/book/chapters.js` in the same pull request (how-to at the top of that file;
-`tests/book.test.js` checks every live tool is in it, pages stay at most 32 words, pictures and quizzes are
-valid). Tools not live yet show up by themselves on the book's "Coming soon" page.
+The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
+a beginner would use goes live, add a page for it to `site/book/chapters.js` in the same pull request, ideally with
+a "Your turn" step; leave advanced and developer tools out, or put them in an extra chapter at the end (how-to at
+the top of that file; `tests/book.test.js` checks pages stay at most 32 words, name only live tools, and pictures
+and quizzes are valid). The story opens chapter by chapter: a chapter opens when every step before it is done,
+finishing a chapter opens a bonus airdrop (`CHAPTER_BONUS` in `site/book/ledger.js`, once per wallet), and extra
+chapters open when the story is done. The book's "Chapters" list is its table of contents (steps done, open or
+locked, bonus waiting). Tools not live yet show up by themselves on the book's "Coming soon" page.
 
 Every step in the book is done inside the book (Carl, 2026-12-06), on a practice chain that lives only in the
 browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
@@ -276,6 +280,8 @@ npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test
 npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
 npm run test:community-polls # community polls end to end: set up, questions, votes, recounts, owner hand-over, two-key upgrade, its page (needs Docker)
 npm run test:multisig # multisig end to end: set up, propose, approve and send, swap an owner, every rule and attack, its page (needs Docker)
+npm run token-grades  # grade the next tokens for the Every token, graded list (--grade N; read only; the Pages build grades 20 every 30 minutes)
+npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
