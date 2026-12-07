@@ -44,7 +44,7 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 
 ## In progress
 
-This branch `cursor/book-one-wallet-bar-ade6`: the book no longer shows the site Connect wallet bar, and the phone header is short so the picture is on the first screen. Pull request link goes here when opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/146 is the one wallet bar and shorter phone header. Ready after CI is green.
 
 Next book tasks: shuffle quizzes, fix the swap link, update the readiness doc, rename practice coins, then off-by-default real BUN claims. Tools still to do: token launch field checks (UX fix 7), then fix 9.
 
