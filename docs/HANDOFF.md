@@ -44,7 +44,7 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 
 ## In progress
 
-This branch `cursor/split-bill-bad-amount-ade6` is UX fix 6. A line like `Bad: abc` or `Neg: -5` is rejected instead of becoming a person's name. The error shows next to Split the bill. The pull request link goes here when it is opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/144 is UX fix 6. A line like `Bad: abc` or `Neg: -5` is rejected. Ready after CI is green. `npm test` passed (0 fail).
 
 Next: UX fix 7, Token launch checks each field as it is typed and shows about how much KOIN is needed.
 
