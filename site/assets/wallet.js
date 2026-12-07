@@ -28,6 +28,9 @@ export const STORE_KEY = Object.freeze({ koinos: 'koinos-tools.wallet.koinos', e
 const PATTERN = { koinos: KOINOS_ADDRESS, evm: EVM_ADDRESS };
 const MAX_ACCOUNTS = 20;
 const WAIT_MS = 120_000;
+/** How long a Connect press waits for Kondor before it stops. A missing extension never answers. */
+export const CONNECT_WAIT_MS = 10_000;
+export const KONDOR_SLOW = 'Kondor did not answer. If a Kondor window is open, finish there and press Connect again. If Kondor is not installed, use Install Kondor, then reload this page.';
 const NAME_TTL_MS = 24 * 3600_000;
 
 export const short = (a) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
@@ -108,6 +111,92 @@ export const lastAnswerFromMemory = () => fromMemory;
  * What every page's "Connect Kondor" asks: Kondor's accounts, [{ address, name }]. Remembers them
  * and updates the header. A quiet press (see above) answers from memory.
  */
+let askId = 0;
+let stopAsk = null;
+
+/** Stop the Connect press that is waiting. Nothing is signed. */
+export function cancelKondorAsk() {
+  stopAsk?.();
+}
+
+function hideKondorWait() {
+  document.getElementById('kondor-wait')?.remove();
+}
+
+function markKondorMissing() {
+  const text = document.getElementById('kondor-wait-text');
+  const cancel = document.getElementById('kondor-cancel');
+  const link = document.getElementById('kondor-install');
+  if (text) text.textContent = 'Kondor not found. ';
+  if (cancel) cancel.hidden = true;
+  if (link) link.hidden = false;
+}
+
+function showKondorWait(anchor) {
+  hideKondorWait();
+  const box = make('span', { id: 'kondor-wait', class: 'kondor-wait' });
+  const text = make('span', { id: 'kondor-wait-text', class: 'hint' }, 'Waiting for Kondor… ');
+  const cancel = make('button', { type: 'button', id: 'kondor-cancel', class: 'secondary' }, 'Cancel');
+  const link = make('a', { id: 'kondor-install', href: KONDOR_URL, rel: 'noopener', target: '_blank', hidden: '' }, 'Install Kondor');
+  cancel.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    cancelKondorAsk();
+    hideKondorWait();
+  });
+  box.append(text, cancel, link);
+  anchor.insertAdjacentElement('afterend', box);
+}
+
+// Kondor's own script sets window.kondor even when the extension is missing, and getAccounts then
+// never answers. Give up after CONNECT_WAIT_MS. Cancel rejects sooner. A quiet restore from memory
+// does not come through here.
+function askKondor(kondor) {
+  const id = ++askId;
+  const previous = stopAsk;
+  stopAsk = null;
+  previous?.();
+  return new Promise((yes, no) => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (stopAsk === cancel) stopAsk = null;
+      // A newer press owns the Cancel box. This one only stops its own timer.
+      if (id !== askId) return;
+      if (error && /did not answer/.test(error.message)) markKondorMissing();
+      else hideKondorWait();
+      if (error) no(error);
+      else yes(value);
+    };
+    const cancel = () => finish(new Error('Cancelled. Nothing was signed.'));
+    stopAsk = cancel;
+    const timer = setTimeout(() => finish(new Error(KONDOR_SLOW)), CONNECT_WAIT_MS);
+    Promise.resolve(kondor.getAccounts()).then(
+      (value) => finish(null, value),
+      (error) => finish(error instanceof Error ? error : new Error('Kondor did not answer.')),
+    );
+  });
+}
+
+// A Connect press must not grey out the rest of the page, and it gets a Cancel button.
+function watchConnectClicks() {
+  document.addEventListener('click', (event) => {
+    if (event.walletRestore) return;
+    const button = event.target.closest?.('#connect, #connect-kondor, .wallet-row button.connect');
+    if (!(button instanceof HTMLButtonElement)) return;
+    const scope = button.closest('main') ?? document.body;
+    const wasOn = [...scope.querySelectorAll('button, select, input, textarea')].filter((el) => el !== button && !el.disabled);
+    // The page's own handler greys other controls in the same click, after this listener.
+    // Put them back on the next turn so Check stays usable while Kondor is asked.
+    setTimeout(() => {
+      for (const el of wasOn) el.disabled = false;
+    }, 0);
+    showKondorWait(button);
+  }, true);
+}
+
 export async function kondorAccounts() {
   fromMemory = false;
   if (quiet.koinos) {
@@ -119,7 +208,7 @@ export async function kondorAccounts() {
     }
   }
   const kondor = await loadKondor();
-  const accounts = await kondor.getAccounts();
+  const accounts = await askKondor(kondor);
   const list = remember('koinos', (Array.isArray(accounts) ? accounts : []).map((a) => a?.address));
   if (list.length) connected('koinos', list[0]);
   return accounts;
@@ -469,4 +558,7 @@ export function startWalletBar() {
   return bar;
 }
 
-if (typeof document !== 'undefined') startWalletBar();
+if (typeof document !== 'undefined') {
+  startWalletBar();
+  watchConnectClicks();
+}

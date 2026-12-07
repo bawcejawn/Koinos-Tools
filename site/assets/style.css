@@ -375,6 +375,8 @@ details.wallet-bar.connected > summary { color: var(--good, #1a7f37); }
 .wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .wallet-row select.account-pick { width: auto; min-width: 11rem; }
 .wallet-row button.small { padding: .3rem .7rem; font-size: .9rem; }
+.kondor-wait { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .25rem 0; }
+#kondor-cancel { min-height: 44px; }
 /* Hub: the way into the book */
 .book-banner { display: flex; align-items: center; gap: .9rem; text-decoration: none; color: inherit; margin: 1rem 0 0;
   background: linear-gradient(120deg, #fff1d6, #efe6ff); border: 2px solid #e7d8ff; border-radius: 18px; padding: .8rem 1.1rem; }
