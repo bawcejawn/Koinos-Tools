@@ -1,3 +1,4 @@
+import { sectionsOf } from './topics.js';
 // Shared by the hub page (in the browser) and the tests (in Node).
 // Pure functions only: no network, no DOM.
 
@@ -174,13 +175,25 @@ function liveIn(registry, categoryId) {
 
 // One section per group that has live tools, in CATEGORIES order, then one folded "Coming soon"
 // section for everything not live yet. Every tool appears exactly once.
+// A group's cards, under section headings (site/assets/topics.js) when it has more than one section.
+function renderSections(categoryId, tools) {
+  const sections = sectionsOf(categoryId, tools);
+  if (sections.length < 2) return `<div class="cards">${tools.map(renderCard).join('\n')}</div>`;
+  return sections.map((s) => [
+    `<div class="hub-topic-block" data-topic="${escapeHtml(s.id)}">`,
+    `<h3 class="hub-topic">${escapeHtml(s.label)}</h3>`,
+    `<div class="cards">${s.tools.map(renderCard).join('\n')}</div>`,
+    '</div>',
+  ].join('')).join('\n');
+}
+
 export function renderGroups(registry) {
   const groups = CATEGORIES.filter((c) => liveIn(registry, c.id).length > 0).map((category) => {
     const tools = liveIn(registry, category.id);
     return [
       `<section class="group" id="group-${escapeHtml(category.id)}" data-group="${escapeHtml(category.id)}">`,
       `<h2>${escapeHtml(category.name)} <span class="count">${tools.length} ${tools.length === 1 ? 'tool' : 'tools'}</span></h2>`,
-      `<div class="cards">${tools.map(renderCard).join('\n')}</div>`,
+      renderSections(category.id, tools),
       '</section>',
     ].join('');
   });

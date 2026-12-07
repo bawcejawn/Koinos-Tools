@@ -391,3 +391,36 @@ test('website around every tool: top bar, crumbs, the tool before the About pane
     await page.close();
   }
 });
+
+test('table of contents: parts and numbered sections, filter, links from the top bar, menus and the hub', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  try {
+    await page.goto(`${base}contents/`);
+    await page.waitForSelector('.toc-part');
+    assert.match(await page.locator('.toc-part h2').first().innerText(), /^1\. .*Wallet/);
+    assert.ok(await page.locator('.toc-section h3', { hasText: '1.2 Stay safe' }).count() === 1);
+    assert.match(await page.textContent('#contents-count'), /^\d+ tools in \d+ parts\.$/);
+    await page.fill('#contents-filter', 'airdrop');
+    assert.match(await page.textContent('#contents-count'), /^[1-9]\d* of \d+ tools match\.$/);
+    assert.equal(await page.locator('.toc-list a', { hasText: 'Portfolio' }).isVisible(), false);
+    assert.equal(await page.locator('#part-network').isVisible(), true, 'the part with the airdrop tools shows');
+    assert.equal(await page.locator('#part-developer').isVisible(), false, 'a part with no match hides');
+    await page.fill('#contents-filter', '');
+    // the top bar's Contents link and a group menu's sections
+    await page.goto(`${base}portfolio/`);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('.site-menu-link[href$="contents/"]').count(), 1);
+    await page.click('.site-menu >> nth=0 >> summary');
+    assert.ok(await page.locator('.site-menu[open] .site-menu-head', { hasText: 'Stay safe' }).isVisible());
+    await page.click('.site-menu[open] .site-menu-all');
+    await page.waitForURL(/contents\/#part-wallet$/);
+    // the hub: section headings, and a search hides a section with no match
+    await page.goto(base);
+    await page.waitForSelector('.hub-topic');
+    await page.fill('#hub-search', 'portfolio');
+    await page.waitForFunction(() => document.querySelector('.hub-topic-block[data-topic="safe"]').hidden);
+    assert.equal(await page.locator('.hub-topic-block[data-topic="see"]').isVisible(), true);
+  } finally {
+    await page.close();
+  }
+});
