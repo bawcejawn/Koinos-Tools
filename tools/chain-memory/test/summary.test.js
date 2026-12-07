@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, knownLabels, whoMade, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, topFamilies } from '../src/summary.js';
+import { describe, familyMap, knownLabels, whoMade, latestUploads, lookup, mostUpgraded, newContractsOverTime, parseUploads, summarize, topFamilies } from '../src/summary.js';
 import { loadMemory } from '../src/memory.js';
 
 const { index, uploads } = loadMemory();
@@ -23,6 +23,26 @@ test('labels come from our own checked files; the known contracts list wins over
   assert.match(describe(fake, labels), /calls itself Bitcoin \(BTC\), not on our verified list/);
   assert.match(describe({ address: '1x', token: { symbol: 'KOINDX-LP', name: 'x', decimals: 8 } }), /KoinDX pool share/);
   assert.equal(describe({ address: '1y', token: null }), 'A contract we have no name for yet');
+});
+
+test('a blank fingerprint does not crash the lists and is not treated as the same code', () => {
+  const koin = index.contracts.find((c) => c.address === LIVE_KOIN);
+  const blank = (address) => ({ ...koin, address, codeSha256: null, token: null, uploads: 1 });
+  const tiny = { ...index, contracts: [koin, blank('1BlankAaaaaaaaaaaaaaaaaaaaaaaaaa'), blank('1BlankBbbbbbbbbbbbbbbbbbbbbbbbbb'), { ...koin, address: '1BlankCccccccccccccccccccccccccc', codeSha256: '' }] };
+  const top = topFamilies(tiny, labels, 10);
+  assert.equal(top.length, 1);
+  assert.equal(top[0].codeSha256, koin.codeSha256);
+  assert.equal(top[0].count, 1);
+  assert.equal(familyMap(tiny).has(null), false);
+  const facts = summarize(tiny, []);
+  assert.equal(facts.missingFingerprints, 3);
+  assert.equal(facts.codeFamilies, 1);
+  const missed = lookup(tiny, [], '1BlankAaaaaaaaaaaaaaaaaaaaaaaaaa', labels);
+  assert.equal(missed.codeKnown, false);
+  assert.equal(missed.familySize, 0);
+  assert.deepEqual(missed.sameCode, []);
+  assert.equal(lookup(index, uploads, LIVE_KOIN, labels).codeKnown, true);
+  assert.equal(summarize(index, uploads).missingFingerprints, 0);
 });
 
 test('top families are sorted biggest first and show their token symbols', () => {

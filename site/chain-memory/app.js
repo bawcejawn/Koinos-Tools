@@ -50,10 +50,13 @@ function times(count) {
 
 function show(raw) {
   const address = String(raw ?? '').trim();
-  if (!memory) return;
+  if (!memory) {
+    ui.result.replaceChildren(el('p', { class: 'hint', text: 'Still loading the chain memory. Wait a moment, then press Look it up again.' }));
+    return;
+  }
   history.replaceState(null, '', address ? `?address=${encodeURIComponent(address)}` : location.pathname);
   if (!address) {
-    ui.result.replaceChildren();
+    ui.result.replaceChildren(el('p', { class: 'hint', text: 'Type a contract address above, or tap Try KOIN or Try A Few Pools. Then press Look it up.' }));
     return;
   }
   if (!KOINOS_ADDRESS.test(address)) {
@@ -68,7 +71,7 @@ function show(raw) {
       el('p', {}, el('a', { href: `../address-book/?address=${encodeURIComponent(address)}`, text: 'Check this address in the address book' }))));
     return;
   }
-  const { contract, what, familySize, family, sameCode, history: ups, upgrades, sharedSymbol } = found;
+  const { contract, what, familySize, family, sameCode, history: ups, upgrades, sharedSymbol, codeKnown } = found;
   const warn = sharedSymbol.length > 0 || upgrades > 0;
   const next = [{ label: upgrades > 0 ? 'Compare its versions, and who can change it' : 'Who can change it', href: `../contract-diff/?a=${encodeURIComponent(contract.address)}`, primary: true }];
   if (contract.token) next.push({ label: 'Token report card', href: `../token-report-card/?token=${encodeURIComponent(contract.address)}` });
@@ -76,7 +79,7 @@ function show(raw) {
     items: [
       { value: n(contract.firstUpload.height), label: 'first uploaded at block', tone: 'info' },
       { value: upgrades === 0 ? 'Never' : n(upgrades), label: upgrades === 0 ? 'changed since' : (upgrades === 1 ? 'upgrade' : 'upgrades'), tone: upgrades === 0 ? 'good' : 'warn' },
-      { value: n(familySize), label: familySize === 1 ? 'contract with this code (only this one)' : 'contracts with this exact code', tone: 'info' },
+      { value: codeKnown ? n(familySize) : 'Not yet', label: codeKnown ? (familySize === 1 ? 'contract with this code (only this one)' : 'contracts with this exact code') : 'code fingerprint (left out of the code families)', tone: codeKnown ? 'info' : 'warn' },
     ],
     says: sharedSymbol.length
       ? `${sharedSymbol.length} other ${sharedSymbol.length === 1 ? 'contract calls itself' : 'contracts call themselves'} ${contract.token.symbol} too. Check you have the right one before you buy or accept it.`
@@ -90,6 +93,10 @@ function show(raw) {
     el('h3', { text: what }),
     el('p', {}, el('a', { class: 'addr', href: EXPLORER(contract.address), target: '_blank', rel: 'noopener noreferrer', text: contract.address })),
     summary);
+  if (!codeKnown) {
+    card.append(el('p', { text: 'This contract’s code fingerprint has not been read yet, so it is left out of the “same code” lists. Its upload history below is still right. Check again after the next update, or open Contract finder.' }));
+    card.append(el('p', {}, el('a', { href: `../contract-finder/?q=${encodeURIComponent(contract.address)}`, text: 'Search for it in Contract finder' })));
+  }
   card.append(codeBox(contract, family));
   if (contract.token) {
     card.append(el('p', { class: 'hint', text: `It answers like a token: ${contract.token.name} (${contract.token.symbol}), ${contract.token.decimals} decimals. That is what the token says about itself.` }));
@@ -154,10 +161,39 @@ function timeline(index) {
   $('timeline-end').textContent = `Block ${n(index.scannedTo)}`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function updatedWords(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
+}
+
+function showUpdated(iso) {
+  const when = updatedWords(iso);
+  $('updated').textContent = when
+    ? `Data last updated ${when}. New contracts are added about every 30 minutes.`
+    : 'The file did not say when it was last updated. The lists below are still safe to read.';
+}
+
+function listOr(node, items, empty) {
+  node.replaceChildren(...(items.length ? items : [el('li', { text: empty })]));
+}
+
 function overview() {
   const { index, uploads, labels, families } = memory;
   const s = summarize(index, uploads);
   const named = namedFamilies(index, families);
+  const skipped = s.missingFingerprints
+    ? ` ${n(s.missingFingerprints)} ${s.missingFingerprints === 1 ? 'contract has' : 'contracts have'} no code fingerprint yet, so ${s.missingFingerprints === 1 ? 'it is' : 'they are'} left out of the code families below. A look-up of that address still works.`
+    : '';
+  const biggest = s.biggestFamilies.reduce((a, b) => a + b, 0);
+  const copies = s.biggestFamilies.length
+    ? `Most contracts are copies: the ${s.biggestFamilies.length} biggest codes are used by ${n(biggest)} contracts.`
+    : 'No code fingerprints to group yet.';
+  showUpdated(index.generatedAt);
   report(ui.overview, {
     items: [
       { value: n(s.contracts), label: 'contracts ever uploaded', tone: 'info' },
@@ -165,17 +201,34 @@ function overview() {
       { value: n(s.codeFamilies), label: families.size ? `different codes, ${n(named.known + named.likely)} of them named` : 'different codes', tone: 'info' },
       { value: n(s.otherTokens), label: `tokens, plus ${n(s.koindxPairs)} KoinDX pool shares`, tone: 'info' },
     ],
-    says: `Up to block ${n(s.scannedTo)}. Most contracts are copies: the 4 biggest codes are used by ${n(s.biggestFamilies.reduce((a, b) => a + b, 0))} contracts.`,
+    says: `Up to block ${n(s.scannedTo)}. ${copies}${skipped}`,
   });
   timeline(index);
-  ui.families.replaceChildren(...topFamilies(index, labels, 10, families).map((f) => el('li', {},
+  listOr(ui.families, topFamilies(index, labels, 10, families).map((f) => el('li', {},
     el('strong', { text: `${n(f.count)} contracts` }), ' ',
     el('span', { text: `· ${familyText(f)} ` }),
-    el('span', { class: 'hint', text: 'e.g. ' }), pick(f.example))));
-  ui.upgraded.replaceChildren(...mostUpgraded(index, 10).map((c) => el('li', {},
-    el('strong', { text: `${n(c.uploads)} uploads` }), ' ', el('span', { text: `· ${labels.get(c.address)?.name ?? (c.token ? `${c.token.symbol}` : 'no name yet')} ` }), pick(c.address))));
-  ui.latest.replaceChildren(...latestUploads(uploads, 10).map((u) => el('li', {},
-    el('span', { text: `Block ${n(u.height)} · ` }), pick(u.contract))));
+    el('span', { class: 'hint', text: 'e.g. ' }), pick(f.example))),
+  'No code families to show yet. Look up an address above.');
+  listOr(ui.upgraded, mostUpgraded(index, 10).map((c) => el('li', {},
+    el('strong', { text: `${n(c.uploads)} uploads` }), ' ', el('span', { text: `· ${labels.get(c.address)?.name ?? (c.token ? `${c.token.symbol}` : 'no name yet')} ` }), pick(c.address))),
+  'No upgrades to show yet.');
+  listOr(ui.latest, latestUploads(uploads, 10).map((u) => el('li', {},
+    el('span', { text: `Block ${n(u.height)} · ` }), pick(u.contract))),
+  'No uploads to show yet.');
+}
+
+function loadError(e) {
+  const raw = String(e?.message ?? e ?? '');
+  const text = /cannot read propert|is not a function|of undefined|of null/i.test(raw)
+    ? 'The chain memory has a gap this page could not read. Reload the page. If it stays blank, use Contract finder. Nothing was sent.'
+    : plainError(e, 'Could not read the chain memory. ');
+  ui.overview.replaceChildren(
+    el('p', { class: 'bad', text: text }),
+    el('p', {}, el('a', { href: '../contract-finder/', text: 'Search contracts in Contract finder instead' })),
+  );
+  if (!$('updated').textContent || $('updated').textContent.startsWith('Loading')) {
+    $('updated').textContent = 'The chain memory did not finish loading.';
+  }
 }
 
 async function getJson(url) {
@@ -186,6 +239,16 @@ async function getJson(url) {
 
 ui.lookup.addEventListener('click', () => show(ui.address.value));
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(ui.address.value); });
+$('demos').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-demo]');
+  if (!button) return;
+  ui.address.value = button.dataset.demo;
+  show(button.dataset.demo);
+});
+
+// Fill the box from the link first, so a problem in the overview never leaves a shared link blank.
+const asked = new URLSearchParams(location.search).get('address');
+if (asked && asked.length <= 40) ui.address.value = asked;
 
 try {
   const [index, uploadsText, known, tokenList, auditFile] = await Promise.all([
@@ -202,12 +265,18 @@ try {
     index, uploads: parseUploads(uploadsText), labels: knownLabels({ known, tokenList, audit }),
     families: auditFamilies(audit), audit: audit ? indexAudit(audit) : null,
   };
-  overview();
-  const asked = new URLSearchParams(location.search).get('address');
-  if (asked && asked.length <= 40) {
-    ui.address.value = asked;
-    show(asked);
+  try {
+    overview();
+  } catch (e) {
+    loadError(e);
   }
+  if (asked && asked.length <= 40) show(asked);
 } catch (e) {
-  ui.overview.replaceChildren(el('p', { class: 'bad', text: plainError(e, 'Could not read the chain memory: ') }));
+  loadError(e);
+  if (asked && asked.length <= 40) {
+    ui.result.replaceChildren(
+      el('p', { class: 'bad', text: 'This address could not be looked up because the chain memory did not load.' }),
+      el('p', {}, el('a', { href: `../contract-finder/?q=${encodeURIComponent(asked)}`, text: 'Try this address in Contract finder' })),
+    );
+  }
 }

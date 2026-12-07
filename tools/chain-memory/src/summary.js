@@ -4,6 +4,13 @@
 export const KOINDX_LP_SYMBOL = 'KOINDX-LP';
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const SITE_DATA = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+/** A code fingerprint the scan actually read. A blank one is not "the same code" as another blank one. */
+export const FINGERPRINT = /^[0-9a-f]{64}$/;
+
+/** True when this contract's code fingerprint was read. A refresh can leave it blank if the node was busy. */
+export function hasFingerprint(contract) {
+  return FINGERPRINT.test(String(contract?.codeSha256 ?? ''));
+}
 
 /**
  * Each upload once (a scan that was stopped and started again can write a line twice), oldest first.
@@ -22,10 +29,17 @@ export function parseUploads(text) {
   return [...byKey.values()].sort((a, b) => a.height - b.height);
 }
 
-/** codeSha256 -> list of contracts that run that code. */
+/**
+ * codeSha256 -> list of contracts that run that code.
+ * A contract with no fingerprint is left out: grouping every blank together would call them the same
+ * code, and sorting that group used to crash the page ("Cannot read properties of null").
+ */
 export function familyMap(index) {
   const families = new Map();
-  for (const c of index.contracts) families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
+  for (const c of index.contracts) {
+    if (!hasFingerprint(c)) continue;
+    families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
+  }
   return families;
 }
 
@@ -47,6 +61,7 @@ export function summarize(index, uploads) {
     upgraded: contracts.filter((c) => c.uploads > 1).length,
     mostUploads: Math.max(...contracts.map((c) => c.uploads)),
     codeFamilies: families.size,
+    missingFingerprints: contracts.filter((c) => !hasFingerprint(c)).length,
     biggestFamilies: [...families.values()].map((l) => l.length).sort((a, b) => b - a).slice(0, 4),
     tokens: tokens.length,
     koindxPairs: lp.length,
@@ -115,7 +130,7 @@ export function topFamilies(index, labels = new Map(), n = 10, families = new Ma
     const named = list.find((c) => labels.has(c.address));
     const family = families.get(codeSha256) ?? null;
     return { codeSha256, count: list.length, example: list[0].address, symbols, label: named ? labels.get(named.address).name : null, family };
-  }).sort((a, b) => b.count - a.count || a.codeSha256.localeCompare(b.codeSha256)).slice(0, n);
+  }).sort((a, b) => b.count - a.count || String(a.codeSha256 ?? '').localeCompare(String(b.codeSha256 ?? ''))).slice(0, n);
 }
 
 /** Contracts uploaded the most times (each upload after the first is an upgrade). */
@@ -135,11 +150,13 @@ export function latestUploads(uploads, n = 10) {
 export function lookup(index, uploads, address, labels = new Map(), families = new Map()) {
   const contract = index.contracts.find((c) => c.address === address);
   if (!contract) return null;
-  const family = familyMap(index).get(contract.codeSha256) ?? [];
+  const codeKnown = hasFingerprint(contract);
+  const family = codeKnown ? (familyMap(index).get(contract.codeSha256) ?? []) : [];
   const history = uploads.filter((u) => u.contract === address).sort((a, b) => a.height - b.height);
   return {
     contract,
     what: describe(contract, labels),
+    codeKnown,
     familySize: family.length,
     family: families.get(contract.codeSha256) ?? null,
     sameCode: family.filter((c) => c.address !== address).slice(0, 5).map((c) => c.address),

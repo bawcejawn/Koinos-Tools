@@ -33,22 +33,28 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address in the box below, or tap one of the lists.</li>
+      <li>Tap <strong>Try KOIN</strong>, or paste a contract address, then press <strong>Look it up</strong>.</li>
       <li>Read what it is, when it was made, how often it changed, and which contracts share its code.</li>
       <li>Building something? Download the open files at the bottom.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. It reads this site's own files, not a node.</p>
 
     <h2>Look up a contract</h2>
+    <p class="hint" id="start-hint">Start here. Tap a known contract, or paste any address. This page only reads, so nothing is sent.</p>
+    <div class="demos" id="demos">
+      <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
+      <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">Try A Few Pools</button>
+    </div>
     <div class="form">
       <label for="address">Contract address</label>
-      <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+      <input id="address" type="text" inputmode="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" aria-describedby="start-hint">
       <button id="lookup" type="button">Look it up</button>
     </div>
     <div id="result" class="result" role="status" aria-live="polite"></div>
 
     <h2>The whole chain at a glance</h2>
-    <div id="overview"><p class="hint">Loading the chain memory…</p></div>
+    <p id="updated" class="hint">Loading the chain memory…</p>
+    <div id="overview"></div>
     <h3>New contracts over the life of the chain</h3>
     <p class="hint">Each bar is about two months of blocks. Taller means more new contracts.</p>
     <div id="timeline" class="cm-timeline" role="img" aria-label="New contracts over time"></div>
