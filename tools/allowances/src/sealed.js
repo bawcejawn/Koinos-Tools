@@ -81,9 +81,9 @@ export async function assertNoAllowances(provider, contract, tokens, { network =
  * address's history shows an approve for, and `extraTokens`. Returns { rows: [{ token: { address, symbol, decimals }, spender, value, unlimited }],
  * complete } (complete is false when part of it could not be checked).
  */
-export async function checkAccountAllowances(provider, address, { network = 'test', extraTokens = [], untilTransaction } = {}) {
+export async function checkAccountAllowances(provider, address, { network = 'test', extraTokens = [], untilTransaction, limits } = {}) {
   const knownTokens = known(network);
-  const r = await checkWallet(provider, address, { knownTokens, extraTokens, untilTransaction });
+  const r = await checkWallet(provider, address, { knownTokens, extraTokens, untilTransaction, limits });
   // A token whose history shows an approve by this address, but which can not list allowances: one may exist.
   const unreadable = r.unsupported.filter((t) => (r.history.tokens ?? []).includes(t.address));
   const complete = r.failed.length === 0 && r.incomplete.length === 0 && unreadable.length === 0 && r.history.available !== false && r.history.complete !== false && !r.skipped;
