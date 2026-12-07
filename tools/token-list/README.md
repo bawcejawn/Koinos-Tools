@@ -66,6 +66,15 @@ the folder with `contract-index.json.gz` selected, to drag into the comment box.
 to only check the node. Elsewhere: `npm run contract-scan -- --node http://127.0.0.1:8080`
 (options `--out`, `--batch 100`, `--parallel 8`, `--to <height>`).
 
+## Same name, different token (whole chain)
+
+`site/token-list/same-names.json` (standard `koinos-same-names/1`) lists every name two or more Koinos tokens
+share, and every token named after a famous coin from another chain, built from
+[chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
+`checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
+look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
+rebuilds it every 30 minutes from the refreshed chain memory.
+
 ## Keeping the list right
 
 - `npm run token-list:recheck` reads every listed token's symbol, decimals and code fingerprint

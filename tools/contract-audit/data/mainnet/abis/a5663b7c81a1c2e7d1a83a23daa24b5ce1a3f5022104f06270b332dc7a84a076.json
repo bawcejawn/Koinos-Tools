@@ -1,0 +1,19 @@
+{
+ "methods": {
+  "increment": {
+   "argument": "global_counter.increment_arguments",
+   "return": "global_counter.increment_result",
+   "description": "Increments the single global counter by 1. Takes no arguments.",
+   "entry-point": "0xf6792302",
+   "read-only": false
+  },
+  "get_count": {
+   "argument": "global_counter.get_count_arguments",
+   "return": "global_counter.get_count_result",
+   "description": "Returns the current value of the global counter.",
+   "entry-point": "0x3c76a851",
+   "read-only": true
+  }
+ },
+ "types": "Cq0BCiNhc3NlbWJseS9wcm90by9nbG9iYWxfY291bnRlci5wcm90bxIOZ2xvYmFsX2NvdW50ZXIiFQoTaW5jcmVtZW50X2FyZ3VtZW50cyISChBpbmNyZW1lbnRfcmVzdWx0IhUKE2dldF9jb3VudF9hcmd1bWVudHMiLAoQZ2V0X2NvdW50X3Jlc3VsdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlYgZwcm90bzM="
+}

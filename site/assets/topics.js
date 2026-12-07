@@ -1,0 +1,52 @@
+// Sections inside each group, so a group of 15+ tools reads like chapters of a book (Carl, 2026-12-06:
+// "make sure there's a table of contents somewhere and the site gets sorted better"). Used by the
+// table of contents (site/contents/), the top-bar menus (site/assets/shell.js) and the hub.
+// A live tool not listed here still shows, under "More" at the end of its group: add it to the
+// section it fits when you build it. tests/topics.test.js checks every id here is a real tool in that group.
+
+export const TOPICS = {
+  wallet: [
+    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes'] },
+    { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof'] },
+    { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names'] },
+  ],
+  trading: [
+    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
+    { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
+    { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links', 'cross-chain-swap'] },
+  ],
+  create: [
+    { id: 'launch', label: 'Launch and lock a token', ids: ['token-launch', 'token-lock'] },
+    { id: 'deals', label: 'Deals and shared wallets', ids: ['escrow', 'multisig'] },
+    { id: 'community', label: 'For your community', ids: ['community-polls', 'dao-voting', 'raffle'] },
+  ],
+  network: [
+    { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
+    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker'] },
+    { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
+  ],
+  developer: [
+    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research'] },
+    { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
+    { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
+  ],
+};
+
+/**
+ * The tools of one group, in sections: [{ id, label, tools }]. Sections keep the order above; tools not in
+ * any section go to a last "More" section. Empty sections are left out. Each tool appears exactly once.
+ */
+export function sectionsOf(category, tools) {
+  const inGroup = tools.filter((t) => t.category === category);
+  const byId = new Map(inGroup.map((t) => [t.id, t]));
+  const used = new Set();
+  const out = [];
+  for (const s of TOPICS[category] ?? []) {
+    const list = s.ids.map((id) => byId.get(id)).filter((t) => t && !used.has(t.id));
+    for (const t of list) used.add(t.id);
+    if (list.length) out.push({ id: s.id, label: s.label, tools: list });
+  }
+  const rest = inGroup.filter((t) => !used.has(t.id));
+  if (rest.length) out.push({ id: 'more', label: out.length ? 'More' : 'Tools', tools: rest });
+  return out;
+}

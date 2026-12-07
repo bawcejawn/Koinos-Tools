@@ -1,0 +1,65 @@
+{
+ "methods": {
+  "swap": {
+   "argument": "burnkoin.swap_args",
+   "return": "",
+   "description": "Swap vhp for koin",
+   "entry_point": 3662136052,
+   "entry-point": "0xda47c2f4",
+   "read_only": false,
+   "read-only": false
+  }
+ },
+ "types": "CuwBCg5idXJua29pbi5wcm90bxIIYnVybmtvaW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIkkKDWJ1cm5rb2luX2FyZ3MSHgoHYWNjb3VudBgBIAEoDEIEgLUYBlIHYWNjb3VudBIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlImcKCXN3YXBfYXJncxIeCgdhY2NvdW50GAEgASgMQgSAtRgGUgdhY2NvdW50EhgKBXZhbHVlGAIgASgEQgIwAVIFdmFsdWUSIAoJdG9sZXJhbmNlGAMgASgEQgIwAVIJdG9sZXJhbmNlYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "burnkoin": {
+    "nested": {
+     "burnkoin_args": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "swap_args": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "tolerance": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

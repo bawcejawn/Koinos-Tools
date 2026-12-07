@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { Contract } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { readOnlyRpc } from '../../token-list/src/chain-scan.js';
-import { checkMemory, readMemoryDir, refresh, writeMemoryDir } from '../src/refresh.js';
+import { checkMemory, fillPayers, readMemoryDir, refresh, writeMemoryDir } from '../src/refresh.js';
 
 const PROJECT = 'koinos-tools-chain-memory-test';
 const RPC_PORT = 8590;
@@ -73,6 +73,22 @@ test('chain memory refresh on a local chain', { timeout: 25 * 60_000 }, async (t
   assert.equal(r.memory.uploads.filter((u) => u.contract === address).length, 2);
   assert.match(r.memory.index.headId, /^0x1220[0-9a-f]{64}$/, 'headId is a real block id');
   assert.deepEqual(checkMemory(r.memory, { chainId: info.chainId, base }), []);
+
+  // Who paid for each upload is kept (item 62), and the backfill reads the same payer from the real
+  // transaction store when it is missing.
+  const mine = r.memory.uploads.filter((u) => u.contract === address);
+  assert.ok(mine.every((u) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(u.payer)), 'every new upload names its payer');
+  const stripped = { ...r.memory, uploads: r.memory.uploads.map(({ payer, ...u }) => u) };
+  // The kit's transaction store can lag the chain: wait until it knows the uploads.
+  for (let i = 0; ; i += 1) {
+    const known = await call('transaction_store.get_transactions_by_id', { transaction_ids: mine.map((u) => u.tx) }).catch(() => null);
+    if ((known?.transactions ?? []).length === mine.length) break;
+    if (i >= 60) assert.fail('the transaction store never listed the uploads');
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+  const filled = await fillPayers(stripped, { call, log });
+  assert.equal(filled.filled, r.memory.uploads.length);
+  assert.deepEqual(filled.memory.uploads.map((u) => u.payer), r.memory.uploads.map((u) => u.payer));
 
   // Written and read back whole; a second run with nothing new changes nothing.
   writeMemoryDir(join(runDir, 'out'), r.memory);

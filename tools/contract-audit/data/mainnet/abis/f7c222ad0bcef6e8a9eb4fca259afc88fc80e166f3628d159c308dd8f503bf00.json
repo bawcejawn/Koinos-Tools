@@ -1,0 +1,459 @@
+{
+ "methods": {
+  "authorize": {
+   "argument": "authority.authorize_arguments",
+   "return": "common.boole",
+   "description": "Authorize function",
+   "entry_point": 1244511632,
+   "read_only": false,
+   "entry-point": "0x4a2dbd90",
+   "read-only": false
+  },
+  "set_config": {
+   "argument": "marketplace.config",
+   "return": "",
+   "description": "Set the marketplace configuration (contract key only)",
+   "entry_point": 1269140617,
+   "read_only": false,
+   "entry-point": "0x4ba58c89",
+   "read-only": false
+  },
+  "get_config": {
+   "argument": "",
+   "return": "marketplace.config",
+   "description": "Get the marketplace configuration",
+   "entry_point": 3159346644,
+   "read_only": true,
+   "entry-point": "0xbc4fcdd4",
+   "read-only": true
+  },
+  "get_listing": {
+   "argument": "marketplace.token",
+   "return": "marketplace.listing",
+   "description": "Get a listing (empty seller = not listed)",
+   "entry_point": 2349598976,
+   "read_only": true,
+   "entry-point": "0x8c0c0900",
+   "read-only": true
+  },
+  "list": {
+   "argument": "marketplace.list_args",
+   "return": "",
+   "description": "List a relic: escrows the NFT into the marketplace",
+   "entry_point": 2737846620,
+   "read_only": false,
+   "entry-point": "0xa330395c",
+   "read-only": false
+  },
+  "cancel": {
+   "argument": "marketplace.token",
+   "return": "",
+   "description": "Cancel a listing: the relic returns to the seller",
+   "entry_point": 594860311,
+   "read_only": false,
+   "entry-point": "0x2374d917",
+   "read-only": false
+  },
+  "buy": {
+   "argument": "marketplace.buy_args",
+   "return": "",
+   "description": "Buy a listed relic: seller and treasury are paid and the relic moves to the buyer, all in one atomic transaction",
+   "entry_point": 3893984032,
+   "read_only": false,
+   "entry-point": "0xe8197b20",
+   "read-only": false
+  }
+ },
+ "types": "Co8EChxrb2lub3MvY2hhaW4vYXV0aG9yaXR5LnByb3RvEgxrb2lub3MuY2hhaW4aFGtvaW5vcy9vcHRpb25zLnByb3RvIn8KCWNhbGxfZGF0YRIlCgtjb250cmFjdF9pZBgBIAEoDEIEgLUYBlIKY29udHJhY3RJZBIfCgtlbnRyeV9wb2ludBgCIAEoDVIKZW50cnlQb2ludBIWCgZjYWxsZXIYAyABKAxSBmNhbGxlchISCgRkYXRhGAQgASgMUgRkYXRhIoYBChNhdXRob3JpemVfYXJndW1lbnRzEjQKBHR5cGUYASABKA4yIC5rb2lub3MuY2hhaW4uYXV0aG9yaXphdGlvbl90eXBlUgR0eXBlEjAKBGNhbGwYAiABKAsyFy5rb2lub3MuY2hhaW4uY2FsbF9kYXRhSABSBGNhbGyIAQFCBwoFX2NhbGwiKAoQYXV0aG9yaXplX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUqWQoSYXV0aG9yaXphdGlvbl90eXBlEhEKDWNvbnRyYWN0X2NhbGwQABIbChd0cmFuc2FjdGlvbl9hcHBsaWNhdGlvbhABEhMKD2NvbnRyYWN0X3VwbG9hZBACQjRaMmdpdGh1Yi5jb20va29pbm9zL2tvaW5vcy1wcm90by1nb2xhbmcva29pbm9zL2NoYWluYgZwcm90bzMKhAMKJ2tvaW5vc2JveC1wcm90by9tYW5hc2hhcmVyL2NvbW1vbi5wcm90bxIGY29tbW9uGhRrb2lub3Mvb3B0aW9ucy5wcm90byIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlIh4KBnVpbnQzMhIUCgV2YWx1ZRgBIAEoDVIFdmFsdWUiIgoGdWludDY0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWUiHQoFYm9vbGUSFAoFdmFsdWUYASABKAhSBXZhbHVlIiUKB2FkZHJlc3MSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIl0KCWxpc3RfYXJncxIaCgVzdGFydBgBIAEoDEIEgLUYBlIFc3RhcnQSFAoFbGltaXQYAiABKAVSBWxpbWl0Eh4KCmRlc2NlbmRpbmcYAyABKAhSCmRlc2NlbmRpbmciLQoJYWRkcmVzc2VzEiAKCGFjY291bnRzGAEgAygMQgSAtRgGUghhY2NvdW50c2IGcHJvdG8zCscGChFtYXJrZXRwbGFjZS5wcm90bxILbWFya2V0cGxhY2UaFGtvaW5vcy9vcHRpb25zLnByb3RvIpcBCgZjb25maWcSIAoIdHJlYXN1cnkYASABKAxCBIC1GAZSCHRyZWFzdXJ5EhYKA25mdBgCIAEoDEIEgLUYBlIDbmZ0EiAKCGNydXNhZGVyGAMgASgMQgSAtRgGUghjcnVzYWRlchIYCgRrb2luGAQgASgMQgSAtRgGUgRrb2luEhcKB3RheF9icHMYBSABKA1SBnRheEJwcyJjCgdsaXN0aW5nEhwKBnNlbGxlchgBIAEoDEIEgLUYBlIGc2VsbGVyEhgKBXByaWNlGAIgASgEQgIwAVIFcHJpY2USIAoIY3VycmVuY3kYAyABKAxCBIC1GAZSCGN1cnJlbmN5IigKBXRva2VuEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkImgKCWxpc3RfYXJncxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIYCgVwcmljZRgCIAEoBEICMAFSBXByaWNlEiAKCGN1cnJlbmN5GAMgASgMQgSAtRgGUghjdXJyZW5jeSJHCghidXlfYXJncxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIaCgVidXllchgCIAEoDEIEgLUYBlIFYnV5ZXIijAEKD2xpc3RfZXZlbnRfZGF0YRIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIcCgZzZWxsZXIYAiABKAxCBIC1GAZSBnNlbGxlchIYCgVwcmljZRgDIAEoBEICMAFSBXByaWNlEiAKCGN1cnJlbmN5GAQgASgMQgSAtRgGUghjdXJyZW5jeSKbAQoOYnV5X2V2ZW50X2RhdGESHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQSHAoGc2VsbGVyGAIgASgMQgSAtRgGUgZzZWxsZXISGgoFYnV5ZXIYAyABKAxCBIC1GAZSBWJ1eWVyEhgKBXByaWNlGAQgASgEQgIwAVIFcHJpY2USFAoDZmVlGAUgASgEQgIwAVIDZmVlYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_data": {
+        "fields": {
+         "contract_id": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entry_point": {
+          "type": "uint32",
+          "id": 2
+         },
+         "caller": {
+          "type": "bytes",
+          "id": 3
+         },
+         "data": {
+          "type": "bytes",
+          "id": 4
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_data",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     },
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "marketplace": {
+    "nested": {
+     "config": {
+      "fields": {
+       "treasury": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "nft": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "crusader": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "koin": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tax_bps": {
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "listing": {
+      "fields": {
+       "seller": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "price": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currency": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "token": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "list_args": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "price": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currency": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "buy_args": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "list_event_data": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "seller": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "price": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "currency": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "buy_event_data": {
+      "fields": {
+       "token_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "seller": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "buyer": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "price": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "fee": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "marketplace.config_event": {
+   "type": "marketplace.config",
+   "argument": "marketplace.config"
+  },
+  "marketplace.list_event": {
+   "type": "marketplace.list_event_data",
+   "argument": "marketplace.list_event_data"
+  },
+  "marketplace.cancel_event": {
+   "type": "marketplace.token",
+   "argument": "marketplace.token"
+  },
+  "marketplace.buy_event": {
+   "type": "marketplace.buy_event_data",
+   "argument": "marketplace.buy_event_data"
+  }
+ }
+}

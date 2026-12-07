@@ -59,6 +59,15 @@ services:
     configs:
       - { source: koinos, target: /koinos/config.yml }
 
+  # Finds a transaction by its id (transaction_store.get_transactions_by_id), as public nodes do.
+  # The chain memory refresh reads who paid for each upload from it.
+  transaction_store:
+    <<: *koinos
+    depends_on: [amqp, chain]
+    image: koinos/koinos-transaction-store:v1.1.0
+    configs:
+      - { source: koinos, target: /koinos/config.yml }
+
   jsonrpc:
     <<: *koinos
     depends_on: [amqp, chain]

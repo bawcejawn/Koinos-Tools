@@ -53,3 +53,23 @@ export function nextMove(moves, last, random = (n) => crypto.getRandomValues(new
   const others = moves.filter((m) => m !== last);
   return others[random(others.length)];
 }
+
+// The story opens one chapter at a time (Carl, 2026-12-06). stepDone(page) says if a page's step is done or
+// skipped. A chapter opens when every step in the story chapters before it is done; extra chapters (no steps)
+// open when the whole story is done. A chapter is complete when it is open and all its steps are done.
+export function chapterStatus(chapters, stepDone) {
+  let storyDone = true;
+  const list = chapters.map((c) => {
+    const steps = c.pages.filter((p) => p.action);
+    const open = c.extra ? null : storyDone;
+    // steps count only in open chapters (some read-only steps are "done" before the reader gets there)
+    const done = open === false ? 0 : steps.filter((p) => stepDone(p)).length;
+    if (!c.extra && done < steps.length) storyDone = false;
+    return { id: c.id, extra: Boolean(c.extra), steps: steps.length, done, open };
+  });
+  for (const s of list) {
+    if (s.extra) s.open = storyDone;
+    s.complete = s.open && s.done === s.steps;
+  }
+  return list;
+}

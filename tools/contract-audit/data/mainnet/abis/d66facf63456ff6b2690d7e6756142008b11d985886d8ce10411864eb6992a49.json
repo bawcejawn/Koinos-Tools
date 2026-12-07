@@ -1,0 +1,1471 @@
+{
+ "methods": {
+  "get_validators": {
+   "input": "bridge.get_validators_arguments",
+   "output": "bridge.repeated_addresses",
+   "description": "Get validators (v1 compatible)",
+   "entryPoint": 1342607250,
+   "readOnly": true
+  },
+  "authorize": {
+   "input": "koinos.chain.authorize_arguments",
+   "output": "koinos.chain.authorize_result",
+   "description": "Check if authorized",
+   "entryPoint": 1244511632,
+   "read-only": false
+  },
+  "get_metadata": {
+   "input": "bridge.get_metadata_arguments",
+   "output": "bridge.metadata_object",
+   "description": "Get v1 metadata (chain id, number of validators)",
+   "entryPoint": 4244088463,
+   "readOnly": true
+  },
+  "get_config": {
+   "input": "bridge.get_config_arguments",
+   "output": "bridge.config_v2",
+   "description": "Get v2 configuration",
+   "entryPoint": 3159346644,
+   "readOnly": true
+  },
+  "get_token": {
+   "input": "bridge.get_token_arguments",
+   "output": "bridge.token_v2",
+   "description": "Get v2 token settings",
+   "entryPoint": 3403107788,
+   "readOnly": true
+  },
+  "get_limit": {
+   "input": "bridge.get_limit_arguments",
+   "output": "bridge.limit_v2",
+   "description": "Get the rate limit of a token",
+   "entryPoint": 3635634830,
+   "readOnly": true
+  },
+  "is_consumed": {
+   "input": "bridge.is_consumed_arguments",
+   "output": "bridge.boole",
+   "description": "Is a deposit identity already paid",
+   "entryPoint": 927103409,
+   "readOnly": true
+  },
+  "is_paused": {
+   "input": "bridge.is_paused_arguments",
+   "output": "bridge.boole",
+   "description": "Is the contract paused",
+   "entryPoint": 2791865854,
+   "readOnly": true
+  },
+  "get_proposal": {
+   "input": "bridge.get_proposal_arguments",
+   "output": "bridge.proposal_v2",
+   "description": "Get a proposed (time-locked) admin action",
+   "entryPoint": 2869724812,
+   "readOnly": true
+  },
+  "consume_upload": {
+   "input": "bridge.consume_upload_arguments",
+   "output": "bridge.boole",
+   "description": "Used by a wrapped token's authorize(): approves (once) the exact proposed upload of that token's code",
+   "entryPoint": 2782124401,
+   "readOnly": false
+  },
+  "deposit": {
+   "input": "bridge.deposit_arguments",
+   "output": "bridge.empty_object",
+   "description": "Lock (KOIN) or burn (wrapped) tokens and send them to an Ethereum address",
+   "entryPoint": 3283745656,
+   "readOnly": false
+  },
+  "claim": {
+   "input": "bridge.claim_arguments",
+   "output": "bridge.empty_object",
+   "description": "Pay a validator-approved Ethereum deposit (anyone may submit, fixed recipient)",
+   "entryPoint": 3709549617,
+   "readOnly": false
+  },
+  "claim_legacy": {
+   "input": "bridge.claim_legacy_arguments",
+   "output": "bridge.empty_object",
+   "description": "Pay one recorded open v1 claim (migration)",
+   "entryPoint": 1091951956,
+   "readOnly": false
+  },
+  "pause": {
+   "input": "bridge.pause_arguments",
+   "output": "bridge.empty_object",
+   "description": "Pause: any 2 validator signatures, or the admin threshold (signatures on the transaction)",
+   "entryPoint": 1645265087,
+   "readOnly": false
+  },
+  "unpause": {
+   "input": "bridge.unpause_arguments",
+   "output": "bridge.empty_object",
+   "description": "Unpause (admin threshold)",
+   "entryPoint": 1838366819,
+   "readOnly": false
+  },
+  "add_validator": {
+   "input": "bridge.add_validator_arguments",
+   "output": "bridge.empty_object",
+   "description": "Add a validator (admin)",
+   "entryPoint": 4229296574,
+   "readOnly": false
+  },
+  "remove_validator": {
+   "input": "bridge.remove_validator_arguments",
+   "output": "bridge.empty_object",
+   "description": "Remove a validator (admin)",
+   "entryPoint": 4284612390,
+   "readOnly": false
+  },
+  "register_token": {
+   "input": "bridge.register_token_arguments",
+   "output": "bridge.empty_object",
+   "description": "Register a token once (admin)",
+   "entryPoint": 1602630736,
+   "readOnly": false
+  },
+  "set_max_deposit": {
+   "input": "bridge.set_max_deposit_arguments",
+   "output": "bridge.empty_object",
+   "description": "Set the largest deposit of a token, 8-decimal units (admin, time-locked)",
+   "entryPoint": 1718572994,
+   "readOnly": false
+  },
+  "set_token_enabled": {
+   "input": "bridge.set_token_enabled_arguments",
+   "output": "bridge.empty_object",
+   "description": "Enable or disable a registered token (admin)",
+   "entryPoint": 1142720810,
+   "readOnly": false
+  },
+  "set_limit": {
+   "input": "bridge.set_limit_arguments",
+   "output": "bridge.empty_object",
+   "description": "Set the 24 h outflow limit of a token, 8-decimal units (admin)",
+   "entryPoint": 119405131,
+   "readOnly": false
+  },
+  "set_admins": {
+   "input": "bridge.set_admins_arguments",
+   "output": "bridge.empty_object",
+   "description": "Replace the admin key set and threshold (admin)",
+   "entryPoint": 2402953223,
+   "readOnly": false
+  },
+  "recover_validators": {
+   "input": "bridge.recover_validators_arguments",
+   "output": "bridge.empty_object",
+   "description": "Replace the whole validator set (recovery: needs the recovery threshold + delay; validators cannot veto)",
+   "entryPoint": 3137745468,
+   "readOnly": false
+  },
+  "propose": {
+   "input": "bridge.propose_arguments",
+   "output": "bridge.empty_object",
+   "description": "Propose a time-locked admin action with its exact call (admin; recovery threshold for recover_validators)",
+   "entryPoint": 316636942,
+   "readOnly": false
+  },
+  "propose_upload": {
+   "input": "bridge.propose_upload_arguments",
+   "output": "bridge.empty_object",
+   "description": "Propose a code upgrade of the bridge or a wrapper: exact contract, code hash and flags (admin)",
+   "entryPoint": 111085933,
+   "readOnly": false
+  },
+  "cancel": {
+   "input": "bridge.cancel_arguments",
+   "output": "bridge.empty_object",
+   "description": "Cancel a proposed action (admin threshold, or any 2 validators signing cancel_hash)",
+   "entryPoint": 594860311,
+   "readOnly": false
+  },
+  "add_legacy_claims": {
+   "input": "bridge.add_legacy_claims_arguments",
+   "output": "bridge.empty_object",
+   "description": "Record open v1 claims (admin, only while paused and before freeze_setup)",
+   "entryPoint": 2691564372,
+   "readOnly": false
+  },
+  "freeze_setup": {
+   "input": "bridge.freeze_setup_arguments",
+   "output": "bridge.empty_object",
+   "description": "End the setup phase (admin): from now on rule changes need the time lock; go-live only after the delay",
+   "entryPoint": 203583191,
+   "readOnly": false
+  },
+  "finalize_migration": {
+   "input": "bridge.finalize_migration_arguments",
+   "output": "bridge.empty_object",
+   "description": "Seal the migration forever and allow go-live (admin, only after the delay since freeze_setup)",
+   "entryPoint": 1037652105,
+   "readOnly": false
+  },
+  "migrate": {
+   "input": "bridge.migrate_arguments",
+   "output": "bridge.empty_object",
+   "description": "One-time migration from v1 (must be signed by the bridge account key, same transaction as the upload)",
+   "entryPoint": 1002963363,
+   "readOnly": false
+  },
+  "initialize_fresh": {
+   "input": "bridge.initialize_fresh_arguments",
+   "output": "bridge.empty_object",
+   "description": "One-time initialization of an empty experimental deployment (bridge account signature)",
+   "entryPoint": 1381261300,
+   "readOnly": false
+  }
+ },
+ "types": {
+  "nested": {
+   "bridge": {
+    "nested": {
+     "repeated_addresses": {
+      "fields": {
+       "addresses": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "metadata_object": {
+      "fields": {
+       "initialized": {
+        "type": "bool",
+        "id": 1
+       },
+       "nonce": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "chainId": {
+        "type": "uint32",
+        "id": 3
+       },
+       "nbValidators": {
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "fees_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "balance": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "config_v2": {
+      "fields": {
+       "migrated": {
+        "type": "bool",
+        "id": 1
+       },
+       "migrationFinalized": {
+        "type": "bool",
+        "id": 2
+       },
+       "ethBridge": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "ethChain": {
+        "type": "uint32",
+        "id": 4
+       },
+       "adminThreshold": {
+        "type": "uint32",
+        "id": 5
+       },
+       "depositNonce": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "pauseNonce": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "adminCount": {
+        "type": "uint32",
+        "id": 9
+       },
+       "setupFrozenAt": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epoch": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "proposalNonce": {
+        "type": "uint64",
+        "id": 12,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "recoveryThreshold": {
+        "type": "uint32",
+        "id": 13
+       },
+       "freshDeployment": {
+        "type": "bool",
+        "id": 15
+       },
+       "pausedAt": {
+        "type": "uint64",
+        "id": 14,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "token_v2": {
+      "fields": {
+       "kind": {
+        "type": "uint32",
+        "id": 1
+       },
+       "remoteDecimals": {
+        "type": "uint32",
+        "id": 2
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 3
+       },
+       "maxDeposit8": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "remoteToken": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "limit_v2": {
+      "fields": {
+       "capacity8": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "available8": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "lastUpdate": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "legacy_v2": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount8": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "v1EthTx": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "paid": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "proposal_v2": {
+      "fields": {
+       "eta": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "nonce": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "epoch": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kind": {
+        "type": "uint32",
+        "id": 4
+       }
+      }
+     },
+     "kcs4_spender_value": {
+      "fields": {
+       "spender": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "kcs4_allowances_query": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "descending": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "kcs4_allowances_reply": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "allowances": {
+        "rule": "repeated",
+        "type": "kcs4_spender_value",
+        "id": 2
+       }
+      }
+     },
+     "kcs4_approve_call": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "claim_hash": {
+      "fields": {
+       "version": {
+        "type": "string",
+        "id": 1
+       },
+       "contractId": {
+        "type": "bytes",
+        "id": 2
+       },
+       "chain": {
+        "type": "uint32",
+        "id": 3
+       },
+       "sourceChain": {
+        "type": "uint32",
+        "id": 4
+       },
+       "sourceBridge": {
+        "type": "bytes",
+        "id": 5
+       },
+       "depositNonce": {
+        "type": "uint64",
+        "id": 6
+       },
+       "token": {
+        "type": "bytes",
+        "id": 7
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 8
+       },
+       "amount8": {
+        "type": "uint64",
+        "id": 9
+       },
+       "expiry": {
+        "type": "uint64",
+        "id": 10
+       }
+      }
+     },
+     "pause_hash": {
+      "fields": {
+       "version": {
+        "type": "string",
+        "id": 1
+       },
+       "contractId": {
+        "type": "bytes",
+        "id": 2
+       },
+       "pauseNonce": {
+        "type": "uint64",
+        "id": 3
+       },
+       "expiry": {
+        "type": "uint64",
+        "id": 4
+       }
+      }
+     },
+     "cancel_hash": {
+      "fields": {
+       "version": {
+        "type": "string",
+        "id": 1
+       },
+       "contractId": {
+        "type": "bytes",
+        "id": 2
+       },
+       "actionHash": {
+        "type": "bytes",
+        "id": 3
+       },
+       "expiry": {
+        "type": "uint64",
+        "id": 4
+       },
+       "proposalNonce": {
+        "type": "uint64",
+        "id": 5
+       }
+      }
+     },
+     "deposit_event": {
+      "fields": {
+       "nonce": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "from": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "amount8": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "toChain": {
+        "type": "uint32",
+        "id": 6
+       }
+      }
+     },
+     "epoch_event": {
+      "fields": {
+       "epoch": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "proposal_event": {
+      "fields": {
+       "actionHash": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "eta": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "nonce": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "kind": {
+        "type": "uint32",
+        "id": 4
+       },
+       "preimage": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "token_enabled_event": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 2
+       }
+      }
+     },
+     "limit_event": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "oldCapacity8": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "capacity8": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "claimed_event": {
+      "fields": {
+       "depositId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "get_validators_arguments": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "descending": {
+        "type": "bool",
+        "id": 3
+       }
+      }
+     },
+     "get_metadata_arguments": {
+      "fields": {}
+     },
+     "get_config_arguments": {
+      "fields": {}
+     },
+     "get_token_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       }
+      }
+     },
+     "get_limit_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       }
+      }
+     },
+     "is_consumed_arguments": {
+      "fields": {
+       "depositId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "is_paused_arguments": {
+      "fields": {}
+     },
+     "get_proposal_arguments": {
+      "fields": {
+       "actionHash": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "consume_upload_arguments": {
+      "fields": {}
+     },
+     "deposit_arguments": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "amount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "claim_arguments": {
+      "fields": {
+       "sourceChain": {
+        "type": "uint32",
+        "id": 1
+       },
+       "sourceBridge": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "depositNonce": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "token": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "recipient": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "amount8": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "expiry": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "signatures": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 8
+       }
+      }
+     },
+     "claim_legacy_arguments": {
+      "fields": {
+       "id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "pause_arguments": {
+      "fields": {
+       "expiry": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "signatures": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 2
+       }
+      }
+     },
+     "unpause_arguments": {
+      "fields": {}
+     },
+     "add_validator_arguments": {
+      "fields": {
+       "validator": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "remove_validator_arguments": {
+      "fields": {
+       "validator": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "register_token_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "kind": {
+        "type": "uint32",
+        "id": 2
+       },
+       "remoteDecimals": {
+        "type": "uint32",
+        "id": 3
+       },
+       "maxDeposit8": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "remoteToken": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "set_max_deposit_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "maxDeposit8": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "set_token_enabled_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "enabled": {
+        "type": "bool",
+        "id": 2
+       }
+      }
+     },
+     "set_limit_arguments": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "capacity8": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "set_admins_arguments": {
+      "fields": {
+       "admins": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "threshold": {
+        "type": "uint32",
+        "id": 2
+       },
+       "recoveryThreshold": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "recover_validators_arguments": {
+      "fields": {
+       "validators": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "propose_arguments": {
+      "fields": {
+       "entryPoint": {
+        "type": "uint32",
+        "id": 1
+       },
+       "args": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       }
+      }
+     },
+     "propose_upload_arguments": {
+      "fields": {
+       "contractId": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "codeHash": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "authorizesCallContract": {
+        "type": "bool",
+        "id": 3
+       },
+       "authorizesTransactionApplication": {
+        "type": "bool",
+        "id": 4
+       },
+       "authorizesUploadContract": {
+        "type": "bool",
+        "id": 5
+       }
+      }
+     },
+     "cancel_arguments": {
+      "fields": {
+       "actionHash": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "expiry": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "signatures": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "add_legacy_claims_arguments": {
+      "fields": {
+       "ids": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "entries": {
+        "rule": "repeated",
+        "type": "legacy_v2",
+        "id": 2
+       }
+      }
+     },
+     "freeze_setup_arguments": {
+      "fields": {}
+     },
+     "finalize_migration_arguments": {
+      "fields": {}
+     },
+     "migrate_arguments": {
+      "fields": {
+       "validators": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "admins": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "adminThreshold": {
+        "type": "uint32",
+        "id": 3
+       },
+       "ethBridge": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "ethChain": {
+        "type": "uint32",
+        "id": 5
+       },
+       "lockedTokens": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 6,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "recoveryThreshold": {
+        "type": "uint32",
+        "id": 7
+       },
+       "koinFloor": {
+        "type": "token_floor",
+        "id": 8
+       },
+       "wrappers": {
+        "rule": "repeated",
+        "type": "wrapper_check",
+        "id": 9
+       }
+      }
+     },
+     "token_floor": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "minBalance": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "holder_balance": {
+      "fields": {
+       "holder": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "balance": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "wrapper_check": {
+      "fields": {
+       "token": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "CONTRACT_ID"
+        }
+       },
+       "totalSupply": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "samples": {
+        "rule": "repeated",
+        "type": "holder_balance",
+        "id": 3
+       }
+      }
+     },
+     "initialize_fresh_arguments": {
+      "fields": {
+       "validators": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "admins": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "adminThreshold": {
+        "type": "uint32",
+        "id": 3
+       },
+       "recoveryThreshold": {
+        "type": "uint32",
+        "id": 4
+       },
+       "ethBridge": {
+        "type": "bytes",
+        "id": 5,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "ethChain": {
+        "type": "uint32",
+        "id": 6
+       },
+       "chain": {
+        "type": "uint32",
+        "id": 7
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "nested": {
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_target": {
+        "fields": {
+         "contractId": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entryPoint": {
+          "type": "uint32",
+          "id": 2
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_target",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -177,6 +177,22 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.click('#answer [data-copy-text]');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh');
 
+    // Same name, different token (item 63): one chip per shared name; a chip answers with every address.
+    const same = await (await fetch(`${base}/token-list/same-names.json`)).json();
+    await page.waitForSelector('#same-names:not([hidden])');
+    assert.equal(await page.locator('#same-grid .same-chip').count(), same.names.length);
+    await page.click('#same-grid .same-chip[data-name="BTC"]');
+    await page.waitForFunction(() => /call themselves BTC/.test(document.querySelector('#answer')?.textContent ?? ''));
+    assert.match(await page.textContent('#answer'), /4 tokens on Koinos call themselves BTC\. None of them is on our verified list\. BTC is also the name of Bitcoin/);
+    assert.equal(await page.locator('#answer .same-list a').count(), 4);
+    assert.ok(nodeCalls.every((m) => m !== 'chain.submit_transaction'));
+    // A damaged same-names file is left out; the page still works.
+    await page.route('**/token-list/same-names.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...same, names: [{ look: '<b>', tokens: [], count: 0 }] }) }));
+    await page.reload();
+    await page.waitForSelector('#tokens tr:nth-child(2)');
+    assert.equal(await page.isHidden('#same-names'), true);
+    await page.unroute('**/token-list/same-names.json');
+
     // An address that is on no list: the page reads its symbol from the (local) chain.
     await page.fill('#query', testToken.address);
     await page.click('#check');

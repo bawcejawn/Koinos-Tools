@@ -1,0 +1,124 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "hub.initialize_arguments",
+   "return": "hub.initialize_result",
+   "description": "Initializes the Hub.",
+   "entry-point": "0x470ebe82",
+   "read-only": false
+  },
+  "register_tournament": {
+   "argument": "hub.register_tournament_arguments",
+   "return": "hub.register_tournament_result",
+   "description": "Register a tournament in the public registry. The caller's wallet becomes the organizer of the registry entry.",
+   "entry-point": "0x4a4feeff",
+   "read-only": false
+  },
+  "remove_tournament": {
+   "argument": "hub.remove_tournament_arguments",
+   "return": "hub.remove_tournament_result",
+   "description": "Removes a tournament from the public registry.",
+   "entry-point": "0xc69252d7",
+   "read-only": false
+  },
+  "get_tournament": {
+   "argument": "hub.get_tournament_arguments",
+   "return": "hub.get_tournament_result",
+   "description": "Get a registry entry by tournament address.",
+   "entry-point": "0xbe48ff44",
+   "read-only": true
+  },
+  "list_tournaments": {
+   "argument": "hub.list_tournaments_arguments",
+   "return": "hub.list_tournaments_result",
+   "description": "List public unfinished tournaments for given sport.",
+   "entry-point": "0x7abd71f0",
+   "read-only": true
+  },
+  "register_club": {
+   "argument": "hub.register_club_arguments",
+   "return": "hub.register_club_result",
+   "description": "Register a club in the public registry.",
+   "entry-point": "0xc11bad67",
+   "read-only": false
+  },
+  "get_owner_clubs": {
+   "argument": "hub.get_owner_clubs_arguments",
+   "return": "hub.get_owner_clubs_result",
+   "description": "Get a club entry by owner.",
+   "entry-point": "0x564d8379",
+   "read-only": true
+  },
+  "get_sponsored_organizer": {
+   "argument": "hub.get_sponsored_organizer_arguments",
+   "return": "hub.get_sponsored_organizer_result",
+   "description": "Get sponored organizer.",
+   "entry-point": "0x1deebc91",
+   "read-only": true
+  },
+  "remove_sponsored_club": {
+   "argument": "hub.remove_sponsored_club_arguments",
+   "return": "hub.remove_sponsored_club_result",
+   "description": "Remove sponored club.",
+   "entry-point": "0xeea23670",
+   "read-only": false
+  },
+  "find_clubs": {
+   "argument": "hub.find_clubs_arguments",
+   "return": "hub.find_clubs_result",
+   "description": "find clubs.",
+   "entry-point": "0x3122a43f",
+   "read-only": true
+  },
+  "join_club": {
+   "argument": "hub.join_club_arguments",
+   "return": "hub.empty_object",
+   "description": "Joins a player with a club.",
+   "entry-point": "0x4fdf334d",
+   "read-only": false
+  },
+  "unjoin_club": {
+   "argument": "hub.unjoin_club_arguments",
+   "return": "hub.empty_object",
+   "description": "Unjoins a player from a club.",
+   "entry-point": "0x48967d1c",
+   "read-only": false
+  },
+  "join_tournament": {
+   "argument": "hub.join_tournament_arguments",
+   "return": "hub.empty_object",
+   "description": "Joins a player with a tournament.",
+   "entry-point": "0x2a4f5358",
+   "read-only": false
+  },
+  "unjoin_tournament": {
+   "argument": "hub.unjoin_tournament_arguments",
+   "return": "hub.empty_object",
+   "description": "Unjoins a player with a tournament.",
+   "entry-point": "0x07cf9b62",
+   "read-only": false
+  },
+  "register_sport": {
+   "argument": "hub.register_sport_arguments",
+   "return": "hub.register_sport_result",
+   "description": "Register a club in the public registry.",
+   "entry-point": "0x28ebe010",
+   "read-only": false
+  },
+  "list_sports": {
+   "argument": "hub.list_sports_arguments",
+   "return": "hub.list_sports_result",
+   "description": "List all clubs.",
+   "entry-point": "0x0e1e2541",
+   "read-only": true
+  },
+  "clear": {
+   "argument": "hub.clear_arguments",
+   "return": "hub.clear_result",
+   "description": "Clear all data.",
+   "entry-point": "0x913a4cb9",
+   "read-only": false
+  }
+ },
+ "types": "CosRChhhc3NlbWJseS9wcm90by9odWIucHJvdG8SA2h1YhoUa29pbm9zL29wdGlvbnMucHJvdG8iDgoMZW1wdHlfb2JqZWN0IhsKBVNwb3J0EhIKBG5hbWUYASABKAlSBG5hbWUipwEKClRvdXJuYW1lbnQSIgoJb3JnYW5pemVyGAEgASgMQgSAtRgGUglvcmdhbml6ZXISHgoHYWRkcmVzcxgCIAEoDEIEgLUYBlIHYWRkcmVzcxIUCgVzcG9ydBgDIAEoCVIFc3BvcnQSEgoEbmFtZRgEIAEoCVIEbmFtZRIrCg9zdGFydF90aW1lc3RhbXAYBSABKARCAjACUg5zdGFydFRpbWVzdGFtcCJoCgRDbHViEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSEgoEbmFtZRgCIAEoCVIEbmFtZRISCgRzaXRlGAMgASgJUgRzaXRlEhgKB2NvdW50cnkYBCABKAlSB2NvdW50cnkiMgoUaW5pdGlhbGl6ZV9hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIhMKEWluaXRpYWxpemVfcmVzdWx0IlAKHXJlZ2lzdGVyX3RvdXJuYW1lbnRfYXJndW1lbnRzEi8KCnRvdXJuYW1lbnQYAiABKAsyDy5odWIuVG91cm5hbWVudFIKdG91cm5hbWVudCIcChpyZWdpc3Rlcl90b3VybmFtZW50X3Jlc3VsdCJDChtyZW1vdmVfdG91cm5hbWVudF9hcmd1bWVudHMSJAoKdG91cm5hbWVudBgBIAEoDEIEgLUYBlIKdG91cm5hbWVudCIaChhyZW1vdmVfdG91cm5hbWVudF9yZXN1bHQiOgoYZ2V0X3RvdXJuYW1lbnRfYXJndW1lbnRzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MiYgoVZ2V0X3RvdXJuYW1lbnRfcmVzdWx0EiIKCW9yZ2FuaXplchgBIAEoDEIEgLUYBlIJb3JnYW5pemVyEiUKBWVudHJ5GAIgASgLMg8uaHViLlRvdXJuYW1lbnRSBWVudHJ5IjIKGmxpc3RfdG91cm5hbWVudHNfYXJndW1lbnRzEhQKBXNwb3J0GAEgASgJUgVzcG9ydCJMChdsaXN0X3RvdXJuYW1lbnRzX3Jlc3VsdBIxCgt0b3VybmFtZW50cxgBIAMoCzIPLmh1Yi5Ub3VybmFtZW50Ugt0b3VybmFtZW50cyJUChdyZWdpc3Rlcl9jbHViX2FyZ3VtZW50cxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXISHQoEY2x1YhgCIAEoCzIJLmh1Yi5DbHViUgRjbHViIhYKFHJlZ2lzdGVyX2NsdWJfcmVzdWx0IjcKGWdldF9vd25lcl9jbHVic19hcmd1bWVudHMSGgoFb3duZXIYASABKAxCBIC1GAZSBW93bmVyIjkKFmdldF9vd25lcl9jbHVic19yZXN1bHQSHwoFY2x1YnMYASADKAsyCS5odWIuQ2x1YlIFY2x1YnMiRwohZ2V0X3Nwb25zb3JlZF9vcmdhbml6ZXJfYXJndW1lbnRzEiIKCW9yZ2FuaXplchgBIAEoDEIEgLUYBlIJb3JnYW5pemVyIjQKHmdldF9zcG9uc29yZWRfb3JnYW5pemVyX3Jlc3VsdBISCgRuYW1lGAEgASgJUgRuYW1lIjsKH3JlbW92ZV9zcG9uc29yZWRfY2x1Yl9hcmd1bWVudHMSGAoEY2x1YhgBIAEoDEIEgLUYBlIEY2x1YiIeChxyZW1vdmVfc3BvbnNvcmVkX2NsdWJfcmVzdWx0IkQKFGZpbmRfY2x1YnNfYXJndW1lbnRzEhgKB2NvdW50cnkYASABKAlSB2NvdW50cnkSEgoEbmFtZRgCIAEoCVIEbmFtZSI0ChFmaW5kX2NsdWJzX3Jlc3VsdBIfCgVjbHVicxgBIAMoCzIJLmh1Yi5DbHViUgVjbHVicyJNChNqb2luX2NsdWJfYXJndW1lbnRzEhwKBnBsYXllchgBIAEoDEIEgLUYBlIGcGxheWVyEhgKBGNsdWIYAiABKAxCBIC1GAZSBGNsdWIiTwoVdW5qb2luX2NsdWJfYXJndW1lbnRzEhwKBnBsYXllchgBIAEoDEIEgLUYBlIGcGxheWVyEhgKBGNsdWIYAiABKAxCBIC1GAZSBGNsdWIigwEKGWpvaW5fdG91cm5hbWVudF9hcmd1bWVudHMSHAoGcGxheWVyGAEgASgMQgSAtRgGUgZwbGF5ZXISJAoKdG91cm5hbWVudBgCIAEoDEIEgLUYBlIKdG91cm5hbWVudBIiCglvcmdhbml6ZXIYAyABKAxCBIC1GAZSCW9yZ2FuaXplciKFAQobdW5qb2luX3RvdXJuYW1lbnRfYXJndW1lbnRzEhwKBnBsYXllchgBIAEoDEIEgLUYBlIGcGxheWVyEiQKCnRvdXJuYW1lbnQYAiABKAxCBIC1GAZSCnRvdXJuYW1lbnQSIgoJb3JnYW5pemVyGAMgASgMQgSAtRgGUglvcmdhbml6ZXIiSgoYcmVnaXN0ZXJfc3BvcnRfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchISCgRuYW1lGAIgASgJUgRuYW1lIhcKFXJlZ2lzdGVyX3Nwb3J0X3Jlc3VsdCIXChVsaXN0X3Nwb3J0c19hcmd1bWVudHMiKAoSbGlzdF9zcG9ydHNfcmVzdWx0EhIKBG5hbWUYASADKAlSBG5hbWUiLwoPY2xlYXJfYXJndW1lbnRzEhwKBmNhbGxlchgBIAEoDEIEgLUYBlIGY2FsbGVyIg4KDGNsZWFyX3Jlc3VsdGIGcHJvdG8z"
+}

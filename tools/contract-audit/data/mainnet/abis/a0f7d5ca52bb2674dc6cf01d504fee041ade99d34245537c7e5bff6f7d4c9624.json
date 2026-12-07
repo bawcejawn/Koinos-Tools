@@ -1,0 +1,266 @@
+{
+ "methods": {
+  "name": {
+   "argument": "social_nft.name_arguments",
+   "return": "social_nft.string_object",
+   "description": "Returns the collection name",
+   "entry-point": "0x82a3537f",
+   "read-only": true,
+   "entry_point": 2191741823,
+   "read_only": true
+  },
+  "symbol": {
+   "argument": "social_nft.symbol_arguments",
+   "return": "social_nft.string_object",
+   "description": "Returns the collection symbol",
+   "entry-point": "0xb76a7ca1",
+   "read-only": true,
+   "entry_point": 3077209249,
+   "read_only": true
+  },
+  "uri": {
+   "argument": "social_nft.uri_arguments",
+   "return": "social_nft.string_object",
+   "description": "Returns the KCS-2 base metadata URI",
+   "entry-point": "0x70e5d7b6",
+   "read-only": true,
+   "entry_point": 1894111158,
+   "read_only": true
+  },
+  "owner": {
+   "argument": "social_nft.owner_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the collection owner",
+   "entry-point": "0x4c102969",
+   "read-only": true,
+   "entry_point": 1276127593,
+   "read_only": true
+  },
+  "mint_authority": {
+   "argument": "social_nft.mint_authority_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the authority trusted to approve social mints",
+   "entry-point": "0x7d03b664",
+   "read-only": true,
+   "entry_point": 2097395300,
+   "read_only": true
+  },
+  "total_supply": {
+   "argument": "social_nft.total_supply_arguments",
+   "return": "social_nft.uint64_object",
+   "description": "Returns the total supply",
+   "entry-point": "0xb0da3934",
+   "read-only": true,
+   "entry_point": 2967091508,
+   "read_only": true
+  },
+  "royalties": {
+   "argument": "social_nft.royalties_arguments",
+   "return": "social_nft.royalties_result",
+   "description": "Returns the royalty configuration",
+   "entry-point": "0x36e90cd0",
+   "read-only": true,
+   "entry_point": 921242832,
+   "read_only": true
+  },
+  "balance_of": {
+   "argument": "social_nft.balance_of_arguments",
+   "return": "social_nft.uint64_object",
+   "description": "Returns the number of NFTs owned by an address",
+   "entry-point": "0x5c721497",
+   "read-only": true,
+   "entry_point": 1550980247,
+   "read_only": true
+  },
+  "owner_of": {
+   "argument": "social_nft.owner_of_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the owner of a token",
+   "entry-point": "0xed61c847",
+   "read-only": true,
+   "entry_point": 3982608455,
+   "read_only": true
+  },
+  "creator_of": {
+   "argument": "social_nft.creator_of_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the immutable original creator of a token",
+   "entry-point": "0xf928556a",
+   "read-only": true,
+   "entry_point": 4180170090,
+   "read_only": true
+  },
+  "hunter_of": {
+   "argument": "social_nft.hunter_of_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the immutable Hunter beneficiary, or an empty address",
+   "entry-point": "0x430efae2",
+   "read-only": true,
+   "entry_point": 1125055202,
+   "read_only": true
+  },
+  "get_approved": {
+   "argument": "social_nft.get_approved_arguments",
+   "return": "social_nft.address_object",
+   "description": "Returns the account approved for a token",
+   "entry-point": "0x4c731020",
+   "read-only": true,
+   "entry_point": 1282609184,
+   "read_only": true
+  },
+  "is_approved_for_all": {
+   "argument": "social_nft.is_approved_for_all_arguments",
+   "return": "social_nft.bool_object",
+   "description": "Returns whether an operator is approved for all tokens",
+   "entry-point": "0xe7ab8ce5",
+   "read-only": true,
+   "entry_point": 3886779621,
+   "read_only": true
+  },
+  "token_uri": {
+   "argument": "social_nft.token_uri_arguments",
+   "return": "social_nft.string_object",
+   "description": "Returns the exact metadata URI stored for a social NFT",
+   "entry-point": "0x40456c8e",
+   "read-only": true,
+   "entry_point": 1078291598,
+   "read_only": true
+  },
+  "token_data": {
+   "argument": "social_nft.token_data_arguments",
+   "return": "social_nft.token_object",
+   "description": "Returns the complete provenance stored for a social NFT",
+   "entry-point": "0x9850a6eb",
+   "read-only": true,
+   "entry_point": 2555422443,
+   "read_only": true
+  },
+  "token_by_canonical_id": {
+   "argument": "social_nft.token_by_canonical_id_arguments",
+   "return": "social_nft.canonical_token_object",
+   "description": "Returns the token mapped to a canonical social publication",
+   "entry-point": "0xc0f6ae40",
+   "read-only": true,
+   "entry_point": 3237391936,
+   "read_only": true
+  },
+  "transfer_ownership": {
+   "argument": "social_nft.transfer_ownership_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Transfers collection ownership",
+   "entry-point": "0x394be702",
+   "read-only": false,
+   "entry_point": 961275650,
+   "read_only": false
+  },
+  "set_mint_authority": {
+   "argument": "social_nft.set_mint_authority_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Replaces the social mint authority",
+   "entry-point": "0x53757ee3",
+   "read-only": false,
+   "entry_point": 1400209123,
+   "read_only": false
+  },
+  "set_uri": {
+   "argument": "social_nft.set_uri_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Updates the KCS-2 base metadata URI",
+   "entry-point": "0x4edc2786",
+   "read-only": false,
+   "entry_point": 1323050886,
+   "read_only": false
+  },
+  "set_royalties": {
+   "argument": "social_nft.set_royalties_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Updates collection royalties",
+   "entry-point": "0x3b5bb56b",
+   "read-only": false,
+   "entry_point": 995865963,
+   "read_only": false
+  },
+  "set_creator_once": {
+   "argument": "social_nft.set_creator_once_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Backfills the immutable creator of a legacy token exactly once",
+   "entry-point": "0xd72623e2",
+   "read-only": false,
+   "entry_point": 3609600994,
+   "read_only": false
+  },
+  "set_hunter_once": {
+   "argument": "social_nft.set_hunter_once_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Backfills the immutable Hunter of a legacy token exactly once",
+   "entry-point": "0xf3358f5f",
+   "read-only": false,
+   "entry_point": 4080373599,
+   "read_only": false
+  },
+  "approve": {
+   "argument": "social_nft.approve_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Approves an account for a token",
+   "entry-point": "0x74e21680",
+   "read-only": false,
+   "entry_point": 1960973952,
+   "read_only": false
+  },
+  "set_approval_for_all": {
+   "argument": "social_nft.set_approval_for_all_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Approves or revokes an operator for all tokens",
+   "entry-point": "0x20442216",
+   "read-only": false,
+   "entry_point": 541336086,
+   "read_only": false
+  },
+  "mint": {
+   "argument": "social_nft.mint_arguments",
+   "return": "social_nft.empty_object",
+   "description": "KCS-2 owner-only mint",
+   "entry-point": "0xdc6f17bb",
+   "read-only": false,
+   "entry_point": 3698268091,
+   "read_only": false
+  },
+  "mint_social": {
+   "argument": "social_nft.mint_social_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Mints one authenticated social publication with creator and platform authority",
+   "entry-point": "0x45d76593",
+   "read-only": false,
+   "entry_point": 1171744147,
+   "read_only": false
+  },
+  "mint_permit_domain": {
+   "argument": "social_nft.mint_permit_domain_arguments",
+   "return": "social_nft.string_object",
+   "description": "Returns the supported platform mint permit domain",
+   "entry-point": "0xd6b6f981",
+   "read-only": true,
+   "entry_point": 3602315649,
+   "read_only": true
+  },
+  "mint_social_permitted": {
+   "argument": "social_nft.mint_social_permitted_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Mints with creator authority and an expiring single-use platform permit",
+   "entry-point": "0x69659c8d",
+   "read-only": false,
+   "entry_point": 1768266893,
+   "read_only": false
+  },
+  "transfer": {
+   "argument": "social_nft.transfer_arguments",
+   "return": "social_nft.empty_object",
+   "description": "Transfers a token",
+   "entry-point": "0x27f576ca",
+   "read-only": false,
+   "entry_point": 670398154,
+   "read_only": false
+  }
+ },
+ "types": "Cq4iCh9hc3NlbWJseS9wcm90by9zb2NpYWxfbmZ0LnByb3RvEgpzb2NpYWxfbmZ0GhRrb2lub3Mvb3B0aW9ucy5wcm90byIOCgxlbXB0eV9vYmplY3QiJQoNc3RyaW5nX29iamVjdBIUCgV2YWx1ZRgBIAEoCVIFdmFsdWUiKQoNdWludDY0X29iamVjdBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIiMKC2Jvb2xfb2JqZWN0EhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIsCg5hZGRyZXNzX29iamVjdBIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiTQoHcm95YWx0eRIiCgpwZXJjZW50YWdlGAEgASgEQgIwAVIKcGVyY2VudGFnZRIeCgdhZGRyZXNzGAIgASgMQgSAtRgGUgdhZGRyZXNzIqYBCg1jb25maWdfb2JqZWN0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIZCghiYXNlX3VyaRgCIAEoCVIHYmFzZVVyaRIxCglyb3lhbHRpZXMYAyADKAsyEy5zb2NpYWxfbmZ0LnJveWFsdHlSCXJveWFsdGllcxIrCg5taW50X2F1dGhvcml0eRgEIAEoDEIEgLUYBlINbWludEF1dGhvcml0eSKLAgoMdG9rZW5fb2JqZWN0EhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIhCgxtZXRhZGF0YV91cmkYAiABKAlSC21ldGFkYXRhVXJpEiEKDGNhbm9uaWNhbF9pZBgDIAEoCVILY2Fub25pY2FsSWQSIwoNbWV0YWRhdGFfaGFzaBgEIAEoCVIMbWV0YWRhdGFIYXNoEjYKF2F1dGhvcml6YXRpb25fcHJvb2ZfdXJpGAUgASgJUhVhdXRob3JpemF0aW9uUHJvb2ZVcmkSHgoHY3JlYXRvchgGIAEoDEIEgLUYBlIHY3JlYXRvchIcCgZodW50ZXIYByABKAxCBIC1GAZSBmh1bnRlciI5ChZjYW5vbmljYWxfdG9rZW5fb2JqZWN0Eh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkIjcKFXRva2VuX2FwcHJvdmFsX29iamVjdBIeCgdhZGRyZXNzGAEgASgMQgSAtRgGUgdhZGRyZXNzIjYKGG9wZXJhdG9yX2FwcHJvdmFsX29iamVjdBIaCghhcHByb3ZlZBgBIAEoCFIIYXBwcm92ZWQiEAoObmFtZV9hcmd1bWVudHMiEgoQc3ltYm9sX2FyZ3VtZW50cyIPCg11cmlfYXJndW1lbnRzIhEKD293bmVyX2FyZ3VtZW50cyIaChhtaW50X2F1dGhvcml0eV9hcmd1bWVudHMiGAoWdG90YWxfc3VwcGx5X2FyZ3VtZW50cyIVChNyb3lhbHRpZXNfYXJndW1lbnRzIj0KEHJveWFsdGllc19yZXN1bHQSKQoFdmFsdWUYASADKAsyEy5zb2NpYWxfbmZ0LnJveWFsdHlSBXZhbHVlIjIKFGJhbGFuY2Vfb2ZfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lciI1ChJvd25lcl9vZl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiNwoUY3JlYXRvcl9vZl9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQiNgoTaHVudGVyX29mX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCI5ChZnZXRfYXBwcm92ZWRfYXJndW1lbnRzEh8KCHRva2VuX2lkGAEgASgMQgSAtRgCUgd0b2tlbklkIl0KHWlzX2FwcHJvdmVkX2Zvcl9hbGxfYXJndW1lbnRzEhoKBW93bmVyGAEgASgMQgSAtRgGUgVvd25lchIgCghvcGVyYXRvchgCIAEoDEIEgLUYBlIIb3BlcmF0b3IiNgoTdG9rZW5fdXJpX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCI3ChR0b2tlbl9kYXRhX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZCJECh90b2tlbl9ieV9jYW5vbmljYWxfaWRfYXJndW1lbnRzEiEKDGNhbm9uaWNhbF9pZBgBIAEoCVILY2Fub25pY2FsSWQiOgocdHJhbnNmZXJfb3duZXJzaGlwX2FyZ3VtZW50cxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiOgocc2V0X21pbnRfYXV0aG9yaXR5X2FyZ3VtZW50cxIaCgV2YWx1ZRgBIAEoDEIEgLUYBlIFdmFsdWUiKQoRc2V0X3VyaV9hcmd1bWVudHMSFAoFdmFsdWUYASABKAlSBXZhbHVlIkQKF3NldF9yb3lhbHRpZXNfYXJndW1lbnRzEikKBXZhbHVlGAEgAygLMhMuc29jaWFsX25mdC5yb3lhbHR5UgV2YWx1ZSJdChpzZXRfY3JlYXRvcl9vbmNlX2FyZ3VtZW50cxIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIeCgdjcmVhdG9yGAIgASgMQgSAtRgGUgdjcmVhdG9yIloKGXNldF9odW50ZXJfb25jZV9hcmd1bWVudHMSHwoIdG9rZW5faWQYASABKAxCBIC1GAJSB3Rva2VuSWQSHAoGaHVudGVyGAIgASgMQgSAtRgGUgZodW50ZXIiewoRYXBwcm92ZV9hcmd1bWVudHMSLwoQYXBwcm92ZXJfYWRkcmVzcxgBIAEoDEIEgLUYBlIPYXBwcm92ZXJBZGRyZXNzEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZCKeAQoec2V0X2FwcHJvdmFsX2Zvcl9hbGxfYXJndW1lbnRzEi8KEGFwcHJvdmVyX2FkZHJlc3MYASABKAxCBIC1GAZSD2FwcHJvdmVyQWRkcmVzcxIvChBvcGVyYXRvcl9hZGRyZXNzGAIgASgMQgSAtRgGUg9vcGVyYXRvckFkZHJlc3MSGgoIYXBwcm92ZWQYAyABKAhSCGFwcHJvdmVkIkcKDm1pbnRfYXJndW1lbnRzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCKPAgoVbWludF9zb2NpYWxfYXJndW1lbnRzEhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZBIhCgxtZXRhZGF0YV91cmkYAyABKAlSC21ldGFkYXRhVXJpEiEKDGNhbm9uaWNhbF9pZBgEIAEoCVILY2Fub25pY2FsSWQSIwoNbWV0YWRhdGFfaGFzaBgFIAEoCVIMbWV0YWRhdGFIYXNoEjYKF2F1dGhvcml6YXRpb25fcHJvb2ZfdXJpGAYgASgJUhVhdXRob3JpemF0aW9uUHJvb2ZVcmkSHAoGaHVudGVyGAcgASgMQgSAtRgGUgZodW50ZXIi+AEKC21pbnRfcGVybWl0EhYKBmRvbWFpbhgBIAEoCVIGZG9tYWluEhkKCGNoYWluX2lkGAIgASgMUgdjaGFpbklkEiUKC2NvbnRyYWN0X2lkGAMgASgMQgSAtRgGUgpjb250cmFjdElkEjUKBG1pbnQYBCABKAsyIS5zb2NpYWxfbmZ0Lm1pbnRfc29jaWFsX2FyZ3VtZW50c1IEbWludBIUCgVub25jZRgFIAEoDFIFbm9uY2USHwoJaXNzdWVkX2F0GAYgASgEQgIwAVIIaXNzdWVkQXQSIQoKZXhwaXJlc19hdBgHIAEoBEICMAFSCWV4cGlyZXNBdCIeChxtaW50X3Blcm1pdF9kb21haW5fYXJndW1lbnRzIoEBCh9taW50X3NvY2lhbF9wZXJtaXR0ZWRfYXJndW1lbnRzEi8KBnBlcm1pdBgBIAEoCzIXLnNvY2lhbF9uZnQubWludF9wZXJtaXRSBnBlcm1pdBItChJwbGF0Zm9ybV9zaWduYXR1cmUYAiABKAxSEXBsYXRmb3JtU2lnbmF0dXJlImYKFG1pbnRfYXV0aG9yaXR5X2V2ZW50EisKDnByZXZpb3VzX3ZhbHVlGAEgASgMQgSAtRgGUg1wcmV2aW91c1ZhbHVlEiEKCW5ld192YWx1ZRgCIAEoDEIEgLUYBlIIbmV3VmFsdWUiZQoSdHJhbnNmZXJfYXJndW1lbnRzEhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvEh8KCHRva2VuX2lkGAMgASgMQgSAtRgCUgd0b2tlbklkIj0KC293bmVyX2V2ZW50EhgKBGZyb20YASABKAxCBIC1GAZSBGZyb20SFAoCdG8YAiABKAxCBIC1GAZSAnRvIjwKD3JveWFsdGllc19ldmVudBIpCgV2YWx1ZRgBIAMoCzITLnNvY2lhbF9uZnQucm95YWx0eVIFdmFsdWUiUAoNY3JlYXRvcl9ldmVudBIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIeCgdjcmVhdG9yGAIgASgMQgSAtRgGUgdjcmVhdG9yIk0KDGh1bnRlcl9ldmVudBIfCgh0b2tlbl9pZBgBIAEoDEIEgLUYAlIHdG9rZW5JZBIcCgZodW50ZXIYAiABKAxCBIC1GAZSBmh1bnRlciJDCgptaW50X2V2ZW50EhQKAnRvGAEgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgCIAEoDEIEgLUYAlIHdG9rZW5JZCKLAgoRc29jaWFsX21pbnRfZXZlbnQSFAoCdG8YASABKAxCBIC1GAZSAnRvEh8KCHRva2VuX2lkGAIgASgMQgSAtRgCUgd0b2tlbklkEiEKDG1ldGFkYXRhX3VyaRgDIAEoCVILbWV0YWRhdGFVcmkSIQoMY2Fub25pY2FsX2lkGAQgASgJUgtjYW5vbmljYWxJZBIjCg1tZXRhZGF0YV9oYXNoGAUgASgJUgxtZXRhZGF0YUhhc2gSNgoXYXV0aG9yaXphdGlvbl9wcm9vZl91cmkYBiABKAlSFWF1dGhvcml6YXRpb25Qcm9vZlVyaRIcCgZodW50ZXIYByABKAxCBIC1GAZSBmh1bnRlciJhCg50cmFuc2Zlcl9ldmVudBIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIfCgh0b2tlbl9pZBgDIAEoDEIEgLUYAlIHdG9rZW5JZCJ+ChR0b2tlbl9hcHByb3ZhbF9ldmVudBIvChBhcHByb3Zlcl9hZGRyZXNzGAEgASgMQgSAtRgGUg9hcHByb3ZlckFkZHJlc3MSFAoCdG8YAiABKAxCBIC1GAZSAnRvEh8KCHRva2VuX2lkGAMgASgMQgSAtRgCUgd0b2tlbklkIpcBChdvcGVyYXRvcl9hcHByb3ZhbF9ldmVudBIvChBhcHByb3Zlcl9hZGRyZXNzGAEgASgMQgSAtRgGUg9hcHByb3ZlckFkZHJlc3MSLwoQb3BlcmF0b3JfYWRkcmVzcxgCIAEoDEIEgLUYBlIPb3BlcmF0b3JBZGRyZXNzEhoKCGFwcHJvdmVkGAMgASgIUghhcHByb3ZlZGIGcHJvdG8z"
+}

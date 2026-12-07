@@ -377,11 +377,19 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
-  "id": "chain-memory-refresh",
-  "page": "chain-memory",
-  "name": "Chain memory keeps itself fresh",
-  "icon": "🔄",
-  "tagline": "New contracts and upgrades added every day, by itself",
+  "id": "contract-finder",
+  "page": "contract-finder",
+  "name": "Contract finder",
+  "icon": "🔎",
+  "tagline": "Find any Koinos contract by name, symbol or what it does",
   "category": "developer"
+ },
+ {
+  "id": "token-grades",
+  "page": "token-grades",
+  "name": "Every token, graded",
+  "icon": "🎓",
+  "tagline": "A grade for every token on Koinos, in one list",
+  "category": "trading"
  }
 ];

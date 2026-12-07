@@ -1,0 +1,30 @@
+{
+ "methods": {
+  "say_hello": {
+   "argument": "",
+   "return": "hello.str",
+   "description": "Hello world function",
+   "entry_point": 3565283509,
+   "entry-point": "0xd481e8b5",
+   "read_only": true,
+   "read-only": true
+  }
+ },
+ "types": "CjkKC2hlbGxvLnByb3RvEgVoZWxsbyIbCgNzdHISFAoFdmFsdWUYASABKAlSBXZhbHVlYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "hello": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

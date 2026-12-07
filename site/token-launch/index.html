@@ -42,7 +42,7 @@
       <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>: its address becomes your token's address. Send it a little KOIN for Mana.</li>
       <li>Fill in the form. Press <strong>Connect Kondor</strong>: the new account is the <strong>token account</strong>, your main wallet the <strong>owner</strong>.</li>
       <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor opens twice: a free test run, then the real one.</li>
-      <li>Add your token to a pool. Then, under <strong>Manage a token</strong>, pick <em>Mark or unmark a pool</em> so buys and sells pay your tax.</li>
+      <li>In <strong>Add liquidity on A Few Pools</strong>, pick KOIN, UP or vETH, mark A Few Pools as a pool so buys and sells pay your tax, then add your first liquidity on A Few Pools.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
@@ -259,6 +259,39 @@
       </div>
     </div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>Add liquidity on A Few Pools</h3>
+    <p>Pair your token with KOIN, UP or vETH so people can buy and sell it. A Few Pools makes the pair and takes
+      your first deposit on its own page; this step gets your token ready and opens that page.</p>
+    <div class="form">
+      <label for="lq-pair">Pair it with</label>
+      <select id="lq-pair">
+        <option value="KOIN">KOIN</option>
+        <option value="UP">UP</option>
+        <option value="vETH">vETH</option>
+      </select>
+    </div>
+    <div id="lq-checks"></div>
+    <div class="form" id="lq-mark-row" hidden>
+      <p class="hint">Marks the A Few Pools pool contract (<code class="addr">17JXKTCKbhAemkUnU7414frEXBj2X6DebR</code>) as a pool
+        of your token, so buys and sells there pay your taxes. One contract holds every A Few Pools pair, so this covers them all.</p>
+      <div id="lq-mark-review"></div>
+      <div class="row"><button type="button" id="lq-mark">Mark A Few Pools as a pool</button></div>
+    </div>
+    <details class="advanced">
+      <summary>A Few Pools' rules for a new pair</summary>
+      <ul>
+        <li>Your first deposit sets the price. Its KOIN, UP or vETH side must be worth at least 1,000 KOIN (UP and vETH count at 80% of their KOIN price).</li>
+        <li>Under 10,000 KOIN, your pool shares are locked:</li>
+      </ul>
+      <ul id="lq-rules"></ul>
+      <p class="hint">Taxes at most 5% each, code locked, fixed supply. The pair's trading fee is 1%. A Few Pools sets these
+        rules and its page shows the latest ones.</p>
+    </details>
+    <div class="row"><a id="lq-go" class="button" target="_blank" rel="noopener noreferrer" hidden>Add liquidity on A Few Pools</a></div>
+    <p id="lq-status" class="result" role="status" aria-live="polite"></p>
     </section>
     </section>
 

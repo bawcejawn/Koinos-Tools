@@ -1,0 +1,190 @@
+{
+ "methods": {
+  "manifest": {
+   "argument": "",
+   "return": "modexecution.manifest",
+   "description": "",
+   "entry_point": 95661042,
+   "read_only": true,
+   "entry-point": "0x05b3abf2",
+   "read-only": true
+  },
+  "execute": {
+   "argument": "modexecution.execute_args",
+   "return": "",
+   "description": "Executes the specified operation. This method is called to perform a specific operation, which may include smart contract calls or other actions defined in the execution module.",
+   "entry_point": 3194740712,
+   "read_only": false,
+   "entry-point": "0xbe6bdfe8",
+   "read-only": false
+  },
+  "on_install": {
+   "argument": "modexecution.on_install_args",
+   "return": "",
+   "description": "",
+   "entry_point": 3548460345,
+   "read_only": false,
+   "entry-point": "0xd3813539",
+   "read-only": false
+  },
+  "on_uninstall": {
+   "argument": "modexecution.on_uninstall_args",
+   "return": "",
+   "description": "Handles the uninstallation of the module. This method is called when the module is uninstalled. It can include logic for cleanup tasks, such as removing storage or other resources used by the module.",
+   "entry_point": 846787204,
+   "read_only": false,
+   "entry-point": "0x3278f284",
+   "read-only": false
+  },
+  "is_type": {
+   "argument": "modexecution.is_type_args",
+   "return": "modexecution.is_type_result",
+   "description": "Checks if the module matches a specific type. This method is called to verify if the module is of a certain type. It returns a boolean indicating whether the module type matches the provided type ID.",
+   "entry_point": 3036447173,
+   "read_only": true,
+   "entry-point": "0xb4fc81c5",
+   "read-only": true
+  }
+ },
+ "types": "CpwFCh9tb2RleGVjdXRpb24vbW9kZXhlY3V0aW9uLnByb3RvEgxtb2RleGVjdXRpb24aFGtvaW5vcy9vcHRpb25zLnByb3RvIiUKD29uX2luc3RhbGxfYXJncxISCgRkYXRhGAEgASgMUgRkYXRhIicKEW9uX3VuaW5zdGFsbF9hcmdzEhIKBGRhdGEYASABKAxSBGRhdGEiJwoMaXNfdHlwZV9hcmdzEhcKB3R5cGVfaWQYASABKA1SBnR5cGVJZCImCg5pc190eXBlX3Jlc3VsdBIUCgV2YWx1ZRgBIAEoCFIFdmFsdWUiTwoFc2NvcGUSHwoLZW50cnlfcG9pbnQYASABKA1SCmVudHJ5UG9pbnQSJQoLY29udHJhY3RfaWQYAiABKAxCBIC1GAZSCmNvbnRyYWN0SWQioAEKCG1hbmlmZXN0EhIKBG5hbWUYASABKAlSBG5hbWUSFwoHdHlwZV9pZBgCIAEoDVIGdHlwZUlkEhgKB3ZlcnNpb24YAyABKAlSB3ZlcnNpb24SIAoLZGVzY3JpcHRpb24YBCABKAlSC2Rlc2NyaXB0aW9uEisKBnNjb3BlcxgFIAMoCzITLm1vZGV4ZWN1dGlvbi5zY29wZVIGc2NvcGVzImwKDmNhbGxfb3BlcmF0aW9uEiUKC2NvbnRyYWN0X2lkGAEgASgMQgSAtRgGUgpjb250cmFjdElkEh8KC2VudHJ5X3BvaW50GAIgASgNUgplbnRyeVBvaW50EhIKBGFyZ3MYAyABKAxSBGFyZ3MiSgoMZXhlY3V0ZV9hcmdzEjoKCW9wZXJhdGlvbhgBIAEoCzIcLm1vZGV4ZWN1dGlvbi5jYWxsX29wZXJhdGlvblIJb3BlcmF0aW9uYgZwcm90bzMKHAoLZW1wdHkucHJvdG8SBWVtcHR5YgZwcm90bzMKRgoVbW9kZXhlY3V0aW9uYW55LnByb3RvEg9tb2RleGVjdXRpb25hbnkaFGtvaW5vcy9vcHRpb25zLnByb3RvYgZwcm90bzM=",
+ "koilib_types": {
+  "nested": {
+   "modexecution": {
+    "nested": {
+     "on_install_args": {
+      "fields": {
+       "data": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "on_uninstall_args": {
+      "fields": {
+       "data": {
+        "type": "bytes",
+        "id": 1
+       }
+      }
+     },
+     "is_type_args": {
+      "fields": {
+       "type_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "is_type_result": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "scope": {
+      "fields": {
+       "entry_point": {
+        "type": "uint32",
+        "id": 1
+       },
+       "contract_id": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "manifest": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "type_id": {
+        "type": "uint32",
+        "id": 2
+       },
+       "version": {
+        "type": "string",
+        "id": 3
+       },
+       "description": {
+        "type": "string",
+        "id": 4
+       },
+       "scopes": {
+        "rule": "repeated",
+        "type": "scope",
+        "id": 5
+       }
+      }
+     },
+     "call_operation": {
+      "fields": {
+       "contract_id": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entry_point": {
+        "type": "uint32",
+        "id": 2
+       },
+       "args": {
+        "type": "bytes",
+        "id": 3
+       }
+      }
+     },
+     "execute_args": {
+      "fields": {
+       "operation": {
+        "type": "call_operation",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "empty": {},
+   "modexecutionany": {}
+  }
+ }
+}

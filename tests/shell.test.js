@@ -14,7 +14,7 @@ test('site-map.js is in step with tools.json (run: node scripts/site-map.js)', (
 });
 
 test('site map holds every live tool with a page, and only those', () => {
-  const live = registry.tools.filter((t) => t.status === 'live' && t.page).map((t) => t.id);
+  const live = registry.tools.filter((t) => t.status === 'live' && t.page && t.kind !== 'upgrade').map((t) => t.id); // an upgrade lives on its tool's page
   assert.deepEqual(TOOLS.map((t) => t.id), live);
   for (const t of TOOLS) assert.ok(GROUPS.some((g) => g.id === t.category), `${t.id}: group ${t.category} has a menu`);
 });

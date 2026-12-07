@@ -1,0 +1,68 @@
+{
+ "methods": {
+  "initialize": {
+   "argument": "tournament.initialize_arguments",
+   "return": "tournament.empty_object",
+   "description": "Initializes a Tournament.",
+   "entry-point": "0x470ebe82",
+   "read-only": false
+  },
+  "save_tournament": {
+   "argument": "tournament.save_tournament_arguments",
+   "return": "tournament.save_tournament_result",
+   "description": "Saves a Tournament.",
+   "entry-point": "0x817615d9",
+   "read-only": false
+  },
+  "get_tournament": {
+   "argument": "tournament.get_tournament_arguments",
+   "return": "tournament.get_tournament_result",
+   "description": "Gets the tournament data. When the caller is not registered or not the organizer only the public data is returned.",
+   "entry-point": "0xbe48ff44",
+   "read-only": true
+  },
+  "register_player": {
+   "argument": "tournament.register_player_arguments",
+   "return": "tournament.empty_object",
+   "description": "Register a player/team",
+   "entry-point": "0x1b74eb8f",
+   "read-only": false
+  },
+  "update_registration": {
+   "argument": "tournament.update_registration_arguments",
+   "return": "tournament.empty_object",
+   "description": "Update a registration",
+   "entry-point": "0xe4dc28d6",
+   "read-only": false
+  },
+  "remove_registration": {
+   "argument": "tournament.remove_registration_arguments",
+   "return": "tournament.empty_object",
+   "description": "Remove a registration",
+   "entry-point": "0xa8b99cac",
+   "read-only": false
+  },
+  "start_tournament": {
+   "argument": "tournament.start_tournament_arguments",
+   "return": "tournament.empty_object",
+   "description": "Start a match",
+   "entry-point": "0x73b6acc4",
+   "read-only": false
+  },
+  "shuffle_new_round": {
+   "argument": "tournament.shuffle_new_round_arguments",
+   "return": "tournament.empty_object",
+   "description": "Start a match",
+   "entry-point": "0xeaaedf25",
+   "read-only": false
+  },
+  "submit_result": {
+   "argument": "tournament.submit_result_arguments",
+   "return": "tournament.empty_object",
+   "description": "Submit results",
+   "entry-point": "0xf966e54b",
+   "read-only": false
+  }
+ },
+ "types": "CocXCh9hc3NlbWJseS9wcm90by90b3VybmFtZW50LnByb3RvEgp0b3VybmFtZW50GhRrb2lub3Mvb3B0aW9ucy5wcm90byIOCgxlbXB0eV9vYmplY3QiRgoMUmF0aW5nU3lzdGVtEhIKBG5hbWUYASABKAlSBG5hbWUSEgoEZnJvbRgCIAEoDVIEZnJvbRIOCgJ0bxgDIAEoDVICdG8iHgoGTnVtYmVyEhQKBXZhbHVlGAEgASgNUgV2YWx1ZSJqCgVDb3VydBISCgRuYW1lGAEgASgJUgRuYW1lEjEKCnRlYW1fc2l6ZXMYAiADKAsyEi50b3VybmFtZW50Lk51bWJlclIJdGVhbVNpemVzEhoKCGRpc2FibGVkGAMgASgIUghkaXNhYmxlZCJACgpQbGF5ZXJJbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSHgoHYWRkcmVzcxgCIAEoDEIEgLUYBlIHYWRkcmVzcyLPAQoSUGxheWVyUmVnaXN0cmF0aW9uEhIKBG5hbWUYASABKAlSBG5hbWUSHgoHYWRkcmVzcxgCIAEoDEIEgLUYBlIHYWRkcmVzcxIwCgdwbGF5ZXJzGAMgAygLMhYudG91cm5hbWVudC5QbGF5ZXJJbmZvUgdwbGF5ZXJzEiEKDGFsbG93X3NpbmdsZRgEIAEoCFILYWxsb3dTaW5nbGUSFAoFbGV2ZWwYBSABKA1SBWxldmVsEhoKCGluYWN0aXZlGAYgASgIUghpbmFjdGl2ZSJwCgtNYXRjaFJlc3VsdBIfCgt3aW5uZXJfc2lkZRgBIAEoDVIKd2lubmVyU2lkZRIfCgtzY29yZV9zaWRlMRgCIAEoDVIKc2NvcmVTaWRlMRIfCgtzY29yZV9zaWRlMhgDIAEoDVIKc2NvcmVTaWRlMiLrAQoPTWF0Y2hBc3NpZ25tZW50Eh8KC2NvdXJ0X2luZGV4GAEgASgNUgpjb3VydEluZGV4EkIKE2luZGV4X3BsYXllcnNfc2lkZTEYAiADKAsyEi50b3VybmFtZW50Lk51bWJlclIRaW5kZXhQbGF5ZXJzU2lkZTESQgoTaW5kZXhfcGxheWVyc19zaWRlMhgDIAMoCzISLnRvdXJuYW1lbnQuTnVtYmVyUhFpbmRleFBsYXllcnNTaWRlMhIvCgZyZXN1bHQYBCABKAsyFy50b3VybmFtZW50Lk1hdGNoUmVzdWx0UgZyZXN1bHQidAoKTWF0Y2hSb3VuZBI9Cgthc3NpZ25tZW50cxgBIAMoCzIbLnRvdXJuYW1lbnQuTWF0Y2hBc3NpZ25tZW50Ugthc3NpZ25tZW50cxInCg9zdGFydF90aW1lc3RhbXAYAiABKARSDnN0YXJ0VGltZXN0YW1wIpcCCgpUb3VybmFtZW50EiIKCW9yZ2FuaXplchgBIAEoDEIEgLUYBlIJb3JnYW5pemVyEhIKBG5hbWUYAiABKAlSBG5hbWUSNAoGY29uZmlnGAMgASgLMhwudG91cm5hbWVudC5Ub3VybmFtZW50Q29uZmlnUgZjb25maWcSMQoFc3RhdGUYBCABKA4yGy50b3VybmFtZW50LlRvdXJuYW1lbnRTdGF0ZVIFc3RhdGUSOAoHcGxheWVycxgFIAMoCzIeLnRvdXJuYW1lbnQuUGxheWVyUmVnaXN0cmF0aW9uUgdwbGF5ZXJzEi4KBnJvdW5kcxgGIAMoCzIWLnRvdXJuYW1lbnQuTWF0Y2hSb3VuZFIGcm91bmRzIucEChBUb3VybmFtZW50Q29uZmlnEhQKBXNwb3J0GAEgASgJUgVzcG9ydBInCg9zdGFydF90aW1lc3RhbXAYAiABKARSDnN0YXJ0VGltZXN0YW1wEiwKEm1pbnV0ZXNfcGVyX3JvdW5kcxgDIAEoDVIQbWludXRlc1BlclJvdW5kcxIoChBudW1iZXJfb2Zfcm91bmRzGAQgASgNUg5udW1iZXJPZlJvdW5kcxIpCgZjb3VydHMYBSADKAsyES50b3VybmFtZW50LkNvdXJ0UgZjb3VydHMSGwoJaXNfcHVibGljGAYgASgIUghpc1B1YmxpYxI3CgtyZXN1bHRfbW9kZRgHIAEoDjIWLnRvdXJuYW1lbnQuUmVzdWx0TW9kZVIKcmVzdWx0TW9kZRI9Cg1yYXRpbmdfc3lzdGVtGAggASgLMhgudG91cm5hbWVudC5SYXRpbmdTeXN0ZW1SDHJhdGluZ1N5c3RlbRIfCgtoaWRlX2xldmVscxgJIAEoCFIKaGlkZUxldmVscxIfCgthbGxvd190ZWFtcxgKIAEoCFIKYWxsb3dUZWFtcxIhCgxpc19hdXRvbWF0aWMYCyABKAhSC2lzQXV0b21hdGljEjAKFGNvdXJ0X3N3aXRjaF9taW51dGVzGAwgASgNUhJjb3VydFN3aXRjaE1pbnV0ZXMSIwoNYnJlYWtfbWludXRlcxgNIAEoDVIMYnJlYWtNaW51dGVzEkAKEmJyZWFrX2FmdGVyX3JvdW5kcxgOIAMoCzISLnRvdXJuYW1lbnQuTnVtYmVyUhBicmVha0FmdGVyUm91bmRzIk4KFGluaXRpYWxpemVfYXJndW1lbnRzEjYKCnRvdXJuYW1lbnQYASABKAsyFi50b3VybmFtZW50LlRvdXJuYW1lbnRSCnRvdXJuYW1lbnQiUwoZc2F2ZV90b3VybmFtZW50X2FyZ3VtZW50cxI2Cgp0b3VybmFtZW50GAEgASgLMhYudG91cm5hbWVudC5Ub3VybmFtZW50Ugp0b3VybmFtZW50IlAKFnNhdmVfdG91cm5hbWVudF9yZXN1bHQSNgoKdG91cm5hbWVudBgBIAEoCzIWLnRvdXJuYW1lbnQuVG91cm5hbWVudFIKdG91cm5hbWVudCI4ChhnZXRfdG91cm5hbWVudF9hcmd1bWVudHMSHAoGY2FsbGVyGAEgASgMQgSAtRgGUgZjYWxsZXIiTwoVZ2V0X3RvdXJuYW1lbnRfcmVzdWx0EjYKCnRvdXJuYW1lbnQYASABKAsyFi50b3VybmFtZW50LlRvdXJuYW1lbnRSCnRvdXJuYW1lbnQiXwoZcmVnaXN0ZXJfcGxheWVyX2FyZ3VtZW50cxJCCgxyZWdpc3RyYXRpb24YASABKAsyHi50b3VybmFtZW50LlBsYXllclJlZ2lzdHJhdGlvblIMcmVnaXN0cmF0aW9uImMKHXVwZGF0ZV9yZWdpc3RyYXRpb25fYXJndW1lbnRzEkIKDHJlZ2lzdHJhdGlvbhgBIAEoCzIeLnRvdXJuYW1lbnQuUGxheWVyUmVnaXN0cmF0aW9uUgxyZWdpc3RyYXRpb24iPwodcmVtb3ZlX3JlZ2lzdHJhdGlvbl9hcmd1bWVudHMSHgoHYWRkcmVzcxgBIAEoDEIEgLUYBlIHYWRkcmVzcyI9ChpzdGFydF90b3VybmFtZW50X2FyZ3VtZW50cxIfCgtzdGFydF9yb3VuZBgBIAEoCFIKc3RhcnRSb3VuZCI+ChtzaHVmZmxlX25ld19yb3VuZF9hcmd1bWVudHMSHwoLc3RhcnRfcm91bmQYASABKAhSCnN0YXJ0Um91bmQiawoXc3VibWl0X3Jlc3VsdF9hcmd1bWVudHMSHwoLbWF0Y2hfaW5kZXgYASABKA1SCm1hdGNoSW5kZXgSLwoGcmVzdWx0GAIgASgLMhcudG91cm5hbWVudC5NYXRjaFJlc3VsdFIGcmVzdWx0KkQKD1RvdXJuYW1lbnRTdGF0ZRILCgdXQUlUSU5HEAASCQoFRFJBRlQQARILCgdTVEFSVEVEEAISDAoIRklOSVNIRUQQAyotCgpSZXN1bHRNb2RlEggKBE5PTkUQABIKCgZXSU5ORVIQARIJCgVTQ09SRRACYgZwcm90bzM="
+}

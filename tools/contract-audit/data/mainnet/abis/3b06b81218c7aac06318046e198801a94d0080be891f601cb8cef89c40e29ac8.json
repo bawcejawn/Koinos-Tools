@@ -1,0 +1,113 @@
+{
+ "methods": {
+  "set_latest_price": {
+   "argument": "usdoracles.set_latest_price_args",
+   "return": "usdoracles.empty_object",
+   "description": "Set price data of an asset",
+   "entry_point": 3870180098,
+   "read_only": false,
+   "entry-point": "0xe6ae4302",
+   "read-only": false
+  },
+  "get_latest_price": {
+   "argument": "usdoracles.get_latest_price_args",
+   "return": "usdoracles.price_object",
+   "description": "Get price data",
+   "entry_point": 2368124630,
+   "read_only": true,
+   "entry-point": "0x8d26b6d6",
+   "read-only": true
+  }
+ },
+ "types": "CsUCChB1c2RvcmFjbGVzLnByb3RvEgp1c2RvcmFjbGVzGhRrb2lub3Mvb3B0aW9ucy5wcm90byJnChVzZXRfbGF0ZXN0X3ByaWNlX2FyZ3MSKQoNdG9rZW5fYWRkcmVzcxgBIAEoDEIEgLUYBlIMdG9rZW5BZGRyZXNzEiMKC3Rva2VuX3ByaWNlGAIgASgEQgIwAVIKdG9rZW5QcmljZSJCChVnZXRfbGF0ZXN0X3ByaWNlX2FyZ3MSKQoNdG9rZW5fYWRkcmVzcxgBIAEoDEIEgLUYBlIMdG9rZW5BZGRyZXNzIg4KDGVtcHR5X29iamVjdCJKCgxwcmljZV9vYmplY3QSGAoFcHJpY2UYASABKARCAjABUgVwcmljZRIgCgl0aW1lc3RhbXAYAiABKARCAjABUgl0aW1lc3RhbXBiBnByb3RvMwocCgtlbXB0eS5wcm90bxIFZW1wdHliBnByb3RvMw==",
+ "koilib_types": {
+  "nested": {
+   "usdoracles": {
+    "nested": {
+     "set_latest_price_args": {
+      "fields": {
+       "token_address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "token_price": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "get_latest_price_args": {
+      "fields": {
+       "token_address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "price_object": {
+      "fields": {
+       "price": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "timestamp": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "options": {
+     "go_package": "github.com/koinos/koinos-proto-golang/koinos"
+    },
+    "nested": {
+     "bytes_type": {
+      "values": {
+       "BASE64": 0,
+       "BASE58": 1,
+       "HEX": 2,
+       "BLOCK_ID": 3,
+       "TRANSACTION_ID": 4,
+       "CONTRACT_ID": 5,
+       "ADDRESS": 6
+      }
+     },
+     "_btype": {
+      "oneof": [
+       "btype"
+      ]
+     },
+     "btype": {
+      "type": "bytes_type",
+      "id": 50000,
+      "extend": "google.protobuf.FieldOptions",
+      "options": {
+       "proto3_optional": true
+      }
+     }
+    }
+   },
+   "empty": {}
+  }
+ }
+}

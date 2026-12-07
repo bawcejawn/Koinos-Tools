@@ -28,7 +28,26 @@ test('the page shows data only as text and imports only this repo\'s code', () =
   // the code it uploads is checked against the pinned fingerprint before use
   assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
   // one-way actions need a tick
-  assert.match(app, /ONE_WAY\.includes\(action\) && !\$\('action-confirm'\)\.checked/);
+  assert.match(app, /ONE_WAY\.includes\(action\) && !ui\.confirm\?\.checked/);
+  assert.match(app, /confirm: \$\('action-confirm'\)/);
+});
+
+test('the A Few Pools step only links out and only marks the A Few Pools pool contract', () => {
+  const app = read('site/token-launch/app.js');
+  const html = read('site/token-launch/index.html');
+  // The link comes only from afpLaunchLink (fixed site, checked addresses) and opens in a new tab without an opener.
+  assert.match(app, /\$\('lq-go'\)\.href = afpLaunchLink\(token\.address, \$\('lq-pair'\)\.value\)/);
+  assert.equal([...app.matchAll(/\.href = /g)].length, 1);
+  assert.match(html, /<a id="lq-go" class="button" target="_blank" rel="noopener noreferrer" hidden>/);
+  // The mark button can only add the A Few Pools pool contract, through the same review-then-send path.
+  assert.match(app, /runOwnerAction\('set_pool', \{ address: AFP_POOL, enabled: true \}/);
+  // Nothing from afewpools.com is loaded into the page.
+  assert.doesNotMatch(html, /<(script|iframe|img)[^>]+afewpools/i);
+  assert.doesNotMatch(app, /fetch\([^)]*afewpools/);
+  // A token read on a test chain never feeds the mainnet step; switching networks forgets it.
+  assert.match(app, /if \(!token \|\| token\.network !== 'mainnet'\)/);
+  assert.match(app, /state\.token = \{ address, info, network: net\.network \}/);
+  assert.match(app, /\$\('network'\)\.addEventListener\('change', \(\) => \{[^]*?state\.token = null;/);
 });
 
 test('a link can only point the page at a node on this computer, never at someone else\'s node', () => {

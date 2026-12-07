@@ -26,6 +26,7 @@ export const SHARED = [
   // wallet.js imports the site shell; it skips the book's page, but the import must resolve
   ['assets/shell.js', 'assets/shell.js'],
   ['assets/site-map.js', 'assets/site-map.js'],
+  ['assets/topics.js', 'assets/topics.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

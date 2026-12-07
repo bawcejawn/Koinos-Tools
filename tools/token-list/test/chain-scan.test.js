@@ -19,13 +19,19 @@ test('readOnlyRpc() refuses every method that is not a read', async () => {
   await call('chain.invoke_system_call', { name: 'get_contract_metadata', args: '' });
   for (const method of READ_METHODS.filter((m) => m !== 'chain.invoke_system_call')) await call(method, {});
   assert.deepEqual(sent, ['chain.invoke_system_call', ...READ_METHODS.filter((m) => m !== 'chain.invoke_system_call')]);
-  assert.ok(READ_METHODS.every((m) => /^(chain\.(get_|read_|invoke_system_call)|block_store\.get_)/.test(m)));
+  assert.ok(READ_METHODS.every((m) => /^(chain\.(get_|read_|invoke_system_call)|block_store\.get_|transaction_store\.get_)/.test(m)));
 });
 
 test('uploadsIn() finds upload_contract operations only', () => {
   const found = uploadsIn({ block_items: [{ block_height: '7', block: { transactions: [{ id: '0x1', operations: [{ upload_contract: { contract_id: TOKEN } }, { call_contract: { contract_id: OTHER } }, { upload_contract: { contract_id: '<bad>' } }] }] } }] });
   assert.deepEqual(found, [{ contract: TOKEN, height: 7, tx: '0x1' }]);
   assert.deepEqual(uploadsIn({}), []);
+});
+
+test('uploadsIn() keeps who paid for the upload, only when it is a real address', () => {
+  const block = (payer) => ({ block_items: [{ block_height: '9', block: { transactions: [{ id: '0x2', header: { payer }, operations: [{ upload_contract: { contract_id: TOKEN } }] }] } }] });
+  assert.deepEqual(uploadsIn(block(OTHER)), [{ contract: TOKEN, height: 9, tx: '0x2', payer: OTHER }]);
+  assert.deepEqual(uploadsIn(block('<script>')), [{ contract: TOKEN, height: 9, tx: '0x2' }]);
 });
 
 test('codeSha256() decodes the fingerprint from get_contract_metadata', async () => {

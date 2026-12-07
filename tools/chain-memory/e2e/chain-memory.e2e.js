@@ -51,7 +51,7 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
       assert.ok(overview.includes(n(value)), `overview shows ${n(value)}`);
     }
     assert.equal(await page.locator('#families li').count(), 10);
-    assert.match(await page.textContent('#families li:first-child'), /653 contracts · KoinDX pool shares/);
+    assert.match(await page.textContent('#families li:first-child'), /^653 contracts · likely KoinDX pool share \(LP\) token e\.g\./);
     assert.match(await page.textContent('#upgraded li:first-child'), /135 uploads/);
     assert.equal(await page.locator('#latest li').count(), 10);
     for (const file of ['contract-index.json', 'uploads.jsonl', 'scan-progress.json']) {
@@ -93,6 +93,37 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#lookup');
     assert.match(await page.textContent('#result'), /not a Koinos address/);
     assert.equal(await page.locator('#result img').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('items 58, 59: what its code is, every function it answers, and its ABI to download', async () => {
+    const audit = JSON.parse(await (await fetch(`http://127.0.0.1:${port}/known-contracts/code-audit.json`)).text());
+    const veive = audit.families.find((f) => f.name === 'Veive smart account 1.1.1');
+    const { page, errors, outside } = await open(`?address=${veive.addresses[0]}`);
+    await page.waitForSelector('#result .cm-code');
+    const box = await page.textContent('#result .cm-code');
+    assert.match(box, /Veive smart account 1\.1\.1/);
+    assert.match(box, /Named from its source or a known build/);
+    assert.match(box, new RegExp(`Functions its code answers \\(${veive.methods.length}\\)`));
+    assert.equal(await page.locator('#result .cm-fns a').count(), veive.methods.length);
+    assert.equal(await page.getAttribute('#result .cm-fns a >> nth=0', 'href'), `../contract-finder/?q=${encodeURIComponent(veive.methods[0])}`);
+    if (veive.abi) {
+      const href = await page.getAttribute('#result .cm-code a[download]', 'href');
+      const res = await fetch(new URL(href, page.url()));
+      assert.equal(res.status, 200, 'the ABI file is on the site');
+      assert.ok((await res.json()).methods);
+    }
+    // The overview counts named families, and the biggest family has its name.
+    await page.waitForSelector('#overview');
+    assert.match(await page.textContent('#overview'), /different codes, \d+ of them named/);
+    assert.match(await page.textContent('#families li:first-child'), /likely KoinDX pool share/);
+    // A damaged audit file is left out: the page still works, with no names from it.
+    await page.route('**/known-contracts/code-audit.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...audit, families: [{ codeSha256: 'x' }] }) }));
+    await page.reload();
+    await page.waitForSelector('#result .cm-code');
+    assert.match(await page.textContent('#result .cm-code'), /has not read this code yet/);
+    assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
     await page.close();
   });

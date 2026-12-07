@@ -23,6 +23,19 @@ export const AIRDROPS = {
   holders: { token: 'BUN', amount: 50n, title: 'Thank-you for holding BUN', onlyHolders: 'BUN' },
 };
 
+// Chapter bonuses: finishing a chapter of the story opens one more airdrop (Carl, 2026-12-06: readers collect
+// more airdrops as they go). Like every airdrop: once per wallet, and coins are only made by claims. Much less
+// FLOUR than BUN.
+export const CHAPTER_BONUS = {
+  'first-coins': { token: 'BUN', amount: 10n, title: 'Bonus: First coins done' },
+  safe: { token: 'BUN', amount: 10n, title: 'Bonus: Safety star' },
+  friends: { token: 'BUN', amount: 10n, title: 'Bonus: Good friend' },
+  market: { token: 'FLOUR', amount: 2n, title: 'Bonus: Market day done' },
+  'your-coin': { token: 'BUN', amount: 20n, title: 'Bonus: Coin maker' },
+  night: { token: 'BUN', amount: 30n, title: 'Bonus: You finished the story!' },
+};
+for (const [chapter, b] of Object.entries(CHAPTER_BONUS)) AIRDROPS[`bonus-${chapter}`] = { ...b, chapter };
+
 export class LedgerError extends Error {}
 const fail = (message) => { throw new LedgerError(message); };
 
@@ -80,6 +93,7 @@ export function newLedger(me) {
     locks: [],
     stakes: [],
     stakingPools: [],
+    chapters: {}, // chapters the reader finished (finishChapter): each opens its bonus airdrop
     poll: null, // the free poll the reader started (startPoll / pollVote)
     lpIn: {}, // what the reader put into each pool (for the pool share page)
     dao: null, // the BUN DAO proposal the reader made (see propose / vote / endVote)
@@ -146,6 +160,7 @@ export function portfolio(L, who = L.me) {
 export function claim(L, id) {
   const a = AIRDROPS[id] ?? fail('No such airdrop');
   if (L.claims[id]) fail('You already claimed this one');
+  if (a.chapter && !L.chapters?.[a.chapter]) fail('Finish this chapter first to open its bonus');
   if (a.onlyHolders && bal(L, L.me, a.onlyHolders) <= 0n) fail(`Only people holding ${a.onlyHolders} can claim this. Get some first.`);
   give(L, L.me, a.token, units(a.amount));
   L.claims[id] = true;
@@ -505,6 +520,13 @@ export function lookUp(text) {
   return KNOWN.find((k) => k.address === t) ?? null;
 }
 
+// The book calls this when every step of a chapter is done; it opens that chapter's bonus airdrop.
+export function finishChapter(L, chapterId) {
+  if (!/^[a-z0-9-]{1,40}$/.test(String(chapterId))) fail('No such chapter');
+  L.chapters ??= {};
+  L.chapters[chapterId] = true;
+}
+
 export function markDone(L, id) {
   L.done[id] = true;
 }
@@ -518,6 +540,7 @@ const DIGITS = /^\d{1,40}$/;
 function wellFormed(L) {
   const obj = (x) => x && typeof x === 'object' && !Array.isArray(x);
   if (!obj(L.bal) || !obj(L.tokens) || !obj(L.pools) || !obj(L.claims) || !obj(L.done)) return false;
+  if (L.chapters !== undefined && !(obj(L.chapters) && Object.values(L.chapters).every((v) => v === true))) return false;
   if (L.dao !== null && L.dao !== undefined && !(obj(L.dao) && DIGITS.test(L.dao.yes) && DIGITS.test(L.dao.no) && DIGITS.test(L.dao.locked))) return false;
   if (L.poll !== null && L.poll !== undefined && !(obj(L.poll) && Number.isInteger(L.poll.yes) && Number.isInteger(L.poll.no))) return false;
   if (L.lpIn !== undefined && !(obj(L.lpIn) && Object.values(L.lpIn).every((v) => Array.isArray(v) && v.length === 2 && v.every((x) => DIGITS.test(String(x)))))) return false;

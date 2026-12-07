@@ -60,6 +60,23 @@ test('known contracts page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('what its code can do: on each known contract, and for any mainnet address from the code audit', async () => {
+    const { page, errors, node } = await open('', {});
+    await page.waitForSelector('#list .audit');
+    await page.fill('#query', '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz'); // not on the known list: Koinos Nicknames
+    await page.waitForSelector('#list .card .audit');
+    const text = await page.textContent('#list');
+    assert.match(text, /Koinos Nicknames/);
+    assert.match(text, /Not on the known list/);
+    assert.match(text, /What its code can do/);
+    await page.fill('#query', '1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD'); // a KoinCity template token
+    await page.waitForSelector('#list .card .audit');
+    assert.match(await page.textContent('#list'), /KoinCity token template[\s\S]*Can create new coins/);
+    assert.equal(node.calls.length, 0, 'the audit is a file on this site: no node is read');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   await t.test('check against the chain: same code, an expected change and an unexpected one', async () => {
     const codes = Object.fromEntries(LIST.contracts.map((c) => [c.address, c.codeSha256]));
     codes[AFP] = 'e'.repeat(64);

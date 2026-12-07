@@ -1,0 +1,590 @@
+{
+ "methods": {
+  "get_config": {
+   "entry_point": 3159346644,
+   "argument": "sponsor.get_config_arguments",
+   "return": "sponsor.config",
+   "read_only": true,
+   "description": "Settings: on/off, the Knode contracts, tokens and caps"
+  },
+  "authorize": {
+   "entry_point": 1244511632,
+   "argument": "koinos.chain.authorize_arguments",
+   "return": "koinos.chain.authorize_result",
+   "read_only": false,
+   "description": "Check if authorized"
+  },
+  "get_usage": {
+   "entry_point": 1236253562,
+   "argument": "sponsor.get_usage_arguments",
+   "return": "sponsor.usage",
+   "read_only": true,
+   "description": "Mana this player has used today and this week (as of the head block)"
+  },
+  "get_total_usage": {
+   "entry_point": 1238235473,
+   "argument": "sponsor.get_total_usage_arguments",
+   "return": "sponsor.usage",
+   "read_only": true,
+   "description": "Mana everyone has used today"
+  },
+  "get_free_usage": {
+   "entry_point": 1941312993,
+   "argument": "sponsor.get_free_usage_arguments",
+   "return": "sponsor.usage",
+   "read_only": true,
+   "description": "Mana everyone has used today for answers by free (non-player) wallets"
+  },
+  "would_pay": {
+   "entry_point": 3659520245,
+   "argument": "sponsor.would_pay_arguments",
+   "return": "sponsor.would_pay_result",
+   "read_only": true,
+   "description": "Would the sponsor pay a transaction from this player with this Mana limit (on/off, caps and the player rule; the operations themselves are checked when it is sent). game = the call's game, so a wallet staked only in that game counts as a real player, as authorize does."
+  },
+  "set_config": {
+   "entry_point": 1269140617,
+   "argument": "sponsor.set_config_arguments",
+   "return": "sponsor.empty_object",
+   "read_only": false,
+   "description": "Change the settings. Needs the sponsor wallet's own key."
+  }
+ },
+ "koilib_types": {
+  "nested": {
+   "sponsor": {
+    "nested": {
+     "config": {
+      "fields": {
+       "enabled": {
+        "type": "bool",
+        "id": 1
+       },
+       "game": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "desk": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "tokens": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "max_mana_per_tx": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max_mana_per_account_day": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max_mana_per_account_week": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max_mana_per_day": {
+        "type": "uint64",
+        "id": 8,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "vhp": {
+        "type": "bytes",
+        "id": 9,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "min_vhp": {
+        "type": "uint64",
+        "id": 10,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "max_mana_free_day": {
+        "type": "uint64",
+        "id": 11,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "race": {
+        "type": "bytes",
+        "id": 12,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "allowed": {
+        "rule": "repeated",
+        "type": "allowed_call",
+        "id": 13
+       },
+       "mana_caps": {
+        "rule": "repeated",
+        "type": "mana_cap",
+        "id": 14
+       },
+       "game_has_vault": {
+        "type": "bool",
+        "id": 15
+       }
+      }
+     },
+     "mana_cap": {
+      "fields": {
+       "contract": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entry_point": {
+        "type": "uint32",
+        "id": 2
+       },
+       "max_mana": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "allowed_call": {
+      "fields": {
+       "contract": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "entry_point": {
+        "type": "uint32",
+        "id": 2
+       },
+       "free_play": {
+        "type": "bool",
+        "id": 3
+       },
+       "arg_types": {
+        "type": "bytes",
+        "id": 4,
+        "options": {
+         "(koinos.btype)": "HEX"
+        }
+       },
+       "game_arg": {
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "usage": {
+      "fields": {
+       "day": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "used_day": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "week": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "used_week": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "would_pay_result": {
+      "fields": {
+       "ok": {
+        "type": "bool",
+        "id": 1
+       },
+       "reason": {
+        "type": "string",
+        "id": 2
+       },
+       "left_today": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "left_this_week": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "left_free_today": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "free": {
+        "type": "bool",
+        "id": 6
+       }
+      }
+     },
+     "get_config_arguments": {
+      "fields": {}
+     },
+     "get_usage_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "get_total_usage_arguments": {
+      "fields": {}
+     },
+     "get_free_usage_arguments": {
+      "fields": {}
+     },
+     "would_pay_arguments": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "rc_limit": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "answer_only": {
+        "type": "bool",
+        "id": 3
+       },
+       "game": {
+        "type": "uint32",
+        "id": 4
+       },
+       "games": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 5
+       }
+      }
+     },
+     "set_config_arguments": {
+      "fields": {
+       "config": {
+        "type": "config",
+        "id": 1
+       }
+      }
+     },
+     "config_event": {
+      "fields": {
+       "config": {
+        "type": "config",
+        "id": 1
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "balance_of_result": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "race_pick_args": {
+      "fields": {
+       "player": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "race": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "horse": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "game_get_player_args": {
+      "fields": {
+       "player": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "week": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "game_get_game_player_args": {
+      "fields": {
+       "player": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "game": {
+        "type": "uint32",
+        "id": 2
+       },
+       "week": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "game_get_game_player_result": {
+      "fields": {
+       "week_stake": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "player": {
+        "type": "bytes",
+        "id": 1
+       },
+       "entry": {
+        "type": "bytes",
+        "id": 2
+       },
+       "active_stake": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "game_player": {
+      "fields": {
+       "stake": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "pending": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "game_get_player_result": {
+      "fields": {
+       "player": {
+        "type": "game_player",
+        "id": 1
+       },
+       "active_stake": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "entry": {
+        "type": "bytes",
+        "id": 2
+       }
+      }
+     },
+     "approve_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "spender": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   },
+   "koinos": {
+    "nested": {
+     "chain": {
+      "options": {
+       "go_package": "github.com/koinos/koinos-proto-golang/koinos/chain"
+      },
+      "nested": {
+       "authorization_type": {
+        "values": {
+         "contract_call": 0,
+         "transaction_application": 1,
+         "contract_upload": 2
+        }
+       },
+       "call_target": {
+        "fields": {
+         "contract_id": {
+          "type": "bytes",
+          "id": 1,
+          "options": {
+           "(btype)": "ADDRESS"
+          }
+         },
+         "entry_point": {
+          "type": "uint32",
+          "id": 2
+         }
+        }
+       },
+       "authorize_arguments": {
+        "oneofs": {
+         "_call": {
+          "oneof": [
+           "call"
+          ]
+         }
+        },
+        "fields": {
+         "type": {
+          "type": "authorization_type",
+          "id": 1
+         },
+         "call": {
+          "type": "call_target",
+          "id": 2,
+          "options": {
+           "proto3_optional": true
+          }
+         }
+        }
+       },
+       "authorize_result": {
+        "fields": {
+         "value": {
+          "type": "bool",
+          "id": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

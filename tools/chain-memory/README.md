@@ -31,3 +31,6 @@ console.log(summarize({ index, uploads }), lookup(index, uploads, '19GYjDBVXU7ke
   on from where the scan stopped).
 - The KOIN with the most uploads history is not always the live one: KOIN and VHP each have an old genesis
   contract too. Use `site/token-list/mainnet.json` for the live addresses.
+- Names and functions (items 58, 59): pass the contract audit (`site/known-contracts/code-audit.json`) to
+  `knownLabels({ known, tokenList, audit })` and `auditFamilies(audit)`; `lookup(..., labels, families)` then
+  carries `family` ({ name, confidence, kind, methods, abi }). Only `known` names become labels.

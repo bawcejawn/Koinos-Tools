@@ -10,6 +10,7 @@
 // changes. Plain DOM, text only, no network: the tool list comes from site-map.js (made from tools.json).
 
 import { TOOLS } from './site-map.js';
+import { sectionsOf } from './topics.js';
 
 export const GROUPS = [
   { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet' },
@@ -94,10 +95,16 @@ function topBar(tool) {
     if (!tools.length) continue;
     const d = make('details', { class: `site-menu${tool?.category === g.id ? ' current' : ''}` },
       make('summary', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
-      make('div', { class: 'site-menu-panel' }, ...tools.map((t) => toolLink(t, 'site-menu-item'))));
+      make('div', { class: 'site-menu-panel' },
+        ...sectionsOf(g.id, tools).flatMap((sec) => [
+          make('p', { class: 'site-menu-head', text: sec.label }),
+          ...sec.tools.map((t) => toolLink(t, 'site-menu-item'))]),
+        make('a', { class: 'site-menu-all', href: href(`contents/#part-${g.id}`), text: `📑 All of ${g.label}, and what's coming →` })));
     d.addEventListener('toggle', () => { if (d.open) closeMenus(d); });
     menus.append(make('li', {}, d));
   }
+  menus.append(make('li', {}, make('a', { class: 'site-menu-link', href: href('contents/') },
+    make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Contents')));
   const toggle = make('button', { type: 'button', class: 'site-menu-toggle', 'aria-expanded': 'false', 'aria-label': 'Menu' }, '☰ Menu');
   const bar = make('nav', { class: 'site-bar', 'aria-label': 'Site' },
     make('div', { class: 'site-bar-inner' },
@@ -165,12 +172,13 @@ function siteFooter() {
     return make('div', { class: 'site-foot-col' },
       make('h3', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
       make('ul', {}, ...tools.slice(0, 7).map((t) => make('li', {}, make('a', { href: pageHref(t), text: t.name })))),
-      tools.length > 7 ? make('a', { class: 'hint', href: href(`./#group-${g.id}`), text: `All ${tools.length} →` }) : null);
+      tools.length > 7 ? make('a', { class: 'hint', href: href(`contents/#part-${g.id}`), text: `All ${tools.length} →` }) : null);
   });
   cols.push(make('div', { class: 'site-foot-col' },
     make('h3', { text: '🧰 Koinos Tools' }),
     make('ul', {},
-      make('li', {}, make('a', { href: href('./'), text: 'All tools' })),
+      make('li', {}, make('a', { href: href('./'), text: 'Home' })),
+      make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
       make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
       make('li', {}, make('a', { href: 'https://sams-koinos-book.github.io/', text: 'Picture book', target: '_blank', rel: 'noopener' })),
       make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),

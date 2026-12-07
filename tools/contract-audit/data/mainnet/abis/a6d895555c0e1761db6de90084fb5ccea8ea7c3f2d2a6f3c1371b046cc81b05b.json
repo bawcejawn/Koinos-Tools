@@ -1,0 +1,40 @@
+{
+ "methods": {
+  "airdropTokens": {
+   "argument": "airdropcontract.airdropTokens_arguments",
+   "return": "airdropcontract.empty_object",
+   "description": "Airdrops token",
+   "entry-point": "0x795d3dd5",
+   "read-only": false
+  },
+  "airdropTokens2": {
+   "argument": "airdropcontract.airdropTokens2_arguments",
+   "return": "airdropcontract.empty_object",
+   "description": "Airdrops token v2",
+   "entry-point": "0x083cebdb",
+   "read-only": false
+  },
+  "airdropKoin": {
+   "argument": "airdropcontract.airdropKoin_arguments",
+   "return": "airdropcontract.empty_object",
+   "description": "Airdrops Koin token",
+   "entry-point": "0x37ff45e0",
+   "read-only": false
+  },
+  "airdropKG": {
+   "argument": "airdropcontract.airdropKG_arguments",
+   "return": "airdropcontract.empty_object",
+   "description": "Airdrops KG presale unsold tokens",
+   "entry-point": "0x33916557",
+   "read-only": false
+  },
+  "airdropKG_goats": {
+   "argument": "airdropcontract.airdropKG_goats_arguments",
+   "return": "airdropcontract.empty_object",
+   "description": "Airdrops KG presale unsold tokens",
+   "entry-point": "0x1b81d4b3",
+   "read-only": false
+  }
+ },
+ "types": "CtMHCiRhc3NlbWJseS9wcm90by9haXJkcm9wY29udHJhY3QucHJvdG8SD2FpcmRyb3Bjb250cmFjdBoUa29pbm9zL29wdGlvbnMucHJvdG8iDgoMZW1wdHlfb2JqZWN0IikKDXVpbnQ2NF9vYmplY3QSGAoFdmFsdWUYASABKARCAjABUgV2YWx1ZSLjAQoXYWlyZHJvcFRva2Vuc19hcmd1bWVudHMSFAoCdG8YASADKAxCBIC1GAZSAnRvEhgKBGZyb20YAiABKAxCBIC1GAZSBGZyb20SGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50EjgKFHRva2VuQ29udHJhY3RBZGRyZXNzGAQgASgMQgSAtRgGUhR0b2tlbkNvbnRyYWN0QWRkcmVzcxJCChlDb2xsZWN0aW9uQ29udHJhY3RBZGRyZXNzGAUgASgMQgSAtRgGUhlDb2xsZWN0aW9uQ29udHJhY3RBZGRyZXNzIuQBChhhaXJkcm9wVG9rZW5zMl9hcmd1bWVudHMSFAoCdG8YASADKAxCBIC1GAZSAnRvEhgKBGZyb20YAiABKAxCBIC1GAZSBGZyb20SGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50EjgKFHRva2VuQ29udHJhY3RBZGRyZXNzGAQgASgMQgSAtRgGUhR0b2tlbkNvbnRyYWN0QWRkcmVzcxJCChlDb2xsZWN0aW9uQ29udHJhY3RBZGRyZXNzGAUgASgMQgSAtRgGUhlDb2xsZWN0aW9uQ29udHJhY3RBZGRyZXNzIqcBChVhaXJkcm9wS29pbl9hcmd1bWVudHMSFAoCdG8YASADKAxCBIC1GAZSAnRvEhgKBGZyb20YAiABKAxCBIC1GAZSBGZyb20SGgoGYW1vdW50GAMgASgEQgIwAVIGYW1vdW50EkIKGUNvbGxlY3Rpb25Db250cmFjdEFkZHJlc3MYBSABKAxCBIC1GAZSGUNvbGxlY3Rpb25Db250cmFjdEFkZHJlc3MiYQoTYWlyZHJvcEtHX2FyZ3VtZW50cxIUCgJ0bxgBIAMoDEIEgLUYBlICdG8SGAoEZnJvbRgDIAEoDEIEgLUYBlIEZnJvbRIaCgZhbW91bnQYBCABKARCAjABUgZhbW91bnQiZwoZYWlyZHJvcEtHX2dvYXRzX2FyZ3VtZW50cxIUCgJ0bxgBIAMoDEIEgLUYBlICdG8SGAoEZnJvbRgDIAEoDEIEgLUYBlIEZnJvbRIaCgZhbW91bnQYBCABKARCAjABUgZhbW91bnRiBnByb3RvMw=="
+}

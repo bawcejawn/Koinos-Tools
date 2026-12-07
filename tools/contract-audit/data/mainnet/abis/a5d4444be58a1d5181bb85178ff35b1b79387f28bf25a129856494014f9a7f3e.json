@@ -1,0 +1,681 @@
+{
+ "methods": {
+  "addOrder": {
+   "argument": "orders.order_item_args",
+   "return": "",
+   "description": "Create a new order",
+   "entry_point": 4245833207,
+   "entry-point": "0xfd1245f7",
+   "read_only": false,
+   "read-only": false
+  },
+  "cancelOrder": {
+   "argument": "ordersmap.address",
+   "return": "",
+   "description": "Cancel an order",
+   "entry_point": 3702040776,
+   "entry-point": "0xdca8a8c8",
+   "read_only": false,
+   "read-only": false
+  },
+  "buyOrder": {
+   "argument": "ordersmap.address",
+   "return": "",
+   "description": "Buy an order",
+   "entry_point": 89374304,
+   "entry-point": "0x0553be60",
+   "read_only": false,
+   "read-only": false
+  },
+  "getTotalOrders": {
+   "argument": "",
+   "return": "common.uint32",
+   "description": "Get total orders count",
+   "entry_point": 2750802584,
+   "entry-point": "0xa3f5ea98",
+   "read_only": true,
+   "read-only": true
+  },
+  "getOrders": {
+   "argument": "ordersmap.list_args",
+   "return": "orders.list_orders",
+   "description": "Get orders with parameters",
+   "entry_point": 2152602732,
+   "entry-point": "0x804e1c6c",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyOrdersCount": {
+   "argument": "common.address",
+   "return": "common.uint32",
+   "description": "Get count of my created orders",
+   "entry_point": 2381390131,
+   "entry-point": "0x8df12133",
+   "read_only": true,
+   "read-only": true
+  },
+  "getMyOrders": {
+   "argument": "ordersmap.list_address_args",
+   "return": "orders.list_orders",
+   "description": "Get my created orders",
+   "entry_point": 1676622776,
+   "entry-point": "0x63ef3bb8",
+   "read_only": true,
+   "read-only": true
+  },
+  "transfer_ownership": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Set owner",
+   "entry_point": 961275650,
+   "entry-point": "0x394be702",
+   "read_only": false,
+   "read-only": false
+  },
+  "get_owner": {
+   "argument": "ownablemap.args",
+   "return": "common.address",
+   "description": "Get owner",
+   "entry_point": 3970686139,
+   "entry-point": "0xecabdcbb",
+   "read_only": true,
+   "read-only": true
+  },
+  "get_unlock_time": {
+   "argument": "ownablemap.args",
+   "return": "common.uint64",
+   "description": "Get unlock time",
+   "entry_point": 289652369,
+   "entry-point": "0x1143be91",
+   "read_only": true,
+   "read-only": true
+  },
+  "ownership_lock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Lock the ownership. The time must be in milliseconds",
+   "entry_point": 1883477030,
+   "entry-point": "0x70439426",
+   "read_only": false,
+   "read-only": false
+  },
+  "ownership_unlock": {
+   "argument": "ownablemap.args",
+   "return": "",
+   "description": "Unlock ownership",
+   "entry_point": 2621556904,
+   "entry-point": "0x9c41c8a8",
+   "read_only": false,
+   "read-only": false
+  }
+ },
+ "types": "CqoDCgxjb21tb24ucHJvdG8SBmNvbW1vbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIpCgdhZGRyZXNzEh4KB2FjY291bnQYASABKAxCBIC1GAZSB2FjY291bnQibgoJbGlzdF9hcmdzEhoKBXN0YXJ0GAEgASgMQgSAtRgGUgVzdGFydBIUCgVsaW1pdBgCIAEoBVIFbGltaXQSLwoJZGlyZWN0aW9uGAMgASgOMhEuY29tbW9uLmRpcmVjdGlvblIJZGlyZWN0aW9uIi0KCWFkZHJlc3NlcxIgCghhY2NvdW50cxgBIAMoDEIEgLUYBlIIYWNjb3VudHMqKgoJZGlyZWN0aW9uEg0KCWFzY2VuZGluZxAAEg4KCmRlc2NlbmRpbmcQAWIGcHJvdG8zCsMBChBvd25hYmxlbWFwLnByb3RvEgpvd25hYmxlbWFwGgxjb21tb24ucHJvdG8ijAEKBGFyZ3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSKwoHYWRkcmVzcxgCIAEoCzIPLmNvbW1vbi5hZGRyZXNzSABSB2FkZHJlc3MSKAoGdWludDY0GAMgASgLMg4uY29tbW9uLnVpbnQ2NEgAUgZ1aW50NjRCBgoEa2luZGIGcHJvdG8zCqcICgxvcmRlcnMucHJvdG8SBm9yZGVycxoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIiUKB2FkZHJlc3MSGgoFdmFsdWUYASABKAxCBIC1GAZSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSIOCgxlbXB0eV9vYmplY3QijQEKD29yZGVyX2l0ZW1fYXJncxIcCglvcmRlclR5cGUYASABKA1SCW9yZGVyVHlwZRIYCgR1c2VyGAIgASgMQgSAtRgGUgR1c2VyEiIKCmZyb21BbW91bnQYAyABKARCAjABUgpmcm9tQW1vdW50Eh4KCHRvQW1vdW50GAQgASgEQgIwAVIIdG9BbW91bnQi4gEKCm9yZGVyX2l0ZW0SHAoJb3JkZXJUeXBlGAEgASgNUglvcmRlclR5cGUSGAoEdXNlchgCIAEoDEIEgLUYBlIEdXNlchIiCgpmcm9tQW1vdW50GAMgASgEQgIwAVIKZnJvbUFtb3VudBIeCgh0b0Ftb3VudBgEIAEoBEICMAFSCHRvQW1vdW50EiQKC2xpc3RpbmdEYXRlGAUgASgEQgIwAVILbGlzdGluZ0RhdGUSFgoEZmVlcxgGIAEoBEICMAFSBGZlZXMSGgoGcGF5b3V0GAcgASgEQgIwAVIGcGF5b3V0IlkKCXNvbGRfaXRlbRISCgRzb2xkGAEgASgIUgRzb2xkEh4KCHNvbGREYXRlGAIgASgEQgIwAVIIc29sZERhdGUSGAoEdXNlchgDIAEoDEIEgLUYBlIEdXNlciInCgtjYW5jZWxfYXJncxIYCgR1c2VyGAEgASgMQgSAtRgGUgR1c2VyIiQKCGJ1eV9hcmdzEhgKBHVzZXIYASABKAxCBIC1GAZSBHVzZXIisQEKE29yZGVyX3BhcmFtc19yZXN1bHQSGQoIb3JkZXJfaWQYASABKA1SB29yZGVySWQSMQoKb3JkZXJfaXRlbRgCIAEoCzISLm9yZGVycy5vcmRlcl9pdGVtUglvcmRlckl0ZW0SLgoJc29sZF9pdGVtGAMgASgLMhEub3JkZXJzLnNvbGRfaXRlbVIIc29sZEl0ZW0SHAoJY2FuY2VsbGVkGAQgASgIUgljYW5jZWxsZWQiQAoLbGlzdF9vcmRlcnMSMQoFdmFsdWUYASADKAsyGy5vcmRlcnMub3JkZXJfcGFyYW1zX3Jlc3VsdFIFdmFsdWUiJQoNbGlzdF9teU9yZGVycxIUCgVpdGVtcxgBIAMoDVIFaXRlbXNiBnByb3RvMwqYBQoPb3JkZXJzbWFwLnByb3RvEglvcmRlcnNtYXAaDG9yZGVycy5wcm90bxoMY29tbW9uLnByb3RvGhRrb2lub3Mvb3B0aW9ucy5wcm90byJXCgZ1aW50NjQSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSJgoGdWludDY0GAIgASgLMg4uY29tbW9uLnVpbnQ2NFIGdWludDY0IlAKB2FkZHJlc3MSJQoOc3ViY29udHJhY3RfaWQYASABKA1SDXN1YmNvbnRyYWN0SWQSHgoHYWRkcmVzcxgCIAEoDEIEgLUYBlIHYWRkcmVzcyI0CgtzdWJjb250cmFjdBIlCg5zdWJjb250cmFjdF9pZBgBIAEoDVINc3ViY29udHJhY3RJZCJrCglsaXN0X2FyZ3MSFAoFc3RhcnQYASABKA1SBXN0YXJ0EhQKBWxpbWl0GAIgASgFUgVsaW1pdBIyCglkaXJlY3Rpb24YAyABKA4yFC5vcmRlcnNtYXAuZGlyZWN0aW9uUglkaXJlY3Rpb24ikwEKEWxpc3RfYWRkcmVzc19hcmdzEh4KB2FkZHJlc3MYASABKAxCBIC1GAZSB2FkZHJlc3MSFAoFc3RhcnQYAiABKA1SBXN0YXJ0EhQKBWxpbWl0GAMgASgFUgVsaW1pdBIyCglkaXJlY3Rpb24YBCABKA4yFC5vcmRlcnNtYXAuZGlyZWN0aW9uUglkaXJlY3Rpb24iMAoTb3JkZXJfcGFyYW1zX3Jlc3VsdBIZCghvcmRlcl9pZBgBIAEoDVIHb3JkZXJJZCoqCglkaXJlY3Rpb24SDQoJYXNjZW5kaW5nEAASDgoKZGVzY2VuZGluZxABYgZwcm90bzMKtgQKC3Rva2VuLnByb3RvEgV0b2tlbhoUa29pbm9zL29wdGlvbnMucHJvdG8iGwoDc3RyEhQKBXZhbHVlGAEgASgJUgV2YWx1ZSIeCgZ1aW50MzISFAoFdmFsdWUYASABKA1SBXZhbHVlIiIKBnVpbnQ2NBIYCgV2YWx1ZRgBIAEoBEICMAFSBXZhbHVlIh0KBWJvb2xlEhQKBXZhbHVlGAEgASgIUgV2YWx1ZSJOCgRpbmZvEhIKBG5hbWUYASABKAlSBG5hbWUSFgoGc3ltYm9sGAIgASgJUgZzeW1ib2wSGgoIZGVjaW1hbHMYAyABKA1SCGRlY2ltYWxzIi0KD2JhbGFuY2Vfb2ZfYXJncxIaCgVvd25lchgBIAEoDEIEgLUYBlIFb3duZXIiWQoNdHJhbnNmZXJfYXJncxIYCgRmcm9tGAEgASgMQgSAtRgGUgRmcm9tEhQKAnRvGAIgASgMQgSAtRgGUgJ0bxIYCgV2YWx1ZRgDIAEoBEICMAFSBXZhbHVlIjsKCW1pbnRfYXJncxIUCgJ0bxgBIAEoDEIEgLUYBlICdG8SGAoFdmFsdWUYAiABKARCAjABUgV2YWx1ZSI/CglidXJuX2FyZ3MSGAoEZnJvbRgBIAEoDEIEgLUYBlIEZnJvbRIYCgV2YWx1ZRgCIAEoBEICMAFSBXZhbHVlIioKDmJhbGFuY2Vfb2JqZWN0EhgKBXZhbHVlGAEgASgEQgIwAVIFdmFsdWViBnByb3RvMw==",
+ "koilib_types": {
+  "nested": {
+   "common": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "account": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "addresses": {
+      "fields": {
+       "accounts": {
+        "rule": "repeated",
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ownablemap": {
+    "nested": {
+     "args": {
+      "oneofs": {
+       "kind": {
+        "oneof": [
+         "address",
+         "uint64"
+        ]
+       }
+      },
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "common.address",
+        "id": 2
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 3
+       }
+      }
+     }
+    }
+   },
+   "orders": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "value": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "empty_object": {
+      "fields": {}
+     },
+     "order_item_args": {
+      "fields": {
+       "orderType": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fromAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "toAmount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "order_item": {
+      "fields": {
+       "orderType": {
+        "type": "uint32",
+        "id": 1
+       },
+       "user": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "fromAmount": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "toAmount": {
+        "type": "uint64",
+        "id": 4,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "listingDate": {
+        "type": "uint64",
+        "id": 5,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "fees": {
+        "type": "uint64",
+        "id": 6,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "payout": {
+        "type": "uint64",
+        "id": 7,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "sold_item": {
+      "fields": {
+       "sold": {
+        "type": "bool",
+        "id": 1
+       },
+       "soldDate": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       },
+       "user": {
+        "type": "bytes",
+        "id": 3,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "cancel_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "buy_args": {
+      "fields": {
+       "user": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "order_params_result": {
+      "fields": {
+       "order_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "order_item": {
+        "type": "orders.order_item",
+        "id": 2
+       },
+       "sold_item": {
+        "type": "orders.sold_item",
+        "id": 3
+       },
+       "cancelled": {
+        "type": "bool",
+        "id": 4
+       }
+      }
+     },
+     "list_orders": {
+      "fields": {
+       "value": {
+        "rule": "repeated",
+        "type": "orders.order_params_result",
+        "id": 1
+       }
+      }
+     },
+     "list_myOrders": {
+      "fields": {
+       "items": {
+        "rule": "repeated",
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "ordersmap": {
+    "nested": {
+     "uint64": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "uint64": {
+        "type": "common.uint64",
+        "id": 2
+       }
+      }
+     },
+     "address": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       },
+       "address": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "subcontract": {
+      "fields": {
+       "subcontract_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "direction": {
+      "values": {
+       "ascending": 0,
+       "descending": 1
+      }
+     },
+     "list_args": {
+      "fields": {
+       "start": {
+        "type": "uint32",
+        "id": 1
+       },
+       "limit": {
+        "type": "int32",
+        "id": 2
+       },
+       "direction": {
+        "type": "direction",
+        "id": 3
+       }
+      }
+     },
+     "list_address_args": {
+      "fields": {
+       "address": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "start": {
+        "type": "uint32",
+        "id": 2
+       },
+       "limit": {
+        "type": "int32",
+        "id": 3
+       },
+       "direction": {
+        "type": "direction",
+        "id": 4
+       }
+      }
+     },
+     "order_params_result": {
+      "fields": {
+       "order_id": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     }
+    }
+   },
+   "token": {
+    "nested": {
+     "str": {
+      "fields": {
+       "value": {
+        "type": "string",
+        "id": 1
+       }
+      }
+     },
+     "uint32": {
+      "fields": {
+       "value": {
+        "type": "uint32",
+        "id": 1
+       }
+      }
+     },
+     "uint64": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "boole": {
+      "fields": {
+       "value": {
+        "type": "bool",
+        "id": 1
+       }
+      }
+     },
+     "info": {
+      "fields": {
+       "name": {
+        "type": "string",
+        "id": 1
+       },
+       "symbol": {
+        "type": "string",
+        "id": 2
+       },
+       "decimals": {
+        "type": "uint32",
+        "id": 3
+       }
+      }
+     },
+     "balance_of_args": {
+      "fields": {
+       "owner": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       }
+      }
+     },
+     "transfer_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "to": {
+        "type": "bytes",
+        "id": 2,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 3,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "mint_args": {
+      "fields": {
+       "to": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "burn_args": {
+      "fields": {
+       "from": {
+        "type": "bytes",
+        "id": 1,
+        "options": {
+         "(koinos.btype)": "ADDRESS"
+        }
+       },
+       "value": {
+        "type": "uint64",
+        "id": 2,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     },
+     "balance_object": {
+      "fields": {
+       "value": {
+        "type": "uint64",
+        "id": 1,
+        "options": {
+         "jstype": "JS_STRING"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "ownership_transferred": {
+   "argument": "common.address"
+  }
+ }
+}
