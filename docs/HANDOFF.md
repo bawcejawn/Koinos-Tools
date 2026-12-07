@@ -44,9 +44,9 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 
 ## In progress
 
-This branch `cursor/not-live-banners-ade6` is UX fixes 1 and 2. Home "Pay someone, or get paid" goes to Pay me links. Escrow, airdrop claims, the claim option, and gift links say not live before the tool. No deploy. The pull request link goes here when it is opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/142 is UX fixes 1 and 2. Ready after CI is green.
 
-Next after that: UX fix 6, Split the bill rejects a bad amount after the colon.
+Next: UX fix 6, Split the bill rejects a bad amount after the colon (`Bad: abc`, `Neg: -5`). New branch off `main`.
 
 ## Next, in order
 
