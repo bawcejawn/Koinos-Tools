@@ -40,11 +40,11 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 
 1. https://github.com/bawcejawn/Koinos-Tools/pull/139 Chain memory crash (UX fix 3). Ready after CI is green.
 2. https://github.com/bawcejawn/Koinos-Tools/pull/140 Stray word null (UX fix 5). Ready after CI is green.
-3. This branch `cursor/kondor-connect-timeout-ade6`: Connect gives up after 10 seconds, with Cancel and an Install Kondor link, and other buttons stay usable. Idea 78 and UX fix 4. WalletConnect and Koin Vault are not included (WalletConnect needs a project id; Koin Vault has no connect pattern in this repo). The pull request link goes here as soon as it is opened.
+3. https://github.com/bawcejawn/Koinos-Tools/pull/141 on `cursor/kondor-connect-timeout-ade6`. Connect Kondor timeout, Cancel, and install link (UX fix 4 and idea 78). Ready after CI is green. `npm test` passed (0 fail). Wallet connect and the missing-Kondor browser tests passed. WalletConnect and Koin Vault are not included.
 
 ## In progress
 
-Kondor connect kit, on this branch. Tests that already passed here: `npm test` (0 fail), `tests/wallet-bar.test.js`, `tests/e2e/kondor-miss.e2e.js`.
+Pull request 141 is open. Next: UX fixes 1 and 2 together (path 7 and the not-live banners), on a new branch off `main`.
 
 ## Next, in order
 
