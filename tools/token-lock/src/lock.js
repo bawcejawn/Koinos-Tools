@@ -12,7 +12,7 @@
 // the Mana; what the wallet signed is compared, field by field, with what was built; then it is sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
@@ -562,14 +562,64 @@ export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_benefici
 export function checkHeader(h, payer, expect, refuse) {
   if (h.payer !== payer) refuse('another account pays for it');
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
-  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  // A wallet may write base64 header fields its own way (+/ and padding): compare the bytes, not the text.
+  if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
+  if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && b64(h.chain_id) !== b64(MAINNET_CHAIN_ID)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
-      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
+      const base64 = ['chain_id', 'nonce', 'operation_merkle_root'].includes(field);
+      const got = base64 ? b64(h[field]) : String(h[field] ?? '');
+      const want = base64 ? b64(expect.header[field]) : String(expect.header[field] ?? '');
+      if (got !== want) refuse(`the wallet changed its ${field}`);
     }
   }
+}
+
+/** Base64 written either way (+/ or -_, with or without padding) as one form, so the same bytes compare equal. */
+export const b64 = (v) => String(v ?? '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// The wallet's signed copy, written our way where it holds the same bytes: base64 header fields equal to ours as
+// bytes are put back as we wrote them, and our operations are put back when the signed id proves they are the ones
+// signed (keepOwnOperations). Anything else is left as the wallet wrote it, for the checks to refuse. The node
+// reads base64url only, so this is also what lets the dry run and the send go through.
+async function ourWay(signed, ours) {
+  if (!signed?.header || !ours?.header) return signed;
+  const header = { ...signed.header };
+  for (const field of ['chain_id', 'nonce', 'operation_merkle_root']) {
+    if (header[field] !== undefined && b64(header[field]) === b64(ours.header[field])) header[field] = ours.header[field];
+  }
+  return keepOwnOperations({ ...signed, header }, ours.operations);
+}
+
+/** Kondor may set its own Mana limit when it signs: a whole number above 0, at most the Mana the payer has. */
+export function checkWalletRc(rc, available) {
+  if (!/^\d+$/.test(String(rc)) || BigInt(rc) <= 0n || BigInt(rc) > BigInt(available)) refuser('the wallet set a Mana limit that is not a whole number above 0, or is above what the account has');
+  return BigInt(rc);
+}
+
+/**
+ * Kondor (the real extension) hands back the operations it signed written its own way (key order, base64 padding,
+ * default fields left out), so comparing them as text refuses a transaction that is in fact the one built. What the
+ * signature covers is the id. This rebuilds the id from the signed header and OUR operations; when it is the signed id,
+ * the transaction keeps the signature with our own operations put back, so what is sent is exactly what was checked.
+ * Otherwise the wallet's copy is returned unchanged, and the full check after it refuses it.
+ */
+export async function keepOwnOperations(tx, operations) {
+  const h = tx?.header;
+  if (!h || !tx.id) return tx;
+  let rebuilt;
+  try {
+    rebuilt = await Transaction.prepareTransaction({
+      header: { chain_id: h.chain_id, rc_limit: h.rc_limit, nonce: h.nonce, payer: h.payer, ...(h.payee ? { payee: h.payee } : {}) },
+      operations: clone(operations),
+    });
+  } catch {
+    return tx;
+  }
+  if (rebuilt.id !== tx.id || b64(rebuilt.header.operation_merkle_root) !== b64(h.operation_merkle_root)) return tx;
+  return { ...tx, operations: clone(operations) };
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -625,12 +675,15 @@ export async function sha256Hex(bytes) {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// check(signedTx) throws to stop. The wallet's copy is first written our way (ourWay), so a wallet that only wrote
+// the same transaction differently passes; one that signed other operations is refused before any dry run.
 export function checkedSigner(signer, check) {
   return {
     getAddress: () => signer.getAddress(),
     async signTransaction(tx) {
-      const signed = await signer.signTransaction(tx);
-      check(signed ?? tx);
+      const ours = clone(tx);
+      const signed = await ourWay(await signer.signTransaction(tx) ?? tx, ours);
+      check(signed); // runs before the copy goes anywhere, even to a dry run
       return signed;
     },
   };
@@ -644,12 +697,25 @@ export async function signAndSend(transaction, verify, onStep, waitMs) {
   verify(transaction.transaction, {});
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
+  const operations = clone(transaction.transaction.operations); // checked just above: exactly what was built
   onStep('sign');
   const signed = await transaction.sign();
   if (signed && signed !== transaction.transaction) transaction.transaction = signed;
   if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
-  verify(transaction.transaction, { header });
-  if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  // Kondor may put its own Mana limit in the header (so a new id): allowed only up to the Mana the payer has. Every
+  // other header field must stay, and the signed id must be the hash of that header with OUR operations.
+  const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
+  const rcChanged = signedRc !== String(header.rc_limit ?? '');
+  if (rcChanged) checkWalletRc(signedRc, (await getMana(transaction.provider, header.payer)).available);
+  const wantHeader = rcChanged ? { ...header, rc_limit: signedRc } : header;
+  const wantId = rcChanged
+    ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id
+    : id;
+  transaction.transaction = await keepOwnOperations(transaction.transaction, operations);
+  verify(transaction.transaction, { header: wantHeader });
+  if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
+  // The same bytes as checked, written our way (the node reads base64url).
+  transaction.transaction = { ...transaction.transaction, header: { ...wantHeader } };
   onStep('send');
   const receipt = await transaction.send({ broadcast: true });
   if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
