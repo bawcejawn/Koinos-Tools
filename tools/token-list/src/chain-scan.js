@@ -63,16 +63,24 @@ export function readOnlyRpc(url, { fetchFn = globalThis.fetch, timeoutMs = 60_00
 }
 
 // Every upload_contract operation in a get_blocks_by_height answer.
+// A believable Koinos block time in ms: after mainnet's launch (2022) and not far in the future.
+export const isBlockTime = (t) => Number.isSafeInteger(t) && t > 1_640_000_000_000 && t < 4_102_444_800_000;
+
 export function uploadsIn(result) {
   const found = [];
   for (const item of result?.block_items ?? []) {
     const height = Number(item?.block_height ?? item?.block?.header?.height ?? 0);
+    const time = Number(item?.block?.header?.timestamp ?? 0); // block time in ms, when the node sends the header
     for (const tx of item?.block?.transactions ?? []) {
       for (const op of tx?.operations ?? []) {
         const contract = op?.upload_contract?.contract_id;
         if (typeof contract !== 'string' || !KOINOS_ADDRESS.test(contract)) continue;
         const payer = tx?.header?.payer;
-        found.push({ contract, height, tx: String(tx.id ?? ''), ...(typeof payer === 'string' && KOINOS_ADDRESS.test(payer) ? { payer } : {}) });
+        found.push({
+          contract, height, tx: String(tx.id ?? ''),
+          ...(typeof payer === 'string' && KOINOS_ADDRESS.test(payer) ? { payer } : {}),
+          ...(isBlockTime(time) ? { time } : {}),
+        });
       }
     }
   }

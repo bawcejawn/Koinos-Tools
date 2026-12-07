@@ -14,9 +14,10 @@ export function parseUploads(text) {
   for (const line of String(text).split('\n').map((l) => l.trim()).filter(Boolean)) {
     const u = JSON.parse(line);
     if (u.payer !== undefined && !KOINOS_ADDRESS.test(String(u.payer))) delete u.payer;
+    if (u.time !== undefined && !(Number.isSafeInteger(u.time) && u.time > 1_640_000_000_000 && u.time < 4_102_444_800_000)) delete u.time;
     const key = `${u.contract} ${u.tx}`;
     const seen = byKey.get(key);
-    if (!seen || (!seen.payer && u.payer)) byKey.set(key, u);
+    if (!seen || (!seen.payer && u.payer) || (!seen.time && u.time && Boolean(seen.payer) === Boolean(u.payer))) byKey.set(key, u);
   }
   return [...byKey.values()].sort((a, b) => a.height - b.height);
 }

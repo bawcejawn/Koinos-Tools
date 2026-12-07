@@ -665,3 +665,17 @@ body.shell > footer { max-width: 1200px; }
 .cm-fns a { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; padding: .15rem .55rem; border-radius: 8px; border: 1px solid var(--border); text-decoration: none; color: var(--text); }
 .cm-fns a:hover, .cm-fns a:focus-visible { border-color: var(--accent); }
 .pill-fn { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; border-color: var(--accent); color: var(--accent); }
+
+/* New on Koinos (item 65): picks, then a feed grouped by day. */
+.new-tools { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; margin: 1rem 0; }
+.new-tools .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.new-app .stat-row { margin-bottom: .8rem; }
+.new-day h3 { margin: 1.2rem 0 .5rem; position: sticky; top: 3.6rem; background: var(--bg); padding: .2rem 0; z-index: 1; }
+.new-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.new-card { background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: 12px; padding: .7rem .9rem; display: grid; gap: .45rem; }
+.new-card.kind-token { border-left-color: #b26a00; }
+.new-card.kind-upgrade { border-left-color: var(--muted); }
+.new-card p { margin: 0; }
+.new-head { display: flex; gap: .7rem; align-items: center; min-width: 0; }
+.new-head .grade-name { flex: 1; }
+.new-icon { font-size: 1.7rem; flex: none; }

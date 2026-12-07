@@ -78,6 +78,8 @@ test('chain memory refresh on a local chain', { timeout: 25 * 60_000 }, async (t
   // transaction store when it is missing.
   const mine = r.memory.uploads.filter((u) => u.contract === address);
   assert.ok(mine.every((u) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(u.payer)), 'every new upload names its payer');
+  // Each new upload keeps its block's time (item 65), a real time from the last day.
+  assert.ok(mine.every((u) => Number.isSafeInteger(u.time) && Math.abs(Date.now() - u.time) < 86_400_000), JSON.stringify(mine.map((u) => u.time)));
   const stripped = { ...r.memory, uploads: r.memory.uploads.map(({ payer, ...u }) => u) };
   // The kit's transaction store can lag the chain: wait until it knows the uploads.
   for (let i = 0; ; i += 1) {

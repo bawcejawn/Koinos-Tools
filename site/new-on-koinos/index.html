@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>New on Koinos · Koinos Tools</title>
+  <meta name="description" content="A daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🆕</span><h1>New on Koinos</h1></div>
+    <p class="tagline">New contracts and tokens each day, in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every 30 minutes</li><li>Email alert</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A day-by-day list of everything new on Koinos: new tokens, new contracts and upgrades, each in plain words, with who made it and any warning signs.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>New projects and new scams both show up here first. Seeing them the same day means you hear about a launch early, and spot a copy-cat token before anyone asks you to buy it.</p>
+        <p class="example"><strong>Example:</strong> you open the page over coffee, see a new token called "ETH" marked "uses the name of a coin from another chain", and warn your group chat.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Pick how far back to look: the last day, week or month.</li>
+      <li>Pick what to see: everything, tokens, contracts or upgrades.</li>
+      <li>Tick <strong>Only warning signs</strong> to see just the risky ones.</li>
+      <li>Press <strong>What is it?</strong> or <strong>Report card</strong> on anything you want to know more about.</li>
+      <li>Want an email each day? Copy the alert below into your own GitHub.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads a list published on this site.</p>
+
+    <section class="new-app" aria-label="New on Koinos">
+      <div class="new-tools">
+        <div class="chips" role="group" aria-label="How far back">
+          <button type="button" class="chip" data-hours="24">Last day</button>
+          <button type="button" class="chip" data-hours="168" aria-pressed="true">Last week</button>
+          <button type="button" class="chip" data-hours="720">Last month</button>
+        </div>
+        <div class="chips" role="group" aria-label="What to show">
+          <button type="button" class="chip" data-kind="all" aria-pressed="true">Everything</button>
+          <button type="button" class="chip" data-kind="token">Tokens</button>
+          <button type="button" class="chip" data-kind="contract">Contracts</button>
+          <button type="button" class="chip" data-kind="upgrade">Upgrades</button>
+        </div>
+        <label class="check-inline"><input id="warnings" type="checkbox"> Only warning signs</label>
+      </div>
+      <div id="counts" class="stat-row"></div>
+      <p id="status" class="result" role="status" aria-live="polite">Loading the list…</p>
+      <div id="feed" class="new-feed"></div>
+    </section>
+
+    <h2>Get an email when something new appears</h2>
+    <p>GitHub can check this list for you once a day and email you. It is free, and it runs in your own GitHub account:</p>
+    <ol class="clicks">
+      <li>On GitHub, make a new repository (it can be private), for example <code>koinos-alerts</code>.</li>
+      <li>Add a file named <code>.github/workflows/new-on-koinos.yml</code>, paste the alert below, and commit it.</li>
+      <li>Each day with something new, GitHub opens an issue in that repository and emails you about it. Set <code>ONLY_WARNINGS</code> to <code>'yes'</code> to hear only about risky ones.</li>
+    </ol>
+    <div class="code"><button type="button" class="copy" data-copy="alert-recipe">Copy</button><pre id="alert-recipe">name: New on Koinos
+on:
+  schedule:
+    - cron: '0 13 * * *'   # once a day (13:00 UTC); change it if you like
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Anything new on Koinos in the last day?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLY_WARNINGS: 'no'   # 'yes' = only new things with a warning sign
+        run: |
+          curl -fsS https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/new.json -o new.json
+          since=$(( $(date +%s) * 1000 - 86400000 ))
+          pick='.items[] | select(.time &gt;= $s) | select($w != "yes" or (.flags | length) &gt; 0 or .grade == "D" or .grade == "F")'
+          n=$(jq --argjson s "$since" --arg w "$ONLY_WARNINGS" "[$pick] | length" new.json)
+          if [ "$n" -gt 0 ]; then
+            jq -r --argjson s "$since" --arg w "$ONLY_WARNINGS" "$pick | \"- \\(.kind): \\(.title) (\\(.address))\"" new.json &gt; body.md
+            echo "Details: https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/" &gt;&gt; body.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "New on Koinos: $n in the last day" --body-file body.md
+          fi</pre></div>
+
+    <h2>Code example</h2>
+    <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/new.json');
+const { items } = await res.json();
+// Each item: { kind ('token' | 'contract' | 'pool' | 'upgrade'), address, time, title, grade, maker, flags }
+console.log(items.filter((x) =&gt; x.kind === 'token').map((x) =&gt; x.title));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Every 30 minutes the site's build adds the newest mainnet blocks to chain memory, then writes the last 30 days of uploads into <code>new.json</code>, with names from our checked lists and the contract audit, grades from Every token, graded, and look-alike checks from the token list.</li>
+        <li>Upload times come from each block. Older uploads that came from the first scan show an estimated time ("about").</li>
+        <li>This page and the alert read only <code>new.json</code>. They never read the chain, sign or send anything.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos explorers show the newest blocks and transactions, but not a plain list of new contracts and tokens with warning signs, and no alert for them. Code and tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/new-on-koinos">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

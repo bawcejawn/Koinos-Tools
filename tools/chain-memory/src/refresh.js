@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { codeSha256, readOnlyRpc, tokenInfo, uploadsIn } from '../../token-list/src/chain-scan.js';
+import { codeSha256, isBlockTime, readOnlyRpc, tokenInfo, uploadsIn } from '../../token-list/src/chain-scan.js';
 import { MAINNET_CHAIN_ID } from '../../token-list/src/token-list.js';
 import { DATA_DIR } from './memory.js';
 import { KOINOS_ADDRESS, parseUploads } from './summary.js';
@@ -38,6 +38,7 @@ export function checkMemory(memory, { chainId = MAINNET_CHAIN_ID, base = null } 
   }
   if (!Array.isArray(memory.uploads) || memory.uploads.some((u) => !seen.has(u?.contract) || !(u.height <= index.scannedTo))) problems.push('uploads do not match the contracts');
   else if (memory.uploads.some((u) => u.payer !== undefined && !KOINOS_ADDRESS.test(String(u.payer)))) problems.push('an upload names a payer that is not an address');
+  else if (memory.uploads.some((u) => u.time !== undefined && !isBlockTime(u.time))) problems.push('an upload has a time that is not a block time');
   if (base) {
     if (index.scannedTo < base.index.scannedTo) problems.push('older than the starting copy');
     if (base.index.contracts.some((c) => !seen.has(c.address))) problems.push('misses contracts the starting copy has');
@@ -209,7 +210,7 @@ export function writeMemoryDir(dir, { index, uploads, progress }) {
   mkdirSync(dir, { recursive: true });
   const files = {
     'contract-index.json': `${JSON.stringify(index, null, 1)}\n`,
-    'uploads.jsonl': uploads.map((u) => JSON.stringify({ contract: u.contract, height: u.height, tx: u.tx, ...(u.payer ? { payer: u.payer } : {}) })).join('\n') + '\n',
+    'uploads.jsonl': uploads.map((u) => JSON.stringify({ contract: u.contract, height: u.height, tx: u.tx, ...(u.payer ? { payer: u.payer } : {}), ...(u.time ? { time: u.time } : {}) })).join('\n') + '\n',
     'scan-progress.json': `${JSON.stringify(progress, null, 2)}\n`,
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, `${name}.part`), text);
