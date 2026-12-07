@@ -52,10 +52,17 @@ Node 22 or newer. A page test that needs a browser is `tools/<id>/e2e/*.e2e.js` 
 
 ## Pull requests opened
 
+Merge order: 139, then 140. They do not depend on each other. Either can merge first. `docs/HANDOFF.md` will conflict; keep the copy from the latest branch (140, until a newer one exists).
+
 1. https://github.com/bawcejawn/Koinos-Tools/pull/139 on `cursor/chain-memory-blank-fingerprint-ade6`. Chain memory crash (UX review fix 3).
    - Ready to merge after CI is green. `npm test` passed here (2319 pass, 0 fail) and `npm run test:chain-memory` passed.
    - The page no longer crashes when a contract has no code fingerprint. A `?address=` link fills the box even if the overview fails. Try KOIN and Try A Few Pools work. An empty look-up says what to type. The real "data last updated" time is shown.
    - It does not upload anything and does not touch a wallet.
+
+2. https://github.com/bawcejawn/Koinos-Tools/pull/140 on `cursor/hide-stray-null-text-ade6`. Stray word "null" (UX review fix 5).
+   - Ready to merge after CI is green. `npm test` passed here (0 fail). Browser checks passed: wallet history page text, split the bill, and tip jar.
+   - Wallet history, Split the bill, and Tip jar no longer print the word null when a link, a note, or a warning is missing.
+   - Read only. Nothing is signed.
 
 ## Merge order
 
@@ -63,13 +70,9 @@ Merge in the order the pull requests were opened. Later ones do not stack on ear
 
 ## In progress
 
-This branch, `cursor/hide-stray-null-text-ade6`, is UX review fix 5. The pull request link goes in the list above as soon as it is opened.
+Nothing is half-written. Pull requests 139 and 140 are open and waiting on CI.
 
-Cause: the browser prints the word "null" when a page passes a missing piece to `append` or `replaceChildren`. Wallet history did that under every "Made block" line (a block has no transaction link). Split the bill and Tip jar did it when there was no note and no name warning, and two missing pieces in a row became "nullnull".
-
-Fix: `keepNodes` in `site/assets/viewer.js` drops null and undefined. The three pages use it. Tests: `tests/viewer.test.js`, `tools/wallet-history/e2e/page-text.e2e.js` (added to `npm run test:wallet-history`), and a "no word null" check in the split-bill and tip-jar browser tests.
-
-Next after this pull request: UX review fix 4, the Kondor hang, merged with idea 78. New branch off `main`. Do not stack it on this branch. Details are in item 4 below.
+Next branch, off `main` (do not stack): UX review fix 4, the Kondor hang, together with idea 78. See item 4 below. After that, do fixes 1, 2, 6, 7, and 9 in that order. Fix 5 is pull request 140. Fix 3 is pull request 139.
 
 ## Remaining work, in order
 
@@ -79,9 +82,9 @@ Do the UX review's 30 fixes first. Numbers below match that list. Then the ideas
 
 1. Escrow. Do not deploy. The page already has an amber "not live" box. Make path 7 ("Trade with someone, no middleman") open a tool that works today. Sensible default: path 7 goes to Pay me links, with a second tile for Swap links. On the escrow page, put the A Few Pools escrow link as the big button at the top. Remove the sentence "On mainnet, Carl does it once and its address is filled in above." Put the deploy steps in the pull request for Carl (the repo already has `npm run build:escrow-contract` and `npm run test:escrow`). Home paths live in `site/assets/hub.js` and `site/index.html`.
 2. Airdrop claims and the "let people claim" option. Do not deploy. Banner at the top of `site/airdrop-claims/`, on the claim option in `site/airdrop/`, and on gift links, saying not live on mainnet yet, before anyone presses a button. Take claims out of path 6's "more like this" until it works. Deploy steps for Carl go in the pull request (`npm run build:claims-contract`, `npm run test:airdrop-claims`). Gift links: the contract is not on mainnet; say so at the top of the link section, and do not tick "Free to claim, add 0.2 KOIN" by default.
-3. Chain memory. IN THIS BRANCH. See pull request 1.
+3. Chain memory. DONE in pull request 139.
 4. Connect Kondor hang, merged with idea 78 (Connect Button Kit). `site/assets/wallet.js` already times out the header button (`withTimeout`), but each tool's own Connect button calls Kondor and disables other buttons with no cancel. Find every `connect-kondor` / "Waiting for Kondor" handler (allowances, wallet-proof, token-launch, airdrop-claims, community-polls, and the review's "8 tools"). After about 5 to 10 seconds say "Kondor not found" with the official install link, add Cancel, and do not leave other buttons grey. Build it once in `wallet.js` (or a small `site/assets/connect.js` loaded by `wallet.js`) and use it everywhere. Idea 78 also wants Koin Vault and WalletConnect. Default: Kondor timeout and install link now; Koin Vault only if the repo already has a safe pattern; WalletConnect only if it can be vendored and pinned with no new account. If WalletConnect needs a paid project id, skip it and say so. Tests: `tests/wallet-bar.test.js` and `npm run test:wallet-connect`.
-5. Stray "null" and "nullnull" text. Wallet history under every "Made block" line (`site/wallet-history/`). Split the bill page (`site/split-bill/`). Tip jar visitor page (`site/tip-jar/`). Hide empty fields. Add a test that a missing memo or name renders as nothing, not the word null.
+5. Stray "null" text. DONE in pull request 140. `keepNodes` in `site/assets/viewer.js`. Do not redo it.
 6. Split the bill: a line like "Bad: abc" or "Neg: -5" is accepted as a name. Reject a bad amount after the colon and say so next to the button. `tools/split-bill/`.
 7. Token launch: steps 1 to 4 accept supply -5, 99 decimals, and a 50% tax, and only Review complains. Check each field as it is typed, in red, and show "you will need about N KOIN" at the top. `site/token-launch/`. Mana numbers: a contract upload is about 36 Mana, so about 40 KOIN with a little room. Do not invent a tighter number. The page must still refuse a real mainnet send from this agent.
 8. Token lock, community polls, DAO voting, and multisig have nothing to open on a first visit. Do not deploy a shared lock to mainnet. Default: a clearly labelled sample that is read-only, plus a one-line reason under every grey Review button ("Open a lock first", "Open a poll first", "Open a multisig first"). If no real mainnet sample address exists in the repo, say "no shared contract on mainnet yet" at the top and pre-fill the practice-chain example only when the network is the local chain. Do not invent a mainnet address.
