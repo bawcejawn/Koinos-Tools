@@ -317,7 +317,7 @@ export const CHAPTERS = [
         text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/swap.html?ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
       },
       {

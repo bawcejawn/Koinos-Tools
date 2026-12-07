@@ -39,14 +39,13 @@ test('scripts from this site only; links to A Few Pools open safely; build copie
   assert.ok(TOOL_SOURCES.includes('tools/swap-links/src'));
 });
 
-test('the picture book\'s A Few Pools swap links use the real format with token addresses and ref=book', () => {
+test('the picture book\'s A Few Pools swap link opens the swap page, not the KOIN to UP pair', () => {
   const book = read('site/book/chapters.js');
   const hrefs = [...book.matchAll(/https:\/\/afewpools\.com\/swap\.html[^'"]*/g)].map((m) => m[0]);
-  assert.ok(hrefs.length >= 1);
-  for (const h of hrefs) {
-    const u = new URL(h);
-    assert.match(u.searchParams.get('from') ?? '', /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/, h);
-    assert.match(u.searchParams.get('to') ?? '', /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/, h);
-    assert.equal(u.searchParams.get('ref'), 'book', h);
-  }
+  assert.deepEqual(hrefs, ['https://afewpools.com/swap.html?ref=book']);
+  const u = new URL(hrefs[0]);
+  assert.equal(u.searchParams.get('ref'), 'book');
+  assert.equal(u.searchParams.get('from'), null);
+  assert.equal(u.searchParams.get('to'), null);
+  assert.doesNotMatch(book, /17t977jJZ7DYKPQsjqtStbpvmde1DditXW/, 'UP is not the book\'s swap');
 });
