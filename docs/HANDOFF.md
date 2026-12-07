@@ -52,8 +52,9 @@ Node 22 or newer. A page test that needs a browser is `tools/<id>/e2e/*.e2e.js` 
 
 ## Pull requests opened
 
-1. Branch `cursor/chain-memory-blank-fingerprint-ade6`. Chain memory crash. Not opened yet when this copy of the file was written. Update this line with the link as soon as the pull request exists.
-   - Ready to merge after CI is green: the page no longer crashes when a contract has no code fingerprint, a `?address=` link fills the box even if the overview fails, Try KOIN and Try A Few Pools work, an empty look-up says what to type, and the real "data last updated" time is shown.
+1. https://github.com/bawcejawn/Koinos-Tools/pull/139 on `cursor/chain-memory-blank-fingerprint-ade6`. Chain memory crash (UX review fix 3).
+   - Ready to merge after CI is green. `npm test` passed here (2319 pass, 0 fail) and `npm run test:chain-memory` passed.
+   - The page no longer crashes when a contract has no code fingerprint. A `?address=` link fills the box even if the overview fails. Try KOIN and Try A Few Pools work. An empty look-up says what to type. The real "data last updated" time is shown.
    - It does not upload anything and does not touch a wallet.
 
 ## Merge order
@@ -62,7 +63,9 @@ Merge in the order the pull requests were opened. Later ones do not stack on ear
 
 ## In progress
 
-Chain memory fix, on `cursor/chain-memory-blank-fingerprint-ade6`. Code and tests are in the branch. Next step for a new agent if this pull request is not open yet: run `npm test` and `npm run test:chain-memory`, take desktop and 390px screenshots, push, and open the pull request. Then start item 4 below (Kondor), from a new branch off `main` (this fix does not block it).
+Pull request 139 is open. Next: UX review fix 5, the stray word "null" on Wallet history, Split the bill, and Tip jar. Start from a new branch off `main`. The cause is already known: `element.append(null)` and `replaceChildren(..., null)` turn a missing piece into the text "null". Two missing pieces in a row become "nullnull". Wallet history does this for every "Made block" line because a block has no transaction link. Split the bill and Tip jar do it when there is no note and no name warning.
+
+Do not start Kondor (fix 4) in the same branch. It is larger. Do it right after the null-text pull request.
 
 ## Remaining work, in order
 
