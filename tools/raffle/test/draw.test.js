@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  ALTERNATES, SPEC_VERSION, announcementText, canonicalize, checkAnnouncement, checkIds, draw, hashEntries, parseEntries, pickIndex,
+  ALTERNATES, SPEC_VERSION, announcementText, canonicalize, checkAnnouncement, checkIds, draw, hashEntries, officialRulesText, parseEntries, pickIndex,
   resultText, seedText, startHeight, streamWord,
 } from '../src/draw.js';
 
@@ -127,6 +127,25 @@ test('the start block, the announcement and the result text', () => {
   assert.match(text, new RegExp(FIVE_HASH));
   assert.match(text, /Winners: 2, plus 2 alternates/);
   assert.match(text, /5 blocks from height 1200 \(about Thu, 01 Jan 1970/);
+});
+
+test('free-entry rules refuse a paid giveaway and ride along in the post', () => {
+  const fields = { prize: '3 stickers', host: 'Sam', who: 'Anyone. One entry each.', how: 'Reply with your @name.', free: true };
+  const rules = officialRulesText(fields);
+  assert.match(rules, /Entry is free/);
+  assert.match(rules, /No purchase necessary/);
+  assert.match(rules, /Prize: 3 stickers/);
+  assert.match(rules, /not legal advice/);
+  assert.throws(() => officialRulesText({ ...fields, free: false }), /Entry is free/);
+  assert.throws(() => officialRulesText({ ...fields, prize: '' }), /Prize/);
+  assert.throws(() => officialRulesText({ ...fields, how: 'https://pay.example/buy' }), /web links/);
+  assert.throws(() => officialRulesText({ ...fields, host: 'x'.repeat(161) }), /under 160/);
+  const post = announcementText({ hash: FIVE_HASH, start: 1200, winners: 1, entries: 5, networkLabel: 'Koinos mainnet', link: 'https://x/raffle/', rules });
+  assert.match(post, /Entry list fingerprint/);
+  assert.match(post, /Official rules/);
+  assert.match(post, /Prize: 3 stickers/);
+  const plain = announcementText({ hash: FIVE_HASH, start: 1200, winners: 1, entries: 5, networkLabel: 'Koinos mainnet', link: 'https://x/raffle/' });
+  assert.doesNotMatch(plain, /Official rules/);
 });
 
 test('result text lists blocks, seed, winners and alternates', async () => {
