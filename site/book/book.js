@@ -10,6 +10,7 @@ import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
 import { TOOLS_BASE } from './where.js';
+import { shuffledOptions } from './quiz-order.js';
 
 const STORE = 'koinos-tools.book.v1';
 const PRACTICE = 'koinos-tools.book.practice.v1';
@@ -229,12 +230,12 @@ function quizBox(page) {
   const row = make('div', 'quiz-options');
   const said = make('p', 'quiz-say');
   said.setAttribute('aria-live', 'polite');
-  page.quiz.options.forEach((option, i) => {
-    const b = make('button', 'quiz-btn', option);
+  for (const option of shuffledOptions(page.quiz.options, page.quiz.answer)) {
+    const b = make('button', 'quiz-btn', option.text);
     b.type = 'button';
     b.addEventListener('click', () => {
       for (const other of row.querySelectorAll('button')) other.classList.remove('right', 'wrong');
-      if (i === page.quiz.answer) {
+      if (option.correct) {
         b.classList.add('right');
         const first = !progress.stars.has(page.id);
         progress.stars.add(page.id);
@@ -246,12 +247,12 @@ function quizBox(page) {
       } else {
         b.classList.add('wrong');
         said.className = 'quiz-say oops';
-        said.textContent = 'Not quite. Try again!';
+        said.textContent = `Not quite. Hint: ${page.quiz.why} Try again!`;
         playMove('wiggle');
       }
     });
     row.append(b);
-  });
+  }
   box.append(row, said);
   return box;
 }
