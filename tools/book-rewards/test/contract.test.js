@@ -65,7 +65,7 @@ test('the code keeps the promises: coins only from claims, once per wallet, seal
 test('the book\'s tokens: BUN and FLOUR airdrops, much less FLOUR than BUN, all valid', () => {
   const bun = checkSettings(BOOK_TOKENS.BUN);
   const flour = checkSettings(BOOK_TOKENS.FLOUR);
-  assert.deepEqual(bun.drops.map((d) => d.id), ['welcome', 'holders']);
+  assert.deepEqual(bun.drops.map((d) => d.id).slice(0, 2), ['welcome', 'holders']);
   assert.ok(bun.drops.find((d) => d.id === 'holders').needs_balance > 0n, 'holders airdrop needs BUN');
   const total = (s) => s.drops.reduce((t, d) => t + d.amount, 0n);
   assert.ok(total(flour) * 5n <= total(bun), 'much less FLOUR than BUN per reader');
@@ -107,4 +107,21 @@ test('KCS-4 writes refuse zero values and sends to the token itself; pre-load ch
   assert.match(body('transfer'), /args\.to, this\.contractId/);
   assert.match(body('burn'), /args\.value > 0/);
   for (const space of ['balances', 'allowances', 'claimed']) assert.match(body('initialize'), new RegExp(`this\\.${space}\\.get\\(new Uint8Array\\(0\\)\\)`));
+});
+
+test('every airdrop the book offers is on the token, with the same amount (airdrops are fixed forever)', async () => {
+  const { AIRDROPS } = await import('../../../site/book/ledger.js');
+  const onChainId = (id) => (id === 'flour' ? 'market' : id); // the book's "flour" airdrop is FLOUR's "market"
+  const E8 = 10n ** 8n;
+  const offered = new Set();
+  for (const [id, a] of Object.entries(AIRDROPS)) {
+    const drop = checkSettings(BOOK_TOKENS[a.token]).drops.find((d) => d.id === onChainId(id));
+    assert.ok(drop, `${a.token} has no airdrop "${onChainId(id)}" for the book's "${id}"`);
+    assert.equal(drop.amount, a.amount * E8, id);
+    assert.equal(drop.needs_balance > 0n, Boolean(a.onlyHolders), id);
+    offered.add(`${a.token}|${onChainId(id)}`);
+  }
+  for (const sym of ['BUN', 'FLOUR']) {
+    for (const d of BOOK_TOKENS[sym].drops) assert.ok(offered.has(`${sym}|${d.id}`), `${sym} airdrop ${d.id} is not in the book`);
+  }
 });

@@ -131,7 +131,8 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(done.read.proven, true);
     assert.equal(done.read.sealed, true);
     assert.equal(done.read.knownTemplate, TEMPLATE);
-    assert.deepEqual(done.read.info.drops.map((d) => [d.id, d.amount, d.needsBalance, d.claims]), [['welcome', 100n * E8, 0n, 0n], ['holders', 50n * E8, E8, 0n]]);
+    assert.deepEqual(done.read.info.drops.map((d) => [d.id, d.amount, d.needsBalance, d.claims]), BOOK_TOKENS.BUN.drops.map((d) => [d.id, d.amount, d.needs_balance, 0n]));
+    assert.deepEqual(done.read.info.drops.slice(0, 2).map((d) => [d.id, d.amount, d.needsBalance]), [['welcome', 100n * E8, 0n], ['holders', 50n * E8, E8]]);
     assert.equal(await supply(BUN), 0n, 'no coins exist until someone claims');
     const kcs4 = (await fns(BUN).get_info({})).result;
     assert.deepEqual(kcs4, { name: 'Bun Coin', symbol: 'BUN', decimals: 8 });
@@ -151,6 +152,18 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(await supply(BUN), 200n * E8);
     const r = (await readRewardToken({ provider, nodeUrl }, BUN)).info;
     assert.equal(r.drops[0].claims, 2n);
+  });
+
+  await t.test('chapter bonus airdrops: each once per wallet, on their own', async () => {
+    const reader = await chain.newAccount({ koin: '100', token: '0' });
+    let want = 0n;
+    for (const d of BOOK_TOKENS.BUN.drops.filter((x) => x.id.startsWith('bonus-'))) {
+      await claim(reader, BUN, d.id);
+      want += d.amount;
+      assert.equal(await balance(BUN, reader.getAddress()), want, d.id);
+      await assert.rejects(claim(reader, BUN, d.id), /already claimed/, d.id);
+    }
+    assert.equal(want, 80n * E8);
   });
 
   await t.test('the claim event is on the chain', async () => {

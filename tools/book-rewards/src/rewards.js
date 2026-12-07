@@ -37,12 +37,20 @@ export const BOOK_TOKENS = Object.freeze({
     drops: [
       { id: 'welcome', amount: 100n * E8, needs_balance: 0n, max_claims: 0n },
       { id: 'holders', amount: 50n * E8, needs_balance: 1n * E8, max_claims: 0n },
+      // Chapter bonuses (site/book/ledger.js CHAPTER_BONUS): the book offers each one when a reader finishes
+      // that chapter. Airdrops are fixed forever at set up, so they are listed here before BUN goes to mainnet.
+      { id: 'bonus-first-coins', amount: 10n * E8, needs_balance: 0n, max_claims: 0n },
+      { id: 'bonus-safe', amount: 10n * E8, needs_balance: 0n, max_claims: 0n },
+      { id: 'bonus-friends', amount: 10n * E8, needs_balance: 0n, max_claims: 0n },
+      { id: 'bonus-your-coin', amount: 20n * E8, needs_balance: 0n, max_claims: 0n },
+      { id: 'bonus-night', amount: 30n * E8, needs_balance: 0n, max_claims: 0n },
     ],
   },
   FLOUR: {
     name: 'Flour', symbol: 'FLOUR', decimals: 8,
     drops: [
       { id: 'market', amount: 20n * E8, needs_balance: 0n, max_claims: 0n },
+      { id: 'bonus-market', amount: 2n * E8, needs_balance: 0n, max_claims: 0n },
     ],
   },
 });
