@@ -47,7 +47,7 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 
 ## In progress
 
-This branch `cursor/book-quiz-shuffle-ade6`: quiz answers are shuffled, and a wrong tap shows the page's hint. Pull request link goes here when opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/148 shuffles the quiz answers and shows a hint. Ready after CI is green.
 
 https://github.com/bawcejawn/Koinos-Tools/pull/146 is the one wallet bar and shorter phone header. Ready after CI is green.
 
