@@ -43,17 +43,17 @@ test('the story opens chapter by chapter; extra chapters come last, have no step
   assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
 });
 
-test('every chapter bonus belongs to a story chapter, and FLOUR bonuses stay much smaller than BUN', () => {
+test('every chapter bonus belongs to a story chapter, and BUN bonuses stay much smaller than FLOUR', () => {
   const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
-  let bun = 0n;
   let flour = 0n;
+  let bun = 0n;
   for (const [id, b] of Object.entries(CHAPTER_BONUS)) {
     assert.ok(ids.has(id), `${id} is a story chapter`);
-    assert.ok(['BUN', 'FLOUR'].includes(b.token));
+    assert.ok(['FLOUR', 'BUN'].includes(b.token));
     assert.ok(b.amount > 0n && b.amount <= 50n);
-    if (b.token === 'BUN') bun += b.amount; else flour += b.amount;
+    if (b.token === 'FLOUR') flour += b.amount; else bun += b.amount;
   }
-  assert.ok(flour * 10n <= bun, 'much less FLOUR than BUN');
+  assert.ok(bun * 5n <= flour, 'much less BUN than FLOUR (Carl, 2026-12-07: FLOUR is the plentiful coin)');
 });
 
 test('pages only name tools that exist in tools.json', () => {

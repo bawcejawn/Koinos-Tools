@@ -109,19 +109,24 @@ test('KCS-4 writes refuse zero values and sends to the token itself; pre-load ch
   for (const space of ['balances', 'allowances', 'claimed']) assert.match(body('initialize'), new RegExp(`this\\.${space}\\.get\\(new Uint8Array\\(0\\)\\)`));
 });
 
-test('every airdrop the book offers is on the token, with the same amount (airdrops are fixed forever)', async () => {
+test('every airdrop the book offers is on the real token, with the same amount (airdrops are fixed forever)', async () => {
+  // Carl, 2026-12-07: FLOUR (tools/book-flour, taxed) is the plentiful coin and gets the big airdrops; the book
+  // hands out only two small BUN airdrops. Each book airdrop names its id on the real token (`drop`).
   const { AIRDROPS } = await import('../../../site/book/ledger.js');
-  const onChainId = (id) => (id === 'flour' ? 'market' : id); // the book's "flour" airdrop is FLOUR's "market"
+  const { BOOK_FLOUR } = await import('../../book-flour/src/flour.js');
+  const onChain = { BUN: checkSettings(BOOK_TOKENS.BUN), FLOUR: checkSettings(BOOK_FLOUR) };
   const E8 = 10n ** 8n;
-  const offered = new Set();
+  const used = new Set();
+  const total = { BUN: 0n, FLOUR: 0n };
   for (const [id, a] of Object.entries(AIRDROPS)) {
-    const drop = checkSettings(BOOK_TOKENS[a.token]).drops.find((d) => d.id === onChainId(id));
-    assert.ok(drop, `${a.token} has no airdrop "${onChainId(id)}" for the book's "${id}"`);
+    const drop = onChain[a.token].drops.find((d) => d.id === a.drop);
+    assert.ok(drop, `${a.token} has no airdrop "${a.drop}" for the book's "${id}"`);
     assert.equal(drop.amount, a.amount * E8, id);
     assert.equal(drop.needs_balance > 0n, Boolean(a.onlyHolders), id);
-    offered.add(`${a.token}|${onChainId(id)}`);
+    assert.ok(!used.has(`${a.token}|${a.drop}`), `two book airdrops use ${a.token} ${a.drop}`);
+    used.add(`${a.token}|${a.drop}`);
+    total[a.token] += a.amount;
   }
-  for (const sym of ['BUN', 'FLOUR']) {
-    for (const d of BOOK_TOKENS[sym].drops) assert.ok(offered.has(`${sym}|${d.id}`), `${sym} airdrop ${d.id} is not in the book`);
-  }
+  for (const d of onChain.FLOUR.drops) assert.ok(used.has(`FLOUR|${d.id}`), `FLOUR airdrop ${d.id} is not in the book`);
+  assert.ok(total.BUN * 5n <= total.FLOUR, 'much less BUN than FLOUR in the book');
 });

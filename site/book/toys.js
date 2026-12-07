@@ -63,7 +63,7 @@ export const TOYS = {
   escrow(root) {
     let state = {};
     const said = make('p', { className: 'toy-say', 'aria-live': 'polite' });
-    const a = button('Sam puts in 10 BUN', () => step('a'));
+    const a = button('Sam puts in 10 FLOUR', () => step('a'));
     const b = button('Lee puts in 5 KOIN', () => step('b'));
     const t = button('⏰ Time runs out', () => step('timeout'), 'toy-btn secondary');
     const reset = button('Start again', () => { state = {}; for (const x of [a, b, t]) x.disabled = false; say(said, 'The box is empty.'); }, 'toy-btn secondary');
@@ -72,7 +72,7 @@ export const TOYS = {
       a.disabled = state.a || Boolean(state.done);
       b.disabled = state.b || Boolean(state.done);
       t.disabled = Boolean(state.done);
-      if (state.done === 'swapped') say(said, '🎉 Both are in, so the swap happened! Sam got 5 KOIN, Lee got 10 BUN.');
+      if (state.done === 'swapped') say(said, '🎉 Both are in, so the swap happened! Sam got 5 KOIN, Lee got 10 FLOUR.');
       else if (state.done === 'refunded') say(said, 'Time ran out. Everyone got back what they put in. Nobody lost anything.', false);
       else say(said, `${state.a ? 'Sam is in.' : 'Waiting for Sam.'} ${state.b ? 'Lee is in.' : 'Waiting for Lee.'}`);
     }
