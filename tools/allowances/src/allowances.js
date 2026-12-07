@@ -74,7 +74,23 @@ export const LIMITS = Object.freeze({
   historyPage: 100, // account history entries per call
   historyEntries: 2000, // newest entries scanned for approvals
   tokens: 100, // tokens checked per wallet
+  retryWaitsMs: [1000, 3000, 8000], // public nodes drop some reads in a burst: wait and ask again before giving up
 });
+
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+// Runs fn again after each wait when the node gives no answer (a dropped or broken read). An answer from the
+// chain itself (ChainAnswer) is never retried: it would say the same again.
+async function retried(fn, waits) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (error instanceof ChainAnswer || attempt >= waits.length) throw error;
+      await sleep(waits[attempt]);
+    }
+  }
+}
 
 const ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{25,35}$/;
 
@@ -333,7 +349,7 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
   onProgress({ step: 'history' });
   let history;
   try {
-    history = await findApprovedTokens(provider, owner, { pageSize: max.historyPage, maxEntries: max.historyEntries, untilTransaction });
+    history = await retried(() => findApprovedTokens(provider, owner, { pageSize: max.historyPage, maxEntries: max.historyEntries, untilTransaction }), max.retryWaitsMs);
   } catch (error) {
     history = { tokens: [], scanned: 0, complete: false, available: true, error: plain(error) };
   }
@@ -347,8 +363,8 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
   for (const [index, address] of list.entries()) {
     onProgress({ step: 'token', index, total: list.length, address });
     try {
-      const allowances = await listAllowances(provider, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages });
-      const info = await readTokenInfo(provider, address);
+      const allowances = await retried(() => listAllowances(provider, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages }), max.retryWaitsMs);
+      const info = await retried(() => readTokenInfo(provider, address), max.retryWaitsMs);
       if (!allowances.supported) {
         // A well-known token (KOIN, VHP) always has get_allowances: if it says no, the node failed.
         if (knownTokens.includes(address)) result.failed.push({ address, message: `the node could not list allowances (${allowances.reason})` });

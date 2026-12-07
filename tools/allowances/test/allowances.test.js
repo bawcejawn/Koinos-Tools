@@ -133,7 +133,7 @@ test('an error that is not an answer from the node is reported, never read as "n
   for (const error of [new TypeError('fetch failed'), new NodeError('no answer', { kind: 'network' })]) {
     const node = fakeNode({ readError: error });
     await assert.rejects(listAllowances(node, token, owner), (e) => e === error);
-    const result = await checkWallet(node, owner, { extraTokens: [token] });
+    const result = await checkWallet(node, owner, { extraTokens: [token], limits: { retryWaitsMs: [] } });
     assert.equal(result.failed.length, 1);
     assert.equal(result.unsupported.length, 0);
   }
@@ -209,7 +209,35 @@ test('checkAccountAllowances: complete only when every part was read', async () 
   assert.equal(unreadable.complete, false);
   assert.deepEqual(unreadable.unreadable.map((t) => t.address), [odd]);
   // A node that fails while reading a token's allowances.
-  assert.equal((await checkAccountAllowances(fakeNode({ tokens, history: { [owner]: [] }, readError: new TypeError('fetch failed') }), owner, { extraTokens: [tok] })).complete, false);
+  assert.equal((await checkAccountAllowances(fakeNode({ tokens, history: { [owner]: [] }, readError: new TypeError('fetch failed') }), owner, { extraTokens: [tok], limits: { retryWaitsMs: [] } })).complete, false);
+});
+
+test('checkWallet: reads a busy node drops are asked again after a wait, so one dropped read does not stop a set-up', async () => {
+  const owner = newAddress();
+  const tok = newAddress();
+  const node = fakeNode({ tokens: { [tok]: { allowances: { [owner]: {} } } }, history: { [owner]: [] } });
+  const call = node.call;
+  const read = node.readContract;
+  let drops = 0;
+  // The first history read and the first two token reads get no answer, like a public node in a burst.
+  node.call = async (method, params) => {
+    if (method === 'account_history.get_account_history' && drops === 0) { drops += 1; throw new TypeError('Failed to fetch'); }
+    return call(method, params);
+  };
+  node.readContract = async (params) => {
+    if (drops < 3) { drops += 1; throw new NodeError('timeout', { kind: 'timeout' }); }
+    return read(params);
+  };
+  const r = await checkAccountAllowances(node, owner, { extraTokens: [tok], limits: { retryWaitsMs: [1, 1, 1] } });
+  assert.equal(drops, 3);
+  assert.equal(r.complete, true);
+  assert.equal(r.failed.length, 0);
+  // A node that never answers still ends as "could not check", after the waits.
+  const dead = fakeNode({ tokens: {}, history: { [owner]: [] }, readError: new NodeError('timeout', { kind: 'timeout' }) });
+  const reads = () => dead.calls.filter((c) => c[0] === 'read').length;
+  const gone = await checkAccountAllowances(dead, owner, { extraTokens: [tok], limits: { retryWaitsMs: [1, 1] } });
+  assert.equal(gone.complete, false);
+  assert.equal(reads(), 3, 'one read and two more after the waits');
 });
 
 test('findApprovedTokens: a node without account history says so', async () => {
@@ -246,7 +274,7 @@ test('checkWallet: a dead node shows as failed tokens, and history trouble does 
   const owner = newAddress();
   const token = newAddress();
   const down = fakeNode({ readError: new NodeError('the node did not answer in time', { kind: 'timeout' }), historyError: new NodeError('x', { kind: 'network' }) });
-  const result = await checkWallet(down, owner, { extraTokens: [token] });
+  const result = await checkWallet(down, owner, { extraTokens: [token], limits: { retryWaitsMs: [] } });
   assert.equal(result.rows.length, 0);
   assert.equal(result.failed.length, 1);
   assert.equal(result.failed[0].address, token);
