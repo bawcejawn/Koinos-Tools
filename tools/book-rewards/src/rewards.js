@@ -169,9 +169,12 @@ export async function readRewardToken({ provider, nodeUrl }, address) {
  * Sets up a new reward token. signer is a NEW, empty wallet account (it signs and pays the Mana; after this its
  * key can do nothing for the token). Refused when the account has given token allowances.
  */
-export async function setupRewardToken({ provider, nodeUrl, signer, bytecode, settings, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
+export async function setupRewardToken({ provider, nodeUrl, signer, bytecode, settings, network, extraTokens = [], waitMs = 90_000, onStep = () => {}, payer }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const wallet = signer.getAddress();
+  // payer (optional): another account (the owner's main wallet) pays the set-up's Mana, so no KOIN has to sit on the
+  // token's address, where it would stay forever. The signer must then sign for both (the token account, then payer).
+  if (payer !== undefined && (!ADDRESS.test(String(payer)) || payer === wallet)) throw new Error('The paying wallet must be another account than the token. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
@@ -182,8 +185,8 @@ export async function setupRewardToken({ provider, nodeUrl, signer, bytecode, se
   if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s). Create a NEW account in Kondor for the token. Nothing was sent.`);
   if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet, bytecode, settings })));
-  const verify = (tx, extra) => verifySetupTransaction(tx, { wallet, operations }, { chainId, network, ...extra });
-  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: wallet } });
+  const verify = (tx, extra) => verifySetupTransaction(tx, { wallet, operations }, { chainId, network, ...(payer ? { payer } : {}), ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: payer ?? wallet, ...(payer ? { payee: wallet } : {}) } });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
   const sent = await signAndSend(transaction, verify, onStep, waitMs);

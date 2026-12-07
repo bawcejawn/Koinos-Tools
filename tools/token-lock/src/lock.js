@@ -559,9 +559,14 @@ export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_benefici
 
 // ---------- checking what the wallet signs ----------
 
+// payer: the account the transaction is for. expect.payer (optional): another account that pays its Mana; the
+// transaction must then name `payer` as its payee (its nonce and signature are that account's).
 export function checkHeader(h, payer, expect, refuse) {
-  if (h.payer !== payer) refuse('another account pays for it');
-  if (h.payee && h.payee !== payer) refuse('another account is its payee');
+  const paidBy = expect.payer ?? payer;
+  if (h.payer !== paidBy) refuse('another account pays for it');
+  if (paidBy !== payer) {
+    if (h.payee !== payer) refuse('another account is its payee');
+  } else if (h.payee && h.payee !== payer) refuse('another account is its payee');
   // A wallet may write base64 header fields its own way (+/ and padding): compare the bytes, not the text.
   if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
   if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');

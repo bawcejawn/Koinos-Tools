@@ -395,6 +395,28 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(done.read.sealed, true);
   });
 
+  await t.test('the owner\'s main wallet pays the set-up Mana: the token account needs no KOIN at all', async () => {
+    const main = await chain.newAccount({ koin: '500', token: '0' });
+    const tokenKey = await chain.newAccount({ koin: '0', token: '0' });
+    const settings = { ...BOOK_TOKENS.BUN, name: 'Paid Bun', symbol: 'PBUN' };
+    // the token account signs (the upload is its), then the main wallet (it pays)
+    const both = { getAddress: () => tokenKey.getAddress(), signTransaction: async (tx) => main.signTransaction(await tokenKey.signTransaction(tx)) };
+    await assert.rejects(setupRewardToken({ provider, nodeUrl, signer: both, payer: tokenKey.getAddress(), bytecode, settings, network: 'test' }), /another account than the token/);
+    await assert.rejects(setupRewardToken({ provider, nodeUrl, signer: tokenKey, payer: 'nope', bytecode, settings, network: 'test' }), /another account than the token/);
+    // only the token account signed: the chain wants the payer's signature too, so nothing happens
+    await assert.rejects(setupRewardToken({ provider, nodeUrl, signer: tokenKey, payer: main.getAddress(), bytecode, settings, network: 'test' }));
+    assert.equal((await readRewardToken({ provider, nodeUrl }, tokenKey.getAddress())).exists, false);
+    const before = BigInt((await provider.call('chain.get_account_rc', { account: main.getAddress() })).rc);
+    const done = await setupRewardToken({ provider, nodeUrl, signer: kondorLike(both), payer: main.getAddress(), bytecode, settings, network: 'test' });
+    assert.equal(done.read.proven, true);
+    assert.equal(done.read.sealed, true);
+    assert.equal(done.read.info.symbol, 'PBUN');
+    const after = BigInt((await provider.call('chain.get_account_rc', { account: main.getAddress() })).rc);
+    assert.ok(after < before, 'the main wallet paid the Mana');
+    await claim(alice, tokenKey.getAddress(), 'welcome');
+    assert.equal(await balance(tokenKey.getAddress(), ALICE), 100n * E8);
+  });
+
   await t.test('a capped airdrop stops at its limit; a second token has its own claims', async () => {
     const fKey = await chain.newAccount({ koin: '500', token: '0' });
     fKey.provider = provider;

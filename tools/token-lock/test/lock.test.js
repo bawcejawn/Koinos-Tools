@@ -348,3 +348,16 @@ test('the shared signing code refuses a wallet copy with changed operations befo
   const body = src.slice(src.indexOf('export function checkedSigner'), src.indexOf('export async function signAndSend'));
   assert.doesNotMatch(body, /catch/, 'checkedSigner never swallows a failed check');
 });
+
+test('another account may pay the Mana only when the header names it as payer and the set-up account as payee', async () => {
+  const { checkHeader, refuser } = await import('../src/lock.js');
+  const h = { chain_id: 'c', rc_limit: '1', nonce: 'KAE=', payer: WALLET, payee: LOCKER, operation_merkle_root: 'x' };
+  checkHeader(h, LOCKER, { payer: WALLET, header: h }, refuser);
+  assert.throws(() => checkHeader(h, LOCKER, {}, refuser), /another account pays/);
+  assert.throws(() => checkHeader({ ...h, payee: undefined }, LOCKER, { payer: WALLET }, refuser), /payee/);
+  assert.throws(() => checkHeader({ ...h, payee: OTHER }, LOCKER, { payer: WALLET }, refuser), /payee/);
+  assert.throws(() => checkHeader({ ...h, payer: OTHER }, LOCKER, { payer: WALLET }, refuser), /another account pays/);
+  // without a payer, a payee other than the account itself is still refused
+  assert.throws(() => checkHeader({ ...h, payer: LOCKER, payee: OTHER }, LOCKER, {}, refuser), /payee/);
+  checkHeader({ ...h, payer: LOCKER, payee: undefined }, LOCKER, {}, refuser);
+});

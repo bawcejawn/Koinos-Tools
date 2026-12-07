@@ -100,10 +100,26 @@ function kondorSigner(address) {
   };
 }
 
+// Signs for the new token account, then for the main wallet that pays its Mana (two Kondor windows).
+function pairSigner(account, payer) {
+  const token = kondorSigner(account);
+  const main = kondorSigner(payer);
+  return {
+    getAddress: () => account,
+    async signTransaction(transaction) {
+      return main.signTransaction(await token.signTransaction(transaction));
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
 function fillAccounts() {
-  for (const select of [...document.querySelectorAll('select.account'), $('owner')]) {
+  const first = { owner: 'Pick your main wallet', payer: 'The new account pays (its KOIN stays there forever)' };
+  for (const select of [...document.querySelectorAll('select.account'), $('owner'), $('payer')]) {
     const before = select.value;
-    select.replaceChildren(el('option', { value: '', text: select.id === 'owner' ? 'Pick your main wallet' : 'Pick the NEW account' }));
+    select.replaceChildren(el('option', { value: '', text: first[select.id] ?? 'Pick the NEW account' }));
     for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
     if (state.accounts.some((a) => a.address === before)) select.value = before;
   }
@@ -200,8 +216,10 @@ for (const button of document.querySelectorAll('button.setup')) {
     try {
       const { provider, nodeUrl, net } = conn();
       await checkNewAccount(provider, account, `${lower}-account`);
+      const payer = $('payer').value || undefined;
+      if (payer && payer === account) throw new Error('The wallet that pays the Mana must not be the new token account.');
       const done = await setupRewardToken({
-        provider, nodeUrl, signer: kondorSigner(account), bytecode: state.code.token, settings: BOOK_TOKENS[symbol], network: net.network,
+        provider, nodeUrl, signer: payer ? pairSigner(account, payer) : kondorSigner(account), payer, bytecode: state.code.token, settings: BOOK_TOKENS[symbol], network: net.network,
         extraTokens: await tokensToCheck(),
         onStep: (s) => { step = s; say(`${lower}-status`, STEPS[s] ?? s); },
       });

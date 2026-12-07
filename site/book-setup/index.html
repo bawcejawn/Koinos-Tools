@@ -40,7 +40,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>In Kondor, add three <strong>new</strong> accounts: "BUN token", "FLOUR token" and "Book sponsor".</li>
-      <li>Send each one a little KOIN for the set-up's Mana. Kondor's free test run shows the amount.</li>
+      <li>Send KOIN only to "Book sponsor" (about 60 for its set-up, plus what readers' claims need; you can take it back out). Pick your main wallet to pay for BUN and FLOUR.</li>
       <li>Press <strong>Connect Kondor</strong> and share all of them, plus your main wallet.</li>
       <li>Set up BUN, then FLOUR, then the sponsor. Check each one in Kondor before you accept.</li>
       <li>Send the sponsor KOIN from your main wallet, and paste the three addresses in the thread.</li>
@@ -63,6 +63,9 @@
         <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
         <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet.</p>
       </div>
+      <label for="payer">Who pays the Mana for BUN and FLOUR</label>
+      <select id="payer"><option value="">Connect Kondor first</option></select>
+      <p class="hint">Pick your main wallet: it pays, so the new token accounts need no KOIN (KOIN on a token's account stays there forever). Kondor then asks twice each time: once for the token account, once for your wallet.</p>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
