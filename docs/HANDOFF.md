@@ -44,16 +44,18 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 4. https://github.com/bawcejawn/Koinos-Tools/pull/142 Not-live banners and the home pay path (UX fixes 1 and 2).
 5. https://github.com/bawcejawn/Koinos-Tools/pull/144 Split the bill rejects a bad amount (UX fix 6).
 6. https://github.com/bawcejawn/Koinos-Tools/pull/146 Book: one wallet bar and a shorter phone header (book review 5 and 6).
+7. https://github.com/bawcejawn/Koinos-Tools/pull/148 Book: shuffle quiz answers and show a hint (book review 7).
+8. https://github.com/bawcejawn/Koinos-Tools/pull/149 Book: the swap link no longer opens KOIN to UP (book review 10, link only).
 
 ## In progress
 
-This branch `cursor/book-swap-link-ade6`: the book's A Few Pools swap link no longer opens KOIN to UP. It opens the swap page with no pair, because there is no BUN/FLOUR pool and this change does not create one. Pull request link goes here when opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/149 is the swap link. It opens the A Few Pools swap page with no pair. No pool was created. Ready after CI is green.
 
 https://github.com/bawcejawn/Koinos-Tools/pull/148 shuffles the quiz answers and shows a hint. Ready after CI is green.
 
 https://github.com/bawcejawn/Koinos-Tools/pull/146 is the one wallet bar and shorter phone header. Ready after CI is green.
 
-Next book tasks: update the readiness doc, rename practice coins, then off-by-default real BUN claims. Tools still to do: token launch field checks (UX fix 7), then fix 9.
+Next book tasks: update the readiness doc, rename practice coins, then off-by-default real BUN claims. The swap link is pull request 149. Tools still to do: token launch field checks (UX fix 7), then fix 9.
 
 ## Next, in order
 
