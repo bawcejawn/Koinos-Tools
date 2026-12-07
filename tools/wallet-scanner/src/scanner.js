@@ -680,6 +680,57 @@ export function verdict(findings) {
   return { level: 'ok', text: 'No problems found in what we could check.' };
 }
 
+// Findings that describe the scan itself, not something the wallet owner can fix.
+const HEALTH_SKIP = new Set(['retry', 'failed', 'coverage', 'tokens-verified']);
+
+function healthTodo(finding) {
+  return {
+    level: finding.level,
+    title: String(finding.title ?? ''),
+    detail: String(finding.detail ?? ''),
+    action: finding.action ?? null,
+  };
+}
+
+/**
+ * A 0 to 100 health score and a to-do list from findings. Pure: no reads.
+ * Each "fix now" item costs 25 points and each "look at this" item costs 10, down to 0.
+ * A finished scan with nothing to do is the "all fixed" celebration. A scan that did not
+ * load is never celebrated, even when the number is 100.
+ */
+export function healthScore(findings) {
+  const list = Array.isArray(findings) ? findings : [];
+  const unfinished = list.some((f) => f?.kind === 'retry' || f?.kind === 'failed' || (f?.kind === 'coverage' && f?.level === 'warning'));
+  const todos = [];
+  let score = 100;
+  for (const f of list) {
+    if (!f || HEALTH_SKIP.has(f.kind)) continue;
+    if (f.level === 'danger') {
+      score -= 25;
+      todos.push(healthTodo(f));
+    } else if (f.level === 'warning') {
+      score -= 10;
+      todos.push(healthTodo(f));
+    }
+  }
+  score = Math.max(0, score);
+  const fixed = !unfinished && score === 100 && todos.length === 0;
+  let label = 'Fix these first';
+  if (fixed) label = 'All fixed';
+  else if (unfinished && todos.length === 0) label = 'Not finished';
+  else if (score >= 80) label = 'Mostly healthy';
+  else if (score >= 50) label = 'Needs a look';
+  return {
+    score,
+    complete: !unfinished,
+    fixed,
+    todos,
+    label,
+    cheer: fixed ? 'All fixed. Nothing on this list can take your tokens. Nice work.' : '',
+    note: unfinished ? 'Some checks did not load, so this score is not final. Scan again in a minute.' : '',
+  };
+}
+
 /**
  * The whole scan for one address. Read only.
  * options: { url, owner, network ('mainnet' | 'test'), files: { tokenList, sourceIndex, watchlist },
