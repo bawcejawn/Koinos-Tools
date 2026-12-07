@@ -6,7 +6,9 @@ claims one of the token's airdrops. Carl's rules (2026-12-06):
 - No fixed supply. Coins exist only once readers claim them.
 - Each wallet claims each airdrop **once**. The wallet itself signs; no other contract can claim for it.
 - The airdrops are fixed forever at set up: an id, coins per claim, optionally "must already hold N" and
-  "at most N wallets". BUN: `welcome` 100, `holders` 50 (needs 1 BUN). FLOUR: `market` 20.
+  "at most N wallets". BUN: `welcome` 100, `holders` 50 (needs 1 BUN), and the chapter bonuses `bonus-first-coins` 10, `bonus-safe` 10,
+  `bonus-friends` 10, `bonus-your-coin` 20, `bonus-night` 30. FLOUR: `market` 20, `bonus-market` 2. A test keeps them
+  equal to the book's airdrops (`site/book/ledger.js`).
 - No owner, no mint, nobody can freeze or move anyone's coins. The code is locked forever (sealed: after
   set up the token's own address can do nothing, not even pay for a transaction).
 
