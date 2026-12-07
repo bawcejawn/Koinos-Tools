@@ -12,7 +12,7 @@ import { TODO_MARK } from '../scaffold/templates.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const CHANGED = ['site/tools.json', 'README.md', 'package.json', 'CLAUDE.md', '.github/workflows/ci.yml', 'scripts/build-site.js',
-  'docs/README.md', 'tests/tool-pages.test.js', 'site/book/chapters.js', 'site/book/art.js'];
+  'docs/README.md', 'tests/tool-pages.test.js', 'site/book/chapters.js', 'site/book/art.js', 'site/assets/topics.js'];
 
 function copy(t) {
   const dir = mkdtempSync(join(tmpdir(), 'kit-'));
@@ -95,6 +95,20 @@ test('the book page lands in a valid chapter and keeps the book valid', async (t
   assert.deepEqual(p.tools, ['kit-check']);
   assert.deepEqual(sceneProblems(p.scene), []);
   assert.ok(p.text.split(/\s+/).length <= 32);
+});
+
+test('the new tool goes in a menu section of its group: the first by default, or --topic', async (t) => {
+  const r = copy(t);
+  r.run('plan', 'kit-check', ...PLAN);
+  r.run('plan', 'kit-two', ...PLAN, '--name', 'Kit two');
+  r.run('kit-check');
+  r.run('kit-two', '--topic', 'pay');
+  const { TOPICS } = await import(`${pathToFileURL(join(r.dir, 'site/assets/topics.js')).href}?v=1`);
+  assert.equal(TOPICS.wallet[0].ids.at(-1), 'kit-check');
+  assert.equal(TOPICS.wallet.find((s) => s.id === 'pay').ids.at(-1), 'kit-two');
+  assert.equal(TOPICS.wallet.flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
+  r.run('plan', 'kit-three', ...PLAN, '--name', 'Kit three');
+  assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, safe, pay/);
 });
 
 test('build an app: app card page, on the app-page guard list', (t) => {

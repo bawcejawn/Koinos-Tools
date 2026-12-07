@@ -7,6 +7,7 @@
 //       builds a planned roadmap item: its page, code, tests, browser test, CI job, research note and
 //       book page, and switches it to live (Carl's rule: live in the pull request that builds it).
 //
+// --topic <section id> picks the menu section in site/assets/topics.js (default: the group's first one).
 // --type viewer (default): a read-only page: an address box, a Check button and a report (stats, what
 // it means, next steps). --type app: a page where people act: one app card with step cards (the shared
 // step guide), a Connect Kondor step and a "Check before you sign" box; signing is left for the tool.
@@ -43,7 +44,7 @@ export function parseArgs(argv) {
     if (a === '--dry-run') out.dryRun = true;
     else if (a.startsWith('--')) {
       const key = a.slice(2);
-      if (!['type', 'chapter', 'name', 'icon', 'tagline', 'category', 'summary', 'kind', 'root'].includes(key)) throw new KitError(`Unknown option ${a}`);
+      if (!['type', 'chapter', 'topic', 'name', 'icon', 'tagline', 'category', 'summary', 'kind', 'root'].includes(key)) throw new KitError(`Unknown option ${a}`);
       if (i + 1 >= argv.length) throw new KitError(`${a} needs a value`);
       out[key] = argv[++i];
     } else out._.push(a);
@@ -200,12 +201,30 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
     files.write('tests/tool-pages.test.js', insertBefore(guard, 'const ACTION_PAGES = [', '];', `, '${id}'`, 'tests/tool-pages.test.js'));
   }
 
+  // The site's menus and contents page: the tool goes in a section of its group (site/assets/topics.js).
+  let topic = null;
+  if (files.exists('site/assets/topics.js')) {
+    const topics = files.read('site/assets/topics.js');
+    const start = topics.indexOf(`\n  ${tool.category}: [\n`);
+    const end = start < 0 ? -1 : topics.indexOf('\n  ],', start);
+    if (start < 0 || end < 0) throw new KitError(`site/assets/topics.js has no sections for the group "${tool.category}"`);
+    const block = topics.slice(start, end);
+    const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: '([^']*)', ids: \[[^\]]*\] \}/g)];
+    if (!sections.length) throw new KitError(`site/assets/topics.js: no sections found for "${tool.category}"`);
+    topic = args.topic ?? sections[0][1];
+    const hit = sections.find((m) => m[1] === topic);
+    if (!hit) throw new KitError(`--topic must be one of the "${tool.category}" sections: ${sections.map((m) => m[1]).join(', ')}`);
+    const line = hit[0];
+    const added = line.replace(/\[([^\]]*)\]/, (_, ids) => `[${ids.trim() ? `${ids}, ` : ''}'${id}']`);
+    files.write('site/assets/topics.js', topics.slice(0, start) + block.replace(line, added) + topics.slice(end));
+  }
+
   // The picture book: a page in the chapter for its group.
   const book = files.read('site/book/chapters.js');
   if (!new RegExp(`\\n    id: '${chapter}',\\n`).test(book)) throw new KitError(`The book has no chapter "${chapter}" (see site/book/chapters.js)`);
   files.write('site/book/chapters.js', insertBefore(book, `\n    id: '${chapter}',\n`, '\n    ],\n  },', `\n${T.bookPage(tool).replace(/\n$/, '')}`, 'site/book/chapters.js'));
 
-  return { tool: live, type, chapter, files: [...files.pending.keys()].sort() };
+  return { tool: live, type, chapter, topic, files: [...files.pending.keys()].sort() };
 }
 
 // The website's menus list live tools from a generated file (when the repo has it).
@@ -232,7 +251,7 @@ export function main(argv, { log = console.log } = {}) {
   }
   files.commit();
   refreshSiteMap(root);
-  log(`Started item ${out.tool.number}: ${out.tool.name} (${out.type} page, book chapter "${out.chapter}").
+  log(`Started item ${out.tool.number}: ${out.tool.name} (${out.type} page, book chapter "${out.chapter}"${out.topic ? `, menu section "${out.topic}"` : ''}).
 Changed or made:
   ${out.files.join('\n  ')}
 Next:

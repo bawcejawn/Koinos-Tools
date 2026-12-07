@@ -122,7 +122,8 @@ Every new tool starts from the kit, so it follows the rules above from its first
    sign (app card, step cards, Connect Kondor, "Check before you sign"). It writes the page in the layout above,
    `site/<id>/app.js`, `tools/<id>/` (README, `src/`, unit test, page safety test, browser e2e with a pretend node),
    `docs/research/<id>.md`, a book page, the npm script, the CI job, the command line below and `TOOL_SOURCES`, adds app
-   pages to `ACTION_PAGES`, runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
+   pages to `ACTION_PAGES`, puts the tool in a menu section of `site/assets/topics.js` (`--topic <section id>`, default the
+   group's first), runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
    lists the changes; `--chapter <id>` picks the book chapter. It never overwrites a file and refuses `upgrade` items
    (build those inside the tool they upgrade).
 3. Fill in every `TODO(new-tool)`: `tests/new-tool-todos.test.js` lists them and fails until none is left. Check what
