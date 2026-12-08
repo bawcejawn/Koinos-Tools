@@ -57,8 +57,10 @@ test('every page gets the shell through wallet.js', () => {
   assert.match(read('site/assets/wallet.js'), /^import '\.\/shell\.js';/m);
 });
 
-test('the picture book keeps its own look: no site menus there', () => {
+test('the picture book keeps its own look: no site menus or second wallet bar there', () => {
   assert.match(read('site/book/index.html'), /<body class="book-page"/);
   assert.match(read('site/assets/shell.js'), /contains\('book-page'\)/);
   assert.match(read('site/assets/style.css'), /body:not\(\.book\):not\(\.book-page\)/);
+  assert.match(read('site/assets/wallet.js'), /book-page'\) \|\| document\.body\.classList\.contains\('book'\)\) return null/);
+  assert.match(read('site/book/book.css'), /\.book-page > header \.tagline \{ display: none; \}/);
 });
