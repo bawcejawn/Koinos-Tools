@@ -94,6 +94,12 @@ export const CHAPTERS = [
         toy: 'mana',
       },
       {
+        id: 'glossary',
+        text: 'Mana, VHP, burn... so many new words! Sam keeps a little word book. Each word gets one short line and a picture.',
+        scene: { bg: 'home', cast: ['sam:think:wow'], props: ['book'], say: 'What is VHP?' },
+        tools: ['glossary'],
+      },
+      {
         id: 'claim-welcome',
         text: 'Flour, or FLOUR, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },

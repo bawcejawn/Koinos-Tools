@@ -401,6 +401,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "glossary",
+  "page": "glossary",
+  "name": "Plain-word glossary",
+  "icon": "🔤",
+  "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",

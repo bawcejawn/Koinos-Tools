@@ -701,3 +701,13 @@ body.shell > footer { max-width: 1200px; }
   input[type="checkbox"], input[type="radio"] { width: 1.35rem; height: 1.35rem; flex: none; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
+
+/* Plain-word glossary (item 106). */
+.glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.glossary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+.glossary-card { border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; scroll-margin-top: 6rem; }
+.glossary-card h3 { margin: .2rem 0; }
+.glossary-card p { margin: .3rem 0; }
+.glossary-pic { font-size: 2rem; line-height: 1; }
+.glossary-here { outline: 3px solid #f5b400; }

@@ -1188,9 +1188,9 @@
       "tagline": "Mana, VHP, burn and more, one sentence each",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.",
-      "page": null
+      "page": "glossary"
     },
     {
       "id": "get-koin",

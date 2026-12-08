@@ -122,7 +122,8 @@
     "new-on-koinos": "node tools/new-on-koinos/src/cli.js",
     "test:new-on-koinos": "node --test tools/new-on-koinos/e2e/new-on-koinos.e2e.js",
     "test:this-week": "node --test tools/this-week/e2e/this-week.e2e.js",
-    "this-week": "node tools/this-week/src/cli.js"
+    "this-week": "node tools/this-week/src/cli.js",
+    "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
