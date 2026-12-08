@@ -60,3 +60,17 @@ test('the site build copies the library and everything it imports', () => {
   const imports = [...lib.matchAll(/from '\.\.\/\.\.\/([^/]+)\/src\/[^']+'/g)].map((m) => `tools/${m[1]}/src`);
   for (const dir of ['tools/token-report-card/src', ...imports]) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
+
+test('UX fix 14: no buy button on a D or an F, a plain warning instead, and a neutral maker heading', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { LOW_GRADES, LOW_GRADE_WARNING } = await import('../src/report.js');
+  assert.deepEqual([...LOW_GRADES], ['D', 'F']);
+  assert.match(LOW_GRADE_WARNING, /does not suggest buying/);
+  const page = readFileSync(new URL('../../../site/token-report-card/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../../../site/token-report-card/app.js', import.meta.url), 'utf8');
+  assert.match(page, /<h2>Where this token came from<\/h2>/);
+  assert.doesNotMatch(page, /<h2>Who made this token\?<\/h2>/);
+  assert.match(page, /id="low-grade"[^>]*hidden/);
+  assert.match(app, /ui\.lowGrade\.textContent = card\.warning \?\? '';/);
+  assert.match(app, /'19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK': 'KOIN'/);
+});
