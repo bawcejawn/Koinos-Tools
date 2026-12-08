@@ -281,7 +281,9 @@ function actionBox(page) {
   action.render(body, ctx);
   box.append(body);
   if (action.after && stepDone(page) && !progress.skipped.has(page.id)) box.append(make('p', 'act-next', `👉 What now? ${action.after}`));
-  if (action.skippable && !stepDone(page)) {
+  // Every step can be skipped (Carl, 2026-12-08: readers must never get stuck on something they aren't ready for).
+  // A skipped step still counts as open in the Chapters list and the end page, and can be done later.
+  if (!stepDone(page)) {
     const skip = make('button', 'act-skip', 'Skip for now');
     skip.type = 'button';
     skip.addEventListener('click', () => { progress.skipped.add(page.id); saveProgress(); render(false); });
