@@ -43,6 +43,31 @@ test('the story opens chapter by chapter; extra chapters come last, have no step
   assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
 });
 
+test('a chapter the reader already opened stays open when a new step is added before it', () => {
+  // a reader finished chapters 1-3, then a new tool page with a step lands in chapter 2
+  const withSteps = CHAPTERS.map((c, i) => ({ i, c })).filter(({ c }) => !c.extra && c.pages.some((p) => p.action));
+  const [, second, third] = withSteps;
+  const added = { id: 'new-tool-step', text: 'A new tool.', action: 'look-up' };
+  const grown = CHAPTERS.map((c, i) => (i === second.i ? { ...c, pages: [...c.pages, added] } : c));
+  const doneBefore = new Set(CHAPTERS.slice(0, third.i + 1).flatMap((c) => c.pages.map((p) => p.id)));
+  const before = chapterStatus(CHAPTERS, (p) => doneBefore.has(p.id));
+  const opened = new Set(before.filter((s) => s.open).map((s) => s.id));
+  assert.ok(opened.has(CHAPTERS[third.i + 1].id), 'the chapter after the third is open before the change');
+  // without memory the new step locks every later chapter again
+  const forgetful = chapterStatus(grown, (p) => doneBefore.has(p.id));
+  assert.equal(forgetful[third.i].open, false);
+  // with memory nothing the reader opened closes, and the new step shows as not done
+  const kept = chapterStatus(grown, (p) => doneBefore.has(p.id), opened);
+  for (const id of opened) assert.equal(kept.find((s) => s.id === id).open, true, `${id} stays open`);
+  assert.equal(kept[second.i].complete, false, 'the new step waits in its chapter');
+  // chapters never opened still wait
+  assert.equal(kept.at(-1).open, before.at(-1).open);
+  // an extra chapter opened once stays open too
+  const all = chapterStatus(CHAPTERS, () => true);
+  const allOpened = new Set(all.map((s) => s.id));
+  assert.ok(chapterStatus(grown, (p) => p.id !== added.id, allOpened).every((s) => s.open));
+});
+
 test('every chapter bonus belongs to a story chapter; the story gives 230 FLOUR and three 10 BUN drops', () => {
   const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
   for (const [id, b] of Object.entries(CHAPTER_BONUS)) {

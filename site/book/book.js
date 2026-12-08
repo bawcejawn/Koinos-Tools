@@ -45,13 +45,13 @@ function loadProgress() {
     const saved = JSON.parse(storage()?.getItem(STORE) ?? '{}');
     const list = (x) => new Set(Array.isArray(x) ? x.filter((s) => typeof s === 'string' && PAGE_ID.test(s)) : []);
     const last = typeof saved.last === 'string' && PAGE_ID.test(saved.last) ? saved.last : null;
-    return { stars: list(saved.stars), skipped: list(saved.skipped), last };
+    return { stars: list(saved.stars), skipped: list(saved.skipped), opened: list(saved.opened), last };
   } catch {
-    return { stars: new Set(), skipped: new Set(), last: null };
+    return { stars: new Set(), skipped: new Set(), opened: new Set(), last: null };
   }
 }
 function saveProgress() {
-  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped], last: progress.last })); } catch { /* private mode */ }
+  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped], opened: [...progress.opened], last: progress.last })); } catch { /* private mode */ }
 }
 const quizCount = () => pages.filter((p) => p.quiz).length;
 // Stars count only for quizzes in this edition of the book (an older edition had other quizzes).
@@ -179,7 +179,16 @@ function playMove(name) {
 }
 
 // ---- the story opens one chapter at a time (logic.js chapterStatus) ----
-const chapterState = () => chapterStatus(CHAPTERS, stepDone);
+// A chapter stays open once it has opened, so a page added later to an earlier chapter never locks the reader out.
+function chapterState() {
+  const list = chapterStatus(CHAPTERS, stepDone, progress.opened);
+  const fresh = list.filter((s) => s.open && !progress.opened.has(s.id));
+  if (fresh.length) {
+    for (const s of fresh) progress.opened.add(s.id);
+    saveProgress();
+  }
+  return list;
+}
 function pageOpen(index) {
   const page = pages[index];
   if (page?.kind !== 'story') return true;
@@ -543,6 +552,7 @@ function buildContents() {
     if (wallet) ledger = Ledger.newLedger(wallet.address);
     saveLedger();
     progress.skipped.clear();
+    progress.opened.clear();
     saveProgress();
     drawWalletBar();
     go(0);
