@@ -92,6 +92,25 @@ const b32Word = (h) => {
 const words = (data) => (String(data).replace(/^0x/, '').match(/.{64}/g) ?? []);
 const wordAddr = (w) => toChecksum(`0x${w.slice(24)}`);
 
+/**
+ * A node's answer as exactly `count` 32-byte words: only 0x and hex, no missing or extra bytes. A lying node's odd
+ * answer is refused instead of being cut, padded or read loosely.
+ */
+export function strictWords(data, count, what = 'answer') {
+  const h = String(data ?? '');
+  if (!/^0x([0-9a-fA-F]{64})*$/.test(h)) throw new Error(`The node's ${what} is not in the expected format.`);
+  const w = h.slice(2).toLowerCase().match(/.{64}/g) ?? [];
+  if (count !== undefined && w.length !== count) throw new Error(`The node's ${what} is not in the expected format.`);
+  return w;
+}
+/** An address word: the high 12 bytes must be zero (a dirty word is refused, never cut). */
+export function strictAddressWord(w, what = 'address') {
+  if (!/^0{24}[0-9a-f]{40}$/.test(String(w))) throw new Error(`The node's ${what} is not a clean address.`);
+  return toChecksum(`0x${w.slice(24)}`);
+}
+// The largest approval these tools ever build: far above any real amount (2^128 base units), far below "unlimited".
+export const MAX_APPROVE = 2n ** 128n - 1n;
+
 // ---------- reads ----------
 
 export async function rpc(url, method, params = [], { timeoutMs = 20_000, fetchFn = globalThis.fetch } = {}) {
@@ -217,9 +236,15 @@ export async function readEvmToken(url, chain, token, opts) {
   if (sameAddress(token, NATIVE)) return { address: NATIVE, symbol: chain.symbol, decimals: 18, native: true };
   const code = await rpc(url, 'eth_getCode', [token, 'latest'], opts);
   if (!code || code === '0x') throw new Error('No token contract at that address on this chain.');
-  const decimals = Number(BigInt(await call(url, token, SEL.decimals, opts)));
-  if (!Number.isInteger(decimals) || decimals > 36) throw new Error('This token reports strange decimals.');
-  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]/g, '').slice(0, 12) || '?';
+  let decimals;
+  try {
+    decimals = Number(BigInt(`0x${strictWords(await call(url, token, SEL.decimals, opts), 1, 'decimals')[0]}`));
+  } catch {
+    throw new Error('This token reports strange decimals.');
+  }
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error('This token reports strange decimals.');
+  // printable ASCII only, and no characters that mean something in HTML
+  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]|[<>"'&`]/g, '').trim().slice(0, 12) || '?';
   return { address: toChecksum(token), symbol, decimals, native: false };
 }
 
@@ -251,7 +276,12 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
     value: sameAddress(token, NATIVE) ? `0x${BigInt(amount).toString(16)}` : '0x0',
   };
 }
-export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' });
+/** An approval for exactly `amount` (a BigInt above 0). Never unlimited: anything above MAX_APPROVE is refused. */
+export function buildEvmApprove(token, spender, amount) {
+  if (typeof amount === 'number' && Number.isSafeInteger(amount)) amount = BigInt(amount);
+  if (typeof amount !== 'bigint' || amount <= 0n || amount > MAX_APPROVE) throw new Error('An approval must be for an exact amount, never unlimited. Nothing was sent.');
+  return { to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' };
+}
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.

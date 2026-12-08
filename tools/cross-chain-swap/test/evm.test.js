@@ -317,3 +317,27 @@ test('fix 3: canReceive asks the token (eth_call, as the swap contract) whether 
   await canReceive('http://x', { contract: HTLC, token: NATIVE, to: B, amount: 7n }, { fetchFn: node(false) });
   assert.deepEqual(seen.at(-1), { from: HTLC, to: B, value: '0x7', data: '0x' });
 });
+
+test('AB-110: token reads refuse odd decimals, strip markup from symbols; approvals are never unlimited', async () => {
+  const { readEvmToken, buildEvmApprove, MAX_APPROVE, SEL: S } = await import('../src/evm.js');
+  const { EVM } = await import('../src/chains.js');
+  const LOCAL = EVM['evm-31337'];
+  const TOKEN = '0x5555555555555555555555555555555555555555';
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const abiString = (s) => { const h = Buffer.from(s).toString('hex'); return `0x${word(32)}${word(h.length / 2)}${h.padEnd(Math.ceil(h.length / 64) * 64 || 64, '0')}`; };
+  const tokenNode = ({ decimals, symbol }) => async (_u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const result = method === 'eth_getCode' ? '0x6000' : params[0].data === S.decimals ? decimals : params[0].data === S.symbol ? symbol : '0x';
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  };
+  for (const decimals of ['-1', -1, '', '0x', '12', `0x${word(37)}`, `0x${'f'.repeat(64)}`, `0x${word(6)}${word(6)}`]) {
+    await assert.rejects(readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: tokenNode({ decimals, symbol: abiString('X') }) }), /strange decimals/, JSON.stringify(decimals));
+  }
+  const t = await readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: tokenNode({ decimals: `0x${word(6)}`, symbol: abiString('<b x="1">\'&') }) });
+  assert.equal(t.decimals, 6);
+  assert.ok(!/[<>"'&]/.test(t.symbol), t.symbol);
+  for (const amount of [2n ** 256n - 1n, MAX_APPROVE + 1n, 0n, -1n, '100', 1.5]) {
+    assert.throws(() => buildEvmApprove(TOKEN, TOKEN, amount), /never unlimited/, String(amount));
+  }
+  assert.equal(buildEvmApprove(TOKEN, TOKEN, MAX_APPROVE).data.slice(-64), MAX_APPROVE.toString(16).padStart(64, '0'));
+});
