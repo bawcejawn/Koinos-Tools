@@ -39,10 +39,10 @@ test('scripts from this site only; links to A Few Pools open safely; build copie
   assert.ok(TOOL_SOURCES.includes('tools/swap-links/src'));
 });
 
-test('the picture book\'s A Few Pools swap links use real token addresses and ref=book, never KOIN to UP', () => {
+test('the picture book\'s A Few Pools swap links (if any) use real token addresses and ref=book, never KOIN to UP', () => {
   const book = read('site/book/chapters.js');
+  // BUN and FLOUR are not on A Few Pools' official list, so the book links the pool's liquidity page instead (2026-12-08)
   const hrefs = [...book.matchAll(/https:\/\/afewpools\.com\/swap\.html[^'"]*/g)].map((m) => m[0]);
-  assert.ok(hrefs.length >= 1);
   for (const h of hrefs) {
     const u = new URL(h);
     assert.match(u.searchParams.get('from') ?? '', /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/, h);

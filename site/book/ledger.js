@@ -6,7 +6,12 @@
 
 export const DECIMALS = 8;
 const ONE = 10n ** BigInt(DECIMALS);
-export const POOL_FEE_BPS = 30n; // 0.3% swap fee in the practice A Few Pools pools
+export const POOL_FEE_BPS = 300n; // 3% swap fee, like the real BUN/FLOUR pool on A Few Pools (Carl, 2026-12-08)
+// FLOUR pays a 2% tax on every trade with a marked pool (like the real FLOUR on mainnet). A Few Pools' quote is
+// what the POOL sends: a FLOUR buyer then gets 2% less; selling or adding FLOUR needs 2% extra in the wallet,
+// taken on top; taking liquidity out, the FLOUR part arrives 2% short.
+export const FLOUR_TAX_BPS = 200n;
+export const taxOn = (token, amount) => (token === 'FLOUR' ? (amount * FLOUR_TAX_BPS) / 10000n : 0n);
 export const MAX_TAX_BPS = 1000n; // 10%, like the launch template
 export const OWN_SUPPLY = 1_000_000n;
 
@@ -236,8 +241,13 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
     shares = (useX * total) / rx;
   }
   if (useX <= 0n || useY <= 0n || shares <= 0n) fail('Those amounts are too small for this pool');
-  take(L, who, x, useX);
-  take(L, who, y, useY);
+  // the bakery owns FLOUR and pays no tax (like Carl's owner wallet on mainnet)
+  const taxX = who === BAKERY ? 0n : taxOn(x, useX);
+  const taxY = who === BAKERY ? 0n : taxOn(y, useY);
+  if (bal(L, who, x) < useX + taxX) fail(`Not enough ${x}: you need ${fmt(useX + taxX)} with the 2% tax`);
+  if (bal(L, who, y) < useY + taxY) fail(`Not enough ${y}: you need ${fmt(useY + taxY)} with the 2% tax`);
+  take(L, who, x, useX + taxX);
+  take(L, who, y, useY + taxY);
   p.r = [String(BigInt(p.r[0]) + useX), String(BigInt(p.r[1]) + useY)];
   p.shares = String(BigInt(p.shares) + shares);
   give(L, who, `LP:${key}`, shares);
@@ -251,7 +261,7 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
     sponsor(L);
     note(L, `You added ${fmt(useX)} ${x} and ${fmt(useY)} ${y} to the ${key} pool on A Few Pools.`);
   }
-  return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, shares };
+  return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, taxA: x === a ? taxX : taxY, taxB: x === a ? taxY : taxX, shares };
 }
 
 export function removeLiquidity(L, who, a, b, shares) {
@@ -271,11 +281,13 @@ export function removeLiquidity(L, who, a, b, shares) {
   const outY = (BigInt(p.r[1]) * shares) / total;
   p.r = [String(BigInt(p.r[0]) - outX), String(BigInt(p.r[1]) - outY)];
   p.shares = String(total - shares);
-  give(L, who, p.a, outX);
-  give(L, who, p.b, outY);
+  const gotX = outX - taxOn(p.a, outX);
+  const gotY = outY - taxOn(p.b, outY);
+  give(L, who, p.a, gotX);
+  give(L, who, p.b, gotY);
   sponsor(L);
-  note(L, `You took ${fmt(outX)} ${p.a} and ${fmt(outY)} ${p.b} out of the ${key} pool.`);
-  return { [p.a]: outX, [p.b]: outY };
+  note(L, `You took ${fmt(gotX)} ${p.a} and ${fmt(gotY)} ${p.b} out of the ${key} pool.`);
+  return { [p.a]: gotX, [p.b]: gotY };
 }
 
 export function quote(L, tokenIn, tokenOut, amountIn) {
@@ -288,14 +300,17 @@ function swapAs(L, who, tokenIn, tokenOut, amountIn) {
   const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
   const out = quote(L, tokenIn, tokenOut, amountIn);
   if (out <= 0n) fail('That swap is too small');
-  take(L, who, tokenIn, amountIn);
+  const taxIn = taxOn(tokenIn, amountIn);
+  if (bal(L, who, tokenIn) < amountIn + taxIn) fail(`Not enough ${tokenIn}: you need ${fmt(amountIn + taxIn)} with the 2% tax`);
+  take(L, who, tokenIn, amountIn + taxIn);
   const inFirst = p.a === tokenIn;
   const r = [BigInt(p.r[0]), BigInt(p.r[1])];
   r[inFirst ? 0 : 1] += amountIn;
   r[inFirst ? 1 : 0] -= out;
   p.r = r.map(String);
-  give(L, who, tokenOut, out);
-  return out;
+  const got = out - taxOn(tokenOut, out);
+  give(L, who, tokenOut, got);
+  return got;
 }
 export function swap(L, tokenIn, tokenOut, amountIn) {
   const out = swapAs(L, L.me, tokenIn, tokenOut, amountIn);
@@ -306,7 +321,7 @@ export function swap(L, tokenIn, tokenOut, amountIn) {
 // Practice only: shoppers in the story trade FLOUR for BUN and half of it back, so the pool
 // collects fees and its price moves (the reader's wallet is not touched).
 export function shoppersTrade(L, bun = units(60)) {
-  give(L, SHOPPERS, 'FLOUR', bun);
+  give(L, SHOPPERS, 'FLOUR', bun + taxOn('FLOUR', bun));
   const flour = swapAs(L, SHOPPERS, 'FLOUR', 'BUN', bun);
   swapAs(L, SHOPPERS, 'BUN', 'FLOUR', flour / 2n);
 }
