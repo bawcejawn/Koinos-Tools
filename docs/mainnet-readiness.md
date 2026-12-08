@@ -27,8 +27,8 @@ before anything went to mainnet.
 | Allowance revoke (`tools/allowances`) | **Pass** | nothing |
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
 | Book reward token BUN (`tools/book-rewards`) | **Pass** (after PR 95's fix); **live on mainnet** since 2026-12-07 | nothing |
-| Book taxed token FLOUR (`tools/book-flour`) | **Pass** (after its independent review's fixes); **set up and funded on mainnet** since 2026-12-07 | The FLOUR/BUN pool is not on A Few Pools. The book's lessons still teach a different claim list. That choice is open. Do not edit the sealed token. |
-| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes); **set up and funded on mainnet** since 2026-12-07 | One real test claim, read by Carl, before readers use it. The cap is 1.0 KOIN of Mana per claim and is locked. |
+| Book taxed token FLOUR (`tools/book-flour`) | **Pass** (after its independent review's fixes); **set up and funded on mainnet** since 2026-12-07 | The FLOUR/BUN pool is not on A Few Pools yet. The book now teaches FLOUR's sealed claim list (PR 151). Do not edit the sealed token. |
+| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes); **set up and funded on mainnet** since 2026-12-07 | The cap is 1.0 KOIN of Mana per claim and is locked, but a real claim costs about 1.6 KOIN, so a second sponsor with a higher cap is planned. The book's real claims stay off until then. |
 | Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
 | Gift links (`tools/gift-links`) | **Pass** (after its review fixes) | Carl's upload of the gift contract (Advanced, "Set up the gift contract") |
 
@@ -249,8 +249,8 @@ The sponsor pays the Mana for readers' claims, so it was pushed hardest. Found a
   local chain, a BUN claim about 2.5 million. Mana prices on mainnet move with use, so check one real
   claim's cost after set-up.
 - Set-up and funding are done (2026-12-07). The live cap is 1.0 KOIN of Mana per claim, and it cannot
-  be raised on this contract. Carl still makes one real claim and reads the Mana it used before readers
-  use it. The book stays in practice mode until that claim is done.
+  be raised on this contract. A real claim costs about 1.6 KOIN of Mana, over the cap, so a second
+  sponsor with a higher cap is planned and the book's real claims stay off until it is set up.
 - Tested: padded and reshaped claims, the biggest token there can be, three wallets racing for the last
   claim in one block (one wins, the others are left out of the block and cost nothing), and a seeded
   random run of claims with Mana limits in and out of range. Every refusal happens before a block, at no
@@ -357,9 +357,9 @@ or put a small amount in a token lock, and check the result on the page before d
 
 **Already set up (2026-12-07):**
 - BUN, FLOUR and the book's Mana sponsor are on mainnet and funded. They were built, stress-tested and
-  reviewed (PR 86, PR 95). The book still uses practice mode. The FLOUR/BUN pool was not created. Do not
-  edit the sealed tokens. Carl makes one real sponsored claim and reads its Mana before readers use the
-  sponsor, because the cap is 1.0 KOIN of Mana per claim and is locked.
+  reviewed (PR 86, PR 95). The book's real-claim code is built (PR 151) but off: a claim costs about
+  1.6 KOIN of Mana and this sponsor's cap is 1.0, locked, so a second sponsor is planned. The FLOUR/BUN pool
+  was not created yet. Do not edit the sealed tokens.
 
 **Later, when they are ready:**
 - Cross-chain swaps: the 4 review fixes are merged (PR 85). Upload on Koinos and on each EVM chain, send
