@@ -76,6 +76,8 @@ cross-chain pages, the twin of A Few Pools' Koinos offer board:
 - Paid listings and messages are kept in separate lists (`getListings`, `getReplies(id)`), so free messages can never
   push paid listings out of view. Anyone can list any escrow deal: pages must show a kind 1 listing only when its
   lister is the deal's maker (the deal is read from the escrow contract).
+- Pages read the newest paid listings (up to 1000, stopping at 30 days back), so "highest paid first" holds within
+  what is open now.
 - `feeTo`, `feeToken` and `minFee` are set when the board is put on a chain and never change. No owner, no upgrade;
   the board never holds tokens. Pages check the code (`evm/runtime-board.sha256`) and the three values
   (`checkEvmBoard`), and approve exactly `boardFeeToPay(...)` before a post. `src/evm-board.js` does the reads and

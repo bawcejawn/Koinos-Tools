@@ -148,6 +148,11 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     await refused(rawPost(1, ESCROW, 0, '', 7, USD), 'deal number 0');
     await refused(rawPost(3, ESCROW, target, 'x', 2, 0), 'a message with a refContract');
     await refused(rawPost(3, NATIVE, target, '', 2, 0), 'an empty message');
+    await refused(rawPost(3, NATIVE, 0, 'x', 2, 0), 'a message that answers nothing (refId 0)');
+    const f0 = await bal(FEE);
+    assert.equal(await ok(rawPost(2, NATIVE, 0, 'fee 0', 7, 0)), 'ok', 'a paid post sending fee 0...');
+    assert.equal(await bal(FEE) - f0, USD, '...pays the minimum');
+    assert.equal((await readEvmListing(evm.url, BOARD, await count())).paid, USD);
     assert.equal(await reverted(evm.send(A, buildEvmBoardCancel(BOARD, target))), 'ok');
     await refused(rawPost(3, NATIVE, target, 'x', 2, 0), 'a message to a cancelled listing');
     assert.equal(await ok(rawPost(2, NATIVE, 0, 'x'.repeat(1000), 7, USD)), 'ok', 'and the same post within the rules goes through');
@@ -170,6 +175,25 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     assert.equal(replies.length, 40, 'the 40 messages not cancelled');
     assert.equal(replies[0].note, 'spam 59', 'newest first');
     assert.equal(BigInt(await evm.raw('eth_call', [{ to: BOARD, data: BOARD_SEL.paidCount }, 'latest'])) < await count(), true);
+  });
+
+  await t.test('paging: newest first, skip into the list, past the end, limit 0, at most 50', async () => {
+    const paidCount = BigInt(await evm.raw('eth_call', [{ to: BOARD, data: BOARD_SEL.paidCount }, 'latest']));
+    const page = async (skip, limit) => {
+      const h = (await evm.raw('eth_call', [{ to: BOARD, data: `${BOARD_SEL.getListings}${word(skip)}${word(limit)}` }, 'latest'])).slice(2);
+      const n = Number(BigInt(`0x${h.slice(64, 128)}`));
+      const ids = [];
+      for (let i = 0; i < n; i++) { const off = Number(BigInt(`0x${h.slice(128 + 64 * i, 192 + 64 * i)}`)); ids.push(BigInt(`0x${h.slice(128 + 2 * off, 192 + 2 * off)}`)); }
+      return ids;
+    };
+    const all = await page(0, 50);
+    assert.equal(BigInt(all.length), paidCount < 50n ? paidCount : 50n);
+    for (let i = 1; i < all.length; i++) assert.ok(all[i] < all[i - 1], 'newest first');
+    assert.deepEqual(await page(3, 4), all.slice(3, 7), 'skip 3, take 4');
+    assert.deepEqual(await page(Number(paidCount), 10), [], 'skip to the end');
+    assert.deepEqual(await page(Number(paidCount) + 5, 10), [], 'skip past the end');
+    assert.deepEqual(await page(0, 0), [], 'limit 0');
+    await assert.rejects(evm.raw('eth_call', [{ to: BOARD, data: `${BOARD_SEL.getListings}${word(0)}${word(51)}` }, 'latest']), /at most 50/);
   });
 
   await t.test('the library reads and ranks: highest paid first, equal ones oldest first; notes come back as text', async () => {
@@ -202,13 +226,16 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     const r = rng(seed);
     const who = [A, B, C];
     const model = new Map(); // id -> { lister, kind, refId, expiresMs, cancelled, paid }
-    for (const a of who) for (const l of await readEvmMyListings(evm.url, BOARD, a)) model.set(l.id, { lister: a, kind: l.kind, refId: l.refId, expiresMs: l.expiresMs, cancelled: false, paid: l.paid });
-    // messages may answer older listings too: those still open count as targets
-    for (const l of await readEvmOpenListings(evm.url, BOARD, { nowMs: await now() })) if (!model.has(l.id)) model.set(l.id, { lister: l.lister.toLowerCase(), kind: l.kind, refId: l.refId, expiresMs: l.expiresMs, cancelled: false, paid: l.paid });
+    // the model starts from every listing and message on the board so far
+    for (let id = 1n; id <= await count(); id++) {
+      const l = await readEvmListing(evm.url, BOARD, id);
+      model.set(id, { lister: l.lister.toLowerCase(), kind: l.kind, refId: l.refId, expiresMs: l.expiresMs, cancelled: l.cancelled, paid: l.paid });
+    }
     const openOf = (a, t) => [...model.values()].filter((m) => m.lister === a && !m.cancelled && t < m.expiresMs);
     let fees = await bal(FEE);
     for (let step = 0; step < steps; step++) {
-      const t = await now();
+      // each transaction lands in its own block at least 1 second after the latest: judge open/closed at that time
+      let t = (await now()) + 1000;
       const roll = r(10);
       const me = who[r(3)];
       if (roll < 6) {
@@ -216,12 +243,14 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
         const fee = r(4) === 0 ? 0n : USD + BigInt(r(5000)) * 10_000n;
         const refId = kind === 1 ? BigInt(1 + r(5)) : kind === 3 ? BigInt(r(Number(await count()) + 2)) : 0n;
         const days = 1 + r(5);
+        await fund(me, kind === 3 ? 0n : boardFeeToPay(kind, fee, USD)); // fund first: these blocks move the clock
+        t = (await now()) + 1000;
         const target = model.get(refId);
         let ok = openOf(me, t).length < 10;
         if (kind === 1) ok &&= !openOf(me, t).some((m) => m.kind === 1 && m.refId === refId);
         if (kind === 3) ok &&= Boolean(target) && !target.cancelled && t < target.expiresMs;
         const args = { kind, refContract: kind === 1 ? ESCROW : NATIVE, refId, note: kind === 1 ? '' : `n${step}`, days, fee: kind === 3 ? 0n : fee };
-        const res = await reverted(post(me, args));
+        const res = await reverted(post(me, args, { fundIt: false }));
         assert.equal(res === 'ok', ok, `step ${step} (seed ${seed}): post ${JSON.stringify({ kind, refId: String(refId) })} -> ${res}`);
         if (ok) {
           const id = await count();

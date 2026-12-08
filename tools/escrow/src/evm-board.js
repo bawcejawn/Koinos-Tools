@@ -64,8 +64,14 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
   const template = BOARD_RUNTIME[await sha256Hex(hexToBytes(code))];
   if (!template) return { ok: false, reason: 'This contract is not the A Few Pools offer board.' };
-  const [to, token, min] = await Promise.all([BOARD_SEL.feeTo, BOARD_SEL.feeToken, BOARD_SEL.minFee].map((s) => call(url, a, s, opts)));
-  const settings = { feeTo: toChecksum(`0x${clean(to).slice(24, 64)}`), feeToken: toChecksum(`0x${clean(token).slice(24, 64)}`), minFee: BigInt(`0x${clean(min).slice(0, 64) || '0'}`) };
+  const answers = await Promise.all([BOARD_SEL.feeTo, BOARD_SEL.feeToken, BOARD_SEL.minFee].map((s) => call(url, a, s, opts)));
+  let settings;
+  try {
+    const [to, token, min] = answers.map((x) => { const h = hexAnswer(x); if (h.length !== 64) bad(); return wordAt(h, 0); });
+    settings = { feeTo: addrOf(to), feeToken: addrOf(token), minFee: min };
+  } catch {
+    return { ok: false, reason: 'The offer board did not say its fee settings.' };
+  }
   if (!sameAddress(settings.feeTo, feeTo)) return { ok: false, reason: 'This offer board pays its fees to a different wallet than this site\'s.' };
   if (!sameAddress(settings.feeToken, feeToken)) return { ok: false, reason: 'This offer board takes its fee in a different token than this site expects.' };
   if (settings.minFee !== BigInt(minFee)) return { ok: false, reason: 'This offer board has a different listing fee than this site expects.' };
@@ -124,8 +130,8 @@ export function buildEvmPost(board, { kind, refContract = NATIVE, refId = 0n, no
 
 export const buildEvmBoardCancel = (board, id) => ({ to: checkEvmAddress(board, 'offer board address'), data: `${BOARD_SEL.cancel}${word(id)}`, value: '0x0', gas: BOARD_GAS.cancel });
 
-// ABI decoding of the Listing tuple (it holds a string, so it is dynamic). Strict: an answer that is not exactly what
-// the board returns (wrong offsets, cut off, oversized) is refused, never shown half-read.
+// ABI decoding of the Listing tuple (it holds a string, so it is dynamic). Strict: an answer with wrong offsets, cut
+// off, with a note over 1000 bytes or more than 50 entries is refused, never shown half-read.
 const bad = () => { throw new Error('The offer board gave an answer this page can\'t read.'); };
 function hexAnswer(data) {
   const h = clean(data);
@@ -171,7 +177,11 @@ function readListingArray(data) {
   const count = small(wordAt(h, 32), BOARD_MAX_READ);
   const heads = 64;
   const out = [];
-  for (let i = 0; i < count; i++) out.push(readListing(h, heads + small(wordAt(h, heads, i), h.length)));
+  for (let i = 0; i < count; i++) {
+    const off = small(wordAt(h, heads, i), h.length);
+    if (off % 32 !== 0 || off < 32 * count) bad(); // each entry starts on a word, after the list of offsets
+    out.push(readListing(h, heads + off));
+  }
   return out;
 }
 
@@ -189,11 +199,16 @@ export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled
  *  listing can last (30 days) or `pages` pages of 50 were read. Messages are not here (readEvmReplies). Show with
  *  rankBoard. */
 export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages = 20 } = {}, opts) {
+  if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
   const out = [];
+  const seen = new Set(); // a post landing between two page reads shifts the pages: never show a listing twice
   const oldest = nowMs - BOARD_MAX_DAYS * 86_400_000;
   for (let p = 0; p < pages; p++) {
     const list = readListingArray(await call(url, board, `${BOARD_SEL.getListings}${word(p * BOARD_MAX_READ)}${word(BOARD_MAX_READ)}`, opts));
-    for (const l of list) if ((!kind || l.kind === kind) && boardIsOpen(l, nowMs)) out.push(l);
+    for (const l of list) {
+      if ((!kind || l.kind === kind) && boardIsOpen(l, nowMs) && !seen.has(l.id)) out.push(l);
+      seen.add(l.id);
+    }
     if (list.length < BOARD_MAX_READ || list[list.length - 1].createdMs < oldest) break;
   }
   return out;
@@ -201,10 +216,15 @@ export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages =
 
 /** The open messages that answer listing (or message) `id`, newest first (up to `pages` pages of 50). */
 export async function readEvmReplies(url, board, id, { nowMs, pages = 4 } = {}, opts) {
+  if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
   const out = [];
+  const seen = new Set();
   for (let p = 0; p < pages; p++) {
     const list = readListingArray(await call(url, board, `${BOARD_SEL.getReplies}${word(id)}${word(p * BOARD_MAX_READ)}${word(BOARD_MAX_READ)}`, opts));
-    for (const l of list) if (boardIsOpen(l, nowMs)) out.push(l);
+    for (const l of list) {
+      if (boardIsOpen(l, nowMs) && !seen.has(l.id)) out.push(l);
+      seen.add(l.id);
+    }
     if (list.length < BOARD_MAX_READ) break;
   }
   return out;

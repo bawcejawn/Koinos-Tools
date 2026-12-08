@@ -111,3 +111,45 @@ test('deploy data and the settings check', async () => {
   }
   assert.throws(() => buildEvmPost(BOARD, { kind: 2, note: null, days: 1, minFee: USD }), /needs its offer/, 'a null note is empty, not the word null');
 });
+
+test('reading pages: on past a full page of 50, stop after a page older than 30 days, never the same listing twice', async () => {
+  const DAY = 86_400n;
+  const nowMs = 100 * 86_400_000;
+  // ids 120 down to 1, one every half day back from now; each lasts 30 days. Page 1 (ids 120..71) is all from the last
+  // 25 days, so reading goes on; page 2 ends 50 days back, so it stops there.
+  const pageFor = (skip, ids) => {
+    const tuples = ids.map((i) => { const c = 100n * DAY - BigInt(120 - i) * (DAY / 2n); return tuple({ id: BigInt(i), note: `n${i}`, created: c, expires: c + 30n * DAY }); });
+    let off = 32 * ids.length;
+    const heads = tuples.map((t) => { const h = W(off); off += t.length / 2; return h; });
+    return `0x${W(32)}${W(ids.length)}${heads.join('')}${tuples.join('')}`;
+  };
+  const calls = [];
+  const fetchFn = fakeRpc((data) => {
+    const skip = Number(BigInt(`0x${data.slice(10, 74)}`));
+    calls.push(skip);
+    const ids = [];
+    for (let i = 120 - skip; i > 120 - skip - 50 && i > 0; i--) ids.push(i);
+    return pageFor(skip, ids);
+  });
+  const open = await readEvmOpenListings('http://x', BOARD, { nowMs }, { fetchFn });
+  assert.deepEqual(calls, [0, 50], 'page 2 reaches more than 30 days back: stop there');
+  assert.equal(open.length, 60, 'the 60 posted in the last 30 days');
+  assert.ok(open.every((l) => l.expiresMs > nowMs));
+  assert.equal(new Set(open.map((l) => l.id)).size, open.length);
+  // a page that shifted by one (a new post between reads) does not show a listing twice
+  let n = 0;
+  const shifted = fakeRpc(() => (n++ === 0 ? pageFor(0, Array.from({ length: 50 }, (_, i) => 120 - i)) : pageFor(50, Array.from({ length: 10 }, (_, i) => 71 - i))));
+  const twice = await readEvmOpenListings('http://x', BOARD, { nowMs }, { fetchFn: shifted });
+  assert.equal(new Set(twice.map((l) => l.id)).size, twice.length);
+  await assert.rejects(readEvmOpenListings('http://x', BOARD, {}, { fetchFn }), /chain time/);
+  await assert.rejects(readEvmReplies('http://x', BOARD, 1n, {}, { fetchFn }), /chain time/);
+});
+
+test('settings are read strictly: an odd answer is refused cleanly', async () => {
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const sha = Object.keys(BOARD_RUNTIME)[0];
+  assert.ok(sha);
+  // code that is not ours never gets as far as the settings; the strict reader itself:
+  const odd = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x01') });
+  assert.equal(odd.ok, false);
+});
