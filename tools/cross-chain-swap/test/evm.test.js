@@ -269,6 +269,32 @@ test('mainnet switch: a NEW lock on a mainnet is refused before the wallet opens
   });
 });
 
+test('sendWalletTx: a fee lock is gated like a plain lock (whoever sends it); an approval is not; a contract creation is checked', async () => {
+  const { sendWalletTx } = await import('../src/evm.js');
+  await withNode({ eth_chainId: '0x1', eth_getTransactionReceipt: okReceipt }, async () => {
+    const w = fakeWallet({ chainId: '0x1' });
+    const lockFee = buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 10000n, hashlock: H, deadlineMs: 2e12, fee: 15n });
+    for (const send of [sendEvmTx, sendWalletTx]) {
+      await assert.rejects(send({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: lockFee }), /switched off/);
+      await assert.rejects(send({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 1n, hashlock: H, deadlineMs: 2e12 }) }), /switched off/);
+    }
+    assert.deepEqual(w.asked, []);
+    const ok = fakeWallet({ chainId: '0x1' });
+    const approve = buildEvmApprove(A, HTLC, 1);
+    await sendWalletTx({ wallet: ok, url: 'http://x', chain: ETHEREUM, from: A, tx: { ...approve, to: HTLC }, sleep: async () => {} });
+    assert.equal(ok.asked.at(-1).data, approve.data, 'another tool\'s approval goes (it keeps its own switch)');
+  });
+  await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { status: '0x1', to: null, contractAddress: HTLC } }, async () => {
+    const w = fakeWallet();
+    const r = await sendWalletTx({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, tx: { data: '0x6080', value: '0x0' }, sleep: async () => {} });
+    assert.equal(r.receipt.contractAddress, HTLC);
+    assert.equal('to' in w.asked.at(-1), false, 'a creation has no to');
+  });
+  await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { status: '0x1', to: B } }, async () => {
+    await assert.rejects(sendWalletTx({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, tx: { data: '0x6080', value: '0x0' }, sleep: async () => {} }), /did not create a contract/);
+  });
+});
+
 test('fix 3: canReceive asks the token (eth_call, as the swap contract) whether it would pay this address now', async () => {
   const { canReceive } = await import('../src/evm.js');
   const seen = [];
