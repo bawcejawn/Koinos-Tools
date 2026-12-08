@@ -157,7 +157,7 @@
     <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
     <div class="row">
-      <button type="button" id="confirm-send" disabled>Send</button>
+      <button type="button" id="confirm-send" disabled data-why-off="Press Review first. Send works once the review shows what you will sign.">Send</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     </section>
@@ -189,7 +189,7 @@
         <input id="setup-owner3" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <p class="hint">Use 3 different wallets that are kept apart. Never put all 3 keys in one place.</p>
         <div class="row">
-          <button type="button" id="setup" disabled>Set up</button>
+          <button type="button" id="setup" disabled data-why-off="Wait a moment: it works once the multisig code has loaded and nothing else is running.">Set up</button>
         </div>
       </div>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>

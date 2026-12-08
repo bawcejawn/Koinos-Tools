@@ -18,6 +18,7 @@
 // Text only: addresses are shown with textContent.
 
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
+import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
