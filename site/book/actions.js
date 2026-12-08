@@ -503,12 +503,13 @@ export const ACTIONS = {
         } catch (e) { q.textContent = err(e); }
       };
       amount.addEventListener('input', show);
-      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR and ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN.`), field('FLOUR to swap', amount), q, make('p', 'act-hint', '🏊 Best price: the BUN/FLOUR pool on A Few Pools (fee 0.3%).'));
+      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR and ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN.`), field('FLOUR to swap', amount), q, make('p', 'act-hint', '🏊 The BUN/FLOUR pool on A Few Pools keeps a 3% swap fee. FLOUR also pays its 2% tax, on top of what you swap.'));
       root.append(btn('💱 Swap', () => {
         let a;
         try { a = parseAmount(amount.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const out = Ledger.quote(L, 'FLOUR', 'BUN', a);
-        preview(root, [`Send ${fmt(a)} FLOUR to the A Few Pools BUN/FLOUR pool.`, `Get about ${fmt(out)} BUN back.`], () => {
+        const tax = Ledger.taxOn('FLOUR', a);
+        preview(root, [`Send ${fmt(a)} FLOUR to the A Few Pools BUN/FLOUR pool (its 3% swap fee is in the price).`, `FLOUR's 2% tax: ${fmt(tax)} FLOUR more leaves your wallet, ${fmt(a + tax)} in all.`, `Get about ${fmt(out)} BUN back.`], () => {
           const got = Ledger.swap(L, 'FLOUR', 'BUN', a);
           Ledger.markDone(L, 'swap');
           ctx.commit(true);
@@ -539,7 +540,8 @@ export const ACTIONS = {
         let a;
         try { a = parseAmount(bun.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const b = (a * BigInt(p.r[1])) / BigInt(p.r[0]) + 1n;
-        preview(root, [`Put ${fmt(a)} FLOUR and about ${fmt(b)} BUN into the A Few Pools BUN/FLOUR pool.`, 'You get pool shares: a share of the swap fees in this pool.', 'You can take your coins back out any time.'], () => {
+        const tax = Ledger.taxOn('FLOUR', a);
+        preview(root, [`Put ${fmt(a)} FLOUR and about ${fmt(b)} BUN into the A Few Pools BUN/FLOUR pool.`, `FLOUR's 2% tax: ${fmt(tax)} FLOUR more leaves your wallet, ${fmt(a + tax)} in all.`, 'You get pool shares: a share of the 3% swap fees in this pool.', 'You can take your coins back out any time. The FLOUR part comes back 2% short (the tax).'], () => {
           const r = Ledger.addLiquidity(L, L.me, 'FLOUR', 'BUN', a, b);
           Ledger.markDone(L, 'lp');
           ctx.commit(true);
@@ -561,7 +563,7 @@ export const ACTIONS = {
       if (shares <= 0n) return root.append(make('p', 'act-say oops', 'You have no pool shares yet.'), btn('Go add liquidity', () => ctx.goTo('add-liquidity'), 'act-btn secondary'));
       const row = make('div', 'act-row');
       for (const pct of [25n, 50n, 100n]) {
-        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools BUN/FLOUR pool.`, 'You get both FLOUR and BUN back, with your share of the swap fees.'], () => {
+        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools BUN/FLOUR pool.`, 'You get both FLOUR and BUN back, with your share of the swap fees.', 'The FLOUR part arrives 2% short: FLOUR pays its tax on the way out too.'], () => {
           const out = Ledger.removeLiquidity(L, L.me, 'FLOUR', 'BUN', (shares * pct) / 100n);
           Ledger.markDone(L, 'unlp');
           ctx.commit(true);
