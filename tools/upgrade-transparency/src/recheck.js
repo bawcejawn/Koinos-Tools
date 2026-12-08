@@ -11,7 +11,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  SYSTEM_NAMES, compareStates, mapLimit, noticeStatus, readChainId, readContractState, readSystemAddress, shortSha,
+  SYSTEM_NAMES, compareStates, mapLimit, noticeStatus, readChainId, readContractState, readSystemAddress, readTxTime,
+  readUploadSender, readUploads, shortSha,
   validateNotices, validateWatchlist,
 } from './upgrades.js';
 
@@ -46,6 +47,29 @@ async function withRetry(fn, tries = 3) {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+// The newest uploads of a contract in plain lines: when, the new code, its flags, who paid and what else ran.
+export async function uploadLines(url, address, options = {}, newest = 3) {
+  try {
+    const { uploads } = await withRetry(() => readUploads(url, address, { pages: 1, pageSize: 100, ...options }));
+    if (!uploads.length) return ['no upload found in its newest 100 history entries'];
+    const lines = [];
+    for (const u of uploads.slice(0, newest)) {
+      const [when, sender] = await Promise.all([
+        withRetry(() => readTxTime(url, u.tx, options)).catch(() => null),
+        withRetry(() => readUploadSender(url, u.tx, options)).catch(() => null),
+      ]);
+      const on = Object.entries(u.flags).filter(([, v]) => v).map(([k]) => k).join(', ') || 'none';
+      const time = when?.time ? new Date(when.time).toISOString() : 'time unknown';
+      const who = sender ? `paid by ${sender.payer}${sender.payee && sender.payee !== sender.payer ? ` for ${sender.payee}` : ''}, `
+        + `${sender.signatures} signature(s), operations: ${sender.operations.join('; ')}` : 'sender unknown';
+      lines.push(`upload ${u.tx} at block ${when?.height ?? '?'} (${time}): code ${shortSha(u.codeSha256)}, flags on: ${on}; ${who}`);
+    }
+    return lines;
+  } catch (e) {
+    return [`could not read its uploads (${e.message})`];
+  }
+}
 
 export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, options = {}, log = console.log, now = Date.now() } = {}) {
   const errors = validateWatchlist(list).map((e) => `watch list: ${e}`);
@@ -90,7 +114,11 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
       const report = c.updatesOften ? flagChanges : changes;
       for (const ch of report) problems.push(`${label}: ${ch}`);
       for (const ch of changes.filter((x) => !report.includes(x))) notes.push(`${label}: ${ch} (it updates often)`);
-      if (changes.length) updates.push({ address: c.address, known: fresh });
+      if (changes.length) {
+        updates.push({ address: c.address, known: fresh });
+        // Who changed it and when, so the person checking can tell their own upgrade from someone else's.
+        for (const line of await uploadLines(url, c.address, options)) notes.push(`${label}: ${line}`);
+      }
       log(`  ${changes.length ? 'CHANGED ' : 'ok      '} ${label} code ${shortSha(state.codeSha256)}`);
     } catch (e) {
       problems.push(`${label}: could not read its code and permissions (${e.message})`);

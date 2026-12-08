@@ -10,6 +10,7 @@ import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
 import { TOOLS_BASE } from './where.js';
+import { shuffledOptions } from './quiz-order.js';
 
 const STORE = 'koinos-tools.book.v1';
 const PRACTICE = 'koinos-tools.book.practice.v1';
@@ -133,7 +134,10 @@ function drawWalletBar() {
   const coins = make('span', 'ws-coins');
   for (const row of Ledger.portfolio(ledger)) {
     if (row.fake) continue;
-    coins.append(make('span', 'ws-coin', `${row.token} ${Ledger.fmt(row.amount)}`));
+    // Practice coins say so, so they are never mixed up with the real BUN and FLOUR on Koinos.
+    const coin = make('span', 'ws-coin practice', `practice ${row.token} ${Ledger.fmt(row.amount)}`);
+    coin.title = `Practice ${row.token}: pretend coins that live only in this browser`;
+    coins.append(coin);
   }
   const lp = Ledger.balanceOf(ledger, ledger.me, 'LP:BUN/FLOUR');
   if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 BUN/FLOUR pool share'));
@@ -229,12 +233,12 @@ function quizBox(page) {
   const row = make('div', 'quiz-options');
   const said = make('p', 'quiz-say');
   said.setAttribute('aria-live', 'polite');
-  page.quiz.options.forEach((option, i) => {
-    const b = make('button', 'quiz-btn', option);
+  for (const option of shuffledOptions(page.quiz.options, page.quiz.answer)) {
+    const b = make('button', 'quiz-btn', option.text);
     b.type = 'button';
     b.addEventListener('click', () => {
       for (const other of row.querySelectorAll('button')) other.classList.remove('right', 'wrong');
-      if (i === page.quiz.answer) {
+      if (option.correct) {
         b.classList.add('right');
         const first = !progress.stars.has(page.id);
         progress.stars.add(page.id);
@@ -246,12 +250,12 @@ function quizBox(page) {
       } else {
         b.classList.add('wrong');
         said.className = 'quiz-say oops';
-        said.textContent = 'Not quite. Try again!';
+        said.textContent = `Not quite. Hint: ${page.quiz.why} Try again!`;
         playMove('wiggle');
       }
     });
     row.append(b);
-  });
+  }
   box.append(row, said);
   return box;
 }
@@ -313,15 +317,29 @@ function coverWords(words) {
   }
 }
 
+const SOON_PER_GROUP = 3;
+const SOON_GROUP = Object.freeze({
+  wallet: '👛 Wallet', trading: '📈 Trade', create: '🛠️ Make your own', network: '🌐 Network', developer: '💻 Developers', play: '🎮 Games',
+});
+
 function soonWords(words) {
   words.append(make('h2', 'page-title', '🔮 Coming soon'));
   const next = [...registry.values()].filter((t) => t.status === 'planned' || t.status === 'building');
   words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built. The ones for everyday use will join the story.'));
   if (next.length > 0) {
-    const ul = make('ul', 'soon-list');
+    // A few short cards, one per group, instead of a long wall of every planned tool.
+    const groups = new Map();
     for (const t of next) {
+      const key = t.category ?? 'more';
+      groups.set(key, [...(groups.get(key) ?? []), t]);
+    }
+    const ul = make('ul', 'soon-list soon-cards');
+    for (const [key, tools] of groups) {
       const li = make('li');
-      li.append(make('span', 'try-icon', t.icon ?? '🔧'), make('strong', null, t.name), make('span', 'soon-tag', t.tagline ?? ''));
+      const shown = tools.slice(0, SOON_PER_GROUP).map((t) => `${t.icon ?? '🔧'} ${t.name}`).join(' · ');
+      const rest = tools.length - SOON_PER_GROUP;
+      li.append(make('strong', null, `${SOON_GROUP[key] ?? 'More tools'} (${tools.length})`),
+        make('span', 'soon-tag', rest > 0 ? `${shown}, and ${rest} more` : shown));
       ul.append(li);
     }
     words.append(ul);

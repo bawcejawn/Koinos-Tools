@@ -146,8 +146,8 @@ test('Mana calculator on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     await page.route('**/mana-calculator/data/costs.json', (route) => (costsBody ? route.fulfill({ contentType: 'application/json', body: costsBody }) : route.fulfill({ status: 404, body: '' })));
 
     const base = `http://127.0.0.1:${server.address().port}/mana-calculator/`;
-    // Opened with ?addr= (as other pages link to it): reads the account (the first node is down, the second answers).
-    await page.goto(`${base}?addr=${alice.getAddress()}`);
+    // Opened with ?address= (as other pages link to it): reads the account (the first node is down, the second answers).
+    await page.goto(`${base}?address=${alice.getAddress()}`);
     await page.waitForSelector('#summary.answer');
     const summary = await page.textContent('#summary');
     assert.match(summary, /Mana of [\d,.]+ Mana \(\d+(\.\d)?%\)/);

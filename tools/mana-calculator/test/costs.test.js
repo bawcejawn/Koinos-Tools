@@ -132,3 +132,18 @@ test('loadPrevious: a file, a missing URL, a broken file', async () => {
   assert.equal(await loadPrevious('https://site/costs.json', { log, fetchImpl: async () => new Response('', { status: 404 }) }), null);
   assert.equal((await loadPrevious('https://site/costs.json', { log, fetchImpl: async () => new Response(JSON.stringify(good)) })).headHeight, 1);
 });
+
+test('Measure again keeps rows the newest blocks could not measure, and never empties the table (UX fix 9)', async () => {
+  const { keepKnownCosts, KIND_IDS } = await import('../src/costs.js');
+  const [a, b] = KIND_IDS;
+  const old = [{ kind: a, median: '100', high: '120', count: 9 }, { kind: b, median: '200', high: '250', count: 9 }];
+  const fresh = [{ kind: a, median: '110', high: '130', count: 5 }, { kind: b, median: null, high: null, count: 1 }];
+  const r = keepKnownCosts(old, fresh);
+  assert.deepEqual(r.costs.map((c) => [c.kind, c.median]), [[a, '110'], [b, '200']]);
+  assert.deepEqual(r.measured, [a]);
+  assert.deepEqual(r.kept, [b]);
+  const none = keepKnownCosts(old, [{ kind: a, median: null }]);
+  assert.equal(none.costs.length, 2, 'a run with nothing measured keeps every old row');
+  assert.equal(none.measured.length, 0);
+  assert.deepEqual(keepKnownCosts(null, fresh).costs.map((c) => c.kind), [a]);
+});

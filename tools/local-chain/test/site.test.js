@@ -132,3 +132,12 @@ test('guide: both Docker tabs offer the installer AND the one PowerShell line, a
   const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test('UX fix 16: the steps and the Check message name the exact installer file, and say why Windows warns', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../../../site/local-chain/index.html', import.meta.url), 'utf8');
+  const check = readFileSync(new URL('../../../site/local-chain/check.js', import.meta.url), 'utf8');
+  assert.ok((page.match(/Open <strong>install-koinos-test-chain\.cmd<\/strong>/g) ?? []).length >= 3);
+  assert.match(page, /not signed by a company, not because anything is wrong/);
+  assert.match(check, /open install-koinos-test-chain\.cmd from your Downloads folder/);
+});

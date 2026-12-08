@@ -430,9 +430,9 @@ test('quiz: a wrong answer asks to try again; the right one gives a star that is
   try {
     assert.match(await page.textContent('#stars'), /⭐ 0 of/);
     const wrong = quizPage.quiz.answer === 0 ? 1 : 0;
-    await page.locator('.quiz-btn').nth(wrong).click();
-    assert.match(await page.textContent('.quiz-say'), /Try again/);
-    await page.locator('.quiz-btn').nth(quizPage.quiz.answer).click();
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[wrong] }).click();
+    assert.match(await page.textContent('.quiz-say'), /Hint:/);
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[quizPage.quiz.answer] }).click();
     assert.match(await page.textContent('.quiz-say'), /star/);
     assert.match(await page.textContent('#stars'), /⭐ 1 of/);
     await page.reload();
@@ -513,7 +513,12 @@ test('the real-tool links go to live tool pages; tools not live are listed as co
     }
     await page.goto(`${base}book/#coming-soon`);
     await page.waitForSelector('.spread');
-    for (const t of tools.filter((x) => x.status === 'planned' || x.status === 'building')) assert.ok((await page.textContent('.words')).includes(t.name), t.id);
+    // Coming soon is a few short cards, one per group; their counts add up to every tool not live yet.
+    const soon = tools.filter((x) => x.status === 'planned' || x.status === 'building');
+    const counts = await page.$$eval('.soon-cards li strong', (els) => els.map((e) => Number(/\((\d+)\)/.exec(e.textContent)?.[1] ?? 0)));
+    assert.equal(counts.reduce((a, b) => a + b, 0), soon.length);
+    assert.ok(counts.length <= 6, 'a few cards, not a wall');
+    assert.ok((await page.textContent('.words')).includes(soon[0].name), soon[0].id);
   } finally {
     await context.close();
   }

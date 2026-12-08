@@ -6,7 +6,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Wallet safety scanner · Koinos Tools</title>
   <meta name="description" content="Check any Koinos address for risky allowances, look-alike tokens and contracts nobody has checked. Read only.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="score.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -35,7 +37,7 @@
     <ol class="steps">
       <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
       <li>Click <strong>Scan</strong> and wait a few seconds.</li>
-      <li><strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look. <strong>Grey</strong>: for your information. <strong>Green</strong>: fine.</li>
+      <li><strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look. <strong>Grey</strong>: for your information. <strong>Green</strong>: fine. The health score runs from 0 to 100. At 100, the to-do list is done.</li>
       <li>To fix an allowance, click <strong>Cancel it in the allowance checker</strong> next to it.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan any address: the data is public.</p>
@@ -62,6 +64,11 @@
         <input id="owner" data-wallet-cta data-wallet-run="scan" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="scan" type="button">Scan</button>
       </div>
+      <p class="actions">
+        <button id="example-fix" type="button" class="secondary">See an example with things to fix</button>
+        <button id="example-clean" type="button" class="secondary">See an example with nothing to fix</button>
+      </p>
+      <p class="hint">The examples are made up, so you can see the score before you paste an address. They do not read the chain.</p>
       <details>
         <summary>Also check these tokens (optional)</summary>
         <label for="tokens">Token contract addresses, one per line</label>
@@ -71,6 +78,15 @@
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
+      <div id="health" class="health-card" hidden>
+        <p class="health-kicker">Wallet health</p>
+        <p class="health-number"><span id="health-value">0</span><span class="health-of"> / 100</span></p>
+        <p id="health-label" class="health-label"></p>
+        <p id="health-note" class="hint" hidden></p>
+        <p id="health-cheer" class="health-cheer" hidden></p>
+        <h3>To do</h3>
+        <ol id="health-todos" class="health-todos"></ol>
+      </div>
       <p id="related" class="hint related"></p>
       <div id="verdict" class="answer"></div>
       <h2>What we found</h2>

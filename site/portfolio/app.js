@@ -2,6 +2,7 @@
 // chain (symbols, names) is shown with textContent, never as HTML.
 
 import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
@@ -17,7 +18,132 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owners: $('owners'), tokens: $('tokens'),
   show: $('show'), status: $('status'), results: $('results'), total: $('total'), rows: $('rows'), notes: $('notes'), share: $('share'),
+  goalName: $('goal-name'), goalTarget: $('goal-target'), goalUnit: $('goal-unit'),
+  goalSave: $('goal-save'), goalSample: $('goal-sample'), goalClear: $('goal-clear'),
+  goalStatus: $('goal-status'), goalWrap: $('goal-bar-wrap'), goalCaption: $('goal-caption'),
+  goalTrack: $('goal-track'), goalCheer: $('goal-cheer'),
 };
+
+let savedGoal = null;
+let lastPortfolio = null;
+let exampleHeld = null;
+
+function sayGoal(text, kind = '') {
+  ui.goalStatus.className = `result${kind ? ` ${kind}` : ''}`;
+  ui.goalStatus.textContent = text;
+}
+
+function rememberGoal(goal) {
+  savedGoal = goal;
+  localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
+}
+
+function forgetGoal() {
+  savedGoal = null;
+  exampleHeld = null;
+  localStorage.removeItem(GOAL_STORAGE_KEY);
+}
+
+function heldForGoal() {
+  if (!lastPortfolio || !savedGoal) return null;
+  if (lastPortfolio.chainId !== MAINNET_CHAIN_ID) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
+  if (savedGoal.unit === 'usd') {
+    if (lastPortfolio.totals.usd === null) return { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
+    return { held: lastPortfolio.totals.usd };
+  }
+  return { held: Number(lastPortfolio.totals.koin) / 1e8 };
+}
+
+function paintGoal() {
+  if (!savedGoal) {
+    ui.goalWrap.hidden = true;
+    ui.goalCheer.hidden = true;
+    return;
+  }
+  let held = exampleHeld;
+  let example = exampleHeld !== null;
+  const fromPortfolio = heldForGoal();
+  if (fromPortfolio?.problem && exampleHeld === null) {
+    ui.goalWrap.hidden = true;
+    sayGoal(fromPortfolio.problem, 'bad');
+    return;
+  }
+  if (fromPortfolio && !fromPortfolio.problem) {
+    held = fromPortfolio.held;
+    example = false;
+  }
+  if (held === null) {
+    ui.goalWrap.hidden = true;
+    sayGoal('Goal saved on this computer. Show a portfolio, or try the sample, to see the bar.');
+    return;
+  }
+  const progress = goalProgress(savedGoal, held);
+  ui.goalWrap.hidden = false;
+  ui.goalTrack.setAttribute('aria-valuenow', String(Math.round(progress.percent)));
+  ui.goalTrack.replaceChildren();
+  const fill = document.createElement('div');
+  fill.className = 'goal-fill';
+  fill.style.width = `${progress.percent}%`;
+  ui.goalTrack.append(fill);
+  const current = formatGoalAmount(progress.current, savedGoal.unit);
+  const target = formatGoalAmount(savedGoal.target, savedGoal.unit);
+  ui.goalCaption.textContent = example
+    ? `Example: ${current} of ${target}. Not a real wallet.`
+    : `${savedGoal.name}: ${current} of ${target} (${progress.percent}%).`;
+  ui.goalCheer.hidden = !progress.cheer;
+  ui.goalCheer.textContent = progress.cheer;
+  sayGoal(example ? 'Sample only. It did not read the chain.' : 'The bar uses the portfolio you just showed.', example ? '' : 'ok');
+}
+
+function fillGoalFields(goal) {
+  ui.goalName.value = goal.name;
+  ui.goalTarget.value = String(goal.target);
+  ui.goalUnit.value = goal.unit;
+}
+
+ui.goalSave.addEventListener('click', () => {
+  try {
+    const goal = parseGoal({ name: ui.goalName.value, target: ui.goalTarget.value, unit: ui.goalUnit.value });
+    exampleHeld = null;
+    rememberGoal(goal);
+    paintGoal();
+    if (!lastPortfolio && exampleHeld === null && ui.goalWrap.hidden) {
+      sayGoal('Goal saved on this computer. Show a portfolio, or try the sample, to see the bar.');
+    }
+  } catch (error) {
+    sayGoal(error.message, 'bad');
+  }
+});
+
+ui.goalSample.addEventListener('click', () => {
+  const goal = parseGoal({ name: 'Reach 500 KOIN', target: 500, unit: 'koin' });
+  fillGoalFields(goal);
+  exampleHeld = 120;
+  lastPortfolio = null;
+  rememberGoal(goal);
+  paintGoal();
+});
+
+ui.goalClear.addEventListener('click', () => {
+  forgetGoal();
+  ui.goalName.value = '';
+  ui.goalTarget.value = '';
+  ui.goalUnit.value = 'koin';
+  ui.goalWrap.hidden = true;
+  ui.goalCheer.hidden = true;
+  sayGoal('Goal cleared from this browser.');
+});
+
+try {
+  const stored = localStorage.getItem(GOAL_STORAGE_KEY);
+  if (stored) {
+    savedGoal = parseGoal(JSON.parse(stored));
+    fillGoalFields(savedGoal);
+    paintGoal();
+  }
+} catch {
+  savedGoal = null;
+}
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -95,6 +221,9 @@ async function show() {
 const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 
 function render(p, choice) {
+  lastPortfolio = p;
+  exampleHeld = null;
+  paintGoal();
   const onMainnet = p.chainId === MAINNET_CHAIN_ID;
   const wallets = p.owners.length === 1 ? 'This wallet holds' : `These ${p.owners.length} wallets hold`;
   const lines = [];
@@ -137,7 +266,9 @@ function render(p, choice) {
 
   ui.rows.replaceChildren();
   for (const r of p.rows) {
-    const tokenCell = el('td', {}, el('strong', { text: r.symbol ?? '?' }), el('br'));
+    // An address that does not answer like a token is listed plainly, not as "?" (UX fix 17).
+    const label = r.symbol ?? (r.error ? 'Not a token, ignored' : 'No symbol');
+    const tokenCell = el('td', {}, el('strong', { text: label }), el('br'));
     if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
     else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
     const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
@@ -149,7 +280,7 @@ function render(p, choice) {
     const tr = el('tr', {}, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
     ui.rows.append(tr);
     for (const n of r.notes) {
-      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${r.symbol ?? '?'}: ${n.text}` }))));
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
     }
   }
   if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));

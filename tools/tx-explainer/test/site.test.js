@@ -51,3 +51,12 @@ test('the site build copies the explainer and everything it imports', () => {
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
   for (const i of imports) assert.match(i, /^(koilib|\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency)\/src\/[a-z-]+\.js)$/);
 });
+
+test('example buttons explain offline once and put the network setting back (UX fix 9)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../../../site/tx-explainer/app.js', import.meta.url), 'utf8');
+  const click = app.slice(app.indexOf("b.addEventListener('click'"), app.indexOf("ui.examples.append(b"));
+  assert.match(click, /const before = ui\.network\.value;/);
+  assert.match(click, /finally \{\s*ui\.network\.value = before;/);
+  assert.doesNotMatch(click.slice(click.indexOf('finally')), /ui\.network\.value = 'offline'/);
+});

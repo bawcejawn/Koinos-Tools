@@ -317,7 +317,7 @@ export const CHAPTERS = [
         text: 'Sam wants more BUN. Swap some FLOUR for BUN on A Few Pools. FLOUR trades pay a 2% tax. See the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/swap.html?from=13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb&to=1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc&ref=book', label: '🏊 Swap on A Few Pools' }],
         action: 'swap',
       },
       {

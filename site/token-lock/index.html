@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Token lock · Koinos Tools</title>
   <meta name="description" content="Lock Koinos tokens until a date, release them bit by bit (vesting), lock pool shares so liquidity can not be pulled, and run staking pools with rewards. Open, checked code with no owner.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -45,6 +46,7 @@
       <li><strong>Check or claim:</strong> paste a token under <strong>Find locks</strong>; press <strong>Claim</strong> when it unlocks.</li>
       <li><strong>Stake:</strong> pick a pool under <strong>Staking pools</strong> and press <strong>Stake</strong>.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 4 KOIN for a lock; setting up a new lock contract needs about 70 in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -207,7 +209,7 @@
     <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I understand this can never be undone</label>
     <div class="row">
-      <button type="button" id="send" disabled>Send</button>
+      <button type="button" id="send" disabled data-why-off="Press Review first. Send works once the review shows what you will sign.">Send</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     </section>
@@ -229,7 +231,7 @@
         <label for="setup-name">Name</label>
         <input id="setup-name" type="text" placeholder="My project's locks" autocomplete="off" maxlength="32">
         <div class="row">
-          <button type="button" id="setup" disabled>Set up</button>
+          <button type="button" id="setup" disabled data-why-off="Wait a moment: it works once the lock code has loaded and nothing else is running.">Set up</button>
         </div>
       </div>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>

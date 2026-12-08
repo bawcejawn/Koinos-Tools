@@ -6,7 +6,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Raffle and giveaway with provably fair winners · Koinos Tools</title>
   <meta name="description" content="Pick giveaway winners with future Koinos blocks, so nobody, not even the host, can choose who wins, and anyone can check it.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="rules.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wizard.js"></script>
@@ -34,6 +36,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
+      <li>Fill in the prize, who may enter and how to enter, then tick <strong>Entry is free</strong>.</li>
       <li><strong>Host:</strong> paste the entries below, one per line, pick how many winners, press <strong>Lock the list</strong>.</li>
       <li>Post the text it shows (and the list file) right away, before the start block about 10 minutes later.</li>
       <li>About 13 minutes later, press <strong>Draw</strong> and post the result.</li>
@@ -65,6 +68,22 @@
       <input id="winners" type="text" inputmode="numeric" value="1" maxlength="3" autocomplete="off">
       <p class="hint">Two alternates are always picked too, in case a winner can't be reached. A person with more
         tickets gets one line per ticket, like alice-1, alice-2.</p>
+      <h3>Free entry and official rules</h3>
+      <p class="hint">This page is for free giveaways. Entry must not cost money, a token, or a purchase. The rules are added to the post you copy.</p>
+      <label for="prize">Prize (what you are giving away)</label>
+      <input id="prize" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="host-name">Host (a public name you are happy to post)</label>
+      <input id="host-name" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="who">Who may enter</label>
+      <input id="who" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="how">How to enter (it must be free)</label>
+      <textarea id="how" rows="2" maxlength="160" autocomplete="off" spellcheck="false"></textarea>
+      <label class="check-line"><input id="free-entry" type="checkbox"> Entry is free. Nobody has to buy or pay anything.</label>
+      <p class="actions"><button type="button" id="sample-rules" class="secondary">Fill a sample giveaway</button></p>
+      <p id="rules-status" class="hint" aria-live="polite"></p>
+      <div id="rules-box" hidden>
+        <div class="code"><button type="button" class="copy" data-copy="rules">Copy</button><pre id="rules"></pre></div>
+      </div>
     </div>
     </section>
 

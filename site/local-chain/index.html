@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local test chain · Koinos Tools</title>
   <meta name="description" content="A free, private Koinos test chain on your own computer. Try everything safely before mainnet.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="./check.js"></script>
   <script type="module" src="./guide.js"></script>
@@ -47,7 +48,7 @@
         <ol class="clicks">
           <li>Open <strong>Docker Desktop</strong>. Wait for <strong>Engine running</strong>.</li>
           <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
-          <li>Open the file. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
           <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
@@ -58,10 +59,10 @@
         <h3>Don't have Docker? The installer gets it.</h3>
         <ol class="clicks">
           <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
-          <li>Open the file. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Click <strong>Yes</strong> when asked.</li>
+          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>, then <strong>Yes</strong> when asked. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
           <li>Restart your PC when it tells you to.</li>
           <li>Open <strong>Docker Desktop</strong>. Click <strong>Accept</strong>, skip the sign-in, wait for <strong>Engine running</strong>.</li>
-          <li>Open the installer again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
+          <li>Open <strong>install-koinos-test-chain.cmd</strong> again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>. Then follow the same steps (restart, open Docker Desktop, paste it again).</p>
         <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
@@ -128,7 +129,7 @@ copy /y machine.config.default machine.config</pre></div></li>
         <li>Official Koinos node v1.5.2 in Docker. A block per transaction, plus one every 3 seconds.</li>
         <li>Keys are made fresh each start, kept in memory only, never shown or saved.</li>
         <li>More: the <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/local-chain">tool's README</a>.
-          Built on <a href="https://github.com/roaminro/local-koinos">local-koinos</a> by Roamin and
+          Built on <a href="https://www.npmjs.com/package/@roamin/local-koinos">local-koinos</a> by Roamin and
           <a href="https://github.com/koinos/koinos">koinos/koinos</a>.</li>
       </ul>
     </details>

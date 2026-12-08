@@ -424,3 +424,37 @@ test('table of contents: parts and numbered sections, filter, links from the top
     await page.close();
   }
 });
+
+test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables say swipe, Copy buttons fit a thumb', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(`${base}portfolio/`);
+    await page.waitForSelector('body.shell-ready');
+    await page.click('.site-menu-toggle');
+    // every group is open: tool links show without a second tap
+    assert.equal(await page.locator('details.site-menu:not([open])').count(), 0);
+    assert.ok(await page.locator('a.site-menu-item:visible').count() >= 20);
+    await page.click('.site-menu-toggle');
+    assert.equal(await page.locator('details.site-menu[open]').count(), 0);
+    // the wallet tabs wrap instead of hiding tabs off the edge
+    const tabs = page.locator('nav.wallet-tabs ul');
+    if (await tabs.count()) assert.ok(await tabs.evaluate((ul) => ul.scrollWidth <= ul.clientWidth + 1));
+    // a table wider than the screen gets a "swipe" line, which goes when it fits
+    await page.evaluate(() => {
+      const t = document.createElement('table');
+      t.id = 'wide';
+      t.innerHTML = `<tr>${'<td>a very wide cell of text</td>'.repeat(12)}</tr>`;
+      document.querySelector('main').append(t);
+    });
+    await page.waitForFunction(() => document.getElementById('wide').previousElementSibling?.classList.contains('swipe-hint'));
+    await page.evaluate(() => { document.getElementById('wide').innerHTML = '<tr><td>small</td></tr>'; });
+    await page.waitForFunction(() => !document.getElementById('wide').previousElementSibling?.classList.contains('swipe-hint'));
+    await page.goto(`${base}token-launch/`);
+    await page.waitForSelector('body.shell-ready');
+    // Read the rule, not the drawn box: a Copy button inside a folded panel has no height to measure.
+    const mins = await page.$$eval('button.copy', (bs) => bs.map((x) => parseFloat(getComputedStyle(x).minHeight)));
+    assert.ok(mins.length > 0 && mins.every((h) => h >= 44), `every Copy button is at least 44px tall: ${mins}`);
+  } finally {
+    await page.close();
+  }
+});

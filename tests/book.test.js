@@ -126,7 +126,7 @@ test('toys are known, and each toy is used', () => {
 });
 
 test('book code builds the page with textContent, never innerHTML', () => {
-  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js', 'quiz-order.js']) {
     const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
   }
@@ -153,6 +153,12 @@ test('A Few Pools is where liquidity and swaps happen', () => {
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
   assert.match(code, /A Few Pools BUN\/FLOUR pool/);
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
+  // The swap page sends FLOUR for BUN, so the link opens the real FLOUR -> BUN pair (never KOIN to UP).
+  const swapLink = new URL(pages.find((p) => p.id === 'swap').also[0].href);
+  assert.equal(swapLink.searchParams.get('from'), '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb', 'FLOUR on mainnet');
+  assert.equal(swapLink.searchParams.get('to'), '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc', 'BUN on mainnet');
+  assert.equal(swapLink.searchParams.get('ref'), 'book');
+  assert.doesNotMatch(swapLink.href, /17t977jJZ7DYKPQsjqtStbpvmde1DditXW/);
 });
 
 test('"also" links go only to Carl\'s sites, over https', () => {
@@ -248,4 +254,14 @@ test('the book never uses a phrase that could read badly, or investment talk', (
       assert.equal(m, null, `site/book/${f}: "${m?.[0]}" (${re})`);
     }
   }
+});
+
+test('book review fixes: practice coins say "practice", Coming soon is a few cards, phone tap targets are 44 px', () => {
+  const code = readFileSync(new URL('site/book/book.js', root), 'utf8');
+  const css = readFileSync(new URL('site/book/book.css', root), 'utf8');
+  assert.match(code, /'ws-coin practice', `practice \$\{row\.token\}/, 'wallet strip names practice coins');
+  assert.match(code, /SOON_PER_GROUP = 3/, 'Coming soon shows a few names per group');
+  assert.doesNotMatch(code, /for \(const t of next\) \{\n\s+const li = make\('li'\);/, 'no long list of every planned tool');
+  assert.match(css, /\.ws-coin\.practice \{[^}]*dashed/);
+  assert.match(css, /\.ws-copy, \.ws-fix, \.read-btn, \.contents > summary, \.book-top button, \.book-nav button \{ min-height: 44px; \}/);
 });

@@ -30,7 +30,7 @@ button.addEventListener('click', async () => {
     const status = describeHead(head, chain);
     show(status.ok, status.text);
   } catch {
-    show(false, 'No local chain found at 127.0.0.1:8280. Start it with start-local-chain.cmd (see the steps above). ' +
+    show(false, 'No local chain found at 127.0.0.1:8280. Start it: open install-koinos-test-chain.cmd from your Downloads folder (the steps above) and wait for Ready. ' +
       'If it is running, your browser may be blocking pages from reading your own computer; that is fine, the window itself says "Ready."');
   }
 });

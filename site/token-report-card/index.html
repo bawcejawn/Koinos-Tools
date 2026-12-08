@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Token report card · Koinos Tools</title>
   <meta name="description" content="Paste any Koinos token and get one grade, A to F, with plain reasons: real or a copy, code, who can change it, taxes, holders, locks and pools. Read only.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -72,6 +73,7 @@
 
       <section id="results" hidden>
         <div id="head" class="report-head answer"></div>
+        <p id="low-grade" class="finding level-danger" hidden></p>
         <p id="swap-row" class="actions">
           <a id="swap" class="button" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
           <a href="https://koindx.com/swap" target="_blank" rel="noopener noreferrer">or on KoinDX</a>
@@ -79,7 +81,7 @@
         <h2>Why this grade</h2>
         <ul id="reasons" class="findings"></ul>
         <section id="maker" class="maker" hidden>
-          <h2>Who made this token?</h2>
+          <h2>Where this token came from</h2>
           <p id="maker-line"></p>
           <p id="maker-warn" class="notice" hidden></p>
           <ol id="maker-trail" class="maker-trail"></ol>

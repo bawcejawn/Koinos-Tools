@@ -7,6 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Gift links · Koinos Tools</title>
   <meta name="description" content="Send KOIN or any token as a gift with a note. It arrives in your friend's wallet right away; nothing to claim. Friend has no wallet yet? Send a gift link.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -44,6 +45,7 @@
       <li>Press <strong>Send gift</strong>, read the check box, and approve in Kondor. It arrives in the next block.</li>
       <li>Got a gift? Under <strong>Gifts I got</strong>, see each one with its note.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a direct gift, about 4 for a gift link in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for your wallet's key or seed phrase. Your note is public on the chain, like the gift itself.</p>
 
     <section class="app-card">
@@ -166,7 +168,7 @@
         <label for="claim-to">Send it to this wallet</label>
         <input id="claim-to" type="text" data-wallet-fill="koinos" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <p id="risk-row" hidden><label><input id="risk-ok" type="checkbox"> I understand the risk of a token that is not verified</label></p>
-        <p class="actions"><button id="claim" type="button" disabled>Claim to my wallet</button></p>
+        <p class="actions"><button id="claim" type="button" disabled data-why-off="Open a gift link first: it fills in the gift, then this button works.">Claim to my wallet</button></p>
         <p id="claim-how" class="hint"></p>
         <p class="actions"><button id="use-kondor" type="button" class="secondary" hidden>Claim with my own Kondor instead</button></p>
         <p class="hint">Until your claim is in a block, the giver can still take the gift back.</p>

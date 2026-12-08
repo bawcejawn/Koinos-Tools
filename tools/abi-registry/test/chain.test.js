@@ -167,6 +167,7 @@ test('recheck: passes when every probe answers; fails on a refused probe or when
   const good = await recheck({ ...files, nodes: ['http://x'], rpc: make(null), log: () => {} });
   assert.equal(good.ok, true, good.problems.join('\n'));
   assert.ok(good.notes.some((n) => /KOIN token: the ABI on chain differs/.test(n)), good.notes.join('\n'));
+  assert.ok(good.notes.some((n) => /----- BEGIN ABI [\w-]+ -----\n\{[\s\S]*\n----- END ABI [\w-]+ -----$/.test(n)), 'the chain ABI is printed for review');
   const bad = await recheck({ ...files, nodes: ['http://x'], rpc: make(A), log: () => {} });
   assert.equal(bad.ok, false);
   assert.match(bad.problems.join('\n'), /KOIN token.*unknown entry point/);

@@ -151,3 +151,15 @@ test('review 5: a mainnet offer opens even with the switch off (claims and refun
   assert.doesNotMatch(app, /MAINNET \(real money\) offer. Pick/);
   assert.match(app, /canLock: !mainnet \|\| mainnetReady\(\)/);
 });
+
+test('UX fix 13: practice-only notice at the top, under Advanced in the menus, and no mainnet names while swaps are off', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../../../site/cross-chain-swap/app.js', import.meta.url), 'utf8');
+  const topics = readFileSync(new URL('../../../site/assets/topics.js', import.meta.url), 'utf8');
+  assert.match(page.slice(page.indexOf('<main'), page.indexOf('<div class="intro">')), /Practice only for now[\s\S]*two wallets/);
+  assert.match(topics, /\{ id: 'advanced', label: 'Advanced \(practice only\)', ids: \['cross-chain-swap'\] \}/);
+  assert.match(app, /if \(isMainnet\(c\) && !withMainnets\) continue;/);
+  assert.match(app, /function hideMainnetChoices\(\) \{\s*if \(mainnetReady\(\)\) return;/);
+  assert.match(app, /^hideMainnetChoices\(\);$/m);
+});

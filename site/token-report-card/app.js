@@ -20,7 +20,7 @@ const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), venuesRow: $('venues-row'), afp: $('afp-contract'),
   token: $('token'), grade: $('grade'), status: $('status'), results: $('results'), head: $('head'), reasons: $('reasons'),
   maker: $('maker'), makerLine: $('maker-line'), makerWarn: $('maker-warn'), makerTrail: $('maker-trail'), makerMore: $('maker-more'),
-  holders: $('holder-rows'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), where: $('where'),
+  holders: $('holder-rows'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), lowGrade: $('low-grade'), where: $('where'),
 };
 
 function el(tag, props = {}, ...children) {
@@ -139,8 +139,10 @@ function render(card, choice) {
   ui.notes.replaceChildren(...card.notes.map((t) => el('li', { text: t })));
   ui.notes.append(el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}.` }));
 
-  ui.swapRow.hidden = !card.swap; // no buy button for an F or a test chain
+  ui.swapRow.hidden = !card.swap; // no buy button for a D, an F or a test chain
   if (card.swap) ui.swap.href = card.swap;
+  ui.lowGrade.textContent = card.warning ?? '';
+  ui.lowGrade.hidden = !card.warning;
 
   const link = new URL(location.href);
   link.search = '';
@@ -169,10 +171,21 @@ async function loadMemory() {
 }
 
 const n = (x) => Number(x).toLocaleString('en-US');
+// Mainnet system tokens, by address (the real KOIN and VHP).
+const SYSTEM_TOKENS = Object.freeze({ '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK': 'KOIN', '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq': 'VHP' });
 
 async function showMaker(token, choice) {
   ui.maker.hidden = true;
   if (choice !== 'mainnet') return;
+  if (SYSTEM_TOKENS[token]) {
+    // The real KOIN and VHP were put on chain with Koinos itself: no maker to look into (UX fix 14).
+    ui.makerLine.replaceChildren(el('span', { text: `${SYSTEM_TOKENS[token]} is a Koinos system token: it was set up with the chain itself, so there is no single maker to look into.` }));
+    ui.makerWarn.hidden = true;
+    ui.makerTrail.replaceChildren();
+    ui.makerMore.replaceChildren();
+    ui.maker.hidden = false;
+    return;
+  }
   memory ??= await loadMemory();
   const who = whoMade(memory.index, memory.uploads, token, memory.labels, 12);
   if (!who) {

@@ -51,6 +51,10 @@ export const LIMITS = Object.freeze({
 });
 
 // How each reason counts. A grade starts at 100; each reason takes off its points.
+/** Grades with no buy button, only a warning. */
+export const LOW_GRADES = Object.freeze(['D', 'F']);
+export const LOW_GRADE_WARNING = 'Low grade: read every reason above before you buy or accept this token. This site does not suggest buying it.';
+
 export const GRADING = Object.freeze({
   points: Object.freeze({ good: 0, ok: 0, info: 5, unknown: 5, warn: 15, bad: 35 }),
   grades: Object.freeze([['A', 90], ['B', 75], ['C', 60], ['D', 40], ['F', -Infinity]]),
@@ -360,7 +364,9 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   return {
     token, info, chainId, reasons, grade: g, pools,
     holders: summary ? summary.holders.slice(0, lim.topHolders).map((h) => ({ ...h, kind: kinds[h.address] ?? 'wallet' })) : [],
-    swap: g.letter === 'F' || network !== 'mainnet' ? null : swapLink(token),
+    // No buy button for a D or an F (UX fix 14): a plain warning instead. Nor on a test chain.
+    swap: LOW_GRADES.includes(g.letter) || network !== 'mainnet' ? null : swapLink(token),
+    warning: LOW_GRADES.includes(g.letter) ? LOW_GRADE_WARNING : '',
     notes: outNotes,
   };
 }

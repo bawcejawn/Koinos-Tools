@@ -80,7 +80,7 @@
    "file": "abis/afp-pool.json",
    "source": {
     "onChain": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
-    "codeSha256": "5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460",
+    "codeSha256": "a8cf1a548de1750484714fa2d55fe87eaf651f336c5766f2a7dbde0800638c7f",
     "copied": "2026-12-05",
     "license": "Public chain data. The contract's code is under the A Few Pools source-available license; calling it is allowed",
     "author": "A Few Pools (Carl, bawcejawn)"
@@ -94,7 +94,7 @@
    "file": "abis/afp-baskets.json",
    "source": {
     "onChain": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
-    "codeSha256": "5121b684db73062a841feb4b88a42e08cce2350a9b7023d84686ba5166f8cc73",
+    "codeSha256": "8931872a83f63bb9f8cef0e4562adbce85bc35357a1d733b861b5b6945edeb6a",
     "copied": "2026-12-05",
     "license": "Public chain data. The contract's code is under the A Few Pools source-available license; calling it is allowed",
     "author": "A Few Pools (Carl, bawcejawn)"

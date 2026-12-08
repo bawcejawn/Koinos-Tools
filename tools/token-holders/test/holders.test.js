@@ -183,7 +183,7 @@ test('concentration math: shares of supply, and how few hold half', () => {
   const partial = summarize({ ...p, hi: 2, balances: { [a]: '100' } }, { decimals: 0, totalSupply: 1000n });
   assert.equal(partial.concentration.toHalf, null);
   assert.equal(partial.complete, false);
-  assert.match(concentrationWords(partial), /less than half/);
+  assert.match(concentrationWords(partial), /Not enough read yet/);
   // Huge numbers stay exact.
   const big = 2n ** 64n - 1n;
   assert.equal(share(big / 2n, big), 0.5);
@@ -225,4 +225,22 @@ test('the published file follows the standard and validateFile catches mistakes'
   assert.ok(errors.some((e) => /token must be/.test(e)));
   assert.ok(errors.some((e) => /above 0/.test(e)));
   assert.ok(errors.some((e) => /out of order/.test(e)));
+});
+
+test('UX fix 10: shares are "not enough read yet" until the holders found own 90% of the supply', () => {
+  const token = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+  const partial = { ...newProgress(token), top: 100, hi: 50, lo: 0 }; // half the history read
+  const a = randomAddress();
+  const b = randomAddress();
+  partial.balances = { [a]: '300', [b]: '200' };
+  const little = summarize(partial, { symbol: 'X', name: 'X', decimals: 0, totalSupply: 10_000n });
+  assert.equal(little.complete, false);
+  assert.equal(little.enough, false);
+  assert.match(concentrationWords(little), /Not enough read yet/);
+  const most = summarize(partial, { symbol: 'X', name: 'X', decimals: 0, totalSupply: 520n });
+  assert.equal(most.enough, true, '500 of 520 found is enough');
+  partial.balances = { [a]: '9000', [b]: '200' };
+  const whale = summarize(partial, { symbol: 'X', name: 'X', decimals: 0, totalSupply: 15_000n });
+  assert.equal(whale.enough, false);
+  assert.match(concentrationWords(whale), /^Concentrated|^Very concentrated/, 'a finding that stays true as more is read is still shown');
 });

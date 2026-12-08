@@ -94,7 +94,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#calc button[type=submit]');
     await page.waitForSelector('#mine p');
     assert.match(await page.textContent('#mine'), /1,000,000 VHP you hold/);
-    assert.equal(await page.getAttribute('#mana-link', 'href'), `../mana-calculator/?addr=${PRODUCERS[2]}`);
+    assert.equal(await page.getAttribute('#mana-link', 'href'), `../mana-calculator/?address=${PRODUCERS[2]}`);
     await page.fill('#who', `${PRODUCERS[2].slice(0, -1)}z`);
     await page.click('#calc button[type=submit]');
     assert.match(await page.textContent('#status'), /typo/);

@@ -141,3 +141,33 @@ test('CLAUDE.md has the rule', () => {
   const rules = read('CLAUDE.md');
   assert.match(rules, /What it is, Why it matters, How to use it/);
 });
+
+test('UX fix 15: every page where people sign explains Mana in one plain line, with the KOIN needed and the calculator', () => {
+  const SIGNING = ['allowances', 'pay-links', 'tip-jar', 'split-bill', 'gift-links', 'names', 'koincity-stakes', 'escrow', 'airdrop', 'airdrop-claims', 'token-lock', 'multisig', 'dao-voting', 'community-polls'];
+  for (const page of SIGNING) {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), 'utf8');
+    const line = html.match(/<p class="mana-line">[\s\S]*?<\/p>/)?.[0] ?? '';
+    assert.match(line, /1 KOIN gives up to 1 Mana/, page);
+    assert.match(line, /You will need about|free test run tells you/, page);
+    assert.match(line, /href="\.\.\/mana-calculator\/"/, page);
+  }
+  const airdrop = readFileSync(new URL('../site/airdrop/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(airdrop, /0\.013 Mana/, 'no practice-chain Mana figure presented as the cost');
+});
+
+test('UX fix 17: read-only pages say in their body that they never ask for a key; Portfolio never shows a bare "?"', () => {
+  for (const page of ['token-list', 'twap-price', 'swap-quote', 'upgrade-transparency', 'abi-registry']) {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<p class="notice safe">[^<]*never asks for a (private )?key/, page);
+  }
+  const portfolio = readFileSync(new URL('../site/portfolio/app.js', import.meta.url), 'utf8');
+  assert.match(portfolio, /'Not a token, ignored'/);
+  assert.doesNotMatch(portfolio, /r\.symbol \?\? '\?'/);
+});
+
+test('UX fix 30: outside links that went dead stay replaced', () => {
+  for (const f of ['README.md', 'site/local-chain/index.html', 'site/burn-rewards/index.html', 'tools/local-chain/README.md']) {
+    const text = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /github\.com\/roaminro\/local-koinos|docs\.koinos\.io\/quickstart\/block-production/, f);
+  }
+});

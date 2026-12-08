@@ -18,6 +18,7 @@
 // Text only: addresses are shown with textContent.
 
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
+import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -520,6 +521,10 @@ function row(chain, title, who, use, getUrl, getText) {
 }
 
 export function startWalletBar() {
+  // The picture book has its own wallet strip. A second "Connect wallet" bar contradicted it
+  // (the site bar says it never sees a key; the book keeps a guest key) and pushed the picture
+  // off the first phone screen.
+  if (document.body.classList.contains('book-page') || document.body.classList.contains('book')) return null;
   const header = document.querySelector('body > header');
   if (!header || header.querySelector('details.wallet-bar')) return null;
   summaryLabel = make('span', { class: 'wallet-summary' });

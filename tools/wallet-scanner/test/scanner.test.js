@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge,
-  encodeMessage, formatAmount, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
+  encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
 import { addr, approveEvent, fakeNode, hex, history, sentTx, transferEvent } from './fake-node.js';
@@ -53,6 +53,39 @@ function busyChain() {
   };
 }
 
+test('health score: fix-now items cost 25, look-at items cost 10, and a clean scan celebrates', () => {
+  const clean = healthScore([{ level: 'ok', kind: 'tokens-verified', title: '1 verified token held: KOIN.', detail: '' }]);
+  assert.equal(clean.score, 100);
+  assert.equal(clean.fixed, true);
+  assert.equal(clean.todos.length, 0);
+  assert.equal(clean.label, 'All fixed');
+  assert.match(clean.cheer, /All fixed/);
+
+  const messy = healthScore([
+    { level: 'danger', kind: 'allowance', title: 'A plain wallet may spend your KOIN.', detail: 'Cancel it.' },
+    { level: 'warning', kind: 'allowance', title: 'A known app may spend your VHP.', detail: 'Look at it.' },
+    { level: 'info', kind: 'token', title: 'You hold XYZ.', detail: 'Not reviewed.' },
+  ]);
+  assert.equal(messy.score, 65);
+  assert.equal(messy.fixed, false);
+  assert.equal(messy.label, 'Needs a look');
+  assert.deepEqual(messy.todos.map((t) => t.level), ['danger', 'warning']);
+
+  const unfinished = healthScore([
+    { level: 'info', kind: 'retry', title: '1 check did not load', detail: 'Scan again.' },
+    { level: 'ok', kind: 'tokens-verified', title: 'fine', detail: '' },
+  ]);
+  assert.equal(unfinished.score, 100);
+  assert.equal(unfinished.complete, false);
+  assert.equal(unfinished.fixed, false);
+  assert.match(unfinished.note, /not final/);
+
+  const floor = healthScore(Array.from({ length: 6 }, (_, i) => ({ level: 'danger', kind: 'token', title: `bad ${i}`, detail: '' })));
+  assert.equal(floor.score, 0);
+  assert.equal(floor.label, 'Fix these first');
+  assert.equal(floor.todos.length, 6);
+});
+
 test('a busy wallet: every risk is found, worst first, and the verdict says fix now', async () => {
   const chain = busyChain();
   const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
@@ -83,6 +116,11 @@ test('a busy wallet: every risk is found, worst first, and the verdict says fix 
   // History was complete, nothing failed.
   assert.equal(by('coverage').length, 0);
   assert.equal(by('failed').length, 0);
+  const health = healthScore(r.findings);
+  assert.ok(health.score < 100);
+  assert.equal(health.fixed, false);
+  assert.ok(health.todos.some((t) => /plain wallet may spend your KOIN/.test(t.title)));
+  assert.ok(health.todos.some((t) => t.level === 'danger'));
   // Only read calls were made.
   for (const c of chain.calls) assert.ok(READ_METHODS.includes(c.method), c.method);
 });
@@ -97,6 +135,10 @@ test('a clean wallet gets a calm answer', async () => {
   assert.equal(r.verdict.level, 'ok');
   assert.deepEqual(r.findings.map((x) => x.kind), ['tokens-verified']);
   assert.match(verdict(r.findings).text, /No problems found/);
+  const health = healthScore(r.findings);
+  assert.equal(health.score, 100);
+  assert.equal(health.fixed, true);
+  assert.match(health.cheer, /Nice work/);
 });
 
 test('a node without wallet history: KOIN and VHP are still checked, and the page says the scan is partial', async () => {
@@ -105,6 +147,8 @@ test('a node without wallet history: KOIN and VHP are still checked, and the pag
   const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
   assert.deepEqual(r.tokens.map((t) => t.address), MAINNET_BASE_TOKENS);
   assert.ok(r.findings.some((x) => x.kind === 'coverage' && x.level === 'warning' && /no wallet history/.test(x.title)));
+  assert.equal(healthScore(r.findings).fixed, false);
+  assert.match(healthScore(r.findings).note, /not final/);
   // The allowances on KOIN and VHP are still found.
   assert.ok(r.findings.some((x) => x.kind === 'allowance' && x.address === PLAIN));
 });

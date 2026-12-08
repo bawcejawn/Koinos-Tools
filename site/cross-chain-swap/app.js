@@ -316,11 +316,22 @@ function fillChains() {
   fillTokens();
 }
 
+// Mainnet chains are listed for putting a swap contract on chain only with ?deploy=mainnet (the link Carl
+// uses when he uploads them), so nobody picks a real-money network by mistake while swaps are off (UX fix 13).
 function fillDeployChains() {
   const dsel = $('deploy-chain');
+  const withMainnets = mainnetReady() || new URLSearchParams(location.search).get('deploy') === 'mainnet';
   for (const c of Object.values(CHAINS)) {
-    if (!DEPLOYMENTS[c.key]) dsel.append(el('option', { value: c.key, text: isMainnet(c) ? `${c.label} (MAINNET, real money)` : c.label }));
+    if (DEPLOYMENTS[c.key]) continue;
+    if (isMainnet(c) && !withMainnets) continue;
+    dsel.append(el('option', { value: c.key, text: isMainnet(c) ? `${c.label} (MAINNET, real money)` : c.label }));
   }
+}
+
+// While mainnet swaps are off, the "Real money" choices are not shown at all: only the plain note is.
+function hideMainnetChoices() {
+  if (mainnetReady()) return;
+  for (const id of ['net-main', 'mainnet-ok']) $(id).closest('label').hidden = true;
 }
 
 // The mainnet switch on the page: off by default on every visit. It can only be turned on when the switch in
@@ -848,6 +859,7 @@ if (mainnetReady()) {
 }
 fillChains();
 fillDeployChains();
+hideMainnetChoices();
 if (forgetOldSecrets()) say('backup-status', 'Swap secrets are no longer kept in this browser: old test-network ones were removed. Those swaps can be refunded after their deadlines.');
 showMyOffers();
 const params = new URLSearchParams(window.location.search);

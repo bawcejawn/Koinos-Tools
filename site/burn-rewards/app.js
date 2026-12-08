@@ -126,7 +126,7 @@ async function work() {
       status.textContent = 'Reading your VHP...';
       held = await readBalance(nodeUrl, data.addresses.vhp, address);
       counted = data.producers.some((p) => p.address === address);
-      $('mana-link').setAttribute('href', `../mana-calculator/?addr=${encodeURIComponent(address)}`);
+      $('mana-link').setAttribute('href', `../mana-calculator/?address=${encodeURIComponent(address)}`);
     }
     if (burn === 0n && held === 0n) throw new Error(address ? 'This address holds no VHP. Type how much KOIN you would burn.' : 'Type how much KOIN you would burn, or paste your address.');
     const e = estimate(net, { vhp: held, burn, counted, feePpm });

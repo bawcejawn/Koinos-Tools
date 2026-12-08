@@ -143,14 +143,14 @@
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
       "known": {
-        "codeSha256": "5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460",
+        "codeSha256": "a8cf1a548de1750484714fa2d55fe87eaf651f336c5766f2a7dbde0800638c7f",
         "system": false,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-08"
       }
     },
     {
@@ -164,14 +164,14 @@
       "updatesOften": true,
       "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/baskets",
       "known": {
-        "codeSha256": "5121b684db73062a841feb4b88a42e08cce2350a9b7023d84686ba5166f8cc73",
+        "codeSha256": "8931872a83f63bb9f8cef0e4562adbce85bc35357a1d733b861b5b6945edeb6a",
         "system": false,
         "flags": {
           "call": true,
-          "transaction": false,
+          "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-08"
       }
     },
     {

@@ -74,7 +74,7 @@ export function fakeNode({ chainId = CHAIN_ID, contracts = {}, names = {}, histo
     }
     if (method === 'transaction_store.get_transactions_by_id') {
       const t = txs[params.transaction_ids[0]];
-      return answer(t ? { transactions: [{ containing_blocks: [t.block] }] } : {});
+      return answer(t ? { transactions: [{ containing_blocks: [t.block], ...(t.transaction && { transaction: t.transaction }) }] } : {});
     }
     if (method === 'block_store.get_blocks_by_id') {
       const t = Object.values(txs).find((x) => x.block === params.block_ids[0]);

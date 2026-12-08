@@ -4,7 +4,7 @@
 
 import { formatAmount, formatWait, gauge, koinFor, parseAmount, timesNow, waitFor } from '../lib/tools/mana-calculator/src/mana.js';
 import { ADDRESS, DEFAULT_NODES, readAccount } from '../lib/tools/mana-calculator/src/chain.js';
-import { KINDS, validateCostsFile } from '../lib/tools/mana-calculator/src/costs.js';
+import { KINDS, keepKnownCosts, validateCostsFile } from '../lib/tools/mana-calculator/src/costs.js';
 import { measure } from '../lib/tools/mana-calculator/src/measure.js';
 import { plainError } from '../assets/errors.js';
 
@@ -173,10 +173,16 @@ async function measureNow() {
   $('costs-note').textContent = `Measuring from the newest ${LIVE_BLOCKS.toLocaleString()} mainnet blocks...`;
   try {
     const file = await measure({ blocks: LIVE_BLOCKS, log: () => {} });
-    costs = file.costs;
-    costsInfo = { checkedAt: file.checkedAt, headHeight: file.headHeight, live: true };
-    showCosts();
+    // Never wipe the table: kinds the newest blocks were too few to measure keep their earlier numbers.
+    const merged = keepKnownCosts(costs, file.costs);
+    if (merged.measured.length || !costsInfo) {
+      costs = merged.costs;
+      costsInfo = { checkedAt: file.checkedAt, headHeight: file.headHeight, live: true };
+    }
     costsFailed = false;
+    showCosts();
+    if (!merged.measured.length && costsInfo) $('costs-note').textContent += ' The newest blocks had too few actions to measure, so the table keeps its numbers.';
+    else if (merged.kept.length) $('costs-note').textContent += ` ${merged.kept.length} ${merged.kept.length === 1 ? 'row keeps its' : 'rows keep their'} earlier number: the newest blocks had too few of ${merged.kept.length === 1 ? 'that action' : 'those actions'}.`;
   } catch {
     costsFailed = true;
     showCosts();
@@ -224,9 +230,9 @@ $('plan').addEventListener('submit', (e) => {
     + (current && current.max > 0n ? ` This wallet has ${formatAmount(current.max, { digits: 2 })} KOIN.` : '');
 });
 
-// ?addr=1... opens straight to that address (links from other pages).
-const start = new URL(location.href).searchParams.get('addr');
-showCosts();
+// ?address=1... opens straight to that address (links from other pages; the old ?addr= still works).
+const linkParams = new URL(location.href).searchParams;
+const start = linkParams.get('address') ?? linkParams.get('addr');
 showCosts();
 loadCosts();
 if (start && ADDRESS.test(start)) {

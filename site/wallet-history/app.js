@@ -217,7 +217,7 @@ function summarize() {
   report(box, {
     items, says, mood: warnings ? 'warn' : 'info',
     next: [
-      approvals ? { label: '✋ Check approvals', href: `../allowances/?owner=${enc}`, primary: true } : null,
+      approvals ? { label: '✋ Check approvals', href: `../allowances/?address=${enc}`, primary: true } : null,
       { label: '🛡️ Safety scan', href: `../wallet-scanner/?address=${enc}`, primary: !approvals },
       { label: 'Save as spreadsheet', onClick: () => save() },
     ],
