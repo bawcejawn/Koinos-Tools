@@ -6,6 +6,14 @@
 
 export const AFP = 'https://afewpools.com/';
 
+/**
+ * Drop missing pieces before they go on the page. The browser turns a null argument into the
+ * visible word "null" (two in a row become "nullnull").
+ */
+export function keepNodes(...children) {
+  return children.filter((child) => child != null);
+}
+
 /** A link to A Few Pools, tagged so A Few Pools can see the visit came from here. */
 export function afpUrl(path = '', params = {}) {
   const url = new URL(path.replace(/^\//, ''), AFP);

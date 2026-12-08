@@ -12,6 +12,7 @@ import {
 import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
+import { keepNodes } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
 const NETWORKS = Object.freeze({
@@ -145,13 +146,13 @@ async function openBill(bill) {
     const payee = await checkPayee(url, bill, { chainId }).catch(() => ({ nameMoved: false }));
     const total = billTotal(bill, t.decimals);
     const notKoin = bill.token !== KOIN && network() === 'mainnet';
-    $('bill-head').replaceChildren(
+    $('bill-head').replaceChildren(...keepNodes(
       el('p', { class: 'big' }, el('strong', { text: `${formatAmount(total, t.decimals)} ${t.symbol} split ${bill.shares.length} ways` })),
       bill.note ? el('p', { text: `“${bill.note}”` }) : null,
       el('p', { class: 'hint', text: `Paid back to ${bill.name ? `@${bill.name}, ` : ''}${bill.to}` }),
       payee.nameMoved ? el('p', { class: 'finding level-danger', text: `@${bill.name} belongs to ${payee.nameNow ?? 'nobody'}, not to the address in this link. Payments go to the address in the link (${bill.to}). Ask the person before paying.` }) : null,
       notKoin ? el('p', { class: 'finding level-warning', text: t.fakeKoin ? `This token calls itself ${t.symbol}, but it is NOT the real KOIN.` : `Not KOIN: ${t.name} (${t.symbol}), ${bill.token}. Check it on the token report card first.` }) : null,
-    );
+    ));
     await refresh();
   } catch (error) {
     say('bill-status', plainError(error, 'Could not read this bill: '), 'bad');

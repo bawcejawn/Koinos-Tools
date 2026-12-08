@@ -9,6 +9,7 @@ import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-bo
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { keepNodes } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
 const NETWORKS = Object.freeze({
@@ -153,12 +154,12 @@ async function openJar(jar) {
     // The link's @name is only a label: on mainnet it is looked up again, and a mismatch is shown in red.
     const payee = await checkPayee(url, jar, { chainId }).catch(() => ({ nameMoved: false }));
     const notKoin = jar.token !== KOIN && network() === 'mainnet';
-    $('jar-head').replaceChildren(
+    $('jar-head').replaceChildren(...keepNodes(
       el('p', { class: 'big' }, el('strong', { text: `🫙 ${buttonText(jar, t.symbol)}` })),
       el('p', { class: 'hint', text: `Tips go to ${jar.name ? `@${jar.name}, ` : ''}${jar.to}` }),
       payee.nameMoved ? el('p', { class: 'finding level-danger', text: `@${jar.name} belongs to ${payee.nameNow ?? 'nobody'}, not to the address in this link. Tips go to the address in the link (${jar.to}). Do not tip unless you trust it.` }) : null,
       notKoin ? el('p', { class: 'finding level-warning', text: t.fakeKoin ? `This token calls itself ${t.symbol}, but it is NOT the real KOIN.` : `Not KOIN: ${t.name} (${t.symbol}), ${jar.token}. Check it on the token report card first.` }) : null,
-    );
+    ));
     $('amount-buttons').replaceChildren(...jar.amounts.map((a) => {
       const b = el('button', { type: 'button', class: 'secondary', 'data-amount': a, 'aria-pressed': 'false', text: `${a} ${t.symbol}` });
       b.addEventListener('click', () => pick(a));
