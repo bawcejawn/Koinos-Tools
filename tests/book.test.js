@@ -126,7 +126,7 @@ test('toys are known, and each toy is used', () => {
 });
 
 test('book code builds the page with textContent, never innerHTML', () => {
-  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js', 'quiz-order.js']) {
     const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
   }

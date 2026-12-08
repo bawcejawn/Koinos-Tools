@@ -430,9 +430,9 @@ test('quiz: a wrong answer asks to try again; the right one gives a star that is
   try {
     assert.match(await page.textContent('#stars'), /⭐ 0 of/);
     const wrong = quizPage.quiz.answer === 0 ? 1 : 0;
-    await page.locator('.quiz-btn').nth(wrong).click();
-    assert.match(await page.textContent('.quiz-say'), /Try again/);
-    await page.locator('.quiz-btn').nth(quizPage.quiz.answer).click();
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[wrong] }).click();
+    assert.match(await page.textContent('.quiz-say'), /Hint:/);
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[quizPage.quiz.answer] }).click();
     assert.match(await page.textContent('.quiz-say'), /star/);
     assert.match(await page.textContent('#stars'), /⭐ 1 of/);
     await page.reload();
