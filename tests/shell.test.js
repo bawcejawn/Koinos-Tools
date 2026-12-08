@@ -81,3 +81,12 @@ test('UX fix 18: the home page has paths for checking a token, prices, the netwo
   const hub = read('site/index.html');
   for (const page of ['./token-report-card/', './koin-usd-price/', './health-board/', './community-polls/']) assert.ok(hub.includes(`href="${page}"`), page);
 });
+
+test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons and the menu', () => {
+  const css = read('site/assets/style.css');
+  assert.match(css, /nav\.wallet-tabs ul \{ flex-wrap: wrap;/);
+  assert.match(css, /button\.copy, \.copy-small, td \.copy-small \{ min-height: 44px;/);
+  const shell = read('site/assets/shell.js');
+  assert.match(shell, /SWIPE_HINT/);
+  assert.match(shell, /for \(const d of bar\.querySelectorAll\('details\.site-menu'\)\) d\.open = open;/);
+});

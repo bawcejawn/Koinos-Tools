@@ -688,3 +688,16 @@ body.shell > footer { max-width: 1200px; }
 .egg a:hover, .egg a:focus-visible { opacity: 1; }
 /* The plain Mana line on every page where people sign (UX fix 15) */
 .mana-line { background: #fffbea; border: 1px solid #f1e2a6; border-radius: 8px; padding: .5rem .75rem; font-size: .95rem; }
+
+/* Phones (UX fixes 22-25): wallet tabs fit without scrolling, long addresses wrap, wide tables say "swipe",
+   Copy buttons and tick boxes are big enough for a thumb. */
+.swipe-hint { display: none; }
+@media (max-width: 700px) {
+  nav.wallet-tabs ul { flex-wrap: wrap; overflow-x: visible; }
+  nav.wallet-tabs a { padding: .35rem .65rem; font-size: .85rem; }
+  main p code, main li code, main dd code, .notice code, .where code, main .addr { overflow-wrap: anywhere; word-break: break-all; }
+  .swipe-hint { display: block; margin: .2rem 0 .1rem; font-size: .8rem; color: var(--muted); text-align: right; }
+  button.copy, .copy-small, td .copy-small { min-height: 44px; min-width: 44px; padding: .4rem .8rem; font-size: .9rem; }
+  input[type="checkbox"], input[type="radio"] { width: 1.35rem; height: 1.35rem; flex: none; }
+  .site-bar.open .site-menu > summary { pointer-events: none; }
+}

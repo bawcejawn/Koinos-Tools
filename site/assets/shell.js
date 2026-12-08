@@ -136,7 +136,8 @@ function topBar(tool) {
           make('p', { class: 'site-menu-head', text: sec.label }),
           ...sec.tools.map((t) => toolLink(t, 'site-menu-item'))]),
         make('a', { class: 'site-menu-all', href: href(`contents/#part-${g.id}`), text: `📑 All of ${g.label}, and what's coming →` })));
-    d.addEventListener('toggle', () => { if (d.open) closeMenus(d); });
+    // On a phone the open menu lists every tool at once (UX fix 25), so opening one group keeps the others open.
+    d.addEventListener('toggle', () => { if (d.open && !d.closest('.site-bar.open')) closeMenus(d); });
     menus.append(make('li', {}, d));
   }
   menus.append(make('li', {}, make('a', { class: 'site-menu-link', href: href('contents/') },
@@ -151,6 +152,7 @@ function topBar(tool) {
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');
     toggle.setAttribute('aria-expanded', String(open));
+    for (const d of bar.querySelectorAll('details.site-menu')) d.open = open;
   });
   // only a person's click closes menus: a page pressing its own Run button after Connect must not
   document.addEventListener('click', (e) => { if (e.isTrusted && !bar.contains(e.target)) closeMenus(); });
@@ -222,6 +224,25 @@ function siteFooter() {
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }
 
+// Phones: a table wider than the screen scrolls inside itself; say so above it (UX fix 24).
+export const SWIPE_HINT = 'Swipe sideways to see more →';
+function markWideTables(main) {
+  const phone = matchMedia('(max-width: 700px)').matches;
+  for (const table of main.querySelectorAll('table')) {
+    const hint = table.previousElementSibling?.classList.contains('swipe-hint') ? table.previousElementSibling : null;
+    const wide = phone && table.scrollWidth > table.clientWidth + 4;
+    if (wide && !hint) table.before(make('p', { class: 'swipe-hint', 'aria-hidden': 'true', text: SWIPE_HINT }));
+    if (!wide && hint) hint.remove();
+  }
+}
+function watchWideTables(main) {
+  let queued = false;
+  const check = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; markWideTables(main); }); };
+  new MutationObserver(check).observe(main, { childList: true, subtree: true });
+  addEventListener('resize', check);
+  check();
+}
+
 export function startShell() {
   if (document.body.classList.contains('shell') || document.body.classList.contains('book') || document.body.classList.contains('book-page')) return;
   const tool = currentTool();
@@ -237,6 +258,7 @@ export function startShell() {
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());
+  if (main) watchWideTables(main);
   document.body.classList.add('shell-ready');
 }
 
