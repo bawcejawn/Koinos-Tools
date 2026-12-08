@@ -536,7 +536,7 @@ test('the hub has a way into the book', async () => {
   }
 });
 
-test('a hidden airdrop link opens its claim box; with real claims off, the node is never asked', async () => {
+test('a hidden airdrop link opens its claim box; the real claim only reads from the Koinos node when already claimed', async () => {
   const koilib = await import('koilib');
   const { TOKEN_ABI, MAINNET } = await import('../../site/book/real.js');
   const ser = new koilib.Serializer(TOKEN_ABI.koilib_types);
@@ -567,9 +567,12 @@ test('a hidden airdrop link opens its claim box; with real claims off, the node 
     await page.click('.action.egg button:has-text("Claim it")');
     await sign(page);
     assert.match(await page.textContent('.action.egg'), /You claimed 20 BUN/);
-    // Real claims stay off until a sponsor that allows enough Mana is named (site/book/real.js MAINNET.sponsor).
-    assert.equal(await page.locator('.action.egg .real').count(), 0);
-    assert.deepEqual(asked, [], 'nothing asked of the Koinos node');
+    // The real claim: this wallet already has it on chain (pretend node), so nothing is signed or sent.
+    await page.click('.action.egg button:has-text("Get the real BUN on Koinos")');
+    await page.waitForSelector('.action.egg .preview');
+    await page.click('.action.egg .preview .go');
+    await page.waitForFunction(() => /already have this one/.test(document.querySelector('.action.egg .real')?.textContent ?? ''));
+    assert.ok(asked.length > 0 && asked.every((m) => m === 'chain.read_contract'), `only reads: ${asked}`);
     // the box is on the page the link opened only
     await page.click('#next');
     assert.equal(await page.locator('.action.egg').count(), 0);

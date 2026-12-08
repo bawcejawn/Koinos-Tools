@@ -11,17 +11,17 @@
 // only the parts the book uses, and tests check them against the contracts' generated ABIs: never one read
 // from the chain (CLAUDE.md, CVE-2026-41242).
 
-// sponsor: null = real claims are OFF (the button does not show). The first sponsor (1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir,
-// set up 2026-12-07) pays at most 1 KOIN of Mana per claim, fixed forever, and a book claim costs about 1.5 KOIN of
-// Mana on mainnet (measured on a local chain, priced with mainnet's 2026-12-08 resource costs: it is the sponsor's
-// own checks plus the claim, about 2.8 million compute units at 48 rc each). So it can never pay for one. Real
-// claims turn on when a sponsor whose Mana limits cover minRc is set up and named here.
+// sponsor: the book's Mana sponsor; null would switch real claims OFF (no button). The first sponsor
+// (1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir, 2026-12-07) pays at most 1 KOIN of Mana per claim, fixed forever, and a book
+// claim costs about 1.4-1.6 KOIN of Mana on mainnet (the sponsor's own checks plus the claim, about 2.8-3.1 million
+// compute units at 48 rc each), so it can never pay. The second (1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY, set up by Carl
+// 2026-12-08 at block 41,742,201, checked proven: tokens BUN and FLOUR, 2.5 to 4 KOIN per claim) is the one used.
 // minRc: the least Mana limit a sponsor must allow, so a claim never runs out of Mana halfway (which would cost the
 // sponsor its Mana and claim nothing).
 export const MAINNET = Object.freeze({
   nodeUrl: 'https://api.koinos.io',
   chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==',
-  sponsor: null,
+  sponsor: '1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY',
   minRc: 250_000_000n, // = MAINNET_MIN_RC in tools/book-sponsor/src/sponsor.js (a test checks)
   tokens: Object.freeze({
     BUN: '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc',
@@ -35,6 +35,25 @@ export const CLAIM_ENTRY = 3709549617;
 export const DECIMALS = 8;
 // Never more Mana than this on one claim, whatever the sponsor says.
 export const MAX_RC = 400_000_000n;
+
+// The costliest book claim, measured on a local chain (tools/book-sponsor e2e, 2026-12-08: the holders claim on FLOUR,
+// with the sponsor's own checks), rounded up. Priced with the chain's live resource costs before each claim.
+export const CLAIM_USAGE = Object.freeze({ disk: 220n, network: 360n, compute: 3_300_000n });
+
+/** The Mana limit for one claim: 1.5 x the costliest claim at today's prices, within the sponsor's min..max. */
+export function pickRcLimit(limits, { minRc, maxRc }) {
+  const d = limits?.resource_limit_data ?? limits ?? {};
+  const cost = (k) => {
+    let v;
+    try { v = BigInt(d[k] ?? 0); } catch { v = 0n; }
+    if (v <= 0n) fail('Could not read the price of Mana. Nothing was sent.');
+    return v;
+  };
+  const est = CLAIM_USAGE.disk * cost('disk_storage_cost') + CLAIM_USAGE.network * cost('network_bandwidth_cost') + CLAIM_USAGE.compute * cost('compute_bandwidth_cost');
+  if (est * 11n > maxRc * 10n) fail('Mana is very expensive on Koinos right now, more than the book\'s sponsor allows. Try again later. Nothing was sent.');
+  const want = (est * 3n + 1n) / 2n;
+  return want < minRc ? minRc : want > maxRc ? maxRc : want;
+}
 
 const ADDR = { type: 'bytes', options: { '(btype)': 'ADDRESS' } };
 const U64 = { type: 'uint64', options: { jstype: 'JS_STRING' } };
@@ -155,10 +174,12 @@ export async function realClaim({ koilib, net = MAINNET, provider, wallet, airdr
   }
   const c = contracts(koilib, provider, net, d.token);
   const info = (await retry(() => c.sponsor.functions.get_sponsor_info({}))).result ?? {};
-  const rcLimit = BigInt(info.min_rc ?? 0);
-  if (rcLimit <= 0n || rcLimit > MAX_RC || rcLimit > BigInt(info.max_rc ?? 0)) fail('The sponsor\'s Mana limits look wrong. Nothing was sent.');
-  if (rcLimit < BigInt(net.minRc ?? 0)) fail('The sponsor allows too little Mana for a claim. Nothing was sent.');
+  const minRc = BigInt(info.min_rc ?? 0);
+  const maxRc = BigInt(info.max_rc ?? 0) < MAX_RC ? BigInt(info.max_rc ?? 0) : MAX_RC;
+  if (minRc <= 0n || minRc > maxRc) fail('The sponsor\'s Mana limits look wrong. Nothing was sent.');
+  if (minRc < BigInt(net.minRc ?? 0)) fail('The sponsor allows too little Mana for a claim. Nothing was sent.');
   if (!(info.tokens ?? []).includes(d.token)) fail('The sponsor does not pay for this coin. Nothing was sent.');
+  const rcLimit = pickRcLimit(await retry(() => provider.call('chain.get_resource_limits', {})), { minRc, maxRc });
 
   const { operation } = await c.token.functions.claim({ account, drop: d.drop }, { onlyOperation: true });
   const tx = new koilib.Transaction({ provider, signer, options: { payer: net.sponsor, payee: account, rcLimit: String(rcLimit), chainId: net.chainId } });
