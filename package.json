@@ -100,7 +100,7 @@
     "test:airdrop-claims": "npm run build:claims-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",
     "test:token-lock": "npm run build:token-lock-contract && npm run build:token-contract && npm run build:test --prefix tools/token-lock/contract && node --test tools/token-lock/e2e/token-lock.e2e.js",
-    "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js",
+    "test:wallet-history": "node --test tools/wallet-history/e2e/wallet-history.e2e.js tools/wallet-history/e2e/page-text.e2e.js",
     "build:book-rewards-contract": "npm ci --prefix tools/book-rewards/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/book-rewards/contract",
     "test:book-rewards": "npm run build:book-rewards-contract && npm run build:test --prefix tools/book-rewards/contract && node --test tools/book-rewards/e2e/book-rewards.e2e.js",
     "build:book-sponsor-contract": "npm run build:book-rewards-contract && npm run build:test --prefix tools/book-rewards/contract && npm ci --prefix tools/book-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/book-sponsor/contract",

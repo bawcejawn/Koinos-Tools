@@ -7,7 +7,7 @@ import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scan
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
-import { report } from '../assets/viewer.js';
+import { keepNodes, report } from '../assets/viewer.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -180,7 +180,8 @@ function render() {
     li.append(head, el('p', {}, el('strong', { text: w.title })));
     for (const line of w.lines) li.append(el('p', { text: line }));
     if (w.mana) li.append(el('p', { class: 'hint', text: `Mana used: ${w.mana}` }));
-    li.append(itemLinks(item));
+    // A block has no transaction link. append(null) would print the word "null" under the line.
+    li.append(...keepNodes(itemLinks(item)));
     ui.items.append(li);
   }
   if (!shown) ui.items.append(el('li', { class: 'finding', text: state.items.length ? 'Nothing of this kind in what has been read so far. Click Show older to read further back.' : 'No history.' }));

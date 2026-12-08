@@ -115,6 +115,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /of 3 paid/.test(document.querySelector('#bill-status').textContent));
     assert.equal(await page.isVisible('#make'), false);
     assert.match(await page.textContent('#bill-head'), /100 KOIN split 3 ways/);
+    assert.doesNotMatch(await page.textContent('#bill-head'), /null/, 'a bill with no note must not print the word null');
     assert.match(await page.textContent('#bill-status'), /^1 of 3 paid \(40 of 100 KOIN\)\.$/);
     assert.equal(await page.getAttribute('#bill-progress', 'value'), '40');
     const rows = await page.locator('#shares li').allTextContents();

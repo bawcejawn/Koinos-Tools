@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { AFP_TOKENS, afpSwap, afpUrl } from '../site/assets/viewer.js';
+import { AFP_TOKENS, afpSwap, afpUrl, keepNodes } from '../site/assets/viewer.js';
 import { WALLET_TABS, walletTabs } from '../site/assets/related.js';
 
 const A = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
@@ -28,6 +28,13 @@ test('swap links fill the pair only for tokens A Few Pools lists', () => {
   assert.equal(new URL(afpSwap('KOIN', 'VHP', '1e9')).searchParams.has('amount'), false, 'odd amounts are dropped');
   assert.equal(new URL(afpSwap('KOIN', 'VHP', '0.123456789')).searchParams.has('amount'), false, 'at most 8 decimals');
   assert.deepEqual(AFP_TOKENS, ['KOIN', 'VHP', 'vETH', 'vUSDT', 'vUSDC', 'UP', 'RLE', 'KOINDX']);
+});
+
+test('keepNodes drops a missing piece so the page never prints the word null', () => {
+  const node = { name: 'p' };
+  assert.deepEqual(keepNodes(node, null, undefined), [node]);
+  assert.deepEqual(keepNodes(null, null), []);
+  assert.deepEqual(keepNodes(node, 0, ''), [node, 0, ''], 'a real zero or an empty string is kept');
 });
 
 test('reports set text only (no HTML from chain or user data)', () => {
@@ -64,7 +71,7 @@ test('pages with wallet reports load the shared report helper', () => {
     const app = `site/${id}/app.js`;
     if (!existsSync(app)) continue;
     const src = readFileSync(app, 'utf8');
-    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(/, app);
+    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(|keepNodes\(/, app);
   }
 });
 
