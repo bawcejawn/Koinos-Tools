@@ -125,8 +125,8 @@ async function openDao() {
   const meta = await tokenMeta(d.settings.token, net).catch(() => undefined);
   const risky = unverifiedTokens([d.settings.token], net.network, verifiedList()).length > 0;
   state.dao = { net, address, id, settings: d.settings, meta, risky };
-  const box = el('div', { class: 'answer good' }, el('p', {}, el('strong', { text: `DAO ${id}, ${plain(d.settings.name)}: rules nobody can change.` })),
-    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }),
+  const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `DAO ${id}, ${plain(d.settings.name)}: rules nobody can change.` })),
+    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` }),
       el('li', { text: `Votes so far: ${d.settings.proposalCount}.` })));
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the DAO's token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
@@ -372,15 +372,23 @@ $('list-daos').addEventListener('click', () => run('setup-status', async () => {
   const c = await readDaoContract({ nodeUrl: net.rpc, provider: provider(net), address });
   if (!c.ok) throw new Error(c.reason);
   const list = await listDaos({ provider: provider(net), address, limit: 50 });
-  const buttons = list.map((d) => {
-    const b = el('button', { type: 'button', class: 'secondary', text: `${d.id}. ${plain(d.name)}` });
+  // Anyone can make a DAO with any name, so each one shows its token address, whether that token is on the
+  // verified list, and who made it: a look-alike DAO's token would run its own code in a voter's transaction.
+  const rows = list.map((d) => {
+    const b = el('button', { type: 'button', class: 'secondary', text: `Open ${d.id}` });
     b.addEventListener('click', () => {
       $('dao').value = String(d.id);
       $('open-dao').click();
     });
-    return b;
+    const risky = unverifiedTokens([d.token], net.network, verifiedList()).length > 0;
+    const known = state.verified[d.token];
+    return el('li', { class: risky ? 'dao-row risky' : 'dao-row' },
+      el('strong', { text: `${d.id}. ${plain(d.name)} ` }), b,
+      el('br'), el('span', { class: 'hint', text: `Token: ${d.token}${known ? ` (${known}, verified)` : ''}` }),
+      risky ? el('span', { class: 'bad', text: ' ⚠️ Not on the verified token list.' }) : null,
+      el('br'), el('span', { class: 'hint', text: `Made by: ${d.creator}` }));
   });
-  $('dao-list').replaceChildren(buttons.length ? el('div', { class: 'row' }, ...buttons) : el('p', { class: 'hint', text: 'No DAOs yet. Make the first one at the bottom of the page.' }));
+  $('dao-list').replaceChildren(rows.length ? el('ul', { class: 'dao-list' }, ...rows) : el('p', { class: 'hint', text: 'No DAOs yet. Make the first one at the bottom of the page.' }));
 }));
 
 $('recent').addEventListener('click', () => run('vote-status', async () => {

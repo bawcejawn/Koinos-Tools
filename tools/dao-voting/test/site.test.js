@@ -79,3 +79,12 @@ test('a shared link can\'t swap in another DAO contract on mainnet, and the make
   assert.match(app, /el\('li', \{ text: `Token: \$\{args\.token\}` \}\)/);
   assert.match(app, /\$\('dao-contract'\)\.readOnly = mainnet && !!DEPLOYMENTS\.mainnet/);
 });
+
+test('the DAO list shows each DAO\'s token address, a warning for unverified tokens, and who made it (audit 2026-12-08)', () => {
+  const list = app.slice(app.indexOf("$('list-daos').addEventListener"), app.indexOf("$('recent').addEventListener"));
+  assert.match(list, /unverifiedTokens\(\[d\.token\]/);
+  assert.match(list, /`Token: \$\{d\.token\}/);
+  assert.match(list, /`Made by: \$\{d\.creator\}`/);
+  assert.match(list, /Not on the verified token list/);
+  assert.doesNotMatch(list, /innerHTML/);
+});

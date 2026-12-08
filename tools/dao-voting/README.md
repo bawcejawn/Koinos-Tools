@@ -17,6 +17,12 @@ https://bawcejawn.github.io/Koinos-Tools/dao-voting/
 - Every locked token is booked to one DAO, vote and voter, and only ever goes back to that voter. DAOs that use
   the same token share the contract's balance of it, but each transfer in and out is checked to the unit.
 - A vote records a decision; it does not move any money by itself.
+- **The DAO's token is trusted for every DAO that uses it.** A token with an owner who can pause, freeze,
+  blacklist or tax transfers can lock or shrink the withdrawals of every DAO on that token, because they all
+  share the contract's balance of it. That includes our own launch-token template if its owner marks the DAO
+  contract as a pool (sends out of it would then be taxed and refused as short). Anyone can make a DAO with any
+  name and token, so the page shows each DAO's token address, its creator, and a warning for tokens off the
+  verified list. On KOIN, keep a little KOIN unlocked to pay the Mana for taking the rest back.
 
 ## Files
 

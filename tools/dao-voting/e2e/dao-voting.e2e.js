@@ -29,7 +29,7 @@ import { buildAttackContract, buildFastDao } from './build-test-contracts.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   TEMPLATE_SHA256, buildCreateOperations, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations,
-  createDao, deployDaoContract, listDaos, listProposals, readBallot, readDao, readDaoContract, readProposal, sendDaoAction,
+  createDao, deployDaoContract, listDaos, listProposals, readBallot, readDao, readDaoContract, readProposal, readTokenMeta, sendDaoAction,
 } from '../src/dao.js';
 
 const PROJECT = 'koinos-tools-dao-voting-test';
@@ -307,7 +307,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await fastContract();
     const FD = await rawCreate(F, alice, { name: 'Fast', pass_bps: 6667 });
     const propose = async (title, delay = 0) => {
-      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(FD), proposer: A, title, link: '', start_delay_hours: delay, days: 1 })), 'ok');
+      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(FD), proposer: A, title, link: '', start_delay_hours: delay, days: 2 })), 'ok');
       return (await listProposals({ provider, address: F, dao: FD, limit: 1 }))[0].id;
     };
     const later = await propose('Starts later', 20);
@@ -345,7 +345,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     const U = await rawCreate(F, bob, { name: 'All', pass_bps: 10000 });
     const ids = [];
     for (const title of ['All yes', 'One no']) {
-      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(U), proposer: A, title, link: '', start_delay_hours: 0, days: 1 })), 'ok');
+      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(U), proposer: A, title, link: '', start_delay_hours: 0, days: 2 })), 'ok');
       ids.push((await listProposals({ provider, address: F, dao: U, limit: 1 }))[0].id);
     }
     assert.equal(await raw(alice, await vote(F, U, A, ids[0], 1, 60n * E8)), 'ok');
@@ -509,6 +509,49 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await assert.rejects(sendDaoAction({ provider, nodeUrl, signer: bob, contract: K, dao: made.dao, network: 'test', action: 'vote', id: 1n, choice: 'yes', amount: '5' }), /permission to move its tokens/);
   });
 
+  // Audit 2026-12-08: a DAO on real KOIN. KOIN can only move as far as its sender's Mana allows, so check the
+  // contract can always send locked KOIN back (it never pays for anything, so its Mana stays whole), before and
+  // after the end, and that a voter who locks almost everything can still pay to take it back.
+  await t.test('a DAO on KOIN: lock almost a whole balance, take it back before the end; after the end anyone returns it', async () => {
+    const KOIN = info.koin.address;
+    const kBal = (who) => balance(KOIN, who);
+    const dave = await fresh('50');
+    const DV = dave.getAddress();
+    const made = await createDao({ provider, nodeUrl, signer: dave, contract: S, network: 'test', form: { name: 'KOIN club', token: KOIN, threshold: '0', quorum: '1', minDays: '1', maxDays: '14', passPercent: '50' } });
+    const K = made.dao;
+    const actK = (signer, args) => sendDaoAction({ provider, nodeUrl, signer, contract: S, dao: K, network: 'test', ...args });
+    await actK(dave, { action: 'propose', form: { title: 'KOIN vote', days: '1' } });
+    const sBefore = await kBal(S);
+    const have = await kBal(DV);
+    const lock = have - E8; // keep 1 KOIN free to pay for taking it back
+    await actK(dave, { action: 'vote', id: 1n, choice: 'yes', amount: (Number(lock) / 1e8).toFixed(8) });
+    assert.equal(await kBal(S), sBefore + lock, 'the contract holds exactly the locked KOIN');
+    assert.equal((await readProposal({ provider, address: S, dao: K, id: 1n })).yes, lock);
+    await actK(dave, { action: 'withdraw', id: 1n });
+    assert.equal(await kBal(S), sBefore, 'every locked KOIN went back');
+    assert.ok(await kBal(DV) > have - E8, 'only the Mana of the two transactions was used, nothing was lost');
+    // after the end (fast-clock test build): the voter takes theirs back, and a stranger returns another voter's
+    await fastContract();
+    const FK = await rawCreate(F, dave, { token: KOIN, quorum: String(E8) });
+    assert.equal(await raw(dave, await buildProposeOperations(F, { dao: String(FK), proposer: DV, title: 'Ends', link: '', start_delay_hours: 0, days: 2 })), 'ok');
+    const erin = await fresh('20');
+    const ER = erin.getAddress();
+    const { approve } = await readTokenMeta(nodeUrl, provider, KOIN);
+    const kVote = async (signer, who, add) => raw(signer, await buildVoteOperations(F, { dao: FK, id: 1n, voter: who, choice: 1, add, token: KOIN, approve }));
+    const fBefore = await kBal(F);
+    assert.equal(await kVote(dave, DV, 10n * E8), 'ok');
+    assert.equal(await kVote(erin, ER, 15n * E8), 'ok');
+    assert.equal(await kBal(F), fBefore + 25n * E8);
+    const end = (await readProposal({ provider, address: F, dao: FK, id: 1n })).end;
+    while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
+    assert.equal((await readProposal({ provider, address: F, dao: FK, id: 1n })).result, 'passed');
+    const eBefore = await kBal(ER);
+    assert.equal(await raw(dave, await buildWithdrawOperations(F, { dao: FK, id: 1n, voter: DV })), 'ok');
+    assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FK, id: 1n, voter: ER })), 'ok', 'a stranger returns erin\'s KOIN');
+    assert.equal(await kBal(ER), eBefore + 15n * E8, 'erin got all of it back and paid nothing');
+    assert.equal(await kBal(F), fBefore, 'every locked KOIN went back');
+  });
+
   await t.test('stress: a max-supply token, a seeded random run of votes and withdrawals against a model, then every token ever made locked on one proposal', async (tt) => {
     const seed = stressSeed();
     tt.diagnostic(`stress seed ${seed} (replay with STRESS_SEED=${seed})`);
@@ -660,6 +703,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     // All DAOs lists it
     await page.click('#list-daos');
     await page.waitForFunction(() => document.querySelectorAll('#dao-list button').length === 1);
+    assert.match(await page.textContent('#dao-list'), new RegExp(`Token: ${TKN}[\\s\\S]*Made by: ${A}`));
     await page.click('#dao-list button');
     await waitFor(page, 'rules', /DAO 1/);
 

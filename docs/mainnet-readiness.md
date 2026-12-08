@@ -174,7 +174,18 @@ not on the verified list unless you tick a risk box, and third parties never can
 Carl chose one shared DAO contract (template `koinos-tools-dao-voting/2`) instead of one upload per DAO: it is
 uploaded once, then anyone makes a DAO in it for about 1 KOIN of Mana. Same voting rules as `/1` (which never
 went to mainnet), with every proposal and ballot keyed by its DAO number. Retested end to end (two DAOs on one
-token kept apart, the attacks, the stress run) and reviewed independently before merge.
+token kept apart, an evil-token DAO that tries to move other DAOs' tokens or call back in, a DAO on real KOIN,
+the earlier attacks, the stress run).
+
+Reviews: an independent review while building (no high or medium contract finding; its test gap and low
+items fixed in PR 190), then the extra audit Carl asked for before any more uploads (thread "Audit every
+contract before mainnet upload", commit 978eb98): no critical or high finding, no contract change; its asks are
+in PR 190 (the KOIN test, the DAO list showing token, creator and an unverified warning, and the token-trust
+note below). Carl's own audit bot also checks it before the upload.
+
+**Risk that stays:** every DAO on a token trusts that token. A token whose owner can pause, freeze, blacklist
+or tax transfers (including our launch-token template if the DAO contract is marked as a pool) can lock or
+shrink withdrawals for every DAO on it. The page warns on tokens off the verified list.
 
 No contract finding; double voting, flash votes and every edge time hold. Documented: a proposal
 threshold of 0 lets anyone start votes (spam), and the same tokens can start many proposals. Pick a real
