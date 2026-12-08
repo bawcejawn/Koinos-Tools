@@ -803,9 +803,9 @@
       "tagline": "Get an email when your wallet gives a new approval",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
-      "page": null,
+      "page": "event-recipes",
       "upgrades": "event-recipes"
     },
     {
