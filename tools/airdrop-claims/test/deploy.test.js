@@ -56,3 +56,15 @@ test('set-up refusals: wrong network, wrong code, an address that has a contract
   // Sent, but it does not read back as the locked claims contract: said plainly, with the transaction id.
   await assert.rejects(deployClaims({ ...base, provider: provider(MAIN), deps: { ...base.deps, signAndSend: async () => ({ transactionId: '0xabc' }), checkClaimsContract: async () => { throw new Error('not locked'); } } }), /Sent \(transaction 0xabc\).*not locked/);
 });
+
+test('the gift contract\'s live upload cost reads the chain\'s prices and nothing else', async () => {
+  const { giftsUploadKoin } = await import('../../gift-links/src/gifts.js');
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    calls.push(JSON.parse(init.body).method);
+    return { ok: true, json: async () => ({ result: { resource_limit_data: DEC8 } }) };
+  };
+  const need = await giftsUploadKoin('http://node.test', new Uint8Array(77126), { fetchFn });
+  assert.deepEqual(calls, ['chain.get_resource_limits']);
+  assert.ok(koin(need) >= 57 && koin(need) <= 58, `asks ${koin(need)}`);
+});
