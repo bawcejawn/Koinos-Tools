@@ -284,9 +284,13 @@ function actionBox(page) {
   const action = ACTIONS[page.action];
   const box = make('section', 'action');
   box.setAttribute('aria-label', 'Your turn');
-  box.append(make('p', 'action-title', `👉 Your turn: ${action.title}`));
+  const title = make('p', 'action-title', `👉 Your turn: ${action.title} `);
+  title.append(make('span', 'kind-tag practice', '🧪 PRACTICE'));
+  box.append(title);
   if (flashMessage) {
-    box.append(make('p', 'act-say good flash', flashMessage));
+    // A warning is never shown in green (Carl, 2026-12-08): light red for anything bad.
+    const bad = /^(⚠️|❌|🚫)/u.test(flashMessage);
+    box.append(make('p', `act-say ${bad ? 'oops' : 'good'} flash`, flashMessage));
     flashMessage = null;
   }
   const body = make('div', 'action-body');
