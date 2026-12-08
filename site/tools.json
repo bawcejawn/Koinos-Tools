@@ -689,9 +689,9 @@
       "tagline": "One file that teaches AI helpers the facts about Koinos",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Part of Chain memory.",
-      "page": null,
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {

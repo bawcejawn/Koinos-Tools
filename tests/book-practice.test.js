@@ -154,15 +154,23 @@ test('airdrops: once each; the holders-only one needs FLOUR', () => {
   assert.equal(l.sponsored, 3, 'the sponsor paid the Mana of each claim');
 });
 
-test('swap: matches the quote, follows x*y=k with a 0.3% fee, and refuses what you do not have', () => {
+test('swap: matches the quote, follows x*y=k with a 3% fee, FLOUR pays its 2% tax, and refuses what you do not have', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
   const p = L.poolFor(l, 'FLOUR', 'BUN');
   const k = BigInt(p.r[0]) * BigInt(p.r[1]);
   const q = L.quote(l, 'FLOUR', 'BUN', L.units(10));
+  const flourBefore = L.balanceOf(l, ME, 'FLOUR');
   assert.equal(L.swap(l, 'FLOUR', 'BUN', L.units(10)), q);
+  assert.equal(flourBefore - L.balanceOf(l, ME, 'FLOUR'), L.units(10) + L.units(10) / 50n, 'selling FLOUR: the 2% tax comes on top');
+  assert.equal(L.POOL_FEE_BPS, 300n, 'the real BUN/FLOUR pool keeps 3% (Carl, 2026-12-08)');
   assert.ok(BigInt(p.r[0]) * BigInt(p.r[1]) >= k, 'the pool never loses value');
-  assert.ok(q < L.units(1) && q > L.parseAmount('0.98'), 'about 1 BUN for 10 FLOUR, less the fee');
+  assert.ok(q < L.parseAmount('0.97') && q > L.parseAmount('0.96'), 'about 1 BUN for 10 FLOUR, less the 3% fee');
+  // buying FLOUR: the reader gets 2% less than the pool sends
+  const sent = L.quote(l, 'BUN', 'FLOUR', L.parseAmount('0.5'));
+  const got = L.swap(l, 'BUN', 'FLOUR', L.parseAmount('0.5'));
+  assert.equal(got, sent - (sent * 200n) / 10000n);
+  assert.throws(() => L.swap(l, 'FLOUR', 'BUN', L.balanceOf(l, ME, 'FLOUR')), /with the 2% tax/, 'all your FLOUR leaves nothing for the tax');
   assert.throws(() => L.swap(l, 'FLOUR', 'BUN', L.units(1000)), /Not enough FLOUR/);
   assert.throws(() => L.swap(l, 'FLOUR', 'NOPE', L.units(1)), /No FLOUR\/NOPE pool/);
 });
@@ -171,13 +179,16 @@ test('liquidity: added at the pool ratio, removed with both coins back, never mo
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
   L.claim(l, 'flour');
+  const flourBefore = L.balanceOf(l, ME, 'FLOUR');
   const r = L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(50), L.units(20));
   assert.equal(r.usedA, L.units(50));
+  assert.equal(r.taxA, L.units(1), 'adding FLOUR: 2% tax on top');
+  assert.equal(flourBefore - L.balanceOf(l, ME, 'FLOUR'), L.units(51));
   assert.equal(r.usedB, L.units(5), 'only the BUN the ratio needs is taken');
   assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(5));
   const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
   const out = L.removeLiquidity(l, ME, 'FLOUR', 'BUN', shares);
-  assert.ok(out.FLOUR <= L.units(50) && out.FLOUR >= L.units(50) - 2n);
+  assert.ok(out.FLOUR <= L.units(49) && out.FLOUR >= L.units(49) - 2n, 'taking out: the FLOUR part arrives 2% short');
   assert.ok(out.BUN <= L.units(5) && out.BUN >= L.units(5) - 2n);
   assert.throws(() => L.removeLiquidity(l, ME, 'FLOUR', 'BUN', 1n), /Not enough LP/);
   assert.throws(() => L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(1000), L.units(1000)), /Not enough/);

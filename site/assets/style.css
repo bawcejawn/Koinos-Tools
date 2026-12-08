@@ -717,3 +717,7 @@ body.shell > footer { max-width: 1200px; }
 .safety-words { grid-column: 1 / -1; color: var(--muted); font-size: .92rem; }
 .safety-fns { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); }
 .safety-notes { margin: .4rem 0 .8rem; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; }
+/* Chain memory: Koinos facts for AI helpers (item 66) */
+.ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
+.facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
+.facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }

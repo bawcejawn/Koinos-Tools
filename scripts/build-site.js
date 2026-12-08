@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { factsFromRepo, writeFacts } from '../tools/chain-memory/src/ai-facts.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -163,6 +164,9 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       copied.push(`${to}/${file}`);
     }
   }
+  // Koinos facts for AI helpers (item 66), made from the chain memory just copied and this site's lists.
+  writeFacts(join(out, 'chain-memory/mainnet'), factsFromRepo({ root, memoryDir: join(out, 'chain-memory/mainnet') }));
+  copied.push('chain-memory/mainnet/koinos-facts.json', 'chain-memory/mainnet/koinos-facts.md');
   // Which commit of this repo the site was built from (the event alert page pins workflows to it).
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'version.json'), `${JSON.stringify({ commit: siteCommit(root) })}\n`);
