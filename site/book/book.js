@@ -5,7 +5,7 @@ import { CHAPTERS, SUBTITLE, TITLE } from './chapters.js';
 import { describeScene, drawScene } from './art.js';
 import { TOYS } from './toys.js';
 import { chapterStatus, nextMove } from './logic.js';
-import { ACTIONS, bonusBox, outLink, setContext } from './actions.js';
+import { ACTIONS, bonusBox, eggBox, outLink, setContext } from './actions.js';
 import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
@@ -406,6 +406,12 @@ function render(scrollTop = true) {
   } else if (page.kind === 'cover') coverWords(words);
   else if (page.kind === 'soon') soonWords(words);
   else endWords(words);
+  // A hidden airdrop link from the Koinos Tools site (?egg=<code>): its box sits on top of the page it opens.
+  if (egg && current === egg.page) {
+    setContext(ctx);
+    const box = eggBox(egg.code, ctx);
+    if (box) words.prepend(box);
+  }
 
   spread.append(art, words);
   root.replaceChildren(spread);
@@ -525,6 +531,8 @@ function buildContents() {
   contents.append(li);
 }
 
+let egg = null; // { code, page }: a hidden airdrop link, shown on the page it opened
+
 function fromHash() {
   let id = '';
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link starts at the cover */ }
@@ -575,7 +583,10 @@ async function start() {
   showStars();
   // Back with your wallet and no page in the link: pick up where you left off.
   const last = pages.findIndex((p) => p.id === progress.last);
-  go(!location.hash && wallet && last > 0 ? last : fromHash());
+  const first = !location.hash && wallet && last > 0 ? last : fromHash();
+  const code = new URLSearchParams(location.search).get('egg');
+  if (code && Object.hasOwn(Ledger.EGGS, code)) egg = { code, page: first };
+  go(first);
 }
 
 start();

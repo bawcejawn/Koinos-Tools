@@ -1,6 +1,6 @@
 // "Sam's Big Koinos Day": the story, one chapter at a time. Readers do every step themselves,
 // inside the book: make a wallet, claim airdrops, swap, add and remove liquidity on A Few Pools,
-// launch a token, airdrop it, lock and stake, and run the BUN DAO.
+// launch a token, airdrop it, lock and stake, and run the FLOUR DAO.
 //
 // WHICH TOOLS GO IN THE BOOK (Carl, 2026-12-06): only tools a beginner would use, and only where they fit
 // the story. Advanced and developer tools stay out, or go in an extra chapter at the end. Nothing checks
@@ -95,7 +95,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-welcome',
-        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
+        text: 'Flour, or FLOUR, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
         tools: ['airdrop-claims'],
         action: 'claim-welcome',
@@ -152,7 +152,7 @@ export const CHAPTERS = [
       },
       {
         id: 'allowances',
-        text: 'The scan found it! An app may spend all your BUN. You never use it. Cancel that permission now.',
+        text: 'The scan found it! An app may spend all your FLOUR. You never use it. Cancel that permission now.',
         scene: { bg: 'home', cast: ['sam:point'], props: ['lock'] },
         tools: ['allowances'],
         action: 'revoke',
@@ -241,7 +241,7 @@ export const CHAPTERS = [
       },
       {
         id: 'gift-link',
-        text: 'It is Lee\'s birthday! Sam sends 3 BUN straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
+        text: 'It is Lee\'s birthday! Sam sends 3 FLOUR straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
         scene: { bg: 'market', cast: ['sam:cheer', 'lee:cheer:wow'], props: ['gift', 'phonebig'], say: 'For you!' },
         tools: ['gift-links'],
         action: 'gift-link',
@@ -300,7 +300,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'claim-flour',
-        text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
+        text: 'Market day! The baker gives away 10 Bun Coins. BUN is rare. Now you hold two coins: FLOUR and BUN.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
         tools: ['airdrop-claims'],
         action: 'claim-flour',
@@ -314,7 +314,7 @@ export const CHAPTERS = [
       },
       {
         id: 'swap',
-        text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
+        text: 'Sam wants more BUN. Swap some FLOUR for BUN on A Few Pools. FLOUR trades pay a 2% tax. See the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
         also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
@@ -334,7 +334,7 @@ export const CHAPTERS = [
       },
       {
         id: 'add-liquidity',
-        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in A Few Pools. You get a share of swap fees!',
+        text: 'Where do swaps come from? From a pool that people fill. Put FLOUR and BUN in A Few Pools. You get a share of swap fees!',
         scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
         tools: [],
         also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
@@ -377,7 +377,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-holders',
-        text: 'A thank-you from the bakery! This gift is only for people who hold BUN. You do. Claim it!',
+        text: 'A thank-you from the bakery! This gift is only for people who hold FLOUR. You do. Claim it!',
         scene: { bg: 'bakery', cast: ['sam:cheer', 'ana:cheer'], props: ['gift2'] },
         tools: ['airdrop-claims', 'token-holders'],
         action: 'claim-holders',
@@ -391,7 +391,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'launch',
-        text: 'Sam made Bun Coin. Now it is your turn! Pick a name and a symbol, and launch your own coin from a checked recipe.',
+        text: 'Sam made Flour. Now it is your turn! Pick a name and a symbol, and launch your own coin from a checked recipe.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['rocket'] },
         tools: ['token-launch', 'source-verification'],
         action: 'create-token',
@@ -410,7 +410,7 @@ export const CHAPTERS = [
       },
       {
         id: 'airdrop-send',
-        text: 'Share your coin! Send some to every BUN holder at once. They get it without claiming. Or keep it all. Your choice.',
+        text: 'Share your coin! Send some to every FLOUR holder at once. They get it without claiming. Or keep it all. Your choice.',
         scene: { bg: 'bakery', cast: ['sam:cheer'], props: ['gift', 'people'] },
         tools: ['airdrop', 'token-holders'],
         action: 'airdrop-send',
@@ -424,7 +424,7 @@ export const CHAPTERS = [
       },
       {
         id: 'stake',
-        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake BUN, wait a week, collect.',
+        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake FLOUR, wait a week, collect.',
         scene: { bg: 'bakery', cast: ['sam:happy', 'ana:cheer'], props: ['coins', 'lock'] },
         tools: ['token-lock'],
         action: 'stake',
@@ -467,19 +467,19 @@ export const CHAPTERS = [
   },
   {
     id: 'bun-dao',
-    title: 'The BUN DAO',
+    title: 'The FLOUR DAO',
     emoji: '🗳️',
     pages: [
       {
         id: 'dao',
-        text: 'A DAO is a club where the members decide together. In the BUN DAO, anyone holding BUN can make a proposal. Make one!',
+        text: 'A DAO is a club where the members decide together. In the FLOUR DAO, anyone holding FLOUR can make a proposal. Make one!',
         scene: { bg: 'town', cast: ['sam:point', 'mia:wave', 'lee:stand'], props: ['ballot'], say: 'Your idea?' },
         tools: ['dao-voting'],
         action: 'dao',
       },
       {
         id: 'vote',
-        text: 'Now BUN holders vote yes or no. Your BUN is locked while you vote, so nobody can vote twice. Then count the votes!',
+        text: 'Now FLOUR holders vote yes or no. Your FLOUR is locked while you vote, so nobody can vote twice. Then count the votes!',
         scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave', 'kim:cheer'], props: ['ballot'] },
         tools: ['dao-voting'],
         action: 'vote',

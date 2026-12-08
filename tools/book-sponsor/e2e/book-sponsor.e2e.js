@@ -12,7 +12,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as koilib from 'koilib';
 import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
+import { MAINNET as BOOK_MAINNET, realClaim, realStatus } from '../../../site/book/real.js';
+import { AIRDROPS } from '../../../site/book/ledger.js';
 import { fileURLToPath } from 'node:url';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
@@ -444,6 +447,36 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(read.info.owner, OWNER);
     assert.equal(await page.locator('#done-list li').count(), 3);
 
+    // The book's real claims on the REAL FLOUR contract (tools/book-flour) and BUN, paid by this sponsor: every
+    // drop the book gives fits well inside the sponsor's min_rc (a claim that ran out would revert at its cost).
+    {
+      const net = { nodeUrl, chainId: info.chainId, sponsor: sponsorAcc.getAddress(), tokens: { BUN: bunAcc.getAddress(), FLOUR: flourAcc.getAddress() } };
+      const r = reader();
+      const wallet = { address: r.getAddress(), wif: r.getPrivateKey('wif') };
+      let most = 0n;
+      let mostMainnet = 0n;
+      // Mainnet resource prices read 2026-12-08 (chain.get_resource_limits): what each claim would cost there.
+      const MAINNET_PRICE = { disk: 61374n, network: 9287n, compute: 48n };
+      for (const id of ['welcome', 'holders', 'flour']) {
+        const got = await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS[id] });
+        assert.equal(got.already, false, id);
+        most = BigInt(got.rcUsed) > most ? BigInt(got.rcUsed) : most;
+        const u = got.receipt;
+        const onMainnet = BigInt(u.disk_storage_used ?? 0) * MAINNET_PRICE.disk + BigInt(u.network_bandwidth_used ?? 0) * MAINNET_PRICE.network +
+          BigInt(u.compute_bandwidth_used ?? 0) * MAINNET_PRICE.compute;
+        t.diagnostic(`${id}: disk ${u.disk_storage_used ?? 0}, network ${u.network_bandwidth_used ?? 0}, compute ${u.compute_bandwidth_used ?? 0}; mainnet about ${onMainnet} rc`);
+        if (onMainnet > mostMainnet) mostMainnet = onMainnet;
+      }
+      // The book turns real claims on only with a sponsor allowing at least MAINNET.minRc: every claim fits in it
+      // with 20% to spare. (The first mainnet sponsor allows at most 1 KOIN: too little, so real claims are off.)
+      assert.ok(mostMainnet * 10n <= 8n * BOOK_MAINNET.minRc, `a book claim fits MAINNET.minRc with 20% to spare: ${mostMainnet}`);
+      assert.ok(mostMainnet > 100_000_000n, 'and the first sponsor (1 KOIN at most) really could not pay: keep real claims off for it');
+      const fl = await realStatus({ koilib, net, provider, account: wallet.address, airdrop: AIRDROPS.welcome });
+      assert.equal(fl.balance, 150n * E8, 'FLOUR welcome + holders');
+      assert.equal(await bal(bunAcc.getAddress(), wallet.address), 10n * E8, 'BUN market day');
+      t.diagnostic(`book claims on FLOUR and BUN: most Mana used here ${most} (local prices), on mainnet about ${mostMainnet}`);
+    }
+
     // Check: each address, and one that is neither.
     await page.fill('#check-address', bunAcc.getAddress());
     await page.click('#check');
@@ -468,6 +501,33 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
 
   // Hard edge tests before mainnet (thread "Stress-test every contract before mainnet"). Seeded: a failure
   // replays with STRESS_SEED=<the printed seed>. STRESS_STEPS sets the random run's length.
+  await t.test('the picture book\'s real claims (site/book/real.js): a brand-new guest wallet claims twice, free', async () => {
+    // The book's FLOUR airdrops on this chain's BUN-shaped token (same drop ids: welcome, holders).
+    const net = { nodeUrl, chainId: info.chainId, sponsor: SPONSOR, tokens: { FLOUR: BUN, BUN } };
+    const r = reader();
+    const wallet = { address: r.getAddress(), wif: r.getPrivateKey('wif') };
+    const before = await rcOf(SPONSOR);
+    // holders first: refused before anything is sent (no balance yet)
+    await assert.rejects(realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.holders }), /need real FLOUR/);
+    const steps = [];
+    const one = await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.welcome, onStep: (x) => steps.push(x) });
+    assert.equal(one.already, false);
+    assert.match(one.transactionId, /^0x1220/);
+    assert.equal(await bal(BUN, wallet.address), AIRDROPS.welcome.amount * E8);
+    // right after: the next claim (needs the balance) works, as the wallet's next nonce
+    await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.holders });
+    assert.equal(await bal(BUN, wallet.address), (AIRDROPS.welcome.amount + AIRDROPS.holders.amount) * E8);
+    assert.deepEqual(await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.welcome }), { already: true, transactionId: null });
+    assert.equal(await koinOf(wallet.address), 0n, 'the reader never had KOIN');
+    assert.ok(await rcOf(SPONSOR) < before, 'the sponsor paid');
+    const status = await realStatus({ koilib, net, provider, account: wallet.address, airdrop: AIRDROPS.welcome });
+    assert.deepEqual(status, { claimed: true, wouldPay: false, balance: (AIRDROPS.welcome.amount + AIRDROPS.holders.amount) * E8 });
+    // OTHER is not a token the sponsor pays for: refused with nothing sent
+    const r2 = reader();
+    await assert.rejects(realClaim({ koilib, net: { ...net, tokens: { FLOUR: OTHER } }, provider, wallet: { address: r2.getAddress(), wif: r2.getPrivateKey('wif') }, airdrop: AIRDROPS.welcome }), /can't pay/);
+    assert.equal(await bal(OTHER, r2.getAddress()), 0n);
+  });
+
   await t.test('stress: worst-case Mana, padded claims, floods, races for the last claim, random claims (seeded)', async () => {
     const rng = makeRng(stressSeed());
     t.diagnostic(`stress seed ${rng.seed}`);

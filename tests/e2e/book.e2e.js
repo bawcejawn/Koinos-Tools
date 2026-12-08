@@ -111,7 +111,7 @@ const DO = {
     await B(p, 'Pay my share');
     await sign(p);
   },
-  'tip-jar': async (p) => { await B(p, '2 BUN'); await sign(p); },
+  'tip-jar': async (p) => { await B(p, '2 FLOUR'); await sign(p); },
   'wallet-proof': async (p) => {
     assert.match(await p.textContent('.action'), /Koinos wallet proof/);
     await B(p, 'Sign the note');
@@ -121,7 +121,7 @@ const DO = {
     assert.match(await p.textContent('.act-table'), /#4.*You/);
     await B(p, 'Claim it');
     await sign(p);
-    assert.match(await p.textContent('.action'), /You claimed 25 BUN as claim number 4/);
+    assert.match(await p.textContent('.action'), /You claimed 25 FLOUR as claim number 4/);
   },
   'pool-share': async (p) => {
     assert.match(await p.textContent('.act-table'), /If you had just kept it/);
@@ -153,7 +153,7 @@ const DO = {
   lock: async (p) => { await B(p, 'Lock them'); await sign(p); },
   stake: async (p) => {
     await B(p, 'Make it'); await sign(p);
-    await B(p, 'Stake 20 BUN'); await sign(p);
+    await B(p, 'Stake 20 FLOUR'); await sign(p);
     await B(p, 'skip a week');
     await B(p, 'Collect'); await sign(p);
   },
@@ -206,7 +206,7 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, /The end/);
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
-      for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      for (const s of ['@reader', 'FLOUR', 'BUN', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');
@@ -269,7 +269,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.equal(await page.isDisabled('#next'), true);
     await B(page, 'Claim it');
     await sign(page);
-    assert.match(await page.textContent('#wallet-strip'), /BUN 100/);
+    assert.match(await page.textContent('#wallet-strip'), /FLOUR 100/);
 
     // start the practice over: two presses, the wallet stays, coins go
     await page.click('#contents summary');
@@ -279,7 +279,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.match(await page.textContent('#page-count'), /Page 1 of/);
     const strip = await page.textContent('#wallet-strip');
     assert.ok(strip.includes(address.slice(0, 5)), strip);
-    assert.doesNotMatch(strip, /BUN 100/);
+    assert.doesNotMatch(strip, /FLOUR 100/);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();
@@ -526,6 +526,50 @@ test('the hub has a way into the book', async () => {
     await page.click('a.book-banner');
     await page.waitForSelector('.spread');
     assert.match(page.url(), /\/book\/$/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a hidden airdrop link opens its claim box; with real claims off, the node is never asked', async () => {
+  const koilib = await import('koilib');
+  const { TOKEN_ABI, MAINNET } = await import('../../site/book/real.js');
+  const ser = new koilib.Serializer(TOKEN_ABI.koilib_types);
+  const answer = {
+    [TOKEN_ABI.methods.has_claimed.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: true }, 'token.boole')),
+    [TOKEN_ABI.methods.balance_of.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: '2000000000' }, 'token.uint64')),
+  };
+  const { context, page, problems, outside } = await open(1200, 900, '', { unlocked: true });
+  const asked = [];
+  await context.route(`${MAINNET.nodeUrl}/**`, async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    asked.push(body.method);
+    const result = body.method === 'chain.read_contract' ? { result: answer[body.params.entry_point] } : {};
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+  });
+  try {
+    // an unknown code shows nothing
+    await page.goto(`${base}book/?egg=nope`);
+    await page.waitForSelector('.spread');
+    assert.equal(await page.locator('.egg').count(), 0);
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    assert.match(await page.textContent('.action.egg'), /hidden airdrop/);
+    await page.click('.action.egg button:has-text("Go make my wallet")');
+    await B(page, 'Make my wallet');
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    await page.click('.action.egg button:has-text("Claim it")');
+    await sign(page);
+    assert.match(await page.textContent('.action.egg'), /You claimed 20 BUN/);
+    // Real claims stay off until a sponsor that allows enough Mana is named (site/book/real.js MAINNET.sponsor).
+    assert.equal(await page.locator('.action.egg .real').count(), 0);
+    assert.deepEqual(asked, [], 'nothing asked of the Koinos node');
+    // the box is on the page the link opened only
+    await page.click('#next');
+    assert.equal(await page.locator('.action.egg').count(), 0);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(outside, [], 'nothing but the book and the Koinos node');
   } finally {
     await context.close();
   }

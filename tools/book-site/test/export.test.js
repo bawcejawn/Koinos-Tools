@@ -34,8 +34,8 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   assert.match(html, new RegExp(`<a class="back" href="${TOOLS_SITE}" target="_blank"`));
   const csp = parseCsp(html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1]);
-  assert.deepEqual(csp.get('connect-src'), ["'self'"]);
-  assert.deepEqual(csp.get('script-src'), ["'self'"]);
+  assert.deepEqual(csp.get('connect-src'), ["'self'", 'https://api.koinos.io']);
+  assert.deepEqual(csp.get('script-src'), ["'self'", "'unsafe-eval'"], 'koilib needs eval for real claims (built-in ABIs only)');
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const u = m[1];
     if (/^https:/.test(u)) continue;
@@ -131,7 +131,7 @@ test('the book is an installable app: manifest, icons of the right sizes, and th
   const csp = parseCsp(html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1]);
   assert.deepEqual(csp.get('manifest-src'), ["'self'"]);
   assert.deepEqual(csp.get('worker-src'), ["'self'"]);
-  assert.deepEqual(csp.get('connect-src'), ["'self'"], 'still no other site');
+  assert.deepEqual(csp.get('connect-src'), ["'self'", 'https://api.koinos.io'], 'only the public Koinos node besides itself');
   assert.equal(BOOK_URL, BOOK_ORIGIN, 'Share sends the book\'s own address');
 });
 

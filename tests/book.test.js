@@ -7,7 +7,7 @@ import { CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
 import { chapterStatus, escrowStep, manaAfter, MANA_MAX, multisigReady, nextMove, raffleWinner, wordCount } from '../site/book/logic.js';
 import { ACTIONS } from '../site/book/actions.js';
-import { CHAPTER_BONUS } from '../site/book/ledger.js';
+import { AIRDROPS, CHAPTER_BONUS } from '../site/book/ledger.js';
 
 const root = new URL('../', import.meta.url);
 const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
@@ -43,17 +43,23 @@ test('the story opens chapter by chapter; extra chapters come last, have no step
   assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
 });
 
-test('every chapter bonus belongs to a story chapter, and FLOUR bonuses stay much smaller than BUN', () => {
+test('every chapter bonus belongs to a story chapter; the story gives 230 FLOUR and three 10 BUN drops', () => {
   const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
-  let bun = 0n;
-  let flour = 0n;
   for (const [id, b] of Object.entries(CHAPTER_BONUS)) {
     assert.ok(ids.has(id), `${id} is a story chapter`);
-    assert.ok(['BUN', 'FLOUR'].includes(b.token));
+    assert.ok(['FLOUR', 'BUN'].includes(b.token));
     assert.ok(b.amount > 0n && b.amount <= 50n);
-    if (b.token === 'BUN') bun += b.amount; else flour += b.amount;
   }
-  assert.ok(flour * 10n <= bun, 'much less FLOUR than BUN');
+  // Carl, 2026-12-07: all 7 FLOUR drops in the story; BUN only as three 10 BUN drops, each a different real drop.
+  const story = Object.values(AIRDROPS).filter((a) => !a.egg);
+  const sum = (t) => story.filter((a) => a.token === t).reduce((n, a) => n + a.amount, 0n);
+  assert.equal(sum('FLOUR'), 230n);
+  assert.equal(sum('BUN'), 30n);
+  const bun = story.filter((a) => a.token === 'BUN');
+  assert.deepEqual(bun.map((a) => a.amount), [10n, 10n, 10n]);
+  assert.equal(new Set(bun.map((a) => a.drop)).size, 3);
+  const flourDrops = story.filter((a) => a.token === 'FLOUR').map((a) => a.drop);
+  assert.equal(new Set(flourDrops).size, 7);
 });
 
 test('pages only name tools that exist in tools.json', () => {

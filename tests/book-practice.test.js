@@ -97,7 +97,7 @@ test('guest wallet code: no network, no key typed in, key shown only on request'
   // the only places the key appears on screen: "Show my key" and the backup file
   assert.equal((actions.match(/\.wif\b/g) ?? []).length, 1);
   const html = readFileSync(new URL('../site/book/index.html', import.meta.url), 'utf8');
-  assert.match(html, /connect-src 'self';/, 'the book page can only talk to this site');
+  assert.match(html, /connect-src 'self' https:\/\/api\.koinos\.io;/, 'the book page talks only to this site and the public Koinos node (real claims)');
 });
 
 // ---- practice chain ----
@@ -107,7 +107,7 @@ test('a damaged saved practice chain is not loaded', () => {
   assert.ok(L.load(L.save(l), ME));
   assert.equal(L.load(L.save(l), 'someone else'), null);
   for (const damage of [
-    (x) => { x.bal[ME].BUN = 'lots'; },
+    (x) => { x.bal[ME].FLOUR = 'lots'; },
     (x) => { delete x.log; },
     (x) => { x.pools = {}; },
     (x) => { x.bal = []; },
@@ -131,25 +131,25 @@ test('amounts: parsing and showing, with 8 decimals', () => {
   assert.equal(L.fmt(1n), '< 0.01');
 });
 
-test('a new reader starts with no coins and one risky permission; friends hold BUN', () => {
+test('a new reader starts with no coins and one risky permission; friends hold FLOUR', () => {
   const l = L.newLedger(ME);
   assert.deepEqual(L.portfolio(l), []);
   assert.equal(l.allowances.length, 1);
-  assert.ok(L.holders(l, 'BUN').length >= 5);
-  assert.ok(!L.holders(l, 'BUN').includes(ME));
-  assert.ok(L.poolFor(l, 'BUN', 'FLOUR'), 'the bakery seeded the BUN/FLOUR pool');
+  assert.ok(L.holders(l, 'FLOUR').length >= 5);
+  assert.ok(!L.holders(l, 'FLOUR').includes(ME));
+  assert.ok(L.poolFor(l, 'FLOUR', 'BUN'), 'the bakery seeded the BUN/FLOUR pool');
 });
 
-test('airdrops: once each; the holders-only one needs BUN', () => {
+test('airdrops: once each; the holders-only one needs FLOUR', () => {
   const l = L.newLedger(ME);
-  assert.throws(() => L.claim(l, 'holders'), /Only people holding BUN/);
+  assert.throws(() => L.claim(l, 'holders'), /Only people holding FLOUR/);
   L.claim(l, 'welcome');
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(100));
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(100));
   assert.throws(() => L.claim(l, 'welcome'), /already claimed/);
   L.claim(l, 'holders');
   L.claim(l, 'flour');
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(150));
-  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(20));
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(150));
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(10));
   assert.throws(() => L.claim(l, 'nope'), /No such airdrop/);
   assert.equal(l.sponsored, 3, 'the sponsor paid the Mana of each claim');
 });
@@ -157,30 +157,30 @@ test('airdrops: once each; the holders-only one needs BUN', () => {
 test('swap: matches the quote, follows x*y=k with a 0.3% fee, and refuses what you do not have', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
-  const p = L.poolFor(l, 'BUN', 'FLOUR');
+  const p = L.poolFor(l, 'FLOUR', 'BUN');
   const k = BigInt(p.r[0]) * BigInt(p.r[1]);
-  const q = L.quote(l, 'BUN', 'FLOUR', L.units(10));
-  assert.equal(L.swap(l, 'BUN', 'FLOUR', L.units(10)), q);
+  const q = L.quote(l, 'FLOUR', 'BUN', L.units(10));
+  assert.equal(L.swap(l, 'FLOUR', 'BUN', L.units(10)), q);
   assert.ok(BigInt(p.r[0]) * BigInt(p.r[1]) >= k, 'the pool never loses value');
-  assert.ok(q < L.units(1) && q > L.parseAmount('0.98'), 'about 1 FLOUR for 10 BUN, less the fee');
-  assert.throws(() => L.swap(l, 'BUN', 'FLOUR', L.units(1000)), /Not enough BUN/);
-  assert.throws(() => L.swap(l, 'BUN', 'NOPE', L.units(1)), /No BUN\/NOPE pool/);
+  assert.ok(q < L.units(1) && q > L.parseAmount('0.98'), 'about 1 BUN for 10 FLOUR, less the fee');
+  assert.throws(() => L.swap(l, 'FLOUR', 'BUN', L.units(1000)), /Not enough FLOUR/);
+  assert.throws(() => L.swap(l, 'FLOUR', 'NOPE', L.units(1)), /No FLOUR\/NOPE pool/);
 });
 
 test('liquidity: added at the pool ratio, removed with both coins back, never more than put in (without fees)', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
   L.claim(l, 'flour');
-  const r = L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(50), L.units(20));
+  const r = L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(50), L.units(20));
   assert.equal(r.usedA, L.units(50));
-  assert.equal(r.usedB, L.units(5), 'only the FLOUR the ratio needs is taken');
-  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(15));
+  assert.equal(r.usedB, L.units(5), 'only the BUN the ratio needs is taken');
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(5));
   const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
-  const out = L.removeLiquidity(l, ME, 'BUN', 'FLOUR', shares);
-  assert.ok(out.BUN <= L.units(50) && out.BUN >= L.units(50) - 2n);
-  assert.ok(out.FLOUR <= L.units(5) && out.FLOUR >= L.units(5) - 2n);
-  assert.throws(() => L.removeLiquidity(l, ME, 'BUN', 'FLOUR', 1n), /Not enough LP/);
-  assert.throws(() => L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(1000), L.units(1000)), /Not enough/);
+  const out = L.removeLiquidity(l, ME, 'FLOUR', 'BUN', shares);
+  assert.ok(out.FLOUR <= L.units(50) && out.FLOUR >= L.units(50) - 2n);
+  assert.ok(out.BUN <= L.units(5) && out.BUN >= L.units(5) - 2n);
+  assert.throws(() => L.removeLiquidity(l, ME, 'FLOUR', 'BUN', 1n), /Not enough LP/);
+  assert.throws(() => L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(1000), L.units(1000)), /Not enough/);
 });
 
 test('safety steps: revoke removes the permission; the fake coin is marked and never counted', () => {
@@ -205,17 +205,17 @@ test('names and contacts follow the rules', () => {
   assert.throws(() => L.addContact(l, '@mia', '@mia'), /already/);
 });
 
-test('your own coin: launch, then airdrop to every BUN holder', () => {
+test('your own coin: launch, then airdrop to every FLOUR holder', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
   assert.throws(() => L.createToken(l, 'X', 'CAKE'), /Name/);
   assert.throws(() => L.createToken(l, 'Sam Cakes', 'cake'), /Symbol/);
-  assert.throws(() => L.createToken(l, 'Sam Cakes', 'BUN'), /taken/);
+  assert.throws(() => L.createToken(l, 'Sam Cakes', 'FLOUR'), /taken/);
   L.createToken(l, 'Sam Cakes', 'CAKE');
   assert.throws(() => L.createToken(l, 'Again', 'TWO'), /already made/);
   assert.equal(L.balanceOf(l, ME, 'CAKE'), L.units(L.OWN_SUPPLY));
 
-  const holders = L.holders(l, 'BUN').filter((h) => h !== ME);
+  const holders = L.holders(l, 'FLOUR').filter((h) => h !== ME);
   const to = L.airdropToHolders(l, L.units(1000));
   assert.deepEqual(to.sort(), holders.sort());
   for (const h of holders) assert.equal(L.balanceOf(l, h, 'CAKE'), L.units(1000));
@@ -234,7 +234,7 @@ test('locks, staking and voting', () => {
   L.stake(l, L.units(20));
   L.waitWeek(l);
   L.waitWeek(l);
-  assert.equal(L.unstake(l), L.parseAmount('0.4'), '1% a week for 2 weeks on 20 BUN');
+  assert.equal(L.unstake(l), L.parseAmount('0.4'), '1% a week for 2 weeks on 20 FLOUR');
   assert.equal(l.locks[0].left, 365 - 14);
 });
 
@@ -263,9 +263,9 @@ test('launch options: supply choices, taxes 0 to 10%, code lock', () => {
   assert.deepEqual(l.tokens.BIG.rules, { buyTaxBps: '250', sellTaxBps: '500', taxTo: ME, codeLocked: true });
 });
 
-test('the BUN DAO: holders propose, vote with locked BUN, and the count decides', () => {
+test('the FLOUR DAO: holders propose, vote with locked FLOUR, and the count decides', () => {
   const l = L.newLedger(ME);
-  assert.throws(() => L.propose(l, 'flavor'), /Hold at least 10 BUN/);
+  assert.throws(() => L.propose(l, 'flavor'), /Hold at least 10 FLOUR/);
   assert.throws(() => L.vote(l, 'yes', L.units(1)), /proposal first/);
   L.claim(l, 'welcome');
   assert.throws(() => L.propose(l, 'nope'), /Pick a proposal/);
@@ -275,10 +275,10 @@ test('the BUN DAO: holders propose, vote with locked BUN, and the count decides'
   assert.throws(() => L.vote(l, 'maybe', L.units(1)), /yes or no/);
   L.vote(l, 'yes', L.units(10));
   assert.throws(() => L.vote(l, 'no', L.units(10)), /already voted/);
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(90), 'the vote locks 10 BUN');
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(90), 'the vote locks 10 FLOUR');
   // friends: 210 yes, 260 no; your 10 yes is not enough
   assert.equal(L.endVote(l), false);
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(100), 'BUN back when the vote ends');
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(100), 'FLOUR back when the vote ends');
   assert.throws(() => L.endVote(l), /over/);
   assert.throws(() => L.vote(l, 'yes', L.units(1)), /over/);
   const k = L.newLedger(ME);
@@ -288,18 +288,18 @@ test('the BUN DAO: holders propose, vote with locked BUN, and the count decides'
   assert.equal(L.endVote(k), true, '400 yes beats 90 + 10 no');
 });
 
-test('an older saved book (with the flavor vote) still loads, and its locked BUN comes back', () => {
+test('an older saved book (with the flavor vote) still loads, and its locked FLOUR comes back', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
   const old = JSON.parse(L.save(l));
   delete old.dao;
   old.vote = { yes: '0', no: '0', mine: 'chocolate', locked: String(L.units(10)) };
-  old.bal[ME].BUN = String(L.units(90));
+  old.bal[ME].FLOUR = String(L.units(90));
   const back = L.load(JSON.stringify(old), ME);
   assert.ok(back);
   assert.equal(back.dao, null);
   assert.equal(back.vote, undefined);
-  assert.equal(L.balanceOf(back, ME, 'BUN'), L.units(100));
+  assert.equal(L.balanceOf(back, ME, 'FLOUR'), L.units(100));
 });
 
 test('saved practice comes back only for the same wallet', () => {
@@ -309,7 +309,7 @@ test('saved practice comes back only for the same wallet', () => {
   assert.deepEqual(L.load(text, ME), JSON.parse(text));
   assert.equal(L.load(text, '1BRmrUgtSQVUggoeE9weG4f7nidyydnYfQ'), null);
   assert.equal(L.load('nope', ME), null);
-  assert.equal(L.balanceOf(L.load(text, ME), ME, 'BUN'), L.units(100));
+  assert.equal(L.balanceOf(L.load(text, ME), ME, 'FLOUR'), L.units(100));
 });
 
 // ---- newer tools in the book: early bird airdrop, polls, pool share, known contracts ----
@@ -336,7 +336,7 @@ test('early bird airdrop: each claim gets less, never under the floor; the reade
 test('polls: free, one wallet one vote, nothing locked', () => {
   const l = L.newLedger(ME);
   L.claim(l, 'welcome');
-  const before = L.balanceOf(l, ME, 'BUN');
+  const before = L.balanceOf(l, ME, 'FLOUR');
   assert.throws(() => L.pollVote(l, 'yes'), /Start a poll/);
   assert.throws(() => L.startPoll(l, 'nope'), /Pick a question/);
   L.startPoll(l, 'bun');
@@ -346,42 +346,44 @@ test('polls: free, one wallet one vote, nothing locked', () => {
   L.pollVote(l, 'yes');
   assert.equal(l.poll.yes, yes + 1);
   assert.throws(() => L.pollVote(l, 'no'), /one vote/);
-  assert.equal(L.balanceOf(l, ME, 'BUN'), before, 'no coins locked or spent');
+  assert.equal(L.balanceOf(l, ME, 'FLOUR'), before, 'no coins locked or spent');
   const back = L.load(L.save(l), ME);
   assert.equal(back.poll.mine, 'yes');
 });
 
 test('pool share: what the shares hold now next to just keeping; taking some out shrinks both', () => {
   const l = L.newLedger(ME);
-  assert.throws(() => L.poolShare(l, 'BUN', 'FLOUR'), /no pool shares/);
+  assert.throws(() => L.poolShare(l, 'FLOUR', 'BUN'), /no pool shares/);
   L.claim(l, 'welcome');
   L.claim(l, 'flour');
-  const r = L.addLiquidity(l, ME, 'BUN', 'FLOUR', L.units(50), L.units(10));
-  let s = L.poolShare(l, 'BUN', 'FLOUR');
-  assert.deepEqual(s.put, [r.usedA, r.usedB]);
-  assert.ok(s.now[0] <= r.usedA && r.usedA - s.now[0] <= 1n, 'right after adding, the shares hold what went in (rounded down)');
-  const holdersBefore = L.holders(l, 'BUN').length;
+  const r = L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(50), L.units(10));
+  let s = L.poolShare(l, 'FLOUR', 'BUN');
+  // put and now are in the pool's own order (BUN first, then FLOUR); addLiquidity answers in the order asked.
+  assert.deepEqual([s.first, s.second], ['BUN', 'FLOUR']);
+  assert.deepEqual(s.put, [r.usedB, r.usedA]);
+  assert.ok(s.now[0] <= r.usedB && r.usedB - s.now[0] <= 1n, 'right after adding, the shares hold what went in (rounded down)');
+  const holdersBefore = L.holders(l, 'FLOUR').length;
   for (let i = 0; i < 5; i++) L.shoppersTrade(l);
-  assert.equal(L.holders(l, 'BUN').length, holdersBefore, 'the pretend shoppers are not holders for airdrops');
-  s = L.poolShare(l, 'BUN', 'FLOUR');
+  assert.equal(L.holders(l, 'FLOUR').length, holdersBefore, 'the pretend shoppers are not holders for airdrops');
+  s = L.poolShare(l, 'FLOUR', 'BUN');
   assert.notEqual(s.nowValue, s.keptValue, 'trades move the numbers');
   assert.ok(s.now[0] + s.now[1] > 0n);
   const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
-  L.removeLiquidity(l, ME, 'BUN', 'FLOUR', shares / 2n);
-  const half = L.poolShare(l, 'BUN', 'FLOUR');
+  L.removeLiquidity(l, ME, 'FLOUR', 'BUN', shares / 2n);
+  const half = L.poolShare(l, 'FLOUR', 'BUN');
   assert.equal(half.put[0], (s.put[0] * (shares - shares / 2n)) / shares);
-  L.removeLiquidity(l, ME, 'BUN', 'FLOUR', L.balanceOf(l, ME, 'LP:BUN/FLOUR'));
+  L.removeLiquidity(l, ME, 'FLOUR', 'BUN', L.balanceOf(l, ME, 'LP:BUN/FLOUR'));
   assert.equal(l.lpIn['BUN/FLOUR'], undefined);
-  assert.throws(() => L.poolShare(l, 'BUN', 'FLOUR'), /no pool shares/);
+  assert.throws(() => L.poolShare(l, 'FLOUR', 'BUN'), /no pool shares/);
   // a book saved before this page existed has no record: the page still works, without the compare row
   const old = L.newLedger(ME);
   L.claim(old, 'welcome');
   L.claim(old, 'flour');
-  L.addLiquidity(old, ME, 'BUN', 'FLOUR', L.units(50), L.units(10));
+  L.addLiquidity(old, ME, 'FLOUR', 'BUN', L.units(50), L.units(10));
   delete old.lpIn;
   const loaded = L.load(L.save(old), ME);
   assert.ok(loaded);
-  assert.equal(L.poolShare(loaded, 'BUN', 'FLOUR').put, null);
+  assert.equal(L.poolShare(loaded, 'FLOUR', 'BUN').put, null);
 });
 
 test('known contracts: known addresses get their name, anything else is unknown, junk is refused', () => {
@@ -405,11 +407,11 @@ test('chapter bonuses: closed until the chapter is done, then once per wallet; a
   assert.ok(L.AIRDROPS['bonus-safe']);
   assert.throws(() => L.claim(l, 'bonus-safe'), /Finish this chapter first/);
   L.finishChapter(l, 'safe');
-  const before = L.balanceOf(l, ME, 'BUN');
+  const before = L.balanceOf(l, ME, 'FLOUR');
   L.claim(l, 'bonus-safe');
-  assert.equal(L.balanceOf(l, ME, 'BUN') - before, L.units(L.CHAPTER_BONUS.safe.amount));
+  assert.equal(L.balanceOf(l, ME, 'FLOUR') - before, L.units(L.CHAPTER_BONUS.safe.amount));
   assert.throws(() => L.claim(l, 'bonus-safe'), /already claimed/);
-  assert.throws(() => L.claim(l, 'bonus-market'), /Finish this chapter first/);
+  assert.throws(() => L.claim(l, 'bonus-team'), /Finish this chapter first/);
   assert.throws(() => L.finishChapter(l, '<b>'), L.LedgerError);
   const back = L.load(L.save(l), ME);
   assert.equal(back.chapters.safe, true);

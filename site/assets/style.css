@@ -679,3 +679,8 @@ body.shell > footer { max-width: 1200px; }
 .new-head { display: flex; gap: .7rem; align-items: center; min-width: 0; }
 .new-head .grade-name { flex: 1; }
 .new-icon { font-size: 1.7rem; flex: none; }
+
+/* Hidden book airdrops (Carl, 2026-12-07): a tiny link at the bottom of a few developer folds. */
+.egg { margin: .25rem 0 0; text-align: right; font-size: .8rem; opacity: .35; }
+.egg a { text-decoration: none; }
+.egg a:hover, .egg a:focus-visible { opacity: 1; }
