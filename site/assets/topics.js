@@ -22,6 +22,7 @@ export const TOPICS = {
     { id: 'community', label: 'For your community', ids: ['community-polls', 'dao-voting', 'raffle'] },
   ],
   network: [
+    { id: 'official', label: 'Find the real sites', ids: ['official-links'] },
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
     { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker', 'this-week'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },

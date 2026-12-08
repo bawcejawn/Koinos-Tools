@@ -291,6 +291,8 @@ npm run new-on-koinos # the last 30 days of new contracts and tokens from chain 
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
+npm run official-links # rebuild site/official-links/links.json from the checked lists (no network; commit the result)
+npm run test:official-links # Official links: paste a link (real, fake, unknown), project cards, reading only its own file, in a browser (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
