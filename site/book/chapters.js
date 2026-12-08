@@ -341,7 +341,7 @@ export const CHAPTERS = [
         text: 'Sam wants more BUN. Swap some FLOUR for BUN on A Few Pools. FLOUR trades pay a 2% tax. See the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?from=13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb&to=1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&ref=book', label: '🏊 The BUN/FLOUR pool on A Few Pools' }],
         action: 'swap',
       },
       {
@@ -361,7 +361,7 @@ export const CHAPTERS = [
         text: 'Where do swaps come from? From a pool that people fill. Put FLOUR and BUN in A Few Pools. You get a share of swap fees!',
         scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
         tools: [],
-        also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&action=add&amount=5&ref=book', label: '🏊 Add to BUN/FLOUR on A Few Pools' }],
         action: 'add-liquidity',
       },
       {
@@ -376,6 +376,7 @@ export const CHAPTERS = [
         text: 'Your coins are not stuck. Take some back out of the pool whenever you like. You get both coins back.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['coins'] },
         tools: [],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&action=remove&ref=book', label: '🏊 Take out of BUN/FLOUR on A Few Pools' }],
         action: 'remove-liquidity',
       },
       {

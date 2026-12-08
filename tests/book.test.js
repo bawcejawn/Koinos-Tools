@@ -153,12 +153,19 @@ test('A Few Pools is where liquidity and swaps happen', () => {
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
   assert.match(code, /A Few Pools BUN\/FLOUR pool/);
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
-  // The swap page sends FLOUR for BUN, so the link opens the real FLOUR -> BUN pair (never KOIN to UP).
-  const swapLink = new URL(pages.find((p) => p.id === 'swap').also[0].href);
-  assert.equal(swapLink.searchParams.get('from'), '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb', 'FLOUR on mainnet');
-  assert.equal(swapLink.searchParams.get('to'), '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc', 'BUN on mainnet');
-  assert.equal(swapLink.searchParams.get('ref'), 'book');
-  assert.doesNotMatch(swapLink.href, /17t977jJZ7DYKPQsjqtStbpvmde1DditXW/);
+  // BUN and FLOUR are not on A Few Pools' official list, so its swap box can't take them (A Few Pools, 2026-12-08):
+  // every pool page links the real BUN/FLOUR pool on its liquidity page, with add or remove picked.
+  const link = (id) => new URL(pages.find((p) => p.id === id).also[0].href);
+  for (const [id, action] of [['swap', null], ['add-liquidity', 'add'], ['remove-liquidity', 'remove']]) {
+    const u = link(id);
+    assert.equal(u.origin + u.pathname, 'https://afewpools.com/liquidity.html', id);
+    assert.equal(u.searchParams.get('pool'), 'BUN/FLOUR', id);
+    assert.equal(u.searchParams.get('action'), action, id);
+    assert.equal(u.searchParams.get('ref'), 'book', id);
+  }
+  assert.doesNotMatch(code, /fee 0\.3%/, 'the real pool keeps 3%');
+  assert.match(code, /3% swap fee/);
+  assert.match(code, /2% tax/);
 });
 
 test('"also" links go only to Carl\'s sites, over https', () => {
