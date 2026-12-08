@@ -162,4 +162,27 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+  await t.test('item 66: the Koinos facts for AI helpers download, with lesson topics and a copyable line', async () => {
+    const { page, errors, outside } = await open();
+    await page.waitForSelector('#facts-topics li');
+    const pack = await (await page.request.get(`http://127.0.0.1:${port}/lib/chain-memory/mainnet/koinos-facts.json`)).json();
+    assert.equal(pack.standard, 'koinos-ai-facts/1');
+    assert.equal(pack.scannedTo, facts.scannedTo);
+    assert.equal(await page.textContent('#facts-count'), String(pack.lessons.length));
+    assert.match(await page.textContent('#facts-topics'), /Security: \d+/);
+    const md = await page.request.get(`http://127.0.0.1:${port}/lib/chain-memory/mainnet/koinos-facts.md`);
+    assert.equal(md.status(), 200);
+    assert.match(md.headers()['content-type'], /text\/markdown/);
+    assert.match(await md.text(), new RegExp(`KOIN token: ${LIVE_KOIN}`));
+    assert.match(await page.textContent('#ai-prompt'), /koinos-facts\.md/);
+    assert.equal(await page.locator('[data-copy="ai-prompt"]').count(), 1);
+    // A missing pack leaves the download links and the page working.
+    await page.route('**/koinos-facts.json', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.reload();
+    await page.waitForSelector('#families li');
+    assert.equal(await page.locator('#facts-topics li').count(), 0);
+    assert.deepEqual(outside, []);
+    assert.deepEqual(errors.filter((e) => !/404/.test(e)), []);
+    await page.close();
+  });
 });
