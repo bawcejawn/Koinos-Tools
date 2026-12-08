@@ -1272,9 +1272,9 @@
       "tagline": "Find out why a send fails, in plain words",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.",
-      "page": null
+      "page": "why-wont-it-send"
     },
     {
       "id": "got-hacked",

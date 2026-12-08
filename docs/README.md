@@ -52,6 +52,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Every token, graded](research/token-grades.md): nothing else grades every token; rolling grades from the report card (item 64).
 - [New on Koinos](research/new-on-koinos.md): no plain list or alert of new contracts existed; built from chain memory (item 65).
 - [This week on Koinos](research/this-week.md): explorers show blocks, the Koinos Fund site shows votes; this puts a week of the whole chain on one page (item 108).
+- [Why won't it send?](research/why-wont-it-send.md): wallets show only the error; this shows waiting sends, held Mana and when it is safe to send again (item 113).
 
 ## Upstream proposals
 

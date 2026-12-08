@@ -362,6 +362,12 @@ export const CHAPTERS = [
         tools: ['escrow'],
         toy: 'escrow',
       },
+      {
+        id: 'why-wont-it-send',
+        text: 'Mia presses Send, but nothing happens. Is it stuck? Sam checks: one send is waiting, and Mana is low. Wait a minute, then it works.',
+        scene: { bg: 'market', cast: ['mia:think', 'sam:point'], props: ['bolt', 'magnifier'], say: 'Just wait!' },
+        tools: ['why-wont-it-send'],
+      },
     ],
   },
   {
