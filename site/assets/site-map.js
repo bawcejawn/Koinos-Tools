@@ -401,6 +401,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
