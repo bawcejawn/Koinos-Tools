@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-IMPORTMAP_HASH'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Pocket Signer · Koinos</title>
+  <meta name="description" content="Open your own Koinos key on your phone, sign with a check before every signature, then disconnect. Nothing is kept on any server.">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="pocket.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="lib/long/index.js"></script>
+  <script src="lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"./assets/koilib-global.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div id="framed" class="framed" hidden>Pocket Signer only works as its own page. Open it from your bookmarks.</div>
+  <div id="page">
+  <header>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📲</span><h1>Pocket Signer</h1></div>
+    <p class="tagline">Open your own key on your phone, sign, then disconnect.</p>
+    <ul class="facts" aria-label="At a glance"><li>Your key stays on this phone</li><li>Nothing kept after Disconnect</li><li>Check before every signature</li><li>No server, no account</li></ul>
+  </header>
+  <main class="guide">
+    <p class="where" id="where">Only type your key at <strong id="origin-name">this exact address</strong>. Bookmark it, or add it to your home screen. Pocket Signer never asks for your key anywhere else, and no one from it will ever message you for it.</p>
+
+    <section class="app-card" id="open-card" aria-labelledby="open-title">
+      <h2 id="open-title">Open your key</h2>
+      <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
+      <label for="key-input">Private key</label>
+      <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L">
+      <div class="row">
+        <button id="open-key" type="button">Open</button>
+        <label class="file-button secondary" for="key-file">Open a backup file</label>
+        <input id="key-file" type="file" accept=".txt,text/plain" hidden>
+      </div>
+      <details class="advanced">
+        <summary>No key yet?</summary>
+        <p>Make a new key on this phone. Save its backup file right away: without it, the coins are gone if you lose this phone.</p>
+        <button id="new-key" type="button" class="secondary">Make a new key</button>
+      </details>
+      <p class="status" id="open-status" role="status"></p>
+    </section>
+
+    <section class="app-card" id="wallet-card" aria-labelledby="wallet-title" hidden>
+      <h2 id="wallet-title">Your wallet</h2>
+      <p class="addr" id="address"></p>
+      <div class="row">
+        <button id="copy-address" type="button" class="secondary copy-small">Copy address</button>
+        <button id="disconnect" type="button" class="danger-button">Disconnect</button>
+      </div>
+      <p id="balance">Reading your balance…</p>
+      <p class="hint" id="idle-note">Disconnects by itself after 5 minutes with no taps.</p>
+      <details class="advanced" id="backup-box">
+        <summary>Save a backup of this key</summary>
+        <p>The backup file holds your private key. Anyone who gets it can take your coins. Keep it off cloud folders, chats and email.</p>
+        <label class="check"><input id="backup-ok" type="checkbox"> I understand this file is private</label>
+        <button id="save-backup" type="button" class="secondary" disabled>Save backup file</button>
+      </details>
+    </section>
+
+    <section class="app-card" id="send-card" aria-labelledby="send-title" hidden>
+      <h2 id="send-title">Send</h2>
+      <label for="token">Coin</label>
+      <select id="token">
+        <option value="koin">KOIN</option>
+        <option value="other">Another token (paste its address)</option>
+      </select>
+      <input id="token-address" type="text" autocomplete="off" spellcheck="false" placeholder="Token address (starts with 1)" hidden>
+      <label for="to">To</label>
+      <input id="to" type="text" autocomplete="off" spellcheck="false" placeholder="Koinos address (starts with 1)">
+      <label for="amount">Amount</label>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="12.5">
+      <label for="memo">Note (optional, everyone can read it)</label>
+      <input id="memo" type="text" maxlength="140" autocomplete="off">
+      <button id="review" type="button">Review</button>
+      <p class="status" id="send-status" role="status"></p>
+    </section>
+
+    <section class="app-card check-box" id="check-card" aria-labelledby="check-title" hidden>
+      <h2 id="check-title">Check before you sign</h2>
+      <p class="verdict" id="verdict"></p>
+      <ul id="check-ops"></ul>
+      <ul id="check-warnings"></ul>
+      <p class="hint" id="check-mana"></p>
+      <div class="row">
+        <button id="sign" type="button" disabled>Sign and send</button>
+        <button id="cancel" type="button" class="secondary">Cancel</button>
+      </div>
+      <p class="status" id="check-status" role="status"></p>
+    </section>
+
+    <section class="app-card" id="proof-card" aria-labelledby="proof-title" hidden>
+      <h2 id="proof-title">Prove this wallet is yours</h2>
+      <p>Signs a short message. It moves no coins and costs nothing. Share the link it makes.</p>
+      <label for="proof-note">What it is for (optional)</label>
+      <input id="proof-note" type="text" maxlength="140" autocomplete="off" placeholder="for the Discord giveaway">
+      <label for="proof-challenge">Challenge code from the person asking (optional)</label>
+      <input id="proof-challenge" type="text" maxlength="8" autocomplete="off" spellcheck="false">
+      <button id="prove" type="button" class="secondary">Sign the proof</button>
+      <p class="addr" id="proof-link"></p>
+      <button id="copy-proof" type="button" class="secondary copy-small" hidden>Copy link</button>
+      <p class="status" id="proof-status" role="status"></p>
+    </section>
+
+    <details class="advanced">
+      <summary>How Pocket Signer keeps your key safe</summary>
+      <ul>
+        <li>Your key is never sent anywhere. Only signed transactions go to a Koinos node.</li>
+        <li>Nothing is saved in this browser. Disconnect, closing the tab, or 5 quiet minutes wipe it.</li>
+        <li>This page loads only its own files: no ads, no trackers, no outside scripts.</li>
+        <li>Nothing is signed until you press Sign in the "Check before you sign" box.</li>
+        <li>For big savings, use a hardware wallet. Pocket Signer is for everyday amounts.</li>
+      </ul>
+      <p>Pocket Signer is an extra way in for phone users, next to wallets such as Kondor and Koin Vault. It is free and open source (MIT), made by <a href="https://bawcejawn.github.io/Koinos-Tools/" target="_blank" rel="noopener noreferrer">Koinos Tools</a>.</p>
+    </details>
+  </main>
+  </div>
+</body>
+</html>

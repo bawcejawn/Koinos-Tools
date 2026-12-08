@@ -127,6 +127,7 @@ already has, and link to it or build on it rather than copy it.
 | 96 | 105 | Batch reads for apps: the koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes. Upgrade to koilib fixes. (Idea 88.) | Developer | upgrade | planned |
 | 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) | Wallet | guide | planned |
 | 98 | 107 | Get KOIN safely: where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps. (Idea 99.) | Wallet | guide | planned |
+| 99 | 108 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

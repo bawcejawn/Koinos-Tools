@@ -1203,6 +1203,18 @@
       "status": "planned",
       "summary": "Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.",
       "page": null
+    },
+    {
+      "id": "pocket-signer",
+      "number": 108,
+      "name": "Pocket Signer",
+      "icon": "📲",
+      "tagline": "Open your own key on your phone, sign, then disconnect",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "building",
+      "summary": "An extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server.",
+      "page": null
     }
   ]
 }

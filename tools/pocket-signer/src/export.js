@@ -1,0 +1,109 @@
+// Pocket Signer's own site. It holds a person's key in a browser tab, so it lives alone on its own origin:
+// no other page can share its storage or script it. Its source stays in this repo (tools/pocket-signer/app/,
+// with its tests); this script writes the site's files:
+//
+//   node tools/pocket-signer/src/export.js --out tools/pocket-signer/out
+//
+// Only what the page needs is copied: its own files, the shared style, the pinned koilib and long bundles,
+// the tool code it imports (found by following its imports, nothing else), and this site's public lists for
+// the "Check before you sign" box. Nothing is loaded from any other site.
+
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SITE_FILES } from '../../wallet-scanner/src/scanner.js';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+export const APP_FILES = ['index.html', 'app.js', 'pocket.css'];
+export const LIB = ['long/index.js', 'long/LICENSE', 'koilib/koinos.min.js', 'koilib/koinos.min.js.LICENSE.txt', 'koilib/LICENSE'];
+export const SHARED = [['assets/style.css', 'assets/style.css'], ['assets/koilib-global.js', 'assets/koilib-global.js']];
+const IMPORTMAP = /<script type="importmap">([^<]*)<\/script>/;
+
+const README = `# Pocket Signer
+
+Open your own Koinos key on your phone, sign with a check before every signature, then disconnect.
+An extra way in for phone users, next to wallets such as Kondor and Koin Vault. Nothing is kept on any server.
+
+Do not edit these files here. They are made from the source in https://github.com/bawcejawn/Koinos-Tools
+(tools/pocket-signer/, tested there) by \`npm run pocket-signer:export\`.
+
+MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache licenses).
+`;
+
+/** Every file of this repo that `entry` imports, following relative imports (bare names like 'koilib' are left). */
+export function importClosure(entries, root = ROOT) {
+  const seen = new Set();
+  const todo = [...entries];
+  const bare = new Set();
+  while (todo.length) {
+    const file = todo.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]/g)) {
+      const spec = m[1];
+      if (spec.startsWith('.')) todo.push(resolve(dirname(file), spec));
+      else bare.add(spec);
+    }
+  }
+  return { files: [...seen].map((f) => relative(root, f).split('\\').join('/')).sort(), bare: [...bare].sort() };
+}
+
+/** The sha256 CSP source for the page's import map (an inline script). */
+export function importMapHash(html) {
+  const m = IMPORTMAP.exec(html);
+  if (!m) throw new Error('index.html has no import map');
+  return createHash('sha256').update(m[1]).digest('base64');
+}
+
+export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib') } = {}) {
+  if (!out) throw new TypeError('out is required');
+  for (const f of LIB) if (!existsSync(join(lib, f))) throw new Error(`site/lib/${f} is missing: run "npm run build:site" first`);
+  const app = join(root, 'tools', 'pocket-signer', 'app');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const written = [];
+  const put = (to, data) => {
+    mkdirSync(dirname(join(out, to)), { recursive: true });
+    writeFileSync(join(out, to), data);
+    written.push(to);
+  };
+  // The page imports ./lib/tools/<id>/src/...: map those to this repo's tools/<id>/src/...
+  const appJs = readFileSync(join(app, 'app.js'), 'utf8');
+  const entries = [...appJs.matchAll(/from '\.\/lib\/(tools\/[^']+)'/g)].map((m) => join(root, m[1]));
+  const { files, bare } = importClosure(entries, root);
+  const unknown = bare.filter((b) => b !== 'koilib');
+  if (unknown.length) throw new Error(`The page's code imports ${unknown.join(', ')}, which the site does not have.`);
+  for (const f of files) put(`lib/${f}`, readFileSync(join(root, f)));
+  for (const f of APP_FILES) {
+    let data = readFileSync(join(app, f), 'utf8');
+    if (f === 'index.html') data = data.replace('IMPORTMAP_HASH', importMapHash(data));
+    put(f, data);
+  }
+  for (const [from, to] of SHARED) put(to, readFileSync(join(root, 'site', from)));
+  for (const f of LIB) put(`lib/${f}`, readFileSync(join(lib, f)));
+  // The public lists the check box reads (the same files Koinos Tools publishes), copied, never fetched.
+  for (const path of Object.values(SITE_FILES)) {
+    const from = join(root, 'site', path);
+    if (existsSync(from)) put(`data/${path}`, readFileSync(from));
+  }
+  const registry = JSON.parse(readFileSync(join(root, 'site', 'abi-registry', 'registry.json'), 'utf8'));
+  put('data/abi-registry/registry.json', JSON.stringify(registry));
+  for (const a of registry.abis) put(`data/abi-registry/${a.file}`, readFileSync(join(root, 'site', 'abi-registry', a.file)));
+  put('README.md', README);
+  put('LICENSE', readFileSync(join(root, 'LICENSE')));
+  put('.nojekyll', '');
+  return written.sort();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const at = process.argv.indexOf('--out');
+  if (at < 0 || !process.argv[at + 1]) {
+    console.error('Usage: node tools/pocket-signer/src/export.js --out <folder>');
+    process.exit(1);
+  }
+  const written = exportSite({ out: resolve(process.argv[at + 1]) });
+  console.log(`Pocket Signer site: ${written.length} files in ${process.argv[at + 1]}`);
+}
+

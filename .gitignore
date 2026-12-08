@@ -43,3 +43,4 @@ tools/book-site/out/
 test-results/
 tools/koincity-stakes/e2e/contracts/koincity-double/build/
 tools/book-flour/contract/build/
+tools/pocket-signer/out/
