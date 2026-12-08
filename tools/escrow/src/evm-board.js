@@ -1,0 +1,231 @@
+// A Few Pools' offer board on EVM chains (Base, Ethereum, ...): contract evm/OfferBoard.sol, template afp-board/1.
+// Reads (plain JSON-RPC, read methods only) and the transactions the person's own wallet signs. This file never sees a
+// private key. No dependencies: Node 22+ and the browser.
+//
+// What a page must do:
+//  - checkEvmBoard first: the runtime code must be exactly the published build AND feeTo, feeToken and minFee must be
+//    the values the site expects (they are set at deploy, so they are checked apart from the code).
+//  - approve the board for exactly the fee the post will take (boardFeeToPay), never unlimited.
+//  - show the board with rankBoard (highest paid first, equal ones oldest first) and treat every note as text.
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum } from '../../cross-chain-swap/src/evm.js';
+
+// SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-board.sha256 (a test checks it).
+export const BOARD_RUNTIME = Object.freeze({
+  'a58d15f9d6dec2d0dc8cca04cf07ca90150fabcdaa1d1b92b0e2dde5b7f70758': 'afp-board/1',
+});
+export const BOARD_KIND = Object.freeze({ escrow: 1, crossChain: 2, message: 3 });
+export const BOARD_MAX_DAYS = 30;
+export const BOARD_MAX_OPEN = 10;
+export const BOARD_MAX_NOTE_BYTES = 1000;
+export const BOARD_MAX_FEE_TIMES = 1000n;
+export const BOARD_MAX_READ = 50;
+
+export const BOARD_SEL = Object.freeze({
+  post: selector('post(uint8,address,uint256,string,uint256,uint256)'),
+  cancel: selector('cancel(uint256)'),
+  getListing: selector('getListing(uint256)'),
+  getListings: selector('getListings(uint256,uint256)'),
+  getReplies: selector('getReplies(uint256,uint256,uint256)'),
+  paidCount: selector('paidCount()'),
+  getOpenByLister: selector('getOpenByLister(address)'),
+  listingCount: selector('listingCount()'),
+  feeTo: selector('feeTo()'),
+  feeToken: selector('feeToken()'),
+  minFee: selector('minFee()'),
+});
+// post: a note up to 1000 bytes in storage, the clean-up of up to 10 old ids and a USDC transferFrom; e2e checks it
+export const BOARD_GAS = Object.freeze({ post: '0x16e360', cancel: '0x30d40' }); // 1.5M, 200k (a 1000-byte note alone is ~32 storage slots)
+
+const U256 = 2n ** 256n - 1n;
+const word = (n) => {
+  const v = BigInt(n);
+  if (v < 0n || v > U256) throw new Error('Number out of range.');
+  return v.toString(16).padStart(64, '0');
+};
+const addrWord = (a) => {
+  const h = String(a).toLowerCase().replace(/^0x/, '');
+  if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
+  return h.padStart(64, '0');
+};
+const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'latest'], opts);
+const clean = (data) => String(data ?? '').replace(/^0x/, '').toLowerCase();
+
+/** Checks the address runs exactly the published board with this site's fee settings. All three settings are
+ *  required: a board that pays someone else is refused. { ok, reason?, ... } */
+export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = {}, opts) {
+  if (!feeTo || !feeToken || minFee === undefined || minFee === null) return { ok: false, reason: 'This page does not know the offer board\'s fee settings, so it can\'t check the board.' };
+  let a;
+  try {
+    a = checkEvmAddress(address, 'offer board address');
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+  const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
+  if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
+  const template = BOARD_RUNTIME[await sha256Hex(hexToBytes(code))];
+  if (!template) return { ok: false, reason: 'This contract is not the A Few Pools offer board.' };
+  const [to, token, min] = await Promise.all([BOARD_SEL.feeTo, BOARD_SEL.feeToken, BOARD_SEL.minFee].map((s) => call(url, a, s, opts)));
+  const settings = { feeTo: toChecksum(`0x${clean(to).slice(24, 64)}`), feeToken: toChecksum(`0x${clean(token).slice(24, 64)}`), minFee: BigInt(`0x${clean(min).slice(0, 64) || '0'}`) };
+  if (!sameAddress(settings.feeTo, feeTo)) return { ok: false, reason: 'This offer board pays its fees to a different wallet than this site\'s.' };
+  if (!sameAddress(settings.feeToken, feeToken)) return { ok: false, reason: 'This offer board takes its fee in a different token than this site expects.' };
+  if (settings.minFee !== BigInt(minFee)) return { ok: false, reason: 'This offer board has a different listing fee than this site expects.' };
+  return { ok: true, address: a, template, ...settings };
+}
+
+/** What a post makes the lister pay, as the board works it out: 0 for a message (which must send 0); otherwise
+ *  the fee (0 = the minimum), from the minimum to 1000 times it. Throws plain words. */
+export function boardFeeToPay(kind, fee, minFee) {
+  let f;
+  try { f = BigInt(fee ?? 0); } catch { throw new Error('The listing fee is not a number. Nothing was sent.'); }
+  if (Number(kind) === BOARD_KIND.message) {
+    if (f !== 0n) throw new Error('A message is free. Nothing was sent.');
+    return 0n;
+  }
+  const min = BigInt(minFee);
+  if (min <= 0n) throw new Error('The offer board is not set up. Nothing was sent.');
+  const pay = f === 0n ? min : f;
+  if (pay < min || pay > min * BOARD_MAX_FEE_TIMES) throw new Error('The listing fee is outside what the board takes. Nothing was sent.');
+  return pay;
+}
+
+function encodeString(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  const h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${word(bytes.length)}${h.padEnd(Math.ceil(h.length / 64) * 64, '0')}`;
+}
+
+/** The post transaction. kind 1: { refContract (the escrow), refId (deal number) }; kind 2: { note }; kind 3:
+ *  { refId (the listing it answers), note }. fee: smallest units of the fee token (checked with minFee). */
+export function buildEvmPost(board, { kind, refContract = NATIVE, refId = 0n, note = '', days, fee = 0n, minFee }) {
+  checkEvmAddress(board, 'offer board address');
+  const k = Number(kind);
+  const d = Number(days);
+  if (!Number.isInteger(d) || d < 1 || d > BOARD_MAX_DAYS) throw new Error('List it for 1 to 30 days. Nothing was sent.');
+  const text = String(note ?? '');
+  const noteBytes = new TextEncoder().encode(text).length;
+  if (noteBytes > BOARD_MAX_NOTE_BYTES) throw new Error('The note is too long (at most 1000 bytes). Nothing was sent.');
+  const id = BigInt(refId);
+  let ref = NATIVE;
+  if (k === BOARD_KIND.escrow) {
+    ref = checkEvmAddress(refContract, 'escrow address');
+    if (sameAddress(ref, NATIVE) || id <= 0n) throw new Error('That is not an escrow deal. Nothing was sent.');
+  } else if (k === BOARD_KIND.crossChain) {
+    if (!noteBytes || id !== 0n) throw new Error('A cross-chain listing needs its offer. Nothing was sent.');
+  } else if (k === BOARD_KIND.message) {
+    if (!noteBytes || id <= 0n) throw new Error('A message needs its text and the listing it answers. Nothing was sent.');
+  } else throw new Error('Unknown listing kind. Nothing was sent.');
+  if (k !== BOARD_KIND.message && (minFee === undefined || minFee === null)) throw new Error('The board\'s listing fee is not known. Nothing was sent.');
+  // the exact fee sent (0 for a message); approve the board for boardFeeToPay(kind, fee, minFee) first
+  const sendFee = boardFeeToPay(k, fee, k === BOARD_KIND.message ? 1n : minFee);
+  // head: kind, refContract, refId, offset of note (6 words = 0xc0), days, fee; then the note
+  const data = `${BOARD_SEL.post}${word(k)}${addrWord(ref)}${word(id)}${word(192)}${word(d)}${word(sendFee)}${encodeString(text)}`;
+  return { to: board, data, value: '0x0', gas: BOARD_GAS.post };
+}
+
+export const buildEvmBoardCancel = (board, id) => ({ to: checkEvmAddress(board, 'offer board address'), data: `${BOARD_SEL.cancel}${word(id)}`, value: '0x0', gas: BOARD_GAS.cancel });
+
+// ABI decoding of the Listing tuple (it holds a string, so it is dynamic). Strict: an answer that is not exactly what
+// the board returns (wrong offsets, cut off, oversized) is refused, never shown half-read.
+const bad = () => { throw new Error('The offer board gave an answer this page can\'t read.'); };
+function hexAnswer(data) {
+  const h = clean(data);
+  if (!/^([0-9a-f]{64})*$/.test(h)) bad();
+  return h;
+}
+// word `i` (counting from byte `at`) as a BigInt; refuses words past the end
+function wordAt(h, at, i = 0) {
+  const from = 2 * at + 64 * i;
+  if (!Number.isSafeInteger(from) || from < 0 || from + 64 > h.length) bad();
+  return BigInt(`0x${h.slice(from, from + 64)}`);
+}
+// a small offset or count (bytes): refuses anything huge
+const small = (v, max) => (v <= BigInt(max) ? Number(v) : bad());
+const addrOf = (v) => (v >> 160n === 0n ? toChecksum(`0x${v.toString(16).padStart(40, '0')}`) : bad());
+
+function readListing(h, at) {
+  if (wordAt(h, at, 5) !== 320n) bad(); // the note always follows the 10 head words
+  const len = small(wordAt(h, at, 10), BOARD_MAX_NOTE_BYTES);
+  const from = 2 * (at + 352);
+  if (from + 2 * len > h.length) bad();
+  const kind = wordAt(h, at, 2);
+  const flag = wordAt(h, at, 8);
+  if (kind > 255n || flag > 1n) bad();
+  const ref = addrOf(wordAt(h, at, 3));
+  return {
+    id: wordAt(h, at, 0),
+    lister: addrOf(wordAt(h, at, 1)),
+    kind: Number(kind),
+    refContract: sameAddress(ref, NATIVE) ? '' : ref,
+    refId: wordAt(h, at, 4),
+    note: new TextDecoder().decode(hexToBytes(`0x${h.slice(from, from + 2 * len)}`)),
+    createdMs: small(wordAt(h, at, 6), 2 ** 40) * 1000,
+    expiresMs: small(wordAt(h, at, 7), 2 ** 40) * 1000,
+    cancelled: flag === 1n,
+    paid: wordAt(h, at, 9),
+  };
+}
+
+function readListingArray(data) {
+  const h = hexAnswer(data);
+  if (wordAt(h, 0) !== 32n) bad();
+  const count = small(wordAt(h, 32), BOARD_MAX_READ);
+  const heads = 64;
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(readListing(h, heads + small(wordAt(h, heads, i), h.length)));
+  return out;
+}
+
+/** One listing (null when there is no such listing). */
+export async function readEvmListing(url, board, id, opts) {
+  const h = hexAnswer(await call(url, board, `${BOARD_SEL.getListing}${word(id)}`, opts));
+  if (wordAt(h, 0) !== 32n) bad();
+  const l = readListing(h, 32);
+  return l.id === 0n ? null : l;
+}
+
+export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled && nowMs < l.expiresMs;
+
+/** Open paid listings (kinds 1 and 2; `kind` 0 = both), read newest first until a page is older than the longest a
+ *  listing can last (30 days) or `pages` pages of 50 were read. Messages are not here (readEvmReplies). Show with
+ *  rankBoard. */
+export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages = 20 } = {}, opts) {
+  const out = [];
+  const oldest = nowMs - BOARD_MAX_DAYS * 86_400_000;
+  for (let p = 0; p < pages; p++) {
+    const list = readListingArray(await call(url, board, `${BOARD_SEL.getListings}${word(p * BOARD_MAX_READ)}${word(BOARD_MAX_READ)}`, opts));
+    for (const l of list) if ((!kind || l.kind === kind) && boardIsOpen(l, nowMs)) out.push(l);
+    if (list.length < BOARD_MAX_READ || list[list.length - 1].createdMs < oldest) break;
+  }
+  return out;
+}
+
+/** The open messages that answer listing (or message) `id`, newest first (up to `pages` pages of 50). */
+export async function readEvmReplies(url, board, id, { nowMs, pages = 4 } = {}, opts) {
+  const out = [];
+  for (let p = 0; p < pages; p++) {
+    const list = readListingArray(await call(url, board, `${BOARD_SEL.getReplies}${word(id)}${word(p * BOARD_MAX_READ)}${word(BOARD_MAX_READ)}`, opts));
+    for (const l of list) if (boardIsOpen(l, nowMs)) out.push(l);
+    if (list.length < BOARD_MAX_READ) break;
+  }
+  return out;
+}
+
+export async function readEvmMyListings(url, board, lister, opts) {
+  return readListingArray(await call(url, board, `${BOARD_SEL.getOpenByLister}${addrWord(checkEvmAddress(lister, 'wallet'))}`, opts));
+}
+
+/** Board order: the highest fee paid first; equal ones oldest first. Returns a new array. */
+export function rankBoard(list) {
+  return [...list].sort((a, b) => (a.paid === b.paid ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.paid > b.paid ? -1 : 1));
+}
+
+/** The creation code for a new board (bytecode: evm/build/OfferBoard.json). */
+export function boardDeployData(bytecode, { feeTo, feeToken, minFee }) {
+  if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
+  const to = checkEvmAddress(feeTo, 'fee wallet');
+  const token = checkEvmAddress(feeToken, 'fee token');
+  if (sameAddress(to, NATIVE) || sameAddress(token, NATIVE)) throw new Error('A fee wallet and a fee token are needed. Nothing was sent.');
+  const min = BigInt(minFee);
+  if (min <= 0n) throw new Error('The listing fee must be more than 0. Nothing was sent.');
+  return `${bytecode}${addrWord(to)}${addrWord(token)}${word(min)}`;
+}

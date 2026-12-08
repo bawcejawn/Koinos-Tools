@@ -31,7 +31,10 @@ export function compile(name = 'HtlcSwap', file = here(`${name}.sol`)) {
 // A Few Pools' EVM escrow (tools/escrow/evm, afp-escrow-fee/1) is built here too: same pinned compiler and settings.
 export const ESCROW_SOL = here('../../escrow/evm/EscrowFee.sol');
 export const ESCROW_SHA = here('../../escrow/evm/runtime-fee.sha256');
-const BUILDS = [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256'], ['EscrowFee', ESCROW_SHA, ESCROW_SOL]];
+// A Few Pools' EVM offer board (tools/escrow/evm/OfferBoard.sol, afp-board/1) too.
+export const BOARD_SOL = here('../../escrow/evm/OfferBoard.sol');
+export const BOARD_SHA = here('../../escrow/evm/runtime-board.sha256');
+const BUILDS = [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256'], ['EscrowFee', ESCROW_SHA, ESCROW_SOL], ['OfferBoard', BOARD_SHA, BOARD_SOL]];
 
 if (process.argv[1] && new URL(`file://${process.argv[1]}`).pathname === here('build.js').pathname) {
   mkdirSync(here('build/'), { recursive: true });

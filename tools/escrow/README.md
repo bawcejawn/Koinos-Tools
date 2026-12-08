@@ -62,6 +62,27 @@ another contract running in a transaction the person signed.
   `test/evm-escrow.test.js` (fast) and `e2e/evm-escrow.e2e.js` (every rule, the attacks and a random run on a local
   Hardhat chain; part of `npm run test:evm-fuzz`). Slither scan: `npm run scan:evm`. No professional audit.
 
+## On EVM chains: A Few Pools' offer board
+
+`evm/OfferBoard.sol` (template `afp-board/1`) is a public list of open offers for A Few Pools' escrow and
+cross-chain pages, the twin of A Few Pools' Koinos offer board:
+
+- A listing points to an escrow deal (kind 1), holds a cross-chain offer's terms (kind 2), or is a free message that
+  answers an open listing (kind 3). The board never judges them: pages check every deal and link on chain.
+- The listing fee is stackable: at least `minFee` (1 USDC), up to 1000 times it, paid in `feeToken` straight from the
+  lister to `feeTo` in the post. The amount paid is kept on the listing (`paid`); pages show the highest paid first,
+  equal ones oldest first (`rankBoard`). Messages are free. Cancelling does not refund.
+- 1 to 30 days, at most 10 open listings per wallet, notes up to 1000 bytes. Only the lister cancels.
+- Paid listings and messages are kept in separate lists (`getListings`, `getReplies(id)`), so free messages can never
+  push paid listings out of view. Anyone can list any escrow deal: pages must show a kind 1 listing only when its
+  lister is the deal's maker (the deal is read from the escrow contract).
+- `feeTo`, `feeToken` and `minFee` are set when the board is put on a chain and never change. No owner, no upgrade;
+  the board never holds tokens. Pages check the code (`evm/runtime-board.sha256`) and the three values
+  (`checkEvmBoard`), and approve exactly `boardFeeToPay(...)` before a post. `src/evm-board.js` does the reads and
+  builds the transactions.
+- Tests: `test/evm-board.test.js` (fast) and `e2e/evm-board.e2e.js` (every rule, gas, a random run against a model;
+  part of `npm run test:evm-fuzz`). Slither: `npm run scan:evm`. No professional audit.
+
 ## Read a deal from your own code
 
 ```js
