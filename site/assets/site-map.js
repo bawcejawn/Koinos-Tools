@@ -407,5 +407,13 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
  }
 ];

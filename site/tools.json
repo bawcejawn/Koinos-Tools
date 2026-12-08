@@ -1236,9 +1236,9 @@
       "tagline": "How many plays are left, and when more come",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "One function an app calls to tell a player how many actions their Mana allows now and when it refills.",
-      "page": null
+      "page": "mana-budget"
     },
     {
       "id": "fair-game-helpers",
