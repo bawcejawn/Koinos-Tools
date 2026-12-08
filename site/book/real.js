@@ -129,6 +129,19 @@ export async function realStatus({ koilib, provider, net = MAINNET, account, air
   return { claimed, wouldPay, balance };
 }
 
+/** The wallet's REAL BUN and FLOUR on Koinos (read only): { BUN, FLOUR } in 1/100000000, or null when real claims are off. */
+export async function realBalances({ koilib, provider, net = MAINNET, account }) {
+  if (!net?.sponsor || !ADDRESS.test(String(account))) return null;
+  provider ??= new koilib.Provider([net.nodeUrl]);
+  const out = {};
+  for (const [symbol, token] of Object.entries(net.tokens)) {
+    if (!ADDRESS.test(String(token))) continue;
+    const c = new koilib.Contract({ id: token, abi: TOKEN_ABI, provider });
+    out[symbol] = BigInt((await retry(() => c.functions.balance_of({ owner: account }))).result?.value ?? 0);
+  }
+  return out;
+}
+
 /** Throws unless tx is exactly the sponsored claim we mean to sign. */
 export async function checkClaim(koilib, tx, { net, token, account, drop, rcLimit, signed = false }) {
   const h = tx?.header ?? {};
