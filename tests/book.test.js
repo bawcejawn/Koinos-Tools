@@ -153,6 +153,11 @@ test('A Few Pools is where liquidity and swaps happen', () => {
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
   assert.match(code, /A Few Pools BUN\/FLOUR pool/);
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
+  // The real swap link must not open KOIN to UP. There is no BUN/FLOUR pool to fill in,
+  // and this change does not create one.
+  const swapLink = pages.find((p) => p.id === 'swap').also[0].href;
+  assert.equal(swapLink, 'https://afewpools.com/swap.html?ref=book');
+  assert.doesNotMatch(swapLink, /17t977jJZ7DYKPQsjqtStbpvmde1DditXW|amount=/);
 });
 
 test('"also" links go only to Carl\'s sites, over https', () => {
