@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { AIRDROPS, EGGS } from '../site/book/ledger.js';
-import { realDrop } from '../site/book/real.js';
+import { MAINNET, realDrop } from '../site/book/real.js';
 import { BOOK_TOKENS } from '../tools/book-rewards/src/rewards.js';
 
 const site = new URL('../site/', import.meta.url);
@@ -23,7 +23,7 @@ test('three hidden BUN drops: 20, 30 and 50, each a real BUN drop the story does
     const real = BOOK_TOKENS.BUN.drops.find((d) => d.id === e.drop);
     assert.equal(BigInt(real.amount), e.amount * 10n ** 8n, `${code}: same amount as on chain`);
     assert.equal(Boolean(e.onlyHolders), real.needs_balance > 0n, `${code}: holders rule matches the chain`);
-    assert.ok(realDrop(AIRDROPS[`egg-${code}`]), `${code}: can be claimed for real`);
+    assert.ok(realDrop(AIRDROPS[`egg-${code}`], { ...MAINNET, sponsor: '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir' }), `${code}: can be claimed for real once a sponsor is named`);
   }
   assert.ok(!Object.values(AIRDROPS).some((a) => a.token === 'BUN' && a.drop === 'welcome'), 'BUN welcome 100 stays unused (Carl, 2026-12-07)');
 });

@@ -179,7 +179,8 @@ function realBox(ctx, a) {
       realClaim({ koilib: globalThis, wallet: w, airdrop: a, onStep: (t) => { said.textContent = t; } })
         .then((r) => {
           said.className = 'act-say good';
-          said.textContent = r.already ? `✓ You already have this one. It is in ${ctx.short(w.address)}.` : `🎉 ${a.amount} real ${a.token} is in your wallet on Koinos!`;
+          if (r.pending) said.textContent = `Sent! It is taking a while to show up. Check again in a minute: it lands in ${ctx.short(w.address)}.`;
+          else said.textContent = r.already ? `✓ You already have this one. It is in ${ctx.short(w.address)}.` : `🎉 ${a.amount} real ${a.token} is in your wallet on Koinos!`;
         })
         .catch((e) => {
           go.disabled = false;

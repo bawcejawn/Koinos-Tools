@@ -11,10 +11,18 @@
 // only the parts the book uses, and tests check them against the contracts' generated ABIs: never one read
 // from the chain (CLAUDE.md, CVE-2026-41242).
 
+// sponsor: null = real claims are OFF (the button does not show). The first sponsor (1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir,
+// set up 2026-12-07) pays at most 1 KOIN of Mana per claim, fixed forever, and a book claim costs about 1.5 KOIN of
+// Mana on mainnet (measured on a local chain, priced with mainnet's 2026-12-08 resource costs: it is the sponsor's
+// own checks plus the claim, about 2.8 million compute units at 48 rc each). So it can never pay for one. Real
+// claims turn on when a sponsor whose Mana limits cover minRc is set up and named here.
+// minRc: the least Mana limit a sponsor must allow, so a claim never runs out of Mana halfway (which would cost the
+// sponsor its Mana and claim nothing).
 export const MAINNET = Object.freeze({
   nodeUrl: 'https://api.koinos.io',
   chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==',
-  sponsor: '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir',
+  sponsor: null,
+  minRc: 250_000_000n,
   tokens: Object.freeze({
     BUN: '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc',
     FLOUR: '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb',
@@ -25,8 +33,8 @@ export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const DROP_ID = /^[a-z0-9-]{1,24}$/;
 export const CLAIM_ENTRY = 3709549617;
 export const DECIMALS = 8;
-// Never more Mana than this on one claim, whatever the sponsor says (its own max is 1 KOIN).
-export const MAX_RC = 100_000_000n;
+// Never more Mana than this on one claim, whatever the sponsor says.
+export const MAX_RC = 400_000_000n;
 
 const ADDR = { type: 'bytes', options: { '(btype)': 'ADDRESS' } };
 const U64 = { type: 'uint64', options: { jstype: 'JS_STRING' } };
@@ -78,6 +86,7 @@ export async function retry(read, { tries = 4, waitMs = 800 } = {}) {
 
 // The airdrop's real token and drop, or null when this airdrop has no real version.
 export function realDrop(airdrop, net = MAINNET) {
+  if (!net?.sponsor || !ADDRESS.test(net.sponsor)) return null; // real claims are off
   const token = net?.tokens?.[airdrop?.token];
   if (!token || !ADDRESS.test(token) || !DROP_ID.test(String(airdrop?.drop ?? ''))) return null;
   return { token, drop: airdrop.drop, symbol: airdrop.token, amount: BigInt(airdrop.amount) };
@@ -126,7 +135,8 @@ export async function checkClaim(koilib, tx, { net, token, account, drop, rcLimi
 /**
  * Claim an airdrop for real with the guest wallet; the sponsor pays the Mana.
  * wallet: the book's guest wallet ({ address, wif }). onStep(text) shows progress.
- * Returns { transactionId, already } (already: claimed before, nothing sent).
+ * Returns { transactionId, already, pending, rcUsed } (already: claimed before, nothing sent; pending: sent, but
+ * not seen in a block yet).
  */
 export async function realClaim({ koilib, net = MAINNET, provider, wallet, airdrop, onStep = () => {}, waitMs = 120_000 }) {
   const d = realDrop(airdrop, net) ?? fail('This airdrop is practice only.');
@@ -147,6 +157,7 @@ export async function realClaim({ koilib, net = MAINNET, provider, wallet, airdr
   const info = (await retry(() => c.sponsor.functions.get_sponsor_info({}))).result ?? {};
   const rcLimit = BigInt(info.min_rc ?? 0);
   if (rcLimit <= 0n || rcLimit > MAX_RC || rcLimit > BigInt(info.max_rc ?? 0)) fail('The sponsor\'s Mana limits look wrong. Nothing was sent.');
+  if (rcLimit < BigInt(net.minRc ?? 0)) fail('The sponsor allows too little Mana for a claim. Nothing was sent.');
   if (!(info.tokens ?? []).includes(d.token)) fail('The sponsor does not pay for this coin. Nothing was sent.');
 
   const { operation } = await c.token.functions.claim({ account, drop: d.drop }, { onlyOperation: true });
@@ -160,9 +171,15 @@ export async function realClaim({ koilib, net = MAINNET, provider, wallet, airdr
   onStep('Sending…');
   const receipt = await tx.send();
   if (receipt?.reverted) fail(`Koinos refused it: ${(receipt.logs ?? []).join('; ') || 'reverted'}`);
-  onStep('Waiting for the next block…');
-  await tx.wait('byBlock', waitMs);
-  return { already: false, transactionId: tx.transaction.id };
+  const transactionId = tx.transaction.id;
+  onStep('Sent. Waiting for the next block…');
+  try {
+    await tx.wait('byBlock', waitMs);
+  } catch {
+    // It was sent: it may still land. Pressing again only gets "already claimed" or a refused copy (never paid twice).
+    return { already: false, transactionId, pending: true, rcUsed: receipt?.rc_used ?? null, receipt };
+  }
+  return { already: false, transactionId, rcUsed: receipt?.rc_used ?? null, receipt };
 }
 
 /** "123.45" from satoshi, for the book's real balance line. */
