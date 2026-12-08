@@ -61,15 +61,17 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
     const lock = await readEvmLock(url, contract, id);
     const p = await claimProblems({ lock, secret, now: await evmNow(url), secretPublic, offer });
     if (p.length) stop(p);
-    const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
+    // the fee contract pays the receiver amount - fee (and the fee to its fee wallet, which may wait on its own)
+    const net = lock.amount - (lock.fee ?? 0n);
+    const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: net });
     if (!pay.ok && !secretPublic) stop([pay.reason, 'Don\'t claim now: your secret would become public while you can\'t be paid. Wait, and refund after your own deadline.']);
     // the contract gives the payment a fixed PAY_GAS: a token that needs more than half of it might leave the
     // payment waiting, so a first claim is refused (stress-test review F4)
     if (pay.ok && !secretPublic) {
-      const fits = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount, gas: PAY_CHECK_GAS });
+      const fits = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: net, gas: PAY_CHECK_GAS });
       if (!fits.ok) stop(['This payment needs more gas than the swap contract safely gives it, so it might not be paid at once. Don\'t claim now: wait, and refund after your own deadline.']);
     }
-    const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain), onStep });
+    const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain, { fee: code.fee }), onStep });
     onStep('confirm');
     const after = await readEvmLock(url, contract, id);
     return { chain: chain.key, contract, id: BigInt(id), hash: sent.hash, lock: after, payout: after.payout === 2 ? 'waiting' : 'paid' };
@@ -91,7 +93,7 @@ export async function payOutSwap({ chain, contract, id, url, wallet, from, onSte
   if (!code.ok) throw new Error(`${code.reason} Nothing was sent.`);
   const lock = await readEvmLock(url, contract, id);
   if (lock.state !== 2 || lock.payout !== 2) throw new Error('That lock has no waiting payment. Nothing was sent.');
-  const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount });
+  const pay = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: lock.amount - (lock.fee ?? 0n) });
   if (!pay.ok) throw new Error(`${pay.reason} Try again later. Nothing was sent.`);
   return sendEvmTx({ wallet, url, chain, from, tx: buildEvmPayOut(contract, id), onStep });
 }

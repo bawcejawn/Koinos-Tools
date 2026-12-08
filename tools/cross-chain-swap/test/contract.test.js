@@ -40,8 +40,13 @@ test('the pages accept exactly the builds CI makes (Koinos wasm and EVM runtime 
   assert.equal(TEMPLATE_CODE[TEMPLATE_SHA256], TEMPLATE);
   assert.match(as, new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
   const runtime = read('evm/runtime.sha256').trim();
-  assert.equal(Object.keys(RUNTIME_CODE).at(-1), runtime);
+  assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/2');
   assert.match(sol, new RegExp(`TEMPLATE = "${RUNTIME_CODE[runtime]}";`));
+  // A Few Pools' fee version (evm/HtlcSwapFee.sol): its own fingerprint file
+  const feeRuntime = read('evm/runtime-fee.sha256').trim();
+  assert.equal(RUNTIME_CODE[feeRuntime], 'afp-htlc-fee/1');
+  assert.match(read('evm/HtlcSwapFee.sol'), new RegExp(`TEMPLATE = "${RUNTIME_CODE[feeRuntime]}";`));
+  assert.deepEqual(Object.keys(RUNTIME_CODE).sort(), [runtime, feeRuntime].sort(), 'no other build accepted');
 });
 
 test('read-only methods are marked so', () => {
