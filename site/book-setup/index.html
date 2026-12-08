@@ -113,17 +113,32 @@
         <input id="koin-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       </div>
       <label for="min-rc">Mana per claim: at least (KOIN)</label>
-      <input id="min-rc" type="text" value="0.1" autocomplete="off" spellcheck="false" maxlength="12">
+      <input id="min-rc" type="text" value="2.5" autocomplete="off" spellcheck="false" maxlength="12">
       <label for="max-rc">Mana per claim: at most (KOIN)</label>
-      <input id="max-rc" type="text" value="0.3" autocomplete="off" spellcheck="false" maxlength="12">
-      <p class="hint">A claim used about 0.0175 KOIN of Mana on a test chain. "At least" leaves room so a claim never runs out and fails at the sponsor's cost.</p>
+      <input id="max-rc" type="text" value="4" autocomplete="off" spellcheck="false" maxlength="12">
+      <p class="hint">On mainnet one claim costs about 1.6 KOIN of Mana, so "at least" must be 2.5 KOIN or more: a claim that runs out of Mana fails at the sponsor's cost. Mana comes back by itself over about 5 days.</p>
       <div class="row"><button type="button" id="sponsor-setup" disabled>Set up the sponsor</button></div>
     </div>
     <p id="sponsor-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
     <section class="step-card">
-    <h3>5. Check and share</h3>
+    <h3>5. Move KOIN out of a sponsor</h3>
+    <div class="form">
+      <p class="hint">For an old sponsor you no longer use. Signed by the owner picked in step 4 (it pays a little Mana). The KOIN goes back to a wallet you pick.</p>
+      <label for="wd-sponsor">The sponsor to take KOIN out of</label>
+      <input id="wd-sponsor" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="wd-to">Send the KOIN to</label>
+      <input id="wd-to" type="text" placeholder="Your owner wallet, or your new sponsor" autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="wd-amount">How much KOIN</label>
+      <input id="wd-amount" type="text" placeholder="for example 450" autocomplete="off" spellcheck="false" maxlength="20">
+      <div class="row"><button type="button" id="wd-send" disabled>Take it out</button></div>
+    </div>
+    <p id="wd-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>6. Check and share</h3>
     <div class="form">
       <label for="check-address">Any BUN, FLOUR or sponsor address</label>
       <div class="row">
