@@ -816,9 +816,9 @@
       "tagline": "Check a contract for known Koinos traps before uploading",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.",
-      "page": null
+      "page": "predeploy-check"
     },
     {
       "id": "shop-checkout",

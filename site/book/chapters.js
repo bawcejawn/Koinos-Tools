@@ -673,6 +673,12 @@ export const CHAPTERS = [
         scene: { bg: 'lab', cast: ['jo:point', 'sam:happy'], props: ['laptop', 'shield'] },
         tools: ['sign-preview'],
       },
+      {
+        id: 'predeploy-check',
+        text: 'Before Jo uploads a contract, a checklist looks for old traps: the wrong KOIN, a missing owner check. Jo fixes them first.',
+        scene: { bg: 'lab', cast: ['jo:think'], props: ['laptop', 'check'], say: 'All clear?' },
+        tools: ['predeploy-check'],
+      },
     ],
   },
 ];
