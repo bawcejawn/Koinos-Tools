@@ -23,6 +23,12 @@ test('the page and the scanner show chain data as text only, and have no key or 
   assert.ok(fields.length >= 5);
   for (const field of fields) assert.doesNotMatch(field, /key|seed|phrase|password|mnemonic|secret|wif/i, field);
   assert.match(page, /never asks for a private key or seed phrase/);
+  assert.match(page, /id="health"/);
+  assert.match(page, /id="example-fix"/);
+  assert.match(page, /id="example-clean"/);
+  assert.match(app, /healthScore/);
+  assert.match(app, /Example only/);
+  assert.match(read('site/wallet-scanner/score.css'), /min-height: 44px/);
 });
 
 test('scripts come from this site only, with no inline script and no eval', () => {

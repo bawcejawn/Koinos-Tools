@@ -1,0 +1,37 @@
+/* Wallet health score (Part B upgrade 10). Kept on this page so the shared stylesheet stays untouched. */
+.health-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--muted);
+  border-radius: 12px;
+  padding: .9rem 1rem 1rem;
+  margin: 0 0 1rem;
+}
+.health-card.is-fixed { border-left-color: #1f8a4c; }
+.health-card.is-ok { border-left-color: #1f8a4c; }
+.health-card.is-mid { border-left-color: #b26a00; }
+.health-card.is-low { border-left-color: #c0392b; }
+.health-kicker { margin: 0; color: var(--muted); font-size: .85rem; }
+.health-number { margin: .1rem 0; font-size: 2.4rem; font-weight: 800; line-height: 1.1; }
+.health-of { font-size: 1.1rem; font-weight: 600; color: var(--muted); }
+.health-label { margin: .15rem 0 .4rem; font-weight: 700; }
+.health-cheer {
+  background: #e8f6ee;
+  color: #145c32;
+  border-radius: 8px;
+  padding: .7rem .85rem;
+  margin: .4rem 0 .6rem;
+  font-weight: 600;
+}
+.health-todos { margin: .3rem 0 0; padding-left: 1.2rem; }
+.health-todos li { margin: .55rem 0; }
+.health-todos p { margin: .25rem 0 0; }
+#wallet-scanner-examples button,
+#example-fix,
+#example-clean {
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  .health-number { font-size: 2rem; }
+  .health-card { padding: .75rem .8rem .85rem; }
+}

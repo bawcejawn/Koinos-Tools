@@ -2,7 +2,7 @@
 // Everything from the chain or the person is shown with textContent, never as HTML, and only
 // https:// links (or this site's own pages) become clickable.
 
-import { UNLIMITED, formatAmount, loadSiteFiles, scanWallet } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { UNLIMITED, formatAmount, healthScore, loadSiteFiles, scanWallet, verdict } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
@@ -20,7 +20,10 @@ const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURICompone
 const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'), tokens: $('tokens'),
-  scan: $('scan'), status: $('status'), results: $('results'), verdict: $('verdict'), findings: $('findings'),
+  scan: $('scan'), exampleFix: $('example-fix'), exampleClean: $('example-clean'),
+  status: $('status'), results: $('results'), verdict: $('verdict'), findings: $('findings'),
+  health: $('health'), healthValue: $('health-value'), healthLabel: $('health-label'),
+  healthNote: $('health-note'), healthCheer: $('health-cheer'), healthTodos: $('health-todos'),
   share: $('share'), tokenRows: $('token-rows'), allowanceRows: $('allowance-rows'), contractRows: $('contract-rows'),
   coverage: $('coverage'),
 };
@@ -88,6 +91,8 @@ ui.network.addEventListener('change', () => {
   ui.customRow.hidden = ui.network.value !== 'custom';
 });
 ui.scan.addEventListener('click', () => scan());
+ui.exampleFix.addEventListener('click', () => showExample('fix'));
+ui.exampleClean.addEventListener('click', () => showExample('clean'));
 ui.owner.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') scan();
 });
@@ -143,7 +148,56 @@ async function scan() {
   }
 }
 
+// Made-up findings so a visitor can see the score before pasting an address. Not a chain read.
+function showExample(kind) {
+  const findings = kind === 'clean'
+    ? [{ level: 'ok', kind: 'tokens-verified', title: '1 verified token held: KOIN.', detail: 'Example only. This is the real token of that name.' }]
+    : [
+      { level: 'danger', kind: 'allowance', title: 'A plain wallet may spend your KOIN (no limit).', detail: 'Example only. A person with that key could take the KOIN. Cancel it in the allowance checker.' },
+      { level: 'warning', kind: 'allowance', title: 'A known app may spend your VHP (no limit).', detail: 'Example only. Cancel it when you no longer use the app.' },
+    ];
+  render({
+    example: true,
+    owner: 'Example only',
+    verdict: verdict(findings),
+    findings,
+    allowanceRows: [],
+    tokens: [],
+    contracts: new Map(),
+    activity: { scanned: 0, complete: true },
+  }, 'mainnet');
+  say(kind === 'clean'
+    ? 'Example only: a finished scan with nothing to fix. This did not read the chain.'
+    : 'Example only: two things to do, so the score is 65. This did not read the chain.', 'ok');
+}
+
+function paintHealth(findings) {
+  const h = healthScore(findings);
+  ui.health.hidden = false;
+  ui.health.className = `health-card ${h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
+  ui.healthValue.textContent = String(h.score);
+  ui.healthLabel.textContent = h.label;
+  ui.healthNote.textContent = h.note;
+  ui.healthNote.hidden = !h.note;
+  ui.healthCheer.textContent = h.cheer;
+  ui.healthCheer.hidden = !h.cheer;
+  ui.healthTodos.replaceChildren();
+  if (!h.todos.length) {
+    ui.healthTodos.append(el('li', { text: h.fixed ? 'Nothing left on the list.' : 'No to-do items in this scan.' }));
+    return;
+  }
+  for (const item of h.todos) {
+    const li = el('li', {},
+      el('span', { class: `pill pill-${item.level}`, text: item.level === 'danger' ? 'Fix now' : 'Look at this' }),
+      ' ',
+      el('strong', { text: item.title }));
+    if (item.detail) li.append(el('p', { text: item.detail }));
+    ui.healthTodos.append(li);
+  }
+}
+
 function render(report, choice) {
+  paintHealth(report.findings);
   const v = report.verdict;
   ui.verdict.className = `answer ${VERDICT_CLASS[v.level]}`;
   ui.verdict.replaceChildren(el('p', {}, el('strong', { text: v.text })), el('p', { class: 'addr', text: report.owner }));
@@ -237,9 +291,15 @@ function render(report, choice) {
 
   const link = new URL(location.href);
   link.search = '';
-  link.searchParams.set('address', report.owner);
-  if (choice === 'local') link.searchParams.set('network', 'local');
-  ui.share.href = link.href;
+  if (!report.example) {
+    link.searchParams.set('address', report.owner);
+    if (choice === 'local') link.searchParams.set('network', 'local');
+    ui.share.href = link.href;
+    ui.share.textContent = 'Link to this scan';
+  } else {
+    ui.share.href = '#results';
+    ui.share.textContent = 'Example scans have no share link';
+  }
   showRelated(document.getElementById('related'), report.owner, 'wallet-scanner', choice);
   ui.results.hidden = false;
 }
