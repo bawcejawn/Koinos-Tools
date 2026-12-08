@@ -9,11 +9,19 @@
 //  - only offer tokens from a known list (no rebasing tokens such as stETH or AMPL: the contract can't see a balance
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
+import { EVM_MAINNET_IDS } from '../../cross-chain-swap/src/chains.js';
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
+});
+// The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
+// ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
+// alone is not enough. A new escrow version goes live only by changing this list in a reviewed PR.
+// Base: put there by Carl 2026-12-08 (A Few Pools' js/pools-config.js escrowEvm and crossChain.feeTo).
+export const ESCROW_DEPLOYMENTS = Object.freeze({
+  8453: Object.freeze({ escrow: '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', feeTo: '0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF' }),
 });
 export const ESCROW_FEE_BPS = 15n; // the contract's limit: each fee at most 0.15% of its side
 export const maxEscrowFee = (amount) => (BigInt(amount) * ESCROW_FEE_BPS) / 10000n;
@@ -60,6 +68,19 @@ export async function checkEvmEscrow(url, address, { feeTo: want } = {}, opts) {
   } catch (e) {
     return { ok: false, reason: e.message };
   }
+  // which chain the node is on: on a mainnet only the pinned escrow, paying the pinned fee wallet
+  let chainId;
+  try {
+    chainId = Number(BigInt(await rpc(url, 'eth_chainId', [], opts)));
+  } catch {
+    return { ok: false, reason: 'The node did not say which chain it is.' };
+  }
+  const pinned = ESCROW_DEPLOYMENTS[chainId];
+  if (EVM_MAINNET_IDS.includes(chainId) || pinned) {
+    if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
+    if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };
+    if (want !== undefined && !sameAddress(want, pinned.feeTo)) return { ok: false, reason: 'This site\'s fee wallet is not the one the escrow on this chain pays.' };
+  }
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
   const template = ESCROW_RUNTIME[await sha256Hex(hexToBytes(code))];
@@ -68,6 +89,7 @@ export async function checkEvmEscrow(url, address, { feeTo: want } = {}, opts) {
   if (!w) return { ok: false, reason: 'The escrow did not say its fee wallet.' };
   const feeTo = wordAddr(w);
   if (want !== undefined && !sameAddress(feeTo, want)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than this site\'s.' };
+  if (pinned && !sameAddress(feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
   return { ok: true, address: a, template, feeTo };
 }
 

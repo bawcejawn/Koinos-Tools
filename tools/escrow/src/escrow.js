@@ -32,9 +32,19 @@ export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
   local: Object.freeze({ label: 'Local test chain (this computer)', rpc: 'http://127.0.0.1:8280', network: 'test' }),
 });
-// The shared escrow on each network, once someone has deployed it. Mainnet: Carl deploys it himself
-// (no mainnet actions from this repo); until then the page says so and asks for an address.
-export const DEPLOYMENTS = Object.freeze({ mainnet: null });
+// The shared escrow on each network. Mainnet: the one Carl uploaded on 2026-12-06 (the escrow A Few Pools uses;
+// code 00792685...8ad3, all three flags on). On mainnet this is the ONLY escrow the page and this file use: a copy
+// of the same code at another address could hold deals planted in its storage before it was sealed, so passing
+// the code check is not enough. A new escrow version goes live only by changing this line in a reviewed PR.
+export const DEPLOYMENTS = Object.freeze({ mainnet: '1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ' });
+
+/** On mainnet only the pinned escrow is allowed; test networks take any address. Returns a reason, or '' when allowed. */
+export function escrowNotAllowed(network, address) {
+  if (network !== 'mainnet') return '';
+  if (!DEPLOYMENTS.mainnet) return 'There is no escrow on Koinos mainnet yet.';
+  if (String(address) !== DEPLOYMENTS.mainnet) return `On Koinos mainnet only the shared escrow ${DEPLOYMENTS.mainnet} is used, never another address.`;
+  return '';
+}
 
 export const STATE = Object.freeze({ 1: 'open', 2: 'done', 3: 'cancelled' });
 export const MAX_DAYS = 366;
@@ -99,8 +109,10 @@ const escrowContract = (address, provider, signer) => new Contract({ id: address
  * Checks an address is a Koinos Tools escrow nobody can change, and reads its info.
  * Returns { ok, reason?, codeSha256, template, info }.
  */
-export async function readEscrow({ nodeUrl, provider, address }) {
+export async function readEscrow({ nodeUrl, provider, address, network }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
+  const pin = escrowNotAllowed(network, address);
+  if (pin) return { ok: false, reason: pin };
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];
@@ -531,8 +543,10 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   onStep('check');
+  const pin = escrowNotAllowed(network, escrow);
+  if (pin) throw new Error(`${pin} Nothing was sent.`);
   const chainId = await checkNetwork(provider, network);
-  const e = await readEscrow({ nodeUrl, provider, address: escrow });
+  const e = await readEscrow({ nodeUrl, provider, address: escrow, network });
   if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
   const me = signer.getAddress();
   const now = await chainNow(provider);
@@ -590,6 +604,8 @@ export async function deployEscrow({ provider, nodeUrl, signer, bytecode, networ
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
+  // mainnet uses only the pinned escrow (DEPLOYMENTS): a new one there would never be used, so none is put there
+  if (network === 'mainnet') throw new Error('On Koinos mainnet only the shared escrow is used, so this page does not put a new one there. Nothing was sent.');
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The escrow code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const escrow = signer.getAddress();

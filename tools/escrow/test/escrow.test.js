@@ -5,6 +5,7 @@ import {
   MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, buildCancelOperations, buildCreateOperations, buildDeployOperations, buildTakeOperations,
   createSummary, describeDeal, describeError, formatAmount, normalizeDeal, parseAmount, readCreateForm, timeLeft, verifyTransaction,
   checkedSigner, signedAsBuilt, checkWalletRc, b64,
+  DEPLOYMENTS, deployEscrow, escrowNotAllowed, readEscrow, sendEscrowAction,
 } from '../src/escrow.js';
 import { Transaction } from 'koilib';
 
@@ -243,4 +244,23 @@ test('unitPrice: the price of one token in the other, for any decimals, never a 
   assert.equal(unitPrice(10n ** 20n, 0, 1n, 0), 'less than 0.000000000001'); // tiny, but not 0
   assert.equal(unitPrice(5n, 0, 0n, 0), '0');
   assert.equal(unitPrice(0n, 8, 5n, 8), null);
+});
+
+test('mainnet: only the pinned escrow is read, used or put there; test networks take any address', async () => {
+  const PIN = DEPLOYMENTS.mainnet;
+  assert.equal(escrowNotAllowed('mainnet', PIN), '');
+  assert.match(escrowNotAllowed('mainnet', ESC), /only the shared escrow 1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ/);
+  assert.equal(escrowNotAllowed('test', ESC), '');
+  // a node that would answer anything: the pin is checked before any question is asked
+  let asked = 0;
+  const provider = { getChainId: async () => { asked++; return MAINNET_CHAIN_ID; }, call: async () => { asked++; return {}; } };
+  const signer = { getAddress: () => A };
+  const r = await readEscrow({ nodeUrl: 'http://n', provider, address: ESC, network: 'mainnet' });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /only the shared escrow/);
+  for (const action of ['create', 'take', 'cancel']) {
+    await assert.rejects(sendEscrowAction({ provider, nodeUrl: 'http://n', signer, escrow: ESC, network: 'mainnet', action, id: 1n }), /only the shared escrow.*Nothing was sent/);
+  }
+  assert.equal(asked, 0, 'nothing was read for a look-alike escrow');
+  await assert.rejects(deployEscrow({ provider, nodeUrl: 'http://n', signer, bytecode: new Uint8Array([0]), network: 'mainnet' }), /does not put a new one there\. Nothing was sent/);
 });
