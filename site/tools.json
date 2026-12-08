@@ -764,9 +764,9 @@
       "tagline": "Cancel several risky approvals with one signature",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet.",
-      "page": null,
+      "status": "live",
+      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time.",
+      "page": "allowances",
       "upgrades": "allowances"
     },
     {

@@ -175,8 +175,10 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
 
     // Stand-in for the Kondor extension: the page talks to it exactly like to kondor-js.
     let signRequests = 0;
+    let refuseAt = 0; // item 72: the wallet says no at this request (0 = never)
     await page.exposeFunction('testWalletSign', async (txJson) => {
       signRequests += 1;
+      if (signRequests === refuseAt) throw new Error('Request declined by the user');
       const tx = JSON.parse(txJson);
       const signed = await dave.signTransaction(tx);
       return JSON.stringify(signed);
@@ -234,6 +236,45 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     assert.equal(signRequests, 4);
     const left = await listAllowances(provider, TKN, D);
     assert.deepEqual(left.allowances, []);
+
+    // Item 72: twelve approvals (two unlimited). Quick picks, then batches of 10, and a "no" half way.
+    const many = Array.from({ length: 12 }, () => new Signer({ privateKey: randomBytes(32) }).getAddress());
+    {
+      const { Transaction } = await import('koilib');
+      for (const part of [many.slice(0, 6), many.slice(6)]) {
+        const tx = new Transaction({ signer: dave, provider, options: { rcLimit: '40000000' } });
+        for (const spender of part) {
+          const value = spender === many[0] || spender === many[7] ? UNLIMITED.toString() : '5';
+          await tx.pushOperation((await tokenAs(dave).functions.approve({ owner: D, spender, value }, { onlyOperation: true })).operation);
+        }
+        await tx.send();
+        await tx.wait('byBlock', 30_000);
+      }
+    }
+    await page.click('#check');
+    await page.waitForFunction(() => document.querySelectorAll('#rows tr').length === 12, null, { timeout: 60_000 });
+    await page.click('#pick-unlimited');
+    assert.equal(await page.$$eval('#rows input.pick:checked', (b) => b.length), 2);
+    assert.match(await page.textContent('#revoke-selected'), /\(2\)$/);
+    await page.click('#pick-none');
+    assert.equal(await page.$$eval('#rows input.pick:checked', (b) => b.length), 0);
+    await page.click('#pick-all');
+    assert.match(await page.textContent('#revoke-selected'), /\(12\), in 2 transactions/);
+    // The wallet says no to batch 2's test run: batch 1 stays cancelled, batch 2 is never sent.
+    refuseAt = signRequests + 3;
+    await page.click('#revoke-selected');
+    await page.waitForFunction(() => /Batch 2 of 2/.test(document.querySelector('#status').textContent) && !document.querySelector('#check').disabled, null, { timeout: 120_000 });
+    assert.match(await page.textContent('#status'), /10 were already cancelled in earlier batches; the rest were not sent/);
+    assert.equal(await page.$$eval('#rows .ok', (x) => x.length), 10);
+    assert.equal((await listAllowances(provider, TKN, D)).allowances.length, 2);
+    // Pick all again: only the two left, in one transaction.
+    refuseAt = 0;
+    await page.click('#pick-all');
+    assert.match(await page.textContent('#revoke-selected'), /\(2\)$/);
+    await page.click('#revoke-selected');
+    await page.waitForFunction(() => document.querySelectorAll('#rows .ok').length === 12, null, { timeout: 90_000 });
+    assert.match(await page.textContent('#status'), /Cancelled 2 allowance/);
+    assert.deepEqual((await listAllowances(provider, TKN, D)).allowances, []);
 
     // A check that fails is never shown as "No allowances found": make the node fail token reads.
     const failing = await browser.newPage();

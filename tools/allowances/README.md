@@ -65,6 +65,8 @@ const done = await revokeAllowances({
 | `listAllowances(provider, token, owner, { pageSize, maxPages })` | One token's allowances from `get_allowances`. `{ supported, allowances: [{ spender, value }], complete }`. |
 | `readTokenInfo(provider, token)` | `{ address, name, symbol, decimals }`; odd values come back as `null`. |
 | `revokeAllowances({ provider, signer, owner, items, network, onStep })` | Cancels up to 10 allowances in one transaction (details below). |
+| `revokeBatches(owner, items)` | Splits up to 100 allowances into transactions of at most 10, in order (item 72). Pure. |
+| `revokeInBatches({ provider, signer, owner, items, network, onBatch, onDone, onStep })` | Cancels up to 100 allowances, one `revokeAllowances` transaction per 10, one after another; stops at the first failure or "no" (batches already sent stay done). |
 | `buildRevokeOperations(owner, items)` | Just the `approve(owner, spender, 0)` operations, unsigned. |
 | `verifyTransaction(tx, owner, items, expect)` | Throws unless `tx` is exactly those cancels, paid by the owner; with `expect`, also the same chain id, operations and header (Mana limit, nonce) as built. |
 | `describeError(error, step)` | Plain words for an error. A wallet "no" is recognised only while the wallet is asked; "may have been sent" and safety stops are never reworded. |
@@ -73,7 +75,7 @@ const done = await revokeAllowances({
 | `formatAmount(value, decimals)` | `150000000n, 8` → `"1.5"`; 2^64 − 1 → `"Unlimited"`. |
 | `isAddress(text)`, `assertAddress(text)` | Koinos address check (base58 with checksum). |
 | `parseAddressList(text)`, `parseNodeUrl(text)` | Check what a person typed. |
-| `UNLIMITED`, `MAINNET_CHAIN_ID`, `MAINNET_TOKENS`, `NETWORKS`, `LIMITS`, `MAX_REVOKES_PER_TX` | Constants. |
+| `UNLIMITED`, `MAINNET_CHAIN_ID`, `MAINNET_TOKENS`, `NETWORKS`, `LIMITS`, `MAX_REVOKES_PER_TX`, `MAX_REVOKES_IN_ONE_GO` | Constants. |
 
 ### What `revokeAllowances` does
 
