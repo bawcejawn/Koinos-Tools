@@ -20,6 +20,7 @@ export const CATEGORIES = [
   { id: 'developer', short: 'Developer', name: 'For developers' },
   { id: 'network', short: 'Network', name: 'Network, tokens and governance' },
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
+  { id: 'play', short: 'Play', name: 'Games and daily fun, free to play' },
 ];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

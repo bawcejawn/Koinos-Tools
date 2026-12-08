@@ -128,6 +128,23 @@ already has, and link to it or build on it rather than copy it.
 | 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) | Wallet | guide | planned |
 | 98 | 107 | Get KOIN safely: where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps. (Idea 99.) | Wallet | guide | planned |
 | 99 | 108 | This week on Koinos: the last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only. [Page](https://bawcejawn.github.io/Koinos-Tools/this-week/), [code](tools/this-week/) | Network | tool | live |
+| 100 | 109 | Connect button kit: a drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do. | Developer | tool | planned |
+| 101 | 110 | Mana budget helper: one function an app calls to tell a player how many actions their Mana allows now and when it refills. | Developer | tool | planned |
+| 102 | 111 | Fair game helpers: a small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged. | Developer | tool | planned |
+| 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. | Developer | tool | planned |
+| 104 | 113 | Why won't it send?: one page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana. | Wallet | tool | planned |
+| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | planned |
+| 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
+| 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
+| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | planned |
+| 109 | 118 | Koinos Wrapped: a year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share. | Wallet | tool | planned |
+| 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. | Play | tool | planned |
+| 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Answer free in the browser, then save your score once if you like. | Play | tool | planned |
+| 112 | 121 | Koin clicker daily: tap a big KOIN coin as fast as you can for 30 seconds in the browser. Once a day, save your best score on chain with one signature. | Play | tool | planned |
+| 113 | 122 | Streak garden: water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day. | Play | tool | planned |
+| 114 | 123 | Boss raid: a giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge. | Play | tool | planned |
+| 115 | 124 | Word of the block: a daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak. | Play | tool | planned |
+| 116 | 125 | Chain scavenger hunt: ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge. | Play | tool | planned |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

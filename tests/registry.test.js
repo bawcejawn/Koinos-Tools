@@ -48,7 +48,8 @@ const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpg
 test('hub groups tools by category, in group order, and skips empty groups', () => {
   const html = renderGroups(registry);
   assert.equal(html.match(/<article/g).length, onSite.length);
-  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+  // A group whose tools are all still planned (Play, for now) waits under Coming soon.
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && t.status === 'live'));
   assert.equal(html.match(/<section class="group"/g).length, used.length);
   let last = -1;
   for (const c of used) {

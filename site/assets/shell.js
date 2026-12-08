@@ -15,6 +15,7 @@ import { sectionsOf } from './topics.js';
 export const GROUPS = [
   { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet' },
   { id: 'trading', label: 'Trade', icon: '📈', more: 'More for trading' },
+  { id: 'play', label: 'Play', icon: '🎮', more: 'More games' },
   { id: 'create', label: 'Make your own', icon: '🛠️', more: 'More things you can make' },
   { id: 'network', label: 'Network', icon: '🌐', more: 'More about the network' },
   { id: 'developer', label: 'Developers', icon: '💻', more: 'More developer tools' },
