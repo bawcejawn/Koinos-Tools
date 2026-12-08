@@ -237,6 +237,24 @@ async function getJson(url) {
   return res.json();
 }
 
+// Koinos facts for AI helpers (item 66): how many lessons, by topic. Only numbers and our own topic
+// words are shown; nothing from the file is put into the page as HTML.
+const TOPIC_WORDS = { tokens: 'Tokens', 'json-rpc': 'Reading the chain', mana: 'Mana', transactions: 'Transactions', contracts: 'Smart contracts', security: 'Security', wallets: 'Wallets', apps: 'Apps' };
+async function showFactsPack() {
+  try {
+    const facts = await getJson(`${DATA}koinos-facts.json`);
+    if (facts?.standard !== 'koinos-ai-facts/1' || !Array.isArray(facts.lessons)) return;
+    const counts = new Map();
+    for (const l of facts.lessons) if (TOPIC_WORDS[l?.topic]) counts.set(l.topic, (counts.get(l.topic) ?? 0) + 1);
+    $('facts-count').textContent = n(facts.lessons.length);
+    $('facts-topics').replaceChildren(...[...counts].map(([topic, count]) => el('li', { text: `${TOPIC_WORDS[topic]}: ${n(count)}` })),
+      el('li', { text: `${n(facts.tokens?.length ?? 0)} verified tokens` }), el('li', { text: `${n(facts.systemContracts?.length ?? 0)} system contracts` }));
+  } catch {
+    // The download links still work; the list just stays empty.
+  }
+}
+showFactsPack();
+
 ui.lookup.addEventListener('click', () => show(ui.address.value));
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(ui.address.value); });
 $('demos').addEventListener('click', (event) => {

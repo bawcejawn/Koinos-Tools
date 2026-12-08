@@ -88,6 +88,7 @@
     "test:chain-memory": "node --test tools/chain-memory/e2e/chain-memory.e2e.js",
     "test:contract-finder": "node --test tools/contract-finder/e2e/contract-finder.e2e.js",
     "chain-memory:refresh": "node tools/chain-memory/src/refresh.js",
+    "ai-facts": "node tools/chain-memory/src/ai-facts.js",
     "test:chain-memory-refresh": "node --test tools/chain-memory/e2e/refresh.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
