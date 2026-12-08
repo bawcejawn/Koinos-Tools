@@ -102,6 +102,7 @@ export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
   ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
   ['tools/gift-links/contract/build/gifts.wasm', 'gift-links/gifts.wasm'],
+  ['tools/airdrop-claims/contract/build/airdrop-claims.wasm', 'airdrop-claims/airdrop-claims.wasm'],
   ['tools/dao-voting/contract/build/dao-voting.wasm', 'dao-voting/dao-voting.wasm'],
   ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm'],
   ['tools/cross-chain-swap/contract/build/htlc.wasm', 'cross-chain-swap/htlc.wasm'],

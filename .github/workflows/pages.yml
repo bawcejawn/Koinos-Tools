@@ -53,6 +53,8 @@ jobs:
       - run: npm run build:escrow-contract
       # The gift links page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:gift-contract
+      # The airdrop claims page uploads this build once per network (its SHA-256 is pinned in its code).
+      - run: npm run build:claims-contract
       # The launch token template the token-launch page uploads, built with the pinned compiler. The page
       # checks its SHA-256 against the fingerprint pinned in its code (and CI checks wasm.sha256).
       - run: npm run build:token-contract
