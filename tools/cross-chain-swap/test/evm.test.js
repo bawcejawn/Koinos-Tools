@@ -336,8 +336,9 @@ test('AB-110: token reads refuse odd decimals, strip markup from symbols; approv
   const t = await readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: tokenNode({ decimals: `0x${word(6)}`, symbol: abiString('<b x="1">\'&') }) });
   assert.equal(t.decimals, 6);
   assert.ok(!/[<>"'&]/.test(t.symbol), t.symbol);
-  for (const amount of [2n ** 256n - 1n, MAX_APPROVE + 1n, 0n, -1n, '100', 1.5]) {
+  for (const amount of [2n ** 256n - 1n, MAX_APPROVE + 1n, -1n, '100', 1.5]) {
     assert.throws(() => buildEvmApprove(TOKEN, TOKEN, amount), /never unlimited/, String(amount));
   }
   assert.equal(buildEvmApprove(TOKEN, TOKEN, MAX_APPROVE).data.slice(-64), MAX_APPROVE.toString(16).padStart(64, '0'));
+  assert.equal(buildEvmApprove(TOKEN, TOKEN, 0n).data.slice(-64), '0'.repeat(64), 'clearing an old allowance (USDT) is allowed');
 });

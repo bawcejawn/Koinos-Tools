@@ -276,10 +276,10 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
     value: sameAddress(token, NATIVE) ? `0x${BigInt(amount).toString(16)}` : '0x0',
   };
 }
-/** An approval for exactly `amount` (a BigInt above 0). Never unlimited: anything above MAX_APPROVE is refused. */
+/** An approval for exactly `amount` (a BigInt; 0 clears an old allowance, as USDT needs). Never unlimited: anything above MAX_APPROVE is refused. */
 export function buildEvmApprove(token, spender, amount) {
   if (typeof amount === 'number' && Number.isSafeInteger(amount)) amount = BigInt(amount);
-  if (typeof amount !== 'bigint' || amount <= 0n || amount > MAX_APPROVE) throw new Error('An approval must be for an exact amount, never unlimited. Nothing was sent.');
+  if (typeof amount !== 'bigint' || amount < 0n || amount > MAX_APPROVE) throw new Error('An approval must be for an exact amount, never unlimited. Nothing was sent.');
   return { to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' };
 }
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
