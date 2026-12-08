@@ -80,3 +80,10 @@ test('the page works like an app: wallet on top, Browse deals and Make a deal ta
   assert.match(page, /href="\.\.\/cross-chain-swap\/"/);
   assert.match(readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8'), /href="\.\.\/escrow\/"/);
 });
+
+test('mainnet: the page uses only the pinned escrow; a pasted or linked address is never used there', () => {
+  assert.match(app, /function escrowAddress\(\) \{[\s\S]{0,200}if \(\$\('network'\)\.value === 'mainnet'\) \{\s*if \(!DEPLOYMENTS\.mainnet\) throw[^\n]*\n\s*return DEPLOYMENTS\.mainnet;/);
+  assert.match(app, /\$\('escrow'\)\.readOnly = true;/);
+  assert.match(app, /params\.get\('escrow'\) \?\? ''\) && \$\('network'\)\.value !== 'mainnet'\) \$\('escrow'\)\.value = params\.get\('escrow'\)/);
+  for (const m of app.matchAll(/readEscrow\(\{[^}]*\}/g)) assert.match(m[0], /network: net\.network/, m[0]);
+});
