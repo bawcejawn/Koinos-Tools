@@ -214,9 +214,37 @@ test('v2: payOut is encoded, and a lock reads back with its payout (paid, or wai
   await assert.rejects(readEvmLock('http://x', HTLC, 1, fakeNode({ eth_call: lockWords(1).slice(0, -64) })), /No lock/);
 });
 
-test('v2 only: the pages accept the version 2 code and nothing else', async () => {
+test('the pages accept the version 2 code and A Few Pools\' fee version, and nothing else', async () => {
   const { RUNTIME_CODE: R } = await import('../src/evm.js');
-  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/2']);
+  const { readFileSync } = await import('node:fs');
+  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/2', 'afp-htlc-fee/1']);
+  assert.equal(R[readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim()], 'afp-htlc-fee/1', 'the fee build in the repo');
+});
+
+test('fee version: lock carries the fee (at most 0.15%), claims get more gas, locks read 13 words, both Locked events count', async () => {
+  const { SEL: S, LOCKED_FEE_TOPIC, CLAIM_GAS, CLAIM_GAS_FEE, buildEvmPayOutFee, maxEvmFee, readEvmLock: read } = await import('../src/evm.js');
+  const { selector: sel } = await import('../src/evm.js');
+  assert.equal(S.lockFee, sel('lock(address,address,uint256,bytes32,uint64,uint256)'));
+  assert.equal(maxEvmFee(10000n), 15n);
+  assert.equal(maxEvmFee(666n), 0n);
+  const t = buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 10000n, hashlock: H, deadlineMs: 1_900_000_000_000, fee: 15n });
+  assert.ok(t.data.startsWith(S.lockFee));
+  assert.ok(t.data.endsWith(word(15)));
+  assert.equal(t.data.length, 2 + 8 + 64 * 6);
+  assert.equal(t.value, `0x${(10000).toString(16)}`, 'the coin sent is the whole amount: the fee is part of it');
+  assert.throws(() => buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 10000n, hashlock: H, deadlineMs: 1_900_000_000_000, fee: 16n }), /at most 0\.15%/);
+  assert.ok(buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 1n, hashlock: H, deadlineMs: 1_900_000_000_000 }).data.startsWith(S.lock), 'no fee given: the no-fee contract\'s lock');
+  assert.equal(buildEvmClaim(HTLC, 1, H, ETHEREUM, { fee: true }).gas, CLAIM_GAS_FEE);
+  assert.equal(buildEvmClaim(HTLC, 1, H, ETHEREUM).gas, CLAIM_GAS);
+  assert.equal(BigInt(CLAIM_GAS_FEE), 1_100_000n);
+  assert.equal(buildEvmPayOutFee(HTLC, 3).data, `${sel('payOutFee(uint256)')}${word(3)}`);
+  const feeWords = `${lockWords(1)}${word(7)}${word(2)}`;
+  const l = await read('http://x', HTLC, 1, fakeNode({ eth_call: feeWords }));
+  assert.deepEqual([l.fee, l.feePayout, l.payout], [7n, 2, 1]);
+  const v2 = await read('http://x', HTLC, 1, fakeNode({ eth_call: lockWords(1) }));
+  assert.deepEqual([v2.fee, v2.feePayout], [0n, 0]);
+  const log = { address: HTLC, topics: [LOCKED_FEE_TOPIC, `0x${word(5)}`] };
+  assert.equal(lockIdFromReceipt({ logs: [log] }, HTLC), 5n);
 });
 
 test('mainnet chains: the node must be that mainnet; a test network picked never talks to a mainnet node', async () => {
