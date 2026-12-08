@@ -264,6 +264,14 @@ $('sponsor-setup').addEventListener('click', async () => {
 
 // ---------- take KOIN out of a sponsor ----------
 
+const WD_STEPS = {
+  check: 'Checking the sponsor, its owner and how much KOIN it holds…',
+  estimate: 'Kondor opens for a free test run. Accept it…',
+  sign: 'Kondor opens again: the real one. Check it calls the sponsor, and accept…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for the next block…',
+};
+
 $('wd-send').addEventListener('click', async () => {
   if (state.busy) return;
   let step = 'start';
@@ -279,7 +287,7 @@ $('wd-send').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const done = await withdrawFromSponsor({
       provider, nodeUrl, signer: kondorSigner(owner), sponsor, to, value, network: net.network,
-      onStep: (s) => { step = s; say('wd-status', s === 'sign' ? 'Kondor opens again: the real one. Check it calls the sponsor, and accept…' : (STEPS[s] ?? s)); },
+      onStep: (s) => { step = s; say('wd-status', WD_STEPS[s] ?? s); },
     });
     say('wd-status', `Done: ${formatAmount(value, 8)} KOIN went to ${to} (transaction ${done.transactionId}).`, 'ok');
   } catch (e) {

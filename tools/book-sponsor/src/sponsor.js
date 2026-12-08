@@ -263,6 +263,7 @@ export async function withdrawFromSponsor({ provider, nodeUrl, signer, sponsor, 
   const chainId = await checkNetwork(provider, network);
   const read = await readSponsor({ provider, nodeUrl }, sponsor);
   if (!read.isSponsor || !read.proven || read.notSetUp) throw new Error(`${read.reason ?? 'That is not a book sponsor.'} Nothing was sent.`);
+  if (chainId === MAINNET_CHAIN_ID && read.info.koin !== MAINNET_KOIN) throw new Error('This sponsor does not use the real KOIN contract. Nothing was sent.');
   if (read.info.owner !== owner) throw new Error(`Only the sponsor's owner (${read.info.owner}) can take KOIN out. Pick that wallet. Nothing was sent.`);
   if (!ADDRESS.test(String(to)) || to === sponsor) throw new Error('To: a wallet address (not the sponsor itself). Nothing was sent.');
   const v = units(value, 'value');
@@ -275,9 +276,7 @@ export async function withdrawFromSponsor({ provider, nodeUrl, signer, sponsor, 
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: owner } });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
-  onStep('confirm');
-  return sent;
+  return signAndSend(transaction, verify, onStep, waitMs);
 }
 
 /** Throws unless tx is the owner's one withdraw call on this sponsor, exactly as built. */

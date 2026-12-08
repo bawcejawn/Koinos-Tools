@@ -488,6 +488,15 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
       await page.click('#wd-send');
       await statusIs('wd-status', /not a book sponsor|Nothing was sent/);
       await page.fill('#wd-sponsor', S);
+      // not the owner: refused before Kondor opens
+      await page.selectOption('#owner', bunAcc.getAddress());
+      await page.click('#wd-send');
+      await statusIs('wd-status', /Only the sponsor's owner/);
+      await page.selectOption('#owner', OWNER);
+      await page.fill('#wd-to', S);
+      await page.click('#wd-send');
+      await statusIs('wd-status', /not the sponsor itself/);
+      await page.fill('#wd-to', OWNER);
       await page.fill('#wd-amount', String(sponsorBefore / E8 + 1n));
       await page.click('#wd-send');
       await statusIs('wd-status', /holds only/);

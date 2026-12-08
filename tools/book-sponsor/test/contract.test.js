@@ -143,6 +143,10 @@ test('taking KOIN out: exactly one withdraw on this sponsor, paid by the owner',
   bad((t) => { t.operations.push(t.operations[0]); }, /exactly one/);
   bad((t) => { t.operations[0].call_contract.contract_id = B; }, /not a withdraw/);
   bad((t) => { t.operations[0].call_contract.args = 'AAAA'; }, /changed/);
+  bad((t) => { t.header.payee = B; }, /payee/);
+  for (const other of [await buildWithdraw({ sponsor: D, to: B, value: 5n }), await buildWithdraw({ sponsor: D, to: A, value: 6n })]) {
+    bad((t) => { t.operations[0] = JSON.parse(JSON.stringify(other)); }, /changed/);
+  }
   await assert.rejects(buildWithdraw({ sponsor: D, to: A, value: 0n }), /more than 0/);
 });
 
