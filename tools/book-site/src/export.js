@@ -28,6 +28,7 @@ export const SHARED = [
   ['assets/why-off.js', 'assets/why-off.js'],
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
+  ['assets/families.js', 'assets/families.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

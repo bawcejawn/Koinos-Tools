@@ -71,10 +71,13 @@ test('UX fix 19: More like this starts with the logical next step, and every nex
     assert.ok(ids.has(from), from);
     for (const id of list) assert.ok(ids.has(id), `${from} -> ${id}`);
   }
-  const tokenList = registry.tools.find((t) => t.id === 'token-list');
+  const scanner = registry.tools.find((t) => t.id === 'wallet-scanner');
   const live = registry.tools.filter((t) => t.status === 'live');
-  assert.equal(moreLikeThis(tokenList, 6, live)[0].id, 'token-report-card');
-  assert.ok(!moreLikeThis(tokenList, 6, live).some((t) => t.id === 'token-list'));
+  assert.equal(moreLikeThis(scanner, 6, live)[0].id, 'allowances');
+  assert.ok(!moreLikeThis(scanner, 6, live).some((t) => t.id === 'wallet-scanner'));
+  // a tab never suggests its own family (fix 20): token list -> not the report card it sits next to
+  const tokenList = registry.tools.find((t) => t.id === 'token-list');
+  assert.ok(!moreLikeThis(tokenList, 6, live).some((t) => ['token-list', 'token-report-card', 'token-grades'].includes(t.id)));
 });
 
 test('UX fix 18: the home page has paths for checking a token, prices, the network and community', () => {

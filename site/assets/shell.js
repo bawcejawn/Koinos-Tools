@@ -11,6 +11,10 @@
 
 import { TOOLS } from './site-map.js';
 import { sectionsOf } from './topics.js';
+import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
+
+// The menus, the footer and "More like this" show one entry per family of tabs (site/assets/families.js).
+const LISTED = oneEntryPerFamily(TOOLS);
 
 export const GROUPS = [
   { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet' },
@@ -76,12 +80,13 @@ export const NEXT_STEPS = Object.freeze({
 });
 
 /** Up to n other live tools: the logical next steps first, then the rest of the group, in tools.json order. */
-export function moreLikeThis(tool, n = 6, tools = TOOLS) {
+export function moreLikeThis(tool, n = 6, tools = LISTED) {
   if (!tool) return [];
-  const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === id)).filter(Boolean);
+  const root = rootOf(tool.id);
+  const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === rootOf(id))).filter(Boolean);
   const group = tools.filter((t) => t.category === tool.category);
   const out = [];
-  for (const t of [...next, ...group]) if (t.id !== tool.id && !out.includes(t)) out.push(t);
+  for (const t of [...next, ...group]) if (t.id !== tool.id && t.id !== root && !out.includes(t)) out.push(t);
   return out.slice(0, n);
 }
 
@@ -128,7 +133,7 @@ function searchBox() {
 function topBar(tool) {
   const menus = make('ul', { class: 'site-menus' });
   for (const g of GROUPS) {
-    const tools = TOOLS.filter((t) => t.category === g.id);
+    const tools = LISTED.filter((t) => t.category === g.id);
     if (!tools.length) continue;
     const d = make('details', { class: `site-menu${tool?.category === g.id ? ' current' : ''}` },
       make('summary', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
@@ -162,11 +167,24 @@ function topBar(tool) {
 }
 
 function breadcrumb(tool) {
-  const g = GROUPS.find((x) => x.id === tool.category);
+  const family = familyOf(tool.id);
+  const category = family ? (TOOLS.find((t) => t.id === rootOf(tool.id))?.category ?? tool.category) : tool.category;
+  const g = GROUPS.find((x) => x.id === category);
   return make('nav', { class: 'crumbs', 'aria-label': 'You are here' },
     make('a', { href: href('./') }, 'Home'), ' › ',
-    make('a', { href: href(`./#group-${tool.category}`) }, g?.label ?? 'Tools'), ' › ',
+    make('a', { href: href(`./#group-${category}`) }, g?.label ?? 'Tools'), ' › ',
+    ...(family && family.name !== tool.name ? [make('span', { text: family.name }), ' › '] : []),
     make('span', { 'aria-current': 'page', text: tool.name }));
+}
+
+/** The tab strip of a family page (site/assets/families.js): every tab is its own page, this one marked current. */
+export function familyTabs(tool, tools = TOOLS) {
+  const tabs = tabsOf(tool.id, tools);
+  if (tabs.length < 2 || familyOf(tool.id).ownTabs) return null;
+  return make('nav', { class: 'family-tabs', 'aria-label': `${familyOf(tool.id).name}: tabs` },
+    ...tabs.map((t) => (t.current
+      ? make('span', { class: 'family-tab current', 'aria-current': 'page', text: t.label })
+      : make('a', { class: 'family-tab', href: href(`${t.page}/`), text: t.label }))));
 }
 
 // What it is, Why it matters and How to use it go into one side panel; the rest is the tool.
@@ -206,7 +224,7 @@ function moreTools(tool) {
 
 function siteFooter() {
   const cols = GROUPS.map((g) => {
-    const tools = TOOLS.filter((t) => t.category === g.id);
+    const tools = LISTED.filter((t) => t.category === g.id);
     if (!tools.length) return null;
     return make('div', { class: 'site-foot-col' },
       make('h3', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
@@ -254,6 +272,8 @@ export function startShell() {
   if (tool && header) {
     header.classList.add('page-hero');
     header.prepend(breadcrumb(tool));
+    const tabs = familyTabs(tool);
+    if (tabs) header.append(tabs);
   }
   if (tool && main?.classList.contains('guide')) toolFirst(main);
   const footer = document.querySelector('body > footer');

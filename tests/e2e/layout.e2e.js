@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { rootOf } from '../../site/assets/families.js';
 import { createSiteServer } from '../../scripts/serve.js';
 import { buildSite } from '../../scripts/build-site.js';
 
@@ -92,7 +93,9 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
   // A live upgrade has no card of its own: it lives on the page of the tool it upgrades.
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && !(t.kind === 'upgrade' && t.status === 'live'));
+  // Tools that work together are one card for their page of tabs (fix 20): only the first tab has a card.
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && !(t.kind === 'upgrade' && t.status === 'live'))
+    .filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
