@@ -319,7 +319,7 @@ function coverWords(words) {
 
 const SOON_PER_GROUP = 3;
 const SOON_GROUP = Object.freeze({
-  wallet: '👛 Wallet', trading: '📈 Trade', create: '🛠️ Make your own', network: '🌐 Network', developer: '💻 Developers',
+  wallet: '👛 Wallet', trading: '📈 Trade', create: '🛠️ Make your own', network: '🌐 Network', developer: '💻 Developers', play: '🎮 Games',
 });
 
 function soonWords(words) {
