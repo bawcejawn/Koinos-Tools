@@ -111,7 +111,7 @@ const DO = {
     await B(p, 'Pay my share');
     await sign(p);
   },
-  'tip-jar': async (p) => { await B(p, '2 BUN'); await sign(p); },
+  'tip-jar': async (p) => { await B(p, '2 practice bun'); await sign(p); },
   'wallet-proof': async (p) => {
     assert.match(await p.textContent('.action'), /Koinos wallet proof/);
     await B(p, 'Sign the note');
@@ -121,7 +121,7 @@ const DO = {
     assert.match(await p.textContent('.act-table'), /#4.*You/);
     await B(p, 'Claim it');
     await sign(p);
-    assert.match(await p.textContent('.action'), /You claimed 25 BUN as claim number 4/);
+    assert.match(await p.textContent('.action'), /You claimed 25 practice bun as claim number 4/);
   },
   'pool-share': async (p) => {
     assert.match(await p.textContent('.act-table'), /If you had just kept it/);
@@ -153,7 +153,7 @@ const DO = {
   lock: async (p) => { await B(p, 'Lock them'); await sign(p); },
   stake: async (p) => {
     await B(p, 'Make it'); await sign(p);
-    await B(p, 'Stake 20 BUN'); await sign(p);
+    await B(p, 'Stake 20 practice bun'); await sign(p);
     await B(p, 'skip a week');
     await B(p, 'Collect'); await sign(p);
   },
@@ -206,7 +206,7 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, /The end/);
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
-      for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      for (const s of ['@reader', 'practice bun', 'practice flour', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');
@@ -269,7 +269,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.equal(await page.isDisabled('#next'), true);
     await B(page, 'Claim it');
     await sign(page);
-    assert.match(await page.textContent('#wallet-strip'), /BUN 100/);
+    assert.match(await page.textContent('#wallet-strip'), /practice bun 100/);
 
     // start the practice over: two presses, the wallet stays, coins go
     await page.click('#contents summary');
@@ -279,7 +279,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.match(await page.textContent('#page-count'), /Page 1 of/);
     const strip = await page.textContent('#wallet-strip');
     assert.ok(strip.includes(address.slice(0, 5)), strip);
-    assert.doesNotMatch(strip, /BUN 100/);
+    assert.doesNotMatch(strip, /practice bun 100/);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();

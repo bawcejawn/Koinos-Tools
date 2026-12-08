@@ -95,7 +95,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-welcome',
-        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
+        text: 'This bakery coin is a practice bun, not the real BUN. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
         tools: ['airdrop-claims'],
         action: 'claim-welcome',
@@ -152,7 +152,7 @@ export const CHAPTERS = [
       },
       {
         id: 'allowances',
-        text: 'The scan found it! An app may spend all your BUN. You never use it. Cancel that permission now.',
+        text: 'The scan found it! An app may spend all your practice bun. You never use it. Cancel that permission now.',
         scene: { bg: 'home', cast: ['sam:point'], props: ['lock'] },
         tools: ['allowances'],
         action: 'revoke',
@@ -241,7 +241,7 @@ export const CHAPTERS = [
       },
       {
         id: 'gift-link',
-        text: 'It is Lee\'s birthday! Sam sends 3 BUN straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
+        text: 'It is Lee\'s birthday! Sam sends 3 practice bun straight to @lee with a note: Happy birthday! It lands at once. Nothing to claim.',
         scene: { bg: 'market', cast: ['sam:cheer', 'lee:cheer:wow'], props: ['gift', 'phonebig'], say: 'For you!' },
         tools: ['gift-links'],
         action: 'gift-link',
@@ -300,7 +300,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'claim-flour',
-        text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
+        text: 'Market day! Claim practice flour. It is not the real FLOUR. Now you hold two practice coins.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
         tools: ['airdrop-claims'],
         action: 'claim-flour',
@@ -314,7 +314,7 @@ export const CHAPTERS = [
       },
       {
         id: 'swap',
-        text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
+        text: 'Sam needs more practice flour. Swap some practice bun for it on A Few Pools. First see the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
         also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
@@ -334,7 +334,7 @@ export const CHAPTERS = [
       },
       {
         id: 'add-liquidity',
-        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in A Few Pools. You get a share of swap fees!',
+        text: 'Where do swaps come from? From a pool that people fill. Put practice bun and practice flour in A Few Pools. You get a share of swap fees!',
         scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
         tools: [],
         also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
@@ -377,7 +377,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-holders',
-        text: 'A thank-you from the bakery! This gift is only for people who hold BUN. You do. Claim it!',
+        text: 'A thank-you from the bakery! This gift is only for people who hold practice bun. You do. Claim it!',
         scene: { bg: 'bakery', cast: ['sam:cheer', 'ana:cheer'], props: ['gift2'] },
         tools: ['airdrop-claims', 'token-holders'],
         action: 'claim-holders',
@@ -410,7 +410,7 @@ export const CHAPTERS = [
       },
       {
         id: 'airdrop-send',
-        text: 'Share your coin! Send some to every BUN holder at once. They get it without claiming. Or keep it all. Your choice.',
+        text: 'Share your coin! Send some to every practice bun holder at once. They get it without claiming. Or keep it all. Your choice.',
         scene: { bg: 'bakery', cast: ['sam:cheer'], props: ['gift', 'people'] },
         tools: ['airdrop', 'token-holders'],
         action: 'airdrop-send',
@@ -424,7 +424,7 @@ export const CHAPTERS = [
       },
       {
         id: 'stake',
-        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake BUN, wait a week, collect.',
+        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake practice bun, wait a week, collect.',
         scene: { bg: 'bakery', cast: ['sam:happy', 'ana:cheer'], props: ['coins', 'lock'] },
         tools: ['token-lock'],
         action: 'stake',
@@ -467,19 +467,19 @@ export const CHAPTERS = [
   },
   {
     id: 'bun-dao',
-    title: 'The BUN DAO',
+    title: 'The practice bun DAO',
     emoji: '🗳️',
     pages: [
       {
         id: 'dao',
-        text: 'A DAO is a club where the members decide together. In the BUN DAO, anyone holding BUN can make a proposal. Make one!',
+        text: 'A DAO is a club where the members decide together. Anyone holding practice bun can make a proposal. Make one!',
         scene: { bg: 'town', cast: ['sam:point', 'mia:wave', 'lee:stand'], props: ['ballot'], say: 'Your idea?' },
         tools: ['dao-voting'],
         action: 'dao',
       },
       {
         id: 'vote',
-        text: 'Now BUN holders vote yes or no. Your BUN is locked while you vote, so nobody can vote twice. Then count the votes!',
+        text: 'Now practice bun holders vote yes or no. Your practice bun is locked while you vote, so nobody votes twice. Then count!',
         scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave', 'kim:cheer'], props: ['ballot'] },
         tools: ['dao-voting'],
         action: 'vote',

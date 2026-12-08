@@ -133,10 +133,10 @@ function drawWalletBar() {
   const coins = make('span', 'ws-coins');
   for (const row of Ledger.portfolio(ledger)) {
     if (row.fake) continue;
-    coins.append(make('span', 'ws-coin', `${row.token} ${Ledger.fmt(row.amount)}`));
+    coins.append(make('span', 'ws-coin', `${Ledger.practiceName(row.token)} ${Ledger.fmt(row.amount)}`));
   }
   const lp = Ledger.balanceOf(ledger, ledger.me, 'LP:BUN/FLOUR');
-  if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 BUN/FLOUR pool share'));
+  if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 practice bun/flour pool share'));
   if (ledger.own) {
     const locked = Ledger.lockedOf(ledger, ledger.own);
     if (locked > 0n) coins.append(make('span', 'ws-coin locked', `🔒 ${ledger.own} ${Ledger.fmt(locked)} locked`));

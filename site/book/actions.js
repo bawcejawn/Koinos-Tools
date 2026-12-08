@@ -160,17 +160,17 @@ function claimAction(id) {
       if (needWallet(root, ctx)) return;
       const a = AIRDROPS[id];
       const L = ctx.L();
-      if (L.claims[id]) return root.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
-      root.append(make('p', 'act-big', `🎁 ${a.amount} ${a.token} waiting for you`));
-      if (a.onlyHolders) root.append(make('p', 'act-hint', `Only for wallets holding ${a.onlyHolders}. You hold ${fmt(Ledger.balanceOf(L, L.me, a.onlyHolders))}.`));
+      if (L.claims[id]) return root.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${Ledger.practiceName(a.token)}.`));
+      root.append(make('p', 'act-big', `🎁 ${a.amount} ${Ledger.practiceName(a.token)} waiting for you`));
+      if (a.onlyHolders) root.append(make('p', 'act-hint', `Only for wallets holding ${Ledger.practiceName(a.onlyHolders)}. You hold ${fmt(Ledger.balanceOf(L, L.me, a.onlyHolders))}.`));
       root.append(btn('Claim it', () => preview(root, [
-        `Claim ${a.amount} ${a.token} from the book's airdrop (${a.title}).`,
+        `Claim ${a.amount} ${Ledger.practiceName(a.token)} from the book's airdrop (${a.title}).`,
         'Each wallet can claim this once.',
         `Goes to your wallet ${ctx.short(L.me)}.`,
       ], () => {
         Ledger.claim(L, id);
         ctx.commit(true);
-        return `🎉 ${a.amount} ${a.token} is in your wallet!`;
+        return `🎉 ${a.amount} ${Ledger.practiceName(a.token)} is in your wallet!`;
       })));
     },
   };
@@ -186,17 +186,17 @@ export function bonusBox(chapterId, ctx) {
   box.append(make('p', 'action-title', `🎁 ${a.title}`));
   const body = make('div', 'action-body');
   const L = ctx.L();
-  if (L.claims[id]) body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+  if (L.claims[id]) body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${Ledger.practiceName(a.token)}.`));
   else {
-    body.append(make('p', 'act-big', `${a.amount} ${a.token} for finishing this chapter`));
+    body.append(make('p', 'act-big', `${a.amount} ${Ledger.practiceName(a.token)} for finishing this chapter`));
     body.append(btn('Claim my bonus', () => preview(body, [
-      `Claim ${a.amount} ${a.token}: ${a.title}.`,
+      `Claim ${a.amount} ${Ledger.practiceName(a.token)}: ${a.title}.`,
       'It opens when you finish the chapter. Each wallet can claim it once.',
       `Goes to your wallet ${ctx.short(L.me)}.`,
     ], () => {
       Ledger.claim(L, id);
       ctx.commit(true);
-      return `🎉 ${a.amount} ${a.token} bonus is in your wallet!`;
+      return `🎉 ${a.amount} ${Ledger.practiceName(a.token)} bonus is in your wallet!`;
     })));
   }
   box.append(body);
@@ -283,9 +283,9 @@ export const ACTIONS = {
       let total = 0n;
       const out = rows.map((r) => {
         if (r.inBun !== null) total += r.inBun;
-        return [`${r.token}`, fmt(r.amount), r.fake ? '⚠️ fake, not counted' : r.inBun === null ? 'no pool yet' : `${fmt(r.inBun)} BUN`];
+        return [`${Ledger.practiceName(r.token)}`, fmt(r.amount), r.fake ? '⚠️ fake, not counted' : r.inBun === null ? 'no pool yet' : `${fmt(r.inBun)} practice bun`];
       });
-      root.append(table(out, ['Coin', 'Amount', 'Worth']), make('p', 'act-big', `Total: about ${fmt(total)} BUN`), make('p', 'act-hint', 'Prices come from the A Few Pools pools.'));
+      root.append(table(out, ['Coin', 'Amount', 'Worth']), make('p', 'act-big', `Total: about ${fmt(total)} practice bun`), make('p', 'act-hint', 'Prices come from the A Few Pools pools.'));
     },
   },
 
@@ -358,20 +358,20 @@ export const ACTIONS = {
   },
 
   revoke: {
-    after: 'The Copycat app can no longer touch your BUN. Check your permissions now and then, like locking your door.',
+    after: 'The Copycat app can no longer touch your practice bun. Check your permissions now and then, like locking your door.',
     title: 'Cancel the risky permission',
     done: (ctx) => Boolean(ctx.L()) && !ctx.L().allowances.some((a) => a.owner === ctx.L().me),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const mine = L.allowances.filter((a) => a.owner === L.me);
-      if (mine.length === 0) return root.append(make('p', 'act-say good', '✓ No permissions left. Your BUN is safe.'));
+      if (mine.length === 0) return root.append(make('p', 'act-say good', '✓ No permissions left. Your practice bun is safe.'));
       for (const a of mine) {
         const row = make('div', 'perm');
         row.append(make('span', null, `🎮 "${a.label}" may spend ALL your ${a.token}`), btn('Cancel it', () => preview(root, [`Cancel the permission you gave "${a.label}" to spend your ${a.token}.`, 'It will not be able to move your coins any more.'], () => {
           Ledger.revoke(L, a.spender);
           ctx.commit(true);
-          return '🎉 Cancelled. The Copycat cannot touch your BUN.';
+          return '🎉 Cancelled. The Copycat cannot touch your practice bun.';
         }), 'act-btn small'));
         root.append(row);
       }
@@ -407,31 +407,31 @@ export const ACTIONS = {
   },
 
   swap: {
-    title: 'Swap BUN for FLOUR on A Few Pools',
-    after: 'Your new FLOUR is in your wallet (see the bar at the top). The pool now holds a bit more BUN and a bit less FLOUR, so the price moved.',
+    title: 'Swap practice bun for practice flour on A Few Pools',
+    after: 'Your new practice flour is in your wallet (see the bar at the top). The pool now holds a bit more practice bun and a bit less practice flour, so the price moved.',
     done: (ctx) => Boolean(ctx.L()?.done.swap),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      const amount = input('10', { inputmode: 'decimal', 'aria-label': 'BUN to swap' });
+      const amount = input('10', { inputmode: 'decimal', 'aria-label': 'practice bun to swap' });
       const q = make('p', 'act-big');
       const show = () => {
         try {
           const out = Ledger.quote(L, 'BUN', 'FLOUR', parseAmount(amount.value));
-          q.textContent = `You get about ${fmt(out)} FLOUR`;
+          q.textContent = `You get about ${fmt(out)} practice flour`;
         } catch (e) { q.textContent = err(e); }
       };
       amount.addEventListener('input', show);
-      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR.`), field('BUN to swap', amount), q, make('p', 'act-hint', '🏊 Best price: the BUN/FLOUR pool on A Few Pools (fee 0.3%).'));
+      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} practice bun and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} practice flour.`), field('practice bun to swap', amount), q, make('p', 'act-hint', '🏊 Best price: the practice bun/flour pool on A Few Pools (fee 0.3%).'));
       root.append(btn('💱 Swap', () => {
         let a;
         try { a = parseAmount(amount.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const out = Ledger.quote(L, 'BUN', 'FLOUR', a);
-        preview(root, [`Send ${fmt(a)} BUN to the A Few Pools BUN/FLOUR pool.`, `Get about ${fmt(out)} FLOUR back.`], () => {
+        preview(root, [`Send ${fmt(a)} practice bun to the A Few Pools practice bun/flour pool.`, `Get about ${fmt(out)} practice flour back.`], () => {
           const got = Ledger.swap(L, 'BUN', 'FLOUR', a);
           Ledger.markDone(L, 'swap');
           ctx.commit(true);
-          return `🎉 Swapped! You got ${fmt(got)} FLOUR.`;
+          return `🎉 Swapped! You got ${fmt(got)} practice flour.`;
         });
       }));
       show();
@@ -440,29 +440,29 @@ export const ACTIONS = {
 
   'add-liquidity': {
     title: 'Add liquidity on A Few Pools',
-    after: 'Your BUN and FLOUR are in the A Few Pools pool now, not in your wallet. Your pool share (🏊 in the bar) gets a share of the swap fees. Next page: take some back out.',
+    after: 'Your practice bun and practice flour are in the A Few Pools pool now, not in your wallet. Your pool share (🏊 in the bar) gets a share of the swap fees. Next page: take some back out.',
     done: (ctx) => Boolean(ctx.L()?.done.lp),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const p = Ledger.poolFor(L, 'BUN', 'FLOUR');
       const ratio = Number(BigInt(p.r[0]) * 100n / BigInt(p.r[1])) / 100;
-      const bun = input('20', { inputmode: 'decimal', 'aria-label': 'BUN to add' });
+      const bun = input('20', { inputmode: 'decimal', 'aria-label': 'practice bun to add' });
       const flour = make('p', 'act-big');
       const show = () => {
-        try { flour.textContent = `+ about ${fmt((parseAmount(bun.value) * BigInt(p.r[1])) / BigInt(p.r[0]))} FLOUR (the pool keeps ${ratio} BUN for each FLOUR)`; } catch (e) { flour.textContent = err(e); }
+        try { flour.textContent = `+ about ${fmt((parseAmount(bun.value) * BigInt(p.r[1])) / BigInt(p.r[0]))} practice flour (the pool keeps ${ratio} practice bun for each practice flour)`; } catch (e) { flour.textContent = err(e); }
       };
       bun.addEventListener('input', show);
-      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR. A Few Pools takes both, in the pool's ratio.`), field('BUN to put in', bun), flour);
+      root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} practice bun and ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} practice flour. A Few Pools takes both, in the pool's ratio.`), field('practice bun to put in', bun), flour);
       root.append(btn('🏊 Add to the pool', () => {
         let a;
         try { a = parseAmount(bun.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
         const b = (a * BigInt(p.r[1])) / BigInt(p.r[0]) + 1n;
-        preview(root, [`Put ${fmt(a)} BUN and about ${fmt(b)} FLOUR into the A Few Pools BUN/FLOUR pool.`, 'You get pool shares: a share of the swap fees in this pool.', 'You can take your coins back out any time.'], () => {
+        preview(root, [`Put ${fmt(a)} practice bun and about ${fmt(b)} practice flour into the A Few Pools practice bun/flour pool.`, 'You get pool shares: a share of the swap fees in this pool.', 'You can take your coins back out any time.'], () => {
           const r = Ledger.addLiquidity(L, L.me, 'BUN', 'FLOUR', a, b);
           Ledger.markDone(L, 'lp');
           ctx.commit(true);
-          return `🎉 You are now a pool provider! ${fmt(r.usedA)} BUN and ${fmt(r.usedB)} FLOUR are working for you.`;
+          return `🎉 You are now a pool provider! ${fmt(r.usedA)} practice bun and ${fmt(r.usedB)} practice flour are working for you.`;
         });
       }));
       show();
@@ -471,7 +471,7 @@ export const ACTIONS = {
 
   'remove-liquidity': {
     title: 'Remove liquidity',
-    after: 'The BUN and FLOUR you took out are back in your wallet, with their share of the fees.',
+    after: 'The practice bun and practice flour you took out are back in your wallet, with their share of the fees.',
     done: (ctx) => Boolean(ctx.L()?.done.unlp),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -480,11 +480,11 @@ export const ACTIONS = {
       if (shares <= 0n) return root.append(make('p', 'act-say oops', 'You have no pool shares yet.'), btn('Go add liquidity', () => ctx.goTo('add-liquidity'), 'act-btn secondary'));
       const row = make('div', 'act-row');
       for (const pct of [25n, 50n, 100n]) {
-        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools BUN/FLOUR pool.`, 'You get both BUN and FLOUR back, with your share of the swap fees.'], () => {
+        row.append(btn(`Take out ${pct}%`, () => preview(root, [`Take ${pct}% of your shares out of the A Few Pools practice bun/flour pool.`, 'You get both practice bun and practice flour back, with your share of the swap fees.'], () => {
           const out = Ledger.removeLiquidity(L, L.me, 'BUN', 'FLOUR', (shares * pct) / 100n);
           Ledger.markDone(L, 'unlp');
           ctx.commit(true);
-          return `🎉 Back in your wallet: ${fmt(out.BUN)} BUN and ${fmt(out.FLOUR)} FLOUR.`;
+          return `🎉 Back in your wallet: ${fmt(out.BUN)} practice bun and ${fmt(out.FLOUR)} practice flour.`;
         }), 'act-btn small'));
       }
       root.append(row);
@@ -590,21 +590,21 @@ export const ACTIONS = {
   },
 
   'airdrop-send': {
-    title: 'Airdrop your coin to every BUN holder, or keep it',
+    title: 'Airdrop your coin to every practice bun holder, or keep it',
     done: (ctx) => Boolean(ctx.L()?.done.drop),
     render(root, ctx) {
       if (needWallet(root, ctx) || needToken(root, ctx)) return;
       const L = ctx.L();
       if (L.done.drop) return root.append(make('p', 'act-say good', L.done.drop === 'kept' ? '✓ You kept your coins.' : '✓ Airdrop sent!'));
       const to = Ledger.holders(L, 'BUN').filter((h) => h !== L.me);
-      root.append(make('p', 'act-hint', `${to.length} wallets hold BUN: ${to.join(', ')}. They get it straight away, no claim needed.`));
+      root.append(make('p', 'act-hint', `${to.length} wallets hold practice bun: ${to.join(', ')}. They get it straight away, no claim needed.`));
       const each = input(String(Ledger.ownSupply(L) / units(1000) < 1000n ? Ledger.ownSupply(L) / units(1000) : 1000n), { inputmode: 'decimal', 'aria-label': 'Coins for each holder' });
       root.append(field(`${L.own} for each holder`, each));
       const row = make('div', 'act-row');
       row.append(btn('🎁 Send the airdrop', () => {
         let a;
         try { a = parseAmount(each.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
-        preview(root, [`Send ${fmt(a)} ${L.own} to each of ${to.length} BUN holders, in one go.`, `Total: ${fmt(a * BigInt(to.length))} ${L.own}.`, 'Your coin passed the safety checks (checked template).'], () => {
+        preview(root, [`Send ${fmt(a)} ${L.own} to each of ${to.length} practice bun holders, in one go.`, `Total: ${fmt(a * BigInt(to.length))} ${L.own}.`, 'Your coin passed the safety checks (checked template).'], () => {
           Ledger.airdropToHolders(L, a);
           L.done.drop = 'sent';
           ctx.commit(true);
@@ -656,7 +656,7 @@ export const ACTIONS = {
 
   stake: {
     title: 'Staking pools',
-    after: 'Your staking pool holds its rewards in the staking contract. People who stake your coin get them bit by bit. Your own BUN and reward are back in your wallet.',
+    after: 'Your staking pool holds its rewards in the staking contract. People who stake your coin get them bit by bit. Your own practice bun and reward are back in your wallet.',
     done: (ctx) => (ctx.L()?.stakingPools.length ?? 0) > 0 && Boolean(ctx.L()?.done.unstake),
     render(root, ctx) {
       if (needWallet(root, ctx) || needToken(root, ctx)) return;
@@ -671,27 +671,27 @@ export const ACTIONS = {
           return '🎉 Your staking pool is open.';
         })));
       }
-      root.append(make('p', 'act-say good', `✓ Your ${L.own} staking pool is open.`), make('p', 'act-title', '2. Try staking yourself: the bakery pool pays 1% a week in BUN'));
+      root.append(make('p', 'act-say good', `✓ Your ${L.own} staking pool is open.`), make('p', 'act-title', '2. Try staking yourself: the bakery pool pays 1% a week in practice bun'));
       const staked = L.stakes.reduce((t, s) => t + BigInt(s.amount), 0n);
       const weeks = L.stakes[0]?.weeks ?? 0;
       if (L.done.unstake) return root.append(make('p', 'act-say good', '✓ You staked, waited and collected your reward.'));
       root.append(make('p', 'act-hint', 'On the real chain, rewards follow real time. Nobody can skip weeks: the skip button is only here to practice.'));
       if (staked === 0n) {
-        return root.append(btn('Stake 20 BUN', () => preview(root, ['Stake 20 BUN in the bakery staking pool.', 'Take it back any time, with rewards.'], () => {
+        return root.append(btn('Stake 20 practice bun', () => preview(root, ['Stake 20 practice bun in the bakery staking pool.', 'Take it back any time, with rewards.'], () => {
           Ledger.stake(L, units(20));
           ctx.commit(true);
           ctx.rerender();
           return 'Staked!';
         })));
       }
-      root.append(make('p', 'act-big', `Staked: ${fmt(staked)} BUN · ${weeks} week${weeks === 1 ? '' : 's'}`));
+      root.append(make('p', 'act-big', `Staked: ${fmt(staked)} practice bun · ${weeks} week${weeks === 1 ? '' : 's'}`));
       const row = make('div', 'act-row');
-      row.append(btn('⏩ Practice only: skip a week', () => { Ledger.waitWeek(L); ctx.commit(); ctx.rerender(); }, 'act-btn secondary'), btn('Collect', () => preview(root, ['Take your BUN out of the bakery staking pool, with its rewards.'], () => {
+      row.append(btn('⏩ Practice only: skip a week', () => { Ledger.waitWeek(L); ctx.commit(); ctx.rerender(); }, 'act-btn secondary'), btn('Collect', () => preview(root, ['Take your practice bun out of the bakery staking pool, with its rewards.'], () => {
         const r = Ledger.unstake(L);
         Ledger.markDone(L, 'unstake');
         ctx.commit(true);
         ctx.rerender();
-        return `🎉 Your reward: ${fmt(r)} BUN!`;
+        return `🎉 Your reward: ${fmt(r)} practice bun!`;
       })));
       root.append(row);
     },
@@ -709,14 +709,14 @@ export const ACTIONS = {
       const rows = [];
       for (let i = 1; i <= e.friendsBefore + 3; i++) {
         const who = i <= e.friendsBefore ? FRIENDS[i - 1] : (i === n ? (L.claims.early ? 'You ✓' : '👉 You') : 'Next reader');
-        rows.push([`#${i}`, who, `${Ledger.earlyBirdAmount(i)} ${e.token}`]);
+        rows.push([`#${i}`, who, `${Ledger.earlyBirdAmount(i)} ${Ledger.practiceName(e.token)}`]);
       }
       root.append(table(rows, ['Claim', 'Who', 'Gets']));
-      if (L.claims.early) return root.append(make('p', 'act-say good', `✓ You claimed ${Ledger.earlyBirdAmount(n)} ${e.token} as claim number ${n}.`));
+      if (L.claims.early) return root.append(make('p', 'act-say good', `✓ You claimed ${Ledger.earlyBirdAmount(n)} ${Ledger.practiceName(e.token)} as claim number ${n}.`));
       const amount = Ledger.earlyBirdAmount(n);
-      root.append(make('p', 'act-big', `🐦 You are claim number ${n}: ${amount} ${e.token}`));
+      root.append(make('p', 'act-big', `🐦 You are claim number ${n}: ${amount} ${Ledger.practiceName(e.token)}`));
       root.append(btn('Claim it', () => preview(root, [
-        `Claim ${amount} ${e.token} from the bakery's early bird airdrop.`,
+        `Claim ${amount} ${Ledger.practiceName(e.token)} from the bakery's early bird airdrop.`,
         'Each claim gets a bit less than the one before. Each wallet can claim once.',
         `Goes to your wallet ${ctx.short(L.me)}.`,
       ], () => {
@@ -823,17 +823,17 @@ export const ACTIONS = {
   },
 
   dao: {
-    title: 'Make a proposal to the BUN DAO',
+    title: 'Make a proposal to the practice bun DAO',
     done: (ctx) => Boolean(ctx.L()?.dao),
     after: 'Your proposal is open. Turn the page to vote on it.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       if (L.dao) return root.append(make('p', 'act-say good', `✓ Your proposal: ${L.dao.title}`));
-      root.append(make('p', 'act-hint', `Anyone holding ${Ledger.PROPOSE_MIN} BUN or more can make a proposal. You hold ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN. Pick one:`));
+      root.append(make('p', 'act-hint', `Anyone holding ${Ledger.PROPOSE_MIN} practice bun or more can make a proposal. You hold ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} practice bun. Pick one:`));
       const list = make('div', 'act-col');
       for (const idea of Ledger.DAO_IDEAS) {
-        list.append(btn(`📜 ${idea.title}`, () => preview(root, [`Propose to the BUN DAO: ${idea.title}.`, 'BUN holders vote yes or no. The side with more BUN wins.'], () => {
+        list.append(btn(`📜 ${idea.title}`, () => preview(root, [`Propose to the practice bun DAO: ${idea.title}.`, 'Practice bun holders vote yes or no. The side with more practice bun wins.'], () => {
           Ledger.propose(L, idea.id);
           ctx.commit(true);
           return '🎉 Proposal made!';
@@ -844,28 +844,28 @@ export const ACTIONS = {
   },
 
   vote: {
-    title: 'Vote in the BUN DAO',
+    title: 'Vote in the practice bun DAO',
     done: (ctx) => Boolean(ctx.L()?.dao?.ended),
-    after: 'The DAO decided. On mainnet, the result is on the chain for everyone to see, and the BUN you voted with comes back when the vote ends.',
+    after: 'The DAO decided. On mainnet, the result is on the chain for everyone to see, and the practice bun you voted with comes back when the vote ends.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const d = L.dao;
-      if (!d) return root.append(make('p', 'act-say oops', 'Make a proposal first.'), btn('Go to the BUN DAO', () => ctx.goTo('dao'), 'act-btn secondary'));
+      if (!d) return root.append(make('p', 'act-say oops', 'Make a proposal first.'), btn('Go to the practice bun DAO', () => ctx.goTo('dao'), 'act-btn secondary'));
       const total = BigInt(d.yes) + BigInt(d.no);
       const yesPct = total > 0n ? Number((BigInt(d.yes) * 100n) / total) : 0;
       const bar = make('progress', 'act-meter');
       bar.max = 100;
       bar.value = yesPct;
-      root.append(make('p', 'act-title', `📜 ${d.title}`), make('p', 'act-big', `👍 ${fmt(BigInt(d.yes))} BUN · 👎 ${fmt(BigInt(d.no))} BUN`), bar);
-      if (d.ended) return root.append(make('p', 'act-say good', d.passed ? '🎉 It passed! The bakery will do it.' : 'It did not pass this time. That is how a DAO works: the BUN holders decided.'));
+      root.append(make('p', 'act-title', `📜 ${d.title}`), make('p', 'act-big', `👍 ${fmt(BigInt(d.yes))} practice bun · 👎 ${fmt(BigInt(d.no))} practice bun`), bar);
+      if (d.ended) return root.append(make('p', 'act-say good', d.passed ? '🎉 It passed! The bakery will do it.' : 'It did not pass this time. That is how a DAO works: the practice bun holders decided.'));
       if (d.mine) {
-        return root.append(make('p', 'act-say good', `✓ You voted ${d.mine} with ${fmt(BigInt(d.locked))} BUN (locked while the vote is open).`),
+        return root.append(make('p', 'act-say good', `✓ You voted ${d.mine} with ${fmt(BigInt(d.locked))} practice bun (locked while the vote is open).`),
           btn('🏁 End the vote and count', () => { const passed = Ledger.endVote(L); ctx.flash(passed ? '🎉 It passed!' : 'It did not pass.'); ctx.commit(true); ctx.rerender(); }, 'act-btn'));
       }
       const row = make('div', 'act-row');
       for (const [choice, icon] of [['yes', '👍'], ['no', '👎']]) {
-        row.append(btn(`${icon} Vote ${choice}`, () => preview(root, [`Vote ${choice} with 10 BUN.`, 'Your 10 BUN is locked until the vote ends, then it comes back.'], () => {
+        row.append(btn(`${icon} Vote ${choice}`, () => preview(root, [`Vote ${choice} with 10 practice bun.`, 'Your 10 practice bun is locked until the vote ends, then it comes back.'], () => {
           Ledger.vote(L, choice, units(10));
           ctx.commit(true);
           return '🗳️ Voted!';
@@ -885,9 +885,9 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       if (L.done.pay) return root.append(make('p', 'act-say good', '✓ Paid! The bakery\'s phone says Paid.'));
-      root.append(make('p', 'act-big', '📱 Pay 5 BUN to @bakery: one loaf'), make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN.`));
+      root.append(make('p', 'act-big', '📱 Pay 5 practice bun to @bakery: one loaf'), make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} practice bun.`));
       root.append(btn('📷 Scan and pay', () => preview(root, [
-        'Send 5 BUN to @bakery (the address in the QR code).',
+        'Send 5 practice bun to @bakery (the address in the QR code).',
         'Note: one loaf. The note stays in the link.',
         `From your wallet ${ctx.short(L.me)}.`,
       ], () => {
@@ -906,17 +906,17 @@ export const ACTIONS = {
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      if (L.done.gift) return root.append(make('p', 'act-say good', '✓ Lee got your gift: 3 BUN, with your note "Happy birthday, Lee!"'));
-      root.append(make('p', 'act-big', '🎁 3 BUN for @lee: "Happy birthday, Lee!"'));
+      if (L.done.gift) return root.append(make('p', 'act-say good', '✓ Lee got your gift: 3 practice bun, with your note "Happy birthday, Lee!"'));
+      root.append(make('p', 'act-big', '🎁 3 practice bun for @lee: "Happy birthday, Lee!"'));
       root.append(btn('🎁 Send the gift', () => preview(root, [
-        'Send 3 BUN from your wallet to @lee.',
+        'Send 3 practice bun from your wallet to @lee.',
         'With the note "Happy birthday, Lee!" Anyone can read it on the chain.',
         'It arrives at once. Lee has nothing to claim.',
       ], () => {
         Ledger.send(L, '@lee', 'BUN', units(3));
         Ledger.markDone(L, 'gift');
         ctx.commit(true);
-        return '🎉 Lee\'s wallet says: Gift of 3 BUN from you, "Happy birthday, Lee!"';
+        return '🎉 Lee\'s wallet says: Gift of 3 practice bun from you, "Happy birthday, Lee!"';
       })));
     },
   },
@@ -928,11 +928,11 @@ export const ACTIONS = {
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
-      const rows = [['@mia', '4 BUN', '✅ Paid'], ['@ana', '4 BUN', '✅ Paid'], ['You', '4 BUN', L.done.split ? '✅ Paid' : '○ Not paid yet']];
-      root.append(make('p', 'act-hint', 'Mia paid 12 BUN for lunch for three and sent one bill link. Ana already paid.'), table(rows, ['Who', 'Share', 'Paid?']));
+      const rows = [['@mia', '4 practice bun', '✅ Paid'], ['@ana', '4 practice bun', '✅ Paid'], ['You', '4 practice bun', L.done.split ? '✅ Paid' : '○ Not paid yet']];
+      root.append(make('p', 'act-hint', 'Mia paid 12 practice bun for lunch for three and sent one bill link. Ana already paid.'), table(rows, ['Who', 'Share', 'Paid?']));
       if (L.done.split) return root.append(make('p', 'act-say good', '✓ Everyone has paid. Thanks!'));
       root.append(btn('🧾 Pay my share', () => preview(root, [
-        'Send 4 BUN to @mia: your share of lunch.',
+        'Send 4 practice bun to @mia: your share of lunch.',
         'The bill link then shows a tick next to your name.',
       ], () => {
         Ledger.send(L, '@mia', 'BUN', units(4));
@@ -951,14 +951,14 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       if (L.done.tip) return root.append(make('p', 'act-say good', '✓ You tipped @kim. Kim says thank you!'));
-      root.append(make('p', 'act-big', '🫙 Tip @kim in BUN'), make('p', 'act-hint', 'Pick an amount:'));
+      root.append(make('p', 'act-big', '🫙 Tip @kim in practice bun'), make('p', 'act-hint', 'Pick an amount:'));
       const row = make('div', 'act-row');
       for (const n of [1, 2, 5]) {
-        row.append(btn(`${n} BUN`, () => preview(root, [`Send ${n} BUN to @kim as a tip.`, 'It goes straight to Kim\'s wallet, with nobody in between.'], () => {
+        row.append(btn(`${n} practice bun`, () => preview(root, [`Send ${n} practice bun to @kim as a tip.`, 'It goes straight to Kim\'s wallet, with nobody in between.'], () => {
           Ledger.send(L, '@kim', 'BUN', units(n));
           Ledger.markDone(L, 'tip');
           ctx.commit(true);
-          return `🎉 You tipped ${n} BUN!`;
+          return `🎉 You tipped ${n} practice bun!`;
         }), 'act-btn secondary'));
       }
       root.append(row);

@@ -5,6 +5,14 @@
 // Amounts are whole "units" with 8 decimals (like KOIN), kept as BigInt and saved as strings.
 
 export const DECIMALS = 8;
+
+// What the reader sees. The saved practice ledger still uses BUN and FLOUR, so an old save
+// keeps working. These words are not the real mainnet tickers.
+export function practiceName(token) {
+  if (token === 'BUN') return 'practice bun';
+  if (token === 'FLOUR') return 'practice flour';
+  return token;
+}
 const ONE = 10n ** BigInt(DECIMALS);
 export const POOL_FEE_BPS = 30n; // 0.3% swap fee in the practice A Few Pools pools
 export const MAX_TAX_BPS = 1000n; // 10%, like the launch template
@@ -20,7 +28,7 @@ export const SHOPPERS = '@shoppers'; // pretend shoppers who trade in the pool (
 export const AIRDROPS = {
   welcome: { token: 'BUN', amount: 100n, title: 'Welcome gift' },
   flour: { token: 'FLOUR', amount: 20n, title: 'Market day Flour' },
-  holders: { token: 'BUN', amount: 50n, title: 'Thank-you for holding BUN', onlyHolders: 'BUN' },
+  holders: { token: 'BUN', amount: 50n, title: 'Thank-you for holding practice bun', onlyHolders: 'BUN' },
 };
 
 // Chapter bonuses: finishing a chapter of the story opens one more airdrop (Carl, 2026-12-06: readers collect
@@ -81,8 +89,8 @@ export function newLedger(me) {
     v: 1,
     me,
     tokens: {
-      BUN: { name: 'Bun Coin', by: 'book', checked: true },
-      FLOUR: { name: 'Flour', by: 'book', checked: true },
+      BUN: { name: 'Practice bun', by: 'book', checked: true },
+      FLOUR: { name: 'Practice flour', by: 'book', checked: true },
     },
     bal: {},
     allowances: [{ token: 'BUN', owner: me, spender: COPYCAT, label: 'Free Coins Now! app', amount: 'all' }],
@@ -122,7 +130,7 @@ function give(L, who, token, amount) {
 }
 function take(L, who, token, amount) {
   const have = bal(L, who, token);
-  if (have < amount) fail(`Not enough ${token}: you have ${fmt(have)}, this needs ${fmt(amount)}`);
+  if (have < amount) fail(`Not enough ${practiceName(token)}: you have ${fmt(have)}, this needs ${fmt(amount)}`);
   L.bal[who][token] = String(have - amount);
 }
 function note(L, text) {
@@ -161,11 +169,11 @@ export function claim(L, id) {
   const a = AIRDROPS[id] ?? fail('No such airdrop');
   if (L.claims[id]) fail('You already claimed this one');
   if (a.chapter && !L.chapters?.[a.chapter]) fail('Finish this chapter first to open its bonus');
-  if (a.onlyHolders && bal(L, L.me, a.onlyHolders) <= 0n) fail(`Only people holding ${a.onlyHolders} can claim this. Get some first.`);
+  if (a.onlyHolders && bal(L, L.me, a.onlyHolders) <= 0n) fail(`Only people holding ${practiceName(a.onlyHolders)} can claim this. Get some first.`);
   give(L, L.me, a.token, units(a.amount));
   L.claims[id] = true;
   sponsor(L);
-  note(L, `You claimed ${a.amount} ${a.token} (${a.title}).`);
+  note(L, `You claimed ${a.amount} ${practiceName(a.token)} (${a.title}).`);
   return units(a.amount);
 }
 
@@ -234,7 +242,7 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
   }
   if (!quiet) {
     sponsor(L);
-    note(L, `You added ${fmt(useX)} ${x} and ${fmt(useY)} ${y} to the ${key} pool on A Few Pools.`);
+    note(L, `You added ${fmt(useX)} ${practiceName(x)} and ${fmt(useY)} ${practiceName(y)} to the ${practiceName(x)}/${practiceName(y)} pool on A Few Pools.`);
   }
   return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, shares };
 }
@@ -259,18 +267,18 @@ export function removeLiquidity(L, who, a, b, shares) {
   give(L, who, p.a, outX);
   give(L, who, p.b, outY);
   sponsor(L);
-  note(L, `You took ${fmt(outX)} ${p.a} and ${fmt(outY)} ${p.b} out of the ${key} pool.`);
+  note(L, `You took ${fmt(outX)} ${practiceName(p.a)} and ${fmt(outY)} ${practiceName(p.b)} out of the ${practiceName(p.a)}/${practiceName(p.b)} pool.`);
   return { [p.a]: outX, [p.b]: outY };
 }
 
 export function quote(L, tokenIn, tokenOut, amountIn) {
-  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
+  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${practiceName(tokenIn)}/${practiceName(tokenOut)} pool yet`);
   const inFirst = p.a === tokenIn;
   return swapOut(amountIn, BigInt(p.r[inFirst ? 0 : 1]), BigInt(p.r[inFirst ? 1 : 0]));
 }
 
 function swapAs(L, who, tokenIn, tokenOut, amountIn) {
-  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
+  const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${practiceName(tokenIn)}/${practiceName(tokenOut)} pool yet`);
   const out = quote(L, tokenIn, tokenOut, amountIn);
   if (out <= 0n) fail('That swap is too small');
   take(L, who, tokenIn, amountIn);
@@ -285,7 +293,7 @@ function swapAs(L, who, tokenIn, tokenOut, amountIn) {
 export function swap(L, tokenIn, tokenOut, amountIn) {
   const out = swapAs(L, L.me, tokenIn, tokenOut, amountIn);
   sponsor(L);
-  note(L, `You swapped ${fmt(amountIn)} ${tokenIn} for ${fmt(out)} ${tokenOut} on A Few Pools.`);
+  note(L, `You swapped ${fmt(amountIn)} ${practiceName(tokenIn)} for ${fmt(out)} ${practiceName(tokenOut)} on A Few Pools.`);
   return out;
 }
 // Practice only: shoppers in the story trade BUN for FLOUR and half of it back, so the pool
@@ -308,7 +316,7 @@ export function send(L, to, token, amount) {
   take(L, L.me, token, amount);
   give(L, to, token, amount);
   sponsor(L);
-  note(L, `You sent ${fmt(amount)} ${token} to ${to}.`);
+  note(L, `You sent ${fmt(amount)} ${practiceName(token)} to ${to}.`);
 }
 
 // Choices for a new coin, like the launch template's: supply, buy and sell tax (at most 10%, and on
@@ -335,11 +343,11 @@ export const ownSupply = (L) => (L.own ? BigInt(L.tokens[L.own].supply) : 0n);
 export function airdropToHolders(L, each) {
   const sym = L.own ?? fail('Make your token first');
   const to = holders(L, 'BUN').filter((h) => h !== L.me);
-  if (to.length === 0) fail('Nobody holds BUN yet');
+  if (to.length === 0) fail('Nobody holds practice bun yet');
   take(L, L.me, sym, each * BigInt(to.length));
   for (const h of to) give(L, h, sym, each);
   sponsor(L);
-  note(L, `You airdropped ${fmt(each)} ${sym} to each of ${to.length} BUN holders.`);
+  note(L, `You airdropped ${fmt(each)} ${sym} to each of ${to.length} practice bun holders.`);
   return to;
 }
 
@@ -348,7 +356,7 @@ export function lockTokens(L, token, amount, days, label) {
   take(L, L.me, token, amount);
   L.locks.push({ token, amount: String(amount), days, label, left: days, opened: false });
   sponsor(L);
-  note(L, `You locked ${fmt(amount)} ${token} for ${days} days (${label}).`);
+  note(L, `You locked ${fmt(amount)} ${practiceName(token)} for ${days} days (${label}).`);
 }
 
 // A lock whose days ran out can be opened: the coins go back to the wallet.
@@ -359,7 +367,7 @@ export function openLock(L, index) {
   l.opened = true;
   give(L, L.me, l.token, BigInt(l.amount));
   sponsor(L);
-  note(L, `Your lock opened: ${fmt(BigInt(l.amount))} ${l.token} came back to your wallet.`);
+  note(L, `Your lock opened: ${fmt(BigInt(l.amount))} ${practiceName(l.token)} came back to your wallet.`);
 }
 export function lockedOf(L, token) {
   return L.locks.filter((l) => l.token === token && !l.opened).reduce((t, l) => t + BigInt(l.amount), 0n);
@@ -369,7 +377,7 @@ export function makeStakingPool(L, token, rewards) {
   take(L, L.me, token, rewards);
   L.stakingPools.push({ token, rewards: String(rewards) });
   sponsor(L);
-  note(L, `You made a staking pool for ${token} with ${fmt(rewards)} ${token} of rewards.`);
+  note(L, `You made a staking pool for ${practiceName(token)} with ${fmt(rewards)} ${practiceName(token)} of rewards.`);
 }
 
 export const STAKE_RATE_BPS_PER_WEEK = 100n; // 1% a week in the bakery's practice staking pool
@@ -377,7 +385,7 @@ export function stake(L, amount) {
   take(L, L.me, 'BUN', amount);
   L.stakes.push({ token: 'BUN', amount: String(amount), weeks: 0 });
   sponsor(L);
-  note(L, `You staked ${fmt(amount)} BUN in the bakery staking pool.`);
+  note(L, `You staked ${fmt(amount)} practice bun in the bakery staking pool.`);
 }
 export function waitWeek(L) {
   for (const s of L.stakes) s.weeks += 1;
@@ -396,7 +404,7 @@ export function unstake(L) {
   L.stakes = [];
   give(L, L.me, 'BUN', total + reward);
   sponsor(L);
-  note(L, `You unstaked ${fmt(total)} BUN and got ${fmt(reward)} BUN in rewards.`);
+  note(L, `You unstaked ${fmt(total)} practice bun and got ${fmt(reward)} practice bun in rewards.`);
   return reward;
 }
 
@@ -406,16 +414,16 @@ export function unstake(L) {
 export const DAO_IDEAS = [
   { id: 'flavor', title: 'Bake a new flavor: chocolate buns', friends: { yes: 380, no: 120 } },
   { id: 'sunday', title: 'Open the bakery on Sundays', friends: { yes: 210, no: 260 } },
-  { id: 'school', title: 'Give 100 BUN to the school bake sale', friends: { yes: 400, no: 90 } },
+  { id: 'school', title: 'Give 100 practice bun to the school bake sale', friends: { yes: 400, no: 90 } },
 ];
 export const PROPOSE_MIN = 10n; // BUN you must hold to make a proposal
 export function propose(L, ideaId) {
   if (L.dao) fail('You already made a proposal');
   const idea = DAO_IDEAS.find((i) => i.id === ideaId) ?? fail('Pick a proposal');
-  if (bal(L, L.me, 'BUN') < units(PROPOSE_MIN)) fail(`Hold at least ${PROPOSE_MIN} BUN to make a proposal`);
+  if (bal(L, L.me, 'BUN') < units(PROPOSE_MIN)) fail(`Hold at least ${PROPOSE_MIN} practice bun to make a proposal`);
   L.dao = { idea: idea.id, title: idea.title, yes: String(units(idea.friends.yes)), no: String(units(idea.friends.no)), mine: null, locked: '0', ended: false, passed: null };
   sponsor(L);
-  note(L, `You proposed to the BUN DAO: ${idea.title}.`);
+  note(L, `You proposed to the practice bun DAO: ${idea.title}.`);
 }
 export function vote(L, choice, amount) {
   const d = L.dao ?? fail('Make a proposal first');
@@ -427,7 +435,7 @@ export function vote(L, choice, amount) {
   d.locked = String(amount);
   d[choice] = String(BigInt(d[choice]) + amount);
   sponsor(L);
-  note(L, `You voted ${choice} with ${fmt(amount)} BUN (locked until the vote ends).`);
+  note(L, `You voted ${choice} with ${fmt(amount)} practice bun (locked until the vote ends).`);
 }
 export function endVote(L) {
   const d = L.dao ?? fail('Make a proposal first');
@@ -438,7 +446,7 @@ export function endVote(L) {
   d.ended = true;
   d.passed = BigInt(d.yes) > BigInt(d.no);
   give(L, L.me, 'BUN', back);
-  note(L, `The vote ended: "${d.title}" ${d.passed ? 'passed' : 'did not pass'}. Your ${fmt(back)} BUN came back.`);
+  note(L, `The vote ended: "${d.title}" ${d.passed ? 'passed' : 'did not pass'}. Your ${fmt(back)} practice bun came back.`);
   return d.passed;
 }
 

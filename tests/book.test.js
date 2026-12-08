@@ -145,7 +145,7 @@ test('"Your turn" steps: each one exists, each one is used, and the story is a r
 test('A Few Pools is where liquidity and swaps happen', () => {
   for (const id of ['swap', 'add-liquidity']) assert.match(pages.find((p) => p.id === id).text, /A Few Pools/, id);
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
-  assert.match(code, /A Few Pools BUN\/FLOUR pool/);
+  assert.match(code, /A Few Pools practice bun\/flour pool/);
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
 });
 

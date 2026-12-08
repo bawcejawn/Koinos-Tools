@@ -131,6 +131,19 @@ test('amounts: parsing and showing, with 8 decimals', () => {
   assert.equal(L.fmt(1n), '< 0.01');
 });
 
+test('practice coins are not labeled with the real tickers, and the saved ids stay BUN and FLOUR', () => {
+  assert.equal(L.practiceName('BUN'), 'practice bun');
+  assert.equal(L.practiceName('FLOUR'), 'practice flour');
+  assert.equal(L.practiceName('CAKE'), 'CAKE');
+  const l = L.newLedger(ME);
+  assert.equal(l.tokens.BUN.name, 'Practice bun');
+  assert.equal(l.tokens.FLOUR.name, 'Practice flour');
+  L.claim(l, 'welcome');
+  assert.equal(L.balanceOf(l, l.me, 'BUN'), L.units(100));
+  assert.match(l.log[0].text, /practice bun/);
+  assert.doesNotMatch(l.log[0].text, /\bBUN\b/);
+});
+
 test('a new reader starts with no coins and one risky permission; friends hold BUN', () => {
   const l = L.newLedger(ME);
   assert.deepEqual(L.portfolio(l), []);
@@ -142,7 +155,7 @@ test('a new reader starts with no coins and one risky permission; friends hold B
 
 test('airdrops: once each; the holders-only one needs BUN', () => {
   const l = L.newLedger(ME);
-  assert.throws(() => L.claim(l, 'holders'), /Only people holding BUN/);
+  assert.throws(() => L.claim(l, 'holders'), /Only people holding practice bun/);
   L.claim(l, 'welcome');
   assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(100));
   assert.throws(() => L.claim(l, 'welcome'), /already claimed/);
@@ -163,8 +176,8 @@ test('swap: matches the quote, follows x*y=k with a 0.3% fee, and refuses what y
   assert.equal(L.swap(l, 'BUN', 'FLOUR', L.units(10)), q);
   assert.ok(BigInt(p.r[0]) * BigInt(p.r[1]) >= k, 'the pool never loses value');
   assert.ok(q < L.units(1) && q > L.parseAmount('0.98'), 'about 1 FLOUR for 10 BUN, less the fee');
-  assert.throws(() => L.swap(l, 'BUN', 'FLOUR', L.units(1000)), /Not enough BUN/);
-  assert.throws(() => L.swap(l, 'BUN', 'NOPE', L.units(1)), /No BUN\/NOPE pool/);
+  assert.throws(() => L.swap(l, 'BUN', 'FLOUR', L.units(1000)), /Not enough practice bun/);
+  assert.throws(() => L.swap(l, 'BUN', 'NOPE', L.units(1)), /No practice bun\/NOPE pool/);
 });
 
 test('liquidity: added at the pool ratio, removed with both coins back, never more than put in (without fees)', () => {
@@ -265,7 +278,7 @@ test('launch options: supply choices, taxes 0 to 10%, code lock', () => {
 
 test('the BUN DAO: holders propose, vote with locked BUN, and the count decides', () => {
   const l = L.newLedger(ME);
-  assert.throws(() => L.propose(l, 'flavor'), /Hold at least 10 BUN/);
+  assert.throws(() => L.propose(l, 'flavor'), /Hold at least 10 practice bun/);
   assert.throws(() => L.vote(l, 'yes', L.units(1)), /proposal first/);
   L.claim(l, 'welcome');
   assert.throws(() => L.propose(l, 'nope'), /Pick a proposal/);
