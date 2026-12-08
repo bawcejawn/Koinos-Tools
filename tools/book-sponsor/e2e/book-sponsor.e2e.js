@@ -372,7 +372,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
       contentType: 'text/javascript',
       body: `window.kondor = {
         getAccounts: async () => ${accounts},
-        getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }),
+        getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => { if (window.__tamper) tx.header.payer = window.__tamper; return window.__testSign(address, JSON.stringify(tx)); } }),
       };`,
     }));
     const statusIs = async (id, re, timeout = 120_000) => {
@@ -505,6 +505,48 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
       await statusIs('wd-status', /Done: 100 KOIN went to/);
       assert.equal(await koinOf(S), sponsorBefore - 100n * E8);
       assert.equal(await koinOf(OWNER), ownerBefore + 100n * E8);
+    }
+
+    // Claim with your own wallet (step 6): the owner claims BUN and FLOUR itself, paying its own Mana.
+    {
+      const BUN = bunAcc.getAddress();
+      const FLOUR = flourAcc.getAddress();
+      const bunBefore = await bal(BUN, OWNER);
+      await page.selectOption('#cl-wallet', OWNER);
+      await page.selectOption('#cl-token', 'BUN');
+      await page.click('#cl-load');
+      await statusIs('cl-status', /airdrops? to claim/);
+      assert.match(await page.textContent('#cl-list'), /holders: 50 BUN \(for wallets that already hold BUN/);
+      // a wallet that changes what it signs is caught: nothing is sent
+      await page.evaluate((a) => { window.__tamper = a; }, BUN);
+      await page.click('#cl-BUN-welcome');
+      await page.waitForFunction(() => document.getElementById('cl-status').className.includes('bad'));
+      assert.match(await page.textContent('#cl-status'), /another account pays for it.*Nothing was sent/);
+      assert.equal(await bal(BUN, OWNER), bunBefore);
+      await page.evaluate(() => { window.__tamper = null; });
+      await page.click('#cl-BUN-welcome');
+      await statusIs('cl-status', /Done: 100 BUN claimed into/);
+      assert.equal(await bal(BUN, OWNER), bunBefore + 100n * E8);
+      // shown again: welcome is claimed, and holders is open now that the wallet holds BUN
+      await page.click('#cl-load');
+      await statusIs('cl-status', /airdrops? to claim/);
+      assert.match(await page.textContent('#cl-list'), /welcome: 100 BUN ✓ claimed/);
+      assert.equal(await page.locator('#cl-BUN-welcome').count(), 0);
+      assert.equal(await page.locator('#cl-BUN-holders').count(), 1);
+      // a new network or coin clears the list, so a claim always uses the coin it was read for
+      await page.fill('#custom-url', 'http://127.0.0.1:1');
+      assert.equal(await page.locator('#cl-list li').count(), 0, 'a new node clears the list');
+      await page.fill('#custom-url', nodeUrl);
+      await page.click('#cl-load');
+      await statusIs('cl-status', /airdrops? to claim/);
+      await page.selectOption('#cl-token', 'FLOUR');
+      assert.equal(await page.locator('#cl-list li').count(), 0, 'a new pick clears the list');
+      await page.click('#cl-load');
+      await statusIs('cl-status', /airdrops? to claim/);
+      const flourBefore = await bal(FLOUR, OWNER);
+      await page.click('#cl-FLOUR-welcome');
+      await statusIs('cl-status', /Done: 100 FLOUR claimed into/);
+      assert.equal(await bal(FLOUR, OWNER), flourBefore + 100n * E8);
     }
 
     // Check: each address, and one that is neither.

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract safety check · Koinos Tools</title>
+  <meta name="description" content="For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🛡️</span><h1>Contract safety check</h1></div>
+    <p class="tagline">Can someone mint, pause, block or change this contract?.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Any contract</li><li>Reads the code it runs now</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Paste any contract: a token, a pool, a game, a vault. You get five plain answers: can someone make more coins, pause it, block wallets, take coins out, or change its code.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>When you approve or deposit, you trust whoever controls the contract. A contract that can be paused or changed overnight can trap your coins. Look first, it takes a few seconds.</p>
+        <p class="example"><strong>Example:</strong> you find a new staking site that wants you to deposit KOIN. You paste its contract here and see that its owner can freeze it, so you deposit only a little.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a contract address, or tap one of the examples.</li>
+      <li>Press <strong>Check</strong>.</li>
+      <li>Read the five answers. A red <strong>Yes</strong> means someone holds that power: find out who before you approve or deposit.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Contract safety check">
+      <div class="demos" id="demos">
+        <span class="hint">Try:</span>
+        <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
+        <button type="button" class="secondary" data-demo="1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC">A token (EGG)</button>
+        <button type="button" class="secondary" data-demo="1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis">A staking pool</button>
+      </div>
+      <div class="form">
+        <label for="address">Contract address</label>
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="check" type="button">Check</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" class="safety" hidden>
+        <p id="verdict" class="safety-verdict"></p>
+        <p id="what" class="hint"></p>
+        <ol id="answers" class="safety-answers"></ol>
+        <ul id="notes" class="safety-notes"></ul>
+        <div id="next" class="next-actions"></div>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Ask the same five questions from your own app (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { indexAudit } from './tools/contract-audit/src/lookup.js';
+import { checkAddress, verdictLine } from './tools/contract-safety/src/contract-safety.js';
+
+const audit = indexAudit(await (await fetch('https://bawcejawn.github.io/Koinos-Tools/known-contracts/code-audit.json')).json());
+const result = await checkAddress(createReader({ network: 'mainnet' }), '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC', { audit });
+console.log(verdictLine(result));
+for (const q of result.questions) console.log(q.ask, q.answer, q.words);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>One read from a public node: <code>get_contract_metadata</code> for the address, which gives the
+          fingerprint of the code it runs right now and its upload switches (who may replace the code).</li>
+        <li>What that code can do comes from this site's <a href="../known-contracts/">contract audit</a>, which read the
+          code of every contract family on Koinos mainnet and lists the functions it answers. Names are a sign, not
+          proof: a function called <code>mint</code> may be locked away from everybody.</li>
+        <li>The <a href="../chain-memory/">chain memory</a> says how often the address was uploaded, and whether its code
+          changed since our whole-chain scan. A changed code that is not in the audit yet is flagged.</li>
+        <li>It never signs or sends anything, and never sees a key.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos explorers show a contract's code and ABI, but not, in plain words, what it lets someone do. The
+        <a href="../token-report-card/">token report card</a> does this for tokens; this page does it for any contract.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-safety">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -99,6 +99,10 @@ async function start() {
   $('token').addEventListener('change', () => {
     $('token-other').hidden = $('token').value !== 'other';
   });
+  // A link can pick the recipe and the address (e.g. from the allowance checker: ?recipe=approvals&address=1...).
+  const params = new URLSearchParams(location.search);
+  if (RECIPES[params.get('recipe')] && Object.hasOwn(RECIPES, params.get('recipe'))) $('recipe').value = params.get('recipe');
+  if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(params.get('address') ?? '')) $('address').value = params.get('address');
   $('recipe').addEventListener('change', showInputs);
   $('form').addEventListener('submit', make);
   $('read-sha').addEventListener('click', readSha);

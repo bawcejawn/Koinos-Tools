@@ -401,6 +401,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "contract-safety",
+  "page": "contract-safety",
+  "name": "Contract safety check",
+  "icon": "🛡️",
+  "tagline": "Can someone mint, pause, block or change this contract?",
+  "category": "wallet"
+ },
+ {
   "id": "predeploy-check",
   "page": "predeploy-check",
   "name": "Pre-deploy checklist",

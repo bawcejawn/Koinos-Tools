@@ -120,3 +120,10 @@ test('the README documents every export', async () => {
     assert.ok(readme.includes(`\`${name}`), `README is missing ${name}`);
   }
 });
+
+test('item 75: the page offers a free approval alert for the wallet it checked', () => {
+  const html = readFileSync(new URL('../../../site/allowances/index.html', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
+  assert.match(html, /<a id="approval-alert" href="\.\.\/event-recipes\/\?recipe=approvals">/);
+  assert.match(js, /alertLink\.href = `\.\.\/event-recipes\/\?recipe=approvals&address=\$\{encodeURIComponent\(view\.owner\)\}`/);
+});

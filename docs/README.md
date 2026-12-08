@@ -52,6 +52,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Every token, graded](research/token-grades.md): nothing else grades every token; rolling grades from the report card (item 64).
 - [New on Koinos](research/new-on-koinos.md): no plain list or alert of new contracts existed; built from chain memory (item 65).
 - [This week on Koinos](research/this-week.md): explorers show blocks, the Koinos Fund site shows votes; this puts a week of the whole chain on one page (item 108).
+- [Contract safety check](research/contract-safety.md): what exists, and how five plain answers come from the live code and the contract audit (item 68).
 - [Pre-deploy checklist](research/predeploy-check.md): no checklist of Koinos-specific traps existed; hints from our own lessons, the .wasm file and the upload Mana (item 76).
 
 ## Upstream proposals
