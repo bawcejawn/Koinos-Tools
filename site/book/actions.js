@@ -313,7 +313,6 @@ export const ACTIONS = {
   backup: {
     title: 'Back up your key',
     after: 'Keep the backup private. If this browser is cleared, the backup brings your wallet back (in Kondor).',
-    skippable: true,
     done: (ctx) => Boolean(ctx.wallet()?.backedUp || ctx.wallet()?.kondor),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -374,7 +373,6 @@ export const ACTIONS = {
 
   name: {
     title: 'Pick your @name',
-    skippable: true,
     done: (ctx) => Boolean(ctx.L()?.name),
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
@@ -576,7 +574,6 @@ export const ACTIONS = {
 
   kondor: {
     title: 'Move to a real wallet (optional)',
-    skippable: true,
     done: (ctx) => Boolean(ctx.wallet()?.kondor),
     after: 'Your coins live on the chain, not in the book. Kondor (or Koin Vault) can now use the same address in any Koinos app.',
     render(root, ctx) {

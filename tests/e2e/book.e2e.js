@@ -574,3 +574,24 @@ test('a hidden airdrop link opens its claim box; with real claims off, the node 
     await context.close();
   }
 });
+
+test('every step can be skipped: a reader who skips them all reaches the end (Carl, 2026-12-08)', async () => {
+  const { context, page, problems, outside } = await open(1200, 900);
+  try {
+    let skips = 0;
+    for (let i = 0; i < TOTAL + actionPages.length && !(await page.textContent('.words')).includes('The end'); i++) {
+      if (await page.isDisabled('#next')) {
+        assert.equal(await page.locator('.act-skip').count(), 1, `a Skip button where Next waits (${await page.textContent('.action-title')})`);
+        await page.click('.act-skip');
+        skips++;
+      }
+      await page.click('#next');
+    }
+    assert.match(await page.textContent('.words'), /The end/);
+    assert.ok(skips >= actionPages.length - 3, `skipped ${skips} steps`);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(outside, []);
+  } finally {
+    await context.close();
+  }
+});
