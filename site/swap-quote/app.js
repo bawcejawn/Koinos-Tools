@@ -5,6 +5,7 @@ import {
   DEMO_TOKENS, MAINNET, bestRoute, buildQuote, demoVenues, describeRoutes, findPaths, formatAmount, formatBps,
   headHeight, koindxAmountOut, loadVenues, parseAmount, rpc, sides, validateQuote, venueName,
 } from '../lib/tools/swap-quote/src/index.js';
+import { afpUrl } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -52,7 +53,7 @@ function setMode(mode) {
     fillTokens(DEMO_TOKENS, 1); // KOIN to USDT
     showMarket(demoVenues(), Object.fromEntries(DEMO_TOKENS.map((t) => [t.address, t])), 'Made-up numbers for the demo.');
   } else {
-    el.note.textContent = 'Live: real KoinDX pools and Trade Koinos orders on Koinos mainnet, read when you press Get quote.';
+    el.note.textContent = 'Live: real KoinDX pools and Trade Koinos orders on Koinos mainnet, read when you press Get quote. Left out: A Few Pools (it quotes its own pools: use the Swap on A Few Pools button with your answer) and exchanges outside Koinos.';
     fillTokens(MAINNET.tokens, 2); // KOIN to vUSDT
   }
 }
@@ -135,7 +136,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     document.createTextNode(` for ${formatAmount(best.amountIn, inn.decimals)} ${inn.symbol}.`));
   el.facts.replaceChildren(
     text('li', `At least ${formatAmount(BigInt(q.minAmountOut), out.decimals)} ${out.symbol}, or the swap is refused (you allowed ${formatBps(q.slippageBps)}).`),
-    text('li', `Price impact, fees included: ${formatBps(best.priceImpactBps)} less than the current price.`),
+    impactLine(best.priceImpactBps),
     text('li', best.exact ? 'Exact: worked out with the same math the pools use.' : 'Estimate: it uses an order book, whose exact rounding and fees are not published.'),
   );
   const routes = describeRoutes(best, tokens);
@@ -160,8 +161,27 @@ function render(best, q, venues, tokens, includeEstimates) {
     tr.append(text('td', row.label), text('td', row.out === null ? 'cannot fill it' : `${formatAmount(row.out, out.decimals)} ${out.symbol}`));
     return tr;
   }));
+  if (state.mode === 'live') {
+    // A Few Pools first: the same swap, filled in, on A Few Pools (a link; nothing is sent from here).
+    const link = document.createElement('a');
+    link.className = 'button';
+    link.rel = 'noopener';
+    link.target = '_blank';
+    link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals).replace(/,/g, '') });
+    link.textContent = '🏊 Swap on A Few Pools (compare its price)';
+    const li = document.createElement('li');
+    li.append(link);
+    el.facts.append(li);
+  }
   el.json.textContent = JSON.stringify(q, null, 2);
   el.answer.hidden = false;
+}
+
+/** Price impact in plain words; 5% or more is shown red, with what to do (UX fix 11). */
+const BIG_IMPACT_BPS = 500;
+function impactLine(bps) {
+  const big = Number(bps) >= BIG_IMPACT_BPS;
+  return text('li', `Price impact, fees included: ${formatBps(bps)} less than the current price.${big ? ' That is a big loss: try a smaller amount, or split it over time.' : ''}`, big ? 'bad' : undefined);
 }
 
 // Live mode: ask KoinDX's own contract what the first KoinDX step pays, and say whether it agrees.
