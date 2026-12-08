@@ -88,6 +88,7 @@ export const TOOL_SOURCES = [
   'tools/token-grades/src',
   'tools/new-on-koinos/src',
   'tools/this-week/src',
+  'tools/fair-game-helpers/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

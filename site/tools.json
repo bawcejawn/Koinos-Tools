@@ -1248,9 +1248,9 @@
       "tagline": "Fair picks and secret moves for games",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.",
-      "page": null
+      "page": "fair-game-helpers"
     },
     {
       "id": "game-kit",

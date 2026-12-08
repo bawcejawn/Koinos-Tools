@@ -407,5 +407,13 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "fair-game-helpers",
+  "page": "fair-game-helpers",
+  "name": "Fair game helpers",
+  "icon": "🎲",
+  "tagline": "Fair picks and secret moves for games",
+  "category": "developer"
  }
 ];
