@@ -9,8 +9,8 @@
 //     koilib fixes, the kit, site/tools.json, ...) or to any file this script can't place runs EVERY job.
 //   - Otherwise a change inside tools/<x>/ or site/<x>/ runs each job that depends on <x>: the job's own tools (named
 //     in its steps or in the npm scripts it runs), plus every tool any of their files mentions, followed until
-//     nothing new turns up. Mentions are matched loosely on purpose (any "x/" in the text), so a guess errs on the
-//     side of running a job.
+//     nothing new turns up. Reaching any file of a tool reaches all of it (its tools/<x>/ and site/<x>/ folders),
+//     so files it loads by computed paths, frames and data files count too: a guess errs on the side of running a job.
 //   - Text-only changes (Markdown files) run only the ALWAYS jobs: npm test checks the README and the docs.
 //
 //   node scripts/ci-changes.js <base-ref> <head-ref>   prints the JSON list of jobs to run (and writes `run=` to
@@ -63,13 +63,14 @@ function filesIn(dir) {
   return out;
 }
 
-const CODE = /\.(m?js|html)$/;
+const CODE = /\.(m?js|ts|html)$/;
 // What a file pulls in: imports, dynamic imports, files next to it by URL, scripts and styles of a page.
 const PULLS = [
   /\bfrom\s*['"]([^'"]+)['"]/g,
   /\bimport\s*['"]([^'"]+)['"]/g,
   /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
-  /new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g,
+  /new URL\(\s*['"]([^'"]+)['"]\s*,/g,
+  /\bfetch\(\s*['"`]([^'"`$]+)/g,
   /\bsrc="([^"#?]+)"/g,
   /\bhref="([^"#?]+\.css)"/g,
 ];
@@ -125,7 +126,14 @@ export function jobDependencies({ root = ROOT, workflowText, scripts }) {
       if (seen.has(f)) continue;
       seen.add(f);
       const tool = toolOf(f, tools);
-      if (tool) deps.add(tool);
+      if (tool && !deps.has(tool)) {
+        deps.add(tool);
+        // reaching a tool reaches all of it: files it loads by computed paths, frames, data
+        const site = Object.entries(SITE_OWNER).filter(([, owner]) => owner === tool).map(([d]) => d).concat(tool);
+        for (const dir of [`tools/${tool}`, ...site.map((d) => `site/${d}`)]) {
+          for (const g of filesIn(join(root, dir))) queue.push(relative(root, g).replace(/\\/g, '/'));
+        }
+      }
       if (!CODE.test(f) || !existsSync(join(root, f))) continue;
       for (const p of pullsOf(root, f, siteDirs)) {
         if (!existsSync(join(root, p))) continue;
@@ -169,10 +177,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const deps = jobDependencies({ workflowText, scripts });
   const tools = readdirSync(join(ROOT, 'tools')).filter((t) => statSync(join(ROOT, 'tools', t)).isDirectory());
   const all = !base || !head;
-  const changed = all ? [] : execFileSync('git', ['diff', '--name-only', base, head], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n').filter(Boolean).map((f) => relative('.', f));
+  const changed = all ? [] : execFileSync('git', ['diff', '--name-only', '--no-renames', base, head], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter(Boolean);
   const run = jobsToRun({ changed, deps, all, tools });
   const skipped = Object.keys(deps).filter((id) => !run.includes(id));
   console.log(`${changed.length} changed files; running ${run.length} jobs, skipping ${skipped.length}: ${skipped.join(', ') || '(none)'}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${JSON.stringify(run)}\n`);
+  else if (process.env.CI) throw new Error('GITHUB_OUTPUT is not set: the jobs to run would be lost');
 }

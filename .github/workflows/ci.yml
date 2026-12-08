@@ -37,6 +37,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" = "pull_request" ]; then node scripts/ci-changes.js HEAD^1 HEAD; else node scripts/ci-changes.js; fi
+          grep -q '^run=\[' "$GITHUB_OUTPUT" || { echo "No job list was written"; exit 1; }
 
   test:
     name: Test (${{ matrix.os }}, Node ${{ matrix.node }})

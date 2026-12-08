@@ -27,6 +27,7 @@ test('the repo-wide jobs always run, and every other job waits for the pick and 
   }
   assert.match(jobs.changes, /node scripts\/ci-changes\.js HEAD\^1 HEAD; else node scripts\/ci-changes\.js; fi/);
   assert.match(jobs.changes, /fetch-depth: 2/);
+  assert.match(jobs.changes, /grep -q '\^run=\\\[' "\$GITHUB_OUTPUT" \|\| \{ echo "No job list was written"; exit 1; \}/);
 });
 
 test('a push to main, a manual run or no diff runs every job', () => {
@@ -66,4 +67,13 @@ test('every job that is not always run reaches its own tool, so its own changes 
     assert.ok(d.length > 0, id);
     assert.deepEqual(run(`tools/${d[0]}/src/x.js`).includes(id), true, `${id} via ${d[0]}`);
   }
+});
+
+test('review fixes: a page frame or data file of another tool counts, and a moved file counts at both paths', () => {
+  // the sign-preview frame imports the transaction explainer, and its page fetches the explainer's examples
+  assert.ok(run('tools/tx-explainer/src/explain.js').includes('sign-preview'));
+  assert.ok(run('site/tx-explainer/examples.json').includes('sign-preview'));
+  // git diff --no-renames lists a moved file at its old and its new path
+  assert.match(readFileSync(new URL('../scripts/ci-changes.js', import.meta.url), 'utf8'), /'--name-only', '--no-renames'/);
+  assert.ok(run('tools/escrow/src/x.js', 'tools/tip-jar/src/x.js').includes('gift-links'));
 });
