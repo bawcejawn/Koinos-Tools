@@ -266,7 +266,9 @@ function render(p, choice) {
 
   ui.rows.replaceChildren();
   for (const r of p.rows) {
-    const tokenCell = el('td', {}, el('strong', { text: r.symbol ?? '?' }), el('br'));
+    // An address that does not answer like a token is listed plainly, not as "?" (UX fix 17).
+    const label = r.symbol ?? (r.error ? 'Not a token, ignored' : 'No symbol');
+    const tokenCell = el('td', {}, el('strong', { text: label }), el('br'));
     if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
     else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
     const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
@@ -278,7 +280,7 @@ function render(p, choice) {
     const tr = el('tr', {}, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
     ui.rows.append(tr);
     for (const n of r.notes) {
-      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${r.symbol ?? '?'}: ${n.text}` }))));
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
     }
   }
   if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));

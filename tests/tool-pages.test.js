@@ -154,3 +154,13 @@ test('UX fix 15: every page where people sign explains Mana in one plain line, w
   const airdrop = readFileSync(new URL('../site/airdrop/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(airdrop, /0\.013 Mana/, 'no practice-chain Mana figure presented as the cost');
 });
+
+test('UX fix 17: read-only pages say in their body that they never ask for a key; Portfolio never shows a bare "?"', () => {
+  for (const page of ['token-list', 'twap-price', 'swap-quote', 'upgrade-transparency', 'abi-registry']) {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<p class="notice safe">[^<]*never asks for a (private )?key/, page);
+  }
+  const portfolio = readFileSync(new URL('../site/portfolio/app.js', import.meta.url), 'utf8');
+  assert.match(portfolio, /'Not a token, ignored'/);
+  assert.doesNotMatch(portfolio, /r\.symbol \?\? '\?'/);
+});
