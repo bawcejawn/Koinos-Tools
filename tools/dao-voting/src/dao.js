@@ -1,8 +1,9 @@
-// Koinos Tools DAO voting: read a DAO and its proposals, put them in plain words, and build, check and send
-// set up, propose, vote and withdraw, signed in the person's own wallet (Kondor). This file never sees a
+// Koinos Tools DAO voting: read DAOs and their proposals, put them in plain words, and build, check and send
+// make a DAO, propose, vote and withdraw, signed in the person's own wallet (Kondor). This file never sees a
 // private key. Works in the browser and in Node.js.
 //
-// One contract per DAO, with fixed rules set when it is put on the chain. Voters lock tokens on a proposal:
+// ONE shared contract holds every DAO (Carl, 2026-12-08): it is uploaded once (deployDaoContract), then anyone
+// makes a DAO in it with one cheap call (createDao). Each DAO has a number and fixed rules. Voters lock tokens on a proposal:
 // the vote counts the tokens locked, so nobody can vote twice by moving tokens. Locked tokens come back with
 // withdraw (before the end the vote goes too; after the end it stays counted).
 //
@@ -18,12 +19,15 @@ import {
 } from '../../escrow/src/escrow.js';
 import { DAO_VOTING_ABI, ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-dao-voting/1';
+export const TEMPLATE = 'koinos-tools-dao-voting/2';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
+// The one-contract-per-DAO build /1 never went to mainnet and was replaced by this shared one.
 export const TEMPLATE_CODE = Object.freeze({
-  'fbeb0ea390e5845efbdf1e83ecb8661d486010629f532227744ad0f114477762': TEMPLATE,
+  '25151f24e039276ff181bcf7a81500871157fba5cfd7d67b458ef402632b677d': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// The shared DAO contract on each network (Carl uploads it once on mainnet with Kondor).
+export const DEPLOYMENTS = Object.freeze({ mainnet: null });
 
 export const CHOICES = Object.freeze({ 1: 'yes', 2: 'no', 3: 'abstain' });
 export const RESULTS = Object.freeze({ 0: 'not started', 1: 'voting', 2: 'passed', 3: 'rejected', 4: 'turnout too low' });
@@ -36,6 +40,7 @@ const daoContract = (address, provider) => new Contract({ id: address, abi: DAO_
 
 export function normalizeSettings(s = {}) {
   return {
+    id: BigInt(s.id ?? 0),
     name: s.name ?? '',
     token: s.token ?? '',
     proposalThreshold: BigInt(s.proposal_threshold ?? 0),
@@ -43,14 +48,16 @@ export function normalizeSettings(s = {}) {
     minDays: Number(s.min_days ?? 0),
     maxDays: Number(s.max_days ?? 0),
     passBps: Number(s.pass_bps ?? 0),
-    template: s.template ?? '',
     proposalCount: BigInt(s.proposal_count ?? 0),
+    creator: s.creator ?? '',
+    createdAt: Number(s.created_at ?? 0),
   };
 }
 
 export function normalizeProposal(p = {}) {
   return {
     id: BigInt(p.id ?? 0),
+    dao: BigInt(p.dao ?? 0),
     proposer: p.proposer ?? '',
     title: p.title ?? '',
     link: p.link ?? '',
@@ -65,34 +72,49 @@ export function normalizeProposal(p = {}) {
   };
 }
 
-/** Checks the address is a Koinos Tools DAO nobody can change, set up, and reads its rules. */
-export async function readDao({ nodeUrl, provider, address }) {
+/** Checks the address holds the Koinos Tools shared DAO contract nobody can change. Returns { ok, reason?, template, daoCount }. */
+export async function readDaoContract({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];
   if (!template) return { ok: false, codeSha256: state.codeSha256, reason: 'This contract is not a DAO voting build published by Koinos Tools.' };
   if (!state.flags?.upload || !state.flags?.call || !state.flags?.transaction) {
-    return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO was not put on the chain the safe way: its key could still act for it. Don\'t use it.' };
+    return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO contract was not put on the chain the safe way: its key could still act for it. Don\'t use it.' };
   }
-  const { result } = await daoContract(address, provider).functions.get_settings({});
-  const settings = normalizeSettings(result);
-  if (!settings.token) return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO was never set up.' };
-  return { ok: true, codeSha256: state.codeSha256, template, settings };
+  const { result } = await daoContract(address, provider).functions.get_info({});
+  return { ok: true, codeSha256: state.codeSha256, template, daoCount: BigInt(result?.dao_count ?? 0) };
 }
 
-export async function readProposal({ provider, address, id }) {
-  const { result } = await daoContract(address, provider).functions.get_proposal({ id: String(id) });
+/** Checks the shared contract, then reads DAO number `dao` and its rules. */
+export async function readDao({ nodeUrl, provider, address, dao }) {
+  const c = await readDaoContract({ nodeUrl, provider, address });
+  if (!c.ok) return c;
+  const n = BigInt(dao ?? 0);
+  if (n < 1n || n > c.daoCount) return { ...c, ok: false, reason: `There is no DAO number ${n} in this contract.` };
+  const { result } = await daoContract(address, provider).functions.get_dao({ dao: String(n) });
+  const settings = normalizeSettings(result);
+  if (settings.id !== n || !settings.token) return { ...c, ok: false, reason: `There is no DAO number ${n} in this contract.` };
+  return { ...c, settings };
+}
+
+export async function listDaos({ provider, address, start = 0n, limit = 50, descending = true }) {
+  const { result } = await daoContract(address, provider).functions.get_daos({ start: String(start), limit, descending });
+  return (result?.daos ?? []).map(normalizeSettings);
+}
+
+export async function readProposal({ provider, address, dao, id }) {
+  const { result } = await daoContract(address, provider).functions.get_proposal({ dao: String(dao), id: String(id) });
   return normalizeProposal(result);
 }
 
-export async function listProposals({ provider, address, start = 0n, limit = 50, descending = true }) {
-  const { result } = await daoContract(address, provider).functions.get_proposals({ start: String(start), limit, descending });
+export async function listProposals({ provider, address, dao, start = 0n, limit = 50, descending = true }) {
+  const { result } = await daoContract(address, provider).functions.get_proposals({ dao: String(dao), start: String(start), limit, descending });
   return (result?.proposals ?? []).map(normalizeProposal);
 }
 
-export async function readBallot({ provider, address, id, voter }) {
-  const { result } = await daoContract(address, provider).functions.get_ballot({ proposal: String(id), voter });
+export async function readBallot({ provider, address, dao, id, voter }) {
+  const { result } = await daoContract(address, provider).functions.get_ballot({ dao: String(dao), proposal: String(id), voter });
   return { choice: CHOICES[result?.choice ?? 0] ?? 'none', locked: BigInt(result?.locked ?? 0), weight: BigInt(result?.weight ?? 0) };
 }
 
@@ -104,7 +126,7 @@ const utc = (ms) => `${new Date(ms).toISOString().replace('T', ' ').slice(0, 16)
 export function describeSettings(s, meta) {
   const amount = (v) => (meta ? `${formatAmount(v, meta.decimals)} ${plain(meta.symbol, 12)}` : `${v} base units`);
   return [
-    `${plain(s.name, 40)}: votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
+    `DAO ${s.id} "${plain(s.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
@@ -186,57 +208,54 @@ export function readProposeForm(form, settings) {
   if (!(Number.isInteger(days) && days >= settings.minDays && days <= settings.maxDays)) problems.push(`Voting days: ${settings.minDays} to ${settings.maxDays} in this DAO.`);
   const delay = Number(String(form.startDelayHours ?? '0').trim() || '0');
   if (!(Number.isInteger(delay) && delay >= 0 && delay <= 168)) problems.push('Starts in: 0 to 168 hours.');
-  return { args: { proposer: String(form.proposer ?? ''), title, link, start_delay_hours: Number.isInteger(delay) ? delay : 0, days: Number.isInteger(days) ? days : 0 }, problems };
+  return { args: { dao: String(settings.id ?? 0), proposer: String(form.proposer ?? ''), title, link, start_delay_hours: Number.isInteger(delay) ? delay : 0, days: Number.isInteger(days) ? days : 0 }, problems };
 }
 
 // ---------- building ----------
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** The deploy: upload with every "authorizes" switch on, then initialize, in one transaction. */
-export async function buildDeployOperations(dao, bytecode, args) {
-  const upload = {
+/** The one-time upload of the shared contract, with every "authorizes" switch on (the contract refuses its own key). */
+export function buildDeployOperations(contract, bytecode) {
+  return clone([{
     upload_contract: {
-      contract_id: dao,
+      contract_id: contract,
       bytecode: utils.encodeBase64url(bytecode),
       abi: JSON.stringify(DAO_VOTING_ABI),
       authorizes_call_contract: true,
       authorizes_transaction_application: true,
       authorizes_upload_contract: true,
     },
-  };
-  const { operation } = await daoContract(dao).functions.initialize(args, { onlyOperation: true });
-  return clone([upload, operation]);
+  }]);
 }
 
-export async function buildProposeOperations(dao, args) {
-  return clone([(await daoContract(dao).functions.propose(args, { onlyOperation: true })).operation]);
+/** [create_dao]. args: readSetupForm's args plus creator. */
+export async function buildCreateOperations(contract, args) {
+  return clone([(await daoContract(contract).functions.create_dao(args, { onlyOperation: true })).operation]);
+}
+
+export async function buildProposeOperations(contract, args) {
+  return clone([(await daoContract(contract).functions.propose(args, { onlyOperation: true })).operation]);
 }
 
 /** [approve?, vote]. add: base units to lock now (0 = only change the choice). */
-export async function buildVoteOperations(dao, { id, voter, choice, add, token, approve }) {
+export async function buildVoteOperations(contract, { dao, id, voter, choice, add, token, approve }) {
   const ops = [];
   if (approve && BigInt(add) > 0n) {
-    ops.push((await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: voter, spender: dao, value: String(add) }, { onlyOperation: true })).operation);
+    ops.push((await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: voter, spender: contract, value: String(add) }, { onlyOperation: true })).operation);
   }
-  ops.push((await daoContract(dao).functions.vote({ proposal: String(id), voter, choice, add: String(add) }, { onlyOperation: true })).operation);
+  ops.push((await daoContract(contract).functions.vote({ dao: String(dao), proposal: String(id), voter, choice, add: String(add) }, { onlyOperation: true })).operation);
   return clone(ops);
 }
 
-export async function buildWithdrawOperations(dao, { id, voter }) {
-  return clone([(await daoContract(dao).functions.withdraw({ proposal: String(id), voter }, { onlyOperation: true })).operation]);
+export async function buildWithdrawOperations(contract, { dao, id, voter }) {
+  return clone([(await daoContract(contract).functions.withdraw({ dao: String(dao), proposal: String(id), voter }, { onlyOperation: true })).operation]);
 }
 
 // ---------- sending ----------
 
 export const ACTIONS = Object.freeze({ propose: 'Start a vote', vote: 'Vote', withdraw: 'Take tokens back' });
 
-/**
- * Checks and sends one action on a DAO. action: 'propose' { form } | 'vote' { id, choice: 'yes'|'no'|'abstain', amount }
- * | 'withdraw' { id }. verified / allowUnverified: as in the escrow (the DAO token runs its own code in your
- * transaction; on mainnet a token off the verified list needs the person's ticked risk box).
- * expect: the DAO token and proposal title the person was shown; refused if they differ.
- */
 /**
  * The checks before the wallet opens, with nothing read from the network (so they are easy to test).
  * settings: the DAO's rules as read now; proposal / ballot: as read now (vote and withdraw); now: chain time (ms);
@@ -245,7 +264,7 @@ export const ACTIONS = Object.freeze({ propose: 'Start a vote', vote: 'Vote', wi
 export function checkDaoAction({ action, network, verified = [], allowUnverified = false, settings, proposal, ballot, now, choice, add = 0n, expect = null }) {
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   // for callers that pass the DAO they showed separately from the one they send to (the page sends to the same one)
-  if (expect?.dao && expect.dao !== settings.address) throw new Error('This DAO is not the one you were shown. Open it again. Nothing was sent.');
+  if (expect?.dao !== undefined && BigInt(expect.dao) !== settings.id) throw new Error('This DAO is not the one you were shown. Open it again. Nothing was sent.');
   if (expect?.token && expect.token !== settings.token) throw new Error('This DAO is not the one you were shown. Open it again. Nothing was sent.');
   const risky = unverifiedTokens([settings.token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
@@ -266,19 +285,20 @@ export function checkDaoAction({ action, network, verified = [], allowUnverified
 }
 
 /**
- * Checks and sends one action on a DAO. action: 'propose' { form } | 'vote' { id, choice: 'yes'|'no'|'abstain', amount }
- * | 'withdraw' { id }. verified / allowUnverified: as in the escrow (the DAO token runs its own code in your
- * transaction; on mainnet a token off the verified list needs the person's ticked risk box).
- * expect: the DAO token and proposal title the person was shown; refused if they differ.
+ * Checks and sends one action on DAO number `dao` in the shared contract `contract`. action: 'propose' { form } |
+ * 'vote' { id, choice: 'yes'|'no'|'abstain', amount } | 'withdraw' { id }. verified / allowUnverified: as in the
+ * escrow (the DAO token runs its own code in your transaction; on mainnet a token off the verified list needs the
+ * person's ticked risk box). expect: the DAO number, token and proposal title the person was shown; refused if they differ.
  */
-export async function sendDaoAction({ provider, nodeUrl, signer, dao, network, action, form = {}, id, choice, amount = '0', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function sendDaoAction({ provider, nodeUrl, signer, contract, dao, network, action, form = {}, id, choice, amount = '0', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const d = await readDao({ nodeUrl, provider, address: dao });
+  const d = await readDao({ nodeUrl, provider, address: contract, dao });
   if (!d.ok) throw new Error(`${d.reason} Nothing was sent.`);
-  const settings = { ...d.settings, address: dao };
+  const settings = d.settings;
+  const n = settings.id;
   const me = signer.getAddress();
   const now = await chainNow(provider);
   const base = { action, network, verified, allowUnverified, settings, now, expect };
@@ -288,62 +308,86 @@ export async function sendDaoAction({ provider, nodeUrl, signer, dao, network, a
     const { args, problems } = readProposeForm({ ...form, proposer: me }, settings);
     if (problems.length) throw new Error(problems.join(' '));
     // the threshold is checked by the contract; the free dry run shows its message before the wallet opens
-    operations = await buildProposeOperations(dao, args);
+    operations = await buildProposeOperations(contract, args);
   } else {
-    const proposal = await readProposal({ provider, address: dao, id });
-    const ballot = await readBallot({ provider, address: dao, id, voter: me });
+    const proposal = await readProposal({ provider, address: contract, dao: n, id });
+    const ballot = await readBallot({ provider, address: contract, dao: n, id, voter: me });
     if (action === 'withdraw') {
       checkDaoAction({ ...base, proposal, ballot });
-      operations = await buildWithdrawOperations(dao, { id, voter: me });
+      operations = await buildWithdrawOperations(contract, { dao: n, id, voter: me });
     } else {
       const meta = await readTokenMeta(nodeUrl, provider, settings.token);
       const text = String(amount ?? '').trim();
       const add = text === '' || text === '0' ? 0n : parseAmount(text, meta.decimals);
       const c = checkDaoAction({ ...base, proposal, ballot, choice, add });
-      operations = await buildVoteOperations(dao, { id, voter: me, choice: c, add, token: settings.token, approve: meta.approve });
-      // tokens going in must not be movable by an allowance the DAO's address gave before it was sealed
-      if (add > 0n) await assertNoAllowances(provider, dao, [settings.token], { network });
+      operations = await buildVoteOperations(contract, { dao: n, id, voter: me, choice: c, add, token: settings.token, approve: meta.approve });
+      // tokens going in must not be movable by an allowance the contract's address gave before it was sealed
+      if (add > 0n) await assertNoAllowances(provider, contract, [settings.token], { network });
     }
   }
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   let proposal = null;
   if (action === 'propose') {
-    const newest = await listProposals({ provider, address: dao, limit: 5 });
+    const newest = await listProposals({ provider, address: contract, dao: n, limit: 5 });
     proposal = newest.find((p) => p.proposer === me && p.title === String(form.title ?? '').trim()) ?? null;
   } else {
-    proposal = await readProposal({ provider, address: dao, id });
+    proposal = await readProposal({ provider, address: contract, dao: n, id });
   }
   return { ...sent, proposal };
 }
 
 /**
- * Puts a new DAO on the chain from a NEW, empty account (its address becomes the DAO's), with its rules,
- * in one transaction. Returns { dao, transactionId, blockNumber, rcUsed, settings }.
+ * Makes a new DAO inside the shared contract, with its rules, signed and paid by the person (the creator). Costs a
+ * little Mana, no upload. Returns { dao (its number), transactionId, blockNumber, rcUsed, settings }.
  */
-export async function deployDao({ provider, nodeUrl, signer, bytecode, network, form, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function createDao({ provider, nodeUrl, signer, contract, network, form, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const c = await readDaoContract({ nodeUrl, provider, address: contract });
+  if (!c.ok) throw new Error(`${c.reason} Nothing was sent.`);
+  const me = signer.getAddress();
+  const token = String(form?.token ?? '').trim();
+  const meta = ADDRESS.test(token) ? await readTokenMeta(nodeUrl, provider, token).catch(() => undefined) : undefined;
+  const { args, problems } = readSetupForm(form ?? {}, meta);
+  if (token === contract) problems.push('The token must be another contract, not the DAO contract.');
+  if (problems.length) throw new Error(problems.join(' '));
+  const risky = unverifiedTokens([token], network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  const operations = await buildCreateOperations(contract, { creator: me, ...args });
+  const before = c.daoCount;
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  onStep('confirm');
+  // this transaction made exactly one DAO, numbered after the count read before it: the first such one with this
+  // wallet and these rules (an older look-alike has a lower number; others may make DAOs in the same block)
+  const after = await listDaos({ provider, address: contract, start: before + 1n, limit: 50, descending: false });
+  const mine = after.find((d) => d.id > before && d.creator === me && d.name === args.name && d.token === token
+    && d.quorum === BigInt(args.quorum) && d.proposalThreshold === BigInt(args.proposal_threshold));
+  if (!mine) throw new Error(`Sent (transaction ${sent.transactionId}), but the new DAO does not read back yet. Look for it in the list in a minute.`);
+  return { dao: mine.id, ...sent, settings: mine };
+}
+
+/**
+ * Puts the shared DAO contract on a chain, once, from a NEW, empty account (its address becomes the contract's).
+ * The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
+ */
+export async function deployDaoContract({ provider, nodeUrl, signer, bytecode, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The DAO code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
-  const dao = signer.getAddress();
-  const state = await readContractState(nodeUrl, dao);
-  if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the DAO. Nothing was sent.');
-  const token = String(form?.token ?? '').trim();
-  const meta = ADDRESS.test(token) ? await readTokenMeta(nodeUrl, provider, token).catch(() => undefined) : undefined;
-  const { args, problems } = readSetupForm(form ?? {}, meta);
-  if (token === dao) problems.push('The token must be another contract, not the new DAO account.');
-  if (problems.length) throw new Error(problems.join(' '));
-  const risky = unverifiedTokens([token], network, verified);
-  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
-  await checkSetupAccount(provider, dao, { network, tokens: [token] });
-  const operations = await buildDeployOperations(dao, bytecode, args);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: dao, operations, waitMs, onStep });
+  const contract = signer.getAddress();
+  const state = await readContractState(nodeUrl, contract);
+  if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the DAO contract. Nothing was sent.');
+  await checkSetupAccount(provider, contract, { network });
+  const operations = buildDeployOperations(contract, bytecode);
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations, waitMs, onStep });
   onStep('confirm');
-  const d = await readDao({ nodeUrl, provider, address: dao });
-  if (!d.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the DAO does not read back as expected yet: ${d.reason}`);
-  return { dao, ...sent, settings: d.settings };
+  const c = await readDaoContract({ nodeUrl, provider, address: contract });
+  if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the DAO contract does not read back as expected yet: ${c.reason}`);
+  return { contract, ...sent };
 }
 
 export { ADDRESS, DAO_VOTING_ABI, ENTRY, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, describeError, formatAmount, parseAmount, readTokenMeta, sha256Hex, unverifiedTokens };

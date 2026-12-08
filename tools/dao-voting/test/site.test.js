@@ -52,9 +52,10 @@ test('signing: only through Kondor, and every action goes through the checked li
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(app, /\.send\(|submit_transaction|signAndSend/);
   assert.equal([...app.matchAll(/await sendDaoAction\(/g)].length, 2);
-  assert.equal([...app.matchAll(/await deployDao\(/g)].length, 1);
+  assert.equal([...app.matchAll(/await createDao\(/g)].length, 1);
+  assert.equal([...app.matchAll(/await deployDaoContract\(/g)].length, 1);
   // the person's risk tick box is what allows an unverified token, never a constant
-  for (const m of app.matchAll(/allowUnverified: ([^,\n]+)/g)) assert.match(m[1], /\$\('(deploy-)?unverified-ok'\)\.checked/);
+  for (const m of app.matchAll(/allowUnverified: ([^,\n]+)/g)) assert.match(m[1], /\$\('(create-)?unverified-ok'\)\.checked/);
 });
 
 test('the wasm is loaded from this site and checked against the pinned fingerprint before use', () => {
@@ -71,4 +72,10 @@ test('the site build copies the library and everything it imports', () => {
 test('links on the page go only to Kondor\'s store page, Koinos docs and this project', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
   for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
+});
+
+test('a shared link can\'t swap in another DAO contract on mainnet, and the make-a-DAO review shows the token address', () => {
+  assert.match(app, /params\.get\('contract'\) \?\? ''\) && \$\('network'\)\.value !== 'mainnet'\)/);
+  assert.match(app, /el\('li', \{ text: `Token: \$\{args\.token\}` \}\)/);
+  assert.match(app, /\$\('dao-contract'\)\.readOnly = mainnet && !!DEPLOYMENTS\.mainnet/);
 });

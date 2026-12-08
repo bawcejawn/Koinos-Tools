@@ -1,6 +1,7 @@
-// DAO voting on a real local chain in Docker: made and used through the same code the web page uses (set up,
-// propose, vote with locked tokens, change a vote, withdraw), every refusal the contract promises, the deploy
-// key locked out, results at the end of a vote (with a TEST ONLY fast-clock build), attacks, and the page.
+// The shared DAO voting contract on a real local chain in Docker: uploaded once and used through the same code
+// the web page uses (make DAOs, propose, vote with locked tokens, change a vote, withdraw), two DAOs on one token
+// kept apart, every refusal the contract promises, the upload key locked out, results at the end of a vote (with a
+// TEST ONLY fast-clock build), attacks, a stress run, and the page.
 // Never touches mainnet. Not part of "npm test". Run it with:
 //   npm run test:dao-voting   (needs Docker; builds the contract first)
 //
@@ -20,14 +21,15 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { EVIL_TOKEN_ABI } from './contracts/evil-token/abi.js';
 import { DAO_VOTING_ABI } from '../src/abi.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { launchToken } from '../../token-launch/src/launch.js';
 import { buildAttackContract, buildFastDao } from './build-test-contracts.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
-  TEMPLATE_SHA256, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations, deployDao,
-  listProposals, readBallot, readDao, readProposal, sendDaoAction,
+  TEMPLATE_SHA256, buildCreateOperations, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations,
+  createDao, deployDaoContract, listDaos, listProposals, readBallot, readDao, readDaoContract, readProposal, sendDaoAction,
 } from '../src/dao.js';
 
 const PROJECT = 'koinos-tools-dao-voting-test';
@@ -38,7 +40,7 @@ const E8 = 10n ** 8n;
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
+test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) => {
   assert.ok(existsSync(WASM), 'build the contract first: npm run build:dao-contract');
   const bytecode = readFileSync(WASM);
 
@@ -62,7 +64,7 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const TKN = info.testToken.address;
 
   const deployer = await chain.newAccount({ koin: '500', token: '0' });
-  const D = deployer.getAddress();
+  const S = deployer.getAddress(); // the shared DAO contract
   const alice = await chain.newAccount({ koin: '1000', token: '1000' });
   const bob = await chain.newAccount({ koin: '1000', token: '1000' });
   const carol = await chain.newAccount({ koin: '1000', token: '0' });
@@ -87,61 +89,84 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       return String(e.message);
     }
   };
-  const action = (signer, args) => sendDaoAction({ provider, nodeUrl, signer, dao: D, network: 'test', ...args });
+  const fresh = async (koin = '500') => {
+    const k = await chain.newAccount({ koin, token: '0' });
+    k.provider = provider;
+    return k;
+  };
+  let D = 0n; // DAO number of the main test DAO in S
+  const action = (signer, args) => sendDaoAction({ provider, nodeUrl, signer, contract: S, dao: D, network: 'test', ...args });
   const rules = { name: 'Test club', token: TKN, threshold: '10', quorum: '100', minDays: '1', maxDays: '14', passPercent: '50' };
-  const initArgs = (over = {}) => ({ name: 'Raw', token: TKN, proposal_threshold: '0', quorum: String(50n * E8), min_days: 1, max_days: 2, pass_bps: 5000, ...over });
-  const vote = (address, voter, id, choice, add) => buildVoteOperations(address, { id, voter, choice, add, token: TKN, approve: true });
+  const createArgs = (creator, over = {}) => ({ creator, name: 'Raw', token: TKN, proposal_threshold: '0', quorum: String(50n * E8), min_days: 1, max_days: 2, pass_bps: 5000, ...over });
+  const vote = (address, daoId, voter, id, choice, add) => buildVoteOperations(address, { dao: daoId, id, voter, choice, add, token: TKN, approve: true });
+  // makes a DAO in a contract by hand and returns its number
+  const rawCreate = async (address, signer, over = {}) => {
+    assert.equal(await raw(signer, await buildCreateOperations(address, createArgs(signer.getAddress(), over))), 'ok');
+    return (await listDaos({ provider, address, limit: 1 }))[0].id;
+  };
 
-  await t.test('make a DAO: refused for mainnet, changed code and bad rules, then done from a new account', async () => {
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: deployer, bytecode, network: 'mainnet', form: rules }), /not Koinos mainnet/);
+  await t.test('upload the shared contract: refused for mainnet and changed code, then one upload from a new account', async () => {
+    await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'mainnet' }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: deployer, bytecode: changed, network: 'test', form: rules }), /not a build published/);
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: deployer, bytecode, network: 'test', form: { ...rules, quorum: '0' } }), /Minimum turnout/);
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: deployer, bytecode, network: 'test', form: { ...rules, token: D } }), /could not be read|another contract/);
+    await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode: changed, network: 'test' }), /not a build published/);
     const steps = [];
-    const d = await deployDao({ provider, nodeUrl, signer: deployer, bytecode, network: 'test', form: rules, onStep: (s) => steps.push(s) });
+    const d = await deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'test', onStep: (s) => steps.push(s) });
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
-    assert.equal(d.dao, D);
-    t.diagnostic(`make a DAO used ${d.rcUsed} rc`);
-    const r = await readDao({ nodeUrl, provider, address: D });
-    assert.equal(r.ok, true, r.reason);
-    assert.deepEqual(r.settings, {
-      name: 'Test club', token: TKN, proposalThreshold: 10n * E8, quorum: 100n * E8, minDays: 1, maxDays: 14, passBps: 5000,
-      template: 'koinos-tools-dao-voting/1', proposalCount: 0n,
+    assert.equal(d.contract, S);
+    t.diagnostic(`uploading the shared DAO contract used ${d.rcUsed} rc`);
+    const c = await readDaoContract({ nodeUrl, provider, address: S });
+    assert.equal(c.ok, true, c.reason);
+    assert.equal(c.daoCount, 0n);
+    assert.deepEqual((await dao(S).functions.get_info({})).result, { template: 'koinos-tools-dao-voting/2', dao_count: '0' });
+    await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'test' }), /already has a contract/);
+  });
+
+  await t.test('make a DAO: one cheap call by its creator, rules checked and fixed, numbered in order', async () => {
+    await assert.rejects(createDao({ provider, nodeUrl, signer: alice, contract: S, network: 'test', form: { ...rules, quorum: '0' } }), /Minimum turnout/);
+    await assert.rejects(createDao({ provider, nodeUrl, signer: alice, contract: S, network: 'test', form: { ...rules, token: S } }), /could not be read|another contract/);
+    await assert.rejects(createDao({ provider, nodeUrl, signer: alice, contract: A, network: 'test', form: rules }), /No contract/);
+    const steps = [];
+    const r = await createDao({ provider, nodeUrl, signer: alice, contract: S, network: 'test', form: rules, onStep: (s) => steps.push(s) });
+    assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
+    assert.equal(r.dao, 1n);
+    D = r.dao;
+    t.diagnostic(`making a DAO used ${r.rcUsed} rc`);
+    const d = await readDao({ nodeUrl, provider, address: S, dao: D });
+    assert.equal(d.ok, true, d.reason);
+    const { createdAt, ...settings } = d.settings;
+    assert.ok(createdAt > 0);
+    assert.deepEqual(settings, {
+      id: 1n, name: 'Test club', token: TKN, proposalThreshold: 10n * E8, quorum: 100n * E8, minDays: 1, maxDays: 14, passBps: 5000,
+      proposalCount: 0n, creator: A,
     });
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: deployer, bytecode, network: 'test', form: rules }), /already has a contract/);
+    assert.equal((await readDao({ nodeUrl, provider, address: S, dao: 2n })).ok, false);
+    assert.match((await readDao({ nodeUrl, provider, address: S, dao: 0n })).reason, /no DAO number 0/i);
+    // what the page never builds, the contract refuses too
+    const bad = async (over, why, signer = alice) => assert.match(await raw(signer, await buildCreateOperations(S, createArgs(A, over))), why, JSON.stringify(over));
+    await bad({ quorum: '0' }, /quorum/);
+    await bad({ min_days: 0 }, /voting days/);
+    await bad({ max_days: 91 }, /voting days/);
+    await bad({ min_days: 3, max_days: 2 }, /voting days/);
+    await bad({ pass_bps: 4999 }, /pass_bps/);
+    await bad({ pass_bps: 10001 }, /pass_bps/);
+    await bad({ name: '' }, /name/);
+    await bad({ name: 'x'.repeat(41) }, /name/);
+    await bad({ token: S }, /token/);
+    await bad({ token: A }, /token balance|could not read|contract does not exist/);
+    await bad({}, /not signed by the creator/, bob);
+    assert.equal((await readDaoContract({ nodeUrl, provider, address: S })).daoCount, 1n, 'refused DAOs take no number');
   });
 
-  await t.test('set up runs once, and only with the DAO address\'s own signature', async () => {
-    assert.match(await raw(alice, [await op(D, 'initialize', initArgs())]), /already set up/);
-    // a DAO uploaded the safe way but not set up: a stranger can't set it up first
-    const other = await chain.newAccount({ koin: '500', token: '0' });
-    other.provider = provider;
-    const [upload] = await buildDeployOperations(other.getAddress(), bytecode, initArgs());
-    assert.equal(await raw(other, [upload]), 'ok');
-    const r = await readDao({ nodeUrl, provider, address: other.getAddress() });
-    assert.equal(r.ok, false);
-    assert.match(r.reason, /never set up/);
-    assert.match(await raw(alice, [await op(other.getAddress(), 'initialize', initArgs())]), /own signature/);
-    // rules the contract refuses even when signed by the right key
-    const third = await chain.newAccount({ koin: '500', token: '0' });
-    third.provider = provider;
-    for (const [bad, why] of [[{ quorum: '0' }, /quorum/], [{ min_days: 0 }, /voting days/], [{ max_days: 91 }, /voting days/], [{ pass_bps: 4999 }, /pass_bps/], [{ name: '' }, /name/], [{ token: third.getAddress() }, /token/]]) {
-      const ops = await buildDeployOperations(third.getAddress(), bytecode, initArgs(bad));
-      assert.match(await raw(third, ops), why, JSON.stringify(bad));
-    }
-  });
-
-  await t.test('a DAO uploaded the unsafe way (key keeps its powers) is refused by the page code', async () => {
-    const other = await chain.newAccount({ koin: '500', token: '0' });
-    other.provider = provider;
-    const ops = await buildDeployOperations(other.getAddress(), bytecode, initArgs());
+  await t.test('a contract uploaded the unsafe way (key keeps its powers) is refused by the page code', async () => {
+    const other = await fresh();
+    const ops = buildDeployOperations(other.getAddress(), bytecode);
     ops[0].upload_contract.authorizes_upload_contract = false;
     assert.equal(await raw(other, ops), 'ok');
-    const r = await readDao({ nodeUrl, provider, address: other.getAddress() });
+    const r = await readDaoContract({ nodeUrl, provider, address: other.getAddress() });
     assert.equal(r.ok, false);
     assert.match(r.reason, /safe way/);
+    await assert.rejects(createDao({ provider, nodeUrl, signer: alice, contract: other.getAddress(), network: 'test', form: rules }), /safe way/);
   });
 
   await t.test('start a vote: only holders of the threshold, with the DAO\'s rules', async () => {
@@ -149,17 +174,18 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(action(alice, { action: 'propose', form: { title: 'Too long', days: '30' } }), /1 to 14/);
     const r = await action(alice, { action: 'propose', form: { title: 'Fund the website', link: 'https://example.org/plan', days: '3' } });
     assert.equal(r.proposal.id, 1n);
+    assert.equal(r.proposal.dao, D);
     assert.equal(r.proposal.proposer, A);
     assert.equal(r.proposal.title, 'Fund the website');
     assert.equal(r.proposal.result, 'voting');
     assert.equal(r.proposal.end - r.proposal.start, 3 * 86_400_000);
     t.diagnostic(`propose used ${r.rcUsed} rc`);
-    // what the page never builds, the contract refuses too
-    const p = (args) => buildProposeOperations(D, { proposer: A, title: 'x', link: '', start_delay_hours: 0, days: 3, ...args });
+    const p = (args) => buildProposeOperations(S, { dao: String(D), proposer: A, title: 'x', link: '', start_delay_hours: 0, days: 3, ...args });
     assert.match(await raw(alice, await p({ days: 30 })), /outside this DAO's rules/);
     assert.match(await raw(alice, await p({ link: 'http://example.org' })), /https/);
     assert.match(await raw(alice, await p({ title: '' })), /title/);
     assert.match(await raw(alice, await p({ start_delay_hours: 169 })), /at most 7 days/);
+    assert.match(await raw(alice, await p({ dao: '99' })), /no DAO with that number/);
     assert.match(await raw(carol, await p({})), /not signed by the proposer/);
   });
 
@@ -168,134 +194,169 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const r = await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '60' });
     t.diagnostic(`vote (approve + vote) used ${r.rcUsed} rc`);
     assert.equal(await balance(TKN, A), aBefore - 60n * E8);
-    assert.equal(await balance(TKN, D), 60n * E8);
+    assert.equal(await balance(TKN, S), 60n * E8);
     await action(bob, { action: 'vote', id: 1n, choice: 'no', amount: '30' });
-    let p = await readProposal({ provider, address: D, id: 1n });
+    let p = await readProposal({ provider, address: S, dao: D, id: 1n });
     assert.deepEqual([p.yes, p.no, p.abstain, p.voters], [60n * E8, 30n * E8, 0n, 2]);
-    // bob changes his mind without adding tokens, then adds 10 more
     await action(bob, { action: 'vote', id: 1n, choice: 'yes', amount: '' });
-    p = await readProposal({ provider, address: D, id: 1n });
+    p = await readProposal({ provider, address: S, dao: D, id: 1n });
     assert.deepEqual([p.yes, p.no, p.voters], [90n * E8, 0n, 2]);
     await action(bob, { action: 'vote', id: 1n, choice: 'abstain', amount: '10' });
-    p = await readProposal({ provider, address: D, id: 1n });
+    p = await readProposal({ provider, address: S, dao: D, id: 1n });
     assert.deepEqual([p.yes, p.no, p.abstain, p.voters], [60n * E8, 0n, 40n * E8, 2]);
-    assert.deepEqual(await readBallot({ provider, address: D, id: 1n, voter: B }), { choice: 'abstain', locked: 40n * E8, weight: 40n * E8 });
-    assert.equal(await balance(TKN, D), 100n * E8, 'every counted token is held by the DAO');
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id: 1n, voter: B }), { choice: 'abstain', locked: 40n * E8, weight: 40n * E8 });
+    assert.equal(await balance(TKN, S), 100n * E8, 'every counted token is held by the contract');
     await assert.rejects(action(carol, { action: 'vote', id: 1n, choice: 'yes', amount: '' }), /how many tokens to lock/);
     await assert.rejects(action(alice, { action: 'vote', id: 1n, choice: 'maybe', amount: '1' }), /yes, no or abstain/);
   });
 
-  await t.test('refusals: someone else\'s vote, a bad choice, a missing proposal, too few tokens', async () => {
-    assert.match(await raw(alice, await vote(D, B, 1n, 1, 1n)), /not signed by the voter|authorized/);
-    assert.match(await raw(alice, [await op(D, 'vote', { proposal: '1', voter: A, choice: 4, add: '1' })]), /choice must be/);
-    assert.match(await raw(alice, [await op(D, 'vote', { proposal: '99', voter: A, choice: 1, add: '1' })]), /no proposal/);
-    assert.match(await raw(carol, [await op(D, 'vote', { proposal: '1', voter: C, choice: 1, add: '0' })]), /lock some tokens/);
-    assert.match(await raw(carol, await vote(D, C, 1n, 1, 5n * E8)), /insufficient|balance|transfer failed/i);
-    assert.match(await raw(alice, await buildWithdrawOperations(D, { id: 1n, voter: B })), /not signed by the voter/);
-    assert.match(await raw(alice, [await op(D, 'withdraw', { proposal: '1', voter: C })]), /nothing locked/);
+  await t.test('refusals: someone else\'s vote, a bad choice, a missing proposal or DAO, too few tokens', async () => {
+    const d = String(D);
+    assert.match(await raw(alice, await vote(S, D, B, 1n, 1, 1n)), /not signed by the voter|authorized/);
+    assert.match(await raw(alice, [await op(S, 'vote', { dao: d, proposal: '1', voter: A, choice: 4, add: '1' })]), /choice must be/);
+    assert.match(await raw(alice, [await op(S, 'vote', { dao: d, proposal: '99', voter: A, choice: 1, add: '1' })]), /no proposal/);
+    assert.match(await raw(alice, [await op(S, 'vote', { dao: '99', proposal: '1', voter: A, choice: 1, add: '1' })]), /no DAO with that number/);
+    assert.match(await raw(carol, [await op(S, 'vote', { dao: d, proposal: '1', voter: C, choice: 1, add: '0' })]), /lock some tokens/);
+    assert.match(await raw(carol, await vote(S, D, C, 1n, 1, 5n * E8)), /insufficient|balance|transfer failed/i);
+    assert.match(await raw(alice, await buildWithdrawOperations(S, { dao: D, id: 1n, voter: B })), /not signed by the voter/);
+    assert.match(await raw(alice, [await op(S, 'withdraw', { dao: d, proposal: '1', voter: C })]), /nothing locked/);
   });
 
   await t.test('withdraw before the end: the tokens come back and the vote goes', async () => {
     const before = await balance(TKN, B);
     await action(bob, { action: 'withdraw', id: 1n });
     assert.equal(await balance(TKN, B), before + 40n * E8);
-    const p = await readProposal({ provider, address: D, id: 1n });
+    const p = await readProposal({ provider, address: S, dao: D, id: 1n });
     assert.deepEqual([p.yes, p.no, p.abstain, p.voters], [60n * E8, 0n, 0n, 1]);
-    assert.deepEqual(await readBallot({ provider, address: D, id: 1n, voter: B }), { choice: 'none', locked: 0n, weight: 0n });
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id: 1n, voter: B }), { choice: 'none', locked: 0n, weight: 0n });
     await assert.rejects(action(bob, { action: 'withdraw', id: 1n }), /no tokens locked/);
-    // voting again after withdrawing counts as a voter again
     await action(bob, { action: 'vote', id: 1n, choice: 'no', amount: '5' });
-    assert.equal((await readProposal({ provider, address: D, id: 1n })).voters, 2);
+    assert.equal((await readProposal({ provider, address: S, dao: D, id: 1n })).voters, 2);
   });
 
-  await t.test('the deploy key can\'t move the locked tokens, act as the DAO or change its code', async () => {
-    const held = await balance(TKN, D);
-    const { operation: steal } = await new Contract({ id: TKN, abi: utils.tokenAbi }).functions.transfer({ from: D, to: deployer.getAddress(), value: String(E8) }, { onlyOperation: true });
+  await t.test('two DAOs on the same token stay apart: own numbers, own votes, tokens only go back to their voter', async () => {
+    const r2 = await createDao({ provider, nodeUrl, signer: bob, contract: S, network: 'test', form: { ...rules, name: 'Other club', threshold: '0', quorum: '1' } });
+    const D2 = r2.dao;
+    assert.equal(D2, 2n);
+    const act2 = (signer, args) => sendDaoAction({ provider, nodeUrl, signer, contract: S, dao: D2, network: 'test', ...args });
+    await act2(carol, { action: 'propose', form: { title: 'Other one', days: '2' } });
+    assert.equal((await readProposal({ provider, address: S, dao: D2, id: 1n })).title, 'Other one');
+    assert.equal((await readProposal({ provider, address: S, dao: D, id: 1n })).title, 'Fund the website');
+    const held = await balance(TKN, S);
+    await act2(alice, { action: 'vote', id: 1n, choice: 'no', amount: '7' });
+    assert.equal(await balance(TKN, S), held + 7n * E8);
+    // the same wallet and proposal number in the other DAO is another ballot
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D2, id: 1n, voter: A }), { choice: 'no', locked: 7n * E8, weight: 7n * E8 });
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id: 1n, voter: A }), { choice: 'yes', locked: 60n * E8, weight: 60n * E8 });
+    const p1 = await readProposal({ provider, address: S, dao: D, id: 1n });
+    assert.deepEqual([p1.yes, p1.no], [60n * E8, 5n * E8], 'DAO 1 totals did not move');
+    // DAO 2 has no proposal 2, and taking DAO 2 tokens back returns only those
+    assert.match(await raw(alice, [await op(S, 'vote', { dao: String(D2), proposal: '2', voter: A, choice: 1, add: '1' })]), /no proposal/);
+    const aBefore = await balance(TKN, A);
+    await act2(alice, { action: 'withdraw', id: 1n });
+    assert.equal(await balance(TKN, A), aBefore + 7n * E8);
+    assert.equal(await balance(TKN, S), held);
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id: 1n, voter: A }), { choice: 'yes', locked: 60n * E8, weight: 60n * E8 });
+    // a wallet can't withdraw in DAO 2 what it locked in DAO 1
+    assert.match(await raw(bob, [await op(S, 'withdraw', { dao: String(D2), proposal: '1', voter: B })]), /nothing locked/);
+    assert.deepEqual((await listDaos({ provider, address: S })).map((d) => d.id), [2n, 1n]);
+    assert.deepEqual((await listDaos({ provider, address: S, descending: false, limit: 1 })).map((d) => d.name), ['Test club']);
+  });
+
+  await t.test('the upload key can\'t move the locked tokens, act as the contract or change its code', async () => {
+    const held = await balance(TKN, S);
+    const { operation: steal } = await new Contract({ id: TKN, abi: utils.tokenAbi }).functions.transfer({ from: S, to: A, value: String(E8) }, { onlyOperation: true });
     assert.notEqual(await raw(deployer, [steal]), 'ok');
     assert.notEqual(await raw(alice, [steal]), 'ok');
-    const [upload] = await buildDeployOperations(D, bytecode, initArgs());
-    assert.notEqual(await raw(deployer, [upload]), 'ok');
-    assert.equal(await balance(TKN, D), held);
-    assert.equal((await readDao({ nodeUrl, provider, address: D })).codeSha256, TEMPLATE_SHA256);
+    assert.notEqual(await raw(deployer, buildDeployOperations(S, bytecode)), 'ok');
+    assert.equal(await balance(TKN, S), held);
+    assert.equal((await readDaoContract({ nodeUrl, provider, address: S })).codeSha256, TEMPLATE_SHA256);
   });
 
-  await t.test('lists: newest first, paged, oldest first', async () => {
+  await t.test('lists: newest first, paged, oldest first, per DAO', async () => {
     await action(alice, { action: 'propose', form: { title: 'Second', days: '1' } });
     await action(bob, { action: 'propose', form: { title: 'Third', days: '1', startDelayHours: '2' } });
-    assert.deepEqual((await listProposals({ provider, address: D })).map((p) => p.id), [3n, 2n, 1n]);
-    assert.deepEqual((await listProposals({ provider, address: D, start: 2n, limit: 1 })).map((p) => p.id), [2n]);
-    assert.deepEqual((await listProposals({ provider, address: D, descending: false, limit: 2 })).map((p) => p.id), [1n, 2n]);
-    assert.deepEqual((await listProposals({ provider, address: D, start: 99n, limit: 2 })).map((p) => p.id), [3n, 2n]);
-    const third = await readProposal({ provider, address: D, id: 3n });
+    const list = (args) => listProposals({ provider, address: S, dao: D, ...args });
+    assert.deepEqual((await list({})).map((p) => p.id), [3n, 2n, 1n]);
+    assert.deepEqual((await list({ start: 2n, limit: 1 })).map((p) => p.id), [2n]);
+    assert.deepEqual((await list({ descending: false, limit: 2 })).map((p) => p.id), [1n, 2n]);
+    assert.deepEqual((await list({ start: 99n, limit: 2 })).map((p) => p.id), [3n, 2n]);
+    assert.deepEqual((await listProposals({ provider, address: S, dao: 2n })).map((p) => p.title), ['Other one']);
+    const third = await readProposal({ provider, address: S, dao: D, id: 3n });
     assert.equal(third.result, 'not started');
     await assert.rejects(action(alice, { action: 'vote', id: 3n, choice: 'yes', amount: '1' }), /not started/);
-    await assert.rejects(readProposal({ provider, address: D, id: 99n }), /no proposal/);
+    await assert.rejects(readProposal({ provider, address: S, dao: D, id: 99n }), /no proposal/);
   });
 
   // TEST ONLY build with a fast clock (an hour = 1 s, a day = 24 s), so votes end during the test.
-  // Quorum 50 TKN, votes 1 to 2 days, passes when yes is more than 66.67% of yes + no.
+  const fastKey = await fresh();
+  const F = fastKey.getAddress();
+  let fastUploaded = false;
+  const fastContract = async () => {
+    if (!fastUploaded) {
+      const fast = buildFastDao();
+      assert.notEqual(createHash('sha256').update(fast).digest('hex'), TEMPLATE_SHA256);
+      assert.equal(await raw(fastKey, buildDeployOperations(F, fast)), 'ok');
+      assert.equal((await readDaoContract({ nodeUrl, provider, address: F })).ok, false, 'the page code never accepts the test build');
+      fastUploaded = true;
+    }
+    return F;
+  };
+
   await t.test('results at the end (fast-clock test build): passed, rejected at the exact edge, turnout too low', async () => {
-    const fast = buildFastDao();
-    assert.notEqual(createHash('sha256').update(fast).digest('hex'), TEMPLATE_SHA256);
-    const key = await chain.newAccount({ koin: '500', token: '0' });
-    key.provider = provider;
-    const F = key.getAddress();
-    assert.equal(await raw(key, await buildDeployOperations(F, fast, initArgs({ name: 'Fast', pass_bps: 6667 }))), 'ok');
-    assert.equal((await readDao({ nodeUrl, provider, address: F })).ok, false, 'the page code never accepts the test build');
+    await fastContract();
+    const FD = await rawCreate(F, alice, { name: 'Fast', pass_bps: 6667 });
     const propose = async (title, delay = 0) => {
-      assert.equal(await raw(alice, await buildProposeOperations(F, { proposer: A, title, link: '', start_delay_hours: delay, days: 1 })), 'ok');
-      return (await listProposals({ provider, address: F, limit: 1 }))[0].id;
+      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(FD), proposer: A, title, link: '', start_delay_hours: delay, days: 1 })), 'ok');
+      return (await listProposals({ provider, address: F, dao: FD, limit: 1 }))[0].id;
     };
     const later = await propose('Starts later', 20);
-    assert.match(await raw(alice, await vote(F, A, later, 1, E8)), /not started/);
+    assert.match(await raw(alice, await vote(F, FD, A, later, 1, E8)), /not started/);
     const edge = await propose('Edge');
     const pass = await propose('Pass');
     const low = await propose('Low');
-    // edge: yes 40 of 60 is exactly 66.66%, not more than 66.67%: rejected
     for (const [id, who, signer, choice, n] of [[edge, A, alice, 1, 40n], [edge, B, bob, 2, 20n], [pass, A, alice, 1, 41n], [pass, B, bob, 2, 20n], [low, A, alice, 1, 10n]]) {
-      assert.equal(await raw(signer, await vote(F, who, id, choice, n * E8)), 'ok');
+      assert.equal(await raw(signer, await vote(F, FD, who, id, choice, n * E8)), 'ok');
     }
-    assert.equal((await readProposal({ provider, address: F, id: edge })).result, 'voting');
-    const end = (await readProposal({ provider, address: F, id: low })).end;
+    const read = (id) => readProposal({ provider, address: F, dao: FD, id });
+    assert.equal((await read(edge)).result, 'voting');
+    const end = (await read(low)).end;
     while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
-    const result = async (id) => (await readProposal({ provider, address: F, id })).result;
+    const result = async (id) => (await read(id)).result;
     assert.equal(await result(edge), 'rejected');
     assert.equal(await result(pass), 'passed');
     assert.equal(await result(low), 'turnout too low');
-    assert.match(await raw(alice, await vote(F, A, pass, 1, E8)), /voting has ended/);
-
-    // after the end anyone may return a voter's tokens, only to that voter, and the vote stays counted
+    assert.match(await raw(alice, await vote(F, FD, A, pass, 1, E8)), /voting has ended/);
     const aBefore = await balance(TKN, A);
     const cBefore = await balance(TKN, C);
-    assert.equal(await raw(carol, await buildWithdrawOperations(F, { id: pass, voter: A })), 'ok');
+    assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id: pass, voter: A })), 'ok');
     assert.equal(await balance(TKN, A), aBefore + 41n * E8);
     assert.equal(await balance(TKN, C), cBefore);
-    assert.deepEqual(await readBallot({ provider, address: F, id: pass, voter: A }), { choice: 'yes', locked: 0n, weight: 41n * E8 });
+    assert.deepEqual(await readBallot({ provider, address: F, dao: FD, id: pass, voter: A }), { choice: 'yes', locked: 0n, weight: 41n * E8 });
     assert.equal(await result(pass), 'passed');
-    assert.match(await raw(carol, await buildWithdrawOperations(F, { id: pass, voter: A })), /nothing locked/);
-    for (const [id, who] of [[edge, A], [edge, B], [pass, B], [low, A]]) assert.equal(await raw(carol, await buildWithdrawOperations(F, { id, voter: who })), 'ok');
+    assert.match(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id: pass, voter: A })), /nothing locked/);
+    for (const [id, who] of [[edge, A], [edge, B], [pass, B], [low, A]]) assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id, voter: who })), 'ok');
     assert.equal(await balance(TKN, F), 0n, 'every locked token went back');
     assert.equal(await result(edge), 'rejected');
   });
 
   await t.test('a 100% DAO (fast-clock test build): passes when nobody votes no, rejected by a single no', async () => {
-    const key = await chain.newAccount({ koin: '500', token: '0' });
-    key.provider = provider;
-    const U = key.getAddress();
-    assert.equal(await raw(key, await buildDeployOperations(U, buildFastDao(), initArgs({ name: 'All', pass_bps: 10000 }))), 'ok');
+    await fastContract();
+    const U = await rawCreate(F, bob, { name: 'All', pass_bps: 10000 });
     const ids = [];
     for (const title of ['All yes', 'One no']) {
-      assert.equal(await raw(alice, await buildProposeOperations(U, { proposer: A, title, link: '', start_delay_hours: 0, days: 1 })), 'ok');
-      ids.push((await listProposals({ provider, address: U, limit: 1 }))[0].id);
+      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(U), proposer: A, title, link: '', start_delay_hours: 0, days: 1 })), 'ok');
+      ids.push((await listProposals({ provider, address: F, dao: U, limit: 1 }))[0].id);
     }
-    assert.equal(await raw(alice, await vote(U, A, ids[0], 1, 60n * E8)), 'ok');
-    assert.equal(await raw(bob, await vote(U, B, ids[0], 3, E8)), 'ok');
-    assert.equal(await raw(alice, await vote(U, A, ids[1], 1, 60n * E8)), 'ok');
-    assert.equal(await raw(bob, await vote(U, B, ids[1], 2, 1n)), 'ok');
-    const end = (await readProposal({ provider, address: U, id: ids[1] })).end;
+    assert.equal(await raw(alice, await vote(F, U, A, ids[0], 1, 60n * E8)), 'ok');
+    assert.equal(await raw(bob, await vote(F, U, B, ids[0], 3, E8)), 'ok');
+    assert.equal(await raw(alice, await vote(F, U, A, ids[1], 1, 60n * E8)), 'ok');
+    assert.equal(await raw(bob, await vote(F, U, B, ids[1], 2, 1n)), 'ok');
+    const end = (await readProposal({ provider, address: F, dao: U, id: ids[1] })).end;
     while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
-    assert.equal((await readProposal({ provider, address: U, id: ids[0] })).result, 'passed');
-    assert.equal((await readProposal({ provider, address: U, id: ids[1] })).result, 'rejected');
+    assert.equal((await readProposal({ provider, address: F, dao: U, id: ids[0] })).result, 'passed');
+    assert.equal((await readProposal({ provider, address: F, dao: U, id: ids[1] })).result, 'rejected');
+    for (const id of ids) for (const [who, s] of [[A, alice], [B, bob]]) assert.equal(await raw(s, await buildWithdrawOperations(F, { dao: U, id, voter: who })), 'ok');
   });
 
   // Attack contracts (TEST ONLY, from tools/escrow/e2e/contracts): built with the DAO's pinned compiler.
@@ -311,21 +372,21 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const T = await deployTest('reenter-wallet', REENTER_WALLET_ABI, { authorizes_call_contract: true });
     await chain.fund(T, { koin: '10', token: '50' });
     const wallet = new Contract({ id: T, abi: REENTER_WALLET_ABI, provider });
-    assert.equal(await raw(carol, await vote(D, T, 1n, 1, 20n * E8)), 'ok');
-    const held = await balance(TKN, D);
-    const w = await op(D, 'withdraw', { proposal: '1', voter: T });
-    const arm = (await wallet.functions.arm({ target: D, entry: w.call_contract.entry_point, args: w.call_contract.args }, { onlyOperation: true })).operation;
+    assert.equal(await raw(carol, await vote(S, D, T, 1n, 1, 20n * E8)), 'ok');
+    const held = await balance(TKN, S);
+    const w = await op(S, 'withdraw', { dao: String(D), proposal: '1', voter: T });
+    const arm = (await wallet.functions.arm({ target: S, entry: w.call_contract.entry_point, args: w.call_contract.args }, { onlyOperation: true })).operation;
     const result = await raw(carol, [arm, w]);
     const last = Number((await wallet.functions.get_last_code({})).result?.value ?? 0);
     if (result === 'ok') {
       assert.notEqual(last, 0, 'the call back into withdraw was refused');
       assert.notEqual(last, 99, 'the wallet really tried to call back');
       assert.equal(await balance(TKN, T), 50n * E8, 'paid back once');
-      assert.equal(await balance(TKN, D), held - 20n * E8, 'other voters\' tokens are all still there');
+      assert.equal(await balance(TKN, S), held - 20n * E8, 'other voters\' tokens are all still there');
     } else {
       assert.match(result, /busy/);
       assert.equal(await balance(TKN, T), 30n * E8);
-      assert.equal(await balance(TKN, D), held, 'nothing left the DAO');
+      assert.equal(await balance(TKN, S), held, 'nothing left the contract');
     }
     t.diagnostic(`reentering withdraw: ${result === 'ok' ? 'inner call refused, outer went on' : 'whole transaction reverted'}`);
   });
@@ -337,65 +398,115 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const T = await deployTest('reenter-wallet', REENTER_WALLET_ABI, { authorizes_call_contract: true });
     await chain.fund(T, { koin: '10', token: '5' });
     const wallet = new Contract({ id: T, abi: REENTER_WALLET_ABI, provider });
-    const before = await readProposal({ provider, address: D, id: 1n });
-    const v = await op(D, 'vote', { proposal: '1', voter: T, choice: 1, add: String(1000n * E8) });
-    const arm = (await wallet.functions.arm({ target: D, entry: v.call_contract.entry_point, args: v.call_contract.args }, { onlyOperation: true })).operation;
+    const before = await readProposal({ provider, address: S, dao: D, id: 1n });
+    const v = await op(S, 'vote', { dao: String(D), proposal: '1', voter: T, choice: 1, add: String(1000n * E8) });
+    const arm = (await wallet.functions.arm({ target: S, entry: v.call_contract.entry_point, args: v.call_contract.args }, { onlyOperation: true })).operation;
     // any call that asks the wallet's authority triggers it: here an approve from the wallet
     const trigger = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: T, spender: C, value: '1' }, { onlyOperation: true })).operation;
     const result = await raw(carol, [arm, trigger]);
     const last = Number((await wallet.functions.get_last_code({})).result?.value ?? 0);
     t.diagnostic(`caught failed vote: ${result === 'ok' ? `caller went on (inner code ${last})` : `whole transaction reverted: ${result.slice(0, 120)}`}`);
     if (result === 'ok') assert.ok(last !== 0 && last !== 99, 'the inner vote really ran and failed');
-    const after = await readProposal({ provider, address: D, id: 1n });
+    const after = await readProposal({ provider, address: S, dao: D, id: 1n });
     assert.deepEqual([after.yes, after.no, after.abstain, after.voters], [before.yes, before.no, before.abstain, before.voters]);
-    assert.deepEqual(await readBallot({ provider, address: D, id: 1n, voter: T }), { choice: 'none', locked: 0n, weight: 0n });
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id: 1n, voter: T }), { choice: 'none', locked: 0n, weight: 0n });
     // the lock is free: an honest vote still works
     await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '1' });
-    assert.equal((await readProposal({ provider, address: D, id: 1n })).yes, before.yes + E8);
+    assert.equal((await readProposal({ provider, address: S, dao: D, id: 1n })).yes, before.yes + E8);
   });
 
-  await t.test('attack: a token that keeps a fee on transfers can\'t back votes', async () => {
+  await t.test('attack: a token that keeps a fee on transfers can\'t back votes, and its DAO can\'t touch other DAOs\' tokens', async () => {
     const FEE = await deployTest('fee-token', FEE_TOKEN_ABI);
     const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider });
     assert.equal(await raw(alice, [(await fee.functions.mint({ to: A, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
-    const key = await chain.newAccount({ koin: '500', token: '0' });
-    key.provider = provider;
-    const G = key.getAddress();
-    assert.equal(await raw(key, await buildDeployOperations(G, bytecode, initArgs({ token: FEE }))), 'ok');
-    assert.equal(await raw(alice, await buildProposeOperations(G, { proposer: A, title: 'Fee', link: '', start_delay_hours: 0, days: 1 })), 'ok');
-    const v = await buildVoteOperations(G, { id: 1n, voter: A, choice: 1, add: 10n * E8, token: FEE, approve: false });
+    const held = await balance(TKN, S);
+    const G = await rawCreate(S, alice, { token: FEE });
+    assert.equal(await raw(alice, await buildProposeOperations(S, { dao: String(G), proposer: A, title: 'Fee', link: '', start_delay_hours: 0, days: 1 })), 'ok');
+    const v = await buildVoteOperations(S, { dao: G, id: 1n, voter: A, choice: 1, add: 10n * E8, token: FEE, approve: false });
     assert.match(await raw(alice, v), /did not deliver the full amount/);
-    assert.equal((await readProposal({ provider, address: G, id: 1n })).yes, 0n);
+    assert.equal((await readProposal({ provider, address: S, dao: G, id: 1n })).yes, 0n);
+    assert.equal(await balance(TKN, S), held, 'the other DAOs\' tokens are untouched');
   });
 
-  await t.test('attack: a contract the voter called for something else can\'t vote, withdraw or propose for them', async () => {
+  await t.test('attack: a DAO on an evil token can\'t move another DAO\'s tokens or call back in, even from inside its own transfer', async () => {
+    const EV = await deployTest('evil-token', EVIL_TOKEN_ABI);
+    const evil = new Contract({ id: EV, abi: EVIL_TOKEN_ABI, provider });
+    const mallory = await fresh('100');
+    const M = mallory.getAddress();
+    assert.equal(await raw(mallory, [(await evil.functions.mint({ to: M, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
+    const G = await rawCreate(S, mallory, { token: EV });
+    assert.equal(await raw(mallory, await buildProposeOperations(S, { dao: String(G), proposer: M, title: 'Evil', link: '', start_delay_hours: 0, days: 1 })), 'ok');
+    const held = await balance(TKN, S);
+    assert.ok(held > 0n, 'other DAOs have TKN locked in the contract');
+    const before1 = await readProposal({ provider, address: S, dao: D, id: 1n });
+    // 1: move TKN out of the shared contract to mallory; 2: call back into the DAO contract (withdraw alice's DAO 1 vote)
+    const steal = (await new Contract({ id: TKN, abi: utils.tokenAbi }).functions.transfer({ from: S, to: M, value: String(held) }, { onlyOperation: true })).operation.call_contract;
+    const back = (await op(S, 'withdraw', { dao: String(D), proposal: '1', voter: A })).call_contract;
+    const arm = (await evil.functions.arm({
+      target1: utils.encodeBase64url(utils.decodeBase58(TKN)), entry1: steal.entry_point, args1: steal.args,
+      target2: utils.encodeBase64url(utils.decodeBase58(S)), entry2: back.entry_point, args2: back.args,
+    }, { onlyOperation: true })).operation;
+    assert.equal(await raw(mallory, [arm]), 'ok');
+    // mallory votes in the evil DAO: the DAO contract calls EV.transfer, which then tries both calls
+    const v = await buildVoteOperations(S, { dao: G, id: 1n, voter: M, choice: 1, add: 10n * E8, token: EV, approve: false });
+    const result = await raw(mallory, v);
+    const codes = (await evil.functions.get_results({})).result ?? {};
+    t.diagnostic(`evil token vote: ${result === 'ok' ? `went on; inner calls ${codes.first}, ${codes.second}` : `whole transaction reverted: ${result.slice(0, 120)}`}`);
+    if (result === 'ok') {
+      assert.equal(codes.first, 2, 'moving TKN out of the shared contract was refused');
+      assert.equal(codes.second, 2, 'calling back into the DAO contract was refused');
+    } else {
+      assert.match(result, /not authorized|authorize/, 'TKN refused to move the shared contract\'s tokens');
+    }
+    // the call back into the DAO contract on its own: refused too (the lock is taken)
+    const armBack = async (target, c) => (await evil.functions.arm({
+      target1: target ? utils.encodeBase64url(utils.decodeBase58(target)) : '', entry1: c?.entry_point ?? 0, args1: c?.args ?? '', target2: '', entry2: 0, args2: '',
+    }, { onlyOperation: true })).operation;
+    assert.equal(await raw(mallory, [await armBack(S, back)]), 'ok');
+    const result2 = await raw(mallory, v);
+    const codes2 = (await evil.functions.get_results({})).result ?? {};
+    t.diagnostic(`evil token calling back in: ${result2 === 'ok' ? `went on; inner call ${codes2.first}` : `whole transaction reverted: ${result2.slice(0, 120)}`}`);
+    if (result2 === 'ok') assert.equal(codes2.first, 2);
+    else assert.match(result2, /busy|not signed|directly/);
+    assert.equal(await balance(TKN, S), held, 'every TKN of the other DAOs is still there');
+    assert.equal(await balance(TKN, M), 0n);
+    const after1 = await readProposal({ provider, address: S, dao: D, id: 1n });
+    assert.deepEqual([after1.yes, after1.no, after1.abstain, after1.voters], [before1.yes, before1.no, before1.abstain, before1.voters]);
+    assert.equal((await readBallot({ provider, address: S, dao: D, id: 1n, voter: A })).locked > 0n, true, 'alice\'s DAO 1 tokens are still locked for her');
+    // unarmed, the evil token votes in its own DAO, and that DAO's count is all it ever changes
+    assert.equal(await raw(mallory, [await armBack('', null)]), 'ok');
+    const was = (await readProposal({ provider, address: S, dao: G, id: 1n })).yes;
+    assert.equal(await raw(mallory, v), 'ok');
+    assert.equal((await readProposal({ provider, address: S, dao: G, id: 1n })).yes, was + 10n * E8);
+    assert.equal(await balance(TKN, S), held);
+  });
+
+  await t.test('attack: a contract the voter called for something else can\'t vote, withdraw, propose or make a DAO for them', async () => {
     const R = await deployTest('relay', RELAY_ABI);
-    const relayed = async (fn, args) => {
-      const inner = (await op(D, fn, args)).call_contract;
-      return (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: D, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
-    };
-    assert.equal(await raw(alice, [await relayed('get_settings', {})]), 'ok', 'the relay works for calls that need nobody\'s signature');
-    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: A, spender: D, value: String(E8) }, { onlyOperation: true })).operation;
-    const voteOp = (await vote(D, A, 1n, 1, E8)).at(-1).call_contract;
-    const relayedVote = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: D, entry: voteOp.entry_point, args: voteOp.args }, { onlyOperation: true })).operation;
-    assert.match(await raw(alice, [ap, relayedVote]), /must call this directly/);
+    const relay = async (inner) => (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: S, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const relayed = async (fn, args) => relay((await op(S, fn, args)).call_contract);
+    assert.equal(await raw(alice, [await relayed('get_info', {})]), 'ok', 'the relay works for calls that need nobody\'s signature');
+    const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: A, spender: S, value: String(E8) }, { onlyOperation: true })).operation;
+    const voteOp = (await vote(S, D, A, 1n, 1, E8)).at(-1).call_contract;
+    assert.match(await raw(alice, [ap, await relay(voteOp)]), /must call this directly/);
     await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '1' }); // a direct vote still works
-    assert.match(await raw(alice, [await relayed('withdraw', { proposal: '1', voter: A })]), /must call this directly/);
-    assert.match(await raw(alice, [await relayed('propose', { proposer: A, title: 'x', link: '', start_delay_hours: 0, days: 3 })]), /must call this directly/);
+    assert.match(await raw(alice, [await relayed('withdraw', { dao: String(D), proposal: '1', voter: A })]), /must call this directly/);
+    assert.match(await raw(alice, [await relayed('propose', { dao: String(D), proposer: A, title: 'x', link: '', start_delay_hours: 0, days: 3 })]), /must call this directly/);
+    assert.match(await raw(alice, [await relay((await buildCreateOperations(S, createArgs(A)))[0].call_contract)]), /must call this directly/);
   });
 
-  await t.test('allowances: a set-up account that sent anything is refused, and a DAO whose address gave one gets no votes', async () => {
-    const key = await chain.newAccount({ koin: '500', token: '0' });
-    key.provider = provider;
+  await t.test('allowances: an upload account that sent anything is refused, and a contract whose address gave one gets no votes', async () => {
+    const key = await fresh();
     const K = key.getAddress();
     const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: K, spender: C, value: String(1000n * E8) }, { onlyOperation: true })).operation;
     assert.equal(await raw(key, [ap]), 'ok');
-    await assert.rejects(deployDao({ provider, nodeUrl, signer: key, bytecode, network: 'test', form: rules }), /already sent transactions/);
-    // set up anyway, by hand: the page code then refuses to lock votes in it
-    assert.equal(await raw(key, await buildDeployOperations(K, bytecode, initArgs({ proposal_threshold: '0' }))), 'ok');
-    assert.equal((await readDao({ nodeUrl, provider, address: K })).ok, true);
-    await sendDaoAction({ provider, nodeUrl, signer: alice, dao: K, network: 'test', action: 'propose', form: { title: 'Trap', days: '1' } });
-    await assert.rejects(sendDaoAction({ provider, nodeUrl, signer: bob, dao: K, network: 'test', action: 'vote', id: 1n, choice: 'yes', amount: '5' }), /permission to move its tokens/);
+    await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: key, bytecode, network: 'test' }), /already sent transactions/);
+    // uploaded anyway, by hand: the page code then refuses to lock votes in it
+    assert.equal(await raw(key, buildDeployOperations(K, bytecode)), 'ok');
+    assert.equal((await readDaoContract({ nodeUrl, provider, address: K })).ok, true);
+    const made = await createDao({ provider, nodeUrl, signer: alice, contract: K, network: 'test', form: { ...rules, threshold: '0' } });
+    await sendDaoAction({ provider, nodeUrl, signer: alice, contract: K, dao: made.dao, network: 'test', action: 'propose', form: { title: 'Trap', days: '1' } });
+    await assert.rejects(sendDaoAction({ provider, nodeUrl, signer: bob, contract: K, dao: made.dao, network: 'test', action: 'vote', id: 1n, choice: 'yes', amount: '5' }), /permission to move its tokens/);
   });
 
   await t.test('stress: a max-supply token, a seeded random run of votes and withdrawals against a model, then every token ever made locked on one proposal', async (tt) => {
@@ -410,11 +521,10 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const third = U64_MAX / 3n;
     assert.equal(await raw(alice, [(await tok(alice).transfer({ from: A, to: B, value: String(third) }, { onlyOperation: true })).operation,
       (await tok(alice).transfer({ from: A, to: C, value: String(third) }, { onlyOperation: true })).operation]), 'ok');
-    const d2Key = await chain.newAccount({ koin: '500', token: '0' });
-    d2Key.provider = provider;
-    const D2 = d2Key.getAddress();
-    await deployDao({ provider, nodeUrl, signer: d2Key, bytecode, network: 'test', form: { name: 'Max club', token: MAXV, threshold: '0', quorum: '1', minDays: '1', maxDays: '14', passPercent: '50' } });
-    assert.equal(await raw(alice, await buildProposeOperations(D2, { proposer: A, title: 'Everything', link: '', start_delay_hours: 0, days: 3 })), 'ok');
+    // its own DAO in the same shared contract, next to the others
+    const otherHeld = await balance(TKN, S);
+    const D2 = (await createDao({ provider, nodeUrl, signer: carol, contract: S, network: 'test', form: { name: 'Max club', token: MAXV, threshold: '0', quorum: '1', minDays: '1', maxDays: '14', passPercent: '50' } })).dao;
+    assert.equal(await raw(alice, await buildProposeOperations(S, { dao: String(D2), proposer: A, title: 'Everything', link: '', start_delay_hours: 0, days: 3 })), 'ok');
     const people = { [A]: alice, [B]: bob, [C]: carol };
     const bal = new Map([[A, U64_MAX - 2n * third], [B, third], [C, third]]);
     const ballots = new Map([[A, { choice: 0, locked: 0n }], [B, { choice: 0, locked: 0n }], [C, { choice: 0, locked: 0n }]]);
@@ -436,17 +546,17 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       if (rng.next() < 0.7) {
         const choice = rng.pick([1, 2, 3, 1, 2, 3, 0, 4]);
         const add = rng.pick([0n, 1n, bal.get(who), bal.get(who) + 1n, rng.big(0n, bal.get(who))]);
-        r = await raw(s, await buildVoteOperations(D2, { id: 1n, voter: who, choice, add, token: MAXV, approve: true }));
+        r = await raw(s, await buildVoteOperations(S, { dao: D2, id: 1n, voter: who, choice, add, token: MAXV, approve: true }));
         ok = choice >= 1 && choice <= 3 && add <= bal.get(who) && b.locked + add > 0n;
         if (ok) { bal.set(who, bal.get(who) - add); b.locked += add; b.choice = choice; }
       } else {
-        r = await raw(s, await buildWithdrawOperations(D2, { id: 1n, voter: who }));
+        r = await raw(s, await buildWithdrawOperations(S, { dao: D2, id: 1n, voter: who }));
         ok = b.locked > 0n;
         if (ok) { bal.set(who, bal.get(who) + b.locked); b.locked = 0n; b.choice = 0; }
       }
       if (ok) { assert.equal(r, 'ok', `step ${i}`); tally.passed++; } else { assert.notEqual(r, 'ok', `step ${i} should be refused`); assert.doesNotMatch(r, /mana|nonce|rc_limit|rc limit|timeout/i, `step ${i}: refused for an unrelated reason`); tally.refused++; }
       if (i % 8 === 7) {
-        const p = await readProposal({ provider, address: D2, id: 1n });
+        const p = await readProposal({ provider, address: S, dao: D2, id: 1n });
         const want = totals();
         assert.deepEqual([p.yes, p.no, p.abstain, Number(p.voters)], [want.yes, want.no, want.abstain, want.voters], `step ${i}: totals`);
         for (const [w, v] of bal) assert.equal(await balance(MAXV, w), v, `step ${i}: balance of ${w}`);
@@ -456,16 +566,17 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(tally.passed > 0 && tally.refused > 0);
     // Every token that will ever exist, locked on one proposal: the totals reach exactly 2^64-1 and still read.
     for (const [w, s] of Object.entries(people)) {
-      if (bal.get(w) > 0n || ballots.get(w).locked === 0n) assert.equal(await raw(s, await buildVoteOperations(D2, { id: 1n, voter: w, choice: rng.pick([1, 2, 3]), add: bal.get(w), token: MAXV, approve: true })), 'ok');
+      if (bal.get(w) > 0n || ballots.get(w).locked === 0n) assert.equal(await raw(s, await buildVoteOperations(S, { dao: D2, id: 1n, voter: w, choice: rng.pick([1, 2, 3]), add: bal.get(w), token: MAXV, approve: true })), 'ok');
     }
-    const p = await readProposal({ provider, address: D2, id: 1n });
+    const p = await readProposal({ provider, address: S, dao: D2, id: 1n });
     assert.equal(p.yes + p.no + p.abstain, U64_MAX);
-    assert.equal(await balance(MAXV, D2), U64_MAX);
+    assert.equal(await balance(MAXV, S), U64_MAX);
     // Everyone takes their tokens back before the end: the totals go back to zero, nothing is stuck.
-    for (const [w, s] of Object.entries(people)) assert.equal(await raw(s, await buildWithdrawOperations(D2, { id: 1n, voter: w })), 'ok');
-    const q = await readProposal({ provider, address: D2, id: 1n });
+    for (const [w, s] of Object.entries(people)) assert.equal(await raw(s, await buildWithdrawOperations(S, { dao: D2, id: 1n, voter: w })), 'ok');
+    const q = await readProposal({ provider, address: S, dao: D2, id: 1n });
     assert.deepEqual([q.yes, q.no, q.abstain, Number(q.voters)], [0n, 0n, 0n, 0]);
-    assert.equal(await balance(MAXV, D2), 0n);
+    assert.equal(await balance(MAXV, S), 0n);
+    assert.equal(await balance(TKN, S), otherHeld, 'the other DAOs\' tokens never moved');
   });
 
   await t.test('the web page: make a DAO, start a vote, vote, take tokens back, vote from the shared link', async (tt) => {
@@ -515,13 +626,19 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     };
     const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
 
-    // 1. make a DAO
+    // 1. upload the shared contract from a new account, then make a DAO in it
     const { page, errors } = await openPage([{ name: 'Main', address: A }, { name: 'New', address: NEW }]);
     await page.goto(`${base}/dao-voting/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
     await page.selectOption('#wallet', A);
+    await page.click('summary:has-text("Put the shared DAO contract")');
+    await page.selectOption('#deploy-account', NEW);
+    await page.check('#deploy-confirm');
+    await page.click('#deploy');
+    await waitFor(page, 'deploy-status', /Done: the shared DAO contract is at/);
+    assert.equal(await page.inputValue('#dao-contract'), NEW);
     await page.click('summary:has-text("Make a new DAO")');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.fill('#new-token', TKN);
@@ -530,18 +647,21 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.fill('#new-min', '1');
     await page.fill('#new-max', '7');
     await page.fill('#new-pass', '60');
-    await page.selectOption('#deploy-account', NEW);
-    await page.check('#deploy-confirm');
-    await page.click('#deploy');
-    await waitFor(page, 'deploy-status', /Read the rules/);
-    assert.match(await page.textContent('#deploy-review'), /more than 60% of yes \+ no/);
-    await page.click('#deploy');
-    await waitFor(page, 'deploy-status', /Done: the DAO is at/);
-    assert.equal(await page.inputValue('#dao'), NEW);
+    await page.click('#create');
+    await waitFor(page, 'create-status', /Read the rules/);
+    assert.match(await page.textContent('#create-review'), /more than 60% of yes \+ no/);
+    await page.click('#create');
+    await waitFor(page, 'create-status', /Done: your DAO is number 1/);
+    assert.equal(await page.inputValue('#dao'), '1');
     await waitFor(page, 'rules', /nobody can change/);
     // names are shown as text, never as HTML
     assert.equal(await page.locator('#rules b').count(), 0);
     assert.match(await page.textContent('#rules'), /<b>Page club<\/b>/);
+    // All DAOs lists it
+    await page.click('#list-daos');
+    await page.waitForFunction(() => document.querySelectorAll('#dao-list button').length === 1);
+    await page.click('#dao-list button');
+    await waitFor(page, 'rules', /DAO 1/);
 
     // 2. start a vote
     await page.fill('#title', 'Paint the <i>fence</i>?');
@@ -563,7 +683,8 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await balance(TKN, NEW), 1250000000n);
     assert.match(await page.textContent('#proposals'), /You locked 12\.5 TKN and vote yes/);
     const link = await page.textContent('#share-link');
-    assert.match(link, /dao=/);
+    assert.match(link, new RegExp(`contract=${NEW}`));
+    assert.match(link, /dao=1/);
     assert.match(link, /proposal=1/);
 
     // 4. take tokens back (before the end: the vote goes too)
@@ -588,7 +709,7 @@ test('DAO voting on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await waitFor(voter.page, 'vote-status', /Press "Vote" again/);
     await voter.page.click('#proposals button:has-text("Vote")');
     await waitFor(voter.page, 'vote-status', /Done: your vote on 1 is in/);
-    const p = await readProposal({ provider, address: NEW, id: 1n });
+    const p = await readProposal({ provider, address: NEW, dao: 1n, id: 1n });
     assert.deepEqual([p.yes, p.no, p.voters], [0n, 3n * E8, 1]);
     assert.deepEqual(voter.errors, []);
   });

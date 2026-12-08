@@ -17,8 +17,12 @@ const body = (fn) => {
   return src.slice(at, src.indexOf('\n  }\n', at));
 };
 
-test('generated files match messages.js (run: node scripts/contract-codegen.js tools/dao-voting/contract)', () => {
+test('generated files match messages.js (run: node scripts/contract-codegen.js tools/dao-voting/contract)', async () => {
   for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
+  // and the TEST ONLY evil token of the end-to-end test
+  const evil = await import('../e2e/contracts/evil-token/messages.js');
+  const at = new URL('../e2e/contracts/evil-token/', import.meta.url);
+  for (const [file, text] of Object.entries(filesFor(evil))) assert.equal(readFileSync(new URL(file, at), 'utf8'), text, `evil-token ${file}`);
 });
 
 test('entry points are the first 4 bytes of sha256(method name)', () => {
@@ -37,8 +41,8 @@ test('the page offers exactly the build CI makes', () => {
 });
 
 test('read-only methods are marked as reads', () => {
-  for (const m of ['get_settings', 'get_proposal', 'get_proposals', 'get_ballot']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, true, m);
-  for (const m of ['initialize', 'propose', 'vote', 'withdraw']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, false, m);
+  for (const m of ['get_info', 'get_dao', 'get_daos', 'get_proposal', 'get_proposals', 'get_ballot']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, true, m);
+  for (const m of ['create_dao', 'propose', 'vote', 'withdraw']) assert.equal(DAO_VOTING_ABI.methods[m].read_only, false, m);
 });
 
 test('authorize lets only the contract itself act for its address; no owner, no upgrade', () => {
@@ -48,14 +52,21 @@ test('authorize lets only the contract itself act for its address; no owner, no 
   assert.doesNotMatch(src, /announce_upgrade|set_owner|set_settings|pause\(|mint\(/);
 });
 
-test('initialize runs once and needs the DAO address\'s own signature', () => {
-  const b = body('initialize');
-  assert.match(b, /s\.token\.length == 0, "already set up"/);
-  assert.match(b, /this\._signedByContractKey\(\)/);
+test('one shared contract: anyone makes a DAO (signed by its creator, who gets no powers); every key holds the DAO number', () => {
+  const b = body('create_dao');
+  assert.match(b, /this\._requireAuthority\(args\.creator, "creator"\)/);
+  assert.match(b, /n\.id = i\.dao_count \+ 1;/);
+  assert.doesNotMatch(src, /initialize|_signedByContractKey/);
+  // nothing reads a proposal or ballot without its DAO number in the key, and a proposal must belong to its DAO
+  assert.doesNotMatch(src, /this\.(proposals|ballots)\.(get|put)\(idKey\(/);
+  assert.match(src, /p\.id == id && p\.dao == d, "no proposal with that number in this DAO"/);
+  for (const fn of ['propose', 'vote', 'withdraw']) assert.match(body(fn), /const s = this\._dao\(args\.dao\);/, fn);
+  // the creator can't change anything later: no method takes a DAO's rules after create_dao
+  assert.doesNotMatch(src, /set_dao|update_dao|change_rules/);
 });
 
 test('every change takes the reentrancy lock first and unlocks after the token calls', () => {
-  for (const fn of ['initialize', 'propose', 'vote', 'withdraw']) {
+  for (const fn of ['create_dao', 'propose', 'vote', 'withdraw']) {
     const b = body(fn);
     const lock = b.indexOf('this._enter();');
     assert.ok(lock > 0 && lock < b.indexOf('\n', b.indexOf('{')) + 30, `${fn}: lock is the first step`);

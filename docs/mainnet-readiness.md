@@ -19,7 +19,7 @@ before anything went to mainnet.
 | Token lock and staking (`tools/token-lock`) | **Pass** | nothing |
 | 2-of-3 multisig (`tools/multisig`) | **Pass** (after this PR's fix) | nothing |
 | Escrow (`tools/escrow`) | **Pass** | Carl's upload (and A Few Pools' page, if it uses this contract) |
-| DAO voting (`tools/dao-voting`) | **Pass** | nothing |
+| DAO voting (`tools/dao-voting`) | **Pass** (shared contract `/2`, 2026-12-08: retested and reviewed) | Carl's upload (one shared contract for every DAO) |
 | Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
 | Airdrop claims (`tools/airdrop-claims`) | **Pass** (PR 64's fixes merged inside PR 84) | Carl's upload |
 | Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
@@ -169,7 +169,12 @@ and take and cancel-by-anyone can never both work at the same moment. **Risk tha
 chosen by the other side runs code inside your transaction. On mainnet the page refuses tokens that are
 not on the verified list unless you tick a risk box, and third parties never cancel such deals.
 
-### DAO voting (no contract change)
+### DAO voting (shared contract, 2026-12-08)
+
+Carl chose one shared DAO contract (template `koinos-tools-dao-voting/2`) instead of one upload per DAO: it is
+uploaded once, then anyone makes a DAO in it for about 1 KOIN of Mana. Same voting rules as `/1` (which never
+went to mainnet), with every proposal and ballot keyed by its DAO number. Retested end to end (two DAOs on one
+token kept apart, the attacks, the stress run) and reviewed independently before merge.
 
 No contract finding; double voting, flash votes and every edge time hold. Documented: a proposal
 threshold of 0 lets anyone start votes (spam), and the same tokens can start many proposals. Pick a real
@@ -351,7 +356,8 @@ different from what is written here.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull
    request, and the page then uses it.
 
-**Per-person contracts** (launch token, token lock, multisig, DAO, polls) need no upload from you. Anyone
+**Per-person contracts** (launch token, token lock, multisig, polls) need no upload from you. The DAO
+voting contract is shared: one upload, then every DAO is made inside it. Anyone
 uses them from the page. For your first real one, start small: launch a test token with a tiny supply,
 or put a small amount in a token lock, and check the result on the page before doing anything big.
 
