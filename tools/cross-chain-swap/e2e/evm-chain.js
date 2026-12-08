@@ -2,6 +2,7 @@
 // Its accounts are Hardhat's public development accounts, unlocked inside the node, so transactions are sent
 // with eth_sendTransaction and the test never handles a key. TEST ONLY.
 import { spawn } from 'node:child_process';
+import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -14,9 +15,21 @@ export async function startEvmChain({ port, chainId = 31337, log = () => {} }) {
   });
   child.stderr.on('data', (d) => log(String(d).trim()));
   const url = `http://127.0.0.1:${port}`;
+  // One fresh connection per call (no keep-alive). With fetch's pooled sockets, a long run sometimes reused a socket
+  // the node had just closed for idling, and the call failed with "fetch failed" (seen in CI, 2026-12-08).
+  const post = (text) => new Promise((resolve, reject) => {
+    const req = request(url, { method: 'POST', agent: false, headers: { 'content-type': 'application/json', connection: 'close', 'content-length': Buffer.byteLength(text) } }, (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { reject(e); } });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end(text);
+  });
   const raw = async (method, params = []) => {
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-    const body = await res.json();
+    const body = await post(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }));
     if (body.error) throw Object.assign(new Error(body.error.message), { data: body.error.data });
     return body.result;
   };
