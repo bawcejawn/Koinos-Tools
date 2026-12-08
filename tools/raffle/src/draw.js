@@ -137,6 +137,44 @@ export async function draw({ ids, blockIds, publishedHash = null, winners = 1 })
   };
 }
 
+// ---------- free-entry rules the host publishes with the draw ----------
+
+export const RULE_LIMIT = 160;
+
+function oneLine(value, label) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) throw new Error(`${label}: type a short line.`);
+  if (text.length > RULE_LIMIT) throw new Error(`${label}: keep it under ${RULE_LIMIT} characters.`);
+  if (/[<>]/.test(text)) throw new Error(`${label}: leave out < and >.`);
+  if (/https?:|www\./i.test(text)) throw new Error(`${label}: leave web links out of the rules. The draw post already has the check link.`);
+  return text;
+}
+
+/**
+ * Plain official rules for a free giveaway. Refuses a paid entry. Not legal advice:
+ * the text says so, so a host with a valuable prize still asks a lawyer.
+ */
+export function officialRulesText({ prize, host, who, how, free }) {
+  if (!free) throw new Error('Tick “Entry is free” before you lock the list. This page is only for free giveaways.');
+  const fields = {
+    prize: oneLine(prize, 'Prize'),
+    host: oneLine(host, 'Host'),
+    who: oneLine(who, 'Who may enter'),
+    how: oneLine(how, 'How to enter'),
+  };
+  return [
+    'Official rules (plain words)',
+    'Entry is free. You do not buy anything, pay anyone, or hold a token to enter.',
+    `Prize: ${fields.prize}`,
+    `Host: ${fields.host}`,
+    `Who may enter: ${fields.who}`,
+    `How to enter: ${fields.how}`,
+    'No purchase necessary. Buying something does not give you a better chance.',
+    'Winners come from future Koinos blocks after this list is published. Anyone can press Draw and check.',
+    'This is a plain template, not legal advice. If the prize is worth real money, have a lawyer read it before you post.',
+  ].join('\n');
+}
+
 // ---------- what the host publishes, and the link to check it ----------
 
 export function checkAnnouncement({ hash, start, winners }) {
@@ -148,16 +186,18 @@ export function checkAnnouncement({ hash, start, winners }) {
   return { hash: String(hash), start: t, winners: w };
 }
 
-export function announcementText({ hash, start, winners, entries, networkLabel, link, startTime }) {
+export function announcementText({ hash, start, winners, entries, networkLabel, link, startTime, rules = '' }) {
   const when = Number.isFinite(startTime) ? ` (about ${new Date(startTime).toUTCString()})` : '';
-  return [
+  const lines = [
     `Raffle draw on ${networkLabel} (${SPEC_VERSION} method)`,
     `Entries: ${entries}`,
     `Entry list fingerprint (SHA-256): ${hash}`,
     `Winners: ${winners}, plus ${ALTERNATES} alternates`,
     `Deciding blocks: the ${DECIDING_BLOCKS} blocks from height ${start}${when}`,
     `Check it yourself: ${link}`,
-  ].join('\n');
+  ];
+  if (rules) lines.push('', String(rules));
+  return lines.join('\n');
 }
 
 export function resultText(r, { start, heights, networkLabel }) {
