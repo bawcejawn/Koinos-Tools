@@ -1,0 +1,85 @@
+// The Koin clicker daily page in a real browser (Chromium), with a fake clock. It must never read a node: every
+// request that is not this test's own site is blocked. Run it with:  npm run test:koin-clicker  (needs Playwright's Chromium).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
+import { goldWindows } from '../src/koin-clicker.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+
+test('koin-clicker page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const base = `${site}/koin-clicker/`;
+
+  await t.test('play 30 seconds: taps score, an empty bar says so, gold is worth 5, the best is kept today', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers: {} });
+    await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
+    await page.goto(`${base}?seed=77`);
+    assert.ok(await page.locator('#coin').isDisabled());
+    await page.click('#start');
+    // 25 quick taps at the start: 20 score, then the bar is empty
+    for (let i = 0; i < 25; i += 1) await page.locator('#coin').dispatchEvent('pointerdown');
+    assert.match(await page.textContent('#status'), /Out of Mana/);
+    assert.match(await page.textContent('#points'), /^\d+ points$/);
+    // wait for the first gold moment and tap it
+    const gold = goldWindows(77)[0];
+    await page.clock.runFor(gold.start + 100);
+    assert.equal(await page.textContent('#coin'), 'GOLD ×5');
+    const before = Number((await page.textContent('#points')).split(' ')[0]);
+    await page.locator('#coin').dispatchEvent('pointerdown');
+    const after = Number((await page.textContent('#points')).split(' ')[0]);
+    assert.equal(after - before, 5);
+    // keyboard: Space taps too
+    await page.clock.runFor(2000);
+    await page.locator('#coin').press('Space');
+    // run out the clock
+    await page.clock.runFor(30_000);
+    await page.waitForSelector('#end:not([hidden])');
+    assert.ok(await page.locator('#coin').isDisabled());
+    assert.match(await page.textContent('#final'), /points · new best today!/);
+    assert.match(await page.textContent('#lesson'), /Mana/);
+    assert.match(await page.textContent('#share'), /^Koin clicker \(set 77\): \d+ points, \d+ gold taps/);
+    assert.match(await page.textContent('#best'), /Today's best: \d+/);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.koin-clicker.best.v1')));
+    assert.equal(saved.day, 20261208);
+    // play again with no taps: no new best, the record stays
+    await page.click('#again');
+    await page.clock.runFor(31_000);
+    await page.waitForSelector('#end:not([hidden])');
+    assert.doesNotMatch(await page.textContent('#final'), /new best/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.koin-clicker.best.v1')).best), saved.best);
+    assert.equal(node.calls.length, 0);
+    assert.deepEqual(seen.errors, []);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+  });
+
+  await t.test('a broken saved record shows no best and the game still plays', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: {} });
+    await page.addInitScript(() => localStorage.setItem('koinos-tools.koin-clicker.best.v1', '{oops'));
+    await page.goto(base);
+    assert.equal(await page.textContent('#best'), '');
+    await page.click('#start');
+    await page.locator('#coin').dispatchEvent('pointerdown');
+    assert.match(await page.textContent('#points'), /^[15] points$/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+});

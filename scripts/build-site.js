@@ -90,6 +90,7 @@ export const TOOL_SOURCES = [
   'tools/this-week/src',
   'tools/spot-the-fake/src',
   'tools/trivia-daily/src',
+  'tools/koin-clicker/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

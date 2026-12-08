@@ -423,5 +423,13 @@ export const TOOLS = [
   "icon": "❓",
   "tagline": "Five quick questions about Koinos a day",
   "category": "play"
+ },
+ {
+  "id": "koin-clicker",
+  "page": "koin-clicker",
+  "name": "Koin clicker daily",
+  "icon": "🪙",
+  "tagline": "Tap the coin for 30 seconds, once a day",
+  "category": "play"
  }
 ];

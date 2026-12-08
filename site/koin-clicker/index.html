@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Koin clicker daily · Koinos Tools</title>
+  <meta name="description" content="Tap a big KOIN coin for 30 seconds. Every tap uses Mana that refills, so a steady rhythm wins.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🪙</span><h1>Koin clicker daily</h1></div>
+    <p class="tagline">Tap the coin for 30 seconds, once a day.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>30 seconds</li><li>Teaches Mana</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Tap a big coin for 30 seconds. Every tap uses 1 Mana from the bar, and the bar refills by itself.
+          Sometimes the coin turns gold: a tap is then worth 5.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It is how Koinos works: sends use Mana, Mana comes back at a steady rate, and with an empty bar nothing
+          happens. Mashing runs you dry; a steady rhythm wins.</p>
+        <p class="example"><strong>Example:</strong> you mash, hit an empty bar ten times, then play again tapping
+          steadily, save Mana for the gold coin, and beat your score.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Start</strong>, then tap the coin (or press Space).</li>
+      <li>Watch the Mana bar. When it is empty, wait a moment.</li>
+      <li>Tap fast when the coin turns gold. At the end, copy your score to share.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
+      Today's best score stays only in this browser.</p>
+
+    <section id="game" class="clicker" aria-label="Koin clicker">
+      <div class="clicker-top"><span id="time">30.0 s</span><span id="points">0 points</span><span id="best"></span></div>
+      <div class="clicker-mana" aria-label="Mana"><span id="mana-bar"></span></div>
+      <p id="mana-words" class="clicker-mana-words">Mana: 20 of 20</p>
+      <button id="coin" class="clicker-coin" type="button" aria-label="Tap the coin" disabled>KOIN</button>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <p class="actions"><button id="start" type="button">Start</button></p>
+      <div id="end" class="fake-end" hidden>
+        <p id="final" class="fake-final"></p>
+        <p id="lesson"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <p class="actions"><button id="again" type="button">Play again</button> <a class="button secondary" href="../mana-calculator/">How much Mana do I have?</a></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>The same rules in your own game (Node.js 22 or a browser): every tap is a function of time.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { newGame, tap, view, daySeed } from './tools/koin-clicker/src/koin-clicker.js';
+
+let game = newGame({ seed: daySeed(), now: Date.now() });
+({ game } = tap(game, Date.now()));
+console.log(view(game, Date.now()));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The bar holds 20 Mana and refills 5 a second. Every tap uses 1; a tap on an empty bar scores nothing.</li>
+        <li>The gold moments come from today's date, so everyone gets the same ones today. Nothing is read from a node.</li>
+        <li>Today's best is kept in this browser only (no address, no key). Saving scores on chain comes with the game kit.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Clicker games are everywhere; none teaches how Koinos Mana works.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koin-clicker">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

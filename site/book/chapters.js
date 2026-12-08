@@ -591,6 +591,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['trivia-daily'],
       },
+      {
+        id: 'koin-clicker',
+        text: 'Sam taps the coin. Each tap uses Mana. Tap too fast and the bar runs dry, so Sam taps steadily.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['koin-clicker'],
+      },
     ],
   },
   {
