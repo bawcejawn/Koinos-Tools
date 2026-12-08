@@ -47,10 +47,11 @@ Merge order so far: 139, then 140, then the Kondor pull request on this branch. 
 7. https://github.com/bawcejawn/Koinos-Tools/pull/148 Book: shuffle quiz answers and show a hint (book review 7).
 8. https://github.com/bawcejawn/Koinos-Tools/pull/149 Book: the swap link no longer opens KOIN to UP (book review 10, link only).
 9. https://github.com/bawcejawn/Koinos-Tools/pull/150 Docs: FLOUR and the Mana sponsor are set up (book review 14).
+10. https://github.com/bawcejawn/Koinos-Tools/pull/160 Book: practice coins are called practice bun and practice flour (book review 4, the rename only).
 
 ## In progress
 
-This branch `cursor/book-practice-coin-names-ade6`: the practice coins the reader sees are called practice bun and practice flour. The saved ids stay BUN and FLOUR. FLOUR claim amounts are unchanged. Pull request link goes here when opened.
+https://github.com/bawcejawn/Koinos-Tools/pull/160 renames the practice coins to practice bun and practice flour. Saved ids stay BUN and FLOUR. Ready after CI is green.
 
 https://github.com/bawcejawn/Koinos-Tools/pull/150 updates the readiness doc. FLOUR and the sponsor are set up and funded. Ready after CI is green.
 
