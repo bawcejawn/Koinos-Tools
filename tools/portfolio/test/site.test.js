@@ -12,10 +12,16 @@ const app = read('site/portfolio/app.js');
 const lib = read('tools/portfolio/src/portfolio.js');
 
 test('the page and the library show chain data as text only, and have no key or seed fields', () => {
-  for (const code of [app, lib]) {
+  const goals = read('tools/portfolio/src/goals.js');
+  for (const code of [app, lib, goals]) {
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-    assert.doesNotMatch(code, /privateKey|signTransaction|submit_transaction|kondor|localStorage|sessionStorage/i);
+    assert.doesNotMatch(code, /privateKey|signTransaction|submit_transaction|kondor|sessionStorage/i);
   }
+  assert.doesNotMatch(lib, /localStorage/i);
+  assert.doesNotMatch(goals, /localStorage/i);
+  // One goal (a name and a number) is the only thing the page stores.
+  assert.match(app, /localStorage\.setItem\(GOAL_STORAGE_KEY/);
+  assert.match(goals, /koinos-tools\.portfolio-goal/);
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);
   assert.ok(fields.length >= 6);

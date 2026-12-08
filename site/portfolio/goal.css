@@ -1,0 +1,23 @@
+/* Savings goal on the portfolio page (Part B upgrade 19). */
+.goal-card { margin: 1rem 0 1.2rem; }
+.goal-card .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.goal-card .actions button { min-height: 44px; }
+.goal-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin: .4rem 0;
+}
+.goal-fill { height: 100%; width: 0; background: #1f8a4c; border-radius: 999px; }
+.goal-cheer {
+  background: #e8f6ee;
+  color: #145c32;
+  border-radius: 8px;
+  padding: .7rem .85rem;
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .goal-card .actions button { flex: 1 1 100%; }
+}
