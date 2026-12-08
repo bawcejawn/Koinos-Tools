@@ -1,0 +1,310 @@
+// A Few Pools' EVM escrow with a fee (tools/escrow/evm/EscrowFee.sol, afp-escrow-fee/1) on a local Hardhat chain.
+// TEST ONLY. Checks every rule, every coin, the fee limits, the attacks (fee-on-transfer tokens, reentry, frozen
+// wallets), and a random run that checks after every step that the contract holds exactly what open deals put in.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { compile, ESCROW_SOL } from '../../cross-chain-swap/evm/build.js';
+import { NATIVE, readEvmBalance, selector } from '../../cross-chain-swap/src/evm.js';
+import { buildEvmTestContracts } from '../../cross-chain-swap/e2e/build-test-contracts.js';
+import { reverted, startEvmChain } from '../../cross-chain-swap/e2e/evm-chain.js';
+import { ESCROW_GAS, buildEvmCancel, buildEvmMake, buildEvmTake, checkEvmEscrow, dealIdFromReceipt, escrowDeployData, maxEscrowFee, readEvmDeal } from '../src/evm-escrow.js';
+
+const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+const addrWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+const hex = (v) => `0x${BigInt(v).toString(16)}`;
+const MAKE = selector('make(address,uint256,address,uint256,address,uint64)');
+const TAKE = selector('take(uint256,uint256,uint256)');
+const CANCEL = selector('cancel(uint256)');
+const RETURN = selector('returnExpired(uint256)');
+const fee = (v) => (BigInt(v) * 15n) / 10000n;
+
+// A tiny seeded random source, so a failing run can be repeated with FUZZ_SEED.
+function rng(seed) {
+  let s = BigInt(seed) || 1n;
+  return (n) => {
+    s = (s * 6364136223846793005n + 1442695040888963407n) & 0xffffffffffffffffn;
+    return Number((s >> 33n) % BigInt(n));
+  };
+}
+
+test('EVM escrow with fee (afp-escrow-fee/1) on a local chain', { timeout: 10 * 60_000 }, async (t) => {
+  const evm = await startEvmChain({ port: 18655 });
+  t.after(() => evm.stop());
+  const built = compile('EscrowFee', ESCROW_SOL);
+  assert.equal(createHash('sha256').update(Buffer.from(built.runtime.slice(2), 'hex')).digest('hex'),
+    readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim(), 'tests run the published build');
+  const T = buildEvmTestContracts();
+  const [D, M, K, X, FEE] = evm.accounts.map((a) => a.toLowerCase()); // deployer, maker, taker, stranger, fee wallet
+  const enc = (s, d) => `${'40'.padStart(64, '0')}${d.toString(16).padStart(64, '0')}${s.length.toString(16).padStart(64, '0')}${Buffer.from(s).toString('hex').padEnd(64, '0')}`;
+  const deploy = async (code) => (await evm.deploy(D, code)).toLowerCase();
+  const E = await deploy(`${built.bytecode}${addrWord(FEE)}`);
+  const USDC = await deploy(`${T.FreezableToken}`);
+  const WETH = await deploy(`${T.TestToken}${enc('WETH', 18)}`);
+  const USDT = await deploy(T.NoReturnToken);
+
+  const call = async (c, data) => (await evm.raw('eth_call', [{ to: c, data }, 'latest'])).slice(2);
+  const nowTs = async () => Number(BigInt((await evm.raw('eth_getBlockByNumber', ['latest', false])).timestamp));
+  const dealCount = async () => BigInt(`0x${await call(E, selector('dealCount()'))}`);
+  const readDeal = async (id) => {
+    const out = await call(E, `${selector('getDeal(uint256)')}${word(id)}`);
+    const w = (i) => BigInt(`0x${out.slice(64 * i, 64 * (i + 1))}`);
+    const a = (i) => `0x${out.slice(64 * i + 24, 64 * (i + 1))}`;
+    return { maker: a(0), taker: a(1), sellToken: a(2), sellAmount: w(3), wantToken: a(4), wantAmount: w(5), deadline: w(6), state: Number(w(9)), payFee: w(10), getFee: w(11) };
+  };
+  const bal = (token, who) => readEvmBalance(evm.url, token, who);
+  // gives `who` `amount` of a test token and lets the escrow pull it
+  const fund = async (token, who, amount) => {
+    if (token === NATIVE) return;
+    await evm.send(D, { to: token, data: `${selector('mint(address,uint256)')}${addrWord(who)}${word(amount)}` });
+    await evm.send(who, { to: token, data: `${selector('approve(address,uint256)')}${addrWord(E)}${word(amount)}` });
+  };
+  const make = async ({ from = M, sell = WETH, sellAmount = 10n ** 18n, want = USDC, wantAmount = 3000n * 10n ** 6n, taker = NATIVE, days = 7, value } = {}) => {
+    await fund(sell, from, sellAmount);
+    await evm.send(from, {
+      to: E, data: `${MAKE}${addrWord(sell)}${word(sellAmount)}${addrWord(want)}${word(wantAmount)}${addrWord(taker)}${word((await nowTs()) + days * 86400)}`,
+      value: hex(value ?? (sell === NATIVE ? sellAmount : 0n)), gas: hex(500_000),
+    });
+    return dealCount();
+  };
+  const take = async (id, { from = K, payFee, getFee, value, fundIt = true } = {}) => {
+    const d = await readDeal(id);
+    const pf = payFee ?? fee(d.wantAmount);
+    const gf = getFee ?? fee(d.sellAmount);
+    if (fundIt) await fund(d.wantToken, from, d.wantAmount + pf);
+    return evm.send(from, { to: E, data: `${TAKE}${word(id)}${word(pf)}${word(gf)}`, value: hex(value ?? (d.wantToken === NATIVE ? d.wantAmount + pf : 0n)), gas: hex(600_000) });
+  };
+
+  await t.test('the fee wallet is fixed at deploy; a zero fee wallet is refused', async () => {
+    assert.equal(`0x${(await call(E, selector('feeTo()'))).slice(24)}`, FEE);
+    assert.notEqual(await reverted(evm.deploy(D, `${built.bytecode}${word(0)}`)), 'ok');
+  });
+
+  await t.test('token for token: the maker gets exactly the price, the taker the rest, the fee wallet both fees', async () => {
+    const id = await make();
+    const d = await readDeal(id);
+    const before = { mU: await bal(USDC, M), kW: await bal(WETH, K), fU: await bal(USDC, FEE), fW: await bal(WETH, FEE) };
+    assert.equal(await reverted(take(id)), 'ok');
+    assert.equal(await bal(USDC, M) - before.mU, d.wantAmount, 'maker: exactly what they asked');
+    assert.equal(await bal(WETH, K) - before.kW, d.sellAmount - fee(d.sellAmount), 'taker: the tokens less 0.15%');
+    assert.equal(await bal(USDC, FEE) - before.fU, fee(d.wantAmount));
+    assert.equal(await bal(WETH, FEE) - before.fW, fee(d.sellAmount));
+    assert.equal(await bal(USDC, E), 0n);
+    assert.equal(await bal(WETH, E), 0n);
+    const after = await readDeal(id);
+    assert.deepEqual([after.state, after.taker, after.payFee, after.getFee], [2, K, fee(d.wantAmount), fee(d.sellAmount)]);
+    assert.match(await reverted(take(id)), /no open deal/, 'a deal is taken once');
+  });
+
+  await t.test('the chain\'s own coin on either side, and a token that returns nothing (USDT style)', async () => {
+    const a = await make({ sell: NATIVE, sellAmount: 2n * 10n ** 18n, want: USDT, wantAmount: 5000n * 10n ** 6n });
+    const feeEth = await bal(NATIVE, FEE);
+    assert.equal(await reverted(take(a)), 'ok');
+    assert.equal(await bal(NATIVE, FEE) - feeEth, fee(2n * 10n ** 18n));
+    assert.equal(await bal(USDT, FEE), fee(5000n * 10n ** 6n));
+    assert.equal(await bal(NATIVE, E), 0n);
+    const b = await make({ sell: USDT, sellAmount: 100n * 10n ** 6n, want: NATIVE, wantAmount: 10n ** 16n });
+    const mEth = await bal(NATIVE, M);
+    assert.match(await reverted(take(b, { value: 10n ** 16n })), /send exactly the amount/, 'the fee must be sent too');
+    assert.equal(await reverted(take(b)), 'ok');
+    assert.equal(await bal(NATIVE, M) - mEth, 10n ** 16n);
+  });
+
+  await t.test('fees: up to 0.15% of each side, zero allowed, more refused', async () => {
+    const id = await make();
+    const d = await readDeal(id);
+    assert.match(await reverted(take(id, { payFee: fee(d.wantAmount) + 1n })), /at most 0.15%/);
+    assert.match(await reverted(take(id, { getFee: fee(d.sellAmount) + 1n })), /at most 0.15%/);
+    assert.equal(await reverted(take(id, { payFee: 0n, getFee: 0n })), 'ok', 'a smaller fee (the $30 cap) is fine');
+  });
+
+  await t.test('who may take, cancel and return; deadlines', async () => {
+    const only = await make({ taker: K });
+    assert.match(await reverted(take(only, { from: X })), /another wallet/);
+    assert.match(await reverted(take(only, { from: M })), /own deal/);
+    assert.match(await reverted(evm.send(X, { to: E, data: `${CANCEL}${word(only)}` })), /only the maker/);
+    assert.match(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(only)}` })), /not yet/);
+    const w = await bal(WETH, M);
+    assert.equal(await reverted(evm.send(M, { to: E, data: `${CANCEL}${word(only)}` })), 'ok');
+    assert.equal(await bal(WETH, M) - w, 10n ** 18n, 'cancel returns everything, no fee');
+    assert.match(await reverted(take(only)), /no open deal/);
+
+    const late = await make({ days: 1 });
+    await evm.later(86400);
+    assert.match(await reverted(take(late)), /deadline has passed/);
+    const w2 = await bal(WETH, M);
+    assert.equal(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(late)}` })), 'ok', 'anyone can return it');
+    assert.equal(await bal(WETH, M) - w2, 10n ** 18n, 'to the maker only');
+  });
+
+  await t.test('make rules', async () => {
+    const at = await nowTs();
+    const m = (sell, sa, want, wa, taker, dl, value = 0n) => reverted(evm.send(M, { to: E, data: `${MAKE}${addrWord(sell)}${word(sa)}${addrWord(want)}${word(wa)}${addrWord(taker)}${word(dl)}`, value: hex(value), gas: hex(500_000) }));
+    assert.match(await m(NATIVE, 1n, NATIVE, 1n, NATIVE, at + 999, 1n), /different tokens/);
+    assert.match(await m(NATIVE, 0n, USDC, 1n, NATIVE, at + 999), /more than 0/);
+    assert.match(await m(NATIVE, 1n, USDC, 0n, NATIVE, at + 999, 1n), /more than 0/);
+    assert.match(await m(NATIVE, 1n, USDC, 1n, M, at + 999, 1n), /bad taker/);
+    assert.match(await m(NATIVE, 1n, USDC, 1n, NATIVE, at, 1n), /in the future/);
+    assert.match(await m(NATIVE, 1n, USDC, 1n, NATIVE, at + 367 * 86400, 1n), /366 days/);
+    assert.match(await m(NATIVE, 2n, USDC, 1n, NATIVE, at + 999, 1n), /exactly the amount/);
+    assert.match(await m(NATIVE, 1n, X, 1n, NATIVE, at + 999, 1n), /token contract/, 'a wallet is not a token');
+    await fund(WETH, M, 5n);
+    assert.match(await m(WETH, 5n, USDC, 1n, NATIVE, at + 999, 1n), /no coins with a token/);
+  });
+
+  await t.test('fee-on-transfer tokens are refused on both sides', async () => {
+    const FT = await deploy(T.FeeToken);
+    await fund(FT, M, 10n ** 18n);
+    assert.match(await reverted(make({ sell: FT })), /full amount/);
+    const id = await make({ want: FT, wantAmount: 10n ** 18n });
+    assert.match(await reverted(take(id)), /full amount/);
+    assert.equal((await readDeal(id)).state, 1, 'still open');
+  });
+
+  await t.test('a frozen fee wallet makes the whole take fail and nothing moves; with no fee in that token it goes through', async () => {
+    const id = await make({ want: USDC, wantAmount: 10n ** 6n });
+    await evm.send(D, { to: USDC, data: `${selector('freeze(address,bool)')}${addrWord(FEE)}${word(1)}` });
+    const kU = await bal(USDC, K);
+    assert.notEqual(await reverted(take(id)), 'ok');
+    assert.equal((await readDeal(id)).state, 1);
+    assert.equal(await bal(USDC, K), kU + 10n ** 6n + fee(10n ** 6n), 'the taker keeps their USDC (funded, not taken)');
+    assert.equal(await reverted(take(id, { payFee: 0n, fundIt: false })), 'ok', 'with no USDC fee nothing goes to the frozen wallet');
+    await evm.send(D, { to: USDC, data: `${selector('freeze(address,bool)')}${addrWord(FEE)}${word(0)}` });
+  });
+
+  await t.test('reentry from a token is refused (busy), and the take still pays everyone once', async () => {
+    const R = await deploy(T.ReenterToken);
+    const exp = await make({ days: 1 });
+    await evm.later(86400 + 10);
+    // without the busy lock this call would go through: the deal is past its deadline and anyone may return it
+    const hook = `${RETURN}${word(exp)}`;
+    await evm.send(D, { to: R, data: `${selector('arm(address,bytes)')}${addrWord(E)}${word(64)}${word((hook.length - 2) / 2)}${hook.slice(2).padEnd(128, '0')}` });
+    const probe = await make({ sell: R, sellAmount: 10n ** 18n, want: USDC, wantAmount: 10n ** 6n });
+    const kR = await bal(R, K);
+    assert.equal(await reverted(take(probe)), 'ok');
+    assert.equal(BigInt(`0x${await call(R, selector('tried()'))}`), 1n, 'the token tried');
+    assert.equal(BigInt(`0x${await call(R, selector('reentered()'))}`), 0n, 'and was refused');
+    assert.equal(await bal(R, K) - kR, 10n ** 18n - fee(10n ** 18n), 'the take paid once');
+    assert.equal((await readDeal(exp)).state, 1, 'the expired deal was not touched by the reentry');
+    assert.equal(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(exp)}` })), 'ok', 'and can be returned normally');
+  });
+
+  await t.test('a token that moves slightly less: a take fails as a whole, the maker can still get out', async () => {
+    const S = await deploy(T.ShortToken);
+    const id = await make({ sell: S, sellAmount: 10n ** 18n });
+    const other = await make({ sell: S, sellAmount: 10n ** 18n });
+    await evm.send(D, { to: S, data: `${selector('setShort(bool)')}${word(1)}` });
+    assert.match(await reverted(take(id)), /different amount/);
+    assert.equal(await reverted(evm.send(M, { to: E, data: `${CANCEL}${word(id)}` })), 'ok');
+    assert.equal(await bal(S, E), 10n ** 18n + 1n, 'the other deal is still fully covered (plus the 1 unit left over)');
+    await evm.send(D, { to: S, data: `${selector('setShort(bool)')}${word(0)}` });
+    assert.equal(await reverted(take(other)), 'ok');
+  });
+
+  await t.test('edges: coins sent with a token, the escrow as taker, take and return at the exact deadline', async () => {
+    const id = await make({ want: USDC, wantAmount: 10n ** 6n });
+    assert.match(await reverted(take(id, { value: 1n })), /no coins with a token/);
+    const at = await nowTs();
+    assert.match(await reverted(evm.send(M, { to: E, data: `${MAKE}${addrWord(NATIVE)}${word(1)}${addrWord(USDC)}${word(1)}${addrWord(E)}${word(at + 999)}`, value: '0x1', gas: hex(500_000) })), /bad taker/);
+    const d = await readDeal(id);
+    const setNext = async (ts) => evm.raw('evm_setNextBlockTimestamp', [Number(ts)]);
+    await fund(USDC, K, d.wantAmount + fee(d.wantAmount));
+    await setNext(d.deadline - 1n);
+    assert.match(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(id)}` })), /not yet/, 'one second before: no return');
+    await setNext(d.deadline);
+    assert.match(await reverted(evm.send(K, { to: E, data: `${TAKE}${word(id)}${word(0)}${word(0)}`, gas: hex(600_000) })), /deadline has passed/, 'at the deadline: no take');
+    assert.equal(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(id)}` })), 'ok', 'from the deadline: return');
+  });
+
+  await t.test('the page library end to end: check, make, read, take and cancel, each using under 70% of its gas limit (room for a token proxy like USDC)', async () => {
+    const E2 = (await evm.deploy(D, escrowDeployData(built.bytecode, FEE))).toLowerCase();
+    const c = await checkEvmEscrow(evm.url, E2, { feeTo: FEE });
+    assert.deepEqual([c.ok, c.template], [true, 'afp-escrow-fee/1']);
+    assert.match((await checkEvmEscrow(evm.url, E2, { feeTo: X })).reason, /different wallet/);
+    assert.match((await checkEvmEscrow(evm.url, USDC, {})).reason, /not the A Few Pools escrow/);
+    const nowMs = (await nowTs()) * 1000;
+    const approve = (tok, who, amt) => evm.send(who, { to: tok, data: `${selector('approve(address,uint256)')}${addrWord(E2)}${word(amt)}` });
+    await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(M)}${word(10n ** 9n)}` });
+    await approve(USDC, M, 10n ** 9n);
+    const mk = buildEvmMake(E2, { sellToken: USDC, sellAmount: 10n ** 9n, wantToken: NATIVE, wantAmount: 10n ** 17n, deadlineMs: nowMs + 86_400_000, nowMs });
+    const mkR = await evm.send(M, mk);
+    const id = dealIdFromReceipt(mkR, E2);
+    const roomy = (r, limit) => assert.ok(BigInt(r.gasUsed) * 10n <= BigInt(limit) * 7n, `gas used ${BigInt(r.gasUsed)} is under 70% of ${BigInt(limit)}`);
+    roomy(mkR, ESCROW_GAS.make);
+    const deal = await readEvmDeal(evm.url, E2, id);
+    assert.deepEqual([deal.state, deal.taker, deal.sellAmount, deal.wantAmount], ['open', null, 10n ** 9n, 10n ** 17n]);
+    const fees = { payFee: maxEscrowFee(deal.wantAmount), getFee: maxEscrowFee(deal.sellAmount) };
+    const tk = buildEvmTake(E2, deal, { ...fees, nowMs });
+    assert.equal(tk.gas, ESCROW_GAS.take);
+    const feeEth = await bal(NATIVE, FEE);
+    const feeUsdc = await bal(USDC, FEE);
+    roomy(await evm.send(K, tk), ESCROW_GAS.take);
+    assert.equal((await readEvmDeal(evm.url, E2, id)).state, 'taken');
+    assert.equal(await bal(NATIVE, FEE) - feeEth, fees.payFee);
+    assert.equal(await bal(USDC, FEE) - feeUsdc, fees.getFee);
+    // make with a coin and cancel, with the library's gas limits
+    const mk2 = buildEvmMake(E2, { sellToken: NATIVE, sellAmount: 10n ** 15n, wantToken: USDC, wantAmount: 5n, taker: K, deadlineMs: nowMs + 86_400_000, nowMs });
+    const id2 = dealIdFromReceipt(await evm.send(M, mk2), E2);
+    assert.equal((await readEvmDeal(evm.url, E2, id2)).taker.toLowerCase(), K);
+    roomy(await evm.send(M, buildEvmCancel(E2, id2)), ESCROW_GAS.cancel);
+    assert.equal((await readEvmDeal(evm.url, E2, id2)).state, 'cancelled');
+    assert.equal(await bal(NATIVE, E2), 0n);
+    assert.equal(await bal(USDC, E2), 0n);
+  });
+
+  await t.test('random run: the escrow always holds exactly what open deals put in', async () => {
+    const seed = Number(process.env.FUZZ_SEED ?? 7);
+    const steps = Number(process.env.FUZZ_STEPS ?? 300);
+    const r = rng(seed);
+    t.diagnostic(`seed ${seed}, ${steps} steps`);
+    const tokens = [NATIVE, USDC, WETH, USDT];
+    const people = [M, K, X];
+    const open = new Map(); // id -> deal
+    const seen = { make: 0, take: 0, cancel: 0, return: 0, refused: 0 };
+    // deals made earlier in this test are not in `open`: count what they still hold
+    const held = {};
+    for (const tk of tokens) held[tk] = await bal(tk, E);
+    for (let i = 0; i < steps; i += 1) {
+      const kind = r(10);
+      if (kind < 4 || open.size === 0) {
+        const from = people[r(3)];
+        const s = tokens[r(4)];
+        let w = tokens[r(4)];
+        if (w === s) w = tokens[(tokens.indexOf(s) + 1) % 4];
+        const sa = BigInt(1 + r(10 ** 6)) * (s === NATIVE ? 10n ** 9n : 1n);
+        const wa = BigInt(1 + r(10 ** 6));
+        const tk = r(3) === 0 ? people.find((p) => p !== from) : NATIVE;
+        const id = await make({ from, sell: s, sellAmount: sa, want: w, wantAmount: wa, taker: tk, days: 1 + r(5) });
+        open.set(id, await readDeal(id));
+        held[s] += sa;
+        seen.make += 1;
+      } else {
+        const ids = [...open.keys()];
+        const id = ids[r(ids.length)];
+        const d = open.get(id);
+        const who = people[r(3)];
+        if (kind < 7) {
+          const pf = BigInt(r(Number(fee(d.wantAmount) + 1n)));
+          const gf = BigInt(r(Number(fee(d.sellAmount) + 1n)));
+          const ok = (await reverted(take(id, { from: who, payFee: pf, getFee: gf }))) === 'ok';
+          const allowed = who !== d.maker && (d.taker === NATIVE || d.taker === who) && BigInt(await nowTs()) < d.deadline;
+          assert.equal(ok, allowed, `take ${id} by ${who}`);
+          if (ok) { open.delete(id); held[d.sellToken] -= d.sellAmount; seen.take += 1; } else seen.refused += 1;
+        } else if (kind < 9) {
+          const ok = (await reverted(evm.send(who, { to: E, data: `${CANCEL}${word(id)}` }))) === 'ok';
+          assert.equal(ok, who === d.maker);
+          if (ok) { open.delete(id); held[d.sellToken] -= d.sellAmount; seen.cancel += 1; } else seen.refused += 1;
+        } else {
+          if (r(2)) await evm.later(86400);
+          const ok = (await reverted(evm.send(who, { to: E, data: `${RETURN}${word(id)}` }))) === 'ok';
+          assert.equal(ok, BigInt(await nowTs()) >= d.deadline);
+          if (ok) { open.delete(id); held[d.sellToken] -= d.sellAmount; seen.return += 1; } else seen.refused += 1;
+        }
+      }
+      for (const tk of tokens) assert.equal(await bal(tk, E), held[tk], `step ${i}: escrow holds exactly the open deals' ${tk}`);
+    }
+    t.diagnostic(JSON.stringify(seen));
+    for (const k of Object.keys(seen)) assert.ok(seen[k] > 0, `the run covered ${k}`);
+  });
+});

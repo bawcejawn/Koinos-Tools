@@ -43,6 +43,25 @@ tokens into an escrow whose address has an allowance on them (`tools/allowances/
 also accepts make, take and cancel only as a direct call (or from the person's own smart wallet), never from
 another contract running in a transaction the person signed.
 
+## On EVM chains (Base, Ethereum, ...): A Few Pools' escrow with a fee
+
+`evm/EscrowFee.sol` (template `afp-escrow-fee/1`) is the same deal for EVM chains, built for A Few Pools
+(afewpools.com/escrow.html), which charges a fee:
+
+- The maker puts a token or the chain's own coin in; the taker pays and gets it in one transaction, or nothing happens.
+- The taker's transaction carries the fee: at most 0.15% of what they pay (on top) and at most 0.15% of what they
+  get (taken out of it), both to the fee wallet set when the contract is put on a chain (`feeTo`, never changes). The
+  maker always gets exactly the price they asked. No fee unless the deal is taken.
+- No owner, no pause, no upgrade. Cancel (maker, until taken) and return after the deadline (anyone) always give the
+  maker's tokens back. Fee-on-transfer tokens are refused. With no owner there is no rescue: if a token freezes a
+  maker's address (USDC and USDT can), that maker's deposit stays until the token unfreezes them. One contract per chain; the same code on every chain.
+- Pages must check the code fingerprint (`evm/runtime-fee.sha256`) and `feeTo` separately, read deals from the chain,
+  offer only known tokens (no rebasing tokens), and approve exactly what the next step pulls. `src/evm-escrow.js` does
+  the reads, the checks and the transactions; the person's own wallet signs.
+- Built with the cross-chain swap's pinned Solidity compiler (`npm run build:htlc-evm` builds it too). Tests:
+  `test/evm-escrow.test.js` (fast) and `e2e/evm-escrow.e2e.js` (every rule, the attacks and a random run on a local
+  Hardhat chain; part of `npm run test:evm-fuzz`). Slither scan: `npm run scan:evm`. No professional audit.
+
 ## Read a deal from your own code
 
 ```js

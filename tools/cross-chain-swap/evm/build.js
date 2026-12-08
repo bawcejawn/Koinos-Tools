@@ -10,10 +10,10 @@ const require = createRequire(import.meta.url);
 const solc = require('solc');
 const here = (p) => new URL(p, import.meta.url);
 
-export function compile(name = 'HtlcSwap') {
+export function compile(name = 'HtlcSwap', file = here(`${name}.sol`)) {
   const input = {
     language: 'Solidity',
-    sources: { [`${name}.sol`]: { content: readFileSync(here(`${name}.sol`), 'utf8') } },
+    sources: { [`${name}.sol`]: { content: readFileSync(file, 'utf8') } },
     settings: {
       optimizer: { enabled: true, runs: 200 },
       evmVersion: 'paris',
@@ -28,10 +28,15 @@ export function compile(name = 'HtlcSwap') {
   return { compiler: solc.version(), abi: c.abi, bytecode: `0x${c.evm.bytecode.object}`, runtime: `0x${c.evm.deployedBytecode.object}`, methods: c.evm.methodIdentifiers };
 }
 
+// A Few Pools' EVM escrow (tools/escrow/evm, afp-escrow-fee/1) is built here too: same pinned compiler and settings.
+export const ESCROW_SOL = here('../../escrow/evm/EscrowFee.sol');
+export const ESCROW_SHA = here('../../escrow/evm/runtime-fee.sha256');
+const BUILDS = [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256'], ['EscrowFee', ESCROW_SHA, ESCROW_SOL]];
+
 if (process.argv[1] && new URL(`file://${process.argv[1]}`).pathname === here('build.js').pathname) {
   mkdirSync(here('build/'), { recursive: true });
-  for (const [name, shaFile] of [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256']]) {
-    const built = compile(name);
+  for (const [name, shaFile, file] of BUILDS) {
+    const built = compile(name, file);
     const sha = createHash('sha256').update(Buffer.from(built.runtime.slice(2), 'hex')).digest('hex');
     writeFileSync(here(`build/${name}.json`), `${JSON.stringify(built, null, 2)}\n`);
     console.log(`built build/${name}.json with ${built.compiler}: runtime code sha256 ${sha}`);

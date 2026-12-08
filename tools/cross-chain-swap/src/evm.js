@@ -314,15 +314,25 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
 export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
-  // a new lock (and the approval before it) on a mainnet only while the mainnet switch is on
-  if ([SEL.lock, SEL.approve].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
+  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
+}
+
+/**
+ * sendEvmTx without the approval gate, for other tools that keep their own mainnet switch (A Few Pools' EVM escrow
+ * pages): the same chain, wallet and account checks, then the wallet sends tx. Swap locks still need the switch.
+ */
+export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+  // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
-  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
+  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
   onStep('wait');
   const r = await waitForReceipt(url, hash, waitMs, sleep);
-  if (!sameAddress(r.to, tx.to)) throw new Error('The wallet sent it to another address.');
+  if (tx.to === undefined ? (r.to || !r.contractAddress) : !sameAddress(r.to, tx.to)) throw new Error(tx.to === undefined ? 'The wallet did not create a contract with it.' : 'The wallet sent it to another address.');
   return { hash, receipt: r };
 }
 
