@@ -141,3 +141,16 @@ test('CLAUDE.md has the rule', () => {
   const rules = read('CLAUDE.md');
   assert.match(rules, /What it is, Why it matters, How to use it/);
 });
+
+test('UX fix 15: every page where people sign explains Mana in one plain line, with the KOIN needed and the calculator', () => {
+  const SIGNING = ['allowances', 'pay-links', 'tip-jar', 'split-bill', 'gift-links', 'names', 'koincity-stakes', 'escrow', 'airdrop', 'airdrop-claims', 'token-lock', 'multisig', 'dao-voting', 'community-polls'];
+  for (const page of SIGNING) {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), 'utf8');
+    const line = html.match(/<p class="mana-line">[\s\S]*?<\/p>/)?.[0] ?? '';
+    assert.match(line, /1 KOIN gives up to 1 Mana/, page);
+    assert.match(line, /You will need about|free test run tells you/, page);
+    assert.match(line, /href="\.\.\/mana-calculator\/"/, page);
+  }
+  const airdrop = readFileSync(new URL('../site/airdrop/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(airdrop, /0\.013 Mana/, 'no practice-chain Mana figure presented as the cost');
+});

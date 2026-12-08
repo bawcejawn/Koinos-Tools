@@ -158,6 +158,7 @@ ${intro(tool)}
       <li>${T}: fill in what the tool needs.</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in Kondor.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about ${T}: N KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
