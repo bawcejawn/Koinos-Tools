@@ -255,3 +255,13 @@ test('the book never uses a phrase that could read badly, or investment talk', (
     }
   }
 });
+
+test('book review fixes: practice coins say "practice", Coming soon is a few cards, phone tap targets are 44 px', () => {
+  const code = readFileSync(new URL('site/book/book.js', root), 'utf8');
+  const css = readFileSync(new URL('site/book/book.css', root), 'utf8');
+  assert.match(code, /'ws-coin practice', `practice \$\{row\.token\}/, 'wallet strip names practice coins');
+  assert.match(code, /SOON_PER_GROUP = 3/, 'Coming soon shows a few names per group');
+  assert.doesNotMatch(code, /for \(const t of next\) \{\n\s+const li = make\('li'\);/, 'no long list of every planned tool');
+  assert.match(css, /\.ws-coin\.practice \{[^}]*dashed/);
+  assert.match(css, /\.ws-copy, \.ws-fix, \.read-btn, \.contents > summary, \.book-top button, \.book-nav button \{ min-height: 44px; \}/);
+});
