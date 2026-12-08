@@ -160,6 +160,17 @@ test('the Mana limit follows the price of Mana: never below the sponsor\'s min, 
   assert.equal(pickRcLimit(lim(80), { minRc: 250_000_000n, maxRc: 400_000_000n }), 400_000_000n, 'dear Mana: up to the max');
   assert.throws(() => pickRcLimit(lim(120), { minRc: 250_000_000n, maxRc: 400_000_000n }), /very expensive/);
   assert.throws(() => pickRcLimit({}, { minRc: 1n, maxRc: 2n }), /price of Mana/);
+  for (const bad of ['1.5', 'abc', 1.5, '-3', null]) assert.throws(() => pickRcLimit(lim(bad), { minRc: 1n, maxRc: 400_000_000n }), /price of Mana/, String(bad));
+  assert.equal(pickRcLimit(lim(48).resource_limit_data, { minRc: 250_000_000n, maxRc: 400_000_000n }), WANT_RC, 'the bare form too');
+  // a sponsor whose max is above MAX_RC is held to MAX_RC, and the claim still checks out
+  const dear = pretendNode({ limits: lim(80), info: { max_rc: '900000000' } });
+  await realClaim({ koilib, net: NET, provider: dear, wallet, airdrop: welcome });
+  assert.equal(dear.sent[0].header.rc_limit, String(MAX_RC));
+  // the price can't be read: nothing is sent
+  const deaf = pretendNode();
+  deaf.call = async () => { throw new Error('reverted'); };
+  await assert.rejects(realClaim({ koilib, net: NET, provider: deaf, wallet, airdrop: welcome }), /reverted/);
+  assert.equal(deaf.sent.length, 0);
   const node = pretendNode({ limits: lim(120) });
   await assert.rejects(realClaim({ koilib, net: NET, provider: node, wallet, airdrop: welcome }), /very expensive/);
   assert.equal(node.sent.length, 0);

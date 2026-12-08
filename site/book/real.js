@@ -43,7 +43,12 @@ export const CLAIM_USAGE = Object.freeze({ disk: 220n, network: 360n, compute: 3
 /** The Mana limit for one claim: 1.5 x the costliest claim at today's prices, within the sponsor's min..max. */
 export function pickRcLimit(limits, { minRc, maxRc }) {
   const d = limits?.resource_limit_data ?? limits ?? {};
-  const cost = (k) => { const v = BigInt(d[k] ?? 0); if (v <= 0n) fail('Could not read the price of Mana. Nothing was sent.'); return v; };
+  const cost = (k) => {
+    let v;
+    try { v = BigInt(d[k] ?? 0); } catch { v = 0n; }
+    if (v <= 0n) fail('Could not read the price of Mana. Nothing was sent.');
+    return v;
+  };
   const est = CLAIM_USAGE.disk * cost('disk_storage_cost') + CLAIM_USAGE.network * cost('network_bandwidth_cost') + CLAIM_USAGE.compute * cost('compute_bandwidth_cost');
   if (est * 11n > maxRc * 10n) fail('Mana is very expensive on Koinos right now, more than the book\'s sponsor allows. Try again later. Nothing was sent.');
   const want = (est * 3n + 1n) / 2n;
@@ -173,8 +178,8 @@ export async function realClaim({ koilib, net = MAINNET, provider, wallet, airdr
   const maxRc = BigInt(info.max_rc ?? 0) < MAX_RC ? BigInt(info.max_rc ?? 0) : MAX_RC;
   if (minRc <= 0n || minRc > maxRc) fail('The sponsor\'s Mana limits look wrong. Nothing was sent.');
   if (minRc < BigInt(net.minRc ?? 0)) fail('The sponsor allows too little Mana for a claim. Nothing was sent.');
-  const rcLimit = pickRcLimit(await retry(() => provider.call('chain.get_resource_limits', {})), { minRc, maxRc });
   if (!(info.tokens ?? []).includes(d.token)) fail('The sponsor does not pay for this coin. Nothing was sent.');
+  const rcLimit = pickRcLimit(await retry(() => provider.call('chain.get_resource_limits', {})), { minRc, maxRc });
 
   const { operation } = await c.token.functions.claim({ account, drop: d.drop }, { onlyOperation: true });
   const tx = new koilib.Transaction({ provider, signer, options: { payer: net.sponsor, payee: account, rcLimit: String(rcLimit), chainId: net.chainId } });
