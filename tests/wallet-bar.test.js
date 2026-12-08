@@ -168,12 +168,12 @@ test('a reconnect from memory never replaces an address that came from a link or
   assert.doesNotMatch(read('site/airdrop-claims/app.js'), /remembered\('koinos'\)/);
 });
 
-test('Connect gives up after 10 seconds, offers Cancel and Install Kondor, and does not grey out the rest of the page', () => {
+test('Connect gives up after 10 seconds and offers Cancel and Install Kondor, without overriding a page\'s busy rule', () => {
   assert.match(code, /export const CONNECT_WAIT_MS = 10_000/);
   assert.match(code, /id: 'kondor-cancel'/);
   assert.match(code, /'Install Kondor'/);
   assert.match(code, /href: KONDOR_URL/);
-  assert.match(code, /el !== button && !el\.disabled/);
+  assert.doesNotMatch(code, /el\.disabled = false/, 'never re-enable what a busy page greyed');
   assert.match(code, /if \(event\.walletRestore\) return/);
   assert.match(code, /Cancelled\. Nothing was signed\./);
 });

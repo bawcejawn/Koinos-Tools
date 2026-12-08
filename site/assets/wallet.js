@@ -115,8 +115,11 @@ let askId = 0;
 let stopAsk = null;
 
 /** Stop the Connect press that is waiting. Nothing is signed. */
+// A Cancel can come before Kondor's script has loaded and the ask has started; it still counts.
+let cancelEarly = false;
 export function cancelKondorAsk() {
-  stopAsk?.();
+  if (stopAsk) stopAsk();
+  else cancelEarly = true;
 }
 
 function hideKondorWait() {
@@ -134,6 +137,7 @@ function markKondorMissing() {
 
 function showKondorWait(anchor) {
   hideKondorWait();
+  cancelEarly = false;
   const box = make('span', { id: 'kondor-wait', class: 'kondor-wait' });
   const text = make('span', { id: 'kondor-wait-text', class: 'hint' }, 'Waiting for Kondor… ');
   const cancel = make('button', { type: 'button', id: 'kondor-cancel', class: 'secondary' }, 'Cancel');
@@ -172,6 +176,10 @@ function askKondor(kondor) {
     };
     const cancel = () => finish(new Error('Cancelled. Nothing was signed.'));
     stopAsk = cancel;
+    if (cancelEarly) {
+      cancelEarly = false;
+      queueMicrotask(cancel);
+    }
     const timer = setTimeout(() => finish(new Error(KONDOR_SLOW)), CONNECT_WAIT_MS);
     Promise.resolve(kondor.getAccounts()).then(
       (value) => finish(null, value),
@@ -180,19 +188,14 @@ function askKondor(kondor) {
   });
 }
 
-// A Connect press must not grey out the rest of the page, and it gets a Cancel button.
+// A Connect press gets a Cancel button and stops by itself after CONNECT_WAIT_MS, so the page is never
+// greyed out for long. Buttons the page greys while it waits stay grey until then: a page's own busy rule
+// (one action at a time) is never overridden, or a press could silently do nothing.
 function watchConnectClicks() {
   document.addEventListener('click', (event) => {
     if (event.walletRestore) return;
     const button = event.target.closest?.('#connect, #connect-kondor, .wallet-row button.connect');
     if (!(button instanceof HTMLButtonElement)) return;
-    const scope = button.closest('main') ?? document.body;
-    const wasOn = [...scope.querySelectorAll('button, select, input, textarea')].filter((el) => el !== button && !el.disabled);
-    // The page's own handler greys other controls in the same click, after this listener.
-    // Put them back on the next turn so Check stays usable while Kondor is asked.
-    setTimeout(() => {
-      for (const el of wasOn) el.disabled = false;
-    }, 0);
     showKondorWait(button);
   }, true);
 }
