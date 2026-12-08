@@ -175,6 +175,21 @@
     </section>
     </section>
 
+    <details class="advanced" id="setup-box">
+      <summary>Set up the claims contract (once per network)</summary>
+      <p class="hint">Needed only once for everyone on a network. Make a NEW, empty account in Kondor: its address becomes the
+        claims contract. The KOIN it holds pays the upload's Mana and stays there for good, so send it only the amount below.</p>
+      <p id="setup-cost" class="mana-line" aria-live="polite">⚡ <strong>Mana:</strong> open this on the network you picked above to see the KOIN the upload needs.</p>
+      <label for="setup-account">New account (becomes the claims contract)</label>
+      <div class="row">
+        <select id="setup-account"><option value="">Connect Kondor first</option></select>
+        <button id="setup-connect" type="button" class="secondary">Connect Kondor</button>
+      </div>
+      <label><input id="setup-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
+      <p class="actions"><button id="setup" type="button" class="secondary">Set up the claims contract</button></p>
+      <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
     <details>
       <summary>More details: how claims work, what is safe, code</summary>
       <h3>How it works</h3>
