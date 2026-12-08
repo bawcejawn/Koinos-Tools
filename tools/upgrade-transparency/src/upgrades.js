@@ -329,6 +329,23 @@ export async function readTxTime(url, txId, options = {}) {
   return { height: Number(item.block_height ?? item.block?.header?.height ?? 0), time: time > 0 ? time : null };
 }
 
+// Who sent an upload: the transaction's Mana payer, the account it was sent for (payee, when set), how
+// many signatures it carried and every operation in it (an upload often comes with a set-up call).
+export async function readUploadSender(url, txId, options = {}) {
+  const t = await rpc(url, 'transaction_store.get_transactions_by_id', { transaction_ids: [txId] }, options);
+  const trx = t.transactions?.[0]?.transaction;
+  if (!trx) return null;
+  const header = trx.header ?? {};
+  const ops = (trx.operations ?? []).map((op) => {
+    if (op.upload_contract) return `upload ${op.upload_contract.contract_id}`;
+    if (op.call_contract) return `call ${op.call_contract.contract_id} entry ${op.call_contract.entry_point}`;
+    if (op.set_system_call) return 'set system call';
+    if (op.set_system_contract) return 'set system contract';
+    return Object.keys(op)[0] ?? 'unknown';
+  });
+  return { payer: header.payer ?? null, payee: header.payee ?? null, signatures: (trx.signatures ?? []).length, operations: ops };
+}
+
 // ---- plain words ----
 
 // What the flags mean for "who can change this contract", in plain words.
