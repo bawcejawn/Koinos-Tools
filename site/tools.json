@@ -727,9 +727,9 @@
       "tagline": "Spot fake look-alike addresses in your history",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {

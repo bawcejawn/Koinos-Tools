@@ -73,3 +73,18 @@ Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
   token, a copy of one, verified code, who may change its code, has it ever been used, and does it look
   like one of your saved addresses without being it. Uses the wallet scanner, the token list and the
   name lookup. The history and portfolio pages show your labels.
+
+## Item 69: Address poisoning alarm
+
+What exists: the address check already warned when ONE address looks like a saved contact. Wallets on other chains
+(and explorers like Etherscan) hide zero-value transfers or label "address poisoning"; nothing on Koinos scans a
+wallet's history for it. Built on our own address check (`looksAlike`) and wallet history reader; nothing copied.
+
+- `tools/address-book/src/poisoning.js`: reads up to 10 pages (500 entries) of the wallet's history, newest first.
+  Real contacts = addresses the wallet SENT to, plus the address book. Every other address in the history that
+  starts and ends like a contact (4+3 or 3+4 letters, `looksAlike`) is flagged, with how many transfers came from it
+  and the smallest (scammers send 0 or dust). If the wallet already sent to the look-alike, it is listed first.
+- Two look-alikes the wallet both sent to: the one in the book, else the one sent to more often, counts as real; a
+  tie is shown once.
+- A real look-alike can't be made on the local test chain (about 10^12 tries), so the browser test uses a pretend
+  node with crafted look-alike addresses in the real account-history layout.
