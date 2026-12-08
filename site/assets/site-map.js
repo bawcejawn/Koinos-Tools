@@ -415,5 +415,13 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
  }
 ];
