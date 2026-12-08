@@ -701,3 +701,19 @@ body.shell > footer { max-width: 1200px; }
   input[type="checkbox"], input[type="radio"] { width: 1.35rem; height: 1.35rem; flex: none; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
+
+/* Contract safety check (item 68): five questions, one big answer each */
+.safety { margin-top: 1rem; }
+.safety-verdict { font-size: 1.1rem; font-weight: 700; padding: .7rem .9rem; border-radius: 10px; border-left: 6px solid var(--border); background: var(--card); }
+.safety-verdict.bad { color: #c0392b; border-left-color: #c0392b; }
+.safety-verdict.good { color: var(--good); border-left-color: var(--good); }
+.safety-verdict.warn { color: #b26a00; border-left-color: #b26a00; }
+.safety-answers { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .5rem; }
+.safety-q { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.safety-q.yes { border-left: 6px solid #c0392b; }
+.safety-q.key, .safety-q.contract { border-left: 6px solid #b26a00; }
+.safety-ask { font-weight: 600; }
+.safety-q .pill { align-self: start; font-size: .85rem; }
+.safety-words { grid-column: 1 / -1; color: var(--muted); font-size: .92rem; }
+.safety-fns { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); }
+.safety-notes { margin: .4rem 0 .8rem; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; }
