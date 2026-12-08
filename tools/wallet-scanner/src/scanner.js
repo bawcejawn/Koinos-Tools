@@ -726,7 +726,7 @@ export function healthScore(findings) {
     fixed,
     todos,
     label,
-    cheer: fixed ? 'All fixed. Nothing on this list can take your tokens. Nice work.' : '',
+    cheer: fixed ? 'All fixed. Nothing we checked can take your tokens. Nice work.' : '',
     note: unfinished ? 'Some checks did not load, so this score is not final. Scan again in a minute.' : '',
   };
 }
