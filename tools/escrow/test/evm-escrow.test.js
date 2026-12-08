@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ESCROW_DEPLOYMENTS, ESCROW_RUNTIME, ESCROW_SEL, ESCROW_GAS, MADE_TOPIC, buildEvmCancel, buildEvmMake, buildEvmReturn, buildEvmTake, checkEvmEscrow,
+  ESCROW_DEPLOYMENTS, ESCROW_RUNTIME, ESCROW_SEL, ESCROW_GAS, MADE_TOPIC, buildEvmCancel, buildEvmMake, buildEvmReturn, buildEvmTake, checkEvmEscrow, checkEvmEscrowBuild,
   dealIdFromReceipt, escrowDeployData, maxEscrowFee, readEvmDeal, takeSummary,
 } from '../src/evm-escrow.js';
 import { NATIVE, selector, topic } from '../../cross-chain-swap/src/evm.js';
@@ -142,4 +142,21 @@ test('checkEvmEscrow on a mainnet: only the pinned escrow, paying the pinned fee
   assert.equal(ok.ok, true);
   // the pinned address answering with another fee wallet (it never would: feeTo is fixed) is refused too
   assert.match((await checkEvmEscrow('http://n', BASE.escrow, {}, nodeOn('0x2105', { code: built.runtime, feeTo: FEE }))).reason, /different wallet than the pinned one/);
+});
+
+test('checkEvmEscrow: the node must be on the picked chain and give a clear chain id; a fresh deploy is checked by build only', async (t) => {
+  const BASE = ESCROW_DEPLOYMENTS[8453];
+  const nodeOn = (chainId, o = {}) => ({ fetchFn: node({ chainId, code: '0x6080', ...o }) });
+  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 84532 }, nodeOn('0x2105'))).reason, /different chain than the one picked/);
+  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn(''))).reason, /did not say which chain/);
+  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn('8453'))).reason, /did not say which chain/, 'only a 0x number counts');
+  const { existsSync } = await import('node:fs');
+  const file = new URL('../../cross-chain-swap/evm/build/EscrowFee.json', import.meta.url);
+  if (!existsSync(file)) { t.skip('build the EVM contracts first'); return; }
+  const built = JSON.parse(readFileSync(file, 'utf8'));
+  // a brand-new escrow on Base (not pinned yet): the build check passes, the deal check does not
+  const fresh = await checkEvmEscrowBuild('http://n', C, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }));
+  assert.equal(fresh.ok, true);
+  assert.equal((await checkEvmEscrow('http://n', C, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).ok, false);
+  assert.match((await checkEvmEscrowBuild('http://n', C, { feeTo: FEE }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).reason, /different wallet/);
 });

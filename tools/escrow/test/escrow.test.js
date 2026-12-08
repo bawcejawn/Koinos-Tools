@@ -264,3 +264,11 @@ test('mainnet: only the pinned escrow is read, used or put there; test networks 
   assert.equal(asked, 0, 'nothing was read for a look-alike escrow');
   await assert.rejects(deployEscrow({ provider, nodeUrl: 'http://n', signer, bytecode: new Uint8Array([0]), network: 'mainnet' }), /does not put a new one there\. Nothing was sent/);
 });
+
+test('a test pick on a node that is really mainnet: the mainnet pin applies to reads too', async () => {
+  const on = (chainId) => ({ getChainId: async () => chainId });
+  const r = await readEscrow({ nodeUrl: 'http://n', provider: on(MAINNET_CHAIN_ID), address: ESC, network: 'test' });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /This node is Koinos mainnet\. On Koinos mainnet only the shared escrow/);
+  assert.match((await readEscrow({ nodeUrl: 'http://n', provider: on(''), address: ESC, network: 'test' })).reason, /did not give its chain id/);
+});

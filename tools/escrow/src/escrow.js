@@ -113,6 +113,14 @@ export async function readEscrow({ nodeUrl, provider, address, network }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   const pin = escrowNotAllowed(network, address);
   if (pin) return { ok: false, reason: pin };
+  // a test pick on a node that is really mainnet (e.g. ?rpc=https://api.koinos.io): the mainnet pin applies too
+  if (network !== 'mainnet' && typeof provider?.getChainId === 'function') {
+    let chainId = null;
+    try { chainId = await provider.getChainId(); } catch { /* refused below */ }
+    if (typeof chainId !== 'string' || !chainId) return { ok: false, reason: 'The node did not give its chain id.' };
+    const onMainnet = chainId === MAINNET_CHAIN_ID ? escrowNotAllowed('mainnet', address) : '';
+    if (onMainnet) return { ok: false, reason: `This node is Koinos mainnet. ${onMainnet}` };
+  }
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];

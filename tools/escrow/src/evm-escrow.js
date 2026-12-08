@@ -60,26 +60,52 @@ const wordAddr = (w) => toChecksum(`0x${w.slice(24)}`);
 const hex = (v) => `0x${BigInt(v).toString(16)}`;
 const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'latest'], opts);
 
-/** Checks the address runs exactly the published escrow. Returns { ok, reason?, address, template, feeTo }. */
-export async function checkEvmEscrow(url, address, { feeTo: want } = {}, opts) {
+/**
+ * Checks the address runs exactly the published escrow, and on a mainnet that it is the pinned one (ESCROW_DEPLOYMENTS)
+ * paying the pinned fee wallet. expectChainId: the chain the page picked; a node on another chain is refused.
+ * Returns { ok, reason?, address, template, feeTo, chainId }. Use this before showing deals or sending anything.
+ */
+export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId } = {}, opts) {
   let a;
   try {
     a = checkEvmAddress(address, 'escrow address');
   } catch (e) {
     return { ok: false, reason: e.message };
   }
-  // which chain the node is on: on a mainnet only the pinned escrow, paying the pinned fee wallet
-  let chainId;
-  try {
-    chainId = Number(BigInt(await rpc(url, 'eth_chainId', [], opts)));
-  } catch {
-    return { ok: false, reason: 'The node did not say which chain it is.' };
-  }
+  const chainId = await nodeChainId(url, opts);
+  if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
+  if (expectChainId !== undefined && chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
   const pinned = ESCROW_DEPLOYMENTS[chainId];
   if (EVM_MAINNET_IDS.includes(chainId) || pinned) {
     if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
     if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };
     if (want !== undefined && !sameAddress(want, pinned.feeTo)) return { ok: false, reason: 'This site\'s fee wallet is not the one the escrow on this chain pays.' };
+  }
+  const c = await checkEvmEscrowBuild(url, a, { feeTo: want }, opts);
+  if (c.ok && pinned && !sameAddress(c.feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
+  return c.ok ? { ...c, chainId } : c;
+}
+
+// The chain id the node says, as a number; null when it gives no clear 0x number.
+async function nodeChainId(url, opts) {
+  try {
+    const id = await rpc(url, 'eth_chainId', [], opts);
+    return typeof id === 'string' && /^0x[0-9a-f]{1,16}$/i.test(id) ? Number(BigInt(id)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Code and fee wallet only, NO address pin: only to confirm an escrow this page has just put on a chain (its address
+ * then goes into ESCROW_DEPLOYMENTS in a reviewed PR). Never use it before showing deals or sending tokens.
+ */
+export async function checkEvmEscrowBuild(url, address, { feeTo: want } = {}, opts) {
+  let a;
+  try {
+    a = checkEvmAddress(address, 'escrow address');
+  } catch (e) {
+    return { ok: false, reason: e.message };
   }
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
@@ -89,7 +115,6 @@ export async function checkEvmEscrow(url, address, { feeTo: want } = {}, opts) {
   if (!w) return { ok: false, reason: 'The escrow did not say its fee wallet.' };
   const feeTo = wordAddr(w);
   if (want !== undefined && !sameAddress(feeTo, want)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than this site\'s.' };
-  if (pinned && !sameAddress(feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
   return { ok: true, address: a, template, feeTo };
 }
 
