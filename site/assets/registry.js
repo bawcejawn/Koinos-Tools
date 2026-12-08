@@ -226,6 +226,16 @@ export function renderToolbar(registry) {
   ].join('');
 }
 
+// The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
+export function toolTotals(registry) {
+  const tools = onSite(registry);
+  const live = tools.filter((t) => t.status === 'live').length;
+  return { live, coming: tools.length - live };
+}
+export function totalsText({ live, coming }) {
+  return coming > 0 ? `🧰 ${live} tools live, ${coming} coming` : `🧰 ${live} tools live`;
+}
+
 export function hubCountText(shown, total) {
   if (shown === total) return `Showing all ${total} tools.`;
   if (shown === 0) return 'No tools match. Try another word, or clear the search.';

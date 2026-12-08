@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, toolTotals, totalsText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -207,4 +207,27 @@ test('every upgrade on the real list names a real tool', () => {
   for (const t of registry.tools.filter((x) => x.kind === 'upgrade')) {
     assert.ok(registry.tools.some((x) => x.id === t.upgrades && x.kind !== 'upgrade'), `${t.id} upgrades ${t.upgrades}`);
   }
+});
+
+test('UX fix 29: the hub says how many tools are live and how many are coming, upgrades not counted twice', () => {
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  const { live, coming } = toolTotals(registry);
+  assert.ok(live >= 50 && coming >= 1);
+  const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
+  assert.equal(live, pages);
+  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 coming');
+  assert.equal(totalsText({ live: 7, coming: 0 }), '🧰 7 tools live');
+  assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /<li id="hub-totals" hidden><\/li>/);
+});
+
+test('UX fix 26: every page has the site icon', async () => {
+  const { readdirSync } = await import('node:fs');
+  const site = new URL('../site/', import.meta.url);
+  for (const d of readdirSync(site, { withFileTypes: true })) {
+    if (!d.isDirectory() || ['lib', 'assets'].includes(d.name)) continue;
+    const page = new URL(`${d.name}/index.html`, site);
+    if (!existsSync(page)) continue;
+    assert.match(readFileSync(page, 'utf8'), /<link rel="icon" href="[^"]+" type="image\/svg\+xml">/, d.name);
+  }
+  assert.ok(existsSync(new URL('assets/favicon.svg', site)));
 });

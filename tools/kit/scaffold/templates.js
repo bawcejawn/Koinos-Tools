@@ -48,6 +48,7 @@ function head(tool, type) {
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <title>${h(tool.name)} · Koinos Tools</title>
   <meta name="description" content="${h(tool.summary)}">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
 ${scripts.join('\n')}
 </head>`;

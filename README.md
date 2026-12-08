@@ -147,7 +147,7 @@ that follow the token launch template, added on 2026-12-05.
 ## Related community work
 
 - [koinos/koinos](https://github.com/koinos/koinos): official Docker setup for running a Koinos node.
-- [local-koinos](https://github.com/roaminro/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
+- [local-koinos](https://www.npmjs.com/package/@roamin/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
 - [koinos/koinos-contract-standards](https://github.com/koinos/koinos-contract-standards): the official KCS standards (KCS-4 tokens and others).
 - [koilib](https://www.npmjs.com/package/koilib): the main JavaScript library for Koinos.
 - [KoinDX token list](https://github.com/koindx/token-list): KoinDX's default token list; our verified token list builds on it and names it as a source.

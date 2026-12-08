@@ -1,4 +1,4 @@
-import { KOINOS_ADDRESS, filterHub, renderHub, validateRegistry } from './registry.js';
+import { KOINOS_ADDRESS, filterHub, renderHub, toolTotals, totalsText, validateRegistry } from './registry.js';
 import { copyButton } from './copy.js';
 
 const target = document.getElementById('tools');
@@ -51,6 +51,9 @@ try {
   // renderHub escapes every piece of text from tools.json.
   target.innerHTML = renderHub(registry);
   showTipAddress(registry.donate?.koinos);
+  const totals = document.getElementById('hub-totals');
+  totals.textContent = totalsText(toolTotals(registry));
+  totals.hidden = false;
   const search = document.getElementById('hub-search');
   search.addEventListener('input', () => applySearch(registry, search.value));
   // A search can also come in the link: ...?q=mana

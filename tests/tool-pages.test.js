@@ -164,3 +164,10 @@ test('UX fix 17: read-only pages say in their body that they never ask for a key
   assert.match(portfolio, /'Not a token, ignored'/);
   assert.doesNotMatch(portfolio, /r\.symbol \?\? '\?'/);
 });
+
+test('UX fix 30: outside links that went dead stay replaced', () => {
+  for (const f of ['README.md', 'site/local-chain/index.html', 'site/burn-rewards/index.html', 'tools/local-chain/README.md']) {
+    const text = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /github\.com\/roaminro\/local-koinos|docs\.koinos\.io\/quickstart\/block-production/, f);
+  }
+});

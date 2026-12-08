@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
-// @roamin/local-koinos (MIT, https://github.com/roaminro/local-koinos) is the community's
+// @roamin/local-koinos (MIT, https://www.npmjs.com/package/@roamin/local-koinos) is the community's
 // local devnet tool. We reuse its contract builds and its small genesis data file.
 export const LOCAL_KOINOS_DIR = dirname(require.resolve('@roamin/local-koinos/package.json'));
 

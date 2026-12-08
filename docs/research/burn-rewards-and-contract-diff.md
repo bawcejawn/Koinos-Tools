@@ -9,7 +9,7 @@ What already exists:
 - **Koinos docs** explain Proof-of-Burn and tokenomics in words
   ([proof of burn](https://docs.koinos.io/architecture/proof-of-burn),
   [tokenomics](https://docs.koinos.io/overview/tokenomics),
-  [block production guide](https://docs.koinos.io/quickstart/block-production/)), but give no per-block
+  [block production guide](https://docs.koinos.io/validators/guides/block-production)), but give no per-block
   formula and no calculator.
 - **The PoB contract source** ([Pob.ts](https://github.com/koinos/koinos-contracts-as/blob/master/contracts/pob/assembly/Pob.ts))
   is the real rule: new KOIN per block from the virtual supply (KOIN + VHP), half to the Koinos Fund in
