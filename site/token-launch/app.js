@@ -185,6 +185,48 @@ $('connect').addEventListener('click', async () => {
   }
 });
 
+// ---------- checks as the person types (UX fix 7) ----------
+
+// Which form problems belong to which box: only boxes the person has typed in are checked, so an empty
+// form does not open with a wall of red.
+const LIVE_CHECKS = Object.freeze({
+  name: /^Name:/, symbol: /^Symbol:/, decimals: /^Decimals:/, supply: /^Total supply/,
+  'buy-tax': /^Buy tax:/, 'sell-tax': /^Sell tax:/, 'tax-burn-share': /burn/i,
+});
+const touched = new Set();
+
+function liveCheck() {
+  const { problems } = readLaunchForm(formValues());
+  const shown = [];
+  for (const [id, pattern] of Object.entries(LIVE_CHECKS)) {
+    const mine = touched.has(id) ? problems.filter((p) => pattern.test(p)) : [];
+    $(id).setAttribute('aria-invalid', mine.length ? 'true' : 'false');
+    shown.push(...mine);
+  }
+  const box = $('form-check');
+  box.textContent = [...new Set(shown)].join(' ');
+  box.hidden = shown.length === 0;
+}
+
+for (const id of Object.keys(LIVE_CHECKS)) {
+  $(id).addEventListener('input', () => { touched.add(id); liveCheck(); });
+}
+
+// "You will need about N KOIN", at the top, from mainnet's prices today (read only).
+async function showLaunchCost() {
+  try {
+    const net = pickNetwork();
+    const need = await estimateLaunchMana(net.rpc);
+    const koin = Math.ceil(Number(String(need.koin).replace(/,/g, '')));
+    if (!Number.isFinite(koin)) return;
+    $('launch-cost').textContent = `💡 You will need about ${koin.toLocaleString('en-US')} KOIN in the new token account: a launch uses about that much Mana on ${net.label} today, and 1 KOIN gives up to 1 Mana. That KOIN stays in the token account for good. `;
+    $('launch-cost').append(Object.assign(document.createElement('a'), { href: '../mana-calculator/', textContent: 'What is Mana?' }));
+  } catch {
+    // The text in the page (about 70 KOIN) stays; the free test run checks the real need before anything is sent.
+  }
+}
+showLaunchCost();
+
 async function showManaNeed() {
   const box = $('mana-need');
   const token = $('token-account').value;
@@ -497,6 +539,7 @@ $('network').addEventListener('change', () => {
   $('actions').hidden = true;
   $('token-report').replaceChildren();
   showManaNeed();
+  showLaunchCost();
   showLiquidity();
 });
 $('fingerprint').textContent = TEMPLATE_SHA256;
