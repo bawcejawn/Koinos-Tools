@@ -2,10 +2,10 @@
 // tab's memory. This file never stores, logs or sends it. Every text that comes from the chain or the person
 // is set with textContent, never as HTML.
 
-import { KOIN_MAINNET, MAINNET_CHAIN_ID, IDLE_MS, ADDRESS, idleTimer, newKey, openKey, prepareSend, toRaw } from './lib/tools/pocket-signer/src/pocket.js';
-import { TimeoutProvider } from './lib/tools/koilib-fixes/src/index.js';
+import { KOIN_MAINNET, MAINNET_CHAIN_ID, IDLE_MS, ADDRESS, SaidHere, idleTimer, newKey, openKey, prepareSend, toRaw } from './lib/tools/pocket-signer/src/pocket.js';
+import { TimeoutProvider, explainError } from './lib/tools/koilib-fixes/src/index.js';
 import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, makeContext } from './lib/tools/tx-explainer/src/explain.js';
-import { formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
+import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 
@@ -47,11 +47,21 @@ function say(id, text, kind = '') {
   el.textContent = text;
 }
 
+// Words for an error. Only our own words are shown as they are; a node's text is never shown on its own on
+// this page (a hostile node could write "re-enter your key at ..."): it is labelled and cut short.
 function plain(error) {
   const m = String(error?.message ?? error ?? '');
   if (/Failed to fetch|NetworkError|timed out|ECONN/i.test(m)) return 'Could not reach a Koinos node. Check your internet, then try again in a minute.';
-  return m.slice(0, 200);
+  if (error instanceof SaidHere) return m.slice(0, 300);
+  const known = explainError(error);
+  if (known && known.kind !== 'reverted') return known.message.slice(0, 300);
+  const nodeSaid = m.replace(/[^\x20-\x7e]/g, ' ').slice(0, 80);
+  return `Something went wrong. Check your balance before you try again. (The node said: ${nodeSaid})`;
 }
+
+// A test chain is only accepted when the page itself runs on this computer (the tests). On the real site,
+// a node that claims another network is refused: it could fake a "sent" there.
+const TEST_ALLOWED = ['127.0.0.1', 'localhost'].includes(location.hostname);
 
 // The first node that answers, read afresh for every action (never cached). On mainnet KOIN is always the
 // fixed mainnet address; only a test chain is asked where its KOIN is.
@@ -60,9 +70,10 @@ async function readChain() {
   for (const url of NODES) {
     try {
       const chainId = await readChainId(url);
-      if (!chainId) throw new Error('The node did not say which network it is on.');
+      if (!chainId) throw new SaidHere('The node did not say which network it is on.');
+      if (chainId !== MAINNET_CHAIN_ID && !TEST_ALLOWED) throw new SaidHere('This node is not on Koinos mainnet. Try again in a minute.');
       const koin = chainId === MAINNET_CHAIN_ID ? KOIN_MAINNET : await readSystemAddress(url, 'koin');
-      if (!ADDRESS.test(koin ?? '')) throw new Error('This test chain cannot say where its KOIN is.');
+      if (!ADDRESS.test(koin ?? '')) throw new SaidHere('This test chain cannot say where its KOIN is.');
       return { url, chainId, koin };
     } catch (e) {
       lastError = e;
@@ -74,18 +85,24 @@ async function readChain() {
 // A token's decimals: KOIN 8; a token on the verified list, the list's number; any other token, read from
 // both public nodes, which must agree (one node alone could lie, and 1 typed would send 10 billion).
 let tokenList = null;
+const goodDecimals = (d) => Number.isInteger(d) && d >= 0 && d <= 18;
 async function decimalsOf(c, token) {
   if (token === c.koin) return 8;
   if (c.chainId === MAINNET_CHAIN_ID) {
-    tokenList ??= fetch(new URL('./data/token-list/mainnet.json', location.href)).then((r) => r.json()).catch(() => null);
-    const listed = (await tokenList)?.tokens?.find((t) => t.address === token);
-    if (listed && Number.isInteger(listed.decimals)) return listed.decimals;
+    if (!tokenList) {
+      // The list is this site's own copy, checked the same way the wallet scanner checks it; a list that
+      // did not load is asked for again next time, never remembered as empty.
+      const list = await fetch(new URL('./data/token-list/mainnet.json', location.href)).then((r) => r.json()).catch(() => null);
+      tokenList = checkFiles({ tokenList: list }).files.tokenList ?? null;
+    }
+    const listed = tokenList?.tokens?.find((t) => t.address === token);
+    if (listed && goodDecimals(listed.decimals)) return listed.decimals;
   }
   const answers = await Promise.all(NODES.map((url) => readTokenInfo(url, token).then((i) => Number(i?.decimals)).catch(() => null)));
   const got = answers.filter((d) => d !== null);
-  if (got.length < NODES.length || new Set(got).size !== 1) throw new Error('Two Koinos nodes could not both confirm how many decimals this token has, so the amount cannot be worked out safely. Nothing was sent. Try again in a minute.');
+  if (got.length < NODES.length || new Set(got).size !== 1) throw new SaidHere('Two Koinos nodes could not both confirm how many decimals this token has, so the amount cannot be worked out safely. Nothing was sent. Try again in a minute.');
   const d = got[0];
-  if (!Number.isInteger(d) || d < 0 || d > 18) throw new Error('That token did not say how many decimals it has, so the amount cannot be worked out. Nothing was sent.');
+  if (!goodDecimals(d)) throw new SaidHere('That token did not say how many decimals it has, so the amount cannot be worked out. Nothing was sent.');
   return d;
 }
 
@@ -100,6 +117,7 @@ function setBusy(busy) {
 }
 
 function disconnect(why = '') {
+  generation += 1;
   session?.disconnect();
   session = null;
   pending = null;
@@ -135,6 +153,8 @@ async function showBalance() {
 function connect(newSession, note = '') {
   disconnect();
   session = newSession;
+  lastActivity = Date.now();
+  hiddenAt = null;
   $('address').textContent = session.address;
   $('balance').textContent = 'Reading your balance…';
   show(true);
@@ -143,9 +163,17 @@ function connect(newSession, note = '') {
   showBalance();
 }
 
+// Each Disconnect starts a new "generation": a key still being opened when the page was left is dropped.
+let generation = 0;
 async function tryOpen(text) {
+  const mine = generation;
   try {
-    connect(await openKey(text));
+    const opened = await openKey(text);
+    if (generation !== mine) {
+      opened.disconnect();
+      return;
+    }
+    connect(opened);
   } catch (e) {
     say('open-status', plain(e), 'bad');
   } finally {
@@ -192,8 +220,12 @@ $('save-backup').addEventListener('click', () => {
 // checked by the clock whenever the tab comes back, and before every signature.
 window.addEventListener('pagehide', () => disconnect());
 function tooQuiet() {
-  if (!session) return false;
   const now = Date.now();
+  if (!session) {
+    // A key typed in but never opened is cleared after the quiet time too.
+    if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > HIDDEN_MS)) $('key-input').value = '';
+    return false;
+  }
   if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > HIDDEN_MS)) {
     disconnect('Disconnected after a quiet while. Your key is no longer in this tab.');
     return true;
@@ -255,7 +287,7 @@ $('review').addEventListener('click', async () => {
   try {
     const c = await readChain();
     const token = $('token').value === 'koin' ? c.koin : $('token-address').value.trim();
-    if (!ADDRESS.test(token)) throw new Error('Paste the token\'s address (starts with 1).');
+    if (!ADDRESS.test(token)) throw new SaidHere('Paste the token\'s address (starts with 1).');
     const to = $('to').value.trim();
     const decimals = await decimalsOf(c, token);
     const raw = toRaw($('amount').value, decimals);
@@ -308,21 +340,29 @@ async function showCheck(prepared, url) {
     blocked = true;
   }
   if (pending !== prepared) return;
+  prepared.blocked = blocked;
+  prepared.opDanger = opDanger;
   if (blocked) {
     $('sign').textContent = 'Cannot sign';
-    say('check-status', 'What would be signed does not match what is shown. Nothing was signed.', 'bad');
+    say('check-status', 'What would be signed does not match what is shown, or it could not be checked. Nothing was signed.', 'bad');
     return;
   }
   $('sign').textContent = 'Sign and send';
   // A "Do not sign" warning on the send itself (a look-alike token, say): Sign waits for an extra tick.
   $('risk-box').hidden = !opDanger;
   setTimeout(() => {
-    if (pending === prepared) $('sign').disabled = opDanger && !$('risk-ok').checked;
+    if (pending !== prepared) return;
+    prepared.ready = true;
+    $('sign').disabled = !maySign(prepared);
   }, ENABLE_MS);
 }
 
+// Sign is allowed only once the check finished, found nothing blocking, waited its moment, and (with a
+// "Do not sign" warning) the extra box is ticked.
+const maySign = (p) => Boolean(p && p.ready === true && p.blocked === false && (!p.opDanger || $('risk-ok').checked));
+
 $('risk-ok').addEventListener('change', () => {
-  if (pending) $('sign').disabled = !$('risk-ok').checked;
+  $('sign').disabled = !maySign(pending);
 });
 
 $('cancel').addEventListener('click', () => {
@@ -333,7 +373,7 @@ $('cancel').addEventListener('click', () => {
 
 $('sign').addEventListener('click', async () => {
   const p = pending;
-  if (!p || !session || tooQuiet()) return;
+  if (!maySign(p) || !session || tooQuiet()) return;
   pending = null;
   $('sign').disabled = true;
   $('cancel').disabled = true;

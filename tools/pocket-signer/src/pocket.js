@@ -16,6 +16,21 @@ import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 
+/** An error whose words were written here (shown as they are). Anything else may carry a node's text. */
+export class SaidHere extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'SaidHere';
+  }
+}
+const here = async (promise) => {
+  try {
+    return await promise;
+  } catch (e) {
+    throw e instanceof SaidHere ? e : new SaidHere(String(e?.message ?? e));
+  }
+};
+
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -35,21 +50,21 @@ const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
  */
 export function findKey(text) {
   const raw = String(text ?? '');
-  if (raw.length > 20_000) throw new Error('That is too long to be a key or a backup file.');
+  if (raw.length > 20_000) throw new SaidHere('That is too long to be a key or a backup file.');
   const trimmed = raw.trim();
-  if (!trimmed) throw new Error('Paste your private key, or open your backup file.');
+  if (!trimmed) throw new SaidHere('Paste your private key, or open your backup file.');
   if (WIF.test(trimmed)) return { kind: 'wif', value: trimmed };
   if (HEX.test(trimmed)) return { kind: 'hex', value: trimmed.replace(/^0x/, '').toLowerCase() };
   // A backup file: exactly one WIF-shaped word in it.
   const found = [...new Set(trimmed.match(/(?<![1-9A-HJ-NP-Za-km-z])[5KL][1-9A-HJ-NP-Za-km-z]{50,51}(?![1-9A-HJ-NP-Za-km-z])/g) ?? [])];
   if (found.length === 1) return { kind: 'wif', value: found[0] };
-  if (found.length > 1) throw new Error('This file holds more than one key. Paste just the one you want to use.');
+  if (found.length > 1) throw new SaidHere('This file holds more than one key. Paste just the one you want to use.');
   const words = trimmed.split(/\s+/);
   if (words.length >= 12 && words.length <= 24 && words.every((w) => /^[a-z]+$/.test(w))) {
-    throw new Error('That looks like a list of secret words (a seed phrase). Pocket Signer takes a private key, not words. Never paste your secret words into a website.');
+    throw new SaidHere('That looks like a list of secret words (a seed phrase). Pocket Signer takes a private key, not words. Never paste your secret words into a website.');
   }
-  if (ADDRESS.test(trimmed)) throw new Error('That is an address (safe to share), not a private key.');
-  throw new Error('That is not a Koinos private key. A key starts with 5, K or L and is about 52 letters long.');
+  if (ADDRESS.test(trimmed)) throw new SaidHere('That is an address (safe to share), not a private key.');
+  throw new SaidHere('That is not a Koinos private key. A key starts with 5, K or L and is about 52 letters long.');
 }
 
 function hexToBytes(hex) {
@@ -71,12 +86,12 @@ export async function wifToBytes(wif) {
   try {
     raw = utils.decodeBase58(wif);
   } catch {
-    throw new Error(DAMAGED);
+    throw new SaidHere(DAMAGED);
   }
-  if (!(raw.length === 37 || (raw.length === 38 && raw[33] === 0x01)) || raw[0] !== 0x80) throw new Error(DAMAGED);
+  if (!(raw.length === 37 || (raw.length === 38 && raw[33] === 0x01)) || raw[0] !== 0x80) throw new SaidHere(DAMAGED);
   const body = raw.slice(0, raw.length - 4);
   const check = await sha256(await sha256(body));
-  for (let i = 0; i < 4; i += 1) if (check[i] !== raw[raw.length - 4 + i]) throw new Error(DAMAGED);
+  for (let i = 0; i < 4; i += 1) if (check[i] !== raw[raw.length - 4 + i]) throw new SaidHere(DAMAGED);
   const key = raw.slice(1, 33);
   raw.fill(0);
   body.fill(0);
@@ -92,10 +107,10 @@ function inRange(bytes) {
 export async function openKey(text) {
   const key = findKey(text);
   const bytes = key.kind === 'hex' ? hexToBytes(key.value) : await wifToBytes(key.value);
-  if (!inRange(bytes)) throw new Error(DAMAGED);
+  if (!inRange(bytes)) throw new SaidHere(DAMAGED);
   // Made from bytes, so disconnect() can overwrite them (koilib keeps a WIF-made key as a string).
   const signer = new Signer({ privateKey: bytes });
-  if (!ADDRESS.test(signer.getAddress())) throw new Error(DAMAGED);
+  if (!ADDRESS.test(signer.getAddress())) throw new SaidHere(DAMAGED);
   return new KeySession(signer);
 }
 
@@ -105,7 +120,7 @@ export function newKey(random = (a) => globalThis.crypto.getRandomValues(a)) {
     const bytes = random(new Uint8Array(32));
     if (inRange(bytes)) return new KeySession(new Signer({ privateKey: bytes }));
   }
-  throw new Error('This browser could not make a random key. Try another browser.');
+  throw new SaidHere('This browser could not make a random key. Try another browser.');
 }
 
 /**
@@ -122,7 +137,7 @@ export class KeySession {
   }
 
   get address() {
-    if (!this.#signer) throw new Error('Disconnected. Open your key again.');
+    if (!this.#signer) throw new SaidHere('Disconnected. Open your key again.');
     return this.#address;
   }
 
@@ -131,7 +146,7 @@ export class KeySession {
   }
 
   #live() {
-    if (!this.#signer) throw new Error('Disconnected. Open your key again. Nothing was signed.');
+    if (!this.#signer) throw new SaidHere('Disconnected. Open your key again. Nothing was signed.');
     return this.#signer;
   }
 
@@ -145,7 +160,12 @@ export class KeySession {
 
   /** Signs a "Koinos wallet proof" message (tools/wallet-proof); refuses anything else. */
   async signWalletProof({ note = '', challenge = '', date = new Date() } = {}) {
-    const message = proofMessage({ address: this.address, note, challenge, date });
+    let message;
+    try {
+      message = proofMessage({ address: this.address, note, challenge, date });
+    } catch (e) {
+      throw new SaidHere(e.message);
+    }
     const signature = await signProof({ signMessage: (m) => this.#live().signMessage(m) }, message);
     return { message, signature };
   }
@@ -209,7 +229,7 @@ export function idleTimer({ ms = IDLE_MS, onIdle, setTimer = setTimeout, clearTi
 
 /** Which network a node is on, from its chain id. */
 export function networkOf(chainId) {
-  if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not say which network it is on. Nothing was sent.');
+  if (typeof chainId !== 'string' || !chainId) throw new SaidHere('The node did not say which network it is on. Nothing was sent.');
   return chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
 }
 
@@ -225,16 +245,16 @@ export function networkOf(chainId) {
  */
 export async function prepareSend({ provider, session, token, to, raw, memo = '', expectChainId }) {
   if (!provider || !session) throw new TypeError('provider and session are required');
-  if (!ADDRESS.test(String(token ?? ''))) throw new Error('Pick a token. Nothing was sent.');
-  if (!ADDRESS.test(String(to ?? ''))) throw new Error('That is not a Koinos address. Check it and try again. Nothing was sent.');
-  if (typeof memo !== 'string' || memo.length > 140) throw new Error('The note can be at most 140 letters. Nothing was sent.');
+  if (!ADDRESS.test(String(token ?? ''))) throw new SaidHere('Pick a token. Nothing was sent.');
+  if (!ADDRESS.test(String(to ?? ''))) throw new SaidHere('That is not a Koinos address. Check it and try again. Nothing was sent.');
+  if (typeof memo !== 'string' || memo.length > 140) throw new SaidHere('The note can be at most 140 letters. Nothing was sent.');
   const from = session.address;
   const chainId = await provider.getChainId();
   const network = networkOf(chainId);
   // The page picked the token (and KOIN's address) for one network: a node that now says another one is refused.
-  if (expectChainId !== undefined && chainId !== expectChainId) throw new Error('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
+  if (expectChainId !== undefined && chainId !== expectChainId) throw new SaidHere('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
   const target = { token, from, to, raw: BigInt(raw), memo };
-  const operation = await buildPayOperation(target);
+  const operation = await here(buildPayOperation(target));
   const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };
   const signer = session.transactionSigner();
   let approved = false;
@@ -243,24 +263,24 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   const checkedSigner = {
     getAddress: signer.getAddress,
     async signTransaction(tx) {
-      if (!approved) throw new Error('Nothing is signed before you press Sign. Nothing was sent.');
+      if (!approved) throw new SaidHere('Nothing is signed before you press Sign. Nothing was sent.');
       // Never sign anything but the send that was built and shown: same operation, same header, and an id
       // that really is the hash of that header (koilib signs the id as given, it does not recompute it).
-      await verifyPayTransaction(tx, target, { ...expect, header: shownHeader });
-      if (tx.id !== shownId || Transaction.computeTransactionId(tx.header) !== shownId) throw new Error('The transaction changed after it was shown. Nothing was signed.');
+      await here(verifyPayTransaction(tx, target, { ...expect, header: shownHeader }));
+      if (tx.id !== shownId || Transaction.computeTransactionId(tx.header) !== shownId) throw new SaidHere('The transaction changed after it was shown. Nothing was signed.');
       return signer.signTransaction(tx);
     },
   };
   const transaction = new Transaction({ signer: checkedSigner, provider, options: { chainId, payer: from } });
   await transaction.pushOperation(operation);
   await transaction.prepare();
-  await verifyPayTransaction(transaction.transaction, target, expect);
-  if (BigInt(transaction.transaction.header.rc_limit ?? 0) <= 0n) throw new Error('This account has no Mana right now, so it cannot send. Mana comes back over time, or add a little KOIN. Nothing was sent.');
+  await here(verifyPayTransaction(transaction.transaction, target, expect));
+  if (BigInt(transaction.transaction.header.rc_limit ?? 0) <= 0n) throw new SaidHere('This account has no Mana right now, so it cannot send. Mana comes back over time, or add a little KOIN. Nothing was sent.');
   // What the box shows: the transaction exactly as it will be signed (with its id), no signature yet.
   const shown = JSON.parse(JSON.stringify({ ...transaction.transaction, signatures: [] }));
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
-  if (Transaction.computeTransactionId(header) !== id) throw new Error('The transaction id does not match its contents. Nothing was sent.');
+  if (Transaction.computeTransactionId(header) !== id) throw new SaidHere('The transaction id does not match its contents. Nothing was sent.');
   shownHeader = header;
   shownId = id;
   // What the box must show besides the explainer's words: the note travels with the coins, public forever.
@@ -274,7 +294,7 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
     note: String(args.memo ?? ''),
     /** Signs and sends. Call only after the person pressed Sign in the box that showed `transaction`. */
     async send({ waitMs = 90_000 } = {}) {
-      if (sent) throw new Error('This send already went out. Start a new one.');
+      if (sent) throw new SaidHere('This send already went out. Start a new one.');
       sent = true;
       approved = true;
       try {
@@ -283,10 +303,10 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       } finally {
         approved = false;
       }
-      await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
-      if (transaction.transaction.id !== id) throw new Error('The transaction changed after it was shown. Nothing was sent.');
+      await here(verifyPayTransaction(transaction.transaction, target, { ...expect, header }));
+      if (transaction.transaction.id !== id) throw new SaidHere('The transaction changed after it was shown. Nothing was sent.');
       const receipt = await transaction.send({ broadcast: true });
-      if (receipt?.reverted) throw new Error(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').slice(0, 120)}`);
+      if (receipt?.reverted) throw new SaidHere(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').slice(0, 120)}`);
       const done = await transaction.wait('byBlock', waitMs);
       return { transactionId: id, blockNumber: done.blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0) };
     },
@@ -297,13 +317,13 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
 export function toRaw(text, decimals) {
   const s = String(text ?? '').trim();
   // A comma is refused, never guessed: "1,5" means 1.5 in many countries and 15 in others.
-  if (s.includes(',')) throw new Error('Use a dot for decimals and no commas, like 1.5 or 1000');
-  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type an amount, like 12.5');
+  if (s.includes(',')) throw new SaidHere('Use a dot for decimals and no commas, like 1.5 or 1000');
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new SaidHere('Type an amount, like 12.5');
   const [whole, frac = ''] = s.split('.');
-  if (frac.length > decimals) throw new Error(`This token has only ${decimals} decimal places.`);
+  if (frac.length > decimals) throw new SaidHere(`This token has only ${decimals} decimal places.`);
   const raw = BigInt(whole) * 10n ** BigInt(decimals) + BigInt((frac + '0'.repeat(decimals)).slice(0, decimals) || '0');
-  if (raw <= 0n) throw new Error('The amount must be more than 0.');
-  if (raw > 2n ** 64n - 1n) throw new Error('That amount is too large.');
+  if (raw <= 0n) throw new SaidHere('The amount must be more than 0.');
+  if (raw > 2n ** 64n - 1n) throw new SaidHere('That amount is too large.');
   return raw;
 }
 

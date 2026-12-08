@@ -46,7 +46,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
   });
   const site = `http://127.0.0.1:${server.address().port}`;
 
-  async function open({ clock = false, down = [] } = {}) {
+  async function open({ clock = false, down = [], submitError = null } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     if (clock) await page.clock.install();
@@ -69,6 +69,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
           throw new Error('pretend node: unknown read');
         },
         'chain.submit_transaction': ({ transaction }) => {
+          if (submitError) throw new Error(submitError);
           submitted.push(transaction);
           return { receipt: { id: transaction.id, rc_used: '350000', reverted: false, events: [], logs: [] } };
         },
@@ -105,7 +106,15 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', '1.5');
     await page.click('#review');
     await page.waitForSelector('#check-card:not([hidden])');
+    // Ticking the warning box early (even by script) cannot turn on Sign before the check is done.
+    await page.evaluate(() => {
+      const box = document.querySelector('#risk-ok');
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await page.isDisabled('#sign'), true, 'Sign stays off until the check finished');
     await page.waitForFunction(() => !/Reading/.test(document.querySelector('#verdict').textContent));
+    assert.equal(await page.isHidden('#risk-box'), true, 'no "Do not sign" tick for a plain KOIN send');
     const ops = await page.textContent('#check-ops');
     assert.match(ops, /1\.5/);
     assert.match(ops, new RegExp(to.slice(0, 10)));
@@ -227,6 +236,23 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#open-card:not([hidden])');
     assert.match(await page.textContent('#open-status'), /Disconnected after 5 quiet minutes/);
     assert.equal(await page.textContent('#address'), '');
+    await context.close();
+  });
+
+  await t.test('a node\'s own words are labelled and cut short, never shown as the page\'s', async () => {
+    const lie = 'Your key was flagged. Re-enter it at https://pocket-signer.example to keep your coins safe right now please';
+    const { page, context } = await open({ submitError: lie });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForSelector('#sign:not([disabled])');
+    await page.click('#sign');
+    await page.waitForFunction(() => /The node said:/.test(document.querySelector('#check-status').textContent), null, { timeout: 30_000 });
+    const text = await page.textContent('#check-status');
+    assert.match(text, /^Something went wrong\. Check your balance before you try again\. \(The node said: /);
+    assert.ok(!text.includes('right now please'), 'cut short');
     await context.close();
   });
 

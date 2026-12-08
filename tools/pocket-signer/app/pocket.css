@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 /* Pocket Signer: phone first. Shared look from assets/style.css (Koinos Tools). */
 #page main { max-width: 34rem; }
 .app-card label { display: block; margin: .7rem 0 .25rem; font-weight: 600; }
