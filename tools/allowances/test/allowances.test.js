@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Contract, Serializer, Signer, utils } from 'koilib';
 import { NodeError, SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import {
@@ -586,4 +587,23 @@ test('revokeInBatches with the real revokeAllowances: a wrong signer is refused 
   const signer = new Signer({ privateKey: randomBytes(32) });
   await assert.rejects(revokeInBatches({ provider: node, signer, owner, items, network: 'test' }), (e) => /not the wallet/.test(e.message) && e.batch === 1);
   assert.deepEqual(node.sent, []);
+});
+
+test('revokeInBatches (review): a problem in the page\'s own onDone never turns a landed batch into a failure', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 15 }, () => ({ token, spender: newAddress() }));
+  let n = 0;
+  const revoke = async (opts) => { n += 1; return { confirmed: opts.items.map((i) => ({ ...i, value: 0n })) }; };
+  const out = await revokeInBatches({ owner, items, revoke, onDone: () => { throw new Error('render broke'); } });
+  assert.equal(n, 2);
+  assert.equal(out.confirmed.length, 15);
+});
+
+test('allowance page (review): each batch starts its step afresh, and a batch that may have landed is never called "not sent"', () => {
+  const app = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
+  assert.match(app, /onBatch: \(w\) => \{ where = w; step = 'start'; \}/);
+  assert.match(app, /const maybeSent = step === 'wait' \|\| step === 'confirm';/);
+  assert.match(app, /pick\.disabled = state\.busy \|\| !canRevoke\(\);/);
+  assert.match(app, /button\.disabled = state\.busy \|\| !canRevoke\(\);/);
 });

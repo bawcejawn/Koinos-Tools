@@ -173,7 +173,7 @@ function render(view) {
       : `${open.length === 1 ? 'One app or wallet' : `${open.length} apps or wallets`} can spend tokens from this wallet without asking again${unlimited ? `, ${unlimited} of them with no limit` : ''}. Cancel the ones you no longer use: it costs only a little Mana.`,
     mood: unlimited ? 'bad' : open.length ? 'warn' : 'good',
     next: !open.length ? [] : canRevoke()
-      ? [{ label: `Cancel ${open.length === 1 ? 'it' : `all ${Math.min(open.length, MAX_REVOKES_IN_ONE_GO)}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
+      ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
   });
   if (reportBox && state.busy) reportBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -184,7 +184,7 @@ function render(view) {
     pick.type = 'checkbox';
     pick.className = 'pick';
     pick.setAttribute('aria-label', `Pick ${row.token.symbol ?? row.token.address} for ${row.spender}`);
-    pick.disabled = !canRevoke();
+    pick.disabled = state.busy || !canRevoke();
     pick.addEventListener('change', updateSelected);
     const amount = document.createElement('span');
     amount.textContent = formatAmount(row.value, row.token.decimals ?? 0) + (row.token.decimals === null && !row.unlimited ? ' (raw units)' : '');
@@ -192,7 +192,7 @@ function render(view) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Cancel';
-    button.disabled = !canRevoke();
+    button.disabled = state.busy || !canRevoke();
     button.addEventListener('click', () => revoke([i]));
     const cells = [pick, tokenLabel(row.token), code(row.spender), amount, button];
     for (const c of cells) {
@@ -318,16 +318,21 @@ async function revoke(indexes) {
     };
     await revokeInBatches({
       provider: view.provider, signer, owner: view.owner, items, network: view.network,
-      onBatch: (w) => { where = w; },
+      onBatch: (w) => { where = w; step = 'start'; },
       onDone: markDone,
       onStep: (s) => { step = s; say(prefix() + (steps[s] ?? s)); },
     });
     const last = blocks[blocks.length - 1];
-    if (left.length) say(`Sent, but ${left.length} allowance(s) still show. Check again in a minute.`, 'bad');
+    if (left.length) say(`Cancelled ${cancelled}, but ${left.length} allowance(s) still show (last transaction ${last.transactionId}). Check again in a minute.`, 'bad');
     else if (blocks.length > 1) say(`Cancelled ${cancelled} allowance(s) in ${blocks.length} transactions. Last one in block ${last.blockNumber}: ${last.transactionId}.`, 'ok');
     else say(`Cancelled ${cancelled} allowance(s) in block ${last.blockNumber}. Transaction ${last.transactionId}.`, 'ok');
   } catch (error) {
-    const done = where.of > 1 && cancelled ? ` ${cancelled} were already cancelled in earlier batches; the rest were not sent.` : '';
+    // A batch that failed while waiting for its block may still land: never say it was not sent.
+    const maybeSent = step === 'wait' || step === 'confirm';
+    const earlier = cancelled ? ` ${cancelled} were already cancelled in earlier batches.` : '';
+    const done = where.of > 1
+      ? `${earlier}${maybeSent ? ` Batch ${where.batch} was sent but not confirmed; later batches were not sent. Click Check allowances again.` : cancelled ? ' The rest were not sent.' : ''}`
+      : '';
     say(`${where.of > 1 ? `Batch ${where.batch} of ${where.of}: ` : ''}${plain(error, step)}${done}`, 'bad');
   } finally {
     setBusy(false);

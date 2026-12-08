@@ -264,7 +264,7 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     refuseAt = signRequests + 3;
     await page.click('#revoke-selected');
     await page.waitForFunction(() => /Batch 2 of 2/.test(document.querySelector('#status').textContent) && !document.querySelector('#check').disabled, null, { timeout: 120_000 });
-    assert.match(await page.textContent('#status'), /10 were already cancelled in earlier batches; the rest were not sent/);
+    assert.match(await page.textContent('#status'), /10 were already cancelled in earlier batches\. The rest were not sent\./);
     assert.equal(await page.$$eval('#rows .ok', (x) => x.length), 10);
     assert.equal((await listAllowances(provider, TKN, D)).allowances.length, 2);
     // Pick all again: only the two left, in one transaction.

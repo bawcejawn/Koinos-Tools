@@ -547,7 +547,12 @@ export async function revokeInBatches({ owner, items, onBatch = () => {}, onDone
       throw e;
     }
     results.push(result);
-    onDone(result, where);
+    // A problem in the caller's own callback is not a failed cancel: this batch is already in a block.
+    try {
+      onDone(result, where);
+    } catch {
+      // ignored on purpose
+    }
   }
   return { batches: batches.length, results, confirmed: results.flatMap((r) => r.confirmed ?? []) };
 }
