@@ -78,10 +78,12 @@ async function render() {
   $('stats').replaceChildren(
     stat('Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
     stat(s.complete ? 'Holders' : 'Holders found so far', n(s.holderCount)),
-    stat('Largest holder', formatShare(s.concentration.top1)),
-    stat('Largest 10', formatShare(s.concentration.top10)),
-    stat('Largest 100', formatShare(s.concentration.top100)),
-    stat('Accounts holding half', s.concentration.toHalf === null ? '–' : n(s.concentration.toHalf)),
+    ...(s.enough ? [
+      stat('Largest holder', formatShare(s.concentration.top1)),
+      stat('Largest 10', formatShare(s.concentration.top10)),
+      stat('Largest 100', formatShare(s.concentration.top100)),
+      stat('Accounts holding half', s.concentration.toHalf === null ? '–' : n(s.concentration.toHalf)),
+    ] : [stat('Shares of the supply', 'Not enough read yet')]),
   );
   if (s.complete) {
     $('coverage').textContent = `The whole history was read (${n(s.historyTotal)} entries): this is every holder. The holders found own ${formatShare(s.heldShare)} of the supply.`;
@@ -98,7 +100,7 @@ async function render() {
       el('td', { text: String(i + 1) }),
       el('td', {}, link, contracts.get(`${url} ${h.address}`) ? contractTag() : null),
       el('td', { text: formatAmount(h.balance, s.decimals) }),
-      el('td', { text: formatShare(h.share) }));
+      el('td', { text: s.enough ? formatShare(h.share) : '…' }));
   });
   $('holders').replaceChildren(...(body.length ? body : [el('tr', {}, el('td', { colspan: '4', text: 'No holders found yet.' }))]));
   // Which of the largest holders are contracts (pools, bridges...): one read each, a few at a time.
