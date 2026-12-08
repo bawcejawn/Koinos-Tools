@@ -5,8 +5,8 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, readRewardToken, setupRewardToken } from '../lib/tools/book-rewards/src/rewards.js';
-import { BOOK_FLOUR, MAINNET_BUN, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
-import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
+import { BOOK_FLOUR, MAINNET_BUN, MAINNET_FLOUR, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
+import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor, withdrawFromSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
 import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import { kondorAccounts } from '../assets/wallet.js';
 
@@ -124,6 +124,7 @@ function setBusy(busy) {
   $('check').disabled = busy;
   for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code[b.dataset.token === 'FLOUR' ? 'flour' : 'token'] || locked(b.id);
   $('sponsor-setup').disabled = busy || !state.code.sponsor || locked('sponsor-setup');
+  $('wd-send').disabled = busy || locked('wd-send');
 }
 
 // The account for one step must be a NEW one: not the owner, not picked in another step, never used to send.
@@ -261,6 +262,34 @@ $('sponsor-setup').addEventListener('click', async () => {
   }
 });
 
+// ---------- take KOIN out of a sponsor ----------
+
+$('wd-send').addEventListener('click', async () => {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    const owner = $('owner').value;
+    if (!owner) throw new Error('Pick the sponsor\'s owner in step 4 first (Connect Kondor and share it).');
+    const sponsor = $('wd-sponsor').value.trim();
+    const to = $('wd-to').value.trim() || owner;
+    if (!ADDRESS.test(sponsor)) throw new Error('Paste the sponsor\'s address.');
+    if (!ADDRESS.test(to)) throw new Error('"Send the KOIN to" is not a Koinos address.');
+    const value = parseAmount($('wd-amount').value.trim(), 8);
+    const { provider, nodeUrl, net } = conn();
+    const done = await withdrawFromSponsor({
+      provider, nodeUrl, signer: kondorSigner(owner), sponsor, to, value, network: net.network,
+      onStep: (s) => { step = s; say('wd-status', s === 'sign' ? 'Kondor opens again: the real one. Check it calls the sponsor, and accept…' : (STEPS[s] ?? s)); },
+    });
+    say('wd-status', `Done: ${formatAmount(value, 8)} KOIN went to ${to} (transaction ${done.transactionId}).`, 'ok');
+  } catch (e) {
+    say('wd-status', describeError(e, step), 'bad');
+    lockAfterSend('wd-send', step);
+  } finally {
+    setBusy(false);
+  }
+});
+
 // ---------- check ----------
 
 $('check').addEventListener('click', async () => {
@@ -331,6 +360,7 @@ function showRows() {
   if (main) {
     $('flour-pool').value = MAINNET_POOL;
     if (!$('bun-address').value.trim()) $('bun-address').value = MAINNET_BUN;
+    if (!$('flour-address').value.trim()) $('flour-address').value = MAINNET_FLOUR;
   } else if ($('flour-pool').value === MAINNET_POOL) {
     $('flour-pool').value = '';
   }

@@ -22,7 +22,7 @@ export const MAINNET = Object.freeze({
   nodeUrl: 'https://api.koinos.io',
   chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==',
   sponsor: null,
-  minRc: 250_000_000n,
+  minRc: 250_000_000n, // = MAINNET_MIN_RC in tools/book-sponsor/src/sponsor.js (a test checks)
   tokens: Object.freeze({
     BUN: '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc',
     FLOUR: '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb',

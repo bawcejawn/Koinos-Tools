@@ -477,6 +477,27 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
       t.diagnostic(`book claims on FLOUR and BUN: most Mana used here ${most} (local prices), on mainnet about ${mostMainnet}`);
     }
 
+    // Move KOIN out of a sponsor (step 5): only a proven sponsor, signed by its owner, never more than it holds.
+    {
+      const S = sponsorAcc.getAddress();
+      const sponsorBefore = await koinOf(S);
+      const ownerBefore = await koinOf(OWNER);
+      await page.fill('#wd-sponsor', bunAcc.getAddress());
+      await page.fill('#wd-to', OWNER);
+      await page.fill('#wd-amount', '1');
+      await page.click('#wd-send');
+      await statusIs('wd-status', /not a book sponsor|Nothing was sent/);
+      await page.fill('#wd-sponsor', S);
+      await page.fill('#wd-amount', String(sponsorBefore / E8 + 1n));
+      await page.click('#wd-send');
+      await statusIs('wd-status', /holds only/);
+      await page.fill('#wd-amount', '100');
+      await page.click('#wd-send');
+      await statusIs('wd-status', /Done: 100 KOIN went to/);
+      assert.equal(await koinOf(S), sponsorBefore - 100n * E8);
+      assert.equal(await koinOf(OWNER), ownerBefore + 100n * E8);
+    }
+
     // Check: each address, and one that is neither.
     await page.fill('#check-address', bunAcc.getAddress());
     await page.click('#check');
