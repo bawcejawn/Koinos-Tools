@@ -572,6 +572,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think:wow'], props: ['bell', 'magnifier'], say: 'Borrowed name!' },
         tools: ['new-on-koinos'],
       },
+      {
+        id: 'this-week',
+        text: 'On Sunday Sam reads the week on Koinos. How busy was the chain? Which Koinos Fund ideas get paid next? Sam backs a favourite.',
+        scene: { bg: 'home', cast: ['sam:think:happy'], props: ['blocks'], say: 'Busy week!' },
+        tools: ['this-week'],
+      },
     ],
   },
   {

@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/) and New on Koinos (site/new-on-koinos/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/) and This week on Koinos (site/this-week/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -148,6 +148,18 @@ jobs:
       - name: New on Koinos, from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
+      # READ ONLY: This week on Koinos (site/this-week/). Reads the irreversible mainnet blocks since the copy the site
+      # published last time, the Koinos Fund, names for the busiest contracts and, once a day, KoinDX's public pair list.
+      # Stops after 4 minutes. If it fails, the site is still published (the page then says the numbers did not load,
+      # and the next run starts a fresh week).
+      - name: This week on Koinos (read only)
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: >-
+          npm run this-week -- --out site/this-week/data
+          --previous "$BASE/this-week/data/week.json" --budget 240
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan
