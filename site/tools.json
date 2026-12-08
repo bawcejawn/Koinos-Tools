@@ -1203,6 +1203,18 @@
       "status": "planned",
       "summary": "Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.",
       "page": null
+    },
+    {
+      "id": "this-week",
+      "number": 108,
+      "name": "This week on Koinos",
+      "icon": "📅",
+      "tagline": "What happened on the whole chain in the last 7 days",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only.",
+      "page": "this-week"
     }
   ]
 }

@@ -16,6 +16,7 @@ const GENERATED = new Set([
   'site/mana-calculator/data/costs.json',
   'site/pool-depth/data/latest.json',
   'site/pool-depth/data/history.json',
+  'site/this-week/data/week.json',
 ]);
 
 // Files in the repo. Without git (the one-paste installer's downloaded copy has no .git folder),
