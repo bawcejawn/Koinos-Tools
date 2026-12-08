@@ -14,6 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # Which jobs this pull request needs (scripts/ci-changes.js). A push to main and a manual run get every job;
+    # a pull request always gets npm test (every guard and security test, Windows and Linux), every page in a
+    # browser, the wallet connection and the starter kit, plus each job whose tests reach a changed tool. A change
+    # to any shared file runs every job.
+    name: Pick the jobs this change needs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then node scripts/ci-changes.js HEAD^1 HEAD; else node scripts/ci-changes.js; fi
+
   test:
     name: Test (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
@@ -34,6 +58,8 @@ jobs:
       - run: npm test
 
   local-chain:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'local-chain') }}
     # Starts a real local Koinos chain in Docker and tests it end to end.
     # Linux only: GitHub's Windows machines cannot run Linux containers.
     name: Local chain end-to-end (ubuntu-latest)
@@ -85,6 +111,8 @@ jobs:
       - run: npm run test:layout
 
   installer-windows:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'installer-windows') }}
     # The one-paste setup (tools/local-chain/install.ps1), run the way Carl runs it: Windows
     # PowerShell 5.1, as a script block, downloading the real ZIP of main from GitHub.
     # GitHub's runners already have Node.js, and their Docker only runs Windows containers, so the
@@ -167,6 +195,8 @@ jobs:
           }
 
   koilib-fixes:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'koilib-fixes') }}
     # The koilib fixes (timeouts, Mana estimates) on a real local chain in Docker. Linux only.
     name: koilib fixes end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -182,6 +212,8 @@ jobs:
       - run: npm run test:koilib-fixes
 
   allowances:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'allowances') }}
     # The allowance checker on a real local chain in Docker, then its web page in a real browser
     # (Chromium, with a stand-in for the Kondor wallet that signs with a throwaway test key). Linux only.
     name: Allowance checker end-to-end (ubuntu-latest)
@@ -200,6 +232,8 @@ jobs:
       - run: npm run test:allowances
 
   token-list:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-list') }}
     # The token list's chain reader on a real local chain in Docker, then its web page in a real
     # browser (Chromium), with the page's mainnet calls answered by the local chain. Linux only.
     name: Token list end-to-end (ubuntu-latest)
@@ -217,6 +251,8 @@ jobs:
       - run: npm run test:token-list
 
   source-verification:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'source-verification') }}
     # Contract source verification on a real local chain in Docker, then its web page in a real
     # browser (Chromium). Linux only.
     name: Source verification end-to-end (ubuntu-latest)
@@ -234,6 +270,8 @@ jobs:
       - run: npm run test:source-verification
 
   source-rebuild:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'source-rebuild') }}
     # Rebuilds every published verification record from its public source, from scratch, in
     # Docker (site/source-verification/records/). Fails if any fingerprint differs.
     # The builds run other people's code, so they run only inside containers, and this job has
@@ -252,6 +290,8 @@ jobs:
       - run: npm run verify-source -- rebuild-all
 
   swap-quote:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'swap-quote') }}
     # The swap and quote library on a real local chain in Docker: quotes read from the chain, then
     # real swaps on a pool contract (A Few Pools' pool, downloaded at a pinned commit and checked
     # against its SHA-256 fingerprint), paying exactly what was quoted; then the web page in a real
@@ -272,6 +312,8 @@ jobs:
       - run: npm run test:swap-quote
 
   twap-price:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'twap-price') }}
     # The price feed reference contract: built with the pinned compiler (the build must match
     # tools/twap-price/contract/wasm.sha256), deployed on a real local chain in Docker and checked
     # against the standard's test numbers, then its web page in a real browser. Linux only.
@@ -290,6 +332,8 @@ jobs:
       - run: npm run test:twap-price
 
   escrow:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'escrow') }}
     # The escrow contract: built with the pinned compiler (the build must match
     # tools/escrow/contract/wasm.sha256), deployed and used on a real local chain in Docker (make, take,
     # cancel, deadline refunds, every refusal, the deploy key locked out), then its web page in a real browser.
@@ -309,6 +353,8 @@ jobs:
       - run: npm run test:escrow
 
   token-launch:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-launch') }}
     # The launch token template: built with the pinned compiler (the build must match
     # tools/token-launch/contract/wasm.sha256), launched on a real local chain in Docker, bought and sold
     # on a real A Few Pools pool with taxes, every owner action, then its web page in a real browser.
@@ -328,6 +374,8 @@ jobs:
       - run: npm run test:token-launch
 
   dao-voting:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'dao-voting') }}
     # The DAO voting contract: built with the pinned compiler (the build must match
     # tools/dao-voting/contract/wasm.sha256), deployed and used on a real local chain in Docker (set up,
     # propose, vote with locked tokens, withdraw, results with a fast-clock TEST ONLY build, every refusal,
@@ -347,6 +395,8 @@ jobs:
       - run: npm run test:dao-voting
 
   raffle:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'raffle') }}
     # The raffle draw with real blocks of a local chain in Docker: lock, wait for the deciding blocks to be
     # final, draw, check on the command line and in its web page in a real browser. Linux only.
     name: Raffle end-to-end (ubuntu-latest)
@@ -364,6 +414,8 @@ jobs:
       - run: npm run test:raffle
 
   token-lock:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-lock') }}
     # The token lock template: built with the pinned compiler (the build must match
     # tools/token-lock/contract/wasm.sha256), set up on a real local chain in Docker, real locks, vesting
     # and staking pools with rewards in two tokens, every rule and a pre-load attack, then its web page in
@@ -383,6 +435,8 @@ jobs:
       - run: npm run test:token-lock
 
   cross-chain-swap:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'cross-chain-swap') }}
     # Cross-chain swaps: the Koinos lock contract built with the pinned compiler (must match
     # tools/cross-chain-swap/contract/wasm.sha256) and the EVM one with the pinned solc (must match
     # evm/runtime.sha256), a local Koinos chain in Docker plus a local EVM chain (hardhat node from npm),
@@ -402,6 +456,8 @@ jobs:
       - run: npm run test:cross-chain-swap
 
   evm-fuzz:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'evm-fuzz') }}
     # The EVM swap contract (published build, checked against evm/runtime.sha256) under 3,000 random actions on
     # a local hardhat chain: locks, claims with right and wrong secrets, refunds, payOuts, token freezes and
     # pauses, clock jumps. Every coin is accounted for after every step. No Docker. Linux only.
@@ -419,6 +475,8 @@ jobs:
       - run: npm run test:evm-fuzz
 
   evm-scan:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'evm-scan') }}
     # Slither (free static analysis by Trail of Bits) on the EVM swap contract, pinned versions. Fails on any
     # finding not explained in tools/cross-chain-swap/README.md ("Slither's notes that are left out on purpose").
     name: EVM swap contract Slither scan (ubuntu-latest)
@@ -440,6 +498,8 @@ jobs:
       - run: npm run scan:evm
 
   book-rewards:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'book-rewards') }}
     # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
     # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
     # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key.
@@ -458,6 +518,8 @@ jobs:
       - run: npm run test:book-rewards
 
   book-flour:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'book-flour') }}
     # FLOUR, the picture book's taxed reward token: built with the pinned compiler (the build must match
     # tools/book-flour/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and A Few Pools'
     # published pool contract (pinned download): claims, 2% taxes on buys and sells, runs that add the tax to the
@@ -476,6 +538,8 @@ jobs:
       - run: npm run test:book-flour
 
   book-sponsor:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'book-sponsor') }}
     # The picture book's Mana sponsor: built with the pinned compiler (the build must match
     # tools/book-sponsor/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and FLOUR.
     # Brand-new wallets with no KOIN claim with the sponsor paying; every other transaction, a claim that would
@@ -496,6 +560,8 @@ jobs:
       - run: npm run test:book-sponsor
 
   multisig:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'multisig') }}
     # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
     # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN
     # that need 2 of 3 owners, revoke, cancel, expiry, swapping an owner, every refusal, a call-back attack and a
@@ -515,6 +581,8 @@ jobs:
       - run: npm run test:multisig
 
   community-polls:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'community-polls') }}
     # Community polls: built with the pinned compiler (the build must match
     # tools/community-polls/contract/wasm.sha256), made and used on a real local chain in Docker (set up, questions,
     # thumbs up and down, token-weighted votes and recounts, owner hand-over, the two-key upgrade, every refusal and
@@ -534,6 +602,8 @@ jobs:
       - run: npm run test:community-polls
 
   upgrades:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'upgrades') }}
     # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
     # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the
     # local chain. Linux only.
@@ -552,6 +622,8 @@ jobs:
       - run: npm run test:upgrades
 
   tx-explainer:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'tx-explainer') }}
     # The transaction explainer on a real local chain in Docker (a real transfer and unlimited approve,
     # explained before and after sending), then its web page in a real browser. Linux only. Read only.
     name: Transaction explainer end-to-end (ubuntu-latest)
@@ -569,6 +641,8 @@ jobs:
       - run: npm run test:tx-explainer
 
   sign-preview:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'sign-preview') }}
     # Preview before signing: a test app on another origin loads the add-on with its integrity hash
     # and sends real transactions on a local chain in Docker. Continue sends; Cancel, Esc and a box
     # that cannot load stop the transaction before the wallet is asked. Linux only.
@@ -587,6 +661,8 @@ jobs:
       - run: npm run test:sign-preview
 
   wallet-scanner:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'wallet-scanner') }}
     # The wallet safety scanner on a real local chain in Docker (an unknown contract and a plain
     # wallet with allowances, a look-alike token), then its web page in a real browser pointed at
     # the local chain. Linux only. Read only.
@@ -605,6 +681,8 @@ jobs:
       - run: npm run test:wallet-scanner
 
   airdrop:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'airdrop') }}
     # The airdrop tool on a real local chain in Docker: the audit gate, then real batches of token
     # transfers signed by a throwaway test key, back to back, then its web page in a real browser
     # with a stand-in Kondor. Linux only. Never touches mainnet.
@@ -623,6 +701,8 @@ jobs:
       - run: npm run test:airdrop
 
   airdrop-claims:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'airdrop-claims') }}
     # The shared claims contract built from source (pinned compiler) and checked against its fingerprint,
     # then on a real local chain in Docker: code lock, airdrops set up with the page's code, claims, end
     # dates (chain time moved forward), burn, and the claim page in a real browser. Never touches mainnet.
@@ -641,6 +721,8 @@ jobs:
       - run: npm run test:airdrop-claims
 
   wallet-history:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'wallet-history') }}
     # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,
     # the kit's grant), told in words, then its web page in a real browser pointed at the local
     # chain (filter, CSV download). Linux only. Read only.
@@ -659,6 +741,8 @@ jobs:
       - run: npm run test:wallet-history
 
   portfolio:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'portfolio') }}
     # Portfolio on a real local chain in Docker (two wallets added up, balances only), then its web
     # page in a real browser: on the local chain, and with its mainnet calls answered from real
     # mainnet pool data (dollar values, sell warnings, copies left out). Linux only. Read only.
@@ -678,6 +762,8 @@ jobs:
 
 
   address-book:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'address-book') }}
     # Address book and address check on a real local chain in Docker (a used wallet, an unused
     # address, a token), then its page in a real browser: save, reload, watch list, file round trip.
     # Linux only. Never touches mainnet.
@@ -697,6 +783,8 @@ jobs:
 
 
   mana-calculator:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'mana-calculator') }}
     # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
     # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
     # page's mainnet calls answered by the local chain. Linux only. Read only on mainnet: never used.
@@ -715,6 +803,8 @@ jobs:
       - run: npm run test:mana-calculator
 
   burn-rewards:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'burn-rewards') }}
     # The burn and block reward page in a real browser, against a fake node (no chain needed).
     name: Burn and block reward page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -731,6 +821,8 @@ jobs:
       - run: npm run test:burn-rewards
 
   koincity-stakes:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'koincity-stakes') }}
     # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout, then claim,
     # unstake and unlock sent on a real local chain in Docker to a TEST ONLY stand-in with KoinCity's layout.
     name: KoinCity stakes page and actions (ubuntu-latest)
@@ -748,6 +840,8 @@ jobs:
       - run: npm run test:koincity-stakes
 
   liquidity-positions:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'liquidity-positions') }}
     # The liquidity positions page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
     name: Liquidity positions page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -764,6 +858,8 @@ jobs:
       - run: npm run test:liquidity-positions
 
   token-report-card:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-report-card') }}
     # The token report card page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
     name: Token report card page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -780,6 +876,8 @@ jobs:
       - run: npm run test:token-report-card
 
   known-contracts:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'known-contracts') }}
     # The known contracts page in a real browser, against a pretend node.
     name: Known contracts page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -796,6 +894,8 @@ jobs:
       - run: npm run test:known-contracts
 
   chain-memory:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'chain-memory') }}
     # The chain memory page in a real browser (reads only the site's own files).
     name: Chain memory page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -812,6 +912,8 @@ jobs:
       - run: npm run test:chain-memory
 
   contract-finder:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'contract-finder') }}
     # The contract finder page in a real browser (reads only the site's own files).
     name: Contract finder page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -828,6 +930,8 @@ jobs:
       - run: npm run test:contract-finder
 
   book-app:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'book-app') }}
     # The picture book as an app, in a real browser: install details, offline after one visit, Get the app, Share.
     name: Book app (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -844,6 +948,8 @@ jobs:
       - run: npm run test:book-app
 
   koin-usd-price:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'koin-usd-price') }}
     # The KOIN price page in a real browser, against a pretend node with real mainnet pool answers.
     name: KOIN price page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -860,6 +966,8 @@ jobs:
       - run: npm run test:koin-usd-price
 
   swap-links:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'swap-links') }}
     # The swap links page in a real browser. Nothing is loaded from afewpools.com (the test blocks it).
     name: Swap links page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -876,6 +984,8 @@ jobs:
       - run: npm run test:swap-links
 
   pool-depth:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'pool-depth') }}
     # The pool depth board in a real browser, against a pretend node with real mainnet pool answers.
     name: Pool depth page (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -892,6 +1002,8 @@ jobs:
       - run: npm run test:pool-depth
 
   contract-diff:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'contract-diff') }}
     # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
     # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.
     name: Contract diff end-to-end (ubuntu-latest)
@@ -909,6 +1021,8 @@ jobs:
       - run: npm run test:contract-diff
 
   chain-memory-refresh:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'chain-memory-refresh') }}
     # The chain memory refresh on a real local chain in Docker: a test contract uploaded and upgraded,
     # read only up to the last irreversible block. Never touches mainnet.
     name: Chain memory refresh end-to-end (ubuntu-latest)
@@ -925,6 +1039,8 @@ jobs:
       - run: npm run test:chain-memory-refresh
 
   names:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'names') }}
     # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
     # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page
     # in a real browser with a stand-in Kondor. Linux only. Never touches mainnet.
@@ -943,6 +1059,8 @@ jobs:
       - run: npm run test:names
 
   pay-links:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'pay-links') }}
     # Pay me links on a real local chain in Docker: real payments with a memo found in the payee's history,
     # a wallet that changes the payment caught, double payments refused, then the page in a real browser
     # with a stand-in Kondor. Linux only. Never touches mainnet.
@@ -961,6 +1079,8 @@ jobs:
       - run: npm run test:pay-links
 
   split-bill:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'split-bill') }}
     # The split the bill page in a real browser, against a pretend node: split a bill, open it, see who
     # has paid, and each "Pay my share" opening the right Pay me link. Read only.
     name: Split the bill page (ubuntu-latest)
@@ -978,6 +1098,8 @@ jobs:
       - run: npm run test:split-bill
 
   tip-jar:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'tip-jar') }}
     # The tip jar page in a real browser, against a pretend node: make a button (the snippet escaped, one
     # line, no script), open a jar, pick an amount and land on the right Pay me link. Read only.
     name: Tip jar page (ubuntu-latest)
@@ -995,6 +1117,8 @@ jobs:
       - run: npm run test:tip-jar
 
   wallet-proof:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'wallet-proof') }}
     # Prove I own this wallet in a real browser, with a stand-in Kondor that signs with a key made for the
     # test: ask, sign, check, and every tampered proof caught. No chain needed.
     name: Wallet proof page (ubuntu-latest)
@@ -1012,6 +1136,8 @@ jobs:
       - run: npm run test:wallet-proof
 
   gift-links:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'gift-links') }}
     # Gift links: the gift contract built with the pinned compiler (the build must match
     # tools/gift-links/contract/wasm.sha256), then on a real local chain in Docker: make, claim, take back,
     # expiry, a claim copied from the network pointed at another wallet, a relay contract, a fee token, the
@@ -1031,6 +1157,8 @@ jobs:
       - run: npm run test:gift-links
 
   health-board:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'health-board') }}
     # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,
     # producers from real blocks, the scheduled check's files), then its web page in a real browser,
     # with the mainnet nodes answered by the local chain. Linux only. Read only.
@@ -1049,6 +1177,8 @@ jobs:
       - run: npm run test:health-board
 
   token-holders:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-holders') }}
     # Token holders on a real local chain in Docker: test tokens minted to many accounts, moved and
     # emptied, every holder found with exact balances; then its web page in a real browser, with the
     # mainnet node answered by the local chain. Linux only. The tool only reads.
@@ -1067,6 +1197,8 @@ jobs:
       - run: npm run test:token-holders
 
   fast-tx:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'fast-tx') }}
     # Research item 18 on a real local chain in Docker: today's limits on back-to-back transactions
     # (nonce clash, 10 waiting, dry-run nonce, Mana held 60 blocks) and the proposed sender. Linux only.
     name: Back-to-back transactions end-to-end (ubuntu-latest)
@@ -1083,6 +1215,8 @@ jobs:
       - run: npm run test:fast-tx
 
   abi-registry:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'abi-registry') }}
     # The ABI registry on a real local chain in Docker (uploads with and without an ABI, read back
     # through contract_meta_store; a real transfer decoded; the whole-chain scan turned into an ABI
     # index), then its web page in a real browser, with the page's mainnet calls answered by the
@@ -1102,6 +1236,8 @@ jobs:
       - run: npm run test:abi-registry
 
   governance:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'governance') }}
     # The governance tracker on a real local chain in Docker, with the official governance contract
     # (built with its 10-block test weeks): proposals submitted, voted on by the kit's producer and
     # followed to the end; then its web page in a real browser, with the mainnet nodes answered by
@@ -1121,6 +1257,8 @@ jobs:
       - run: npm run test:governance
 
   rpc-nodes:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'rpc-nodes') }}
     # The public node list on a real local chain in Docker: the health board check writes the ranked
     # file, the read-only client fails over from dead and silent nodes; then the page in a real
     # browser, with the mainnet nodes answered by the local chain. Linux only. Read only.
@@ -1139,6 +1277,8 @@ jobs:
       - run: npm run test:rpc-nodes
 
   event-recipes:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'event-recipes') }}
     # The alert recipes on a real local chain in Docker (real transfers, balances, Mana, code and
     # producer checks, issues on a stand-in GitHub), then the page in a real browser. Linux only.
     name: Event alerts end-to-end (ubuntu-latest)
@@ -1156,6 +1296,8 @@ jobs:
       - run: npm run test:event-recipes
 
   event-action:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'event-action') }}
     # The alert as people use it: this repo's GitHub Action, on GitHub's own Node.js (no setup),
     # reading real mainnet data. Read only, and "alert: print" only prints: no issue, no failure.
     name: Event alert action, real run (mainnet, read only)
@@ -1200,6 +1342,8 @@ jobs:
       - run: npm run test:kit
 
   token-grades:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'token-grades') }}
     # The Every token, graded page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Every token, graded page (ubuntu-latest)"
     runs-on: ubuntu-latest
@@ -1216,6 +1360,8 @@ jobs:
       - run: npm run test:token-grades
 
   new-on-koinos:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'new-on-koinos') }}
     # The New on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
     name: "New on Koinos page (ubuntu-latest)"
     runs-on: ubuntu-latest
@@ -1232,6 +1378,8 @@ jobs:
       - run: npm run test:new-on-koinos
 
   this-week:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'this-week') }}
     # The This week on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
     name: "This week on Koinos page (ubuntu-latest)"
     runs-on: ubuntu-latest

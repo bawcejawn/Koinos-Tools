@@ -664,6 +664,8 @@ export function ciJob(tool) {
   return `
   ${tool.id}:
     # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
+    needs: changes
+    if: \${{ contains(fromJSON(needs.changes.outputs.run), '${tool.id}') }}
     name: ${JSON.stringify(`${tool.name} page (ubuntu-latest)`)}
     runs-on: ubuntu-latest
     timeout-minutes: 15

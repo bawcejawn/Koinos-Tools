@@ -156,6 +156,12 @@ in this order:
 4. **Fix** every finding, adding a test for each one that was a bug.
 5. **Test again**: the full suite, then CI green on every job, then merge.
 
+CI on a pull request runs only the jobs the change can reach (Carl, 2026-12-08: CI was the bottleneck, but no test may be
+dropped): `scripts/ci-changes.js` picks them. `npm test` on Windows and Linux, every page in a browser, the wallet
+connection and the starter kit always run; a change to any shared file (site/assets, scripts, package files, workflows,
+tests/, the local chain, koilib fixes, the kit) runs every job; a push to main runs every job. A skipped job counts as
+green. Every new CI job needs `needs: changes` and its `if:` line (`tests/ci-changes.test.js`; the kit adds them).
+
 Carl may also run the repo through his own audit program; treat its findings like any others.
 
 ## Audit before every merge
