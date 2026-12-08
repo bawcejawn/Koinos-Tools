@@ -1356,9 +1356,9 @@
       "tagline": "Five quick questions about Koinos a day",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
-      "summary": "Five quick questions about Koinos each day. Answer free in the browser, then save your score once if you like.",
-      "page": null
+      "status": "live",
+      "summary": "Five quick questions about Koinos each day. Free in the browser, each answer with why and where the fact comes from.",
+      "page": "trivia-daily"
     },
     {
       "id": "koin-clicker",

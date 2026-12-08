@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Koinos trivia daily · Koinos Tools</title>
+  <meta name="description" content="Five quick questions about Koinos each day, the same five for everyone, each with a one-line why and its source.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">❓</span><h1>Koinos trivia daily</h1></div>
+    <p class="tagline">Five quick questions about Koinos a day.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>5 questions, about 1 minute</li><li>New five every day</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A tiny daily quiz: five questions about Koinos, four answers each. Everyone gets the same five today,
+          and a new five tomorrow.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Mana, VHP, approvals and look-alike tokens trip up new people. One minute a day teaches them, and every
+          answer shows why, with a link to where the fact comes from.</p>
+        <p class="example"><strong>Example:</strong> you answer five questions with your coffee, learn why your
+          second send failed, and share your green squares with a friend.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Start today's five</strong>.</li>
+      <li>Tap an answer. You see right away if it was right, and why.</li>
+      <li>At the end, copy your score to share, or play a random five.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The quiz needs no wallet and sends nothing.</p>
+
+    <section id="game" class="fake-game" aria-label="Koinos trivia daily">
+      <div id="start-box" class="fake-start">
+        <button id="start" type="button">Start today's five</button>
+        <button id="random" type="button" class="secondary">Play a random five</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="play" class="fake-play" hidden>
+        <div class="fake-top"><span id="round-no"></span><span id="score"></span></div>
+        <div class="fake-progress" aria-hidden="true"><span id="bar"></span></div>
+        <p id="clue" class="fake-clue"></p>
+        <div id="options" class="fake-options trivia-options"></div>
+        <div id="answer" class="fake-answer" hidden>
+          <p id="verdict" class="fake-verdict"></p>
+          <p id="why"></p>
+          <p class="trivia-source"><a id="source" href="https://github.com/bawcejawn/Koinos-Tools" target="_blank" rel="noopener noreferrer">Where this fact comes from</a></p>
+          <button id="next" type="button">Next</button>
+        </div>
+      </div>
+      <div id="end" class="fake-end" hidden>
+        <p id="final" class="fake-final"></p>
+        <p id="final-words"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <p class="actions"><button id="again" type="button">Play a random five</button> <a class="button secondary" href="../spot-the-fake/">Play Spot the fake</a></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Get today's five questions in your own app or bot (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { dayQuestions, daySeed } from './tools/trivia-daily/src/trivia-daily.js';
+
+for (const q of dayQuestions(daySeed())) {
+  console.log(q.question);
+  for (const o of q.options) console.log(o.right ? '  * ' : '  - ', o.text);
+}</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The questions are built into the page, each with a source: the file in this repo, or the public page, that shows the fact. A test checks every source exists.</li>
+        <li>Today's five come from today's date (UTC), so everyone answers the same five. <code>?seed=</code> replays any set. Nothing is read from a node or saved.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>General crypto quizzes exist, but none about Koinos itself, its Mana, VHP and safety habits.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/trivia-daily">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

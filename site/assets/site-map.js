@@ -415,5 +415,13 @@ export const TOOLS = [
   "icon": "🕵️",
   "tagline": "Can you tell the real token from the copy?",
   "category": "play"
+ },
+ {
+  "id": "trivia-daily",
+  "page": "trivia-daily",
+  "name": "Koinos trivia daily",
+  "icon": "❓",
+  "tagline": "Five quick questions about Koinos a day",
+  "category": "play"
  }
 ];

@@ -53,6 +53,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [New on Koinos](research/new-on-koinos.md): no plain list or alert of new contracts existed; built from chain memory (item 65).
 - [This week on Koinos](research/this-week.md): explorers show blocks, the Koinos Fund site shows votes; this puts a week of the whole chain on one page (item 108).
 - [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
+- [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 
 ## Upstream proposals
 

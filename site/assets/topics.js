@@ -32,7 +32,7 @@ export const TOPICS = {
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],
   play: [
-    { id: 'games', label: 'Quick games', ids: ['spot-the-fake'] },
+    { id: 'games', label: 'Quick games', ids: ['spot-the-fake', 'trivia-daily'] },
   ],
 };
 

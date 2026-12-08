@@ -124,7 +124,8 @@
     "test:new-on-koinos": "node --test tools/new-on-koinos/e2e/new-on-koinos.e2e.js",
     "test:this-week": "node --test tools/this-week/e2e/this-week.e2e.js",
     "this-week": "node tools/this-week/src/cli.js",
-    "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js"
+    "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js",
+    "test:trivia-daily": "node --test tools/trivia-daily/e2e/trivia-daily.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
