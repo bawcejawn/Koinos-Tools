@@ -152,6 +152,9 @@ function code(text) {
 
 function render(view) {
   showRelated(document.getElementById('related'), view.owner, 'allowances', view.network === 'mainnet' ? 'mainnet' : el.network.value);
+  // Item 75: an email alert for new approvals, set up for this wallet.
+  const alertLink = document.getElementById('approval-alert');
+  if (alertLink) alertLink.href = `../event-recipes/?recipe=approvals&address=${encodeURIComponent(view.owner)}`;
   el.results.hidden = false;
   el.rows.replaceChildren();
   const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';
