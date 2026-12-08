@@ -88,6 +88,7 @@
     "test:chain-memory": "node --test tools/chain-memory/e2e/chain-memory.e2e.js",
     "test:contract-finder": "node --test tools/contract-finder/e2e/contract-finder.e2e.js",
     "chain-memory:refresh": "node tools/chain-memory/src/refresh.js",
+    "ai-facts": "node tools/chain-memory/src/ai-facts.js",
     "test:chain-memory-refresh": "node --test tools/chain-memory/e2e/refresh.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
     "test:address-book": "node --test --test-concurrency=1 tools/address-book/e2e/address-book.e2e.js tools/address-book/e2e/poisoning.e2e.js",
@@ -122,7 +123,8 @@
     "new-on-koinos": "node tools/new-on-koinos/src/cli.js",
     "test:new-on-koinos": "node --test tools/new-on-koinos/e2e/new-on-koinos.e2e.js",
     "test:this-week": "node --test tools/this-week/e2e/this-week.e2e.js",
-    "this-week": "node tools/this-week/src/cli.js"
+    "this-week": "node tools/this-week/src/cli.js",
+    "test:contract-safety": "node --test tools/contract-safety/e2e/contract-safety.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

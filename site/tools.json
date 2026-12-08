@@ -689,9 +689,9 @@
       "tagline": "One file that teaches AI helpers the facts about Koinos",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Part of Chain memory.",
-      "page": null,
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {
@@ -715,9 +715,9 @@
       "tagline": "Can someone mint, pause, block or change this contract?",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).",
-      "page": null
+      "page": "contract-safety"
     },
     {
       "id": "address-poisoning",
@@ -803,9 +803,9 @@
       "tagline": "Get an email when your wallet gives a new approval",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
-      "page": null,
+      "page": "event-recipes",
       "upgrades": "event-recipes"
     },
     {
