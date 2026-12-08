@@ -83,7 +83,7 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId,
   // the fee wallet is always checked: a page that forgets it is refused. Only a test network may say on purpose that
   // any fee wallet will do (practice coins), and only with anyFeeWallet: true.
   if (want === undefined && !(anyFeeWallet === true && !mainnet)) return { ok: false, reason: 'The page did not say which fee wallet the escrow must pay, so it was not checked.' };
-  const c = await checkEvmEscrowBuild(url, a, want === undefined ? { anyFeeWallet: true } : { feeTo: want }, opts);
+  const c = await buildCheck(url, a, want, opts);
   if (c.ok && pinned && !sameAddress(c.feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
   return c.ok ? { ...c, chainId } : c;
 }
@@ -102,14 +102,19 @@ async function nodeChainId(url, opts) {
  * Code and fee wallet only, NO address pin: only to confirm an escrow this page has just put on a chain (its address
  * then goes into ESCROW_DEPLOYMENTS in a reviewed PR). Never use it before showing deals or sending tokens.
  */
-export async function checkEvmEscrowBuild(url, address, { feeTo: want, anyFeeWallet = false } = {}, opts) {
+export async function checkEvmEscrowBuild(url, address, { feeTo: want } = {}, opts) {
   let a;
   try {
     a = checkEvmAddress(address, 'escrow address');
   } catch (e) {
     return { ok: false, reason: e.message };
   }
-  if (want === undefined && anyFeeWallet !== true) return { ok: false, reason: 'The page did not say which fee wallet the escrow must pay, so it was not checked.' };
+  if (want === undefined) return { ok: false, reason: 'The page did not say which fee wallet the escrow must pay, so it was not checked.' };
+  return buildCheck(url, a, want, opts);
+}
+
+// code and fee wallet; want undefined = any fee wallet (only reached from checkEvmEscrow on a test network)
+async function buildCheck(url, a, want, opts) {
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
   const template = ESCROW_RUNTIME[await sha256Hex(hexToBytes(code))];

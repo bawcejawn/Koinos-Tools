@@ -165,9 +165,12 @@ export async function readEvmHtlc(url, address, opts) {
   if (!template) return { ok: false, reason: 'This contract is not a swap contract published by Koinos Tools.' };
   if (template !== FEE_TEMPLATE) return { ok: true, address: a, template, fee: false };
   // the fee version: its fee wallet is a value, not code, so it is read here (callers compare it with the one they expect)
-  const w = words(await call(url, a, SEL.feeTo, opts))[0];
-  if (!w) return { ok: false, reason: 'The swap contract did not say its fee wallet.' };
-  const feeTo = wordAddr(w);
+  let feeTo;
+  try {
+    feeTo = strictAddressWord(strictWords(await call(url, a, SEL.feeTo, opts), 1, 'fee wallet')[0], 'fee wallet');
+  } catch {
+    return { ok: false, reason: 'The swap contract did not say its fee wallet clearly.' };
+  }
   return { ok: true, address: a, template, fee: true, feeTo };
 }
 
@@ -179,13 +182,20 @@ export const STATE = Object.freeze({ 1: 'locked', 2: 'claimed', 3: 'refunded' })
  * feePayout: 0 none, 1 paid, 2 waiting (payOutFee). The receiver gets amount - fee.
  */
 export async function readEvmLock(url, contract, id, opts) {
-  const w = words(await call(url, contract, `${SEL.getLock}${word(id)}`, opts));
-  if (w.length !== 11 && w.length !== 13) throw new Error('No lock with that number.');
+  let w;
+  let addr;
+  try {
+    w = strictWords(await call(url, contract, `${SEL.getLock}${word(id)}`, opts), undefined, 'lock');
+    if (w.length !== 11 && w.length !== 13) throw new Error('size');
+    addr = [0, 1, 2].map((i) => strictAddressWord(w[i], 'lock'));
+  } catch {
+    throw new Error('No lock with that number.');
+  }
   return {
     id: BigInt(id),
-    sender: wordAddr(w[0]),
-    receiver: wordAddr(w[1]),
-    token: wordAddr(w[2]),
+    sender: addr[0],
+    receiver: addr[1],
+    token: addr[2],
     amount: BigInt(`0x${w[3]}`),
     hashlock: w[4],
     deadline: Number(BigInt(`0x${w[5]}`)) * 1000,
@@ -249,12 +259,16 @@ export async function readEvmToken(url, chain, token, opts) {
 }
 
 export async function readEvmBalance(url, token, owner, opts) {
-  if (sameAddress(token, NATIVE)) return BigInt(await rpc(url, 'eth_getBalance', [owner, 'latest'], opts));
-  return BigInt(await call(url, token, `${SEL.balanceOf}${addrWord(owner)}`, opts));
+  if (sameAddress(token, NATIVE)) {
+    const v = await rpc(url, 'eth_getBalance', [owner, 'latest'], opts);
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(String(v))) throw new Error('The node\'s balance is not in the expected format.');
+    return BigInt(v);
+  }
+  return BigInt(`0x${strictWords(await call(url, token, `${SEL.balanceOf}${addrWord(owner)}`, opts), 1, 'balance')[0]}`);
 }
 
 export async function readEvmAllowance(url, token, owner, spender, opts) {
-  return BigInt(await call(url, token, `${SEL.allowance}${addrWord(owner)}${addrWord(spender)}`, opts));
+  return BigInt(`0x${strictWords(await call(url, token, `${SEL.allowance}${addrWord(owner)}${addrWord(spender)}`, opts), 1, 'allowance')[0]}`);
 }
 
 /** Chain time: the newest block's time, in ms. */
@@ -276,9 +290,8 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
     value: sameAddress(token, NATIVE) ? `0x${BigInt(amount).toString(16)}` : '0x0',
   };
 }
-/** An approval for exactly `amount` (a BigInt; 0 clears an old allowance, as USDT needs). Never unlimited: anything above MAX_APPROVE is refused. */
+/** An approval for exactly `amount` (a BigInt only; 0 clears an old allowance, as USDT needs). Never unlimited: anything above MAX_APPROVE is refused. */
 export function buildEvmApprove(token, spender, amount) {
-  if (typeof amount === 'number' && Number.isSafeInteger(amount)) amount = BigInt(amount);
   if (typeof amount !== 'bigint' || amount < 0n || amount > MAX_APPROVE) throw new Error('An approval must be for an exact amount, never unlimited. Nothing was sent.');
   return { to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' };
 }

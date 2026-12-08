@@ -55,7 +55,12 @@ test('AB-102: an escrow copy paying a thief is refused even when the page forget
   // "any fee wallet" is a deliberate choice for practice coins only: never on a mainnet
   assert.equal((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts(thief))).ok, true, 'local test chain');
   assert.equal((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ ...thief, chainId: '0x1' }))).ok, false, 'Ethereum');
-  assert.equal((await checkEvmEscrow('http://n', '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', { anyFeeWallet: true }, opts({ chainId: '0x2105' }))).ok, false, 'Base');
+  const base = await checkEvmEscrow('http://n', '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', { anyFeeWallet: true }, opts({ chainId: '0x2105', feeAnswer: `0x${A('0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF')}` }));
+  assert.equal(base.ok, false, 'Base, even the pinned escrow paying the pinned wallet');
+  assert.match(base.reason, /did not say which fee wallet/);
+  // the build-only check (for a fresh deploy) always needs the fee wallet
+  const { checkEvmEscrowBuild } = await import('../src/evm-escrow.js');
+  assert.match((await checkEvmEscrowBuild('http://n', C, { anyFeeWallet: true }, opts({}))).reason, /did not say which fee wallet/);
 });
 
 test('AB-110: a fee wallet answer with dirty high bytes, extra words or non-hex text is refused', async (t) => {
