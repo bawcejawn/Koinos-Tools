@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { TimeoutProvider } from '../../koilib-fixes/src/index.js';
-import { newKey, openKey, prepareSend } from '../src/pocket.js';
+import { MAX_RC, newKey, openKey, prepareSend } from '../src/pocket.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { exportSite } from '../src/export.js';
@@ -38,11 +38,12 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   const tok = async (who) => BigInt((await chain.token.functions.balanceOf({ owner: who })).result?.value ?? 0);
 
   await t.test('a key opened from its WIF sends KOIN with a note, only after send()', async () => {
-    const session = openKey(funded.getPrivateKey('wif'));
+    const session = await openKey(funded.getPrivateKey('wif'));
     assert.equal(session.address, funded.getAddress());
     const before = await koin(friend.getAddress());
     const p = await prepareSend({ provider: provider(), session, token: KOIN, to: friend.getAddress(), raw: 150_000_000n, memo: 'lunch' });
     assert.equal(p.network, 'test');
+    assert.equal(p.rcLimit, MAX_RC, 'the Mana limit is capped, never the whole account');
     assert.equal(await koin(friend.getAddress()), before, 'nothing moved before send()');
     const r = await p.send();
     assert.ok(r.blockNumber > 0);
@@ -51,8 +52,8 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   });
 
   await t.test('a key opened from a backup file sends a token', async () => {
-    const backup = openKey(funded.getPrivateKey('wif')).backupText();
-    const session = openKey(backup);
+    const backup = (await openKey(funded.getPrivateKey('wif'))).backupText(new Date());
+    const session = await openKey(backup);
     const before = await tok(friend.getAddress());
     const p = await prepareSend({ provider: provider(), session, token: TOKEN, to: friend.getAddress(), raw: 7n });
     await p.send();
@@ -60,7 +61,7 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   });
 
   await t.test('Disconnect before Sign: nothing is signed or sent', async () => {
-    const session = openKey(funded.getPrivateKey('wif'));
+    const session = await openKey(funded.getPrivateKey('wif'));
     const before = await koin(friend.getAddress());
     const p = await prepareSend({ provider: provider(), session, token: KOIN, to: friend.getAddress(), raw: 1n });
     session.disconnect();
@@ -75,7 +76,7 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   });
 
   await t.test('more than the balance: the token refuses it on chain', async () => {
-    const session = openKey(friend.getPrivateKey('wif'));
+    const session = await openKey(friend.getPrivateKey('wif'));
     const p = await prepareSend({ provider: provider(), session, token: TOKEN, to: funded.getAddress(), raw: 10n ** 15n });
     await assert.rejects(p.send(), /./);
   });
@@ -100,10 +101,10 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
           return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
         });
       }
-      await page.goto(`${site}/`);
+      await page.goto(`${site}/?koin=${KOIN}`);
       await page.fill('#key-input', funded.getPrivateKey('wif'));
       await page.click('#open-key');
-      await page.waitForFunction(() => /test chain/.test(document.querySelector('#balance').textContent), null, { timeout: 30_000 });
+      await page.waitForFunction(() => /test chain/.test(document.querySelector('#balance').textContent), null, { timeout: 30_000 }).catch(async (e) => { throw new Error(`${e.message} balance: ${await page.textContent('#balance')} open: ${await page.textContent('body').then((b) => b.slice(0, 400))}`); });
       const before = await koin(friend.getAddress());
       await page.fill('#to', friend.getAddress());
       await page.fill('#amount', '0.25');

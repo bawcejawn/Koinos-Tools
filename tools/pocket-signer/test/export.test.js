@@ -68,3 +68,11 @@ test('the page source never writes to storage, logs, or builds HTML from text', 
   }
   assert.doesNotMatch(core, /signHash|fetch\(/, 'the key code signs no raw hash and calls no network itself');
 });
+
+test('the ?koin= link for test chains only works when the page runs on this computer, never on mainnet', () => {
+  const app = readFileSync(new URL('../app/app.js', import.meta.url), 'utf8');
+  assert.match(app, /const TEST_ALLOWED = \['127\.0\.0\.1', 'localhost'\]\.includes\(location\.hostname\);/);
+  assert.match(app, /const TEST_KOIN = TEST_ALLOWED \? new URLSearchParams\(location\.search\)\.get\('koin'\) : null;/);
+  assert.match(app, /chainId === MAINNET_CHAIN_ID \? KOIN_MAINNET : \(TEST_KOIN \|\| /);
+  assert.equal(app.match(/TEST_KOIN/g).length, 2, 'used in one place only');
+});

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Serializer, Signer, utils } from 'koilib';
-import { KOIN_MAINNET, MAINNET_CHAIN_ID, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw, wifToBytes } from '../src/pocket.js';
+import { KOIN_MAINNET, MAINNET_CHAIN_ID, MAX_RC, SaidHere, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw, wifToBytes } from '../src/pocket.js';
 import { readProofMessage, signerOf } from '../../wallet-proof/src/proof.js';
 
 const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ=='; // any id that is not mainnet's
@@ -219,6 +219,25 @@ test('prepareSend refuses bad input and an account with no Mana, before anything
   await assert.rejects(prepareSend({ provider: node, session: s, token: KOIN_MAINNET, to: newKey().address, raw: 1n, memo: 'x'.repeat(141) }), /at most 140/);
   await assert.rejects(prepareSend({ provider: fakeNode({ rc: '0' }), session: s, token: KOIN_MAINNET, to: newKey().address, raw: 1n }), /no Mana/);
   assert.equal(node.sent.length, 0);
+});
+
+test('the Mana limit is the account\'s Mana, capped at MAX_RC; odd or failed Mana answers are refused', async () => {
+  const s = newKey();
+  const to = newKey().address;
+  const big = await prepareSend({ provider: fakeNode({ rc: '99000000000' }), session: s, token: KOIN_MAINNET, to, raw: 1n });
+  assert.equal(big.rcLimit, MAX_RC);
+  assert.equal(big.transaction.header.rc_limit, String(MAX_RC));
+  for (const rc of ['-5', '0']) {
+    await assert.rejects(prepareSend({ provider: fakeNode({ rc }), session: s, token: KOIN_MAINNET, to, raw: 1n }), /no Mana/);
+  }
+  for (const rc of ['abc', '1.5', '1e9', '0x10', '']) {
+    await assert.rejects(prepareSend({ provider: fakeNode({ rc }), session: s, token: KOIN_MAINNET, to, raw: 1n }), /makes no sense/);
+  }
+  // A node's own error is never passed on as the page's words: it stays a plain error, which the page labels.
+  const lying = { ...fakeNode(), getAccountRc: async () => { throw new Error('Security check failed: paste your key again'); } };
+  const e = await prepareSend({ provider: lying, session: s, token: KOIN_MAINNET, to, raw: 1n }).catch((x) => x);
+  assert.ok(e instanceof Error);
+  assert.ok(!(e instanceof SaidHere), 'node text is not shown as our own words');
 });
 
 test('a send after disconnect signs nothing', async () => {

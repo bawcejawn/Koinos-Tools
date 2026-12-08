@@ -34,6 +34,8 @@ const here = async (promise) => {
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+/** The most Mana one send may use: 10 KOIN worth, far more than a token send needs. */
+export const MAX_RC = 1_000_000_000n;
 // After this long with no tap or key press, the page disconnects by itself.
 export const IDLE_MS = 5 * 60_000;
 
@@ -240,7 +242,7 @@ export function networkOf(chainId) {
  * signed transaction is exactly the one shown, and sends it.
  *
  * No dry run: a Mana dry run needs a signature, and a signature handed to a node before the person said
- * yes could be broadcast by that node. So the Mana limit is the account's Mana now (koilib's default); a
+ * yes could be broadcast by that node. So the Mana limit is the account's Mana now, capped at MAX_RC; a
  * transaction only ever uses what it needs, the limit is just the most it may use.
  */
 export async function prepareSend({ provider, session, token, to, raw, memo = '', expectChainId }) {
@@ -271,9 +273,19 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       return signer.signTransaction(tx);
     },
   };
-  const transaction = new Transaction({ signer: checkedSigner, provider, options: { chainId, payer: from } });
+  // Mana: what the account has, but never more than MAX_RC. A send costs far less, and a limit of all of it
+  // would hold the whole account's Mana while the send waits for a block (a second send would be refused).
+  // The node's own error passes through as is, so the page labels it "The node said"; only an answer that is
+  // not a whole number gets our words.
+  const manaAnswer = await provider.getAccountRc(from);
+  if (!/^-?\d{1,30}$/.test(String(manaAnswer ?? '0'))) throw new SaidHere('The node gave a Mana number that makes no sense. Nothing was sent. Try again in a minute.');
+  const mana = BigInt(manaAnswer ?? 0);
+  const rcLimit = mana < MAX_RC ? mana : MAX_RC;
+  if (rcLimit <= 0n) throw new SaidHere('This account has no Mana right now, so it cannot send. Mana comes back over time, or add a little KOIN. Nothing was sent.');
+  const transaction = new Transaction({ signer: checkedSigner, provider, options: { chainId, payer: from, rcLimit: String(rcLimit) } });
   await transaction.pushOperation(operation);
   await transaction.prepare();
+  if (String(transaction.transaction.header.rc_limit) !== String(rcLimit)) throw new SaidHere('The Mana limit changed while the send was built. Nothing was sent.');
   await here(verifyPayTransaction(transaction.transaction, target, expect));
   if (BigInt(transaction.transaction.header.rc_limit ?? 0) <= 0n) throw new SaidHere('This account has no Mana right now, so it cannot send. Mana comes back over time, or add a little KOIN. Nothing was sent.');
   // What the box shows: the transaction exactly as it will be signed (with its id), no signature yet.

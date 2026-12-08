@@ -62,6 +62,7 @@ function plain(error) {
 // A test chain is only accepted when the page itself runs on this computer (the tests). On the real site,
 // a node that claims another network is refused: it could fake a "sent" there.
 const TEST_ALLOWED = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const TEST_KOIN = TEST_ALLOWED ? new URLSearchParams(location.search).get('koin') : null;
 
 // The first node that answers, read afresh for every action (never cached). On mainnet KOIN is always the
 // fixed mainnet address; only a test chain is asked where its KOIN is.
@@ -72,7 +73,8 @@ async function readChain() {
       const chainId = await readChainId(url);
       if (!chainId) throw new SaidHere('The node did not say which network it is on.');
       if (chainId !== MAINNET_CHAIN_ID && !TEST_ALLOWED) throw new SaidHere('This node is not on Koinos mainnet. Try again in a minute.');
-      const koin = chainId === MAINNET_CHAIN_ID ? KOIN_MAINNET : await readSystemAddress(url, 'koin');
+      // A local test chain may have no name service: the tests say where its KOIN is in the link (?koin=).
+      const koin = chainId === MAINNET_CHAIN_ID ? KOIN_MAINNET : (TEST_KOIN || await readSystemAddress(url, 'koin'));
       if (!ADDRESS.test(koin ?? '')) throw new SaidHere('This test chain cannot say where its KOIN is.');
       return { url, chainId, koin };
     } catch (e) {
