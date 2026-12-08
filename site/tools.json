@@ -1,7 +1,7 @@
 {
   "$comment": "The list of tools shown on the hub page. Order = build order. status is planned, building or live. category is one of the groups in site/assets/registry.js (CATEGORIES). page is a folder under site/ and is required when status is live. icon (one emoji) and tagline (one short plain line) are shown on the hub cards and at the top of each tool page. donate.koinos is the Koinos address for tips shown on the hub (null until Carl gives it).",
   "donate": {
-    "koinos": null
+    "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "tools": [
     {

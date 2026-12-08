@@ -31,7 +31,15 @@ function showTipAddress(address) {
   const row = document.createElement('p');
   row.className = 'tip-row';
   row.append(code, ' ', copyButton(address, 'Copy address', 'copy'));
-  box.replaceChildren(label, row);
+  // One tap to tip in Kondor: the tip jar page with this address (it checks the address and shows a preview).
+  const tip = document.createElement('a');
+  tip.className = 'button';
+  tip.href = `./tip-jar/?to=${encodeURIComponent(address)}&title=${encodeURIComponent('Support Koinos Tools')}&amounts=5,25,100`;
+  tip.textContent = '🫙 Send a tip';
+  const tipRow = document.createElement('p');
+  tipRow.className = 'actions';
+  tipRow.append(tip);
+  box.replaceChildren(label, row, tipRow);
 }
 
 try {
