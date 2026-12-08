@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Serializer, Signer, utils } from 'koilib';
-import { KOIN_MAINNET, MAINNET_CHAIN_ID, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw } from '../src/pocket.js';
+import { KOIN_MAINNET, MAINNET_CHAIN_ID, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw, wifToBytes } from '../src/pocket.js';
 import { readProofMessage, signerOf } from '../../wallet-proof/src/proof.js';
 
 const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ=='; // any id that is not mainnet's
@@ -45,32 +45,49 @@ test('findKey reads a WIF key, a hex key and a backup file, and names what it go
   assert.throws(() => findKey('x'.repeat(20_001)), /too long/);
 });
 
-test('error messages never repeat what was typed', () => {
+test('error messages never repeat what was typed', async () => {
   const k = fresh();
   const damaged = `${k.wif.slice(0, -1)}${k.wif.endsWith('a') ? 'b' : 'a'}`;
   for (const input of [damaged, `${k.hex.slice(0, 63)}`, 'not a key at all']) {
     try {
-      openKey(input);
+      await openKey(input);
       assert.fail(`opened ${input.length} chars`);
     } catch (e) {
+      if (e.code === 'ERR_ASSERTION') throw e;
       assert.ok(!e.message.includes(input.trim()), 'the message must not echo the input');
       assert.ok(!e.message.includes(k.wif.slice(0, 20)));
     }
   }
 });
 
-test('openKey gives the same address as koilib for WIF, hex and backup text', () => {
+test('openKey gives the same address as koilib for WIF, hex and backup text', async () => {
   const k = fresh();
-  assert.equal(openKey(k.wif).address, k.address);
-  assert.equal(openKey(k.hex).address, k.address);
-  assert.equal(openKey(`Address: ${k.address}\nPrivate key, WIF: ${k.wif}`).address, k.address);
-  assert.throws(() => openKey('0'.repeat(64)), /damaged/);
-  assert.throws(() => openKey('f'.repeat(64)), /damaged/, 'a number past the curve order is not a key');
+  assert.equal((await openKey(k.wif)).address, k.address);
+  assert.equal((await openKey(k.hex)).address, k.address);
+  assert.equal((await openKey(`Address: ${k.address}\nPrivate key, WIF: ${k.wif}`)).address, k.address);
+  await assert.rejects(openKey('0'.repeat(64)), /damaged/);
+  await assert.rejects(openKey('f'.repeat(64)), /damaged/, 'a number past the curve order is not a key');
 });
 
-test('a session exposes no key: not in its keys, JSON, or string form', () => {
+test('a WIF key with one letter changed is refused, never opened as another wallet', async () => {
+  const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  for (let round = 0; round < 20; round += 1) {
+    const k = fresh();
+    const at = 1 + (round * 7) % (k.wif.length - 1);
+    const other = B58[(B58.indexOf(k.wif[at]) + 1 + round) % 58];
+    const typo = k.wif.slice(0, at) + other + k.wif.slice(at + 1);
+    await assert.rejects(openKey(typo), /damaged/, `typo at ${at}`);
+  }
+  // An uncompressed (starts with 5) key still opens: its checksum is right.
+  const s = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)), compressed: false });
+  const five = s.getPrivateKey('wif', false);
+  assert.match(five, /^5/);
+  assert.equal((await wifToBytes(five)).length, 32);
+});
+
+test('a session exposes no key: not in its keys, JSON, or string form', async () => {
   const k = fresh();
-  const s = openKey(k.wif);
+  const s = await openKey(k.wif);
   const shown = [JSON.stringify(s), String(s), Object.keys(s).join(','), JSON.stringify(s.transactionSigner())];
   for (const text of shown) {
     assert.ok(!text.includes(k.wif) && !text.includes(k.hex), 'no key in what a page could read');
@@ -93,25 +110,30 @@ test('disconnect wipes the key: nothing can be signed or shown afterwards', asyn
   s.disconnect(); // twice is fine
 });
 
-test('disconnect overwrites the key bytes with zeros', () => {
+test('disconnect overwrites the key bytes with zeros, for keys opened from WIF too', async () => {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
   const signer = new Signer({ privateKey: bytes });
-  const s = openKey(signer.getPrivateKey('wif'));
+  const s = await openKey(signer.getPrivateKey('wif'));
   // Reach the signer the way only this test can: through a session made around a known signer.
   const known = new (s.constructor)(signer);
   known.disconnect();
   assert.ok(bytes.every((b) => b === 0), 'the private key bytes are now zero');
   assert.equal(signer.privateKey, null);
+  // A WIF-opened session is built from bytes (pocket.js never calls koilib's fromWif, which keeps a string).
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/pocket.js', import.meta.url), 'utf8'));
+  assert.doesNotMatch(src, /Signer\.fromWif/);
+  s.disconnect();
+  assert.equal(s.open, false);
 });
 
-test('newKey makes a different valid key each time; the backup opens the same wallet again', () => {
+test('newKey makes a different valid key each time; the backup opens the same wallet again', async () => {
   const a = newKey();
   const b = newKey();
   assert.notEqual(a.address, b.address);
   const text = a.backupText(new Date('2026-12-08T00:00:00Z'));
   assert.match(text, /Saved: 2026-12-08/);
   assert.match(text, /NEVER share this/);
-  assert.equal(openKey(text).address, a.address);
+  assert.equal((await openKey(text)).address, a.address);
   assert.throws(() => newKey(() => new Uint8Array(32)), /could not make a random key/, 'all-zero randomness is refused');
 });
 
@@ -149,7 +171,8 @@ test('networkOf and toRaw', () => {
   assert.equal(networkOf(TEST_CHAIN), 'test');
   assert.throws(() => networkOf(''), /did not say/);
   assert.equal(toRaw('12.5', 8), 1_250_000_000n);
-  assert.equal(toRaw('1,000', 0), 1000n);
+  assert.throws(() => toRaw('1,000', 0), /Use a dot/);
+  assert.throws(() => toRaw('1,5', 8), /Use a dot/, '"1,5" is never read as 15');
   assert.throws(() => toRaw('0', 8), /more than 0/);
   assert.throws(() => toRaw('1.123456789', 8), /only 8 decimal/);
   assert.throws(() => toRaw('-1', 8), /Type an amount/);
@@ -171,6 +194,7 @@ test('prepareSend signs nothing and sends nothing until send() is called', async
   const args = await tokenSerializer.deserialize(p.transaction.operations[0].call_contract.args, 'token.transfer_args');
   assert.deepEqual({ from: args.from, to: args.to, value: String(args.value), memo: args.memo }, { from: s.address, to, value: '150000000', memo: 'lunch' });
 
+  assert.equal(p.note, 'lunch', 'the note is handed to the box');
   const r = await p.send();
   assert.equal(node.sent.length, 1);
   assert.equal(node.sent[0].broadcast, true);
@@ -204,6 +228,11 @@ test('a send after disconnect signs nothing', async () => {
   s.disconnect();
   await assert.rejects(p.send(), /Disconnected/);
   assert.equal(node.sent.length, 0);
+});
+
+test('a node that changes its network between reading and building is refused', async () => {
+  const s = newKey();
+  await assert.rejects(prepareSend({ provider: fakeNode({ chainId: MAINNET_CHAIN_ID }), session: s, token: KOIN_MAINNET, to: newKey().address, raw: 5n, expectChainId: TEST_CHAIN }), /changed which network/);
 });
 
 test('prepareSend sees mainnet as mainnet', async () => {

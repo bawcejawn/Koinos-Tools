@@ -44,6 +44,20 @@ test('importClosure follows relative imports and reports bare ones', () => {
   assert.deepEqual(bare, ['koilib']);
 });
 
+test('importClosure follows side-effect imports and refuses dynamic ones', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'closure-'));
+  try {
+    writeFileSync(join(dir, 'a.js'), "import './b.js';\nexport const a = 1;\n");
+    writeFileSync(join(dir, 'b.js'), 'export const b = 2;\n');
+    assert.deepEqual(importClosure([join(dir, 'a.js')], dir).files, ['a.js', 'b.js']);
+    writeFileSync(join(dir, 'c.js'), "const m = await import('./b.js');\n");
+    assert.throws(() => importClosure([join(dir, 'c.js')], dir), /dynamic import/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the page source never writes to storage, logs, or builds HTML from text', () => {
   const app = readFileSync(join(ROOT, 'tools/pocket-signer/app/app.js'), 'utf8');
   const core = readFileSync(join(ROOT, 'tools/pocket-signer/src/pocket.js'), 'utf8');

@@ -46,17 +46,22 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
   });
   const site = `http://127.0.0.1:${server.address().port}`;
 
-  async function open() {
+  async function open({ clock = false, down = [] } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
+    if (clock) await page.clock.install();
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
     const submitted = [];
+    const requests = [];
+    page.on('request', (r) => requests.push(`${r.url()} ${r.postData() ?? ''}`));
+    let chainIds = [MAINNET_CHAIN_ID];
     const node = await pretendNode(page, {
       site,
+      down,
       answers: {
-        'chain.get_chain_id': { chain_id: MAINNET_CHAIN_ID },
+        'chain.get_chain_id': () => ({ chain_id: chainIds.length > 1 ? chainIds.shift() : chainIds[0] }),
         'chain.get_account_rc': { rc: '300000000' },
         'chain.get_account_nonce': { nonce: 'KAA=' },
         'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
@@ -72,7 +77,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
       },
     });
     await page.goto(`${site}/`);
-    return { page, context, problems, submitted, node };
+    return { page, context, problems, submitted, node, requests, setChainIds: (ids) => { chainIds = ids; } };
   }
 
   const signer = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) });
@@ -115,7 +120,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
   });
 
   await t.test('Sign sends one transfer, signed by this key; Disconnect wipes it', async () => {
-    const { page, problems, submitted, context } = await open();
+    const { page, problems, submitted, context, requests } = await open();
     await page.fill('#key-input', wif);
     await page.click('#open-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
@@ -124,6 +129,8 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#memo', 'lunch');
     await page.click('#review');
     await page.waitForSelector('#sign:not([disabled])');
+    assert.match(await page.textContent('#check-summary'), /Note \(public forever\): lunch/);
+    assert.match(await page.textContent('#check-summary'), /You send 1\.5 KOIN to /);
     await page.click('#sign');
     await page.waitForFunction(() => /Sent in block 100/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
     assert.equal(submitted.length, 1);
@@ -134,6 +141,10 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(recovered, signer.getAddress());
     const args = await tokenSerializer.deserialize(tx.operations[0].call_contract.args, 'token.transfer_args');
     assert.deepEqual({ to: args.to, value: String(args.value), memo: args.memo }, { to, value: '150000000', memo: 'lunch' });
+    const hexKey = signer.getPrivateKey('hex');
+    for (const body of [...requests, JSON.stringify(submitted)]) {
+      assert.ok(!body.includes(wif) && !body.includes(hexKey), 'the key is in no request');
+    }
     await page.click('#disconnect');
     await page.waitForSelector('#open-card:not([hidden])');
     assert.equal(await page.isHidden('#wallet-card'), true);
@@ -170,6 +181,87 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     const text = readFileSync(path, 'utf8');
     assert.match(text, /Address \(safe to share\): 1/);
     assert.equal(await page.isDisabled('#save-backup'), true, 'the box unticks after saving');
+    await context.close();
+  });
+
+  await t.test('a node that says another network between reading and building gets nothing signed', async () => {
+    const { page, submitted, context, setChainIds } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.waitForFunction(() => /KOIN/.test(document.querySelector('#balance').textContent));
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    // The page reads "mainnet" (and picks mainnet KOIN); the node then builds the transaction on "another chain".
+    setChainIds([MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
+    await page.click('#review');
+    await page.waitForFunction(() => /changed which network/.test(document.querySelector('#send-status').textContent), null, { timeout: 20_000 });
+    assert.equal(await page.isHidden('#check-card'), true, 'no box to sign');
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  await t.test('an unlisted token whose decimals only one node could confirm is refused', async () => {
+    const { page, submitted, context } = await open({ down: ['https://api.koinosblocks.com'] });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', to); // any address that is not on the token list
+    await page.fill('#to', KOIN_MAINNET); // any valid address
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForFunction(() => /could not both confirm/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    assert.equal(await page.isHidden('#check-card'), true);
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  await t.test('5 quiet minutes disconnect by themselves', async () => {
+    const { page, context } = await open({ clock: true });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.clock.fastForward('04:00');
+    assert.equal(await page.isVisible('#wallet-card'), true, 'still open after 4 minutes');
+    await page.clock.fastForward('01:30');
+    await page.waitForSelector('#open-card:not([hidden])');
+    assert.match(await page.textContent('#open-status'), /Disconnected after 5 quiet minutes/);
+    assert.equal(await page.textContent('#address'), '');
+    await context.close();
+  });
+
+  await t.test('"1,5" is refused, not sent as 15', async () => {
+    const { page, context } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1,5');
+    await page.click('#review');
+    await page.waitForFunction(() => /Use a dot/.test(document.querySelector('#send-status').textContent));
+    await context.close();
+  });
+
+  await t.test('a mistyped key is refused', async () => {
+    const { page, context } = await open();
+    const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const typo = wif.slice(0, 20) + B58[(B58.indexOf(wif[20]) + 1) % 58] + wif.slice(21);
+    await page.fill('#key-input', typo);
+    await page.click('#open-key');
+    await page.waitForFunction(() => /damaged/.test(document.querySelector('#open-status').textContent));
+    assert.equal(await page.isHidden('#wallet-card'), true);
+    await context.close();
+  });
+
+  await t.test('opened by another page (window.opener) it shows no key box', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.route('**/*', (route) => (route.request().url().startsWith(site) ? route.continue() : route.abort()));
+    await page.route(`${site}/opener-test.html`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>opener</p>' }));
+    await page.goto(`${site}/opener-test.html`);
+    const [popup] = await Promise.all([context.waitForEvent('page'), page.evaluate((u) => { window.open(u); }, `${site}/`)]);
+    await popup.waitForSelector('#framed:not([hidden])');
+    assert.equal(await popup.isHidden('#page'), true);
+    assert.match(await popup.textContent('#framed'), /bookmark/);
     await context.close();
   });
 

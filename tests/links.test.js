@@ -57,7 +57,10 @@ test('every relative link points to something that exists', () => {
       if (/^([a-z]+:|#|\/\/)/i.test(link) || /[<{]/.test(link)) continue;
       const path = link.split('#')[0].split('?')[0];
       if (!path) continue;
-      const target = normalize(join(dirname(file), decodeURIComponent(path))).replaceAll('\\', '/');
+      let target = normalize(join(dirname(file), decodeURIComponent(path))).replaceAll('\\', '/');
+      // Pocket Signer's page is published at the root of its own site (tools/pocket-signer/src/export.js):
+      // its assets/ and lib/ come from site/assets/ and site/lib/ there.
+      if (file.startsWith('tools/pocket-signer/app/')) target = target.replace(/^tools\/pocket-signer\/app\/(assets|lib)\//, 'site/$1/');
       if (target.startsWith('site/lib/') || GENERATED.has(target)) continue; // built by npm run build:site / pages.yml
       if (!existsSync(join(ROOT, target))) dead.push(`${file}: ${link}`);
     }

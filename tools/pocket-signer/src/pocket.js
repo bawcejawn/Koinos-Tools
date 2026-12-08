@@ -12,7 +12,7 @@
 //  - Nothing is signed before the person presses Sign: not even a Mana dry run (see prepareSend).
 //  - The person's address and key are never sent anywhere except the signed transaction to the node.
 
-import { Signer, Transaction, utils } from 'koilib';
+import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 
@@ -22,6 +22,7 @@ export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 // After this long with no tap or key press, the page disconnects by itself.
 export const IDLE_MS = 5 * 60_000;
 
+const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.tokenAbi.types);
 const WIF = /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/;
 const HEX = /^(?:0x)?[0-9a-fA-F]{64}$/;
 // secp256k1 group order: a private key must be 1 .. N-1
@@ -57,23 +58,44 @@ function hexToBytes(hex) {
   return out;
 }
 
-/** Opens a key from what the person pasted or opened. Returns a KeySession. */
-export function openKey(text) {
-  const key = findKey(text);
-  let signer;
+const DAMAGED = 'That key is damaged: a letter may be missing or wrong. Copy it again.';
+const sha256 = async (bytes) => new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
+
+/**
+ * The 32 key bytes of a WIF key, checked: version byte 0x80, the 4-byte checksum (double SHA-256), and the
+ * compressed flag when it has one. koilib 10.0.0's fromWif checks none of this, so a key with one letter
+ * mistyped would open a DIFFERENT wallet without a word. Throws the plain "damaged" message.
+ */
+export async function wifToBytes(wif) {
+  let raw;
   try {
-    if (key.kind === 'hex') {
-      const n = BigInt(`0x${key.value}`);
-      if (n <= 0n || n >= N) throw new Error('out of range');
-      signer = new Signer({ privateKey: hexToBytes(key.value) });
-    } else {
-      signer = Signer.fromWif(key.value);
-    }
+    raw = utils.decodeBase58(wif);
   } catch {
-    throw new Error('That key is damaged: a letter may be missing or wrong. Copy it again.');
+    throw new Error(DAMAGED);
   }
-  const address = signer.getAddress();
-  if (!ADDRESS.test(address)) throw new Error('That key is damaged: a letter may be missing or wrong. Copy it again.');
+  if (!(raw.length === 37 || (raw.length === 38 && raw[33] === 0x01)) || raw[0] !== 0x80) throw new Error(DAMAGED);
+  const body = raw.slice(0, raw.length - 4);
+  const check = await sha256(await sha256(body));
+  for (let i = 0; i < 4; i += 1) if (check[i] !== raw[raw.length - 4 + i]) throw new Error(DAMAGED);
+  const key = raw.slice(1, 33);
+  raw.fill(0);
+  body.fill(0);
+  return key;
+}
+
+function inRange(bytes) {
+  const n = BigInt(`0x${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`);
+  return n > 0n && n < N;
+}
+
+/** Opens a key from what the person pasted or opened. Returns a KeySession. */
+export async function openKey(text) {
+  const key = findKey(text);
+  const bytes = key.kind === 'hex' ? hexToBytes(key.value) : await wifToBytes(key.value);
+  if (!inRange(bytes)) throw new Error(DAMAGED);
+  // Made from bytes, so disconnect() can overwrite them (koilib keeps a WIF-made key as a string).
+  const signer = new Signer({ privateKey: bytes });
+  if (!ADDRESS.test(signer.getAddress())) throw new Error(DAMAGED);
   return new KeySession(signer);
 }
 
@@ -81,8 +103,7 @@ export function openKey(text) {
 export function newKey(random = (a) => globalThis.crypto.getRandomValues(a)) {
   for (let i = 0; i < 8; i += 1) {
     const bytes = random(new Uint8Array(32));
-    const n = BigInt(`0x${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`);
-    if (n > 0n && n < N) return new KeySession(new Signer({ privateKey: bytes }));
+    if (inRange(bytes)) return new KeySession(new Signer({ privateKey: bytes }));
   }
   throw new Error('This browser could not make a random key. Try another browser.');
 }
@@ -202,7 +223,7 @@ export function networkOf(chainId) {
  * yes could be broadcast by that node. So the Mana limit is the account's Mana now (koilib's default); a
  * transaction only ever uses what it needs, the limit is just the most it may use.
  */
-export async function prepareSend({ provider, session, token, to, raw, memo = '' }) {
+export async function prepareSend({ provider, session, token, to, raw, memo = '', expectChainId }) {
   if (!provider || !session) throw new TypeError('provider and session are required');
   if (!ADDRESS.test(String(token ?? ''))) throw new Error('Pick a token. Nothing was sent.');
   if (!ADDRESS.test(String(to ?? ''))) throw new Error('That is not a Koinos address. Check it and try again. Nothing was sent.');
@@ -210,16 +231,23 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   const from = session.address;
   const chainId = await provider.getChainId();
   const network = networkOf(chainId);
+  // The page picked the token (and KOIN's address) for one network: a node that now says another one is refused.
+  if (expectChainId !== undefined && chainId !== expectChainId) throw new Error('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
   const target = { token, from, to, raw: BigInt(raw), memo };
   const operation = await buildPayOperation(target);
   const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };
   const signer = session.transactionSigner();
   let approved = false;
+  let shownHeader = null;
+  let shownId = null;
   const checkedSigner = {
     getAddress: signer.getAddress,
     async signTransaction(tx) {
       if (!approved) throw new Error('Nothing is signed before you press Sign. Nothing was sent.');
-      await verifyPayTransaction(tx, target, expect); // never sign anything but the send that was built
+      // Never sign anything but the send that was built and shown: same operation, same header, and an id
+      // that really is the hash of that header (koilib signs the id as given, it does not recompute it).
+      await verifyPayTransaction(tx, target, { ...expect, header: shownHeader });
+      if (tx.id !== shownId || Transaction.computeTransactionId(tx.header) !== shownId) throw new Error('The transaction changed after it was shown. Nothing was signed.');
       return signer.signTransaction(tx);
     },
   };
@@ -232,12 +260,18 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   const shown = JSON.parse(JSON.stringify({ ...transaction.transaction, signatures: [] }));
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
+  if (Transaction.computeTransactionId(header) !== id) throw new Error('The transaction id does not match its contents. Nothing was sent.');
+  shownHeader = header;
+  shownId = id;
+  // What the box must show besides the explainer's words: the note travels with the coins, public forever.
+  const args = await tokenSerializer.deserialize(transaction.transaction.operations[0].call_contract.args, 'token.transfer_args');
   let sent = false;
   return {
     transaction: shown,
     chainId,
     network,
     rcLimit: BigInt(header.rc_limit),
+    note: String(args.memo ?? ''),
     /** Signs and sends. Call only after the person pressed Sign in the box that showed `transaction`. */
     async send({ waitMs = 90_000 } = {}) {
       if (sent) throw new Error('This send already went out. Start a new one.');
@@ -252,7 +286,7 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
       if (transaction.transaction.id !== id) throw new Error('The transaction changed after it was shown. Nothing was sent.');
       const receipt = await transaction.send({ broadcast: true });
-      if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
+      if (receipt?.reverted) throw new Error(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').slice(0, 120)}`);
       const done = await transaction.wait('byBlock', waitMs);
       return { transactionId: id, blockNumber: done.blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0) };
     },
@@ -261,7 +295,9 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
 
 /** Raw units from a typed amount ("12.5") and the token's decimals. Throws a plain message. */
 export function toRaw(text, decimals) {
-  const s = String(text ?? '').trim().replace(/,/g, '');
+  const s = String(text ?? '').trim();
+  // A comma is refused, never guessed: "1,5" means 1.5 in many countries and 15 in others.
+  if (s.includes(',')) throw new Error('Use a dot for decimals and no commas, like 1.5 or 1000');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type an amount, like 12.5');
   const [whole, frac = ''] = s.split('.');
   if (frac.length > decimals) throw new Error(`This token has only ${decimals} decimal places.`);

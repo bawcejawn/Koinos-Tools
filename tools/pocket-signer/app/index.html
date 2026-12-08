@@ -18,7 +18,7 @@
 </head>
 <body>
   <div id="framed" class="framed" hidden>Pocket Signer only works as its own page. Open it from your bookmarks.</div>
-  <div id="page">
+  <div id="page" hidden>
   <header>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📲</span><h1>Pocket Signer</h1></div>
     <p class="tagline">Open your own key on your phone, sign, then disconnect.</p>
@@ -31,7 +31,8 @@
       <h2 id="open-title">Open your key</h2>
       <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
       <label for="key-input">Private key</label>
-      <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L">
+      <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+      <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>
       <div class="row">
         <button id="open-key" type="button">Open</button>
         <label class="file-button secondary" for="key-file">Open a backup file</label>
@@ -82,10 +83,12 @@
 
     <section class="app-card check-box" id="check-card" aria-labelledby="check-title" hidden>
       <h2 id="check-title">Check before you sign</h2>
+      <ul id="check-summary"></ul>
       <p class="verdict" id="verdict"></p>
       <ul id="check-ops"></ul>
       <ul id="check-warnings"></ul>
       <p class="hint" id="check-mana"></p>
+      <label class="check" id="risk-box" hidden><input id="risk-ok" type="checkbox"> I read the "Do not sign" warning and still want to send</label>
       <div class="row">
         <button id="sign" type="button" disabled>Sign and send</button>
         <button id="cancel" type="button" class="secondary">Cancel</button>
@@ -110,7 +113,7 @@
       <summary>How Pocket Signer keeps your key safe</summary>
       <ul>
         <li>Your key is never sent anywhere. Only signed transactions go to a Koinos node.</li>
-        <li>Nothing is saved in this browser. Disconnect, closing the tab, or 5 quiet minutes wipe it.</li>
+        <li>Nothing is saved in this browser. Disconnect, closing the tab, or 5 quiet minutes wipe it. (A browser may keep copies of typed text in memory until the tab closes, so close the tab when you are done.)</li>
         <li>This page loads only its own files: no ads, no trackers, no outside scripts.</li>
         <li>Nothing is signed until you press Sign in the "Check before you sign" box.</li>
         <li>For big savings, use a hardware wallet. Pocket Signer is for everyday amounts.</li>

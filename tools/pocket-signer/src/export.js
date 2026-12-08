@@ -41,7 +41,9 @@ export function importClosure(entries, root = ROOT) {
     if (seen.has(file)) continue;
     seen.add(file);
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]/g)) {
+    // A dynamic import could load a file this walk cannot see: refuse rather than publish an incomplete site.
+    if (/(?:^|[^.\w])import\s*\(/.test(text.replace(/\/\/.*$/gm, ''))) throw new Error(`${relative(root, file)} uses a dynamic import(), which the export cannot follow.`);
+    for (const m of text.matchAll(/(?:^|\n)\s*(?:(?:import|export)\s[^'"]*?from\s+|import\s+)['"]([^'"]+)['"]/g)) {
       const spec = m[1];
       if (spec.startsWith('.')) todo.push(resolve(dirname(file), spec));
       else bare.add(spec);
