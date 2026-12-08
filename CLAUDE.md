@@ -291,6 +291,8 @@ npm run new-on-koinos # the last 30 days of new contracts and tokens from chain 
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
+npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
+npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

@@ -401,6 +401,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "report-scam",
+  "page": "report-scam",
+  "name": "Report a scam",
+  "icon": "🚨",
+  "tagline": "Warn everyone about a scam, in one trusted place",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",

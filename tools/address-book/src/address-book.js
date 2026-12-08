@@ -22,6 +22,7 @@ import {
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { NICKNAMES_MAINNET, cleanName, lookupName, nameWarnings, namesOf } from '../../names/src/names.js';
 import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
+import { reportLine } from '../../report-scam/src/report-scam.js';
 
 export { MAINNET_CHAIN_ID };
 
@@ -274,6 +275,11 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
     for (const w of nw) add('warning', w.text);
   }
   if (saved) add('ok', `In your address book as "${saved.label}".`);
+
+  // A checked scam report (item 71, site/report-scam/reports.json).
+  const report = k.reports?.get(address) ?? null;
+  facts.report = report;
+  if (report) add('danger', `${reportLine(report)} Do not send anything here.`);
 
   for (const x of lookAlikes(address, { book, knowledge: k })) {
     add('danger', x.mine
