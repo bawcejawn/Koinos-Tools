@@ -513,7 +513,12 @@ test('the real-tool links go to live tool pages; tools not live are listed as co
     }
     await page.goto(`${base}book/#coming-soon`);
     await page.waitForSelector('.spread');
-    for (const t of tools.filter((x) => x.status === 'planned' || x.status === 'building')) assert.ok((await page.textContent('.words')).includes(t.name), t.id);
+    // Coming soon is a few short cards, one per group; their counts add up to every tool not live yet.
+    const soon = tools.filter((x) => x.status === 'planned' || x.status === 'building');
+    const counts = await page.$$eval('.soon-cards li strong', (els) => els.map((e) => Number(/\((\d+)\)/.exec(e.textContent)?.[1] ?? 0)));
+    assert.equal(counts.reduce((a, b) => a + b, 0), soon.length);
+    assert.ok(counts.length <= 6, 'a few cards, not a wall');
+    assert.ok((await page.textContent('.words')).includes(soon[0].name), soon[0].id);
   } finally {
     await context.close();
   }
