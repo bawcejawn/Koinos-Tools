@@ -86,7 +86,10 @@ phones; the HTML keeps its order); "More like this" cards and a footer with ever
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
 better"): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"). The
-sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). The hub's
+sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). Tools that do one job together are one page with
+tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; every tab keeps its own page and address
+(old links still work), the shell draws the tab strip on each of them, and the menus, the hub, the footer and "More like
+this" show one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool

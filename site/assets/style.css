@@ -829,3 +829,10 @@ body.shell > footer { max-width: 1200px; }
 .ww-catch { color: #8a5a00; }
 .ww-rules li { margin: .3rem 0; }
 .ww-checked { font-size: .85rem; color: var(--muted); }
+
+/* Tools that work together are one page with tabs (site/assets/families.js); each tab keeps its own address. */
+.family-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 0; }
+.family-tab { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .6rem 1rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--accent); text-decoration: none; font-weight: 600; }
+.family-tab:hover { border-color: var(--accent); }
+.family-tab.current { background: var(--accent); border-color: var(--accent); color: var(--bg); }
