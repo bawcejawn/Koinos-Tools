@@ -23,7 +23,7 @@ export const TOPICS = {
   ],
   network: [
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
-    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker'] },
+    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker', 'this-week'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [

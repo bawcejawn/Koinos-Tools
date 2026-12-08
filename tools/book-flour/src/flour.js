@@ -29,6 +29,8 @@ export const MAX_TAX_BPS = 1000;
 // A Few Pools' one pool contract on mainnet (every pair lives in it), and the book's BUN on mainnet.
 export const MAINNET_POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
 export const MAINNET_BUN = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+// FLOUR as set up on mainnet by Carl, 2026-12-07 (proven, sealed).
+export const MAINNET_FLOUR = '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb';
 const E8 = 10n ** 8n;
 
 // The book's FLOUR (Carl, 2026-12-07): the plentiful coin now, so it gets the bigger airdrops (the ones BUN has),

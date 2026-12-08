@@ -38,6 +38,11 @@ export const CLAIM_ENTRY = 0xdd1b3c31;
 // must leave room for the biggest claim the sponsor accepts, so a claim never runs out of Mana and fails at its
 // cost; Mana prices also move with the chain's resource use. So the floor is twice the costliest claim.
 export const MIN_RC_FLOOR = 7_000_000n;
+// On mainnet a book claim costs about 1.4-1.6 KOIN of Mana (2026-12-08: ~2.8-3.1M compute units at 48 rc each, the
+// sponsor's own checks included; measured in tools/book-sponsor/e2e and priced at mainnet's resource costs). A
+// mainnet sponsor must allow at least this, or every claim runs out of Mana and fails at the sponsor's cost.
+// The book (site/book/real.js MAINNET.minRc) asks for the same.
+export const MAINNET_MIN_RC = 250_000_000n;
 
 const sponsorContract = (address, provider, signer) => new Contract({ id: address, abi: BOOK_SPONSOR_ABI, provider, signer });
 const big = (v) => BigInt(v ?? 0);
@@ -49,7 +54,7 @@ const units = (v, what) => {
 };
 
 /** Checks a sponsor's settings before set up. Throws in plain words. Returns the cleaned settings. */
-export function checkSettings({ koin, owner, tokens, min_rc, max_rc } = {}, { sponsor } = {}) {
+export function checkSettings({ koin, owner, tokens, min_rc, max_rc } = {}, { sponsor, network } = {}) {
   if (!ADDRESS.test(String(koin ?? ''))) throw new Error('KOIN: the KOIN contract\'s address.');
   if (!ADDRESS.test(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address.');
   if (sponsor && owner === sponsor) throw new Error('Owner: use your own wallet, not the sponsor\'s new account.');
@@ -66,6 +71,7 @@ export function checkSettings({ koin, owner, tokens, min_rc, max_rc } = {}, { sp
   const max = units(max_rc, 'max_rc');
   if (min <= 0n || min > max || max >= 2n ** 64n) throw new Error('Mana limits: 0 < min_rc <= max_rc.');
   if (min < MIN_RC_FLOOR) throw new Error(`Mana limits: min_rc must be at least ${MIN_RC_FLOOR}, or a claim could run out of Mana and fail at the sponsor's cost.`);
+  if (network === 'mainnet' && min < MAINNET_MIN_RC) throw new Error('Mana limits: on mainnet a claim costs about 1.6 KOIN of Mana, so "at least" must be 2.5 KOIN or more. Nothing was sent.');
   return { koin, owner, tokens: [...tokens], min_rc: min, max_rc: max };
 }
 
@@ -163,7 +169,7 @@ export async function setupSponsor({ provider, nodeUrl, signer, bytecode, settin
   const wallet = signer.getAddress();
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const want = checkSettings(settings, { sponsor: wallet });
+  const want = checkSettings(settings, { sponsor: wallet, network: chainId === MAINNET_CHAIN_ID ? 'mainnet' : network });
   if (chainId === MAINNET_CHAIN_ID && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   const bad = await firstUnprovenToken({ provider, nodeUrl }, want.tokens);
   if (bad) throw new Error(`${bad} is not a proven Koinos Tools reward token. Set up BUN and FLOUR first, and list only them. Nothing was sent.`);
@@ -243,6 +249,44 @@ export async function verifySponsoredClaim(tx, { sponsor, token, account, drop, 
   }
   if (args?.account !== account || args?.drop !== drop) refuser('it claims something else');
   if (signed && (tx.signatures ?? []).length !== 1) refuser('it must carry exactly one signature, the reader\'s');
+}
+
+/**
+ * The owner takes KOIN back out of a sponsor (to move it to a new sponsor, for example). Signed and paid by the
+ * owner's own wallet (signer = owner). value in satoshi (1 KOIN = 100000000). Reads the sponsor first: it must be a
+ * proven book sponsor whose owner is the signer, holding at least value KOIN. Returns what signAndSend returns.
+ */
+export async function withdrawFromSponsor({ provider, nodeUrl, signer, sponsor, to, value, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
+  const owner = signer.getAddress();
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const read = await readSponsor({ provider, nodeUrl }, sponsor);
+  if (!read.isSponsor || !read.proven || read.notSetUp) throw new Error(`${read.reason ?? 'That is not a book sponsor.'} Nothing was sent.`);
+  if (chainId === MAINNET_CHAIN_ID && read.info.koin !== MAINNET_KOIN) throw new Error('This sponsor does not use the real KOIN contract. Nothing was sent.');
+  if (read.info.owner !== owner) throw new Error(`Only the sponsor's owner (${read.info.owner}) can take KOIN out. Pick that wallet. Nothing was sent.`);
+  if (!ADDRESS.test(String(to)) || to === sponsor) throw new Error('To: a wallet address (not the sponsor itself). Nothing was sent.');
+  const v = units(value, 'value');
+  if (v <= 0n) throw new Error('Take out more than 0 KOIN. Nothing was sent.');
+  const { result } = await new Contract({ id: read.info.koin, abi: REWARD_TOKEN_ABI, provider }).functions.balance_of({ owner: sponsor });
+  const has = big(result?.value);
+  if (v > has) throw new Error(`The sponsor holds only ${has} (in 1/100000000 KOIN). Nothing was sent.`);
+  const operations = JSON.parse(JSON.stringify([await buildWithdraw({ sponsor, to, value: v })]));
+  const verify = (tx, extra) => verifyWithdrawTransaction(tx, { owner, sponsor, operations }, { chainId, network, ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: owner } });
+  for (const o of operations) await transaction.pushOperation(o);
+  verify(transaction.transaction, {});
+  return signAndSend(transaction, verify, onStep, waitMs);
+}
+
+/** Throws unless tx is the owner's one withdraw call on this sponsor, exactly as built. */
+export function verifyWithdrawTransaction(tx, { owner, sponsor, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, owner, expect, refuser);
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 1 || Object.keys(ops[0] ?? {}).length !== 1) refuser('it must be exactly one withdraw');
+  const c = ops[0].call_contract;
+  if (!c || c.contract_id !== sponsor || Number(c.entry_point) !== ENTRY.withdraw) refuser('it is not a withdraw on this sponsor');
+  if (!same(ops, operations)) refuser('the operations were changed');
 }
 
 /** The owner's withdraw operation (signed in the owner's own wallet). */

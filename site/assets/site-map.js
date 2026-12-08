@@ -399,5 +399,13 @@ export const TOOLS = [
   "icon": "🆕",
   "tagline": "New contracts and tokens each day, in plain words",
   "category": "network"
+ },
+ {
+  "id": "this-week",
+  "page": "this-week",
+  "name": "This week on Koinos",
+  "icon": "📅",
+  "tagline": "What happened on the whole chain in the last 7 days",
+  "category": "network"
  }
 ];
