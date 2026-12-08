@@ -181,6 +181,7 @@ function realBox(ctx, a) {
           said.className = 'act-say good';
           if (r.pending) said.textContent = `Sent! It is taking a while to show up. Check again in a minute: it lands in ${ctx.short(w.address)}.`;
           else said.textContent = r.already ? `✓ You already have this one. It is in ${ctx.short(w.address)}.` : `🎉 ${a.amount} real ${a.token} is in your wallet on Koinos!`;
+          ctx.refreshReal?.();
         })
         .catch((e) => {
           go.disabled = false;
@@ -426,6 +427,7 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const out = make('div', 'scan-out');
+      root.append(make('p', 'act-hint', '🧪 This scans your story wallet, where the Copycat hid a trick for you to find. To scan a real wallet, open the real tool below.'));
       root.append(btn('🩺 Scan my wallet', () => {
         const risky = L.allowances.filter((a) => a.owner === L.me);
         const fakes = Ledger.portfolio(L).filter((p) => p.fake);

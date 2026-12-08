@@ -10,6 +10,7 @@ import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
 import { TOOLS_BASE } from './where.js';
+import { coins as realCoins, realBalances } from './real.js';
 import { shuffledOptions } from './quiz-order.js';
 
 const STORE = 'koinos-tools.book.v1';
@@ -83,8 +84,10 @@ const ctx = {
     if (fresh) {
       ledger = Ledger.newLedger(w.address);
       saveLedger();
+      realBal = null;
     }
     drawWalletBar();
+    if (fresh) refreshReal();
   },
   commit(cheer = false) {
     syncChapters();
@@ -102,14 +105,31 @@ const ctx = {
     if (i !== -1) go(i);
   },
   connectKondor: connectKoinos,
+  refreshReal: () => refreshReal(),
 };
+
+// The wallet's REAL coins on Koinos (read from the node, never signed): shown next to the practice coins.
+let realBal = null;
+let realFor = null;
+async function refreshReal() {
+  if (!wallet || !globalThis.Contract) return;
+  const account = wallet.address;
+  try {
+    const got = await realBalances({ koilib: globalThis, account });
+    if (got && wallet?.address === account) {
+      realBal = got;
+      realFor = account;
+      drawWalletBar();
+    }
+  } catch { /* the node is busy: keep the last numbers */ }
+}
 
 function drawWalletBar() {
   const bar = document.getElementById('wallet-strip');
   bar.replaceChildren();
   const warn = warning(wallet);
   if (!wallet) {
-    bar.append(make('span', 'ws-badge', '🧪 Practice mode'), make('span', 'ws-none', '👛 No wallet yet: you make one in chapter 1.'));
+    bar.append(make('span', 'ws-badge', '🧪 Story steps are practice'), make('span', 'ws-none', '👛 No wallet yet: you make one in chapter 1.'));
     bar.dataset.state = 'none';
     return;
   }
@@ -146,7 +166,18 @@ function drawWalletBar() {
     if (locked > 0n) coins.append(make('span', 'ws-coin locked', `🔒 ${ledger.own} ${Ledger.fmt(locked)} locked`));
   }
   if (!coins.childElementCount) coins.append(make('span', 'ws-coin empty', 'no coins yet'));
-  bar.append(make('span', 'ws-badge', '🧪 Practice mode'), who, coins);
+  // Real BUN and FLOUR on Koinos (what "Get the real …" buttons claimed), read from the chain.
+  const real = make('span', 'ws-coins ws-real');
+  if (realBal && realFor === wallet.address) {
+    real.append(make('span', 'ws-label', '⛓️ Real on Koinos:'));
+    for (const [symbol, amount] of Object.entries(realBal)) {
+      const coin = make('span', 'ws-coin real', `${symbol} ${realCoins(amount)}`);
+      coin.title = `Real ${symbol} in this wallet on Koinos mainnet`;
+      real.append(coin);
+    }
+  }
+  bar.append(make('span', 'ws-badge', '🧪 Story steps are practice'), who, coins);
+  if (real.childElementCount) bar.append(real);
   if (warn) {
     const w = make('p', 'ws-warn', `⚠️ ${warn}`);
     w.setAttribute('role', 'status');
@@ -564,6 +595,7 @@ async function start() {
   pages = buildPages();
   loadWallet();
   drawWalletBar();
+  refreshReal();
   try {
     const response = await fetch('../tools.json', { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
