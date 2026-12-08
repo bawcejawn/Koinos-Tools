@@ -25,7 +25,7 @@ test('read only: nothing is signed or sent, and the page reads only files on thi
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|createReader/i);
   assert.doesNotMatch(code(lib), /fetch\(/, 'the week helpers never use the network');
   assert.deepEqual([...code(app).matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1]), ['url'], 'one fetch, inside getJson');
-  assert.deepEqual([...code(app).matchAll(/getJson\(([^,)]+)\)/g)].map((m) => m[1]).filter((x) => x !== 'url'), ["'data/week.json'", "'../new-on-koinos/new.json'"]);
+  assert.deepEqual([...code(app).matchAll(/getJson\(([^,)]+)\)/g)].map((m) => m[1]).filter((x) => x !== 'url'), ["'data/week.json'", "'../token-list/mainnet.json'", "'../new-on-koinos/new.json'"]);
   assert.match(page, /connect-src 'self';/, 'the page can only read this site');
 });
 

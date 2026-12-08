@@ -36,7 +36,8 @@ jobs:
     needs: test
     if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # the data steps have their own limits (token grades 8, This week 2 + 5 minutes); this leaves room for the rest
+    timeout-minutes: 22
     permissions:
       contents: read
       issues: read
@@ -148,18 +149,28 @@ jobs:
       - name: New on Koinos, from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
-      # READ ONLY: This week on Koinos (site/this-week/). Reads the irreversible mainnet blocks since the copy the site
-      # published last time, the Koinos Fund, names for the busiest contracts and, once a day, KoinDX's public pair list.
-      # Stops after 4 minutes. If it fails, the site is still published (the page then says the numbers did not load,
-      # and the next run starts a fresh week).
-      - name: This week on Koinos (read only)
+      # This week on Koinos (site/this-week/), step 1: put the file the site published last time in place, so if the
+      # update below fails or is stopped, the same file is published again and no saved history is lost.
+      - name: This week on Koinos, the published file (read only)
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 2
         env:
           BASE: ${{ steps.pages.outputs.base_url }}
-        run: >-
-          npm run this-week -- --out site/this-week/data
-          --previous "$BASE/this-week/data/week.json" --budget 240
+        run: |
+          mkdir -p site/this-week/data
+          curl -fsS --max-time 30 --retry 3 "$BASE/this-week/data/week.json" -o site/this-week/data/week.json || rm -f site/this-week/data/week.json
+      # Step 2, READ ONLY: the irreversible mainnet blocks since then, the Koinos Fund, names for the busiest contracts
+      # and, once a day, KoinDX's public pair list. Replaces the file only when it finishes (about 3 minutes at most).
+      - name: This week on Koinos (read only)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          prev=""
+          if [ -f site/this-week/data/week.json ]; then prev="--previous site/this-week/data/week.json"; fi
+          npm run this-week -- --out site/this-week/data $prev --budget 150
+      - name: This week on Koinos, no half-written file is published
+        if: ${{ !cancelled() }}
+        run: rm -f site/this-week/data/week.json.part
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

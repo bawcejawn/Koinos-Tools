@@ -1,5 +1,5 @@
-// The This week on Koinos page in a real browser (Chromium). The page reads only data/week.json and New on Koinos'
-// new.json from this site: the test serves known files in their place and blocks every other request (no node).
+// The This week on Koinos page in a real browser (Chromium). The page reads only data/week.json, the token list and
+// New on Koinos' new.json from this site: the test serves known files in their place and blocks every other request (no node).
 // Not part of "npm test". Run it with:  npm run test:this-week  (needs Playwright's Chromium).
 
 import { test } from 'node:test';
@@ -37,8 +37,8 @@ function week() {
     ],
   };
   w.koindx = [
-    { at: iso(NOW - 7 * DAY), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5000, vol: 1000, tx: 10 }] },
-    { at: iso(NOW - 3600e3), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5200, vol: 4500, tx: 31 }] },
+    { at: iso(NOW - 7 * DAY), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5000, vol: 1000, tx: 10 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 0, tx: 0 }] },
+    { at: iso(NOW - 3600e3), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5200, vol: 4500, tx: 31 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 40, tx: 2 }] },
   ];
   return w;
 }
@@ -72,7 +72,7 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('the week: numbers, fund, busiest contracts, KoinDX and new contracts, nothing read from a node', async () => {
     const { page, seen, node } = await open();
     const stats = await page.$$eval('#summary .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.deepEqual(stats, ['1,234transactions', '2active wallets', '2open fund proposals', '$3,500traded on KoinDX']);
+    assert.deepEqual(stats, ['1,234transactions', '2active wallets', '2open fund proposals', '$3,540traded on KoinDX']);
     assert.match(await page.textContent('#summary .meaning'), /busiest contract was Fogata KOIN staking pool\. "Koinos Dev Proposal" has the most Koinos Fund votes/);
     const fund = await page.$$eval('#fund tbody tr', (rows) => rows.map((r) => r.dataset.id));
     assert.deepEqual(fund, ['11', '12'], 'most votes first');
@@ -84,8 +84,11 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(busy[0], /^1Fogata KOIN staking pool 1GJxa…VKb8910$/);
     assert.equal(await page.getAttribute(`#busy a[data-address="${A}"]`, 'href'), `../chain-memory/?address=${A}`);
     assert.match(await page.textContent('#koindx tbody'), /KOIN\/VHP\$3,500/);
-    const swap = await page.getAttribute('#koindx a', 'href');
-    assert.match(swap, /^https:\/\/afewpools\.com\/swap\.html\?from=KOIN&to=VHP&ref=tools$/);
+    const swaps = await page.$$eval('#koindx a', (as) => as.map((a) => [a.href, a.rel]));
+    assert.equal(swaps.length, 1, 'only the pair on the verified token list gets a Swap link');
+    assert.match(swaps[0][0], /^https:\/\/afewpools\.com\/swap\.html\?from=KOIN&to=VHP&ref=tools$/);
+    assert.match(swaps[0][1], /noopener/);
+    assert.match(await page.textContent('#koindx tbody'), /not on the verified list/, 'a look-alike KOIN pair gets no button');
     assert.match(await page.textContent('#new-sum'), /1 new token, 0 new contracts and 1 upgrade this week/);
     assert.match(await page.textContent('#system'), /System change: made a system contract/);
     assert.equal(node.calls.length, 0);

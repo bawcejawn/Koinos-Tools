@@ -62,7 +62,14 @@ function drawBusy(w) {
     : [empty(3, 'No calls in this window.')]));
 }
 
-function drawKoindx(k) {
+// Swap buttons only for pairs whose two tokens are the real ones on our verified token list (by address, never by
+// symbol: anyone can call a token "vUSDT").
+function verifiedPair(r, verified) {
+  const [a, b] = r.name.split('/');
+  return verified && verified.get(a) === r.t0 && verified.get(b) === r.t1 ? [a, b] : null;
+}
+
+function drawKoindx(k, verified) {
   if (!k) {
     ui.koindxSum.textContent = 'KoinDX needs two daily snapshots to show a week. Check back tomorrow.';
     ui.koindx.replaceChildren();
@@ -70,11 +77,11 @@ function drawKoindx(k) {
     return;
   }
   $('koindx').hidden = false;
-  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX in ${num(k.tx)} trades, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools for tokens it lists.`;
+  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX in ${num(k.tx)} trades, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.`;
   ui.koindx.replaceChildren(...(k.rows.length ? k.rows.slice(0, 5).map((r, i) => {
-    const [a, b] = r.name.split('/');
-    const href = afpSwap(a, b);
-    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: r.name })), el('td', { text: usd(r.vol) }), el('td', { text: num(r.tx) }),
+    const pair = verifiedPair(r, verified);
+    const href = pair ? afpSwap(pair[0], pair[1]) : '';
+    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: r.name }), pair ? null : el('span', { class: 'hint', text: ' (not on the verified list)' })), el('td', { text: usd(r.vol) }), el('td', { text: num(r.tx) }),
       el('td', { text: usd(r.usd) }), el('td', {}, /[?&]from=/.test(href) ? el('a', { class: 'button secondary', href, target: '_blank', rel: 'noopener noreferrer', text: 'Swap' }) : null));
   }) : [empty(6, 'No trades in this window.')]));
 }
@@ -109,7 +116,13 @@ async function load() {
     ui.status.className = 'result bad';
     return;
   }
-  const w = summarizeWeek(data, Date.now());
+  let w;
+  try { w = summarizeWeek(data, Date.now()); } catch { w = undefined; }
+  if (w === undefined) {
+    ui.status.textContent = 'This week\'s numbers did not load. Reload the page to try again in a few minutes.';
+    ui.status.className = 'result bad';
+    return;
+  }
   if (!w) {
     ui.status.textContent = 'No numbers yet: the first week is still being read. Check back in an hour.';
     ui.status.className = 'result';
@@ -131,7 +144,12 @@ async function load() {
   ui.status.className = w.stale ? 'result bad' : 'result';
   drawFund(w);
   drawBusy(w);
-  drawKoindx(w.koindx);
+  let verified = null;
+  try {
+    const tl = await getJson('../token-list/mainnet.json');
+    verified = new Map((tl.tokens || []).filter((t) => t && typeof t.symbol === 'string' && typeof t.address === 'string').map((t) => [t.symbol, t.address]));
+  } catch { /* no swap buttons */ }
+  drawKoindx(w.koindx, verified);
   let list = null;
   try { list = await getJson('../new-on-koinos/new.json'); } catch { /* counts say it did not load */ }
   drawNew(w, list);

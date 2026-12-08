@@ -1,5 +1,7 @@
 // The scheduled "This week on Koinos" update (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
-//   npm run this-week -- [--out site/this-week/data] [--previous <week.json URL or file>] [--budget 240] [--no-koindx]
+//   npm run this-week -- [--out site/this-week/data] [--previous <week.json URL or file>] [--budget 150] [--no-koindx]
+// The Pages build first downloads the published week.json into --out and passes it as --previous, so when this step
+// fails or is stopped the earlier file is published again (nothing is lost).
 // Reads the irreversible mainnet blocks since the last run, the Koinos Fund, names for the busiest contracts, and
 // once a day KoinDX's public pair list, then writes week.json into --out (without --out it only prints).
 // READ ONLY: chain reads go through the starter kit's client, which refuses anything that writes.
@@ -49,11 +51,12 @@ export function knownNames(siteDir = SITE_DIR) {
   return out;
 }
 
-/** KoinDX's public pair list, every page (at most 11). Throws when it cannot be read. */
-export async function readKoindx(fetchImpl = globalThis.fetch) {
+/** KoinDX's public pair list, every page (at most 11), within one time limit. Throws when it cannot be read. */
+export async function readKoindx(fetchImpl = globalThis.fetch, limitMs = 60_000) {
   const all = [];
+  const signal = AbortSignal.timeout(limitMs);
   for (let page = 1; page < 12; page += 1) {
-    const res = await fetchImpl(`${KOINDX_PAIRS}?pageSize=100&page=${page}`, { signal: AbortSignal.timeout(20_000) });
+    const res = await fetchImpl(`${KOINDX_PAIRS}?pageSize=100&page=${page}`, { signal });
     if (!res.ok) throw new Error(`KoinDX answered HTTP ${res.status}`);
     const j = await res.json();
     const got = Array.isArray(j?.result) ? j.result : [];
@@ -63,9 +66,15 @@ export async function readKoindx(fetchImpl = globalThis.fetch) {
   return koindxPairsFrom(all);
 }
 
-export async function run({ previous, rpc, known, koindx = true, fetchImpl = globalThis.fetch, now = Date.now(), budgetMs = 240_000, log = console.log }) {
+/** True when the last KoinDX snapshot is 20 hours old or more (one a day is all the page uses). */
+export const snapshotDue = (state, now) => {
+  const last = (state.koindx || [])[state.koindx.length - 1];
+  return !last || now - Date.parse(last.at) >= 20 * 3600e3;
+};
+
+export async function run({ previous, rpc, known, koindx = true, fetchImpl = globalThis.fetch, now = Date.now(), budgetMs = 150_000, log = console.log }) {
   const state = await updateWeek({ rpc, state: previous, known, now, budgetMs, log });
-  if (koindx) {
+  if (koindx && snapshotDue(state, now)) {
     try {
       if (addSnapshot(state, await readKoindx(fetchImpl), now)) log('KoinDX: saved today\'s snapshot.');
     } catch (e) { log(`KoinDX could not be read: ${e.message}`); }
@@ -80,17 +89,17 @@ async function main() {
     options: {
       out: { type: 'string' },
       previous: { type: 'string' },
-      budget: { type: 'string', default: '240' },
+      budget: { type: 'string', default: '150' },
       'no-koindx': { type: 'boolean', default: false },
     },
   });
   const budget = Number(values.budget);
   if (!Number.isFinite(budget) || budget < 10 || budget > 1800) throw new Error('--budget is seconds, 10 to 1800');
-  const reader = createReader({ network: 'mainnet', timeoutMs: 30_000 });
+  // a read already started can run past the budget by at most one time limit
+  const reader = createReader({ network: 'mainnet', timeoutMs: 20_000, retries: 1 });
   const previous = await loadPrevious(values.previous);
   const state = await run({ previous, rpc: reader.call, known: knownNames(), koindx: !values['no-koindx'], budgetMs: budget * 1000 });
-  const w = summarizeWeek(state, Date.now());
-  if (w) console.log(`Week ${w.from} to ${w.to}: ${w.tx} transactions, ${w.wallets} active wallets, ${w.fund ? w.fund.length : '?'} open fund proposals.`);
+  // written first, and only whole (a .part file renamed): a later failure never leaves a half file or no file
   if (values.out) {
     mkdirSync(values.out, { recursive: true });
     const file = join(values.out, 'week.json');
@@ -98,6 +107,10 @@ async function main() {
     renameSync(`${file}.part`, file);
     console.log(`Wrote ${file}`);
   }
+  try {
+    const w = summarizeWeek(state, Date.now());
+    if (w) console.log(`Week ${w.from} to ${w.to}: ${w.tx} transactions, ${w.wallets} active wallets, ${w.fund ? w.fund.length : '?'} open fund proposals.`);
+  } catch (e) { console.log(`(summary not shown: ${e.message})`); }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -54,6 +54,20 @@ export function pbAll(buf) {
   }
   return o;
 }
+/** A repeated uint64 field as numbers, whether the node sent it packed (one bytes value) or one value per entry. */
+export function varints(list) {
+  const out = [];
+  for (const v of list || []) {
+    if (typeof v === 'bigint') { out.push(Number(v)); continue; }
+    let i = 0;
+    while (i < v.length) {
+      let r = 0n; let sh = 0n; let b;
+      do { b = v[i++]; if (b === undefined) throw new Error('bad packed varint'); r |= BigInt(b & 127) << sh; sh += 7n; } while (b & 128);
+      out.push(Number(r));
+    }
+  }
+  return out;
+}
 const resultFields = (r) => pbAll(base64urlToBytes((r && r.result) || ''));
 
 export function emptyState() {
@@ -168,10 +182,12 @@ export async function label(rpc, state, known, id, now, left = () => true) {
 /** The Koinos Fund proposals. On the very first read nothing is "new" (we don't know when the old ones came in). */
 export async function readFund(rpc, prev, now, deadline = Infinity) {
   const vars = resultFields(await rpc('chain.read_contract', { contract_id: FUND, entry_point: EP.fundVars, args: '' }));
-  const total = Math.min(100, Number((vars[2] || [0n])[0]));
+  const total = Number((vars[2] || [0n])[0]);
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('bad proposal count');
   const seen = new Map(((prev && prev.projects) || []).map((p) => [p.id, p.firstSeen]));
   const projects = [];
-  for (let id = 1; id <= total; id += 1) {
+  // the newest 100 proposals (the open ones are the newest)
+  for (let id = Math.max(1, total - 99); id <= total; id += 1) {
     if (Date.now() > deadline) throw new Error('out of time');
     const q = resultFields(await rpc('chain.read_contract', { contract_id: FUND, entry_point: EP.fundProject, args: bytesToBase64url(Uint8Array.from([0x08, ...varint(id)])) }));
     if (!q[1]) continue;
@@ -195,7 +211,7 @@ export async function readFund(rpc, prev, now, deadline = Infinity) {
  */
 export async function nextPayout(rpc, vars, now) {
   try {
-    const at = Number(((vars[5] || []).map(Number).filter((t) => t > now).sort((a, b) => a - b))[0] || 0);
+    const at = Number((varints(vars[5]).filter((t) => t > now).sort((a, b) => a - b))[0] || 0);
     const remaining = Number((vars[6] || [0n])[0]) / 1e8;
     if (!at) return null;
     const d = new Date(at);
@@ -243,7 +259,10 @@ export async function updateWeek({ rpc, state, known = {}, now = Date.now(), bud
         chunk = Math.floor(chunk / 2);
         continue;
       }
-      const items = ((r && r.block_items) || []).filter((it) => Number(it.block_height) >= from && Number(it.block_height) <= lib);
+      // only the unbroken run of blocks from `from` on: a node answer with a hole never moves the cursor past it
+      const got = new Map(((r && r.block_items) || []).map((it) => [Number(it.block_height), it]));
+      const items = [];
+      for (let h = from; h <= lib && got.has(h); h += 1) items.push(got.get(h));
       if (!items.length) break;
       foldBlocks(state, items);
       from = state.cursor + 1;
@@ -390,15 +409,38 @@ export function summarizeWeek(data, now) {
 /** Checks a file before the build publishes it or the page uses it. Returns a list of problems (empty = fine). */
 export function validateWeek(file) {
   const p = [];
-  if (!file || typeof file !== 'object') return ['not an object'];
+  const obj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+  const count = (n) => Number.isSafeInteger(n) && n >= 0;
+  const iso = (t) => typeof t === 'string' && t.length <= 30 && Number.isFinite(Date.parse(t));
+  if (!obj(file)) return ['not an object'];
   if (file.standard !== 'koinos-this-week/1') p.push('wrong standard');
-  if (!Number.isSafeInteger(file.cursor) || file.cursor < 0) p.push('bad cursor');
-  if (!file.days || typeof file.days !== 'object') p.push('no days');
-  for (const [k, d] of Object.entries(file.days || {})) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) p.push(`bad day ${k}`);
-    if (!d || !Number.isFinite(d.tx) || !Array.isArray(d.payers) || typeof d.calls !== 'object') p.push(`bad day data ${k}`);
+  if (!count(file.cursor)) p.push('bad cursor');
+  if (file.cursorAt !== null && !iso(file.cursorAt)) p.push('bad cursorAt');
+  if (!obj(file.days)) p.push('no days');
+  else {
+    if (Object.keys(file.days).length > KEEP_DAYS + 2) p.push('too many days');
+    for (const [k, d] of Object.entries(file.days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) { p.push(`bad day ${k.slice(0, 20)}`); continue; }
+      if (!obj(d) || !count(d.tx) || !count(d.blocks) || !Array.isArray(d.payers) || d.payers.length > MAX_PAYERS || !obj(d.calls)) { p.push(`bad day data ${k}`); continue; }
+      if (!d.payers.every(isAddr)) p.push(`bad payer ${k}`);
+      if (Object.keys(d.calls).length > TOP_CALLS * 50) p.push(`too many calls ${k}`);
+      for (const [c, n] of Object.entries(d.calls)) if (!isAddr(c) || !count(n)) { p.push(`bad call count ${k}`); break; }
+    }
   }
-  if (!Array.isArray(file.system)) p.push('no system list');
-  if (!Array.isArray(file.koindx)) p.push('no KoinDX list');
+  if (!Array.isArray(file.system) || file.system.length > 1000) p.push('no system list');
+  else for (const e of file.system) if (!obj(e) || !iso(e.at) || typeof e.op !== 'string' || (e.target !== null && !isAddr(e.target))) { p.push('bad system change'); break; }
+  if (!obj(file.labels)) p.push('no labels');
+  else for (const [k, v] of Object.entries(file.labels)) if (!isAddr(k) || !obj(v) || typeof v.l !== 'string' || v.l.length > 120 || typeof v.kind !== 'string') { p.push('bad label'); break; }
+  if (!Array.isArray(file.koindx) || file.koindx.length > KEEP_SNAPSHOTS + 5) p.push('no KoinDX list');
+  else for (const snap of file.koindx) {
+    if (!obj(snap) || !iso(snap.at) || !Array.isArray(snap.pairs) || snap.pairs.length > 5000) { p.push('bad KoinDX snapshot'); break; }
+    if (!snap.pairs.every((q) => obj(q) && isAddr(q.id) && typeof q.s0 === 'string' && typeof q.s1 === 'string' && Number.isFinite(q.vol) && Number.isFinite(q.usd) && (q.tx === null || Number.isFinite(q.tx)))) { p.push('bad KoinDX pair'); break; }
+  }
+  if (file.fund !== null && file.fund !== undefined) {
+    const f = file.fund;
+    if (!obj(f) || !Array.isArray(f.projects) || f.projects.length > 100) p.push('bad fund');
+    else if (!f.projects.every((q) => obj(q) && Number.isSafeInteger(q.id) && typeof q.title === 'string' && typeof q.desc === 'string' && Number.isFinite(q.votes) && Number.isFinite(q.koinMonth) && Number.isFinite(q.start) && Number.isFinite(q.end) && typeof q.status === 'string')) p.push('bad fund proposal');
+    else if (f.payout !== null && f.payout !== undefined && (!obj(f.payout) || !Number.isFinite(f.payout.at) || (f.payout.budget !== null && !Number.isFinite(f.payout.budget)))) p.push('bad fund payout');
+  }
   return p;
 }

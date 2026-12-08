@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { base58Decode, bytesToBase64url } from '../../kit/src/chain-read.js';
 import {
   CHUNK, DAY, FUND, KOIN, NAMESERVICE, EP, addSnapshot, emptyState, foldBlocks, fundPlan, koindxPairsFrom, labelOf, prune,
-  readFund, replacedBy, summarizeWeek, updateWeek, validateWeek, voteUrl, weeklyPairs,
+  readFund, replacedBy, summarizeWeek, updateWeek, validateWeek, varints, voteUrl, weeklyPairs,
 } from '../src/this-week.js';
-import { loadPrevious, readKoindx, run } from '../src/cli.js';
+import { loadPrevious, readKoindx, run, snapshotDue } from '../src/cli.js';
 
 const A = '1GJxaZw2BPU7NhB7fuVGKfQxaQ3tkhVKb8';
 const B = '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s';
@@ -175,7 +175,7 @@ test('validateWeek catches damaged files', () => {
 });
 
 // ---- the build step against a pretend node ----
-function pretendNode({ lib = 1000, fail = () => false, projects = [], names = {} } = {}) {
+function pretendNode({ lib = 1000, fail = () => false, projects = [], names = {}, hole = null, total = null, packed = false } = {}) {
   const calls = [];
   const rpc = async (method, params) => {
     calls.push({ method, params });
@@ -183,14 +183,19 @@ function pretendNode({ lib = 1000, fail = () => false, projects = [], names = {}
     if (method === 'block_store.get_blocks_by_height') {
       if (fail(params)) throw new Error('The node said: An internal server error has occurred');
       const items = [];
-      for (let h = params.ancestor_start_height; h < params.ancestor_start_height + params.num_blocks && h <= lib; h += 1) items.push(block(h, T0 + h * 3000, [call(P1, A)]));
+      for (let h = params.ancestor_start_height; h < params.ancestor_start_height + params.num_blocks && h <= lib; h += 1) if (h !== hole) items.push(block(h, T0 + h * 3000, [call(P1, A)]));
       return { block_items: items };
     }
     if (method === 'chain.read_contract') {
-      if (params.contract_id === FUND && params.entry_point === EP.fundVars) return result([...fv(2, projects.length), ...fv(5, T0 + 40 * DAY), ...fv(6, 100e8)]);
+      if (params.contract_id === FUND && params.entry_point === EP.fundVars) {
+        const times = [T0 - 10 * DAY, T0 + 40 * DAY];
+        const f5 = packed ? fb(5, times.flatMap((t) => vint(t))) : times.flatMap((t) => fv(5, t));
+        return result([...fv(2, total ?? projects.length), ...f5, ...fv(6, 100e8)]);
+      }
       if (params.contract_id === FUND && params.entry_point === EP.fundProject) {
-        const id = Number(Uint8Array.from(Buffer.from(params.args, 'base64url'))[1]);
-        const p = projects[id - 1];
+        const raw = Uint8Array.from(Buffer.from(params.args, 'base64url'));
+        let id = 0; for (let i = raw.length - 1; i >= 1; i -= 1) id = id * 128 + (raw[i] & 127);
+        const p = projects[id - 1] || { title: `#${id}`, raw: 0 };
         return result([...fv(1, id), ...fb(3, [...base58Decode(p.to || P1)]), ...fb(4, str(p.title)), ...fb(5, str('desc')), ...fv(6, 50e8), ...fv(7, T0), ...fv(8, T0 + 90 * DAY), ...fv(9, 1), ...fv(10, p.raw)]);
       }
       if (params.contract_id === KOIN && params.entry_point === EP.balanceOf) return result(fv(1, 300e8));
@@ -291,4 +296,67 @@ test('readKoindx reads every page; run() keeps the week when KoinDX is down', as
   assert.equal(out.cursor, 20);
   assert.equal(out.koindx.length, 0);
   assert.ok(logs.some((l) => /KoinDX could not be read/.test(l)));
+});
+
+test('updateWeek: a node answer with a missing block never moves the cursor past the hole', async () => {
+  const { rpc } = pretendNode({ lib: 500, hole: 300 });
+  const out = await updateWeek({ rpc, state: { ...emptyState(), cursor: 100 }, now: T0 + 3000 * 500, budgetMs: 2000 });
+  assert.ok(out.cursor < 300, `stopped before the hole (at ${out.cursor})`);
+  assert.equal(out.cursor, 299);
+});
+
+test('readFund: the newest 100 proposals, and payout dates sent packed or one by one', async () => {
+  const { rpc, calls } = pretendNode({ total: 130 });
+  const f = await readFund(rpc, null, T0);
+  assert.equal(f.projects.length, 100);
+  assert.equal(f.projects[0].id, 31);
+  assert.equal(f.projects.at(-1).id, 130);
+  assert.ok(!calls.some((c) => c.params?.entry_point === EP.fundProject && Buffer.from(c.params.args, 'base64url')[1] === 1), 'proposal 1 is not read');
+  for (const packed of [false, true]) {
+    const { rpc: r2 } = pretendNode({ projects: [{ title: 'a', raw: 0 }], packed });
+    assert.equal((await readFund(r2, null, T0)).payout.at, T0 + 40 * DAY, `packed: ${packed}`);
+  }
+  assert.deepEqual(varints([5n, Uint8Array.from([1, 0x80, 0x01])]), [5, 1, 128]);
+});
+
+test('validateWeek: hostile or odd files are refused, so neither the build nor the page uses them', () => {
+  const ok = emptyState();
+  ok.cursorAt = new Date(T0).toISOString();
+  ok.days['2026-12-01'] = { blocks: 1, tx: 1, calls: { [A]: 2 }, payers: [P1] };
+  assert.deepEqual(validateWeek(ok), []);
+  const bad = (change) => { const f = structuredClone(ok); change(f); return validateWeek(f); };
+  const cases = {
+    'prototype key in calls': (f) => { f.days['2026-12-01'].calls = JSON.parse('{"__proto__": 5}'); },
+    'constructor key in calls': (f) => { f.days['2026-12-01'].calls = { constructor: 5 }; },
+    'a count that is not a number': (f) => { f.days['2026-12-01'].calls[A] = '9'; },
+    'a payer that is not an address': (f) => { f.days['2026-12-01'].payers = ['<b>']; },
+    'cursorAt not a string': (f) => { f.cursorAt = 5; },
+    'a null KoinDX pair': (f) => { f.koindx = [{ at: f.cursorAt, pairs: [null] }]; },
+    'a KoinDX pair with a non-string id': (f) => { f.koindx = [{ at: f.cursorAt, pairs: [{ id: 5, s0: 'a', s1: 'b', vol: 1, usd: 1, tx: 1 }] }]; },
+    'too many snapshots': (f) => { f.koindx = Array.from({ length: 50 }, () => ({ at: f.cursorAt, pairs: [] })); },
+    'a label for a non-address': (f) => { f.labels = { toString: { l: 'x', kind: 'name' } }; },
+    'a label that is not text': (f) => { f.labels = { [A]: { l: 5, kind: 'name' } }; },
+    'a system change with a bad target': (f) => { f.system = [{ at: f.cursorAt, op: 'x', target: 'javascript:1' }]; },
+    'a fund proposal with a text id': (f) => { f.fund = { projects: [{ id: '1', title: '', desc: '', votes: 1, koinMonth: 1, start: 1, end: 2, status: 'active' }] }; },
+    'a fund payout with a text date': (f) => { f.fund = { projects: [], payout: { at: 'soon', budget: 1 } }; },
+    'too many days': (f) => { for (let i = 10; i < 30; i += 1) f.days[`2026-11-${i}`] = { blocks: 0, tx: 0, calls: {}, payers: [] }; },
+  };
+  for (const [name, change] of Object.entries(cases)) assert.ok(bad(change).length, name);
+});
+
+test('KoinDX is asked once a day at most, within its own time limit', async () => {
+  const s = emptyState();
+  assert.equal(snapshotDue(s, T0), true);
+  addSnapshot(s, [{ id: A, s0: 'KOIN', s1: 'VHP', vol: 1, usd: 1, tx: 1 }], T0);
+  assert.equal(snapshotDue(s, T0 + 3600e3), false);
+  assert.equal(snapshotDue(s, T0 + 20 * 3600e3), true);
+  const { rpc } = pretendNode({ lib: 20 });
+  let asked = 0;
+  await run({ previous: { ...s, cursor: 1 }, rpc, known: {}, fetchImpl: async () => { asked += 1; return { ok: true, json: async () => ({ result: [] }) }; }, now: T0 + 3600e3, budgetMs: 10e3, log: () => {} });
+  assert.equal(asked, 0, 'not due: KoinDX is not asked');
+  // the timer keeps the test process alive; the time limit must stop it long before it fires
+  const slow = (url, { signal }) => new Promise((_, reject) => { const t = setTimeout(() => reject(new Error('never stopped')), 5000); signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); }); });
+  const t = Date.now();
+  await assert.rejects(readKoindx(slow, 50), /aborted/);
+  assert.ok(Date.now() - t < 2000, 'the time limit stops a KoinDX that never answers');
 });
