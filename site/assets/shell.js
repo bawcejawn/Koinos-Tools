@@ -42,10 +42,46 @@ export function currentTool(pathname = location.pathname, tools = TOOLS) {
   return tools.find((t) => t.page === last) ?? null;
 }
 
-/** Up to n other live tools in the same group, in tools.json order. */
+/**
+ * The logical next step from a tool, by the job a person is doing (UX fix 19): checked a token, so grade
+ * it; scanned a wallet, so clean up its permissions. Tools not listed here fall back to their group.
+ */
+export const NEXT_STEPS = Object.freeze({
+  'token-list': ['token-report-card', 'token-grades', 'swap-links'],
+  'token-report-card': ['token-holders', 'token-grades', 'swap-links'],
+  'token-grades': ['token-report-card', 'new-on-koinos', 'token-list'],
+  'new-on-koinos': ['token-report-card', 'contract-finder', 'token-grades'],
+  'token-holders': ['token-report-card', 'airdrop'],
+  'wallet-scanner': ['allowances', 'address-book', 'wallet-history'],
+  allowances: ['wallet-scanner', 'tx-explainer', 'wallet-history'],
+  portfolio: ['wallet-history', 'liquidity-positions', 'wallet-scanner'],
+  'wallet-history': ['tx-explainer', 'address-book', 'portfolio'],
+  'address-book': ['names', 'pay-links', 'wallet-scanner'],
+  'mana-calculator': ['burn-rewards', 'wallet-history'],
+  'token-launch': ['token-lock', 'airdrop', 'swap-links'],
+  'token-lock': ['airdrop', 'token-report-card', 'multisig'],
+  airdrop: ['airdrop-claims', 'token-holders', 'gift-links'],
+  'pay-links': ['tip-jar', 'split-bill', 'gift-links'],
+  'gift-links': ['pay-links', 'tip-jar'],
+  'split-bill': ['pay-links', 'tip-jar'],
+  'tip-jar': ['pay-links', 'gift-links'],
+  'koin-usd-price': ['swap-links', 'pool-depth', 'twap-price'],
+  'swap-quote': ['swap-links', 'koin-usd-price', 'pool-depth'],
+  'pool-depth': ['liquidity-positions', 'koin-usd-price', 'swap-links'],
+  'health-board': ['governance-tracker', 'upgrade-transparency', 'burn-rewards'],
+  'community-polls': ['dao-voting', 'raffle'],
+  'dao-voting': ['community-polls', 'multisig'],
+  raffle: ['community-polls', 'airdrop'],
+});
+
+/** Up to n other live tools: the logical next steps first, then the rest of the group, in tools.json order. */
 export function moreLikeThis(tool, n = 6, tools = TOOLS) {
   if (!tool) return [];
-  return tools.filter((t) => t.category === tool.category && t.id !== tool.id).slice(0, n);
+  const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === id)).filter(Boolean);
+  const group = tools.filter((t) => t.category === tool.category);
+  const out = [];
+  for (const t of [...next, ...group]) if (t.id !== tool.id && !out.includes(t)) out.push(t);
+  return out.slice(0, n);
 }
 
 /** Tools whose name or tagline holds every word of the query (for the search box). */
