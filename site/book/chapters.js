@@ -219,6 +219,12 @@ export const CHAPTERS = [
           why: 'If it is not clear, do not sign. You can always ask and try again later.',
         },
       },
+      {
+        id: 'spot-the-fake',
+        text: 'Game time! Two coins, same name. Which is real? Sam checks the address, not the name, and wins ten in a row.',
+        scene: { bg: 'home', cast: ['sam:cheer', 'jo:wave'], props: ['twocoins', 'magnifier'], say: 'Got it!' },
+        tools: ['spot-the-fake'],
+      },
     ],
   },
   {

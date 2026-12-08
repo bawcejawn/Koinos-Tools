@@ -31,6 +31,9 @@ export const TOPICS = {
     { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],
+  play: [
+    { id: 'games', label: 'Quick games', ids: ['spot-the-fake'] },
+  ],
 };
 
 /**

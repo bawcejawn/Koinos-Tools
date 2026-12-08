@@ -407,5 +407,13 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "spot-the-fake",
+  "page": "spot-the-fake",
+  "name": "Spot the fake",
+  "icon": "🕵️",
+  "tagline": "Can you tell the real token from the copy?",
+  "category": "play"
  }
 ];
