@@ -451,8 +451,9 @@ test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables sa
     await page.waitForFunction(() => !document.getElementById('wide').previousElementSibling?.classList.contains('swipe-hint'));
     await page.goto(`${base}token-launch/`);
     await page.waitForSelector('body.shell-ready');
-    const copy = page.locator('button.copy').first();
-    if (await copy.count()) assert.ok((await copy.boundingBox()).height >= 43, 'Copy is at least 44px tall');
+    // Read the rule, not the drawn box: a Copy button inside a folded panel has no height to measure.
+    const mins = await page.$$eval('button.copy', (bs) => bs.map((x) => parseFloat(getComputedStyle(x).minHeight)));
+    assert.ok(mins.length > 0 && mins.every((h) => h >= 44), `every Copy button is at least 44px tall: ${mins}`);
   } finally {
     await page.close();
   }
