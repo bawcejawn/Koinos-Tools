@@ -111,7 +111,8 @@ test('KCS-4 writes refuse zero values and sends to the token itself; pre-load ch
 
 test('every airdrop the book offers is on the real token, with the same amount (airdrops are fixed forever)', async () => {
   // Carl, 2026-12-07: FLOUR (tools/book-flour, taxed) is the plentiful coin and gets the big airdrops; the book
-  // hands out only two small BUN airdrops. Each book airdrop names its id on the real token (`drop`).
+  // story hands out three 10 BUN airdrops; BUN's 20, 30 and 50 hide on the tools site (eggs); BUN's welcome stays
+  // unused. Each book airdrop names its id on the real token (`drop`).
   const { AIRDROPS } = await import('../../../site/book/ledger.js');
   const { BOOK_FLOUR } = await import('../../book-flour/src/flour.js');
   const onChain = { BUN: checkSettings(BOOK_TOKENS.BUN), FLOUR: checkSettings(BOOK_FLOUR) };
@@ -125,8 +126,9 @@ test('every airdrop the book offers is on the real token, with the same amount (
     assert.equal(drop.needs_balance > 0n, Boolean(a.onlyHolders), id);
     assert.ok(!used.has(`${a.token}|${a.drop}`), `two book airdrops use ${a.token} ${a.drop}`);
     used.add(`${a.token}|${a.drop}`);
-    total[a.token] += a.amount;
+    if (!a.egg) total[a.token] += a.amount;
   }
   for (const d of onChain.FLOUR.drops) assert.ok(used.has(`FLOUR|${d.id}`), `FLOUR airdrop ${d.id} is not in the book`);
-  assert.ok(total.BUN * 5n <= total.FLOUR, 'much less BUN than FLOUR in the book');
+  for (const d of onChain.BUN.drops) assert.equal(used.has(`BUN|${d.id}`), d.id !== 'welcome', `BUN airdrop ${d.id}`);
+  assert.deepEqual(total, { BUN: 30n, FLOUR: 230n }, 'the story: 230 FLOUR, 30 BUN');
 });

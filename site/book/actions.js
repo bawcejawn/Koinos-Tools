@@ -3,6 +3,7 @@
 // and Cancel (the same idea as the "Preview before signing" add-on), and says who pays the Mana.
 import * as Ledger from './ledger.js';
 import { backupText, createGuest } from './guest-wallet.js';
+import { realClaim, realDrop } from './real.js';
 
 const { fmt, units, parseAmount, AIRDROPS, FRIENDS } = Ledger;
 
@@ -98,7 +99,8 @@ export function setContext(ctx) {
 }
 
 // "Check before you sign": plain words, who pays the Mana, Continue / Cancel.
-export function preview(root, lines, onGo, { mana = true } = {}) {
+// stay: keep the page as it is after Continue (for work that goes on after the click, like a real claim).
+export function preview(root, lines, onGo, { mana = true, stay = false } = {}) {
   root.querySelector('.preview')?.remove();
   const box = make('div', 'preview');
   box.append(make('p', 'preview-title', '📝 Check before you sign'));
@@ -111,7 +113,8 @@ export function preview(root, lines, onGo, { mana = true } = {}) {
   row.append(btn('✓ Continue', () => {
     try {
       const message = onGo();
-      if (current) {
+      if (stay) box.remove();
+      else if (current) {
         current.flash(message ?? 'Done!');
         current.rerender();
       } else box.replaceWith(make('p', 'act-say good', message ?? 'Done!'));
@@ -152,6 +155,44 @@ function needToken(root, ctx) {
   return true;
 }
 
+// After a practice claim: claim the same airdrop for real on Koinos (real.js). Free for the reader: the book's
+// sponsor pays the Mana. Only the guest wallet signs, in this browser. One real claim at a time: the sponsor
+// pays only for the wallet's next transaction, so a second one has to wait for the first to land in a block.
+let realBusy = false;
+function realBox(ctx, a) {
+  const d = realDrop(a);
+  const w = ctx.wallet();
+  if (!d || !w || !globalThis.Transaction) return null;
+  const box = make('div', 'real');
+  const said = make('p', 'act-say');
+  said.setAttribute('aria-live', 'polite');
+  const go = btn(`⛓️ Get the real ${a.token} on Koinos`, () => {
+    if (realBusy) { said.className = 'act-say'; said.textContent = 'One at a time: wait for the other claim to finish.'; return; }
+    preview(box, [
+      `Claim ${a.amount} real ${a.token} on Koinos, the real chain (${a.title}).`,
+      `Signed by your guest wallet ${ctx.short(w.address)}, in this browser. Your key is never sent.`,
+      'Each wallet can claim it once.',
+    ], () => {
+      realBusy = true;
+      go.disabled = true;
+      said.className = 'act-say';
+      realClaim({ koilib: globalThis, wallet: w, airdrop: a, onStep: (t) => { said.textContent = t; } })
+        .then((r) => {
+          said.className = 'act-say good';
+          said.textContent = r.already ? `✓ You already have this one. It is in ${ctx.short(w.address)}.` : `🎉 ${a.amount} real ${a.token} is in your wallet on Koinos!`;
+        })
+        .catch((e) => {
+          go.disabled = false;
+          said.className = 'act-say oops';
+          said.textContent = err(e);
+        })
+        .finally(() => { realBusy = false; });
+    }, { stay: true });
+  }, 'act-btn secondary');
+  box.append(make('p', 'act-hint', `Real ${a.token} on the Koinos chain. Free: the book's sponsor pays the Mana.`), go, said);
+  return box;
+}
+
 function claimAction(id) {
   return {
     title: `Claim: ${AIRDROPS[id].title}`,
@@ -160,7 +201,12 @@ function claimAction(id) {
       if (needWallet(root, ctx)) return;
       const a = AIRDROPS[id];
       const L = ctx.L();
-      if (L.claims[id]) return root.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+      if (L.claims[id]) {
+        root.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+        const real = realBox(ctx, a);
+        if (real) root.append(real);
+        return;
+      }
       root.append(make('p', 'act-big', `🎁 ${a.amount} ${a.token} waiting for you`));
       if (a.onlyHolders) root.append(make('p', 'act-hint', `Only for wallets holding ${a.onlyHolders}. You hold ${fmt(Ledger.balanceOf(L, L.me, a.onlyHolders))}.`));
       root.append(btn('Claim it', () => preview(root, [
@@ -186,8 +232,11 @@ export function bonusBox(chapterId, ctx) {
   box.append(make('p', 'action-title', `🎁 ${a.title}`));
   const body = make('div', 'action-body');
   const L = ctx.L();
-  if (L.claims[id]) body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
-  else {
+  if (L.claims[id]) {
+    body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+    const real = realBox(ctx, a);
+    if (real) body.append(real);
+  } else {
     body.append(make('p', 'act-big', `${a.amount} ${a.token} for finishing this chapter`));
     body.append(btn('Claim my bonus', () => preview(body, [
       `Claim ${a.amount} ${a.token}: ${a.title}.`,
@@ -200,6 +249,39 @@ export function bonusBox(chapterId, ctx) {
     })));
   }
   box.append(body);
+  return box;
+}
+
+// A hidden airdrop found on the Koinos Tools site (a link to the book with ?egg=<code>, see EGGS in ledger.js).
+// Shown at the top of the page the link opens. Unknown codes show nothing.
+export function eggBox(code, ctx) {
+  const id = `egg-${code}`;
+  const a = Object.hasOwn(Ledger.EGGS, code) ? AIRDROPS[id] : null;
+  if (!a) return null;
+  const box = make('section', 'action bonus egg');
+  box.setAttribute('aria-label', 'Hidden airdrop');
+  box.append(make('p', 'action-title', `🥚 You found a hidden airdrop! ${a.title}`));
+  const body = make('div', 'action-body');
+  box.append(body);
+  if (needWallet(body, ctx)) return box;
+  const L = ctx.L();
+  if (L.claims[id]) {
+    body.append(make('p', 'act-say good', `✓ You claimed ${a.amount} ${a.token}.`));
+    const real = realBox(ctx, a);
+    if (real) body.append(real);
+    return box;
+  }
+  body.append(make('p', 'act-big', `${a.amount} ${a.token} for finding it`));
+  if (a.onlyHolders) body.append(make('p', 'act-hint', `Only for wallets holding ${a.onlyHolders}. You hold ${fmt(Ledger.balanceOf(L, L.me, a.onlyHolders))}.`));
+  body.append(btn('Claim it', () => preview(body, [
+    `Claim ${a.amount} ${a.token}: ${a.title}.`,
+    'Each wallet can claim it once.',
+    `Goes to your wallet ${ctx.short(L.me)}.`,
+  ], () => {
+    Ledger.claim(L, id);
+    ctx.commit(true);
+    return `🎉 ${a.amount} ${a.token} is in your wallet!`;
+  })));
   return box;
 }
 

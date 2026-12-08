@@ -22,22 +22,34 @@ export const SHOPPERS = '@shoppers'; // pretend shoppers who trade in the pool (
 // "flour" stays as it was, so readers' saved progress still reads.
 export const AIRDROPS = {
   welcome: { token: 'FLOUR', amount: 100n, title: 'Welcome gift', drop: 'welcome' },
-  flour: { token: 'BUN', amount: 20n, title: 'Market day Bun Coin', drop: 'bonus-your-coin' },
+  flour: { token: 'BUN', amount: 10n, title: 'Market day Bun Coin', drop: 'bonus-first-coins' },
   holders: { token: 'FLOUR', amount: 50n, title: 'Thank-you for holding FLOUR', onlyHolders: 'FLOUR', drop: 'holders' },
 };
 
 // Chapter bonuses: finishing a chapter of the story opens one more airdrop (Carl, 2026-12-06: readers collect
-// more airdrops as they go). Like every airdrop: once per wallet, and coins are only made by claims. Much less
-// BUN than FLOUR.
+// more airdrops as they go). Like every airdrop: once per wallet, and coins are only made by claims. Carl,
+// 2026-12-07: the story gives every FLOUR drop (230 FLOUR) and only three 10 BUN drops, spread out (market day,
+// Kondor, team). BUN's other drops (20, 30, 50) are hidden on the Koinos Tools site (EGGS below).
 export const CHAPTER_BONUS = {
   'first-coins': { token: 'FLOUR', amount: 10n, title: 'Bonus: First coins done' },
   safe: { token: 'FLOUR', amount: 10n, title: 'Bonus: Safety star' },
   friends: { token: 'FLOUR', amount: 10n, title: 'Bonus: Good friend' },
-  market: { token: 'BUN', amount: 10n, title: 'Bonus: Market day done', drop: 'bonus-first-coins' },
+  kondor: { token: 'BUN', amount: 10n, title: 'Bonus: Kondor friend', drop: 'bonus-safe' },
   'your-coin': { token: 'FLOUR', amount: 20n, title: 'Bonus: Coin maker' },
+  team: { token: 'BUN', amount: 10n, title: 'Bonus: Team player', drop: 'bonus-friends' },
   night: { token: 'FLOUR', amount: 30n, title: 'Bonus: You finished the story!' },
 };
 for (const [chapter, b] of Object.entries(CHAPTER_BONUS)) AIRDROPS[`bonus-${chapter}`] = { drop: `bonus-${chapter}`, ...b, chapter };
+
+// Hidden airdrops (Carl, 2026-12-07): BUN's bigger drops are not in the story. Each one hides on a different page
+// of the Koinos Tools site, as a small link to the book with ?egg=<code>. Whoever clicks around and finds one claims
+// it here, once per wallet, like any airdrop. Not a secret: anyone can read this file; it is a treasure hunt.
+export const EGGS = {
+  'warm-oven': { token: 'BUN', amount: 20n, title: 'Hidden Bun Coin: the warm oven', drop: 'bonus-your-coin' },
+  'night-owl': { token: 'BUN', amount: 30n, title: 'Hidden Bun Coin: the night owl', drop: 'bonus-night' },
+  'golden-crumb': { token: 'BUN', amount: 50n, title: 'Hidden Bun Coin: the golden crumb', drop: 'holders', onlyHolders: 'BUN' },
+};
+for (const [code, e] of Object.entries(EGGS)) AIRDROPS[`egg-${code}`] = { ...e, egg: code };
 
 export class LedgerError extends Error {}
 const fail = (message) => { throw new LedgerError(message); };

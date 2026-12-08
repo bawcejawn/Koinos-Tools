@@ -101,7 +101,9 @@ Every step in the book is done inside the book (Carl, 2026-12-06), on a practice
 browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
 The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
 never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
-address on load. The book's CSP allows `connect-src 'self'` only. Because every page on one origin can read
+address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io` only: the node is for real claims
+(`site/book/real.js`, Carl 2026-12-07): after a practice claim the reader can claim the same airdrop of real BUN or FLOUR on
+mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
 `tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
 every 30 minutes, so a merge here is all it takes to publish. The Koinos Tools Pages build turns the old `book/`

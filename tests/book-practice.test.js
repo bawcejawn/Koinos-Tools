@@ -97,7 +97,7 @@ test('guest wallet code: no network, no key typed in, key shown only on request'
   // the only places the key appears on screen: "Show my key" and the backup file
   assert.equal((actions.match(/\.wif\b/g) ?? []).length, 1);
   const html = readFileSync(new URL('../site/book/index.html', import.meta.url), 'utf8');
-  assert.match(html, /connect-src 'self';/, 'the book page can only talk to this site');
+  assert.match(html, /connect-src 'self' https:\/\/api\.koinos\.io;/, 'the book page talks only to this site and the public Koinos node (real claims)');
 });
 
 // ---- practice chain ----
@@ -149,7 +149,7 @@ test('airdrops: once each; the holders-only one needs FLOUR', () => {
   L.claim(l, 'holders');
   L.claim(l, 'flour');
   assert.equal(L.balanceOf(l, ME, 'FLOUR'), L.units(150));
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(20));
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(10));
   assert.throws(() => L.claim(l, 'nope'), /No such airdrop/);
   assert.equal(l.sponsored, 3, 'the sponsor paid the Mana of each claim');
 });
@@ -174,7 +174,7 @@ test('liquidity: added at the pool ratio, removed with both coins back, never mo
   const r = L.addLiquidity(l, ME, 'FLOUR', 'BUN', L.units(50), L.units(20));
   assert.equal(r.usedA, L.units(50));
   assert.equal(r.usedB, L.units(5), 'only the BUN the ratio needs is taken');
-  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(15));
+  assert.equal(L.balanceOf(l, ME, 'BUN'), L.units(5));
   const shares = L.balanceOf(l, ME, 'LP:BUN/FLOUR');
   const out = L.removeLiquidity(l, ME, 'FLOUR', 'BUN', shares);
   assert.ok(out.FLOUR <= L.units(50) && out.FLOUR >= L.units(50) - 2n);
@@ -411,7 +411,7 @@ test('chapter bonuses: closed until the chapter is done, then once per wallet; a
   L.claim(l, 'bonus-safe');
   assert.equal(L.balanceOf(l, ME, 'FLOUR') - before, L.units(L.CHAPTER_BONUS.safe.amount));
   assert.throws(() => L.claim(l, 'bonus-safe'), /already claimed/);
-  assert.throws(() => L.claim(l, 'bonus-market'), /Finish this chapter first/);
+  assert.throws(() => L.claim(l, 'bonus-team'), /Finish this chapter first/);
   assert.throws(() => L.finishChapter(l, '<b>'), L.LedgerError);
   const back = L.load(L.save(l), ME);
   assert.equal(back.chapters.safe, true);

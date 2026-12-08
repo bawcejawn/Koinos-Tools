@@ -12,7 +12,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as koilib from 'koilib';
 import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
+import { realClaim, realStatus } from '../../../site/book/real.js';
+import { AIRDROPS } from '../../../site/book/ledger.js';
 import { fileURLToPath } from 'node:url';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
@@ -468,6 +471,33 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
 
   // Hard edge tests before mainnet (thread "Stress-test every contract before mainnet"). Seeded: a failure
   // replays with STRESS_SEED=<the printed seed>. STRESS_STEPS sets the random run's length.
+  await t.test('the picture book\'s real claims (site/book/real.js): a brand-new guest wallet claims twice, free', async () => {
+    // The book's FLOUR airdrops on this chain's BUN-shaped token (same drop ids: welcome, holders).
+    const net = { nodeUrl, chainId: info.chainId, sponsor: SPONSOR, tokens: { FLOUR: BUN, BUN } };
+    const r = reader();
+    const wallet = { address: r.getAddress(), wif: r.getPrivateKey('wif') };
+    const before = await rcOf(SPONSOR);
+    // holders first: refused before anything is sent (no balance yet)
+    await assert.rejects(realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.holders }), /need real FLOUR/);
+    const steps = [];
+    const one = await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.welcome, onStep: (x) => steps.push(x) });
+    assert.equal(one.already, false);
+    assert.match(one.transactionId, /^0x1220/);
+    assert.equal(await bal(BUN, wallet.address), AIRDROPS.welcome.amount * E8);
+    // right after: the next claim (needs the balance) works, as the wallet's next nonce
+    await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.holders });
+    assert.equal(await bal(BUN, wallet.address), (AIRDROPS.welcome.amount + AIRDROPS.holders.amount) * E8);
+    assert.deepEqual(await realClaim({ koilib, net, provider, wallet, airdrop: AIRDROPS.welcome }), { already: true, transactionId: null });
+    assert.equal(await koinOf(wallet.address), 0n, 'the reader never had KOIN');
+    assert.ok(await rcOf(SPONSOR) < before, 'the sponsor paid');
+    const status = await realStatus({ koilib, net, provider, account: wallet.address, airdrop: AIRDROPS.welcome });
+    assert.deepEqual(status, { claimed: true, wouldPay: false, balance: (AIRDROPS.welcome.amount + AIRDROPS.holders.amount) * E8 });
+    // OTHER is not a token the sponsor pays for: refused with nothing sent
+    const r2 = reader();
+    await assert.rejects(realClaim({ koilib, net: { ...net, tokens: { FLOUR: OTHER } }, provider, wallet: { address: r2.getAddress(), wif: r2.getPrivateKey('wif') }, airdrop: AIRDROPS.welcome }), /can't pay/);
+    assert.equal(await bal(OTHER, r2.getAddress()), 0n);
+  });
+
   await t.test('stress: worst-case Mana, padded claims, floods, races for the last claim, random claims (seeded)', async () => {
     const rng = makeRng(stressSeed());
     t.diagnostic(`stress seed ${rng.seed}`);

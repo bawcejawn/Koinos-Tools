@@ -300,7 +300,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'claim-flour',
-        text: 'Market day! The baker gives away a few Bun Coins. BUN is rare. Now you hold two coins: FLOUR and BUN.',
+        text: 'Market day! The baker gives away 10 Bun Coins. BUN is rare. Now you hold two coins: FLOUR and BUN.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
         tools: ['airdrop-claims'],
         action: 'claim-flour',

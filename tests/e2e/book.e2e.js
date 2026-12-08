@@ -530,3 +530,49 @@ test('the hub has a way into the book', async () => {
     await context.close();
   }
 });
+
+test('a hidden airdrop link opens its claim box; the real claim asks the Koinos node only', async () => {
+  const koilib = await import('koilib');
+  const { TOKEN_ABI, MAINNET } = await import('../../site/book/real.js');
+  const ser = new koilib.Serializer(TOKEN_ABI.koilib_types);
+  const answer = {
+    [TOKEN_ABI.methods.has_claimed.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: true }, 'token.boole')),
+    [TOKEN_ABI.methods.balance_of.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: '2000000000' }, 'token.uint64')),
+  };
+  const { context, page, problems, outside } = await open(1200, 900, '', { unlocked: true });
+  const asked = [];
+  await context.route(`${MAINNET.nodeUrl}/**`, async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    asked.push(body.method);
+    const result = body.method === 'chain.read_contract' ? { result: answer[body.params.entry_point] } : {};
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+  });
+  try {
+    // an unknown code shows nothing
+    await page.goto(`${base}book/?egg=nope`);
+    await page.waitForSelector('.spread');
+    assert.equal(await page.locator('.egg').count(), 0);
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    assert.match(await page.textContent('.action.egg'), /hidden airdrop/);
+    await page.click('.action.egg button:has-text("Go make my wallet")');
+    await B(page, 'Make my wallet');
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    await page.click('.action.egg button:has-text("Claim it")');
+    await sign(page);
+    assert.match(await page.textContent('.action.egg'), /You claimed 20 BUN/);
+    await page.click('.action.egg button:has-text("Get the real BUN on Koinos")');
+    await page.waitForSelector('.action.egg .preview');
+    await page.click('.action.egg .preview .go');
+    await page.waitForFunction(() => /already have this one/.test(document.querySelector('.action.egg .real')?.textContent ?? ''));
+    assert.ok(asked.length > 0 && asked.every((m) => m === 'chain.read_contract'), `only reads: ${asked}`);
+    // the box is on the page the link opened only
+    await page.click('#next');
+    assert.equal(await page.locator('.action.egg').count(), 0);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(outside, [], 'nothing but the book and the Koinos node');
+  } finally {
+    await context.close();
+  }
+});
