@@ -230,9 +230,9 @@ $('plan').addEventListener('submit', (e) => {
     + (current && current.max > 0n ? ` This wallet has ${formatAmount(current.max, { digits: 2 })} KOIN.` : '');
 });
 
-// ?addr=1... opens straight to that address (links from other pages).
-const start = new URL(location.href).searchParams.get('addr');
-showCosts();
+// ?address=1... opens straight to that address (links from other pages; the old ?addr= still works).
+const linkParams = new URL(location.href).searchParams;
+const start = linkParams.get('address') ?? linkParams.get('addr');
 showCosts();
 loadCosts();
 if (start && ADDRESS.test(start)) {

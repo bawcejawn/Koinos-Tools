@@ -46,7 +46,7 @@ test('wallet tabs: every wallet page, the address filled in, the current page ma
   const tabs = walletTabs(A, 'portfolio');
   assert.deepEqual(tabs.map((t) => t.id), WALLET_TABS.map((t) => t[0]));
   assert.equal(tabs.find((t) => t.current).id, 'portfolio');
-  assert.equal(tabs.find((t) => t.id === 'allowances').href, `../allowances/?owner=${A}`);
+  assert.equal(tabs.find((t) => t.id === 'allowances').href, `../allowances/?address=${A}`);
   assert.equal(tabs.find((t) => t.id === 'wallet-scanner').href, `../wallet-scanner/?address=${A}`);
   assert.match(walletTabs(A, 'portfolio', 'local')[0].href, /network=local/);
   assert.equal(walletTabs('javascript:alert(1)', 'x')[0].href, '../portfolio/', 'no link built from junk');

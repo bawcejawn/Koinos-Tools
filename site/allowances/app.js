@@ -309,8 +309,10 @@ function withTimeout(promise, ms, message) {
   ]).finally(() => clearTimeout(timer));
 }
 
-// A wallet address in the link (?owner=1...) is filled in, but nothing runs until a click.
-const fromLink = new URLSearchParams(location.search).get('owner');
+// A wallet address in the link (?address=1..., like every wallet page; the old ?owner= still works) is filled in,
+// but nothing runs until a click.
+const linkParams = new URLSearchParams(location.search);
+const fromLink = linkParams.get('address') ?? linkParams.get('owner');
 if (fromLink && isAddress(fromLink)) el.owner.value = fromLink;
 const networkFromLink = new URLSearchParams(location.search).get('network');
 if (networkFromLink === 'local') {

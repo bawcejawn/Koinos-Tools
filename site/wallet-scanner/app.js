@@ -221,7 +221,7 @@ function render(report, choice) {
           : 'Nothing risky found. Scan again after you use a new app.',
     mood: fixNow ? 'bad' : look || v.level === 'incomplete' ? 'warn' : 'good',
     next: [
-      loose ? { label: '✋ Cancel spending rights', href: `../allowances/?owner=${enc}`, primary: true } : null,
+      loose ? { label: '✋ Cancel spending rights', href: `../allowances/?address=${enc}`, primary: true } : null,
       { label: '💼 See holdings', href: `../portfolio/?address=${enc}`, primary: !loose },
       { label: '🔍 Check a token is real', href: '../token-list/' },
     ],
