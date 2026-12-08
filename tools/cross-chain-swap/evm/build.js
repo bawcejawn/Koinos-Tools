@@ -1,4 +1,5 @@
-// Compiles HtlcSwap.sol with the pinned solc (0.8.28, optimizer on, 200 runs, evmVersion paris so it runs on
+// Compiles HtlcSwap.sol (and HtlcSwapFee.sol, A Few Pools' fee version: build/HtlcSwapFee.json, runtime-fee.sha256)
+// with the pinned solc (0.8.28, optimizer on, 200 runs, evmVersion paris so it runs on
 // every EVM chain) into build/HtlcSwap.json, and checks the deployed (runtime) code against runtime.sha256: the build is
 // reproducible, so anyone can check that what a page offers is this source.
 import { createHash } from 'node:crypto';
@@ -9,10 +10,10 @@ const require = createRequire(import.meta.url);
 const solc = require('solc');
 const here = (p) => new URL(p, import.meta.url);
 
-export function compile() {
+export function compile(name = 'HtlcSwap') {
   const input = {
     language: 'Solidity',
-    sources: { 'HtlcSwap.sol': { content: readFileSync(here('HtlcSwap.sol'), 'utf8') } },
+    sources: { [`${name}.sol`]: { content: readFileSync(here(`${name}.sol`), 'utf8') } },
     settings: {
       optimizer: { enabled: true, runs: 200 },
       evmVersion: 'paris',
@@ -23,20 +24,22 @@ export function compile() {
   const out = JSON.parse(solc.compile(JSON.stringify(input)));
   const errors = (out.errors ?? []).filter((e) => e.severity === 'error');
   if (errors.length) throw new Error(errors.map((e) => e.formattedMessage).join('\n'));
-  const c = out.contracts['HtlcSwap.sol'].HtlcSwap;
+  const c = out.contracts[`${name}.sol`][name];
   return { compiler: solc.version(), abi: c.abi, bytecode: `0x${c.evm.bytecode.object}`, runtime: `0x${c.evm.deployedBytecode.object}`, methods: c.evm.methodIdentifiers };
 }
 
 if (process.argv[1] && new URL(`file://${process.argv[1]}`).pathname === here('build.js').pathname) {
-  const built = compile();
-  const sha = createHash('sha256').update(Buffer.from(built.runtime.slice(2), 'hex')).digest('hex');
   mkdirSync(here('build/'), { recursive: true });
-  writeFileSync(here('build/HtlcSwap.json'), `${JSON.stringify(built, null, 2)}\n`);
-  console.log(`built build/HtlcSwap.json with ${built.compiler}: runtime code sha256 ${sha}`);
-  let want = '';
-  try { want = readFileSync(here('runtime.sha256'), 'utf8').trim(); } catch {}
-  if (want && want !== sha) {
-    console.error(`runtime.sha256 says ${want}: the build differs`);
-    process.exitCode = 1;
+  for (const [name, shaFile] of [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256']]) {
+    const built = compile(name);
+    const sha = createHash('sha256').update(Buffer.from(built.runtime.slice(2), 'hex')).digest('hex');
+    writeFileSync(here(`build/${name}.json`), `${JSON.stringify(built, null, 2)}\n`);
+    console.log(`built build/${name}.json with ${built.compiler}: runtime code sha256 ${sha}`);
+    let want = '';
+    try { want = readFileSync(here(shaFile), 'utf8').trim(); } catch {}
+    if (want && want !== sha) {
+      console.error(`${shaFile} says ${want}: the build differs`);
+      process.exitCode = 1;
+    }
   }
 }
