@@ -13,7 +13,8 @@ export const TOPICS = {
   trading: [
     { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
     { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
-    { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links', 'cross-chain-swap'] },
+    { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links'] },
+    { id: 'advanced', label: 'Advanced (practice only)', ids: ['cross-chain-swap'] },
   ],
   create: [
     { id: 'launch', label: 'Launch and lock a token', ids: ['token-launch', 'token-lock'] },

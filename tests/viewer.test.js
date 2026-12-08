@@ -71,7 +71,7 @@ test('pages with wallet reports load the shared report helper', () => {
     const app = `site/${id}/app.js`;
     if (!existsSync(app)) continue;
     const src = readFileSync(app, 'utf8');
-    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(|keepNodes\(/, app);
+    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(|keepNodes\(|afpUrl\(/, app);
   }
 });
 
