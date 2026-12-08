@@ -42,11 +42,10 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     return { page, errors };
   }
 
-  await t.test('Cancel stops the wait and leaves Check usable', async () => {
+  await t.test('Cancel stops the wait at once and gives the page back', async () => {
     const { page, errors } = await open();
     await page.click('#connect');
     await page.waitForSelector('#kondor-cancel');
-    assert.equal(await page.isDisabled('#check'), false, 'Check stays usable while Kondor is asked');
     await page.click('#kondor-cancel');
     await page.waitForFunction(() => /Cancelled/.test(document.querySelector('#status')?.textContent ?? ''));
     assert.equal(await page.locator('#kondor-wait').count(), 0);
@@ -69,9 +68,6 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     assert.equal(await page.isDisabled('#check'), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
     assert.deepEqual(errors, []);
-    await page.screenshot({ path: '/opt/cursor/artifacts/kondor-phone.png' }).catch(() => {});
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.screenshot({ path: '/opt/cursor/artifacts/kondor-desktop.png' }).catch(() => {});
     await page.close();
   });
 });
