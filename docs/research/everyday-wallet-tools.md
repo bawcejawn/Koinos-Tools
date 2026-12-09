@@ -93,10 +93,13 @@ revokes the same way: one transaction per batch, signed in the person's own wall
   marked at once, and the message says how many were already cancelled and that the rest were not sent.
 - Why not one big transaction: a transaction with more operations needs more Mana at once and grows past the size
   limits we found on Koinos; 10 per transaction was measured on the local chain in item 3.
+
 ## Item 69: Address poisoning alarm
+
 What exists: the address check already warned when ONE address looks like a saved contact. Wallets on other chains
 (and explorers like Etherscan) hide zero-value transfers or label "address poisoning"; nothing on Koinos scans a
 wallet's history for it. Built on our own address check (`looksAlike`) and wallet history reader; nothing copied.
+
 - `tools/address-book/src/poisoning.js`: reads up to 10 pages (500 entries) of the wallet's history, newest first.
   Real contacts = addresses the wallet SENT to, plus the address book. Every other address in the history that
   starts and ends like a contact (4+3 or 3+4 letters, `looksAlike`) is flagged, with how many transfers came from it
