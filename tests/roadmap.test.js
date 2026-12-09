@@ -210,7 +210,7 @@ test('every planned item is in the build order, and the README lists the same or
 test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
   const order = registry.buildOrder;
   const firstNew = order.indexOf('starter-app');
-  assert.deepEqual(order.slice(firstNew, firstNew + 3), ['starter-app', 'code-cookbook', 'installable-app']);
+  assert.deepEqual(order.slice(firstNew, firstNew + 4), ['starter-app', 'code-cookbook', 'installable-app', 'own-domain']);
   assert.ok(order.indexOf('report-scam') < order.indexOf('known-scam-code'));
   for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
     assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
