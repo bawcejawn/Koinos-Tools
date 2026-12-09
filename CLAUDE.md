@@ -184,7 +184,7 @@ npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain
 npm run chain:stop    # stop the local test chain
-npm run test:chain    # end-to-end test on a real local chain (needs Docker)
+npm run test:chain    # end-to-end test on a real local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)

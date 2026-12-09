@@ -16,7 +16,7 @@
     "chain": "node tools/local-chain/src/cli.js start",
     "chain:fund": "node tools/local-chain/src/cli.js fund",
     "chain:stop": "node tools/local-chain/src/cli.js stop",
-    "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js",
+    "test:chain": "npm run build:escrow-contract && node --test tools/local-chain/e2e/chain.e2e.js tools/local-chain/e2e/ignored-failure.e2e.js",
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
     "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",

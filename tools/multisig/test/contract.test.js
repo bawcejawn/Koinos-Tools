@@ -57,10 +57,12 @@ test('the code keeps the promises the page makes', () => {
   // 2 of 3, fixed.
   assert.match(src, /export const OWNERS: i32 = 3;/);
   assert.match(src, /export const THRESHOLD: u32 = 2;/);
-  // Calls run in exactly one place: approve, after the proposal is marked done.
+  // Calls run in exactly one place: approve, under the lock; the proposal is marked done only after every call
+  // worked, and a failed call reverts (audit AB-029: never System.fail, which a calling contract could ignore).
   assert.equal([...src.matchAll(/System\.call\(/g)].length, 1);
   const approve = body('approve');
-  assert.ok(approve.indexOf('p.status = DONE') < approve.indexOf('System.call('), 'marked done before the calls run');
+  assert.ok(approve.indexOf('p.status = DONE') > approve.indexOf('System.revert(`call '), 'marked done after the calls worked');
+  assert.ok(approve.indexOf('this.enter()') < approve.indexOf('System.call('), 'the lock is held while the calls run');
   assert.match(approve, /this\.countApprovals\(i, p\) >= THRESHOLD/);
   // Every method that changes anything checks the owner's authority and takes the guard.
   for (const name of ['propose', 'approve', 'revoke', 'cancel']) {
@@ -72,7 +74,7 @@ test('the code keeps the promises the page makes', () => {
   // Never through another contract: a plain wallet's signature authorizes every contract in its transaction.
   assert.match(body('requireOwner'), /caller\.length == 0 \|\| Arrays\.equal\(caller, owner\), "owners must call the wallet directly/);
   // Only the wallet itself swaps owners, and only while a proposal runs; it may call itself for nothing else.
-  assert.match(body('replace_owner'), /Arrays\.equal\(caller\.caller, this\.contractId\) && this\.guard\.get\(\)!\.value == 1/);
+  assert.match(body('replace_owner'), /Arrays\.equal\(caller\.caller, this\.contractId\) && this\.held\(\)/);
   assert.match(body('propose'), /c\.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner"/);
   // A clean start.
   assert.match(src, /already holds data from other code/);
