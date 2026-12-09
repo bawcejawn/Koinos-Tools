@@ -88,8 +88,8 @@ function node({ code, feeTo = FEE, deal, chainId = '0x14a34' }) {
 
 test('checkEvmEscrow: unknown code refused; the fee wallet must be the site\'s', async (t) => {
   const opts = (o) => ({ fetchFn: node(o) });
-  assert.match((await checkEvmEscrow('http://n', C, {}, opts({ code: '0x' }))).reason, /No contract/);
-  assert.match((await checkEvmEscrow('http://n', C, {}, opts({ code: '0x6080' }))).reason, /not the A Few Pools escrow/);
+  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ code: '0x' }))).reason, /No contract/);
+  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ code: '0x6080' }))).reason, /not the A Few Pools escrow/);
   assert.match((await checkEvmEscrow('http://n', 'nope', {})).reason, /escrow address/);
   // the real build passes; a different fee wallet is refused
   const { existsSync } = await import('node:fs');
@@ -133,7 +133,7 @@ test('checkEvmEscrow on a mainnet: only the pinned escrow, paying the pinned fee
   // a node that will not say its chain: refused
   assert.match((await checkEvmEscrow('http://n', BASE.escrow, {}, nodeOn(null))).reason, /did not say which chain/);
   // a test network still takes any address (practice coins)
-  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn('0x14a34'))).reason, /not the A Few Pools escrow/);
+  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, nodeOn('0x14a34'))).reason, /not the A Few Pools escrow/);
   const { existsSync } = await import('node:fs');
   const file = new URL('../../cross-chain-swap/evm/build/EscrowFee.json', import.meta.url);
   if (!existsSync(file)) { t.skip('build the EVM contracts first (npm run build:htlc-evm; the e2e job does)'); return; }
@@ -141,7 +141,7 @@ test('checkEvmEscrow on a mainnet: only the pinned escrow, paying the pinned fee
   const ok = await checkEvmEscrow('http://n', BASE.escrow, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }));
   assert.equal(ok.ok, true);
   // the pinned address answering with another fee wallet (it never would: feeTo is fixed) is refused too
-  assert.match((await checkEvmEscrow('http://n', BASE.escrow, {}, nodeOn('0x2105', { code: built.runtime, feeTo: FEE }))).reason, /different wallet than the pinned one/);
+  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: FEE }))).reason, /different wallet/);
 });
 
 test('checkEvmEscrow: the node must be on the picked chain and give a clear chain id; a fresh deploy is checked by build only', async (t) => {

@@ -1,0 +1,89 @@
+// Official links (item 70): the list is built from the repo's checked files, and "is this link real?" is right.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildDirectory, checkLink, distance, mainLabel, owns, parseSite, projectOfContract, sharedName, skeleton, validateDirectory } from '../src/official-links.js';
+import { buildFromRepo, fileText, OUT } from '../src/cli.js';
+
+const dir = JSON.parse(readFileSync(OUT, 'utf8'));
+const level = (url) => checkLink(url, dir).level;
+
+test('the committed links.json is exactly what npm run official-links makes, and it is valid', () => {
+  assert.equal(readFileSync(OUT, 'utf8'), fileText(buildFromRepo()), 'run npm run official-links');
+  assert.deepEqual(validateDirectory(dir), []);
+  assert.deepEqual(dir.projects.slice(0, 3).map((p) => p.id), ['koinos', 'kondor', 'a-few-pools'], 'Koinos, then Kondor, then A Few Pools first among apps');
+  const koinos = dir.projects.find((p) => p.id === 'koinos');
+  assert.ok(koinos.contracts.some((c) => c.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'));
+  assert.ok(dir.projects.find((p) => p.id === 'a-few-pools').contracts.some((c) => c.address === '17JXKTCKbhAemkUnU7414frEXBj2X6DebR'));
+  assert.ok(!dir.projects.some((p) => /koincity/i.test(p.name)), 'KoinCity no longer exists: never sent there');
+  for (const p of dir.projects) for (const s of p.sites) assert.match(s, /^https:\/\//);
+});
+
+test('every verified token with a website is on the list, under its own project or a token entry', () => {
+  const tokens = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8')).tokens;
+  for (const t of tokens.filter((x) => x.website)) {
+    assert.ok(dir.projects.some((p) => p.contracts.some((c) => c.address === t.address)), t.symbol);
+  }
+});
+
+test('real sites, with paths, www and subdomains', () => {
+  for (const u of ['https://afewpools.com', 'afewpools.com/pools.html', 'https://www.koindx.com', 'https://docs.koinos.io/x', 'https://github.com/koinos/koinos-sdk',
+    'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl', 'https://bawcejawn.github.io/Koinos-Tools/escrow/', 'https://x.com/KoinOgas']) {
+    assert.equal(level(u), 'official', u);
+  }
+  assert.match(checkLink('https://afewpools.com', dir).text, /A Few Pools' real site/);
+});
+
+test('fakes: other domain, swapped letters, one letter off, other alphabets, a real start, a hidden address', () => {
+  for (const u of ['koindx.net', 'https://k0indx.com', 'https://afewpool.com', 'https://afevvpools.com', 'https://kolnos.io', 'https://kоindx.com',
+    'https://koinos.io.claim-now.xyz', 'https://afewpools.com@evil.com', 'https://user@afewpools.com@evil.com', 'javascript:alert(1)', 'data:text/html,hi',
+    'https://github.com/k0inos', 'https://chromewebstore.google.com/detail/kondor/abcdef', 'https://chromewebstore.google.com/detail/kondor-wallet/abc',
+    'https://bawcejawm.github.io/Koinos-Tools', 'https://twitter.com/K0inOgas']) {
+    assert.equal(level(u), 'danger', u);
+  }
+  assert.match(checkLink('https://k0indx.com', dir).text, /NOT KoinDX/);
+  assert.match(checkLink('https://afewpools.com@evil.com', dir).text, /goes to evil\.com/);
+});
+
+test('careful: a project name with extra words, http, the same account on another page', () => {
+  for (const u of ['https://koindx-airdrop.com', 'http://afewpools.com', 'https://github.com/koinos-airdrop', 'https://github.com/bawcejawn/other']) assert.equal(level(u), 'warning', u);
+  assert.match(checkLink('http://afewpools.com', dir).text, /not secure/);
+});
+
+test('unknown is not called fake, and junk is handled', () => {
+  for (const u of ['https://example.com', 'https://github.com/someone/else', 'https://evil.github.io/x', 'not a url at all', '', null]) assert.equal(level(u), 'unknown', String(u));
+  assert.match(checkLink('https://example.com', dir).text, /does not make it fake/);
+});
+
+test('contracts: which project an address belongs to', () => {
+  assert.equal(projectOfContract('17JXKTCKbhAemkUnU7414frEXBj2X6DebR', dir).project.id, 'a-few-pools');
+  assert.equal(projectOfContract(' 1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG ', dir).project.id, 'vortex');
+  assert.equal(projectOfContract('1NotOnTheList', dir), null);
+});
+
+test('helpers', () => {
+  assert.equal(mainLabel('docs.koinos.io'), 'koinos');
+  assert.equal(mainLabel('shop.example.co.uk'), 'example');
+  assert.equal(skeleton('K0in-dx'), skeleton('koindx'));
+  assert.equal(skeleton('afevvpoo1s'), skeleton('afewpools'));
+  assert.equal(distance('koindx', 'koinos'), 2);
+  assert.equal(distance('abc', 'abcdefgh', 2), 3);
+  assert.equal(sharedName('chromewebstore.google.com', '/detail/kondor/x'), 'kondor');
+  assert.equal(sharedName('bawcejawn.github.io', '/x'), 'bawcejawn');
+  assert.equal(owns('KoinDX'), "KoinDX's");
+  assert.equal(owns('A Few Pools'), "A Few Pools'");
+  assert.throws(() => parseSite('http://x.com'), /plain https/);
+  assert.throws(() => parseSite('https://x.com/?q=1'), /plain https/);
+});
+
+test('the build refuses bad input', () => {
+  const base = { projects: [{ id: 'aa', name: 'A', kind: 'tools', sites: ['https://a.example'] }] };
+  assert.throws(() => buildDirectory({ projects: { projects: [{ ...base.projects[0], kind: 'casino' }] } }), /bad project/);
+  assert.throws(() => buildDirectory({ projects: { projects: [base.projects[0], { ...base.projects[0], id: 'bb' }] } }), /two projects/);
+  assert.throws(() => buildDirectory({ projects: { projects: [{ ...base.projects[0], sites: ['http://a.example'] }] } }), /plain https/);
+  assert.throws(() => buildDirectory({ projects: { projects: [{ ...base.projects[0], tokens: ['NOPE'] }] }, tokenList: { tokens: [] } }), /not on the verified token list/);
+  const built = buildDirectory({ projects: base, tokenList: { tokens: [{ address: '1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG', symbol: 'X<b>', name: 'Ex', decimals: 8, website: 'https://x.example' }] } });
+  assert.equal(built.projects[1].name, 'Ex (Xb)');
+  assert.deepEqual(validateDirectory({ standard: 'nope' }), ['wrong standard', 'no projects']);
+  assert.ok(validateDirectory({ standard: built.standard, projects: [{ id: 'aa', kind: 'tools', sites: ['javascript:x'], contracts: [] }] }).some((p) => /bad site/.test(p)));
+});

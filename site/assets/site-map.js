@@ -409,6 +409,30 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "official-links",
+  "page": "official-links",
+  "name": "Official links",
+  "icon": "🔗",
+  "tagline": "Checked websites and contracts for every Koinos project",
+  "category": "network"
+ },
+ {
+  "id": "predeploy-check",
+  "page": "predeploy-check",
+  "name": "Pre-deploy checklist",
+  "icon": "✅",
+  "tagline": "Check a contract for known Koinos traps before uploading",
+  "category": "developer"
+ },
+ {
+  "id": "glossary",
+  "page": "glossary",
+  "name": "Plain-word glossary",
+  "icon": "🔤",
+  "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
