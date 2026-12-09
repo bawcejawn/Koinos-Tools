@@ -960,6 +960,40 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:pay-links
 
+  pocket-signer:
+    # Pocket Signer's page in a phone-sized browser, against a pretend node: open a key, the check box,
+    # Cancel sends nothing, Sign sends one transaction signed by that key, Disconnect, no storage, no frames.
+    name: Pocket Signer page (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:pocket-signer
+
+  pocket-signer-chain:
+    # Pocket Signer's sends on a real local chain in Docker (KOIN and a token, from a WIF and a backup
+    # file, Disconnect before Sign, no Mana), then the page sending on that chain. Never touches mainnet.
+    name: Pocket Signer end-to-end (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:pocket-signer-chain
+
   split-bill:
     # The split the bill page in a real browser, against a pretend node: split a bill, open it, see who
     # has paid, and each "Pay my share" opening the right Pay me link. Read only.
@@ -1292,7 +1326,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:predeploy-check
-
+  glossary:
+    # The Plain-word glossary page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Plain-word glossary page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:glossary
   game-kit:
     # Game kit: the contract built with the pinned compiler (the build must match tools/game-kit/contract/wasm.sha256),
     # used on a real local chain in Docker (set up, check-ins and streaks over TEST ONLY 4-second days, scores and the
