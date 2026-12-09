@@ -433,6 +433,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",

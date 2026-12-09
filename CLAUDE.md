@@ -319,6 +319,7 @@ npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scor
 npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
 npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
 npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
+npm run test:koinos-card # My Koinos card in a browser: make a card, open it, faked @names never shown, Pay me link, with a pretend node (needs Playwright's Chromium)
 npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
 npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
 ```
