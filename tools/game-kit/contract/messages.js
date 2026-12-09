@@ -16,10 +16,11 @@ export const MESSAGES = {
 
   // set once, in the deploy transaction (signed by the game's own address).
   // owner_scores: true = only the owner posts scores (it checks them first); false = each player posts their own.
-  initialize_args: [[1, 'name', 'string'], [2, 'owner', 'address'], [3, 'owner_scores', 'bool']],
+  // max_score: the highest score a board takes (0 = no limit), so a made-up huge score can't sit on top for good.
+  initialize_args: [[1, 'name', 'string'], [2, 'owner', 'address'], [3, 'owner_scores', 'bool'], [4, 'max_score', 'uint64']],
   settings: [
     [1, 'name', 'string'], [2, 'owner', 'address'], [3, 'pending_owner', 'address'], [4, 'template', 'string'],
-    [5, 'owner_scores', 'bool'], [6, 'players', 'uint64'],
+    [5, 'owner_scores', 'bool'], [6, 'players', 'uint64'], [7, 'max_score', 'uint64'],
   ],
 
   player_args: [[1, 'player', 'address']],
@@ -53,9 +54,10 @@ export const METHODS = [
   ['get_board', 'board_args', 'board', true, 'The top 10 scores on one board, best first'],
   ['get_score', 'board_player_args', 'entry', true, 'One wallet\'s best score on one board'],
   ['get_badges', 'empty_object', 'badges', true, 'Every badge: 1-4 are the streak badges, the rest the owner named'],
-  ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, owner and who posts scores once, in the deploy transaction (signed by the game address)'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, owner, who posts scores and the highest score once, in the deploy transaction (signed by the game address)'],
   ['check_in', 'player_args', 'player', false, 'The player checks in once per UTC day; days in a row grow the streak and earn streak badges'],
   ['post_score', 'score_args', 'entry', false, 'Post a score higher than the player\'s best on a board (by the player, or by the owner if the owner posts scores)'],
+  ['clear_score', 'board_player_args', 'board', false, 'Owner: remove one wallet\'s score from a board (a cheat or a typo); the wallet can post again'],
   ['define_badge', 'badge', 'badge', false, 'Owner: name badge 5 to 63 (or rename it)'],
   ['set_badge', 'badge_award_args', 'player', false, 'Owner: give or take back a named badge (5 to 63)'],
   ['propose_owner', 'address', 'settings', false, 'Owner: offer the owner role to another wallet (empty cancels)'],
@@ -66,5 +68,7 @@ export const EVENTS = {
   'gamekit.check_in_event': 'check_in_event',
   'gamekit.score_event': 'score_event',
   'gamekit.badge_event': 'badge_event',
+  'gamekit.badge_defined_event': 'badge',
+  'gamekit.clear_event': 'board_player_args',
   'gamekit.settings_event': 'settings',
 };

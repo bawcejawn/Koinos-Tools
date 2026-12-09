@@ -17,7 +17,7 @@ const ab = (a) => base58Decode(a);
 const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
 const boolField = (n, v) => uint64Field(n, v ? 1 : 0);
 
-const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dash'), bytesField(2, ab(o.owner ?? O)), str(4, 'koinos-tools-game-kit/1'), boolField(5, o.ownerScores ?? false), uint64Field(6, o.players ?? 3));
+const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dash'), bytesField(2, ab(o.owner ?? O)), str(4, 'koinos-tools-game-kit/1'), boolField(5, o.ownerScores ?? false), uint64Field(6, o.players ?? 3), uint64Field(7, o.maxScore ?? 1000));
 const playerBytes = (p) => concatBytes(uint64Field(1, p.checkins), uint64Field(2, p.streak), uint64Field(3, p.best), uint64Field(4, p.last), uint64Field(5, p.first), uint64Field(6, p.badges));
 const entryBytes = (player, score, at) => concatBytes(bytesField(1, ab(player)), uint64Field(2, score), uint64Field(3, at));
 
@@ -43,7 +43,7 @@ test('readGame: a published, sealed, set-up game reads back; anything else says 
   const calls = [];
   const ok = await readGame(reader({ answers: { [ENTRY.get_settings]: settingsBytes() } }, calls), G);
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 3n });
+  assert.deepEqual(ok.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 3n, maxScore: 1000n });
   assert.ok(calls.every((c) => ['chain.invoke_system_call', 'chain.read_contract'].includes(c.method)));
   assert.match((await readGame(reader({ code: 'ab'.repeat(32) }), G)).reason, /not a game kit build/);
   assert.match((await readGame(reader({ switches: [1, 1, 0], answers: { [ENTRY.get_settings]: settingsBytes() } }), G)).reason, /sealed way/);
@@ -90,19 +90,22 @@ test('describePlayer: today, tomorrow and a broken streak in plain words', () =>
   assert.equal(d.streakAlive, false);
   assert.match(d.says, /streak ended/);
   assert.doesNotMatch(describePlayer({ ...p, streak: 150 }, 101).says, /badge/);
-  assert.match(scoreRule({ ownerScores: true }), /Only the game's owner/);
-  assert.match(scoreRule({ ownerScores: false }), /just for fun/);
+  assert.match(scoreRule({ ownerScores: true, maxScore: 0n }), /Only the game's owner/);
+  assert.match(scoreRule({ ownerScores: false, maxScore: 0n }), /just for fun/);
+  assert.match(scoreRule({ ownerScores: false, maxScore: 9000n }), /Highest score: 9000\./);
 });
 
 test('forms and numbers', () => {
-  assert.deepEqual(readSetupForm({ name: ' Dash ', owner: O, ownerScores: 1 }), { args: { name: 'Dash', owner: O, owner_scores: true }, problems: [] });
+  assert.deepEqual(readSetupForm({ name: ' Dash ', owner: O, ownerScores: 1 }), { args: { name: 'Dash', owner: O, owner_scores: true, max_score: '0' }, problems: [] });
+  assert.equal(readSetupForm({ name: 'Dash', owner: O, maxScore: '5000' }).args.max_score, '5000');
+  assert.match(readSetupForm({ name: 'Dash', owner: O, maxScore: '-1' }).problems.join(' '), /Highest score/);
   assert.equal(readSetupForm({ name: 'café', owner: 'x' }).problems.length, 2);
   assert.equal(wholeNumber('18446744073709551615'), 2n ** 64n - 1n);
   for (const bad of ['18446744073709551616', '-1', '1.5', '', '1e3', null]) assert.equal(wholeNumber(bad), null, String(bad));
 });
 
 test('checkGameAction: every refusal before the wallet opens', () => {
-  const game = { address: G, settings: { owner: O, pendingOwner: '', ownerScores: false } };
+  const game = { address: G, settings: { owner: O, pendingOwner: '', ownerScores: false, maxScore: 1000n } };
   const base = { game, today: 100 };
   const no = (x, re) => assert.throws(() => checkGameAction({ ...base, ...x }), (e) => re.test(e.message) && /Nothing was sent\.$/.test(e.message));
   // check-in
@@ -119,7 +122,13 @@ test('checkGameAction: every refusal before the wallet opens', () => {
   no({ action: 'post_score', me: A, args: { player: B, board: 1n, score: 1n } }, /each player posts their own/);
   no({ action: 'post_score', me: A, args: { player: G, board: 1n, score: 1n } }, /game itself/);
   no({ action: 'post_score', me: A, args: { player: 'x', board: 1n, score: 1n } }, /Player/);
-  const owned = { address: G, settings: { owner: O, pendingOwner: '', ownerScores: true } };
+  no({ action: 'post_score', me: A, args: { player: A, board: 1n, score: 1001n } }, /highest score \(1000\)/);
+  // taking a score off a board
+  checkGameAction({ ...base, action: 'clear_score', me: O, args: { player: A, board: 1n }, best: { score: 5n } });
+  no({ action: 'clear_score', me: A, args: { player: A, board: 1n }, best: { score: 5n } }, /Only the game's owner/);
+  no({ action: 'clear_score', me: O, args: { player: A, board: 1n }, best: { score: 0n } }, /no score on board 1/);
+  no({ action: 'clear_score', me: O, args: { player: G, board: 1n }, best: { score: 5n } }, /Player/);
+  const owned = { address: G, settings: { owner: O, pendingOwner: '', ownerScores: true, maxScore: 0n } };
   score(O, { player: A, board: 1n, score: 5n }, null, owned);
   assert.throws(() => score(A, { player: A, board: 1n, score: 5n }, null, owned), /only the owner posts scores/);
   // badges

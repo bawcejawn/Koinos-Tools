@@ -46,6 +46,7 @@ export namespace gamekit {
       if (message.name.length != 0) { writer.uint32(10); writer.string(message.name); }
       if (message.owner.length != 0) { writer.uint32(18); writer.bytes(message.owner); }
       if (message.owner_scores) { writer.uint32(24); writer.bool(message.owner_scores); }
+      if (message.max_score != 0) { writer.uint32(32); writer.uint64(message.max_score); }
     }
 
     static decode(reader: Reader, length: i32): initialize_args {
@@ -57,6 +58,7 @@ export namespace gamekit {
           case 1: message.name = reader.string(); break;
           case 2: message.owner = reader.bytes(); break;
           case 3: message.owner_scores = reader.bool(); break;
+          case 4: message.max_score = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -66,6 +68,7 @@ export namespace gamekit {
     name: string = "";
     owner: Uint8Array = new Uint8Array(0);
     owner_scores: bool = false;
+    max_score: u64 = 0;
   }
 
   export class settings {
@@ -76,6 +79,7 @@ export namespace gamekit {
       if (message.template.length != 0) { writer.uint32(34); writer.string(message.template); }
       if (message.owner_scores) { writer.uint32(40); writer.bool(message.owner_scores); }
       if (message.players != 0) { writer.uint32(48); writer.uint64(message.players); }
+      if (message.max_score != 0) { writer.uint32(56); writer.uint64(message.max_score); }
     }
 
     static decode(reader: Reader, length: i32): settings {
@@ -90,6 +94,7 @@ export namespace gamekit {
           case 4: message.template = reader.string(); break;
           case 5: message.owner_scores = reader.bool(); break;
           case 6: message.players = reader.uint64(); break;
+          case 7: message.max_score = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -102,6 +107,7 @@ export namespace gamekit {
     template: string = "";
     owner_scores: bool = false;
     players: u64 = 0;
+    max_score: u64 = 0;
   }
 
   export class player_args {

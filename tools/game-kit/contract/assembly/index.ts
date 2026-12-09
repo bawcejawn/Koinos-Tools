@@ -41,6 +41,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.post_score(Protobuf.decode<gamekit.score_args>(call.args, gamekit.score_args.decode)), gamekit.entry.encode);
     break;
   }
+  case 0x808ba133: { // clear_score
+    out = Protobuf.encode(contract.clear_score(Protobuf.decode<gamekit.board_player_args>(call.args, gamekit.board_player_args.decode)), gamekit.board.encode);
+    break;
+  }
   case 0x35cf66e0: { // define_badge
     out = Protobuf.encode(contract.define_badge(Protobuf.decode<gamekit.badge>(call.args, gamekit.badge.decode)), gamekit.badge.encode);
     break;

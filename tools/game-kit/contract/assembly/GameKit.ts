@@ -11,7 +11,11 @@
 //  - A player signs their own check-in. Scores are posted by the player, or, if the game was set up with
 //    owner_scores, only by the owner (who checks a score before posting it). Self-posted scores can't be proven:
 //    games that need fair boards use owner_scores.
-//  - The owner can hand the owner role to another wallet (propose_owner, then accept_owner signed by it).
+//  - The owner can hand the owner role to another wallet (propose_owner, then accept_owner signed by it), take a
+//    wallet's score off a board (clear_score: a cheat or a typo), and set at set-up the highest score boards take.
+//  - No stored lock: every write checks who signed FIRST (a smart wallet's authorize may run other calls then), reads
+//    the state only after that, and makes every check before its first write. So a call that fails leaves nothing
+//    half done, even for a caller that ignores the failure.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the game. A new
 //    version is a new game contract.
 //
@@ -34,7 +38,6 @@ const PLAYERS_SPACE_ID = 1; // player -> player
 const BADGES_SPACE_ID = 2;  // badge id (1 byte) -> badge (owner badges only)
 const SCORES_SPACE_ID = 3;  // board (8 bytes, big endian) + player -> entry
 const BOARDS_SPACE_ID = 4;  // board (8 bytes, big endian) -> board (top 10)
-const LOCK_SPACE_ID = 5;
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -109,9 +112,6 @@ export class GameKit {
   boards: Storage.Map<Uint8Array, gamekit.board> = new Storage.Map(
     this.contractId, BOARDS_SPACE_ID, gamekit.board.decode, gamekit.board.encode, () => new gamekit.board()
   );
-  lock: Storage.Obj<gamekit.player> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, gamekit.player.decode, gamekit.player.encode, () => new gamekit.player()
-  );
 
   // ---------- helpers ----------
 
@@ -119,18 +119,6 @@ export class GameKit {
     const now = System.getHeadInfo().head_block_time;
     System.require(now > 0, "no block time");
     return now;
-  }
-
-  // A smart wallet's authorize runs during the authority check; it must not be able to call back in.
-  _enter(): void {
-    System.require(this.lock.get()!.checkins == 0, "busy: try again");
-    const one = new gamekit.player();
-    one.checkins = 1;
-    this.lock.put(one);
-  }
-
-  _exit(): void {
-    this.lock.put(new gamekit.player());
   }
 
   _ready(): gamekit.settings {
@@ -148,10 +136,11 @@ export class GameKit {
     System.require(System.checkAuthority(authority.authorization_type.contract_call, account), "not signed by the " + who);
   }
 
+  // Checks the owner signed, then reads the settings again: the owner's smart wallet may have changed them while
+  // its authorize ran, and what is returned must be what is stored now.
   _requireOwner(): gamekit.settings {
-    const s = this._ready();
-    this._requireAuthority(s.owner, "owner");
-    return s;
+    this._requireAuthority(this._ready().owner, "owner");
+    return this._ready();
   }
 
   _requirePlayer(player: Uint8Array): void {
@@ -203,7 +192,6 @@ export class GameKit {
   // ---------- set up ----------
 
   initialize(args: gamekit.initialize_args): gamekit.empty_object {
-    this._enter();
     const s = this.settings.get()!;
     System.require(s.owner.length == 0, "already set up");
     System.require(this._signedByContractKey(), "set up needs the game address's own signature (the deploy transaction)");
@@ -214,8 +202,8 @@ export class GameKit {
     n.owner = args.owner;
     n.template = TEMPLATE;
     n.owner_scores = args.owner_scores;
+    n.max_score = args.max_score;
     this.settings.put(n);
-    this._exit();
     this._settingsEvent(n, new Uint8Array(0));
     return new gamekit.empty_object();
   }
@@ -223,19 +211,15 @@ export class GameKit {
   // ---------- players ----------
 
   check_in(args: gamekit.player_args): gamekit.player {
-    this._enter();
-    const s = this._ready();
+    this._ready();
     this._requirePlayer(args.player);
     this._requireAuthority(args.player, "player");
+    const s = this._ready();
     const day = this._now() / DAY_MS;
     const p = this.players.get(args.player)!;
-    if (p.checkins == 0) {
-      p.first_day = day;
-      s.players += 1;
-      this.settings.put(s);
-    } else {
-      System.require(day > p.last_day, "already checked in today (UTC): come back tomorrow");
-    }
+    const isNew = p.checkins == 0;
+    if (isNew) p.first_day = day;
+    else System.require(day > p.last_day, "already checked in today (UTC): come back tomorrow");
     p.streak = p.checkins > 0 && day == p.last_day + 1 ? p.streak + 1 : 1;
     p.checkins += 1;
     p.last_day = day;
@@ -244,7 +228,10 @@ export class GameKit {
       if (p.streak >= STREAK_MARKS[id - 1]) p.badges |= bit(id);
     }
     this.players.put(args.player, p);
-    this._exit();
+    if (isNew) {
+      s.players += 1;
+      this.settings.put(s);
+    }
     const e = new gamekit.check_in_event();
     e.player = args.player;
     e.day = day;
@@ -255,18 +242,16 @@ export class GameKit {
   }
 
   post_score(args: gamekit.score_args): gamekit.entry {
-    this._enter();
-    const s = this._ready();
     this._requirePlayer(args.player);
-    if (s.owner_scores) this._requireOwner();
+    if (this._ready().owner_scores) this._requireOwner();
     else this._requireAuthority(args.player, "player");
+    const s = this._ready();
     System.require(args.score > 0, "score must be more than 0");
+    System.require(s.max_score == 0 || args.score <= s.max_score, "score is above this game's highest score (" + s.max_score.toString() + ")");
     const key = scoreKey(args.board, args.player);
     const best = this.scores.get(key)!;
     System.require(args.score > best.score, "not higher than this wallet's best on this board");
-    const at = this._now();
-    const entry = makeEntry(args.player, args.score, at);
-    this.scores.put(key, entry);
+    const entry = makeEntry(args.player, args.score, this._now());
 
     // the top 10, best first; on a tie the earlier score keeps its place
     const bk = boardKey(args.board);
@@ -289,8 +274,8 @@ export class GameKit {
     if (pos < BOARD_SIZE) rank = u32(pos + 1);
     b.board = args.board;
     b.entries = top;
+    this.scores.put(key, entry);
     this.boards.put(bk, b);
-    this._exit();
     const e = new gamekit.score_event();
     e.board = args.board;
     e.player = args.player;
@@ -300,23 +285,42 @@ export class GameKit {
     return entry;
   }
 
+  // ---------- owner: boards ----------
+
+  clear_score(args: gamekit.board_player_args): gamekit.board {
+    this._requirePlayer(args.player);
+    this._requireOwner();
+    const key = scoreKey(args.board, args.player);
+    System.require(this.scores.get(key)!.score > 0, "this wallet has no score on this board");
+    const bk = boardKey(args.board);
+    const b = this.boards.get(bk)!;
+    const kept = new Array<gamekit.entry>();
+    for (let i = 0; i < b.entries.length; i++) {
+      if (!Arrays.equal(b.entries[i].player, args.player)) kept.push(b.entries[i]);
+    }
+    b.board = args.board;
+    b.entries = kept;
+    this.scores.remove(key);
+    this.boards.put(bk, b);
+    System.event("gamekit.clear_event", Protobuf.encode(args, gamekit.board_player_args.encode), [args.player]);
+    return b;
+  }
+
   // ---------- owner: badges ----------
 
   define_badge(args: gamekit.badge): gamekit.badge {
-    this._enter();
     this._requireOwner();
     System.require(args.id > STREAK_BADGES && args.id <= MAX_BADGE, "badge number must be 5 to 63 (1 to 4 are the streak badges)");
     System.require(plainText(args.name, 1, 30), "badge name: 1 to 30 plain characters");
     const b = makeBadge(args.id, args.name);
     this.badges.put(badgeKey(args.id), b);
-    this._exit();
+    System.event("gamekit.badge_defined_event", Protobuf.encode(b, gamekit.badge.encode), []);
     return b;
   }
 
   set_badge(args: gamekit.badge_award_args): gamekit.player {
-    this._enter();
-    this._requireOwner();
     this._requirePlayer(args.player);
+    this._requireOwner();
     System.require(args.id > STREAK_BADGES && args.id <= MAX_BADGE, "only badges 5 to 63 are given by the owner (streak badges are earned)");
     System.require(this.badges.get(badgeKey(args.id))!.id == args.id, "name this badge first (define_badge)");
     const p = this.players.get(args.player)!;
@@ -325,7 +329,6 @@ export class GameKit {
     if (args.on) p.badges |= bit(args.id);
     else p.badges &= ~bit(args.id);
     this.players.put(args.player, p);
-    this._exit();
     const e = new gamekit.badge_event();
     e.player = args.player;
     e.id = args.id;
@@ -337,7 +340,6 @@ export class GameKit {
   // ---------- owner role ----------
 
   propose_owner(args: gamekit.address): gamekit.settings {
-    this._enter();
     const s = this._requireOwner();
     const prev = s.pending_owner;
     if (args.value.length > 0) {
@@ -345,21 +347,20 @@ export class GameKit {
       s.pending_owner = args.value;
     } else s.pending_owner = new Uint8Array(0);
     this.settings.put(s);
-    this._exit();
     this._settingsEvent(s, prev);
     return s;
   }
 
   accept_owner(): gamekit.settings {
-    this._enter();
+    const offered = this._ready().pending_owner;
+    System.require(offered.length > 0, "no owner offer");
+    this._requireAuthority(offered, "offered owner");
     const s = this._ready();
-    System.require(s.pending_owner.length > 0, "no owner offer");
-    this._requireAuthority(s.pending_owner, "offered owner");
+    System.require(Arrays.equal(s.pending_owner, offered), "the owner offer changed: try again");
     const old = s.owner;
     s.owner = s.pending_owner;
     s.pending_owner = new Uint8Array(0);
     this.settings.put(s);
-    this._exit();
     this._settingsEvent(s, old);
     return s;
   }

@@ -16,7 +16,7 @@ const body = (fn) => {
   assert.ok(at > 0, fn);
   return src.slice(at, src.indexOf('\n  }\n', at));
 };
-const WRITES = ['initialize', 'check_in', 'post_score', 'define_badge', 'set_badge', 'propose_owner', 'accept_owner'];
+const WRITES = ['initialize', 'check_in', 'post_score', 'clear_score', 'define_badge', 'set_badge', 'propose_owner', 'accept_owner'];
 
 test('generated files match messages.js (run: node scripts/contract-codegen.js tools/game-kit/contract)', () => {
   for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
@@ -61,24 +61,33 @@ test('initialize runs once and needs the game address\'s own signature', () => {
 
 test('who signs what: the player checks in; scores by the player or, in owner_scores games, the owner; badges and hand-over by the owner', () => {
   assert.match(body('check_in'), /this\._requireAuthority\(args\.player, "player"\)/);
-  assert.match(body('post_score'), /if \(s\.owner_scores\) this\._requireOwner\(\);\s*else this\._requireAuthority\(args\.player, "player"\);/);
-  for (const fn of ['define_badge', 'set_badge', 'propose_owner']) assert.match(body(fn), /this\._requireOwner\(\)/, fn);
-  assert.match(body('accept_owner'), /this\._requireAuthority\(s\.pending_owner, "offered owner"\)/);
+  assert.match(body('post_score'), /if \(this\._ready\(\)\.owner_scores\) this\._requireOwner\(\);\s*else this\._requireAuthority\(args\.player, "player"\);/);
+  for (const fn of ['clear_score', 'define_badge', 'set_badge', 'propose_owner']) assert.match(body(fn), /this\._requireOwner\(\)/, fn);
+  assert.match(body('accept_owner'), /this\._requireAuthority\(offered, "offered owner"\)/);
   assert.match(src, /_requireAuthority\(account: Uint8Array, who: string\): void \{\s*const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\),/);
   assert.doesNotMatch(src.replace(/_requireAuthority\(account[\s\S]*?\n {2}\}\n/, ''), /System\.checkAuthority\(/, 'every authority check goes through _requireAuthority');
 });
 
-test('every change takes the lock first (a smart wallet\'s authorize can\'t call back in) and unlocks before its event', () => {
+test('no stored lock: who signed is checked before the player data is read, and every check comes before the first write', () => {
+  assert.doesNotMatch(src, /_enter\(|_exit\(|LOCK_SPACE_ID/);
   for (const fn of WRITES) {
     const b = body(fn);
-    const lock = b.indexOf('this._enter();');
-    assert.ok(lock > 0 && lock < 120, `${fn}: lock is the first step`);
-    for (const call of ['this._requireAuthority(', 'this._requireOwner(', 'this._ready(']) {
-      const at = b.indexOf(call);
-      if (at >= 0) assert.ok(at > lock, `${fn}: ${call} before the lock`);
+    const firstWrite = Math.min(...['.put(', '.remove('].map((w) => b.indexOf(w)).filter((x) => x >= 0));
+    assert.ok(Number.isFinite(firstWrite), `${fn}: writes`);
+    assert.ok(b.lastIndexOf('System.require(') < firstWrite, `${fn}: a check after a write`);
+    for (const late of ['this._requireAuthority(', 'this._requireOwner(', 'this._signedByContractKey(', 'this._now(', 'makeEntry(']) {
+      const at = b.lastIndexOf(late);
+      if (at >= 0) assert.ok(at < firstWrite, `${fn}: ${late} after a write`);
     }
-    assert.ok(b.indexOf('this._exit();') > 0, `${fn}: unlocks`);
+    const auth = Math.max(b.indexOf('this._requireAuthority('), b.indexOf('this._requireOwner('), b.indexOf('this._signedByContractKey('));
+    for (const read of ['this.players.get(', 'this.scores.get(', 'this.boards.get(', 'this.badges.get(']) {
+      const at = b.indexOf(read);
+      if (at >= 0) assert.ok(at > auth, `${fn}: ${read} before the signature check`);
+    }
   }
+  // the owner check reads the settings again after the owner's wallet ran
+  assert.match(src, /_requireOwner\(\): gamekit\.settings \{\s*this\._requireAuthority\(this\._ready\(\)\.owner, "owner"\);\s*return this\._ready\(\);/);
+  assert.match(body('accept_owner'), /System\.require\(Arrays\.equal\(s\.pending_owner, offered\), "the owner offer changed/);
 });
 
 test('check-ins: once per UTC day, streak only for the very next day, badges kept', () => {
@@ -93,6 +102,9 @@ test('check-ins: once per UTC day, streak only for the very next day, badges kep
 test('scores: only higher than the best; owner badges 5 to 63 only, named first', () => {
   assert.match(body('post_score'), /System\.require\(args\.score > best\.score, /);
   assert.match(body('post_score'), /System\.require\(args\.score > 0,/);
+  assert.match(body('post_score'), /System\.require\(s\.max_score == 0 \|\| args\.score <= s\.max_score,/);
+  assert.match(body('clear_score'), /this\.scores\.remove\(key\);/);
+  assert.match(body('define_badge'), /System\.event\("gamekit\.badge_defined_event"/);
   for (const fn of ['define_badge', 'set_badge']) assert.match(body(fn), /args\.id > STREAK_BADGES && args\.id <= MAX_BADGE/, fn);
   assert.match(body('set_badge'), /this\.badges\.get\(badgeKey\(args\.id\)\)!\.id == args\.id, "name this badge first/);
 });

@@ -88,7 +88,8 @@ console.log((await readBoard(reader, game, weekBoard(Date.now()))).entries);</pr
       <ul>
         <li>One contract per game (template koinos-tools-game-kit/1), put on the chain from a new, empty account with every "authorizes" switch on. Its authorize always says no, so nobody can upload new code or act as it. A new version is a new game.</li>
         <li>Check-ins: once per UTC day, signed by the player. The very next day grows the streak, a gap restarts it. Streaks of 3, 7, 30 and 100 days earn badges 1 to 4 for good; the owner names badges 5 to 63.</li>
-        <li>Boards: any number the game picks. Each keeps every wallet's best and the top 10, best first; on a tie the earlier score stays ahead. Scores come from each player (just for fun) or only from the owner, fixed at set-up.</li>
+        <li>Boards: any number the game picks. Each keeps every wallet's best and the top 10, best first; on a tie the earlier score stays ahead. Scores come from each player (just for fun) or only from the owner, fixed at set-up, with an optional highest score; the owner can take a cheat's score off.</li>
+        <li>The new game account pays its own set-up Mana and, once sealed, nothing can ever move out of it: give it only the KOIN the Mana needs.</li>
         <li>This page only reads: the code fingerprint and seal, then the game's read functions, decoded with fixed code. It never signs anything.</li>
         <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
       </ul>

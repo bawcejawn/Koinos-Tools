@@ -9,7 +9,7 @@ import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { GAME_KIT_ABI } from './abi.js';
 import {
-  BOARD_SIZE, MAX_BADGE, STREAK_MARKS, TEMPLATE_CODE, dayOf, readBadges, readGame, readPlayer, readScore,
+  BOARD_SIZE, MAX_BADGE, STREAK_MARKS, TEMPLATE_CODE, dayOf, readBadges, readBoard, readGame, readPlayer, readScore,
 } from './game-kit.js';
 
 const gameContract = (address, provider) => new Contract({ id: address, abi: GAME_KIT_ABI, provider });
@@ -26,7 +26,9 @@ export function readSetupForm(form = {}) {
   const owner = String(form.owner ?? '').trim();
   if (!/^[\x20-\x7e]{1,40}$/.test(name)) problems.push('Name: 1 to 40 plain letters, numbers, spaces or signs.');
   if (!ADDRESS.test(owner)) problems.push('Owner: pick the wallet that will run the game.');
-  return { args: { name, owner, owner_scores: Boolean(form.ownerScores) }, problems };
+  const max = form.maxScore === undefined || form.maxScore === '' ? 0n : wholeNumber(form.maxScore);
+  if (max === null) problems.push('Highest score: a whole number, or empty for no limit.');
+  return { args: { name, owner, owner_scores: Boolean(form.ownerScores), max_score: String(max ?? 0n) }, problems };
 }
 
 /** A whole number for uint64 fields (board, score) -> BigInt, or null. */
@@ -57,6 +59,7 @@ export async function buildDeployOperations(game, bytecode, args) {
 
 export const buildCheckInOperations = (game, player) => one(game, 'check_in', { player });
 export const buildScoreOperations = (game, { board, player, score }) => one(game, 'post_score', { board: String(board), player, score: String(score) });
+export const buildClearScoreOperations = (game, { board, player }) => one(game, 'clear_score', { board: String(board), player });
 export const buildDefineBadgeOperations = (game, { id, name }) => one(game, 'define_badge', { id, name });
 export const buildSetBadgeOperations = (game, { player, id, on }) => one(game, 'set_badge', { player, id, on: Boolean(on) });
 export const buildOwnerOperations = (game, fn, value = '') => one(game, fn, fn === 'propose_owner' ? { value } : {});
@@ -64,10 +67,10 @@ export const buildOwnerOperations = (game, fn, value = '') => one(game, fn, fn =
 // ---------- checking ----------
 
 export const ACTIONS = Object.freeze({
-  check_in: 'Check in', post_score: 'Post a score', define_badge: 'Name a badge', set_badge: 'Give or take a badge',
+  check_in: 'Check in', post_score: 'Post a score', clear_score: 'Take a score off a board', define_badge: 'Name a badge', set_badge: 'Give or take a badge',
   propose_owner: 'Offer the owner role', accept_owner: 'Accept the owner role',
 });
-const OWNER_ONLY = new Set(['define_badge', 'set_badge', 'propose_owner']);
+const OWNER_ONLY = new Set(['clear_score', 'define_badge', 'set_badge', 'propose_owner']);
 
 /**
  * The checks before the wallet opens, with nothing read from the network. game: { address, settings } as read now;
@@ -91,7 +94,14 @@ export function checkGameAction({ action, game, me, today, player, best, badges 
     if (!s.ownerScores && me !== args.player) stop('In this game each player posts their own score: sign with the player\'s wallet.');
     if (args.board === null || args.board === undefined) stop('Board: a whole number.');
     if (!args.score || args.score <= 0n) stop('Score: a whole number above 0.');
+    if (s.maxScore > 0n && args.score > s.maxScore) stop(`Above this game's highest score (${s.maxScore}).`);
     if (best && args.score <= best.score) stop(`Not higher than this wallet's best on board ${args.board} (${best.score}).`);
+    return;
+  }
+  if (action === 'clear_score') {
+    if (!ADDRESS.test(String(args.player ?? '')) || args.player === game.address) stop('Player: a Koinos address.');
+    if (args.board === null || args.board === undefined) stop('Board: a whole number.');
+    if (!best || best.score === 0n) stop(`This wallet has no score on board ${args.board}.`);
     return;
   }
   if (action === 'define_badge' || action === 'set_badge') {
@@ -148,6 +158,13 @@ export async function sendGameAction({ provider, reader, signer, game, network, 
     checkGameAction({ ...base, args: a, best: ADDRESS.test(player) && board !== null ? await readScore(reader, game, board, player) : null });
     operations = await buildScoreOperations(game, a);
     readBack = () => readScore(reader, game, board, player);
+  } else if (action === 'clear_score') {
+    const player = String(args.player ?? '').trim();
+    const board = wholeNumber(args.board);
+    const a = { player, board };
+    checkGameAction({ ...base, args: a, best: ADDRESS.test(player) && board !== null ? await readScore(reader, game, board, player) : null });
+    operations = await buildClearScoreOperations(game, a);
+    readBack = () => readBoard(reader, game, board);
   } else if (action === 'define_badge') {
     const a = { id: Number(args.id), name: String(args.name ?? '').trim() };
     checkGameAction({ ...base, args: a });
@@ -172,7 +189,9 @@ export async function sendGameAction({ provider, reader, signer, game, network, 
 
 /**
  * Puts a new game on the chain from a NEW, empty account (its address becomes the game's), sealed for good, with its
- * name, owner and score rule, in one transaction. Returns { game, transactionId, blockNumber, rcUsed, settings }.
+ * name, owner, score rule and highest score, in one transaction. That account pays the Mana, and once sealed nothing
+ * can ever move out of it: give it only the KOIN the Mana needs (whatever is left there is stuck for good).
+ * form: { name, owner, ownerScores, maxScore }. Returns { game, transactionId, blockNumber, rcUsed, settings }.
  */
 export async function deployGame({ provider, reader, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer || !bytecode) throw new TypeError('provider, reader, signer and bytecode are required');

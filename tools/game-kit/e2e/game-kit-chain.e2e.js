@@ -20,7 +20,7 @@ import { GAME_KIT_ABI } from '../src/abi.js';
 import { SHORT_DAY_MS, buildAttackContract, buildShortDayGame } from './build-test-contracts.js';
 import { TEMPLATE_SHA256, badgeIds, readBadges, readBoard, readGame, readPlayer, readScore } from '../src/game-kit.js';
 import {
-  buildCheckInOperations, buildDefineBadgeOperations, buildDeployOperations, buildScoreOperations, buildSetBadgeOperations,
+  buildCheckInOperations, buildClearScoreOperations, buildDefineBadgeOperations, buildDeployOperations, buildScoreOperations, buildSetBadgeOperations,
   deployGame, sendGameAction,
 } from '../src/send.js';
 
@@ -93,7 +93,7 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.game, G);
     t.diagnostic(`make a game used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 0n });
+    assert.deepEqual(d.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 0n, maxScore: 0n });
     await assert.rejects(deployGame({ provider, reader, signer: gameKey, bytecode, network: 'test', form }), /already has a contract/);
   });
 
@@ -140,6 +140,11 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await gameKey.signTransaction(tx.transaction);
     await assert.rejects(provider.sendTransaction(tx.transaction), /authoriz|authority/);
     assert.equal((await readGame(reader, G)).ok, true);
+    // nor move KOIN out of the game account: its key no longer speaks for it
+    const koin = new Contract({ id: info.koin.address, abi: utils.tokenAbi, provider });
+    const out = (await koin.functions.transfer({ from: G, to: O, value: '1' }, { onlyOperation: true })).operation;
+    assert.notEqual(await raw(gameKey, [out]), 'ok');
+    assert.ok(BigInt((await koin.functions.balanceOf({ owner: G })).result?.value ?? '0') > 0n, 'the game account still holds its KOIN');
   });
 
   await t.test('check-ins: once a day, signed by the player; the first one counts a new player', async () => {
@@ -193,6 +198,23 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await act(bob, 'post_score', { board: max, score: max });
     assert.deepEqual((await readBoard(reader, G, max)).entries.map((e) => [e.player, e.score]), [[B, max]]);
     assert.deepEqual((await readBoard(reader, G, 8n)).entries, []);
+  });
+
+  await t.test('the owner takes a score off a board; the wallet can post again from zero', async () => {
+    const board = 7n;
+    const P11 = players[11].getAddress(); // 110, first place
+    await assert.rejects(act(alice, 'clear_score', { board, player: P11 }), /Only the game's owner/);
+    assert.match(await raw(alice, await buildClearScoreOperations(G, { board, player: P11 })), /not signed by the owner/);
+    const r = await act(owner, 'clear_score', { board, player: P11 });
+    t.diagnostic(`clear a score used ${r.rcUsed} rc`);
+    assert.ok(!r.result.entries.some((e) => e.player === P11));
+    assert.equal(r.result.entries.length, 9);
+    assert.equal((await readScore(reader, G, board, P11)).score, 0n);
+    await assert.rejects(act(owner, 'clear_score', { board, player: P11 }), /no score on board 7/);
+    assert.match(await raw(owner, await buildClearScoreOperations(G, { board, player: P11 })), /no score on this board/);
+    await act(players[11], 'post_score', { board, score: 5 });
+    assert.equal((await readScore(reader, G, board, P11)).score, 5n);
+    assert.equal((await readBoard(reader, G, board)).entries.at(-1).player, P11);
   });
 
   await t.test('badges: the owner names 5 to 63 and gives or takes them; streak badges are never given by hand', async () => {
@@ -253,8 +275,11 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const key2 = await chain.newAccount({ koin: '500', token: '0' });
     key2.provider = provider;
     const G2 = key2.getAddress();
-    await deployGame({ provider, reader, signer: key2, bytecode, network: 'test', form: { name: 'Checked scores', owner: O, ownerScores: true } });
+    await deployGame({ provider, reader, signer: key2, bytecode, network: 'test', form: { name: 'Checked scores', owner: O, ownerScores: true, maxScore: '100' } });
     assert.equal((await readGame(reader, G2)).settings.ownerScores, true);
+    assert.equal((await readGame(reader, G2)).settings.maxScore, 100n);
+    await assert.rejects(act(owner, 'post_score', { board: 1, score: 101, player: A }, G2), /highest score \(100\)/);
+    assert.match(await raw(owner, await buildScoreOperations(G2, { board: 1n, player: A, score: 101n })), /above this game's highest score/);
     await assert.rejects(act(alice, 'post_score', { board: 1, score: 5 }, G2), /only the owner posts scores/);
     assert.match(await raw(alice, await buildScoreOperations(G2, { board: 1n, player: A, score: 5n })), /not signed by the owner/);
     await act(owner, 'post_score', { board: 1, score: 5, player: A }, G2);

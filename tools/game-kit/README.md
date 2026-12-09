@@ -14,15 +14,20 @@ Page: https://bawcejawn.github.io/Koinos-Tools/game-kit/
     Streaks of 3, 7, 30 and 100 days earn badges 1 to 4.
   - `post_score(board, player, score)`: higher than the player's best on that board. By the player, or by the owner
     only if the game was set up with `owner_scores`. Each board keeps the top 10, best first, ties by time.
+  - `max_score` (set once at set-up, 0 = no limit): the highest score a board takes, so a made-up huge score can't
+    sit on top for good. `clear_score(board, player)`: the owner takes a cheat's or a typo's score off a board.
   - `define_badge(id, name)`, `set_badge(player, id, on)`: owner badges 5 to 63.
+  - No stored lock: every write checks who signed first, reads the data after that, and makes every check before
+    its first write, so a failed call leaves nothing half done.
   - `propose_owner`, `accept_owner`: hand the owner role over.
   - Reads: `get_settings`, `get_player`, `get_board`, `get_score`, `get_badges`.
 - `src/game-kit.js`: reads a game through the starter kit's read-only client (`tools/kit/src/chain-read.js`) with
   fixed decoding, checks it runs a published build put on the chain sealed, and puts it in plain words. The page uses it.
 - `src/send.js`: `deployGame` (from a new, empty account: its address becomes the game's) and `sendGameAction`
-  (check in, post a score, badges, owner role), signed in the person's own wallet through the escrow's checked
-  pipeline. Every check before the wallet opens is in `checkGameAction`. Mainnet is refused until the contract's
-  audits are done.
+  (check in, post a score, take a score off, badges, owner role), signed in the person's own wallet through the
+  escrow's checked pipeline. Every check before the wallet opens is in `checkGameAction`. Mainnet is refused until
+  the contract's audits are done. The new game account pays its own set-up Mana, and once sealed nothing can ever
+  move out of it: give it only the KOIN the Mana needs.
 
 ## Tests
 

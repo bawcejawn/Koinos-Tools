@@ -86,7 +86,7 @@ async function check() {
       const names = new Map(badges.map((b) => [b.id, plain(b.name, 30)]));
       const mine = badgeIds(p.badges).map((id) => names.get(id) ?? `Badge ${id}`);
       items.push(
-        { value: `${p.streak} day${p.streak === 1 ? '' : 's'}`, label: 'Streak now', tone: d.streakAlive ? 'good' : 'warn' },
+        { value: d.streakAlive ? `${p.streak} day${p.streak === 1 ? '' : 's'}` : '0 days', label: 'Streak now', tone: d.streakAlive ? 'good' : 'warn' },
         { value: `${p.bestStreak}`, label: 'Best streak' },
         { value: nice(String(p.checkins)), label: 'Check-ins' },
         { value: mine.length ? mine.join(', ') : 'None yet', label: 'Badges' },

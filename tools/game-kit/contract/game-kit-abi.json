@@ -48,7 +48,7 @@
     "initialize": {
       "argument": "gamekit.initialize_args",
       "return": "gamekit.empty_object",
-      "description": "Set the name, owner and who posts scores once, in the deploy transaction (signed by the game address)",
+      "description": "Set the name, owner, who posts scores and the highest score once, in the deploy transaction (signed by the game address)",
       "entry_point": 1192148610,
       "read_only": false,
       "entry-point": "0x470ebe82",
@@ -70,6 +70,15 @@
       "entry_point": 4246504891,
       "read_only": false,
       "entry-point": "0xfd1c85bb",
+      "read-only": false
+    },
+    "clear_score": {
+      "argument": "gamekit.board_player_args",
+      "return": "gamekit.board",
+      "description": "Owner: remove one wallet's score from a board (a cheat or a typo); the wallet can post again",
+      "entry_point": 2156634419,
+      "read_only": false,
+      "entry-point": "0x808ba133",
       "read-only": false
     },
     "define_badge": {
@@ -122,6 +131,14 @@
       "type": "gamekit.badge_event",
       "argument": "gamekit.badge_event"
     },
+    "gamekit.badge_defined_event": {
+      "type": "gamekit.badge",
+      "argument": "gamekit.badge"
+    },
+    "gamekit.clear_event": {
+      "type": "gamekit.board_player_args",
+      "argument": "gamekit.board_player_args"
+    },
     "gamekit.settings_event": {
       "type": "gamekit.settings",
       "argument": "gamekit.settings"
@@ -161,6 +178,13 @@
               "owner_scores": {
                 "type": "bool",
                 "id": 3
+              },
+              "max_score": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -195,6 +219,13 @@
               "players": {
                 "type": "uint64",
                 "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_score": {
+                "type": "uint64",
+                "id": 7,
                 "options": {
                   "jstype": "JS_STRING"
                 }

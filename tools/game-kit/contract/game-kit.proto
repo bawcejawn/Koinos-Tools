@@ -17,6 +17,7 @@ message initialize_args {
   string name = 1;
   bytes owner = 2 [(koinos.btype) = ADDRESS];
   bool owner_scores = 3;
+  uint64 max_score = 4 [jstype = JS_STRING];
 }
 
 message settings {
@@ -26,6 +27,7 @@ message settings {
   string template = 4;
   bool owner_scores = 5;
   uint64 players = 6 [jstype = JS_STRING];
+  uint64 max_score = 7 [jstype = JS_STRING];
 }
 
 message player_args {

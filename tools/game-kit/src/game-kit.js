@@ -11,7 +11,7 @@ import { ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-game-kit/1';
 // SHA-256 of every game kit build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '7f2d72a31ce4bd6f8b65a8a7fa86d0d7614767d43cd8f346a24be5dbc85095de': TEMPLATE,
+  '6ba86057fc60659d77c018d352a8799083c382e6dc4855aa351b691688e0e2b7': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -40,7 +40,7 @@ export const plain = (s, max = 60) => String(s ?? '').replace(/[^\x20-\x7e]/g, '
 
 export function decodeSettings(bytes) {
   const f = readFields(bytes);
-  return { name: text(f, 1), owner: addr(f, 2), pendingOwner: addr(f, 3), template: text(f, 4), ownerScores: big(f, 5) !== 0n, players: big(f, 6) };
+  return { name: text(f, 1), owner: addr(f, 2), pendingOwner: addr(f, 3), template: text(f, 4), ownerScores: big(f, 5) !== 0n, players: big(f, 6), maxScore: big(f, 7) };
 }
 
 export function decodePlayer(bytes) {
@@ -135,9 +135,10 @@ export function describePlayer(p, today) {
 
 /** Who posts scores, in plain words. */
 export function scoreRule(settings) {
-  return settings.ownerScores
+  const rule = settings.ownerScores
     ? 'Only the game\'s owner posts scores, after checking them, so the board can be trusted as much as the owner.'
-    : 'Each player posts their own score. Nobody checks them, so treat the board as just for fun.';
+    : 'Each player posts their own score. Nobody checks them, so treat the board as just for fun (the owner can take a cheat off).';
+  return settings.maxScore > 0n ? `${rule} Highest score: ${settings.maxScore}.` : rule;
 }
 
 export { ENTRY };
