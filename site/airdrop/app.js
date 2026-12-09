@@ -15,7 +15,7 @@ import { newProgress, readToken } from '../lib/tools/token-holders/src/holders.j
 import { readAllHolders } from '../lib/tools/airdrop/src/holders.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
-import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
+import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, tokenHasApprove, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
 import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
@@ -813,7 +813,9 @@ async function runClaimSetup() {
       }
       saved = { contract: claimsId, nextId: info.nextId.toString(), expires, title, progress: null };
     }
-    const plan = await planClaimTransactions({ contract: claimsId, token, creator: state.sender, rows: p.rows, nextId: BigInt(saved.nextId), expires: saved.expires, title: saved.title });
+    // the claims contract pulls the total itself (audit AB-012): tokens with allowances get an approve first
+    const approve = await tokenHasApprove(node.provider, token);
+    const plan = await planClaimTransactions({ contract: claimsId, token, creator: state.sender, rows: p.rows, nextId: BigInt(saved.nextId), expires: saved.expires, title: saved.title, approve });
     saved.progress ??= plan.transactions.map(() => null);
     saved.infos = describeTransactions(plan, p.rows.length);
     saveClaim(p.id, saved);

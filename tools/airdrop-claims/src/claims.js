@@ -9,17 +9,20 @@ import { Contract, utils } from 'koilib';
 import { CLAIMS_ABI } from './abi.js';
 import { base64ToBytes, readContractState, rpc, sha256Hex } from '../../upgrade-transparency/src/upgrades.js';
 import { MAINNET_TOKENS, listAllowances } from '../../allowances/src/allowances.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
-export const TEMPLATE = 'koinos-tools-airdrop-claims/2';
+export const TEMPLATE = 'koinos-tools-airdrop-claims/3';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
-export const CLAIMS_SHA256 = 'e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d';
-// Earlier builds this site published, so a contract running one is named, not just refused. Build 1 (lists only)
-// is still safe to claim from and set up lists on; it has no first-come airdrops. None is on mainnet.
+export const CLAIMS_SHA256 = '97dda127b1b46c1913b07512519d8388c24bdf13b0859b5e6f0c51a674d1ee98';
+// Earlier builds this site published, so a contract running one is named, not just refused. None is on mainnet.
+// Builds 1 and 2 counted tokens already in the contract as a new airdrop's deposit and did not measure payouts
+// (audit AB-012, AB-013), so the pages no longer set up airdrops on them.
 export const OLD_BUILDS = Object.freeze({
-  cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90: Object.freeze({ build: 1, template: 'koinos-tools-airdrop-claims/1', usable: true, firstCome: false }),
+  e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d: Object.freeze({ build: 2, template: 'koinos-tools-airdrop-claims/2', usable: false, firstCome: true }),
+  cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90: Object.freeze({ build: 1, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
   '60e2eea02823fc7d8441adef08108901013652e43ad599c0d57608c82e49494e': Object.freeze({ build: 0, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
 });
-export const CURRENT_BUILD = Object.freeze({ build: 2, template: TEMPLATE, usable: true, firstCome: true });
+export const CURRENT_BUILD = Object.freeze({ build: 3, template: TEMPLATE, usable: true, firstCome: true });
 /** What this site knows about a claims contract build, by its code fingerprint (null = not ours). */
 export const buildOf = (sha) => (sha === CLAIMS_SHA256 ? CURRENT_BUILD : OLD_BUILDS[sha] ?? null);
 // The shared claims contract on each network. Empty until Carl uploads it on mainnet (see README).
@@ -301,14 +304,33 @@ async function op(contract, name, args) {
 }
 
 /**
+ * Does this token have KCS-4 allowances (approve)? Reads allowance(token, token), which a token without them
+ * refuses. The claims contract pulls the total itself (audit AB-012), so such a token gets an approve first.
+ */
+export async function tokenHasApprove(provider, token) {
+  if (!isAddress(token)) refuse('The token is not a Koinos address.');
+  const self = utils.decodeBase58(token);
+  try {
+    await provider.readContract({ contract_id: token, entry_point: 0x32f09fa1, args: utils.encodeBase64url(new Uint8Array([0x0a, 25, ...self, 0x12, 25, ...self])) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The creator's approve for the claims contract to pull exactly the total (only for tokens that have approve).
+const approveFor = async (token, creator, claimsId, total) => (await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve(
+  { owner: creator, spender: claimsId, value: total.toString() }, { onlyOperation: true })).operation;
+
+/**
  * The transactions for a whole claim airdrop, in order. Each is a list of operations.
- *  1. send the total to the claims contract + create (+ the first addresses when the id is known)
+ *  1. approve (tokens that have it) + create, which pulls the total from the creator (+ the first addresses)
  *  2.. more addresses, LIMITS.perTransaction calls of LIMITS.perCall each
  *  last: open (in the last address transaction).
  * nextId: get_info.next_id read just before. create must get exactly this number (expected_id), or the
  * whole first transaction is refused and nothing moves: the plan can never add to another airdrop.
  */
-export async function planClaimTransactions({ contract: claimsId, token, creator, rows, expires = 0, title = '', nextId }) {
+export async function planClaimTransactions({ contract: claimsId, token, creator, rows, expires = 0, title = '', nextId, approve = false }) {
   if (!isAddress(token)) refuse('The token is not a Koinos address.');
   if (!isAddress(creator)) refuse('Your wallet address is not a Koinos address.');
   if (token === claimsId || creator === claimsId) refuse('The token and your wallet must not be the claims contract.');
@@ -316,11 +338,10 @@ export async function planClaimTransactions({ contract: claimsId, token, creator
   if (rows.some((r) => r.address === claimsId)) refuse('The claims contract can not be in the list.');
   checkTitle(title);
   const c = claimsContract(claimsId);
-  const tokenContract = new Contract({ id: token, abi: utils.tokenAbi });
   const id = big(nextId);
   if (id <= 0n) refuse('Read the next airdrop number first.');
   const first = [
-    await op(tokenContract, 'transfer', { from: creator, to: claimsId, value: total.toString() }),
+    ...(approve ? [await approveFor(token, creator, claimsId, total)] : []),
     await op(c, 'create', { creator, token, total: total.toString(), expires: String(expires), title, expected_id: id.toString() }),
   ];
   const adds = [];
@@ -337,10 +358,10 @@ export async function planClaimTransactions({ contract: claimsId, token, creator
 }
 
 /**
- * A first-come airdrop is ONE transaction: send the total to the claims contract, create with the rules, open.
- * nextId: get_info.next_id read just before (create refuses any other number, so nothing can mix up).
+ * A first-come airdrop is ONE transaction: approve (tokens that have it), create with the rules (it pulls the
+ * total from the creator), open. nextId: get_info.next_id read just before (create refuses any other number).
  */
-export async function planFirstComeTransaction({ contract: claimsId, token, creator, expires = 0, title = '', nextId, ...settings }) {
+export async function planFirstComeTransaction({ contract: claimsId, token, creator, expires = 0, title = '', nextId, approve = false, ...settings }) {
   if (!isAddress(token)) refuse('The token is not a Koinos address.');
   if (!isAddress(creator)) refuse('Your wallet address is not a Koinos address.');
   if (token === claimsId || creator === claimsId) refuse('The token and your wallet must not be the claims contract.');
@@ -350,9 +371,8 @@ export async function planFirstComeTransaction({ contract: claimsId, token, crea
   const id = big(nextId);
   if (id <= 0n) refuse('Read the next airdrop number first.');
   const c = claimsContract(claimsId);
-  const tokenContract = new Contract({ id: token, abi: utils.tokenAbi });
   const operations = [
-    await op(tokenContract, 'transfer', { from: creator, to: claimsId, value: s.total.toString() }),
+    ...(approve ? [await approveFor(token, creator, claimsId, s.total)] : []),
     await op(c, 'create', {
       creator, token, total: s.total.toString(), expires: String(expires), title, expected_id: id.toString(),
       mode: s.mode, first_amount: s.firstAmount.toString(), max_claims: s.maxClaims, rate_ppm: s.ratePpm,

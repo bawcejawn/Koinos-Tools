@@ -10,7 +10,7 @@ import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import {
   CLAIMS_CONTRACTS, CLAIMS_SHA256, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
   firstComeSchedule, isFirstCome, nextAmount, percentToPpm, planFirstComeTransaction, ppmToPercent, readCampaign, readClaims, readFirstCome, readInfo,
-  shrinkingFirstRange,
+  shrinkingFirstRange, tokenHasApprove,
 } from '../lib/tools/airdrop-claims/src/claims.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
@@ -636,15 +636,17 @@ $('fc-start').addEventListener('click', async () => {
       expires = checkExpiry(ms, now, 1);
     }
     const info = await readInfo(n.provider, n.claimsId);
+    // the claims contract pulls the total itself (audit AB-012): tokens with allowances get an approve first
+    const approve = await tokenHasApprove(n.provider, fc.token.token);
     const plan = await planFirstComeTransaction({
-      contract: n.claimsId, token: fc.token.token, creator, nextId: info.nextId, title: $('fc-title').value.trim(), expires,
+      contract: n.claimsId, token: fc.token.token, creator, nextId: info.nextId, title: $('fc-title').value.trim(), expires, approve,
       mode: s.mode === 1 ? 'shrinking' : 'share', total: s.total, firstAmount: s.firstAmount, maxClaims: s.maxClaims, ratePpm: s.ratePpm,
       eligibleToken: s.eligibleToken, minHolding: s.minHolding,
     });
     // The token (and the holders' token) must still run the code that passed the checks.
     await assertSameCode({ url: n.url, token: fc.token.token, codeSha256: fc.token.codeSha256 });
     if (s.eligibleToken) await assertSameCode({ url: n.url, token: fc.hold.token, codeSha256: fc.hold.codeSha256 });
-    fcSay(`Kondor opens: check it sends ${formatAmount(s.total, fc.token.decimals)} ${fc.token.symbol} to ${n.claimsId}, then create and open. You can never take them back.`);
+    fcSay(`Kondor opens: check it lets ${n.claimsId} take ${formatAmount(s.total, fc.token.decimals)} ${fc.token.symbol}, then create (which takes them) and open. You can never take them back.`);
     await sendOperations({ provider: n.provider, signer: kondorSigner(creator, n.claimsId), network: n.network, operations: plan.transactions[0], rcLimit: RC_FIRST_COME_CREATE });
     const link = new URL(location.href);
     link.search = '';
