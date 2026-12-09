@@ -1224,9 +1224,9 @@
       "tagline": "One connect button that never hangs",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do.",
-      "page": null
+      "status": "live",
+      "summary": "A drop-in connect button for apps: spots a missing Kondor, stops waiting after a few seconds and says what to do.",
+      "page": "connect-button-kit"
     },
     {
       "id": "mana-budget",

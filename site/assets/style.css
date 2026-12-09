@@ -752,6 +752,12 @@ body.shell > footer { max-width: 1200px; }
 .dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
 @media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
+/* Connect button kit (its own class names, so apps can copy these few lines) */
+.kit-box { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.kit-box .kit-line { flex-basis: 100%; margin: .3rem 0 0; }
+.kit-box .kit-line.good { color: #1f8a4c; }
+.kit-box .kit-line.warn { color: #9a6700; }
+.kit-box .kit-line.bad { color: #c0392b; }
 /* My Koinos card (item 80) */
 .kcard { --kc: #5b3cc4; max-width: 26rem; margin: 1rem auto; padding: 1.4rem 1.2rem; border-radius: 18px; text-align: center;
   background: var(--card); border: 1px solid var(--border); border-top: 10px solid var(--kc); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }

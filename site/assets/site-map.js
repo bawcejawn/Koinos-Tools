@@ -473,6 +473,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
+ },
+ {
   "id": "mana-budget",
   "page": "mana-budget",
   "name": "Mana budget helper",

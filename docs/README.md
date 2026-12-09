@@ -64,6 +64,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [My Koinos card](research/koinos-card.md): @names and Kondor's QR existed separately; one card link that checks @names on chain and opens Pay me links (item 80).
 - [Which wallet should I use?](research/which-wallet.md): the Koinos wallets found, which are left out and why (item 85).
 - [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
+- [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
 - [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
 
 ## Upstream proposals

@@ -176,7 +176,10 @@ test('"Your turn" steps: each one exists, each one is used, and the story is a r
 test('A Few Pools is where liquidity and swaps happen', () => {
   for (const id of ['swap', 'add-liquidity']) assert.match(pages.find((p) => p.id === id).text, /A Few Pools/, id);
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
-  assert.match(code, /A Few Pools BUN\/FLOUR pool/);
+  assert.match(code, /A Few Pools practice BUN\/FLOUR pool/);
+  // Practice coins always say so, so they are never mixed up with the real BUN and FLOUR (Carl's helper, PR 160).
+  assert.match(code, /You claimed \$\{a.amount\} practice \$\{a.token\}/);
+  assert.doesNotMatch(code.replace(/^\s*\/\/.*$/gm, ''), /[`'"]\s*(?:\$\{[^}]+\} )?(?:FLOUR|BUN)\b(?!['/])/, "a practice line names a coin without \"practice\"");
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
   // BUN and FLOUR are not on A Few Pools' official list, so its swap box can't take them (A Few Pools, 2026-12-08):
   // every pool page links the real BUN/FLOUR pool on its liquidity page, with add or remove picked.
