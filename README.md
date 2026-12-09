@@ -185,7 +185,7 @@ already has, and link to it or build on it rather than copy it.
 | 154 | 163 | Scam text quiz: spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score. Upgrade to Spot the fake. | Play | upgrade | planned |
 | 155 | 164 | Certificates for classes and events: a teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain. | Make your own | tool | planned |
 | 156 | 165 | Bracket maker: the raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | planned |
-| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. | Wallet | upgrade | planned |
+| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. [Page](https://bawcejawn.github.io/Koinos-Tools/split-bill/), [code](tools/split-bill/src/calculator.js) | Wallet | upgrade | live |
 | 158 | 167 | Classroom pack: a printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game. | Wallet | guide | planned |
 
 ### Build order

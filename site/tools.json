@@ -1996,9 +1996,9 @@
       "tagline": "Split a bill with friends, no wallet needed",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button.",
-      "page": null,
+      "page": "split-bill",
       "upgrades": "split-bill"
     },
     {

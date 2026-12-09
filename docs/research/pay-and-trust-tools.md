@@ -203,3 +203,17 @@ contract holding most of the supply is amber instead of red (it is often a staki
 card lists the real, fair fixes for each reason that isn't green: verify the source, put upgrades
 behind a multisig, lock tokens or pool shares, add a pool, get on the token list. Nobody can pay for a
 better grade. Put on the roadmap in PR 239.
+
+## Item 166: Split the bill, plain calculator
+
+**Real-world use.** Carl (2026-12-09) picked the split bill calculator from the outsider (non-crypto) list, as a mode
+of Split the bill rather than a new tool. Most people splitting a dinner just need the sums, with a tip.
+
+**What exists (checked 2026-12-09).** Plenty of tip and split calculators exist, many with ads. Ours has none, works in
+any money, and turns into a KOIN bill with one optional button.
+
+**What we built.** A "Just work out the shares" card on the Split the bill page (`site/split-bill/calculator.js`,
+`tools/split-bill/src/calculator.js`): total, tip in %, a head count or names (with "Ana: 30" for someone who had
+more). Sums are whole cents, the same rule as the KOIN bill: leftover cents go to the first people, so shares always
+add up to the total exactly. It reads nothing from a node. "Get paid back in KOIN" only copies the shares into the
+bill form below; the person still adds their address and presses Split it.

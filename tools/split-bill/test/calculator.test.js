@@ -1,0 +1,66 @@
+// Split the bill, plain calculator (item 166): fair sums in cents, any money, no wallet.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
+
+const cents = (text) => BigInt(text.replace(/[,.]/g, ''));
+const sum = (r) => r.shares.reduce((a, s) => a + cents(s.amount), 0n);
+
+test('an even split with a tip: shares differ by at most a cent and add up exactly', () => {
+  const r = splitPlain({ total: '100', tip: '15', people: '3' });
+  assert.deepEqual(r.shares.map((s) => s.amount), ['38.34', '38.33', '38.33']);
+  assert.deepEqual([r.subtotal, r.tip, r.total], ['100.00', '15.00', '115.00']);
+  assert.equal(sum(r), cents(r.total));
+});
+
+test('Ana had more: she pays her amount plus the same tip rate', () => {
+  const r = splitPlain({ total: '120', tip: '18', people: 'Sam\nLee\nAna: 50' });
+  assert.deepEqual(r.shares, [{ who: 'Sam', amount: '41.30' }, { who: 'Lee', amount: '41.30' }, { who: 'Ana', amount: '59.00' }]);
+  assert.equal(sum(r), cents(r.total));
+});
+
+test('no total: the amounts after the names are the bill', () => {
+  const r = splitPlain({ total: '', tip: '10', people: 'A: 10\nB: 20.01' });
+  assert.equal(r.subtotal, '30.01');
+  assert.equal(sum(r), cents(r.total));
+});
+
+test('many random bills always add up exactly', () => {
+  for (let i = 0; i < 500; i += 1) {
+    const total = (Math.floor(Math.random() * 10_000_000) + 1) / 100;
+    const n = Math.floor(Math.random() * 20) + 1;
+    const tip = String(Math.floor(Math.random() * 3000) / 100);
+    if (Math.round(total * 100) < n) continue;
+    const r = splitPlain({ total: total.toFixed(2), tip, people: String(n) });
+    assert.equal(sum(r), cents(r.total), `${total} ${tip} ${n}`);
+    const amounts = r.shares.map((s) => cents(s.amount));
+    assert.ok(amounts.every((a) => a - amounts[amounts.length - 1] <= 1n), 'even shares differ by at most a cent');
+  }
+});
+
+test('people: a count, or names; mistakes get plain words', () => {
+  assert.deepEqual(peopleFrom('2').map((p) => p.who), ['Person 1', 'Person 2']);
+  assert.throws(() => peopleFrom('0'), /between 1 and 20/);
+  assert.throws(() => peopleFrom('21'), /between 1 and 20/);
+  assert.throws(() => peopleFrom(''), /Add the people/);
+  assert.throws(() => splitPlain({ total: '0.01', people: '3' }), /too small/);
+  assert.throws(() => splitPlain({ total: '12,50', people: '2' }), /dot for decimals|not an amount|amount/i);
+});
+
+test('tip: blank, a percent with a sign, or plain words', () => {
+  assert.equal(tipBasisPoints(''), 0n);
+  assert.equal(tipBasisPoints('15%'), 1500n);
+  assert.equal(tipBasisPoints('12.5'), 1250n);
+  for (const t of ['-5', '101', 'ten', '1.234']) assert.throws(() => tipBasisPoints(t), /Tip: a number/);
+});
+
+test('money formats cents with two decimals and thousands', () => {
+  assert.equal(money(5n), '0.05');
+  assert.equal(money(1234567n), '12,345.67');
+});
+
+test('the page part shows text only, reads and stores nothing', () => {
+  const part = readFileSync(new URL('../../../site/split-bill/calculator.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(part, /innerHTML|insertAdjacentHTML|fetch\(|localStorage|kondor|walletSigner/);
+});
