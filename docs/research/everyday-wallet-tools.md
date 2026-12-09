@@ -73,3 +73,23 @@ Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
   token, a copy of one, verified code, who may change its code, has it ever been used, and does it look
   like one of your saved addresses without being it. Uses the wallet scanner, the token list and the
   name lookup. The history and portfolio pages show your labels.
+
+## Item 72: Revoke many at once
+
+**Real-world use.** A wallet that tried many apps often has a dozen approvals or more, several of them unlimited.
+Cancelling them one by one means two Kondor pop-ups each.
+
+**What exists (checked 2026-12-08).** The allowance checker (item 3) already put up to 10 cancels in one transaction.
+Nothing on Koinos (Kondor, Koin Vault, KoinosScan) cancels approvals in bulk. On other chains, revoke.cash batches
+revokes the same way: one transaction per batch, signed in the person's own wallet. No code is copied.
+
+**How it is built.** The upgrade stays inside the allowance checker:
+- Quick picks: tick every unlimited approval, all of them, or none, in one click.
+- More than 10: `revokeInBatches` splits the list into transactions of 10 (`revokeBatches`, at most 100 in one go) and runs
+  the same reviewed `revokeAllowances` for each one, one after another. Every batch keeps every check (signer is the
+  owner, network, exact operations, dry run for the Mana limit, the signed transaction compared before sending, each
+  allowance read back).
+- It stops at the first batch that fails or that the person refuses in Kondor. Rows cancelled by earlier batches are
+  marked at once, and the message says how many were already cancelled and that the rest were not sent.
+- Why not one big transaction: a transaction with more operations needs more Mana at once and grows past the size
+  limits we found on Koinos; 10 per transaction was measured on the local chain in item 3.

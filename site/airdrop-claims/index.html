@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Airdrop claims · Koinos Tools</title>
   <meta name="description" content="Type a Koinos address to see every airdrop waiting for it, and claim the tokens with your own wallet. Or start a first-come airdrop where each claim gets a little less.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -64,7 +64,7 @@
       </select>
       <div id="custom-row" hidden>
         <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+        <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
         <p class="hint">Test chains only: a node that says it is Koinos mainnet is refused.</p>
       </div>
       <div id="contract-row" hidden>
@@ -179,7 +179,7 @@
     <details class="advanced" id="setup-box">
       <summary>Set up the claims contract (once per network)</summary>
       <p class="hint">Needed only once for everyone on a network. Make a NEW, empty account in Kondor: its address becomes the
-        claims contract. The KOIN it holds pays the upload's Mana and stays there for good, so send it only the amount below.</p>
+        claims contract. The KOIN it holds pays the upload's Mana; what is left stays there (nobody can take it, nobody can use it), so send it only the amount below.</p>
       <p id="setup-cost" class="mana-line" aria-live="polite">⚡ <strong>Mana:</strong> open this on the network you picked above to see the KOIN the upload needs.</p>
       <label for="setup-account">New account (becomes the claims contract)</label>
       <div class="row">
@@ -206,8 +206,9 @@
           could change the token itself. The page shows this next to each claim.</li>
         <li>A claim runs the token's own code in a transaction you sign, so the page only claims tokens that pass our
           checks. To be extra careful, claim with a wallet that holds little KOIN.</li>
-        <li>Tokens sent to the claims contract without setting up an airdrop are owed to nobody, and the next airdrop of
-          that token can use them. Always use the airdrop tool, which sends and sets up in one transaction.</li>
+        <li>Tokens sent straight to the claims contract (not through an airdrop) are owed to nobody and stay there for good:
+          setting up an airdrop takes the tokens itself and counts only what arrives. Every payout is checked to the unit,
+          so a token that takes a fee can't pay one airdrop out of another's tokens.</li>
         <li><strong>First-come airdrops.</strong> No list: any wallet claims once, for itself (it signs, and no other
           contract can claim for it). Fixed number of claims: the first gets the amount you set, every next claim gets
           the same or a little less, and all of them add up to exactly the total. A share of what is left: each claim
