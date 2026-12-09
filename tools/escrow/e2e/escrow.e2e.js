@@ -541,10 +541,13 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const R = await deployTest('relay', RELAY_ABI);
     assert.equal(await raw(alice, [await op('create', await t0args())]), 'ok');
     const id = await lastId();
-    // the escrow takes its lock, then fails (no such deal); the relay catches the failure and the transaction is kept
+    // the escrow takes its lock, then fails (no such deal) inside a call from another contract that ignores the
+    // result. Either the chain keeps the transaction (the caller caught the failure) or it reverts it as a whole
+    // (this local chain does): in both cases no lock may be left on
     const inner = (await esc().functions.take({ id: String(id + 1000n), taker: B }, { onlyOperation: true })).operation.call_contract;
     const tryTake = (await new Contract({ id: R, abi: RELAY_ABI }).functions.try_relay({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
-    assert.equal(await raw(bob, [tryTake]), 'ok');
+    const res = await raw(bob, [tryTake]);
+    assert.ok(res === 'ok' || /no deal with that number/.test(res), res);
     // an honest cancel still works afterwards: the lock was not left on
     const c = await action(alice, { action: 'cancel', id });
     assert.equal(c.deal.state, 'cancelled');
