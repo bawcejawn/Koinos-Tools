@@ -340,9 +340,14 @@ function pressQuietly(chain, button, { always = false, byPerson = false, tries =
 // Fills the page's address box. A box with data-wallet-run="<button id>" then presses that button, so
 // a person who connects sees their own data at once (Carl, 2026-12-06: no pasting). On load, a
 // remembered address fills only an empty box; a fresh connect replaces what is there.
-export function fillPage(address, { replace = false } = {}) {
+// A box that says where coins GO (data-wallet-fill="koinos-receiver", like the tip jar's "Who gets the tips") is
+// never filled from memory: a value another page of this domain planted in localStorage must not become where
+// tips or repayments go (audit AB-039). Only a fresh answer, after the person pressed Connect or picked an
+// account, fills it.
+export function fillPage(address, { replace = false, fromMemory = false } = {}) {
   if (!KOINOS_ADDRESS.test(address)) return;
-  for (const input of document.querySelectorAll('[data-wallet-fill="koinos"]')) {
+  const boxes = fromMemory ? '[data-wallet-fill="koinos"]' : '[data-wallet-fill="koinos"], [data-wallet-fill="koinos-receiver"]';
+  for (const input of document.querySelectorAll(boxes)) {
     if (input.value.trim() && !(replace && input.value.trim() !== address)) continue;
     input.value = address;
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -620,7 +625,7 @@ export function startWalletBar() {
       const own = pageButton(chain);
       if (address && own) pressQuietly(chain, own);
     }
-    if (known && !pageButton('koinos')) fillPage(known);
+    if (known && !pageButton('koinos')) fillPage(known, { fromMemory: true });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(restore, 0));
   else setTimeout(restore, 0);

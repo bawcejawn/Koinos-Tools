@@ -225,7 +225,7 @@ $('make-gift').addEventListener('click', async () => {
     const steps = {
       check: 'Checking the gift contract and the token…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
-      sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
+      sign: `Kondor opens again: this is the real one. It puts ${formatAmount(args.amount, meta?.decimals ?? 8)} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading your gift back from the chain…',

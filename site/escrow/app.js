@@ -588,8 +588,10 @@ $('escrow').addEventListener('input', showWhere);
 // "1 TKN = 0.24 KOIN" under the swap box, from what is typed (for reading only; the review shows exact amounts).
 function showPrice() {
   const box = $('price-line');
-  const give = Number($('give-amount').value.replace(/,/g, ''));
-  const get = Number($('get-amount').value.replace(/,/g, ''));
+  // a decimal comma ("0,5") shows no price rather than a wrong one (AB-037); the review shows exact amounts
+  const plain = (v) => (v.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(v.trim()) ? NaN : Number(v.replace(/,/g, '')));
+  const give = plain($('give-amount').value);
+  const get = plain($('get-amount').value);
   if (!(give > 0) || !(get > 0) || !Number.isFinite(give) || !Number.isFinite(get)) {
     box.textContent = '';
     return;
