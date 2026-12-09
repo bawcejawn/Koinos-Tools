@@ -1419,6 +1419,18 @@
       "status": "planned",
       "summary": "Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.",
       "page": null
+    },
+    {
+      "id": "pocket-signer",
+      "number": 126,
+      "name": "Pocket Signer",
+      "icon": "📲",
+      "tagline": "Open your own key on your phone, sign, then disconnect",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "building",
+      "summary": "An extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server.",
+      "page": null
     }
   ]
 }
