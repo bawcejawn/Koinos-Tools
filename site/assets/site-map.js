@@ -433,6 +433,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "get-koin",
+  "page": "get-koin",
+  "name": "Get KOIN safely",
+  "icon": "🧭",
+  "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",

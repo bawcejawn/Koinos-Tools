@@ -58,6 +58,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Pre-deploy checklist](research/predeploy-check.md): no checklist of Koinos-specific traps existed; hints from our own lessons, the .wasm file and the upload Mana (item 76).
 - [Plain-word glossary](research/glossary.md): about 50 Koinos words, one plain sentence each, linked to tools (item 106).
 - [Game kit](research/game-kit.md): no shared game contracts exist on Koinos yet; ours is sealed, holds no tokens, and keeps check-ins, streaks, badges and top-10 boards (item 112).
+- [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
 
 ## Upstream proposals
 
