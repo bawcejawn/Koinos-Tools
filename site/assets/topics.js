@@ -25,7 +25,7 @@ export const TOPICS = {
   network: [
     { id: 'official', label: 'Find the real sites', ids: ['official-links'] },
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
-    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker', 'this-week'] },
+    { id: 'health', label: "What's happening on Koinos", ids: ['this-week', 'new-on-koinos', 'health-board', 'upgrade-transparency', 'governance-tracker'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [

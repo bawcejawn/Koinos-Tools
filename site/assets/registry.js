@@ -1,4 +1,5 @@
 import { sectionsOf } from './topics.js';
+import { oneEntryPerFamily, rootOf } from './families.js';
 // Shared by the hub page (in the browser) and the tests (in Node).
 // Pure functions only: no network, no DOM.
 
@@ -151,6 +152,7 @@ export function renderCard(tool) {
   const href = tool.page ? `./${escapeHtml(tool.page)}/` : '';
   const badges = [
     KIND_BADGES[tool.kind] ? `<span class="pill">${KIND_BADGES[tool.kind]}</span>` : '',
+    tool.tabs > 1 ? `<span class="pill">${Number(tool.tabs)} tabs</span>` : '',
     SOON_LABELS[tool.status] ? `<span class="pill pill-${escapeHtml(tool.status)}">${SOON_LABELS[tool.status]}</span>` : '',
   ].filter(Boolean).join(' ');
   return [
@@ -171,7 +173,8 @@ export function renderCards(registry) {
 }
 
 function liveIn(registry, categoryId) {
-  return hubOrder(registry.tools.filter((t) => t.category === categoryId && t.status === 'live' && !isLiveUpgrade(t)));
+  // tools that work together show as one card for their page of tabs (site/assets/families.js)
+  return hubOrder(oneEntryPerFamily(registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t))).filter((t) => t.category === categoryId));
 }
 
 // One section per group that has live tools, in CATEGORIES order, then one folded "Coming soon"
@@ -211,6 +214,8 @@ export function renderGroups(registry) {
   return groups.join('\n');
 }
 
+const hubCards = (registry) => onSite(registry).filter((t) => t.status !== 'live' || rootOf(t.id) === t.id).length;
+
 // Search box, one jump link per group, and a live count of what is shown.
 export function renderToolbar(registry) {
   const links = usedGroups(registry).filter((c) => liveIn(registry, c.id).length > 0).map((c) => {
@@ -223,7 +228,7 @@ export function renderToolbar(registry) {
     `<input type="search" id="hub-search" placeholder="Search, e.g. wallet, token, price, mana" autocomplete="off">`,
     `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
     '</div>',
-    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
+    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(hubCards(registry), hubCards(registry))}</p>`,
   ].join('');
 }
 
@@ -250,11 +255,17 @@ export function renderHub(registry) {
 
 // What a search shows: the tool ids that match, and per group how many match.
 export function filterHub(registry, query) {
-  const ids = new Set(onSite(registry).filter((t) => matchesQuery(t, query)).map((t) => t.id));
+  const found = onSite(registry).filter((t) => matchesQuery(t, query));
+  // a search that finds a tab, or the family's own name, shows the family's card
+  const families = oneEntryPerFamily(registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)))
+    .filter((t) => t.family && matchesQuery(t, query));
+  const ids = new Set([...found.flatMap((t) => (t.status === 'live' ? [t.id, rootOf(t.id)] : [t.id])), ...families.map((t) => t.id)]);
   const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
     liveIn(registry, c.id).filter((t) => ids.has(t.id)).length]));
   groups.soon = registry.tools.filter((t) => SOON(t) && ids.has(t.id)).length;
-  return { ids, groups, text: hubCountText(ids.size, onSite(registry).length) };
+  // the count is of cards, as the hub shows them (one per family of tabs)
+  const cards = onSite(registry).filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
+  return { ids, groups, text: hubCountText(cards.filter((t) => ids.has(t.id)).length, cards.length) };
 }
 
 // ---- Roadmap page (site/roadmap/) ----
