@@ -21,11 +21,16 @@ import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/seal
 import { ENTRY, ESCROW_ABI } from './abi.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
-export const TEMPLATE = 'koinos-tools-escrow/1';
+export const TEMPLATE = 'koinos-tools-escrow/2';
+export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
 // SHA-256 of every escrow build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
+// Version 1 is the live mainnet escrow (DEPLOYMENTS.mainnet): kept so its deals can still be taken, cancelled and
+// returned. Version 2 (audit 2026-12-08): only deal numbers it handed out (AB-101), the taker gets exactly the amount on a take
+// (AB-105), cancel_to (AB-106), a named taker no longer fills that wallet's deal list (AB-111).
 export const TEMPLATE_CODE = Object.freeze({
-  '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE,
+  '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE_V1,
+  '0e8c85648af1f9cb1ceea127afb15c1d15813001bc6e8b73a5bfb719e9e793e6': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -136,8 +141,56 @@ export async function readEscrow({ nodeUrl, provider, address, network }) {
   if (!state.flags?.upload || !state.flags?.call || !state.flags?.transaction) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This escrow was not deployed the safe way: its key could still act for it. Don\'t use it.' };
   }
+  // not the pinned mainnet escrow (checked by hand when it was pinned): its history must show it was set up honestly
+  if (!(network === 'mainnet' && address === DEPLOYMENTS.mainnet)) {
+    const h = await checkEscrowHistory(provider, address);
+    if (!h.ok) return { ok: false, codeSha256: state.codeSha256, template, reason: h.reason };
+  }
   const { result } = await escrowContract(address, provider).functions.get_info({});
   return { ok: true, codeSha256: state.codeSha256, template, info: normalizeInfo(result) };
+}
+
+const fromBase64 = (text) => utils.decodeBase64url(String(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+
+/**
+ * Was this escrow set up honestly? Other code uploaded to the account BEFORE the escrow code could have written a
+ * deal into its storage, which the escrow code would later pay out from other makers' deposits (AB-101). Reads the
+ * account's history from the start: the FIRST code ever uploaded there must be a published escrow build with all
+ * three "authorizes" switches on (after that upload nothing but the escrow's own code can ever run there).
+ * Returns { ok, reason? }. Needs a node with the account history service. Limit: it sees the uploads the history
+ * service lists under this account; an upload paid by another account might not be listed there. That is why the
+ * mainnet escrow is pinned by address (checked by hand) and this check is only an extra guard for test networks.
+ */
+export async function checkEscrowHistory(provider, address, { pageSize = 100, maxPages = 20 } = {}) {
+  let seq = 0;
+  for (let page = 0; page < maxPages; page++) {
+    let answer;
+    try {
+      answer = await provider.call('account_history.get_account_history', { address, seq_num: String(seq), limit: pageSize, ascending: true, irreversible: false });
+    } catch {
+      return { ok: false, reason: 'Could not read this escrow\'s history from the node, so it can\'t be checked that it was set up honestly. Try another node.' };
+    }
+    const values = Array.isArray(answer?.values) ? answer.values : [];
+    for (const v of values) {
+      const trx = v?.trx;
+      if (!trx?.transaction || trx.receipt?.reverted) continue;
+      for (const op of trx.transaction.operations ?? []) {
+        const up = op?.upload_contract;
+        if (!up || up.contract_id !== address) continue;
+        let sha = '';
+        try { sha = await sha256Hex(fromBase64(up.bytecode ?? '')); } catch { sha = ''; }
+        const sealed = up.authorizes_call_contract === true && up.authorizes_transaction_application === true && up.authorizes_upload_contract === true;
+        if (TEMPLATE_CODE[sha] && sealed) return { ok: true };
+        if (TEMPLATE_CODE[sha]) return { ok: false, reason: 'The escrow code was first put here without being sealed, so its key could have run other code there. Don\'t use it.' };
+        return { ok: false, reason: 'Other code was put at this address before the escrow code, so a hidden deal could be stored in it. Don\'t use it.' };
+      }
+    }
+    if (values.length < pageSize) break;
+    const last = Number(values.at(-1)?.seq_num ?? NaN);
+    if (!Number.isSafeInteger(last) || last < seq) break;
+    seq = last + 1;
+  }
+  return { ok: false, reason: 'The escrow\'s upload was not found in its history, so it can\'t be checked that it was set up honestly.' };
 }
 
 function normalizeInfo(r = {}) {
@@ -177,6 +230,30 @@ export async function listDeals({ provider, address, start = 0n, limit = 50, des
 export async function listAccountDeals({ provider, address, account, start = 0n, limit = 50, descending = true }) {
   const { result } = await escrowContract(address, provider).functions.get_account_deals({ account, start: String(start), limit, descending });
   return (result?.deals ?? []).map(normalizeDeal);
+}
+
+/**
+ * "My deals": the deals an account made or took, newest first, up to `want`; then, apart, open deals that only name
+ * it as the taker (up to `want`). Version 1 lists every deal that names an account, so anyone can push a person's
+ * own deals out of the newest 50 with cheap deals naming them (AB-111): this reads up to `maxPages` pages of 50 back
+ * and keeps the account's own deals first. `list` stands in for listAccountDeals in tests.
+ */
+export async function listMyDeals({ provider, address, account, want = 20, maxPages = 10, list = listAccountDeals }) {
+  const own = [];
+  const named = [];
+  let start = 0n;
+  for (let page = 0; page < maxPages && own.length < want; page++) {
+    const deals = await list({ provider, address, account, start, limit: 50, descending: true });
+    for (const d of deals) {
+      if (d.maker === account || d.takenBy === account) { if (own.length < want) own.push(d); }
+      else if (d.state === 'open' && d.taker === account && named.length < want) named.push(d);
+    }
+    if (deals.length < 50) break;
+    const last = deals.at(-1).id;
+    if (typeof last !== 'bigint' || last <= 1n || (start !== 0n && last >= start)) break; // the end, or a node going in circles
+    start = last - 1n;
+  }
+  return { own, named };
 }
 
 /**
@@ -345,6 +422,11 @@ export async function buildCancelOperations(escrow, deal) {
   return clone([(await escrowContract(escrow).functions.cancel({ id: String(deal.id) }, { onlyOperation: true })).operation]);
 }
 
+/** [cancel_to] (version 2 only): cancel and send the maker's tokens to `to`, another wallet of theirs. */
+export async function buildCancelToOperations(escrow, deal, to) {
+  return clone([(await escrowContract(escrow).functions.cancel_to({ id: String(deal.id), to }, { onlyOperation: true })).operation]);
+}
+
 /** The deploy: one upload, with every "authorizes" switch on, so the contract decides and refuses its key. */
 export function buildDeployOperations(escrow, bytecode) {
   return [{
@@ -504,7 +586,7 @@ export async function chainNow(provider) {
   return Number(head?.head_block_time ?? Date.now());
 }
 
-export const ACTIONS = Object.freeze({ create: 'Make a deal', take: 'Take a deal', cancel: 'Cancel a deal' });
+export const ACTIONS = Object.freeze({ create: 'Make a deal', take: 'Take a deal', cancel: 'Cancel a deal', cancel_to: 'Cancel a deal to another wallet' });
 
 export const UNVERIFIED_RISK = 'A token that is not on the verified token list runs its own code inside your transaction, '
   + 'and a fake one can take everything in your wallet, not only the deal amount.';
@@ -543,20 +625,21 @@ export function checkBeforeSigning({ action, me, network, verified = [], allowUn
   const tokens = action === 'create' ? [args.give_token, args.get_token] : [deal.giveToken, deal.getToken];
   const risky = unverifiedTokens(tokens, network, verified);
   if (!risky.length) return;
-  if (!isMaker && action === 'cancel') throw new Error(`This deal uses a token that is not on the verified token list (${risky.join(', ')}). Only its maker should cancel it. Nothing was sent.`);
+  if (!isMaker && (action === 'cancel' || action === 'cancel_to')) throw new Error(`This deal uses a token that is not on the verified token list (${risky.join(', ')}). Only its maker should cancel it. Nothing was sent.`);
   if (!allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
 }
 
 /**
  * Checks and sends one escrow action. signer: the person's wallet (it signs and pays).
- * action: 'create' { form } | 'take' { id } | 'cancel' { id }.
+ * action: 'create' { form } | 'take' { id } | 'cancel' { id } | 'cancel_to' { id, to } (version 2 escrows only: the
+ *   maker sends the tokens to another wallet of theirs, e.g. when a token froze the maker's own address).
  * expect: for create, the arguments the person reviewed; for take and cancel, the deal as it was shown.
  *   The action is refused if what would be sent differs (tokens, amounts, sides).
  * verified: verified token addresses (required on mainnet). allowUnverified: the person confirmed the risk
  *   of an unverified token (UNVERIFIED_RISK); a third party can never cancel a deal with one.
  * Returns { transactionId, blockNumber, rcUsed, deal }.
  */
-export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, to = '', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   onStep('check');
@@ -591,6 +674,14 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
       const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);
       operations = await buildTakeOperations(escrow, deal, me, meta);
+    } else if (action === 'cancel_to') {
+      if (e.template === TEMPLATE_V1) throw new Error('This escrow is version 1: it can only cancel back to the maker. Nothing was sent.');
+      if (deal.maker !== me || deal.state !== 'open') throw new Error(`Only the maker can do this, while the deal is open. ${words.status} Nothing was sent.`);
+      const dest = String(to).trim();
+      if (!ADDRESS.test(dest) || dest === escrow) throw new Error('Send it to a Koinos wallet address (not the escrow). Nothing was sent.');
+      // the maker types where the tokens go: a typo must never pass (a base58 address carries a checksum)
+      if (!utils.isChecksumAddress(dest)) throw new Error('That address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
+      operations = await buildCancelToOperations(escrow, deal, dest);
     } else {
       if (!words.canCancel) throw new Error(`Only the maker can cancel before the deadline. ${words.status} Nothing was sent.`);
       operations = await buildCancelOperations(escrow, deal);

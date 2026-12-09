@@ -108,7 +108,11 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     };
     const waitFor = (page, id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
 
+    // AB-045: a node named in a link is never picked by itself; the host picks "Another node" for this test chain
     const host = await open(`${base}/raffle/?rpc=${encodeURIComponent(nodeUrl)}`);
+    assert.equal(await host.page.inputValue('#network'), 'mainnet');
+    await host.page.selectOption('#network', 'custom');
+    assert.equal(await host.page.inputValue('#custom-url'), nodeUrl);
     await host.page.fill('#entries', ENTRIES.join('\n'));
     await waitFor(host.page, 'entries-status', /40 entries/);
     await host.page.fill('#winners', '2');
@@ -146,6 +150,9 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // someone checking opens the link, loads the posted list file and draws: the same result
     const checker = await open(link);
+    assert.equal(await checker.page.inputValue('#network'), 'mainnet', 'the link\'s node is not picked by itself');
+    assert.match(await checker.page.textContent('#draw-status'), /This link names its own node .* could send made-up blocks/);
+    await checker.page.selectOption('#network', 'custom');
     assert.equal(await checker.page.inputValue('#hash'), hashHex);
     assert.equal(await checker.page.inputValue('#winners'), '2');
     await checker.page.setInputFiles('#entries-file', listPath);
@@ -153,6 +160,13 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await checker.page.click('#draw');
     await waitFor(checker.page, 'draw-status', /Done/);
     assert.deepEqual(await checker.page.$$eval('#picks tr', (trs) => trs.map((tr) => tr.children[1].textContent)), want.picks);
+    // a node that says it is mainnet, but is not the official one, is refused before any block is read
+    await checker.page.route('http://127.0.0.1:9/**', (route) => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { chain_id: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==' } }) }));
+    await checker.page.fill('#custom-url', 'http://127.0.0.1:9/lying');
+    await checker.page.click('#draw');
+    await waitFor(checker.page, 'draw-status', /says it is Koinos mainnet, but it is not the official node/);
+    await checker.page.unroute('http://127.0.0.1:9/**');
+    await checker.page.fill('#custom-url', nodeUrl);
     // a list with one entry swapped is caught, and shows no winners
     await checker.page.fill('#entries', [...ENTRIES.slice(0, -1), 'sneaky-friend'].join('\n'));
     await checker.page.click('#draw');
