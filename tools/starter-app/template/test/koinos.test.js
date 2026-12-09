@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkAddress, fromUnits, isMainnet, plainSendError, rcLimitFor, swapLink, toUnits } from '../koinos.js';
+import { checkAddress, fromUnits, isMainnet, plainSendError, rcLimitFor, signedAsPrepared, swapLink, toUnits } from '../koinos.js';
 import { APP_FILES, LIBS, build, createAppServer, fileFor } from '../serve.js';
 import { CONFIG } from '../config.js';
 
@@ -51,6 +51,16 @@ test('network, swap link and error lines', () => {
   assert.match(plainSendError(new Error('insufficient balance')), /Not enough coins/);
   assert.match(plainSendError(new Error('Failed to fetch')), /reach the node/);
   assert.match(plainSendError(new Error('odd')), /did not go through: odd/);
+});
+
+test('the signed transaction is sent only when the wallet signed exactly what was prepared', () => {
+  const prepared = { id: '0x1220aa', header: { rc_limit: '5' }, operations: [{ call_contract: { contract_id: KOIN } }] };
+  const sent = signedAsPrepared(prepared, { id: '0x1220aa', header: {}, operations: [{ other: 'encoding' }], signatures: ['IAbc'] });
+  assert.deepEqual(sent, { ...prepared, signatures: ['IAbc'] }, 'our own operations, the wallet\'s signatures');
+  for (const bad of [{ id: '0x1220bb', signatures: ['IAbc'] }, { id: '0x1220aa', signatures: [] }, { id: '0x1220aa' }, { id: '0x1220aa', signatures: [''] }, null]) {
+    assert.throws(() => signedAsPrepared(prepared, bad), /changed the transaction or did not sign it\. Nothing was sent\./);
+  }
+  assert.match(plainSendError(new Error('The account changed during the send. Nothing was sent.')), /^The account changed/);
 });
 
 test('settings: addresses look right', () => {

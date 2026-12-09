@@ -59,10 +59,24 @@ export function swapLink(from, to) {
   return u.href;
 }
 
+/**
+ * The transaction to send: our own prepared one with the wallet's signatures, only when the wallet signed exactly it.
+ * The id is the hash of the header, which holds the hash of the operations, so the same id means nothing changed.
+ * (Kondor may hand back its own encoding of the operations; we send ours.) Throws a plain Error otherwise.
+ */
+export function signedAsPrepared(prepared, signed) {
+  const sigs = signed?.signatures;
+  if (!prepared?.id || signed?.id !== prepared.id || !Array.isArray(sigs) || sigs.length === 0 || !sigs.every((x) => typeof x === 'string' && x)) {
+    throw new Error('The wallet changed the transaction or did not sign it. Nothing was sent.');
+  }
+  return { ...JSON.parse(JSON.stringify(prepared)), signatures: [...sigs] };
+}
+
 /** One plain line for an error from a send. cancelled: true when the person pressed Cancel in the preview box. */
 export function plainSendError(error, cancelled = false) {
   if (cancelled) return 'Cancelled. Nothing was signed or sent.';
   const m = String(error?.message ?? error ?? '');
+  if (/Nothing was sent\.$/.test(m)) return m; // our own plain lines
   if (/reject|denied|refused|closed|cancel/i.test(m)) return 'Your wallet said no. Nothing was sent.';
   if (/insufficient.*(rc|mana|resources)|rc limit|exceeds.*rc/i.test(m)) return 'Not enough Mana for this send. Wait a while for Mana to refill, then try again.';
   if (/insufficient|balance/i.test(m)) return 'Not enough coins for this send.';

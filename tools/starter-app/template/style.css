@@ -17,6 +17,7 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .note { color: #56607a; margin: 0; }
 .status { min-height: 1.5em; margin: .75rem 0 0; overflow-wrap: anywhere; }
 .status.good, [data-tone="good"] { color: #17703a; }
+.status.warn, [data-tone="warn"] { color: #7a5200; background: #fff4d6; padding: .3rem .5rem; border-radius: 6px; }
 .status.bad, [data-tone="bad"] { color: #b3261e; background: #fde8e6; padding: .3rem .5rem; border-radius: 6px; }
 [hidden] { display: none !important; }
 footer { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #56607a; font-size: .9rem; }

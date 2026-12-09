@@ -9,9 +9,13 @@ function update() {
   try {
     cleanFolder($('folder').value);
     $('command').textContent = getCommand($('folder').value);
+    $('command-unix').textContent = getCommand($('folder').value, { windows: false });
     $('folder-status').textContent = '';
     $('folder-status').className = 'result';
   } catch (e) {
+    // No line to copy until the name is fixed, so an old one is never copied by mistake.
+    $('command').textContent = '';
+    $('command-unix').textContent = '';
     $('folder-status').textContent = e.message;
     $('folder-status').className = 'result bad';
   }

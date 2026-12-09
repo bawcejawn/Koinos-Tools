@@ -35,7 +35,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Install <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js</a> 22 or newer, if you do not have it.</li>
-      <li>Copy the line below and paste it in PowerShell (or any terminal), then press Enter.</li>
+      <li>Copy the line below and paste it in PowerShell (on a Mac, the Terminal line), then press Enter.</li>
       <li>Open <code>http://127.0.0.1:8080</code> in the browser where Kondor is installed.</li>
       <li>Change <code>config.js</code> to make it yours, then reload the page.</li>
     </ol>
@@ -47,7 +47,10 @@
         <label for="folder">Folder name for your app</label>
         <input id="folder" type="text" value="my-koinos-app" autocomplete="off" spellcheck="false" maxlength="40">
       </div>
-      <div class="code"><button type="button" class="copy" data-copy="command">Copy</button><pre id="command">npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start</pre></div>
+      <p>Windows (PowerShell):</p>
+      <div class="code"><button type="button" class="copy" data-copy="command">Copy</button><pre id="command">npx.cmd --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start</pre></div>
+      <p>Mac or Linux (Terminal):</p>
+      <div class="code"><button type="button" class="copy" data-copy="command-unix">Copy</button><pre id="command-unix">npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start</pre></div>
       <p id="folder-status" class="result" role="status" aria-live="polite"></p>
       <p><a class="button" id="demo" href="../lib/starter-app/" target="_blank" rel="noopener noreferrer">Open the demo</a></p>
       <h3>What is inside</h3>

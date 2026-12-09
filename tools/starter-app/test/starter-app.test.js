@@ -14,7 +14,8 @@ const TEMPLATE_DIR = fileURLToPath(new URL('../template/', import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 test('the command copies the template, installs and starts, with a checked folder name', () => {
-  assert.equal(getCommand(), `npx --yes degit@2.8.4 ${TEMPLATE} ${DEFAULT_FOLDER}; cd ${DEFAULT_FOLDER}; npm install; npm start`);
+  assert.equal(getCommand(), `npx.cmd --yes degit@2.8.4 ${TEMPLATE} ${DEFAULT_FOLDER}; cd ${DEFAULT_FOLDER}; npm.cmd install; npm.cmd start`);
+  assert.equal(getCommand('x', { windows: false }), `npx --yes degit@2.8.4 ${TEMPLATE} x; cd x; npm install; npm start`);
   assert.match(getCommand('shop_2'), / shop_2; cd shop_2;/);
   assert.equal(cleanFolder('  '), DEFAULT_FOLDER);
   for (const bad of ['my app', '../x', 'a;rm -rf', '-x', 'x'.repeat(41), 'é']) assert.throws(() => getCommand(bad), /folder name/, bad);
@@ -54,7 +55,9 @@ test('the template pins the frozen preview add-on with the same hash as the sign
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /connect-src https:\/\/api\.koinos\.io;/);
-  assert.match(csp, /frame-src https:\/\/bawcejawn\.github\.io;/);
+  // Only the preview's own folder on that site, not every repo on bawcejawn.github.io.
+  assert.match(csp, /script-src 'self' 'unsafe-eval' https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
+  assert.match(csp, /frame-src https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
 });
 
 test('the template shows chain and typed text as text, never asks for a key, and signs only in the wallet', () => {
@@ -64,7 +67,9 @@ test('the template shows chain and typed text as text, never asks for a key, and
   }
   const html = readFileSync(join(TEMPLATE_DIR, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /type="password"|seed|private key|<iframe|<form/i);
-  assert.match(code('app.js'), /window\.kondor\.getSigner\(me\)/);
+  assert.match(code('app.js'), /window\.kondor\.getSigner\(from\)/);
+  assert.match(code('app.js'), /if \(!previewReady\(\)\) throw/, 'no send without the preview box');
+  assert.match(code('app.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
   for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/);
 });
 

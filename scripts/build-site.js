@@ -182,10 +182,10 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       copied.push(`${to}/${file}`);
     }
   }
-  // Koinos facts for AI helpers (item 66), made from the chain memory just copied and this site's lists.
   // The starter app (item 101), runnable as a demo at lib/starter-app/: the template's files plus the
   // same pinned bundles, exactly as `npm run build` in a builder's copy makes them.
   for (const name of buildStarterApp(join(out, 'starter-app'), join(root, 'tools', 'starter-app', 'template'), root)) copied.push(`starter-app/${name}`);
+  // Koinos facts for AI helpers (item 66), made from the chain memory just copied and this site's lists.
   writeFacts(join(out, 'chain-memory/mainnet'), factsFromRepo({ root, memoryDir: join(out, 'chain-memory/mainnet') }));
   copied.push('chain-memory/mainnet/koinos-facts.json', 'chain-memory/mainnet/koinos-facts.md');
   // Which commit of this repo the site was built from (the event alert page pins workflows to it).

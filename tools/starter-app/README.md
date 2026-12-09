@@ -3,7 +3,15 @@
 A small, tested Koinos app to build on: connect Kondor, read balances, send KOIN with a preview before signing.
 Page: https://bawcejawn.github.io/Koinos-Tools/starter-app/ (with a live demo).
 
-## Start your own (Windows PowerShell, or any terminal; needs Node.js 22+)
+## Start your own (needs Node.js 22+)
+
+Windows PowerShell (`npx.cmd`/`npm.cmd`, because PowerShell's default policy blocks `npx.ps1`/`npm.ps1`):
+
+```powershell
+npx.cmd --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start
+```
+
+Mac or Linux:
 
 ```sh
 npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start
@@ -19,7 +27,10 @@ Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and ch
     127.0.0.1 and writes `dist/`.
   - koilib 10.0.0, kondor-js 1.3.0 and long 5.3.2 come from npm at exact versions (`.npmrc` turns install scripts off),
     the same versions this site pins. The preview add-on loads from this site with its integrity hash.
-  - It never asks for a key: Kondor signs, after the preview box.
+  - It never asks for a key: Kondor signs, after the preview box. With no preview box (it did not load) it does not send.
+  - It sends its own prepared transaction with the wallet's signatures, only when the wallet's id matches (Kondor may
+    re-encode operations); the account is fixed for the whole send; a send that was submitted but not confirmed says so
+    instead of inviting a second send.
 - `src/starter-app.js`: the page's copy-paste command (folder name checked) and file list.
 - `scripts/build-site.js` copies the template and the libraries into `site/lib/starter-app/` as the demo.
 
@@ -29,4 +40,4 @@ Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and ch
   the site's library versions, the kit and the preview hash (`test/`).
 - `npm run test:starter-app` (Playwright's Chromium): the page and the demo in a browser.
 - `npm run test:starter-app-chain` (Docker): the template on a local chain: connect, balances, a send through the real
-  preview box and a stand-in Kondor, Cancel, the wallet saying no, typos and too-big amounts stopped first.
+  preview box and a stand-in Kondor, Cancel, the wallet saying no, a wallet that hands back another transaction, no preview box, typos and too-big amounts stopped first.

@@ -30,12 +30,16 @@ test('starter-app page', { timeout: 5 * 60_000 }, async (t) => {
     const nodeCalls = [];
     page.on('request', (r) => { if (r.method() === 'POST') nodeCalls.push(r.url()); });
     await page.goto(`${site}/starter-app/`);
-    assert.match(await page.textContent('#command'), /degit@2\.8\.4 bawcejawn\/Koinos-Tools\/tools\/starter-app\/template my-koinos-app; cd my-koinos-app; npm install; npm start$/);
+    assert.match(await page.textContent('#command'), /^npx\.cmd --yes degit@2\.8\.4 bawcejawn\/Koinos-Tools\/tools\/starter-app\/template my-koinos-app; cd my-koinos-app; npm\.cmd install; npm\.cmd start$/);
+    assert.match(await page.textContent('#command-unix'), /^npx --yes degit@2\.8\.4 .* npm start$/);
     await page.fill('#folder', 'coffee-shop');
     assert.match(await page.textContent('#command'), / coffee-shop; cd coffee-shop;/);
     await page.fill('#folder', 'my app; del *');
     assert.match(await page.textContent('#folder-status'), /folder name/);
-    assert.match(await page.textContent('#command'), / coffee-shop; cd coffee-shop;/, 'a bad name never reaches the command');
+    assert.equal(await page.textContent('#command'), '', 'no line to copy until the name is fixed');
+    assert.equal(await page.textContent('#command-unix'), '');
+    await page.fill('#folder', 'coffee-shop');
+    assert.match(await page.textContent('#command'), / coffee-shop; cd coffee-shop;/);
     assert.equal(await page.locator('#files li').count(), FILES.length);
     assert.equal(await page.getAttribute('#demo', 'href'), '../lib/starter-app/');
     assert.deepEqual(nodeCalls, [], 'the page reads no node');

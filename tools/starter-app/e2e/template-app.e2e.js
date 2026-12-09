@@ -75,7 +75,7 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
 
   let walletCalls = 0;
   const nodeCalls = [];
-  async function openApp({ refuse = false } = {}) {
+  async function openApp({ refuse = false, tamper = false, noPreview = false } = {}) {
     const page = await browser.newPage();
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
@@ -85,6 +85,7 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     });
     await page.route(`${appBase}config.js`, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: config }));
     await page.route(`${PAGES}**`, async (route) => {
+      if (noPreview) return route.abort();
       const res = await route.fetch({ url: route.request().url().replace(PAGES, siteBase) });
       await route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': '*' } });
     });
@@ -97,7 +98,10 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     await page.exposeFunction('walletSign', async (json) => {
       walletCalls += 1;
       if (refuse) throw new Error('User rejected the request');
-      return JSON.stringify(await alice.signTransaction(JSON.parse(json)));
+      const signed = await alice.signTransaction(JSON.parse(json));
+      // A wallet that hands back another transaction than the one shown (another id).
+      if (tamper) signed.id = `${signed.id.slice(0, -2)}${signed.id.endsWith('00') ? '11' : '00'}`;
+      return JSON.stringify(signed);
     });
     // A stand-in Kondor. kondor-js sets window.kondor when it loads; the setter keeps this one in place.
     await page.addInitScript((address) => {
@@ -199,6 +203,34 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     await frame.click('#go');
     await status(page, /wallet said no/);
     assert.equal(await balance(B), '250000000');
+    await page.close();
+  });
+
+  await t.test('a wallet that signs something else: caught, nothing sent', async () => {
+    const page = await openApp({ tamper: true });
+    await connect(page);
+    const sends = nodeCalls.filter((m) => m === 'chain.submit_transaction').length;
+    await page.fill('#to', B);
+    await page.fill('#amount', '1');
+    await page.click('#send');
+    const frame = await frameOf(page);
+    await frame.waitForSelector('#go:not([disabled])', { timeout: 60_000 });
+    await frame.click('#go');
+    await status(page, /^The wallet changed the transaction or did not sign it\. Nothing was sent\.$/);
+    assert.equal(nodeCalls.filter((m) => m === 'chain.submit_transaction').length, sends);
+    assert.equal(await balance(B), '250000000');
+    await page.close();
+  });
+
+  await t.test('the preview box cannot load: the app does not send', async () => {
+    const page = await openApp({ noPreview: true });
+    await connect(page);
+    const before = walletCalls;
+    await page.fill('#to', B);
+    await page.fill('#amount', '1');
+    await page.click('#send');
+    await status(page, /preview box did not load, so nothing was sent/);
+    assert.equal(walletCalls, before);
     await page.close();
   });
 

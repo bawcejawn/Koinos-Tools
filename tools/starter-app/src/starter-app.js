@@ -23,8 +23,13 @@ export function cleanFolder(text) {
   return s;
 }
 
-/** One line to paste in PowerShell (or any terminal): copy the template, install, start. */
-export function getCommand(folder = DEFAULT_FOLDER) {
+/**
+ * One line that copies the template, installs and starts it. Windows (the default): for PowerShell, with npx.cmd and
+ * npm.cmd, because Windows PowerShell's default policy blocks the npx.ps1 / npm.ps1 scripts. windows: false gives the
+ * line for macOS and Linux terminals.
+ */
+export function getCommand(folder = DEFAULT_FOLDER, { windows = true } = {}) {
   const f = cleanFolder(folder);
-  return `npx --yes ${DEGIT} ${TEMPLATE} ${f}; cd ${f}; npm install; npm start`;
+  const [npx, npm] = windows ? ['npx.cmd', 'npm.cmd'] : ['npx', 'npm'];
+  return `${npx} --yes ${DEGIT} ${TEMPLATE} ${f}; cd ${f}; ${npm} install; ${npm} start`;
 }
