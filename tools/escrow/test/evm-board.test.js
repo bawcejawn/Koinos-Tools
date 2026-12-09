@@ -56,7 +56,8 @@ function tuple({ id, kind = 2, ref = '0x0000000000000000000000000000000000000000
 }
 const fakeRpc = (answer) => async (url, opts) => {
   const body = JSON.parse(opts.body);
-  return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result: answer(body.params?.[0]?.data ?? body.method) }) };
+  const result = body.method === 'eth_getBlockByNumber' ? { number: '0x1234' } : answer(body.params?.[0]?.data ?? body.method);
+  return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
 };
 
 test('reading: one listing and a page of listings decode; notes are text; open = not cancelled, not expired', async () => {
@@ -160,14 +161,35 @@ test('prune: anyone can take closed entries out of the open lists, 1 to 50 ids',
 
 test('AB-109: an escrow-deal listing counts only when its escrow checks out and its lister is the deal\'s maker', async () => {
   const { checkEvmListing } = await import('../src/evm-board.js');
-  assert.match((await checkEvmListing('http://x', { kind: 2 })).reason, /does not point to an escrow deal/);
+  assert.match((await checkEvmListing('http://x', { kind: 2 }, { nowMs: 1 })).reason, /does not point to an escrow deal/);
   // an escrow that is not the published one is refused before its deal is read
   const noCode = fakeRpc(() => '0x');
   const l = { kind: 1, refContract: ESC, refId: 1n, lister: LISTER };
-  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER }, { fetchFn: noCode })).reason, /does not check out/);
-  const src = readFileSync(new URL('../src/evm-board.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(!sameAddress\(deal\.maker, listing\.lister\)\) return \{ ok: false, reason: 'This listing was not posted by the deal\\'s maker/);
-  assert.match(src, /if \(deal\.state !== 'open'\) return \{ ok: false/);
+  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER, nowMs: 1 }, { fetchFn: noCode })).reason, /does not check out/);
+  await assert.rejects(checkEvmListing('http://x', l, { feeTo: LISTER }, { fetchFn: noCode }), /chain time/, 'the time is needed (an expired deal is not shown)');
+  // maker, open state and deadline against the real escrow: e2e/evm-board.e2e.js
+});
+
+test('paged reads use one block for every page, and say when the list was not read to the end', async () => {
+  const msg = (id) => tuple({ id: BigInt(id), kind: 3n, refId: 7n, note: 'm', expires: 10_000n });
+  const many = Array.from({ length: 50 }, (_, i) => msg(i + 1));
+  let at = 32 * 50;
+  const heads = many.map((m) => { const h = W(at); at += m.length / 2; return h; }).join('');
+  const page = `0x${W(32)}${W(50)}${heads}${many.join('')}`;
+  const blocks = [];
+  const fetchFn = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.method === 'eth_call') blocks.push(body.params[1]);
+    const data = body.params?.[0]?.data ?? '';
+    const result = body.method === 'eth_getBlockByNumber' ? { number: '0x99' } : data.startsWith(BOARD_SEL.openReplyCount) ? `0x${W(120)}` : page;
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
+  };
+  const r = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 2, details: true }, { fetchFn });
+  assert.equal(r.complete, false, '120 messages, 2 pages of 50 read');
+  assert.equal(r.list.length, 50, 'the same 50 twice are shown once');
+  assert.ok(blocks.length === 3 && blocks.every((b) => b === '0x99'), `every read at one block: ${blocks}`);
+  const bad = async (url, opts) => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: JSON.parse(opts.body).id, result: { number: 'latest' } }) });
+  await assert.rejects(readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: bad }), /does not understand/);
 });
 
 test('settings are read strictly: an odd answer is refused cleanly', async () => {

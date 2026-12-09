@@ -109,16 +109,21 @@ cross-chain pages, the twin of A Few Pools' Koinos offer board:
 - The listing fee is stackable: at least `minFee` (1 USDC), up to 1000 times it, paid in `feeToken` straight from the
   lister to `feeTo` in the post. The amount paid is kept on the listing (`paid`); pages show the highest paid first,
   equal ones oldest first (`rankBoard`). Messages are free. Cancelling does not refund.
-- 1 to 30 days, at most 10 open listings per wallet, one open listing per escrow deal, at most 3 open messages per
-  wallet on one listing, notes up to 1000 bytes. Only the lister cancels.
+- 1 to 30 days, notes up to 1000 bytes. A wallet may have at most 10 open entries (listings and messages together),
+  may list one escrow deal only once at a time, and may have at most 3 open messages on one listing. Only the lister
+  cancels.
 - The board keeps only what is open: paid listings (`openCount`, `getOpenListings(skip, limit)`) and the messages on
   each listing (`openReplyCount(id)`, `getOpenReplies(id, skip, limit)`) sit in separate lists, so free messages can
-  never push paid listings out of view, and ended listings cannot bury new ones (AB-103, AB-104). Ended or cancelled
-  entries leave the lists on cancel, on every post (a few old ones are swept each time) and through `prune(ids)`,
-  which anyone can call for up to 50 ids.
-- Anyone can post a listing that names any escrow deal, so pages show a kind 1 listing only after
-  `checkEvmListing`: the escrow passes `checkEvmEscrow`, the lister is the deal's maker and the deal is still open
-  (AB-109).
+  never push paid listings out of view, and ended listings cannot bury new ones (AB-103, AB-104). A cancelled entry
+  leaves its list at once. An expired one leaves when its wallet next posts or cancels, through `prune(ids)` (anyone,
+  up to 50 ids; pages get the ids to prune from the reads), and for paid listings also when a post sweeps past it (3
+  per post). The library reads every page of a list at one block, so nothing moves between pages.
+- Messages are free, so many throwaway wallets can still flood one listing's messages (3 each). Pages read up to 200
+  messages and must say when there are more (`readEvmReplies(..., { details: true })` gives `complete`). Paid
+  listings cost at least $1 each, and pages read up to 2000 of them.
+- Several wallets can list the same escrow deal, so pages show a kind 1 listing only after `checkEvmListing`: the
+  escrow passes `checkEvmEscrow`, the lister is the deal's maker and the deal is open and before its deadline at chain
+  time (AB-109).
 - `feeTo`, `feeToken` and `minFee` are set when the board is put on a chain and never change. No owner, no upgrade;
   the board never holds tokens. Pages check the code (`evm/runtime-board.sha256`) and the three values
   (`checkEvmBoard`), and approve exactly `boardFeeToPay(...)` before a post. `src/evm-board.js` does the reads and

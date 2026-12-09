@@ -5,11 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { BOARD_SOL, compile } from '../../cross-chain-swap/evm/build.js';
+import { BOARD_SOL, ESCROW_SOL, compile } from '../../cross-chain-swap/evm/build.js';
 import { NATIVE, readEvmBalance, selector } from '../../cross-chain-swap/src/evm.js';
 import { buildEvmTestContracts } from '../../cross-chain-swap/e2e/build-test-contracts.js';
 import { reverted, startEvmChain } from '../../cross-chain-swap/e2e/evm-chain.js';
-import { BOARD_GAS, BOARD_KIND, BOARD_SEL, boardDeployData, boardFeeToPay, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies } from '../src/evm-board.js';
+import { buildEvmCancel, buildEvmMake, escrowDeployData } from '../src/evm-escrow.js';
+import { BOARD_GAS, BOARD_KIND, BOARD_SEL, boardDeployData, boardFeeToPay, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, checkEvmListing, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies } from '../src/evm-board.js';
 
 const word = (v) => BigInt(v).toString(16).padStart(64, '0');
 const addrWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
@@ -246,13 +247,72 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     assert.equal(await readEvmListing(evm.url, BOARD, 99999n), null);
   });
 
-  await t.test('gas: a full-size post with a full clean-up stays well under the limit', async () => {
-    for (let i = 0; i < 9; i++) await post(D, { kind: 2, note: 'x', days: 1 });
-    await evm.later(2 * 86400); // nine to clean up on the next post
-    const r = await post(D, { kind: 2, note: 'é'.repeat(500), fee: 999n * USD });
-    assert.ok(BigInt(r.gasUsed) < (BigInt(BOARD_GAS.post) * 7n) / 10n, `post used ${BigInt(r.gasUsed)}`);
-    const c = await evm.send(D, buildEvmBoardCancel(BOARD, await count()));
-    assert.ok(BigInt(c.gasUsed) < (BigInt(BOARD_GAS.cancel) * 7n) / 10n, `cancel used ${BigInt(c.gasUsed)}`);
+  const under = (r, limit, what) => assert.ok(BigInt(r.gasUsed) < (BigInt(limit) * 7n) / 10n, `${what} used ${BigInt(r.gasUsed)} of ${BigInt(limit)}`);
+
+  await t.test('gas: prune of 50 closed listings stays well under its limit', async () => {
+    const wallets = evm.accounts.slice(5, 15).map((a) => a.toLowerCase());
+    const ids = [];
+    for (let i = 0; i < 50; i++) {
+      await post(wallets[i % 10], { kind: 2, note: `old ${i}`, days: 1 });
+      ids.push(await count());
+    }
+    await evm.later(2 * 86400);
+    const n = await openCount();
+    under(await evm.send(D, buildEvmBoardPrune(BOARD, ids)), BOARD_GAS.prune, 'prune of 50');
+    assert.equal(await openCount(), n - 50n, 'all 50 left the open list');
+  });
+
+  await t.test('gas: cancel with nine expired entries to clean up stays well under its limit', async () => {
+    const W = evm.accounts[19].toLowerCase();
+    await post(A, { kind: 2, note: 'target', days: 7 });
+    const target = await count();
+    for (let i = 0; i < 6; i++) await post(W, { kind: 2, note: 'x', days: 1 });
+    for (let i = 0; i < 3; i++) await post(W, { kind: 3, refId: target, note: 'm', days: 1 });
+    await post(W, { kind: 2, note: 'keep', days: 7 });
+    const keep = await count();
+    await evm.later(2 * 86400);
+    under(await evm.send(W, buildEvmBoardCancel(BOARD, keep)), BOARD_GAS.cancel, 'cancel');
+    assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 0);
+  });
+
+  await t.test('gas: a full-size post with nine old listings and messages to clean and a sweep stays well under its limit', async () => {
+    const W = evm.accounts[18].toLowerCase();
+    const targets = [];
+    for (let i = 0; i < 2; i++) { await post(A, { kind: 2, note: `target ${i}`, days: 7 }); targets.push(await count()); }
+    for (let i = 0; i < 5; i++) await post(W, { kind: 2, note: 'x', days: 1 });
+    for (let i = 0; i < 4; i++) await post(W, { kind: 3, refId: targets[i % 2], note: 'm'.repeat(1000), days: 1 });
+    for (let i = 0; i < 6; i++) await post(evm.accounts[5 + i].toLowerCase(), { kind: 2, note: 'to sweep', days: 1 });
+    await evm.later(2 * 86400);
+    under(await post(W, { kind: 2, note: 'é'.repeat(500), fee: 999n * USD }), BOARD_GAS.post, 'post');
+    assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 1, 'only the new one is left');
+  });
+
+  await t.test('AB-109: a deal listing counts only when its lister is the deal\'s maker and the deal is open', async () => {
+    const esc = compile('EscrowFee', ESCROW_SOL);
+    const E = await deploy(escrowDeployData(esc.bytecode, FEE));
+    const deal = async (days) => {
+      await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(B)}${word(5n * USD)}` });
+      await evm.send(B, { to: USDC, data: `${selector('approve(address,uint256)')}${addrWord(E)}${word(5n * USD)}` });
+      const t0 = await now();
+      await evm.send(B, buildEvmMake(E, { sellToken: USDC, sellAmount: 5n * USD, wantToken: NATIVE, wantAmount: 10n ** 15n, taker: null, deadlineMs: t0 + days * 86400_000, nowMs: t0 }));
+      return BigInt(await evm.raw('eth_call', [{ to: E, data: selector('dealCount()') }, 'latest']));
+    };
+    const id = await deal(3);
+    await post(B, { kind: 1, refContract: E, refId: id });
+    const byMaker = await readEvmListing(evm.url, BOARD, await count());
+    await post(C, { kind: 1, refContract: E, refId: id });
+    const byOther = await readEvmListing(evm.url, BOARD, await count());
+    const opts = { feeTo: FEE, nowMs: await now() };
+    const good = await checkEvmListing(evm.url, byMaker, opts);
+    assert.equal(good.ok, true, good.reason);
+    assert.match((await checkEvmListing(evm.url, byOther, opts)).reason, /not posted by the deal's maker/);
+    assert.match((await checkEvmListing(evm.url, byMaker, { ...opts, feeTo: A })).reason, /does not check out/, 'an escrow that pays another fee wallet');
+    const fake = { ...byMaker, refContract: USDT };
+    assert.match((await checkEvmListing(evm.url, fake, opts)).reason, /does not check out/, 'not the escrow code');
+    assert.match((await checkEvmListing(evm.url, byMaker, { ...opts, nowMs: opts.nowMs + 4 * 86400_000 })).reason, /no longer open/, 'past its deadline');
+    await evm.send(B, buildEvmCancel(E, id));
+    assert.match((await checkEvmListing(evm.url, byMaker, { ...opts, nowMs: await now() })).reason, /no longer open/, 'cancelled');
+    await assert.rejects(checkEvmListing(evm.url, byMaker, { feeTo: FEE }), /chain time/);
   });
 
   await t.test('random run: the board matches a model after every step', async () => {
@@ -260,11 +320,11 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     const steps = Number(process.env.FUZZ_STEPS ?? 150);
     const r = rng(seed);
     const who = [A, B, C];
-    const model = new Map(); // id -> { lister, kind, refId, expiresMs, cancelled, paid }
+    const model = new Map(); // id -> { lister, kind, ref, refId, expiresMs, cancelled, paid }
     // the model starts from every listing and message on the board so far
     for (let id = 1n; id <= await count(); id++) {
       const l = await readEvmListing(evm.url, BOARD, id);
-      model.set(id, { lister: l.lister.toLowerCase(), kind: l.kind, refId: l.refId, expiresMs: l.expiresMs, cancelled: l.cancelled, paid: l.paid });
+      model.set(id, { lister: l.lister.toLowerCase(), kind: l.kind, ref: l.refContract.toLowerCase(), refId: l.refId, expiresMs: l.expiresMs, cancelled: l.cancelled, paid: l.paid });
     }
     const openOf = (a, t) => [...model.values()].filter((m) => m.lister === a && !m.cancelled && t < m.expiresMs);
     let fees = await bal(FEE);
@@ -282,7 +342,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
         t = (await now()) + 1000;
         const target = model.get(refId);
         let ok = openOf(me, t).length < 10;
-        if (kind === 1) ok &&= !openOf(me, t).some((m) => m.kind === 1 && m.refId === refId);
+        if (kind === 1) ok &&= !openOf(me, t).some((m) => m.kind === 1 && m.ref === ESCROW && m.refId === refId);
         if (kind === 3) ok &&= Boolean(target) && !target.cancelled && t < target.expiresMs && openOf(me, t).filter((m) => m.kind === 3 && m.refId === refId).length < 3;
         const args = { kind, refContract: kind === 1 ? ESCROW : NATIVE, refId, note: kind === 1 ? '' : `n${step}`, days, fee: kind === 3 ? 0n : fee };
         const res = await reverted(post(me, args, { fundIt: false }));
@@ -293,7 +353,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
           const pay = kind === 3 ? 0n : boardFeeToPay(kind, fee, USD);
           assert.equal(l.paid, pay, `step ${step}: paid`);
           fees += pay;
-          model.set(id, { lister: me, kind, refId, expiresMs: l.expiresMs, cancelled: false, paid: pay });
+          model.set(id, { lister: me, kind, ref: kind === 1 ? ESCROW : '', refId, expiresMs: l.expiresMs, cancelled: false, paid: pay });
         }
       } else if (roll < 8 && model.size) {
         const ids = [...model.keys()];
@@ -312,11 +372,27 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
         const t2 = await now();
         for (const a of who) assert.equal((await readEvmMyListings(evm.url, BOARD, a)).length, openOf(a, t2).length, `step ${step}: open listings of ${a}`);
         // the open list holds every open paid listing and nothing cancelled (expired ones may wait for a sweep)
-        const inList = new Set();
-        for (let skip = 0n; skip < await openCount(); skip += 50n) for (const id of await openIds(`${BOARD_SEL.getOpenListings}${word(skip)}${word(50)}`)) inList.add(id);
+        const readAll = async (countData, pageData) => {
+          const n = BigInt(await evm.raw('eth_call', [{ to: BOARD, data: countData }, 'latest']));
+          const ids = [];
+          for (let skip = 0n; skip < n; skip += 50n) ids.push(...await openIds(pageData(skip)));
+          assert.equal(BigInt(ids.length), n, `step ${step}: the count matches the entries`);
+          assert.equal(new Set(ids).size, ids.length, `step ${step}: no entry twice in a list`);
+          return new Set(ids);
+        };
+        const inList = await readAll(BOARD_SEL.openCount, (skip) => `${BOARD_SEL.getOpenListings}${word(skip)}${word(50)}`);
         for (const [id, m] of model) {
           if (m.kind !== 3 && !m.cancelled && t2 < m.expiresMs) assert.ok(inList.has(id), `step ${step}: open listing ${id} is in the open list`);
-          if (m.cancelled) assert.ok(!inList.has(id), `step ${step}: cancelled ${id} left the open list`);
+          if (m.cancelled || m.kind === 3) assert.ok(!inList.has(id), `step ${step}: ${id} is not in the open list`);
+        }
+        // each entry's message list: every open message that answers it, nothing cancelled, nothing else
+        for (const ref of model.keys()) {
+          const replies = await readAll(`${BOARD_SEL.openReplyCount}${word(ref)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(ref)}${word(skip)}${word(50)}`);
+          for (const [id, m] of model) {
+            const answers = m.kind === 3 && m.refId === ref;
+            if (answers && !m.cancelled && t2 < m.expiresMs) assert.ok(replies.has(id), `step ${step}: open message ${id} is on ${ref}`);
+            if (!answers || m.cancelled) assert.ok(!replies.has(id), `step ${step}: ${id} is not on ${ref}`);
+          }
         }
       }
     }

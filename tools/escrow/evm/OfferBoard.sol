@@ -11,12 +11,13 @@ pragma solidity 0.8.28;
 ///  - kind 1 points to an escrow deal (escrow contract + deal number); kind 2 holds a cross-chain offer's terms in
 ///    note; kind 3 is a FREE message that answers an open listing or message (refId). The contract does not judge any
 ///    of it: pages check every deal and link on chain before using it.
-///  - A listing lasts 1 to 30 days. A lister may have at most 10 open listings (spam limit). Only the lister can
-///    cancel; the fee is not returned.
+///  - A listing lasts 1 to 30 days. A wallet may have at most 10 open entries, listings and messages together (spam
+///    limit), and may list one escrow deal only once at a time (other wallets can list it too: pages show only the
+///    maker's). Only the lister can cancel; the fee is not returned.
 ///  - Only OPEN entries are kept in the lists pages read (audit 2026-12-08, AB-103/AB-104): open paid listings
 ///    (kinds 1 and 2, getOpenListings) and, per listing, its open messages (getOpenReplies). A cancelled entry leaves
-///    its list at once; an expired one leaves when its lister next posts or cancels, when a post sweeps past it, or when
-///    anyone calls prune. So cancelled or expired spam can never push open listings out of the page's view, and free
+///    its list at once; an expired one leaves when its lister next posts or cancels, when anyone calls prune, or (paid
+///    listings only) when a post sweeps past it. So cancelled or expired spam can never push open listings out of the page's view, and free
 ///    messages never mix with paid listings. A wallet may have at most 3 open messages on one listing.
 ///  - feeTo, feeToken and minFee are set once when the contract is put on a chain and can never change. No owner, no
 ///    pause, no upgrade.
@@ -172,7 +173,7 @@ contract OfferBoard {
         if (pay > 0) _call(feeToken, abi.encodeWithSelector(0x23b872dd, msg.sender, feeTo, pay)); // transferFrom
     }
 
-    // the caller's open entries: at most 10, one listing per escrow deal, at most 3 messages on one listing
+    // the caller's open entries: at most 10 (listings and messages), each escrow deal once, at most 3 messages on one listing
     function _checkMine(uint8 kind, address refContract, uint256 refId) private {
         uint256[] storage mine = _clean(msg.sender);
         require(mine.length < MAX_OPEN, "at most 10 open listings per wallet: cancel one first");

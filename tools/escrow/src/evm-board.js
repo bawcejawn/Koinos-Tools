@@ -41,9 +41,10 @@ export const BOARD_SEL = Object.freeze({
   feeToken: selector('feeToken()'),
   minFee: selector('minFee()'),
 });
-// post: a note up to 1000 bytes in storage, the clean-up of up to 10 old ids, a sweep of the open list and a USDC
-// transferFrom (~1.06M at the worst case the e2e builds); e2e checks it stays under 70% of this
-export const BOARD_GAS = Object.freeze({ post: '0x1e8480', cancel: '0x493e0', prune: '0x7a120' }); // 2M, 300k, 500k (a 1000-byte note alone is ~32 storage slots)
+// post: a note up to 1000 bytes in storage, the clean-up of up to 9 old entries, a sweep of 3 and a USDC transferFrom;
+// cancel: the entry plus up to 9 old ones; prune: up to 50 closed ids. The e2e builds each worst case and checks it
+// stays under 70% of these (room for a token proxy like USDC). A 1000-byte note alone is ~32 storage slots.
+export const BOARD_GAS = Object.freeze({ post: '0x2625a0', cancel: '0xc3500', prune: '0x2625a0' }); // 2.5M, 800k, 2.5M
 
 const U256 = 2n ** 256n - 1n;
 const word = (n) => {
@@ -56,7 +57,13 @@ const addrWord = (a) => {
   if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
   return h.padStart(64, '0');
 };
-const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'latest'], opts);
+const call = (url, to, data, opts, block = 'latest') => rpc(url, 'eth_call', [{ to, data }, block], opts);
+// the newest block's number, so a paged read sees one state of the board (no entry moved between pages)
+async function latestBlock(url, opts) {
+  const b = await rpc(url, 'eth_getBlockByNumber', ['latest', false], opts);
+  if (!b || typeof b.number !== 'string' || !/^0x[0-9a-f]{1,16}$/i.test(b.number)) throw new Error('The network gave an answer this page does not understand.');
+  return b.number;
+}
 const clean = (data) => String(data ?? '').replace(/^0x/, '').toLowerCase();
 
 /** Checks the address runs exactly the published board with this site's fee settings. All three settings are
@@ -212,12 +219,14 @@ export async function readEvmListing(url, board, id, opts) {
 export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled && nowMs < l.expiresMs;
 
 // Reads a whole open list, page by page (the contract keeps only open entries there, plus expired ones not swept out
-// yet, so cancelled or expired spam can't push open ones out of view). The list can change between two page reads
-// (a cancel moves the last entry into the gap): entries are de-duplicated, and `complete` says whether every page was
-// read. Returns { list, complete, stale } (stale: ids seen there that are closed now, for prune).
+// yet, so cancelled or expired spam can't push open ones out of view). Every page is read at the same block, so a
+// cancel between two reads can't move an entry from an unread page into a read one; entries are still de-duplicated.
+// `complete` says whether every page was read. Returns { list, complete, stale } (stale: ids seen there that are
+// closed now, for prune).
 async function readOpenList(url, board, countData, pageData, { nowMs, pages }, opts) {
   if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
-  const h = hexAnswer(await call(url, board, countData, opts));
+  const block = await latestBlock(url, opts);
+  const h = hexAnswer(await call(url, board, countData, opts, block));
   if (h.length !== 64) bad();
   const count = wordAt(h, 0);
   const out = [];
@@ -225,7 +234,7 @@ async function readOpenList(url, board, countData, pageData, { nowMs, pages }, o
   const seen = new Set();
   let read = 0n;
   for (let p = 0; p < pages && read < count; p++) {
-    const list = readListingArray(await call(url, board, pageData(BigInt(p * BOARD_MAX_READ)), opts));
+    const list = readListingArray(await call(url, board, pageData(BigInt(p * BOARD_MAX_READ)), opts, block));
     for (const l of list) {
       if (seen.has(l.id)) continue;
       seen.add(l.id);
@@ -247,19 +256,23 @@ export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages =
   return details ? r : r.list;
 }
 
-/** The open messages that answer listing (or message) `id` (up to `pages` pages of 50). Newest first. */
-export async function readEvmReplies(url, board, id, { nowMs, pages = 4 } = {}, opts) {
+/** The open messages that answer listing (or message) `id` (up to `pages` pages of 50). Newest first. Messages are
+ *  free, so many wallets can flood one listing: with { details: true } it returns { list, complete, stale }, and a
+ *  page must say "more messages than shown" when complete is false. */
+export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false } = {}, opts) {
   const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
-  return r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id)).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id)).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  return details ? r : r.list;
 }
 
 /**
  * An escrow-deal listing (kind 1) may be shown only when the escrow it points to is the checked one (checkEvmEscrow:
  * the pinned escrow on a mainnet, the published code and this site's fee wallet) AND its lister is the deal's maker:
  * anyone can list any deal number, so a listing by someone else could steer people to a deal with other terms
- * (audit AB-109). Returns { ok, reason?, deal }.
+ * (audit AB-109). The deal must also still be open at chain time `nowMs`. Returns { ok, reason?, deal }.
  */
-export async function checkEvmListing(url, listing, { feeTo, expectChainId, anyFeeWallet = false } = {}, opts) {
+export async function checkEvmListing(url, listing, { feeTo, expectChainId, anyFeeWallet = false, nowMs } = {}, opts) {
+  if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to check a listing.');
   if (!listing || listing.kind !== BOARD_KIND.escrow) return { ok: false, reason: 'This listing does not point to an escrow deal.' };
   const e = await checkEvmEscrow(url, listing.refContract, { feeTo, expectChainId, anyFeeWallet }, opts);
   if (!e.ok) return { ok: false, reason: `The escrow this listing points to does not check out: ${e.reason}` };
@@ -270,7 +283,7 @@ export async function checkEvmListing(url, listing, { feeTo, expectChainId, anyF
     return { ok: false, reason: err.message };
   }
   if (!sameAddress(deal.maker, listing.lister)) return { ok: false, reason: 'This listing was not posted by the deal\'s maker: don\'t trust it.' };
-  if (deal.state !== 'open') return { ok: false, reason: 'This deal is no longer open.' };
+  if (deal.state !== 'open' || nowMs >= deal.deadlineMs) return { ok: false, reason: 'This deal is no longer open.' };
   return { ok: true, deal, escrow: e.address };
 }
 
