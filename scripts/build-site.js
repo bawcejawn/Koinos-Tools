@@ -99,6 +99,7 @@ export const TOOL_SOURCES = [
   'tools/koinos-card/src',
   'tools/which-wallet/src',
   'tools/get-koin/src',
+  'tools/connect-button-kit/src',
   'tools/site-tour/src',
 ];
 
