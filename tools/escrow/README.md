@@ -99,6 +99,33 @@ for example ask for the taker's other tokens. The escrow itself is protected (it
 any other contract, tested in `e2e/escrow.e2e.js`), but the person signing is not. The page warns and needs a tick
 for any token not on the verified token list; if you call the contract from your own code, check both tokens first.
 
+## On EVM chains: A Few Pools' offer board
+
+`evm/OfferBoard.sol` (template `afp-board/1`) is a public list of open offers for A Few Pools' escrow and
+cross-chain pages, the twin of A Few Pools' Koinos offer board:
+
+- A listing points to an escrow deal (kind 1), holds a cross-chain offer's terms (kind 2), or is a free message that
+  answers an open listing (kind 3). The board never judges them: pages check every deal and link on chain.
+- The listing fee is stackable: at least `minFee` (1 USDC), up to 1000 times it, paid in `feeToken` straight from the
+  lister to `feeTo` in the post. The amount paid is kept on the listing (`paid`); pages show the highest paid first,
+  equal ones oldest first (`rankBoard`). Messages are free. Cancelling does not refund.
+- 1 to 30 days, at most 10 open listings per wallet, one open listing per escrow deal, at most 3 open messages per
+  wallet on one listing, notes up to 1000 bytes. Only the lister cancels.
+- The board keeps only what is open: paid listings (`openCount`, `getOpenListings(skip, limit)`) and the messages on
+  each listing (`openReplyCount(id)`, `getOpenReplies(id, skip, limit)`) sit in separate lists, so free messages can
+  never push paid listings out of view, and ended listings cannot bury new ones (AB-103, AB-104). Ended or cancelled
+  entries leave the lists on cancel, on every post (a few old ones are swept each time) and through `prune(ids)`,
+  which anyone can call for up to 50 ids.
+- Anyone can post a listing that names any escrow deal, so pages show a kind 1 listing only after
+  `checkEvmListing`: the escrow passes `checkEvmEscrow`, the lister is the deal's maker and the deal is still open
+  (AB-109).
+- `feeTo`, `feeToken` and `minFee` are set when the board is put on a chain and never change. No owner, no upgrade;
+  the board never holds tokens. Pages check the code (`evm/runtime-board.sha256`) and the three values
+  (`checkEvmBoard`), and approve exactly `boardFeeToPay(...)` before a post. `src/evm-board.js` does the reads and
+  builds the transactions.
+- Tests: `test/evm-board.test.js` (fast) and `e2e/evm-board.e2e.js` (every rule, gas, a random run against a model;
+  part of `npm run test:evm-fuzz`). Slither: `npm run scan:evm`. No professional audit.
+
 ## Read a deal from your own code
 
 ```js
