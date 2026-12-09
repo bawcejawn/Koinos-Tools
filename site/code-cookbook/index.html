@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Code cookbook · Koinos Tools</title>
-  <meta name="description" content="About 40 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
+  <meta name="description" content="36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
@@ -17,7 +17,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📖</span><h1>Code cookbook</h1></div>
     <p class="tagline">Tiny copy-paste recipes for everyday Koinos code.</p>
-    <ul class="facts" aria-label="At a glance"><li>35 recipes</li><li>koilib 10.0.0</li><li>Each one tested on a local chain</li><li>Free, MIT</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>36 recipes</li><li>koilib 10.0.0</li><li>Each one tested on a local chain</li><li>Free, MIT</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -58,7 +58,7 @@ import { Contract, Provider, Signer, Transaction, utils } from 'koilib';</pre></
     <p>Two recipes together: open KOIN and read a balance.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const provider = connectToNode();
 const koin = openToken(provider, '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
-console.log(await balanceOf(koin, '1...your address')); // "12.5"</pre></div>
+console.log(await balanceOf(koin, '1...your address', 8)); // "12.5" (KOIN has 8 decimals)</pre></div>
 
     <details>
       <summary>More details: how it works, what already exists</summary>

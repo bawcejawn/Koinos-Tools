@@ -18,7 +18,8 @@ import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
  * @recipe connect
  * @group read
  * @title Connect to a node
- * One Provider for all reads and sends. Give two nodes: koilib tries the next one when a node fails.
+ * One Provider for all reads and sends. When a call fails, koilib throws and the NEXT call uses the next node:
+ * wrap reads in "Retry a read when the node is busy".
  */
 export function connectToNode(nodes = ['https://api.koinos.io', 'https://api.koinosblocks.com']) {
   return new Provider(nodes);
@@ -54,7 +55,7 @@ export async function isMainnet(provider) {
  * @recipe mana
  * @group read
  * @title Mana of an account
- * How much Mana an account can spend now, in KOIN (Mana uses KOIN's 8 decimals).
+ * How much Mana an account can spend now, in KOIN (Mana always uses KOIN's 8 decimals).
  */
 export async function manaOf(provider, address) {
   const rc = await provider.getAccountRc(address);
@@ -135,9 +136,10 @@ export async function tokenInfo(token) {
  * @recipe balance
  * @group tokens
  * @title Balance of an account
- * A token balance as text with the token's decimals ("12.5"). KOIN: decimals 8.
+ * A token balance as text ("12.5"). Pass the token's own decimals: KOIN has 8, other tokens differ (see tokenInfo).
  */
-export async function balanceOf(token, owner, decimals = 8) {
+export async function balanceOf(token, owner, decimals) {
+  if (!Number.isInteger(decimals)) throw new Error('Pass the token\'s decimals (KOIN: 8; others: see tokenInfo)');
   const { result } = await token.functions.balanceOf({ owner });
   return utils.formatUnits(result?.value ?? '0', decimals);
 }
@@ -148,7 +150,8 @@ export async function balanceOf(token, owner, decimals = 8) {
  * @title How much a spender may take
  * What `spender` may move from `owner` with transferFrom (an approval). "0" means none.
  */
-export async function allowanceOf(token, owner, spender, decimals = 8) {
+export async function allowanceOf(token, owner, spender, decimals) {
+  if (!Number.isInteger(decimals)) throw new Error('Pass the token\'s decimals');
   const { result } = await token.functions.allowance({ owner, spender });
   return utils.formatUnits(result?.value ?? '0', decimals);
 }
@@ -191,6 +194,18 @@ export function isGoodAddress(text) {
 // ---------- send ----------
 
 /**
+ * @recipe reverted
+ * @group send
+ * @title Check a send really worked
+ * A transaction can land in a block REVERTED: Mana is spent, nothing moves, and koilib does not throw. Check every receipt.
+ */
+export function checkReceipt(receipt) {
+  if (!receipt) throw new Error('No receipt: the node did not take the transaction');
+  if (receipt.reverted) throw new Error(`The transaction failed: ${(receipt.logs ?? []).join('; ') || 'reverted'}`);
+  return receipt;
+}
+
+/**
  * @recipe send
  * @group send
  * @title Send a token (or KOIN)
@@ -201,6 +216,7 @@ export async function sendToken(token, to, value) {
   const from = token.signer.getAddress();
   const rcLimit = await manaLimit(token.provider, from);
   const { transaction, receipt } = await token.functions.transfer({ from, to, value }, { rcLimit });
+  checkReceipt(receipt);
   const { blockNumber } = await transaction.wait('byBlock', 60_000);
   return { id: transaction.id, block: blockNumber, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
 }
@@ -209,7 +225,8 @@ export async function sendToken(token, to, value) {
  * @recipe mana-limit
  * @group send
  * @title Cap the Mana a send may use
- * rc_limit is the most Mana a transaction may burn. Use the account's Mana, but never more than a cap you pick.
+ * rc_limit is the most Mana a transaction may burn: the account's Mana, never more than your cap. Below the cap
+ * it is all the Mana left, so wait for one send's block before the next.
  */
 export async function manaLimit(provider, address, capKoin = '1') {
   const rc = BigInt(await provider.getAccountRc(address));
@@ -225,7 +242,8 @@ export async function manaLimit(provider, address, capKoin = '1') {
  * The same transfer with rcLimit set, so one send can never use more Mana than you allow.
  */
 export async function sendWithLimit(token, to, value, rcLimit) {
-  const { transaction } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit });
+  const { transaction, receipt } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit });
+  checkReceipt(receipt);
   await transaction.wait('byBlock', 60_000);
   return transaction.id;
 }
@@ -240,7 +258,8 @@ export async function sendWithLimit(token, to, value, rcLimit) {
 export async function approve(token, spender, value) {
   const owner = token.signer.getAddress();
   const rcLimit = await manaLimit(token.provider, owner);
-  const { transaction } = await token.functions.approve({ owner, spender, value }, { rcLimit });
+  const { transaction, receipt } = await token.functions.approve({ owner, spender, value }, { rcLimit });
+  checkReceipt(receipt);
   await transaction.wait('byBlock', 60_000);
   return transaction.id;
 }
@@ -268,7 +287,7 @@ export async function sendMany(provider, token, signer, payments) {
     const { operation } = await token.functions.transfer({ from, to, value }, { onlyOperation: true });
     await tx.pushOperation(operation);
   }
-  const receipt = await tx.send();
+  const receipt = checkReceipt(await tx.send());
   await tx.wait('byBlock', 60_000);
   return { id: tx.transaction.id, operations: payments.length, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
 }
@@ -284,7 +303,8 @@ export async function signThenSend(provider, token, signer, to, value) {
   const header = { rc_limit: await manaLimit(provider, signer.getAddress()) };
   const tx = await Transaction.prepareTransaction({ header, operations: [operation] }, provider, signer.getAddress());
   const signed = await signer.signTransaction(tx);
-  const { transaction } = await provider.sendTransaction(signed);
+  const { transaction, receipt } = await provider.sendTransaction(signed);
+  checkReceipt(receipt);
   await transaction.wait('byBlock', 60_000);
   return transaction.id;
 }
@@ -293,7 +313,8 @@ export async function signThenSend(provider, token, signer, to, value) {
  * @recipe another-payer
  * @group send
  * @title Let another account pay the Mana
- * The payer covers the Mana, so a wallet with no KOIN can still send a token. Both sign the same transaction.
+ * A wallet with no KOIN can still send a token: the payer covers the Mana. Both sign. A sponsor must check the
+ * operations before it signs.
  */
 export async function sendPaidBy(provider, token, signer, payerSigner, to, value) {
   const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });
@@ -301,7 +322,8 @@ export async function sendPaidBy(provider, token, signer, payerSigner, to, value
   const tx = await Transaction.prepareTransaction({ header: { payer, rc_limit: await manaLimit(provider, payer) }, operations: [operation] }, provider, payer);
   await signer.signTransaction(tx);
   await payerSigner.signTransaction(tx);
-  const { transaction } = await provider.sendTransaction(tx);
+  const { transaction, receipt } = await provider.sendTransaction(tx);
+  checkReceipt(receipt);
   await transaction.wait('byBlock', 60_000);
   return transaction.id;
 }
@@ -328,10 +350,13 @@ export function plainError(error) {
  * @recipe receipt-events
  * @group events
  * @title Read what a transaction did
- * Decode the events in a receipt (for a token: transfers with from, to and value).
+ * Decode a token's events in a receipt (transfers with from, to and value).
  */
 export async function eventsOf(token, receipt) {
-  const events = (receipt.events ?? []).filter((e) => e.source === token.getId());
+  // Token event names (newer tokens, then KOIN's). Only these are decoded: other names are skipped, never looked up.
+  const TOKEN_EVENTS = ['token.transfer_event', 'token.mint_event', 'token.burn_event', 'token.approve_event',
+    'koinos.contracts.token.transfer_event', 'koinos.contracts.token.mint_event', 'koinos.contracts.token.burn_event'];
+  const events = (receipt.events ?? []).filter((e) => e.source === token.getId() && TOKEN_EVENTS.includes(e.name));
   return Promise.all(events.map(async (e) => {
     const d = await token.decodeEvent(e);
     return { name: d.name, ...d.args };
@@ -349,7 +374,7 @@ export async function transfersInBlock(provider, token, height) {
   const out = [];
   for (const r of entry?.receipt?.transaction_receipts ?? []) {
     for (const e of r.events ?? []) {
-      if (e.source !== token.getId() || !/transfer/.test(e.name)) continue;
+      if (e.source !== token.getId() || !['token.transfer_event', 'koinos.contracts.token.transfer_event'].includes(e.name)) continue;
       const d = await token.decodeEvent(e);
       out.push({ transaction: r.id, from: d.args.from, to: d.args.to, value: d.args.value });
     }
@@ -400,11 +425,14 @@ export async function kondorSigner(kondor = globalThis.kondor) {
  * @recipe sign-message
  * @group wallet
  * @title Sign a message
- * Proves you hold an address without sending anything. The signature is public; the key never leaves the signer.
+ * Shows you hold an address, sending nothing. A signature can be reused: put your site's name and a fresh random
+ * challenge in the message.
  */
 export async function signMessage(signer, message) {
-  const signature = await signer.signMessage(message);
-  return utils.encodeBase64url(signature);
+  const signature = await signer.signMessage(message); // Kondor may answer base64url text, koilib bytes
+  const bytes = typeof signature === 'string' ? utils.decodeBase64url(signature) : signature;
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 65) throw new Error('The wallet did not return a signature');
+  return utils.encodeBase64url(bytes);
 }
 
 /**
@@ -453,7 +481,7 @@ export async function withRetry(read, tries = 4) {
  * @title Balances of many accounts
  * A few at a time, so the node does not refuse a burst.
  */
-export async function balancesOf(token, owners, decimals = 8, atOnce = 4) {
+export async function balancesOf(token, owners, decimals, atOnce = 4) {
   const out = {};
   for (let i = 0; i < owners.length; i += atOnce) {
     const part = owners.slice(i, i + atOnce);

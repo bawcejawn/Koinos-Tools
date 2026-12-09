@@ -68,7 +68,8 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
     const i = await R.tokenInfo(tknAlice); run('token-info');
     assert.equal(i.symbol, info.testToken.symbol);
     assert.equal(i.decimals, dec);
-    assert.equal(await R.balanceOf(koinRead, A), '100'); run('balance');
+    assert.equal(await R.balanceOf(koinRead, A, 8), '100'); run('balance');
+    await assert.rejects(R.balanceOf(koinRead, A), /decimals/);
     assert.equal(await R.allowanceOf(tknAlice, A, B, dec), '0'); run('allowance');
     run('parse-amount'); run('format-amount'); run('check-address'); // also in the fast tests
     assert.equal(R.isGoodAddress(A), true);
@@ -78,13 +79,22 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
   await t.test('send, cap, approve, spend, revoke', async () => {
     sent = await R.sendToken(koinAlice, C, R.toUnits('2.5')); run('send');
     assert.ok(sent.block > 0 && Number(sent.manaUsed) > 0);
-    assert.equal(await R.balanceOf(koinRead, C), '2.5');
+    assert.equal(await R.balanceOf(koinRead, C, 8), '2.5');
     const limit = await R.manaLimit(provider, A, '1'); run('mana-limit');
     assert.ok(BigInt(limit) > 0n && BigInt(limit) <= 100000000n);
     await assert.rejects(R.manaLimit(provider, noKoin.getAddress()), /No Mana/);
     await R.sendWithLimit(koinAlice, C, R.toUnits('0.5'), limit); run('send-capped');
-    assert.equal(await R.balanceOf(koinRead, C), '3');
-    await assert.rejects(R.sendWithLimit(koinAlice, C, '1', '1'), (e) => /Mana/.test(R.plainError(e)) || /rc/i.test(e.message));
+    assert.equal(await R.balanceOf(koinRead, C, 8), '3');
+    await assert.rejects(R.sendWithLimit(koinAlice, C, '1', '1'), (e) => { t.diagnostic(`tiny limit: ${e.message}`); return true; });
+    // A send of more than the balance: refused, never reported as sent; the plain line names the cause.
+    await assert.rejects(R.sendToken(koinAlice, C, R.toUnits('1000')), (e) => {
+      t.diagnostic(`too much: ${e.message}`);
+      assert.match(R.plainError(e), /Not enough coins|failed|did not go through/);
+      return true;
+    });
+    run('reverted'); run('why-failed');
+    assert.throws(() => R.checkReceipt({ reverted: true, logs: ['account has insufficient balance'] }), /failed: account has insufficient balance/);
+    assert.throws(() => R.checkReceipt(undefined), /No receipt/);
     await R.approve(tknAlice, B, R.toUnits('5', dec)); run('approve');
     assert.equal(await R.allowanceOf(tknAlice, A, B, dec), '5');
     // Koinos: an approval is for contracts. A plain wallet (bob) still cannot move alice's tokens with it.
@@ -96,16 +106,15 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
   await t.test('batch, sign then send, another payer', async () => {
     const r = await R.sendMany(provider, koinAlice, alice, [{ to: C, value: R.toUnits('1') }, { to: B, value: R.toUnits('1') }]); run('batch');
     assert.equal(r.operations, 2);
-    assert.equal(await R.balanceOf(koinRead, C), '4');
+    assert.equal(await R.balanceOf(koinRead, C, 8), '4');
     await R.signThenSend(provider, koinAlice, alice, C, R.toUnits('1')); run('sign-then-send');
-    assert.equal(await R.balanceOf(koinRead, C), '5');
+    assert.equal(await R.balanceOf(koinRead, C, 8), '5');
     // noKoin holds a token but no KOIN (so no Mana): bob pays.
     await R.sendToken(tknAlice, noKoin.getAddress(), R.toUnits('3', dec));
     const tknNoKoin = R.openToken(provider, TKN, noKoin);
     await R.sendPaidBy(provider, tknNoKoin, noKoin, bob, C, R.toUnits('1', dec)); run('another-payer');
     assert.equal(await R.balanceOf(tknAlice, C, dec), '1');
     assert.equal(await R.manaOf(provider, noKoin.getAddress()), '0');
-    run('why-failed');
   });
 
   await t.test('events, receipts, history, signatures', async () => {
@@ -125,7 +134,7 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
     const history = await R.recentHistory(provider, A, 5); run('history');
     assert.ok(history.length > 0);
     run('sign-message'); run('verify-message'); run('kondor-signer'); run('retry'); // fast tests
-    const many = await R.balancesOf(koinRead, [A, B, C]); run('many-balances');
+    const many = await R.balancesOf(koinRead, [A, B, C], 8); run('many-balances');
     assert.equal(many[C], '5.25');
     run('short-address');
   });

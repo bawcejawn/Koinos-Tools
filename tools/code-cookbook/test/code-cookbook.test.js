@@ -69,6 +69,13 @@ test('addresses, short addresses, plain errors', () => {
   assert.match(R.plainError(new Error('Failed to fetch')), /node/);
 });
 
+test('a reverted receipt is never a success', () => {
+  assert.throws(() => R.checkReceipt({ reverted: true, logs: ['nope'] }), /failed: nope/);
+  assert.throws(() => R.checkReceipt(null), /No receipt/);
+  const ok = { rc_used: '5' };
+  assert.equal(R.checkReceipt(ok), ok);
+});
+
 test('retry: tries again with growing waits, then gives the last error', async () => {
   let n = 0;
   assert.equal(await R.withRetry(async () => { n += 1; if (n < 3) throw new Error('busy'); return 'ok'; }, 4), 'ok');
@@ -81,6 +88,10 @@ test('sign a message and find who signed it, with a key made just for this test'
   const sig = await R.signMessage(signer, 'I own this wallet');
   assert.equal(await R.signedBy('I own this wallet', sig), signer.getAddress());
   assert.notEqual(await R.signedBy('I own another wallet', sig), signer.getAddress());
+  // Kondor may answer with base64url text instead of bytes: same result.
+  const asText = { signMessage: async (m) => sig.length && (await signer.signMessage(m)).length && R.signMessage(signer, m) };
+  assert.equal(await R.signMessage(asText, 'I own this wallet'), sig);
+  await assert.rejects(R.signMessage({ signMessage: async () => new Uint8Array(3) }, 'x'), /did not return a signature/);
 });
 
 test('Kondor signer: the first shared account, or a plain error', async () => {
