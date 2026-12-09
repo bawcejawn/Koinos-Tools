@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { INSTALL, REFRESH, installBrowser } from '../scripts/install-browser.js';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ADD_ARCHIVE, INSTALL, REFRESH, installBrowser } from '../scripts/install-browser.js';
 
 const root = new URL('../', import.meta.url);
 const quiet = () => {};
@@ -53,4 +57,20 @@ test('every CI job and the starter kit template install the browser through the 
     assert.doesNotMatch(text, /run: npx playwright install/, file);
   }
   assert.ok((readFileSync(new URL('.github/workflows/ci.yml', root), 'utf8').match(/run: node scripts\/install-browser\.js/g) ?? []).length >= 60);
+});
+
+test('a runner with no Ubuntu archive in its apt sources gets it back, once (seen 2026-12-09)', { skip: process.platform === 'win32' }, () => {
+  assert.deepEqual(REFRESH[0], ['bash', ['-c', ADD_ARCHIVE]]);
+  const dir = mkdtempSync(join(tmpdir(), 'apt-'));
+  try {
+    mkdirSync(join(dir, 'd'));
+    const local = ADD_ARCHIVE
+      .replace('/etc/apt/sources.list /etc/apt/sources.list.d/', `${join(dir, 'none')} ${join(dir, 'd')}/`)
+      .replace('sudo tee /etc/apt/sources.list.d/', `tee ${join(dir, 'd')}/`);
+    const first = execFileSync('bash', ['-c', local], { encoding: 'utf8' });
+    assert.match(first, /^Types: deb\nURIs: http:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/\nSuites: (\w+) \1-updates \1-security\nComponents: main universe\nSigned-By: \/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg\n$/);
+    assert.equal(execFileSync('bash', ['-c', local], { encoding: 'utf8' }), '', 'an archive already listed is left alone');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

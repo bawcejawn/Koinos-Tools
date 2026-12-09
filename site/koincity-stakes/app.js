@@ -7,7 +7,7 @@ import { MAINNET, MAINNET_CHAIN_ID, checkAddress, formatAmount, readChainId, rea
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, nice, report } from '../assets/viewer.js';
-import { remembered } from '../assets/wallet.js';
+import { remembered, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 
@@ -249,7 +249,7 @@ ui.confirmGo.addEventListener('click', () => { const item = pending; closeConfir
 
 // Kondor's signer, handed plain data (the extension cannot receive class instances).
 function kondorSigner(address) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   return {
     getAddress: () => address,
     async signTransaction(transaction) {
@@ -275,7 +275,7 @@ async function run(item) {
     say('The view changed. Check the card again and click its button again. Nothing was sent.', 'bad');
     return;
   }
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('Kondor was not found. Install the Kondor extension, reload this page, and try again.', 'bad');
     return;
   }

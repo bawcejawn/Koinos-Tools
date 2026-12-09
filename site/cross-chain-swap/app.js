@@ -18,7 +18,7 @@ import {
   backupFileName, checkAddressFor, checkMakerLock, checkOffer, checkTokenFor, decodeBackup, decodeOffer, encodeBackup, encodeOffer, hashOf, knownToken,
   makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
-import { evmAccounts, kondorAccounts } from '../assets/wallet.js';
+import { evmAccounts, kondorAccounts, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 
 const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
@@ -189,7 +189,8 @@ $('connect-kondor').addEventListener('click', async () => {
   if (state.busy) return;
   setBusy(true);
   try {
-    if (!window.kondor) throw new Error('Kondor is not installed. Install it, reload this page and try again.');
+    if (usingPocket()) throw new Error('Cross-chain swaps here use test networks for now, and Pocket Signer signs on Koinos mainnet only. Connect Kondor for this page.');
+    if (!walletReady()) throw new Error('Kondor is not installed. Install it, reload this page and try again.');
     const accounts = await kondorAccounts();
     state.kondor = (Array.isArray(accounts) ? accounts : []).filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(a?.address)))
       .map((a) => ({ address: String(a.address), name: plain(a.name) }));
@@ -228,7 +229,7 @@ if (window.ethereum?.on) {
 
 function koinosWallet() {
   const w = $('koinos-wallet').value;
-  if (!w || !state.kondor.some((a) => a.address === w) || !window.kondor) throw new Error('Connect Kondor and pick your Koinos wallet first (section 1).');
+  if (!w || !state.kondor.some((a) => a.address === w) || !walletReady()) throw new Error('Connect Kondor and pick your Koinos wallet first (section 1).');
   return w;
 }
 function evmWallet() {
@@ -241,7 +242,7 @@ const walletOn = (chain) => (chain.kind === 'koinos' ? koinosWallet() : evmWalle
 async function lockOn(chain, contract, { sender, receiver, token, amount, hashlock, deadline }, onStep) {
   if (chain.kind === 'koinos') {
     const r = await sendKoinosAction({
-      provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(sender), htlc: contract, action: 'lock',
+      provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(sender), htlc: contract, action: 'lock',
       args: { sender, receiver, token, amount, hashlock, deadline }, chain, onStep,
     });
     if (!r.lock) throw new Error('Locked, but the lock could not be read back yet. Reload in a minute.');
@@ -262,7 +263,7 @@ async function lockOn(chain, contract, { sender, receiver, token, amount, hashlo
 function claim(chain, contract, id, secret, secretPublic, onStep, offer) {
   if (chain.kind === 'koinos') {
     const payer = koinosWallet();
-    return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(payer), koinos });
+    return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(payer), koinos });
   }
   return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, url: chain.rpc, wallet: window.ethereum, from: evmWallet() });
 }
@@ -276,7 +277,7 @@ async function refund(chain, contract, id, onStep) {
   if (chain.kind === 'koinos') {
     const payer = koinosWallet();
     await sendKoinosAction({
-      provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(payer), htlc: contract, action: 'refund', id, chain,
+      provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(payer), htlc: contract, action: 'refund', id, chain,
       check: (l, now) => {
         if (l.state !== 1) throw new Error('This lock is already closed. Nothing was sent.');
         if (now < l.deadline) throw new Error('Refunds open at the deadline. Nothing was sent.');
@@ -787,10 +788,10 @@ $('deploy').addEventListener('click', async () => {
     if (isMainnet(chain) && !$('deploy-mainnet-ok').checked) throw new Error('This is a MAINNET: tick "I am putting it on a mainnet with real money" first. Nothing was sent.');
     if (chain.kind === 'koinos') {
       const account = $('deploy-account').value;
-      if (!window.kondor || !account || !state.kondor.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
+      if (!walletReady() || !account || !state.kondor.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
       if (!$('deploy-confirm').checked) throw new Error('Tick "I understand…" first.');
       if (account === $('koinos-wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
-      const r = await deployKoinosHtlc({ provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: window.kondor.getSigner(account), bytecode: await loadBuild(chain), network: chain.network, onStep });
+      const r = await deployKoinosHtlc({ provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(account), bytecode: await loadBuild(chain), network: chain.network, onStep });
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. ${fillContract(chain.key, r.htlc)}`, 'ok');
     } else {
       if (!state.evm || !window.ethereum) throw new Error('Connect MetaMask first (section 1).');

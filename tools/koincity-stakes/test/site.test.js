@@ -19,7 +19,7 @@ test('the page and the library show chain data as text only, and have no key or 
   }
   // The reader never signs; the action code signs only through the wallet it is handed.
   assert.doesNotMatch(lib, /signTransaction|submit_transaction|kondor|Transaction/i);
-  assert.match(app, /window\.kondor\.getSigner\(address\)/);
+  assert.match(app, /walletSigner\(address\)/);
   assert.match(app, /Check before you sign|confirm/);
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);

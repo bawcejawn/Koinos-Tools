@@ -521,6 +521,14 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "trivia-daily",
+  "page": "trivia-daily",
+  "name": "Koinos trivia daily",
+  "icon": "❓",
+  "tagline": "Five quick questions about Koinos a day",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

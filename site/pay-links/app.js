@@ -15,7 +15,7 @@ import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
@@ -243,7 +243,7 @@ function withTimeout(promise, ms, message) {
 // The header's Connect wallet presses this button too (site/assets/wallet.js), on either view.
 const walletStatus = () => ($('pay').hidden ? 'make-status' : 'pay-status');
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say(walletStatus(), 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
   }
@@ -275,7 +275,7 @@ $('connect').addEventListener('click', async () => {
 // Kondor's signer, handed plain data (the extension cannot receive class instances) and koilib's built-in
 // token ABI for this token, so Kondor shows "transfer" with its details in words.
 function kondorSigner(address, token) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abi = JSON.parse(JSON.stringify(utils.tokenAbi));
   return {
     getAddress: () => address,

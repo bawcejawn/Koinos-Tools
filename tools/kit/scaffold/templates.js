@@ -255,12 +255,13 @@ if (params.get('address')) check();
 }
 
 function appAppJs(tool) {
-  return `// ${tool.name}: the page. Transactions are signed only in the person's own wallet (Kondor), after a
+  return `// ${tool.name}: the page. Transactions are signed only in the person's own wallet (Kondor or Pocket Signer), after a
 // "Check before you sign" box says in plain words what will happen. Text only: everything from the
 // chain or the person is shown with textContent.
 //
 // ${T}: build the transaction. The repo's pattern (see site/allowances/app.js):
-//   - signer = window.kondor.getSigner(address); provider = new TimeoutProvider(nodes) from koilib-fixes;
+//   - signer = walletSigner(address) from ../assets/wallet.js (Kondor or Pocket Signer, whichever the person
+//     connected; never window.kondor directly); provider = new TimeoutProvider(nodes) from koilib-fixes;
 //   - a koilib Contract with an ABI BUILT INTO THIS REPO (never one read from the chain or typed in:
 //     CVE-2026-41242); add this file to tests/browser-abi-safety.test.js if it decodes;
 //   - estimateMana / sendWithManaEstimate from koilib-fixes, and explainError for plain-words errors;

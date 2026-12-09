@@ -102,6 +102,7 @@ export const TOOL_SOURCES = [
   'tools/connect-button-kit/src',
   'tools/site-tour/src',
   'tools/spot-the-fake/src',
+  'tools/trivia-daily/src',
   'tools/report-scam/src',
 ];
 
