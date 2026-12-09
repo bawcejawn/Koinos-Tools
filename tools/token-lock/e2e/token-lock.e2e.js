@@ -625,7 +625,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(read.proven, false);
     assert.match(read.reason, /another address|not found|Do not use it/);
     // The page code refuses to send anything to it.
-    const built = await buildAction('stake', { amount: '1' }, { locker: FAKE, wallet: ALICE, token: tknInfo, pool: { id: 1n, stakeToken: TKN, rewardToken: TKN } });
+    const built = await buildAction('stake', { amount: '1' }, { locker: FAKE, wallet: ALICE, token: tknInfo, depositStyle: 'approve', pool: { id: 1n, stakeToken: TKN, rewardToken: TKN } });
     await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, locker: FAKE, built, network: 'test' }), /Nothing was sent/);
     // And a second attacker, who tries to initialize on top of the fake records, is refused by the contract.
     const attacker2 = await chain.newAccount({ koin: '500', token: '0' });
