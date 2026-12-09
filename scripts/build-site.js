@@ -89,6 +89,7 @@ export const TOOL_SOURCES = [
   'tools/new-on-koinos/src',
   'tools/this-week/src',
   'tools/contract-safety/src',
+  'tools/official-links/src',
   'tools/connect-button-kit/src',
 ];
 

@@ -9,11 +9,19 @@
 //  - only offer tokens from a known list (no rebasing tokens such as stETH or AMPL: the contract can't see a balance
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
+import { EVM_MAINNET_IDS } from '../../cross-chain-swap/src/chains.js';
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
+});
+// The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
+// ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
+// alone is not enough. A new escrow version goes live only by changing this list in a reviewed PR.
+// Base: put there by Carl 2026-12-08 (A Few Pools' js/pools-config.js escrowEvm and crossChain.feeTo).
+export const ESCROW_DEPLOYMENTS = Object.freeze({
+  8453: Object.freeze({ escrow: '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', feeTo: '0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF' }),
 });
 export const ESCROW_FEE_BPS = 15n; // the contract's limit: each fee at most 0.15% of its side
 export const maxEscrowFee = (amount) => (BigInt(amount) * ESCROW_FEE_BPS) / 10000n;
@@ -52,8 +60,47 @@ const wordAddr = (w) => toChecksum(`0x${w.slice(24)}`);
 const hex = (v) => `0x${BigInt(v).toString(16)}`;
 const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'latest'], opts);
 
-/** Checks the address runs exactly the published escrow. Returns { ok, reason?, address, template, feeTo }. */
-export async function checkEvmEscrow(url, address, { feeTo: want } = {}, opts) {
+/**
+ * Checks the address runs exactly the published escrow, and on a mainnet that it is the pinned one (ESCROW_DEPLOYMENTS)
+ * paying the pinned fee wallet. expectChainId: the chain the page picked; a node on another chain is refused.
+ * Returns { ok, reason?, address, template, feeTo, chainId }. Use this before showing deals or sending anything.
+ */
+export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId } = {}, opts) {
+  let a;
+  try {
+    a = checkEvmAddress(address, 'escrow address');
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+  const chainId = await nodeChainId(url, opts);
+  if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
+  if (expectChainId !== undefined && chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
+  const pinned = ESCROW_DEPLOYMENTS[chainId];
+  if (EVM_MAINNET_IDS.includes(chainId) || pinned) {
+    if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
+    if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };
+    if (want !== undefined && !sameAddress(want, pinned.feeTo)) return { ok: false, reason: 'This site\'s fee wallet is not the one the escrow on this chain pays.' };
+  }
+  const c = await checkEvmEscrowBuild(url, a, { feeTo: want }, opts);
+  if (c.ok && pinned && !sameAddress(c.feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
+  return c.ok ? { ...c, chainId } : c;
+}
+
+// The chain id the node says, as a number; null when it gives no clear 0x number.
+async function nodeChainId(url, opts) {
+  try {
+    const id = await rpc(url, 'eth_chainId', [], opts);
+    return typeof id === 'string' && /^0x[0-9a-f]{1,16}$/i.test(id) ? Number(BigInt(id)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Code and fee wallet only, NO address pin: only to confirm an escrow this page has just put on a chain (its address
+ * then goes into ESCROW_DEPLOYMENTS in a reviewed PR). Never use it before showing deals or sending tokens.
+ */
+export async function checkEvmEscrowBuild(url, address, { feeTo: want } = {}, opts) {
   let a;
   try {
     a = checkEvmAddress(address, 'escrow address');

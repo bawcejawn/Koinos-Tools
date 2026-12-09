@@ -183,6 +183,12 @@ export const CHAPTERS = [
         action: 'fake-coin',
       },
       {
+        id: 'official-links',
+        text: 'A message says: free KOIN at k0indx.com! Sam pastes the link into Official links. It says FAKE. Sam opens the real site from the list instead.',
+        scene: { bg: 'home', cast: ['sam:phone'], props: ['magnifier'], say: 'Nice try!' },
+        tools: ['official-links'],
+      },
+      {
         id: 'report-card',
         text: "Jo wants Sam to buy a brand new coin, fast! Sam checks its report card: an F. One wallet holds almost all of it. Is Jo helping the Copycat?",
         scene: { bg: 'market', cast: ['sam:think:wow', 'jo:point'], props: ['magnifier', 'coins'], say: 'F?' },
