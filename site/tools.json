@@ -1127,9 +1127,9 @@
       "tagline": "A small ready Koinos app to build on",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.",
-      "page": null
+      "page": "starter-app"
     },
     {
       "id": "code-cookbook",
