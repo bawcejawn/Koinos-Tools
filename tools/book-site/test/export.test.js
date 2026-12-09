@@ -27,7 +27,7 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
   assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
   assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/egg-spots.js', 'assets/families.js', 'assets/pocket-link.js', 'assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js', 'assets/why-off.js']);
-  assert.equal(files.length, bookFiles.length + 9 + 8 + 3 + 1); // + sw.js (9 shared files, with pocket-link.js)
+  assert.equal(files.length, bookFiles.length + 10 + 8 + 3 + 1); // + sw.js (10 shared files, with pocket-link.js and egg-spots.js)
 
   // Tool links go to the Koinos Tools site; everything the book loads stays on its own site.
   assert.equal(readFileSync(join(out, 'where.js'), 'utf8').match(/TOOLS_BASE = '([^']+)'/)[1], TOOLS_SITE);
