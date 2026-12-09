@@ -7,11 +7,11 @@ import { CHECKED, QUESTIONS, RULES, WALLETS, recommend } from '../src/which-wall
 const links = JSON.parse(readFileSync(new URL('../../../site/official-links/links.json', import.meta.url), 'utf8'));
 
 test('every wallet has plain facts, a catch and an https page', () => {
-  assert.deepEqual(WALLETS.map((w) => w.id), ['kondor', 'koin-vault', 'pocket-signer', 'cli']);
+  assert.deepEqual(WALLETS.map((w) => w.id), ['kondor', 'koin-vault', 'pocket-signer', 'guest', 'cli']);
   for (const w of WALLETS) {
     assert.ok(w.icon && w.name && w.kind && w.good && w.how && w.catch, w.id);
     assert.ok(w.where.length && w.where.every((d) => ['computer', 'phone'].includes(d)), w.id);
-    assert.ok(['seed', 'passkey'].includes(w.backup), w.id);
+    assert.ok(['seed', 'passkey', 'file'].includes(w.backup), w.id);
     assert.match(w.site, /^https:\/\/[a-z0-9.-]+\//, w.id);
   }
   // Kondor's link is the one on our Official links list
@@ -29,7 +29,7 @@ test('the picker: every set of answers gives a pick and a different second walle
     assert.notEqual(r.pick.id, r.also.id);
     n += 1;
   }
-  assert.equal(n, 12);
+  assert.equal(n, 16);
 });
 
 test('the picker: the main cases', () => {
@@ -41,6 +41,19 @@ test('the picker: the main cases', () => {
   assert.match(phonePasskey.why, /passkey backup/);
   assert.equal(recommend({ device: 'computer', backup: 'passkey', use: 'send' }).also.id, 'kondor');
   assert.equal(recommend({ device: 'phone', backup: 'passkey', use: 'build' }).pick.id, 'cli');
+  // Carl, 2026-12-09: the picture book's guest wallet is the pick for people who just want to learn.
+  const learn = recommend({ device: 'phone', backup: 'seed', use: 'learn' });
+  assert.equal(learn.pick.id, 'guest');
+  assert.equal(learn.also.id, 'kondor');
+  assert.match(learn.why, /Download its backup/);
+  assert.equal(recommend({ device: 'phone', backup: 'passkey', use: 'learn' }).also.id, 'koin-vault');
+});
+
+test('the guest wallet card points to the picture book\'s own site and says it lives in one browser', () => {
+  const guest = WALLETS.find((w) => w.id === 'guest');
+  assert.equal(guest.site, 'https://sams-koinos-book.github.io/');
+  assert.match(guest.catch, /one browser/);
+  assert.match(guest.catch, /backup file/);
 });
 
 test('the picker: missing or unknown answers give nothing', () => {

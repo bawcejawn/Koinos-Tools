@@ -352,7 +352,11 @@ export function fillPage(address, { replace = false, fromMemory = false } = {}) 
     input.value = address;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const run = input.dataset.walletRun && document.getElementById(input.dataset.walletRun);
-    if (run && !run.disabled) run.click();
+    // data-wallet-run-needs="<id> ...": the other boxes the run button needs. Empty: no run, so the page does not
+    // greet a person with an error they did not cause (game kit: "Paste the game's address first").
+    const needs = (input.dataset.walletRunNeeds ?? '').split(/\s+/).filter(Boolean);
+    const ready = needs.every((id) => document.getElementById(id)?.value?.trim());
+    if (run && !run.disabled && ready) run.click();
   }
   document.dispatchEvent(new CustomEvent('koinos-tools:wallet', { detail: { chain: 'koinos', address } }));
 }

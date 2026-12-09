@@ -449,12 +449,28 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "get-koin",
+  "page": "get-koin",
+  "name": "Get KOIN safely",
+  "icon": "🧭",
+  "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
  },
  {
   "id": "mana-budget",
@@ -486,6 +502,14 @@ export const TOOLS = [
   "name": "Why won't it send?",
   "icon": "🧯",
   "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
  }
 ];

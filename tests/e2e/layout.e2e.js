@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { rootOf } from '../../site/assets/families.js';
 import { createSiteServer } from '../../scripts/serve.js';
 import { buildSite } from '../../scripts/build-site.js';
 
@@ -92,12 +93,19 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
   // A live upgrade has no card of its own: it lives on the page of the tool it upgrades.
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && !(t.kind === 'upgrade' && t.status === 'live'));
+  // Tools that work together are one card for their page of tabs (fix 20): only the first tab has a card.
+  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && !(t.kind === 'upgrade' && t.status === 'live'))
+    .filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
     await page.goto(base);
     await page.waitForSelector('#hub-search');
+    // Carl, 2026-12-09: the home page shows group cards; every tool's card waits folded until a search
+    assert.equal(await page.locator('#all-tools-fold[open]').count(), 0);
+    assert.equal(await page.locator('.tool-card:visible').count(), 0);
+    assert.ok(await page.locator('.group-card').count() >= 5);
+    assert.equal(await page.locator('a.pocket-banner[href="https://pocket-signer.github.io/"]').count(), 1);
     const ids = await page.$$eval('.tool-card', (cards) => cards.map((c) => c.dataset.id));
     assert.equal(ids.length, tools.length);
     assert.equal(new Set(ids).size, tools.length);
@@ -125,6 +133,7 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     // the "What do you want to do?" tiles each go to a live page or a group
     for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
       if (href.startsWith('#')) assert.ok(await page.locator(href).count(), href);
+      else if (href.startsWith('contents/?group=')) assert.ok(await page.locator(`.group-card[data-group="${href.split('=')[1]}"]`).count(), href);
       else assert.ok(live.some((t) => href === `./${t.page}/`), href);
     }
     // a search can come in the link
@@ -412,11 +421,22 @@ test('table of contents: parts and numbered sections, filter, links from the top
     assert.equal(await page.locator('.site-menu-link[href$="contents/"]').count(), 1);
     await page.click('.site-menu >> nth=0 >> summary');
     assert.ok(await page.locator('.site-menu[open] .site-menu-head', { hasText: 'Stay safe' }).isVisible());
-    await page.click('.site-menu[open] .site-menu-all');
-    await page.waitForURL(/contents\/#part-wallet$/);
+    // one All tools menu: every live tool (or its family's tabs) is in it, so every page is two clicks away
+    const inMenu = await page.$$eval('.site-menu[open] a', (links) => links.map((a) => new URL(a.href).pathname));
+    for (const t of JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((x) => x.status === 'live' && x.page)) {
+      assert.ok(inMenu.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is in the All tools menu`);
+    }
+    assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.github.io/"]').count(), 1);
+    await page.click('.site-menu[open] .mega-group >> nth=0');
+    await page.waitForURL(/contents\/\?group=wallet$/);
+    // a group's own page: only that group, its name as the title
+    await page.waitForSelector('.toc-part');
+    assert.match(await page.textContent('h1'), /Wallet/);
+    assert.equal(await page.locator('.toc-part:visible:not(#part-more)').count(), 1);
+    assert.equal(await page.locator('#part-wallet').isVisible(), true);
     // the hub: section headings, and a search hides a section with no match
     await page.goto(base);
-    await page.waitForSelector('.hub-topic');
+    await page.waitForSelector('.hub-topic', { state: 'attached' });
     await page.fill('#hub-search', 'portfolio');
     await page.waitForFunction(() => document.querySelector('.hub-topic-block[data-topic="safe"]').hidden);
     assert.equal(await page.locator('.hub-topic-block[data-topic="see"]').isVisible(), true);

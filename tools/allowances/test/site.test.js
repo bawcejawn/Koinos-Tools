@@ -109,7 +109,7 @@ test('package.json and CI run the end-to-end test, including the browser test', 
   assert.match(pkg.devDependencies.playwright, /^\d+\.\d+\.\d+$/);
   const ci = read('.github/workflows/ci.yml');
   assert.match(ci, /npm run test:allowances/);
-  assert.match(ci, /playwright install --with-deps chromium/);
+  assert.match(ci, /node scripts\/install-browser\.js/); // installs chromium --with-deps, with retries
 });
 
 test('the README documents every export', async () => {
@@ -126,4 +126,11 @@ test('item 75: the page offers a free approval alert for the wallet it checked',
   const js = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
   assert.match(html, /<a id="approval-alert" href="\.\.\/event-recipes\/\?recipe=approvals">/);
   assert.match(js, /alertLink\.href = `\.\.\/event-recipes\/\?recipe=approvals&address=\$\{encodeURIComponent\(view\.owner\)\}`/);
+});
+
+test('the page says approvals are not the wallet\'s "connected sites" list (Carl, 2026-12-09)', () => {
+  const html = readFileSync(new URL('../../../site/allowances/index.html', import.meta.url), 'utf8');
+  const what = html.slice(html.indexOf('<h2>What it is</h2>'), html.indexOf('<h2>Why it matters</h2>'));
+  assert.match(what, /Not the same as “connected sites”/);
+  assert.match(what, /stay until you cancel them here/);
 });

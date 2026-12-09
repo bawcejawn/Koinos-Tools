@@ -34,6 +34,14 @@ export const WALLETS = Object.freeze([
     catch: 'It keeps nothing, so you need your key or backup file each time. Use it only on its own site.',
   },
   {
+    id: 'guest', icon: '📖', name: 'Guest wallet (picture book)', kind: 'Practice wallet in the story (Koinos Tools)',
+    where: ['phone', 'computer'], backup: 'file',
+    site: 'https://sams-koinos-book.github.io/',
+    good: 'Made for you in one tap inside Sam\'s Big Koinos Day, with no app to install. Try every step on a practice chain, then claim free BUN and FLOUR for real, with the Mana paid for you.',
+    how: 'Open the picture book, make the guest wallet on the first pages, then press Download backup.',
+    catch: 'It lives in that one browser. Clear the browser\'s data without the backup file and it is gone. For learning and small amounts only: move anything you keep to Kondor or KOIN Vault.',
+  },
+  {
     id: 'cli', icon: '⌨️', name: 'Koinos CLI', kind: 'Command line (for developers)',
     where: ['computer'], backup: 'seed',
     site: 'https://github.com/koinos/koinos-cli',
@@ -47,14 +55,14 @@ export const WALLETS = Object.freeze([
 export const QUESTIONS = Object.freeze([
   { id: 'device', ask: 'Where will you use Koinos most?', answers: [{ id: 'computer', label: '💻 On a computer' }, { id: 'phone', label: '📱 On my phone' }] },
   { id: 'backup', ask: 'How do you want to get back in if you lose your device?', answers: [{ id: 'seed', label: '📜 A seed phrase I write on paper' }, { id: 'passkey', label: '👆 My fingerprint or face (passkey)' }] },
-  { id: 'use', ask: 'What do you want to do first?', answers: [{ id: 'apps', label: '🧩 Use apps and this site' }, { id: 'send', label: '💸 Just hold and send KOIN' }, { id: 'build', label: '🛠️ Build or test contracts' }] },
+  { id: 'use', ask: 'What do you want to do first?', answers: [{ id: 'apps', label: '🧩 Use apps and this site' }, { id: 'send', label: '💸 Just hold and send KOIN' }, { id: 'build', label: '🛠️ Build or test contracts' }, { id: 'learn', label: '🎓 Just learn and try Koinos' }] },
 ]);
 
 const byId = (id) => WALLETS.find((w) => w.id === id);
 
 /**
  * The best wallet for these answers, and a second one worth having.
- * answers: { device: 'computer'|'phone', backup: 'seed'|'passkey', use: 'apps'|'send'|'build' }.
+ * answers: { device: 'computer'|'phone', backup: 'seed'|'passkey', use: 'apps'|'send'|'build'|'learn' }.
  * Returns { pick, also, why } or null when an answer is missing or unknown.
  */
 export function recommend(answers = {}) {
@@ -63,6 +71,9 @@ export function recommend(answers = {}) {
   const { device, backup, use } = answers;
   if (use === 'build') {
     return { pick: byId('cli'), also: byId('kondor'), why: 'You want to build: the command line does uploads and scripts, and Kondor lets you try your app like a user would.' };
+  }
+  if (use === 'learn') {
+    return { pick: byId('guest'), also: backup === 'passkey' ? byId('koin-vault') : byId('kondor'), why: 'You want to learn first: the picture book makes a guest wallet in one tap and walks you through every step on a practice chain. Download its backup, and move anything you keep to a full wallet.' };
   }
   if (backup === 'passkey') {
     return { pick: byId('koin-vault'), also: device === 'computer' ? byId('kondor') : byId('pocket-signer'), why: 'You want no seed phrase: KOIN Vault opens with your fingerprint or face. Turn on your phone\'s passkey backup.' };
