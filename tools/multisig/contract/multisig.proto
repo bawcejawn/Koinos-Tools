@@ -82,6 +82,10 @@ message uint64 {
   uint64 value = 1 [jstype = JS_STRING];
 }
 
+message busy_lock {
+  bytes transaction = 1;
+}
+
 message proposal_event {
   string kind = 1;
   uint64 id = 2 [jstype = JS_STRING];

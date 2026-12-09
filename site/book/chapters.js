@@ -405,6 +405,12 @@ export const CHAPTERS = [
         toy: 'escrow',
       },
       {
+        id: 'why-wont-it-send',
+        text: 'Mia presses Send, but nothing happens. Is it stuck? Sam checks: one send is waiting, and Mana is low. Wait a minute, then it works.',
+        scene: { bg: 'market', cast: ['mia:think', 'sam:point'], props: ['bolt', 'magnifier'], say: 'Just wait!' },
+        tools: ['why-wont-it-send'],
+      },
+      {
         id: 'big-hat',
         text: "A stranger in a big hat offers Sam 1,000 KOIN for the golden recipe. You send first! Sam says: only through escrow. The stranger runs off. Was that a tail?",
         scene: { bg: 'market', cast: ['sam:point:wow'], props: ['chest', 'paws'], say: 'Escrow only!' },

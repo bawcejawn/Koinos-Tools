@@ -11,4 +11,6 @@ export const TEMPLATE_CODE = Object.freeze({
   // Template /2: staking pool options (start date, decaying payout, stake lock time or early exit, limits
   // that only loosen, a bonus reward token).
   '579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6': TEMPLATE,
+  // Same template, busy lock per transaction (audit AB-028): the build to upload.
+  'fedb557f6de884de7f3c6e19e2720ee80d96a0314c8391a311fd284c253fb822': TEMPLATE,
 });

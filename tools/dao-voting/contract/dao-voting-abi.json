@@ -1,16 +1,34 @@
 {
   "methods": {
-    "get_settings": {
+    "get_info": {
       "argument": "dao.empty_object",
-      "return": "dao.settings",
-      "description": "The DAO's fixed rules and number of proposals",
-      "entry_point": 4074626303,
+      "return": "dao.info",
+      "description": "The template name and how many DAOs this contract holds",
+      "entry_point": 3179243600,
       "read_only": true,
-      "entry-point": "0xf2dddcff",
+      "entry-point": "0xbd7f6850",
+      "read-only": true
+    },
+    "get_dao": {
+      "argument": "dao.dao_args",
+      "return": "dao.dao_record",
+      "description": "One DAO: its fixed rules and number of proposals",
+      "entry_point": 1163663968,
+      "read_only": true,
+      "entry-point": "0x455c1a60",
+      "read-only": true
+    },
+    "get_daos": {
+      "argument": "dao.dao_list_args",
+      "return": "dao.daos",
+      "description": "DAOs by number (up to 50); start 0 = from the first or the newest",
+      "entry_point": 494478153,
+      "read_only": true,
+      "entry-point": "0x1d792349",
       "read-only": true
     },
     "get_proposal": {
-      "argument": "dao.id_args",
+      "argument": "dao.proposal_args",
       "return": "dao.proposal",
       "description": "One proposal, its votes and its result now",
       "entry_point": 2869724812,
@@ -21,7 +39,7 @@
     "get_proposals": {
       "argument": "dao.list_args",
       "return": "dao.proposals",
-      "description": "Proposals by number (up to 50); start 0 = from the first or the newest",
+      "description": "A DAO's proposals by number (up to 50); start 0 = from the first or the newest",
       "entry_point": 3561794065,
       "read_only": true,
       "entry-point": "0xd44caa11",
@@ -36,13 +54,13 @@
       "entry-point": "0xf3aae03c",
       "read-only": true
     },
-    "initialize": {
-      "argument": "dao.initialize_args",
-      "return": "dao.empty_object",
-      "description": "Set the rules once, in the deploy transaction (signed by the DAO address)",
-      "entry_point": 1192148610,
+    "create_dao": {
+      "argument": "dao.create_args",
+      "return": "dao.dao_record",
+      "description": "Make a new DAO with fixed rules (signed by its creator, who gets no special powers)",
+      "entry_point": 3837615475,
       "read_only": false,
-      "entry-point": "0x470ebe82",
+      "entry-point": "0xe4bd5d73",
       "read-only": false
     },
     "propose": {
@@ -74,6 +92,10 @@
     }
   },
   "events": {
+    "dao.dao_event": {
+      "type": "dao.dao_record",
+      "argument": "dao.dao_record"
+    },
     "dao.proposal_event": {
       "type": "dao.proposal",
       "argument": "dao.proposal"
@@ -98,6 +120,14 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              }
+            }
+          },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
               }
             }
           },
@@ -141,88 +171,113 @@
               }
             }
           },
-          "initialize_args": {
+          "info": {
             "fields": {
-              "name": {
+              "template": {
                 "type": "string",
                 "id": 1
               },
-              "token": {
-                "type": "bytes",
+              "dao_count": {
+                "type": "uint64",
                 "id": 2,
                 "options": {
-                  "(btype)": "ADDRESS"
-                }
-              },
-              "proposal_threshold": {
-                "type": "uint64",
-                "id": 3,
-                "options": {
                   "jstype": "JS_STRING"
                 }
-              },
-              "quorum": {
-                "type": "uint64",
-                "id": 4,
-                "options": {
-                  "jstype": "JS_STRING"
-                }
-              },
-              "min_days": {
-                "type": "uint32",
-                "id": 5
-              },
-              "max_days": {
-                "type": "uint32",
-                "id": 6
-              },
-              "pass_bps": {
-                "type": "uint32",
-                "id": 7
               }
             }
           },
-          "settings": {
+          "create_args": {
             "fields": {
+              "creator": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
               "name": {
                 "type": "string",
-                "id": 1
+                "id": 2
               },
               "token": {
                 "type": "bytes",
-                "id": 2,
+                "id": 3,
                 "options": {
                   "(btype)": "ADDRESS"
                 }
               },
               "proposal_threshold": {
                 "type": "uint64",
-                "id": 3,
+                "id": 4,
                 "options": {
                   "jstype": "JS_STRING"
                 }
               },
               "quorum": {
                 "type": "uint64",
-                "id": 4,
+                "id": 5,
                 "options": {
                   "jstype": "JS_STRING"
                 }
               },
               "min_days": {
                 "type": "uint32",
-                "id": 5
+                "id": 6
               },
               "max_days": {
                 "type": "uint32",
-                "id": 6
+                "id": 7
               },
               "pass_bps": {
                 "type": "uint32",
+                "id": 8
+              }
+            }
+          },
+          "dao_record": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "name": {
+                "type": "string",
+                "id": 2
+              },
+              "token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "proposal_threshold": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "quorum": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_days": {
+                "type": "uint32",
+                "id": 6
+              },
+              "max_days": {
+                "type": "uint32",
                 "id": 7
               },
-              "template": {
-                "type": "string",
+              "pass_bps": {
+                "type": "uint32",
                 "id": 8
               },
               "proposal_count": {
@@ -231,33 +286,93 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "creator": {
+                "type": "bytes",
+                "id": 10,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "created_at": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "dao_args": {
+            "fields": {
+              "dao": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "dao_list_args": {
+            "fields": {
+              "start": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 2
+              },
+              "descending": {
+                "type": "bool",
+                "id": 3
+              }
+            }
+          },
+          "daos": {
+            "fields": {
+              "daos": {
+                "type": "dao_record",
+                "id": 1,
+                "rule": "repeated"
               }
             }
           },
           "propose_args": {
             "fields": {
+              "dao": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
               "proposer": {
                 "type": "bytes",
-                "id": 1,
+                "id": 2,
                 "options": {
                   "(btype)": "ADDRESS"
                 }
               },
               "title": {
                 "type": "string",
-                "id": 2
+                "id": 3
               },
               "link": {
                 "type": "string",
-                "id": 3
+                "id": 4
               },
               "start_delay_hours": {
                 "type": "uint32",
-                "id": 4
+                "id": 5
               },
               "days": {
                 "type": "uint32",
-                "id": 5
+                "id": 6
               }
             }
           },
@@ -334,32 +449,46 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "dao": {
+                "type": "uint64",
+                "id": 13,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
           "vote_args": {
             "fields": {
-              "proposal": {
+              "dao": {
                 "type": "uint64",
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
                 }
               },
+              "proposal": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
               "voter": {
                 "type": "bytes",
-                "id": 2,
+                "id": 3,
                 "options": {
                   "(btype)": "ADDRESS"
                 }
               },
               "choice": {
                 "type": "uint32",
-                "id": 3
+                "id": 4
               },
               "add": {
                 "type": "uint64",
-                "id": 4,
+                "id": 5,
                 "options": {
                   "jstype": "JS_STRING"
                 }
@@ -368,16 +497,23 @@
           },
           "voter_args": {
             "fields": {
-              "proposal": {
+              "dao": {
                 "type": "uint64",
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
                 }
               },
+              "proposal": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
               "voter": {
                 "type": "bytes",
-                "id": 2,
+                "id": 3,
                 "options": {
                   "(btype)": "ADDRESS"
                 }
@@ -406,11 +542,18 @@
               }
             }
           },
-          "id_args": {
+          "proposal_args": {
             "fields": {
-              "id": {
+              "dao": {
                 "type": "uint64",
                 "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "id": {
+                "type": "uint64",
+                "id": 2,
                 "options": {
                   "jstype": "JS_STRING"
                 }
@@ -419,20 +562,27 @@
           },
           "list_args": {
             "fields": {
-              "start": {
+              "dao": {
                 "type": "uint64",
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
                 }
               },
+              "start": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
               "limit": {
                 "type": "uint32",
-                "id": 2
+                "id": 3
               },
               "descending": {
                 "type": "bool",
-                "id": 3
+                "id": 4
               }
             }
           },
@@ -468,6 +618,13 @@
               "locked": {
                 "type": "uint64",
                 "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "dao": {
+                "type": "uint64",
+                "id": 5,
                 "options": {
                   "jstype": "JS_STRING"
                 }

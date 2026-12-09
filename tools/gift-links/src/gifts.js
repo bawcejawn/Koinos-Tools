@@ -32,7 +32,7 @@ export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  '212c66a4bdc4952770d2b11e533f8fc16be9a8c8aeba3f4599b0144fcb5f5653': TEMPLATE,
+  'd762a74627d7bd2839bad0238f1f7c965fe2fea1057426ea03e8bf83f29ad35d': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 

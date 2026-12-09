@@ -335,6 +335,10 @@ test('FLOUR taxed reward token on a local chain', { timeout: 40 * 60_000 }, asyn
     assert.ok(BigInt(p1.total_shares) > BigInt(p0.total_shares), 'the pool grew');
     t.diagnostic(`run: swapped ${after.flourSwapped}, BUN ${after.pairBought}, into the pool ${after.flourToLp} FLOUR + ${after.pairToLp} BUN, ${after.lpShares} shares; left ${after.waiting} FLOUR, ${after.pairLeft} BUN`);
     await checkBooks('after a run');
+    // AB-026: the run's own BUN allowance for the pool is set back to 0, and FLOUR still reads as proven.
+    const read = await readFlour({ provider, nodeUrl }, FLOUR);
+    assert.equal(read.proven, true, read.reason);
+    assert.deepEqual(read.allowances, { rows: [], complete: true });
   });
 
   await t.test('a run takes at most 0.5% of the pool\'s FLOUR at a time', async () => {

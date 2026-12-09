@@ -16,7 +16,7 @@
     "chain": "node tools/local-chain/src/cli.js start",
     "chain:fund": "node tools/local-chain/src/cli.js fund",
     "chain:stop": "node tools/local-chain/src/cli.js stop",
-    "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js",
+    "test:chain": "npm run build:escrow-contract && node --test tools/local-chain/e2e/chain.e2e.js tools/local-chain/e2e/ignored-failure.e2e.js",
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
     "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
@@ -103,7 +103,7 @@
     "test:token-lock": "npm run build:token-lock-contract && npm run build:token-contract && npm run build:test --prefix tools/token-lock/contract && node --test tools/token-lock/e2e/token-lock.e2e.js",
     "test:wallet-history": "node --test --test-concurrency=1 tools/wallet-history/e2e/wallet-history.e2e.js tools/wallet-history/e2e/page-text.e2e.js",
     "build:book-rewards-contract": "npm ci --prefix tools/book-rewards/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/book-rewards/contract",
-    "test:book-rewards": "npm run build:book-rewards-contract && npm run build:test --prefix tools/book-rewards/contract && node --test tools/book-rewards/e2e/book-rewards.e2e.js",
+    "test:book-rewards": "npm run build:book-rewards-contract && npm run build:dao-contract && npm run build:test --prefix tools/book-rewards/contract && node --test tools/book-rewards/e2e/book-rewards.e2e.js",
     "build:book-sponsor-contract": "npm run build:book-rewards-contract && npm run build:test --prefix tools/book-rewards/contract && npm ci --prefix tools/book-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/book-sponsor/contract",
     "pocket-signer:export": "npm run build:site && node tools/pocket-signer/src/export.js --out tools/pocket-signer/out",
     "test:pocket-signer": "node --test tools/pocket-signer/e2e/pocket-signer-page.e2e.js",
@@ -134,6 +134,7 @@
     "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js",
     "build:game-kit-contract": "npm ci --prefix tools/game-kit/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/game-kit/contract",
     "test:game-kit": "npm run build:game-kit-contract && node --test tools/game-kit/e2e/game-kit-chain.e2e.js tools/game-kit/e2e/game-kit.e2e.js",
+    "test:why-wont-it-send": "node --test tools/why-wont-it-send/e2e/why-wont-it-send.e2e.js",
     "test:mana-budget": "node --test tools/mana-budget/e2e/mana-budget.e2e.js"
   },
   "dependencies": {
