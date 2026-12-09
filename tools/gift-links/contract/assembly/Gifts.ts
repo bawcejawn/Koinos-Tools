@@ -178,6 +178,16 @@ function txId(): Uint8Array {
   return v!.bytes_value;
 }
 
+// Koinos mainnet's chain id and the KOIN contract there (19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK), as bytes.
+const MAINNET_CHAIN_ID: u8[] = [18, 32, 89, 43, 241, 134, 84, 253, 7, 253, 245, 213, 0, 205, 227, 232, 64, 46, 207, 127, 129, 250, 93, 222, 143, 20, 82, 123, 8, 187, 168, 128, 95, 72];
+const MAINNET_KOIN: u8[] = [0, 90, 177, 187, 14, 235, 98, 80, 132, 183, 129, 140, 163, 207, 205, 154, 24, 51, 103, 55, 190, 165, 250, 242, 192];
+
+function bytesOf(a: u8[]): Uint8Array {
+  const b = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) b[i] = a[i];
+  return b;
+}
+
 export class Gifts {
   contractId: Uint8Array = System.getContractId();
 
@@ -351,6 +361,14 @@ export class Gifts {
     return this._get(args.id);
   }
 
+  // The gift a link's key opens, straight from the key's record: gifts claimed TO the key's address can't push
+  // it out of view (audit AB-015). An empty gift (id 0) when the key never made one.
+  get_gift_by_key(args: gifts.key_args): gifts.gift {
+    const id = this.keys.get(args.key)!.value;
+    if (id == 0) return new gifts.gift();
+    return this._get(id);
+  }
+
   get_gifts(args: gifts.list_args): gifts.gifts {
     const out = new gifts.gifts();
     const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
@@ -506,6 +524,10 @@ export class Gifts {
       "upload the gift contract with all three 'authorizes' options on, so its key can never act for it"
     );
     System.require(isAddress(args.koin) && !Arrays.equal(args.koin, this.contractId), "koin: the KOIN contract's address");
+    // On mainnet only the real KOIN is accepted, so no other app can be fooled by a copy set up with a fake (AB-017).
+    if (Arrays.equal(System.getChainId(), bytesOf(MAINNET_CHAIN_ID))) {
+      System.require(Arrays.equal(args.koin, bytesOf(MAINNET_KOIN)), "koin: on mainnet this must be KOIN, 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK");
+    }
     const meta2 = System.getContractMetadata(args.koin);
     System.require(meta2 != null && meta2!.hash.length > 0, "koin: no contract at that address");
     const n = new gifts.info();

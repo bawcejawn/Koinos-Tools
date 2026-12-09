@@ -260,6 +260,27 @@ export namespace gifts {
     id: u64 = 0;
   }
 
+  export class key_args {
+    static encode(message: key_args, writer: Writer): void {
+      if (message.key.length != 0) { writer.uint32(10); writer.bytes(message.key); }
+    }
+
+    static decode(reader: Reader, length: i32): key_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new key_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.key = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    key: Uint8Array = new Uint8Array(0);
+  }
+
   export class list_args {
     static encode(message: list_args, writer: Writer): void {
       if (message.start != 0) { writer.uint32(8); writer.uint64(message.start); }

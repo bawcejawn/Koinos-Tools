@@ -12,7 +12,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
-  findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
+  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET, LIMITS as PAY_LIMITS, cleanNote, formatAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
@@ -262,7 +262,7 @@ async function showMine() {
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) return;
     const now = await chainNow(p);
-    const mine = (await listAccountGifts({ provider: p, contract: contract(), account: state.connected, limit: 20 })).filter((g) => g.giver === state.connected);
+    const { gifts: mine, more } = await listGiverGifts({ provider: p, contract: contract(), giver: state.connected });
     const metas = {};
     for (const g of mine) if (!metas[g.token]) metas[g.token] = await readTokenMeta(url, p, g.token).catch(() => null);
     for (const g of mine) {
@@ -275,7 +275,7 @@ async function showMine() {
       }
       list.append(item);
     }
-    say('mine-status', mine.length ? '' : 'No gifts made from this wallet yet.');
+    say('mine-status', mine.length ? (more ? 'Showing your 20 newest gifts.' : '') : 'No gifts made from this wallet yet.');
   } catch (e) {
     say('mine-status', plainError(e), 'bad');
   }
