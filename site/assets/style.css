@@ -703,6 +703,15 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Plain-word glossary (item 106). */
+.glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.glossary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+.glossary-card { border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; scroll-margin-top: 6rem; }
+.glossary-card h3 { margin: .2rem 0; }
+.glossary-card p { margin: .3rem 0; }
+.glossary-pic { font-size: 2rem; line-height: 1; }
+.glossary-here { outline: 3px solid #f5b400; }
 /* Contract safety check (item 68): five questions, one big answer each */
 .safety { margin-top: 1rem; }
 .safety-verdict { font-size: 1.1rem; font-weight: 700; padding: .7rem .9rem; border-radius: 10px; border-left: 6px solid var(--border); background: var(--card); }
@@ -742,3 +751,11 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Game kit: a game's top 10 */
+.game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }
+.game-board li { padding: 0.3rem 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.game-board li.me { font-weight: 600; }
+.game-board li.empty { list-style: none; color: var(--muted, #666); }
+.game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
+.game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }

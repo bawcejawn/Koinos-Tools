@@ -425,12 +425,28 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "glossary",
+  "page": "glossary",
+  "name": "Plain-word glossary",
+  "icon": "🔤",
+  "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
  },
  {
   "id": "why-wont-it-send",
