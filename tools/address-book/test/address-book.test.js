@@ -163,7 +163,9 @@ test('check: a saved, used plain wallet with an @name is fine', async () => {
   assert.equal(r.verdict.level, 'ok');
   assert.equal(r.label, 'Mom');
   const text = r.findings.map((f) => `${f.level}:${f.text}`);
-  assert.ok(text.includes('ok:In your address book as "Mom".'));
+  // AB-019: the book is a note, never an "ok" by itself (another page of this web address could plant it)
+  assert.ok(text.includes('info:Saved in your address book on this browser as "Mom". The book is only a note: it does not prove this is the right address.'));
+  assert.ok(!r.findings.some((f) => f.level === 'ok' && /address book/.test(f.text)));
   assert.ok(text.includes('info:This is a plain wallet (not a contract): whoever holds its key controls what is sent to it.'));
   assert.ok(text.includes('info:It has been used (1 entries in its history).'));
   assert.ok(text.includes('info:Its @names: @mom.koinos.'));
@@ -236,4 +238,11 @@ test('verdict', () => {
   assert.equal(verdictOf([]).level, 'ok');
   assert.equal(verdictOf([{ level: 'info' }, { level: 'warning' }]).level, 'warning');
   assert.equal(verdictOf([{ level: 'danger' }, { level: 'ok' }]).text, 'Stop: read the red warning before you send anything here.');
+});
+
+test('check: an address planted in the book never turns a contract nobody lists into an "ok" (AB-019)', async () => {
+  const book = await saveEntry(emptyBook(), { address: NEW, label: 'Mom' });
+  const r = await checkAddress(NEW, { url: 'http://node', book, knowledge, fetchFn: node({ history: {} }) });
+  assert.equal(r.verdict.level, 'warning', 'nobody ever used it: still amber, even though it is "Mom" in the book');
+  assert.ok(r.findings.every((f) => f.level !== 'ok'));
 });

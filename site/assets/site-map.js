@@ -447,5 +447,13 @@ export const TOOLS = [
   "icon": "⏳",
   "tagline": "How many plays are left, and when more come",
   "category": "developer"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
  }
 ];
