@@ -17,6 +17,7 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
+import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 
@@ -283,6 +284,32 @@ export function parseDate(text, label = 'Date') {
 
 // ---------- building actions ----------
 
+/** How a token lock of this template takes deposits: 'pull' for template /3 (it takes them itself), else 'transfer'. */
+export function depositStyleFor(template) {
+  return template === TEMPLATE ? 'pull' : 'transfer';
+}
+
+/** Whether a token has KCS-4 approve: reading its allowance answers (any address pair will do). */
+export async function tokenHasApprove(provider, token) {
+  if (!ADDRESS.test(String(token))) throw new Error('The token is not a Koinos address.');
+  const self = utils.decodeBase58(token);
+  try {
+    await provider.readContract({ contract_id: token, entry_point: 0x32f09fa1, args: utils.encodeBase64url(new Uint8Array([0x0a, 25, ...self, 0x12, 25, ...self])) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The deposit style for one token on one token lock: template /3 with a token that has approve -> 'approve',
+ * /3 without -> 'pull', older builds -> 'transfer'. hasApprove(token) answers whether the token has approve.
+ */
+export async function depositStyle(template, token, hasApprove) {
+  if (depositStyleFor(template) === 'transfer') return 'transfer';
+  return (await hasApprove(token)) ? 'approve' : 'pull';
+}
+
 /**
  * Builds one action -> { operations, lines } (lines = plain sentences of what it does). Pure: nothing
  * is signed or sent. ctx: { locker, wallet, nowMs, token: { symbol, decimals } (the token involved),
@@ -295,7 +322,15 @@ export async function buildAction(kind, params, ctx) {
   if (!ADDRESS.test(String(wallet))) throw new Error('Connect your wallet first.');
   const fns = lockContract(locker).functions;
   const op = async (name, args) => (await fns[name](args, { onlyOperation: true })).operation;
-  const transfer = async (token, amount) => (await tokenContract(token).functions.transfer({ from: wallet, to: locker, value: String(amount) }, { onlyOperation: true })).operation;
+  // How tokens go in (AB-030): template /3 takes them itself, so the wallet only adds an approve for tokens
+  // that have one ('approve') or nothing ('pull'); older builds count what was sent first ('transfer').
+  const style = ctx.depositStyle;
+  const depositOps = async (token, amount) => {
+    if (style === 'transfer') return [(await tokenContract(token).functions.transfer({ from: wallet, to: locker, value: String(amount) }, { onlyOperation: true })).operation];
+    if (style === 'approve') return [(await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: wallet, spender: locker, value: String(amount) }, { onlyOperation: true })).operation];
+    if (style === 'pull') return [];
+    throw new Error('Open the token lock again: it is not known yet how this token lock takes tokens.');
+  };
   const now = BigInt(ctx.nowMs ?? Date.now());
   const sym = ctx.token?.symbol ?? '';
   const dec = ctx.token?.decimals ?? 0;
@@ -341,11 +376,11 @@ export async function buildAction(kind, params, ctx) {
         `Only ${beneficiary === wallet ? 'your wallet' : beneficiary} can receive it. Nobody can cancel the lock or take the tokens back early.`,
       ];
       return {
-        operations: [await transfer(token, amount), await op('create_lock', {
+        operations: [...await depositOps(token, amount), await op('create_lock', {
           token, beneficiary, amount: String(amount), start_ms: String(start), cliff_ms: String(cliff), end_ms: String(end), title: t, creator: wallet,
         })],
         lines,
-        deposit: { token, amount },
+        deposit: { token, amount, style },
       };
     }
     case 'claim_lock': {
@@ -431,9 +466,9 @@ export async function buildAction(kind, params, ctx) {
       const ms = BigInt(Math.round(d * 86_400_000));
       if (ms < BigInt(LIMITS.minRewardMs) || ms > BigInt(LIMITS.maxRewardMs)) throw new Error('Days: from 1 minute (0.0007) to 5 years (1825).');
       return {
-        operations: [await transfer(pool.bonusToken, amount), await op('fund_bonus', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
+        operations: [...await depositOps(pool.bonusToken, amount), await op('fund_bonus', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
         lines: [rewardLine(show(amount), d, pool.bonusPeriodEndMs, now > pool.startMs ? now : pool.startMs, ms).replace('of rewards', 'of bonus rewards')],
-        deposit: { token: pool.bonusToken, amount },
+        deposit: { token: pool.bonusToken, amount, style },
       };
     }
     case 'claim_bonus': {
@@ -483,9 +518,9 @@ export async function buildAction(kind, params, ctx) {
         ? `Send ${show(amount)} of rewards to the pool${pool.unallocated > 0n ? ` (plus ${show(pool.unallocated)} given back by early leavers)` : ''}, paid out over ${days} day(s) from ${new Date(Number(from)).toLocaleString()}, the rate halving ${pool.decaySteps} times, so early stakers get more. You can not take them back.`
         : rewardLine(show(amount), days, pool.periodEndMs, from, ms);
       return {
-        operations: [await transfer(pool.rewardToken, amount), await op('fund_pool', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
+        operations: [...await depositOps(pool.rewardToken, amount), await op('fund_pool', { id: String(pool.id), amount: String(amount), duration_ms: String(ms) })],
         lines: [line],
-        deposit: { token: pool.rewardToken, amount },
+        deposit: { token: pool.rewardToken, amount, style },
       };
     }
     case 'stake': {
@@ -493,7 +528,7 @@ export async function buildAction(kind, params, ctx) {
       if (!pool) throw new Error('Open the pool first.');
       const amount = amountOf(params.amount);
       return {
-        operations: [await transfer(pool.stakeToken, amount), await op('stake', { id: String(pool.id), staker: wallet, amount: String(amount) })],
+        operations: [...await depositOps(pool.stakeToken, amount), await op('stake', { id: String(pool.id), staker: wallet, amount: String(amount) })],
         lines: [
           `Stake ${show(amount)} in pool ${pool.id}.`,
           (pool.lockMs ?? 0n) > 0n
@@ -501,7 +536,7 @@ export async function buildAction(kind, params, ctx) {
             : 'You can take it back at any time.',
           ...((pool.minStake ?? 0n) > 0n && (ctx.stake?.staked ?? 0n) + amount < pool.minStake ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
         ],
-        deposit: { token: pool.stakeToken, amount },
+        deposit: { token: pool.stakeToken, amount, style },
       };
     }
     case 'unstake': {
@@ -643,7 +678,8 @@ export function verifySetupTransaction(tx, { locker, operations }, expect = {}) 
 
 /**
  * Throws unless tx is exactly the action that was built, paid by `wallet`: calls to the token lock only,
- * plus (for a deposit) one transfer of the token, from the wallet to the token lock, first.
+ * plus (for a deposit) first one approve of the token for the token lock (template /3, tokens with approve), or one
+ * transfer of the token to the token lock (older builds); template /3 with a token without approve adds nothing.
  */
 export function verifyActionTransaction(tx, { wallet, locker, operations, deposit }, expect = {}) {
   checkHeader(tx?.header ?? {}, wallet, expect, refuser);
@@ -652,8 +688,9 @@ export function verifyActionTransaction(tx, { wallet, locker, operations, deposi
   ops.forEach((o, i) => {
     const call = o?.call_contract;
     if (!call || Object.keys(o).length !== 1) refuser('an operation is not a contract call');
-    if (deposit && i === 0) {
-      if (call.contract_id !== deposit.token || call.entry_point !== TRANSFER) refuser('the first operation is not the token transfer');
+    if (deposit && i === 0 && deposit.style !== 'pull') {
+      const entry = deposit.style === 'approve' ? APPROVE_ENTRY : deposit.style === 'transfer' ? TRANSFER : -1;
+      if (call.contract_id !== deposit.token || call.entry_point !== entry) refuser(`the first operation is not the token ${deposit.style ?? 'deposit'}`);
     } else if (call.contract_id !== locker) refuser('it calls another contract');
   });
   if (!same(ops, operations)) refuser('the operations were changed');
@@ -783,6 +820,10 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
   const read = await readTokenLock({ provider, nodeUrl }, locker);
   if (!read.isTokenLock || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a token lock.'} Nothing was sent.`);
   if (built.deposit) {
+    const want = depositStyleFor(read.info?.template);
+    if (want === 'transfer' ? built.deposit.style !== 'transfer' : built.deposit.style === 'transfer') {
+      throw new Error('This token lock takes tokens in another way than this action was built for. Open the token lock again. Nothing was sent.');
+    }
     // Never put tokens where an old allowance of the token lock's address could take them.
     await assertNoAllowances(provider, locker, [built.deposit.token], { network });
   }

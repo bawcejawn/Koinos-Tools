@@ -15,8 +15,9 @@ import { fileURLToPath } from 'node:url';
 import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { ENTRY, TOKEN_LOCK_ABI } from '../src/abi.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
-  SCALE, TEMPLATE, TEMPLATE_SHA256, buildAction, checkLockerAllowances, listLocks, listPools, readLock, readPool, readStake, readToken, readTokenLock, sendAction, setupTokenLock,
+  SCALE, TEMPLATE, TEMPLATE_SHA256, buildAction, checkLockerAllowances, listLocks, listPools, readLock, readPool, readStake, readToken, readTokenLock, sendAction, setupTokenLock, depositStyle, tokenHasApprove,
 } from '../src/lock.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX } from '../../local-chain/src/fuzz.js';
@@ -71,7 +72,9 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const tknInfo = await readToken(provider, TKN);
   const koinInfo = await readToken(provider, KOIN);
   const act = async (signer, kind, params, ctx = {}) => {
-    const built = await buildAction(kind, params, { locker: LOCKER, wallet: signer.getAddress(), nowMs: Number(await headMs()), token: tknInfo, ...ctx });
+    const token = params.token ?? ctx.pool?.[{ stake: 'stakeToken', fund_pool: 'rewardToken', fund_bonus: 'bonusToken' }[kind]];
+    const style = token ? await depositStyle(TEMPLATE, token, (x) => tokenHasApprove(provider, x)) : undefined;
+    const built = await buildAction(kind, params, { locker: LOCKER, wallet: signer.getAddress(), nowMs: Number(await headMs()), token: tknInfo, depositStyle: style, ...ctx });
     return sendAction({ provider, nodeUrl, signer, locker: LOCKER, built, network: 'test' });
   };
   // A raw transaction, to try what the page would never build.
@@ -85,6 +88,10 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   };
   const lockFns = (signer) => new Contract({ id: LOCKER, abi: TOKEN_LOCK_ABI, provider, signer }).functions;
   const op = async (signer, name, args) => (await lockFns(signer)[name](args, { onlyOperation: true })).operation;
+  // Template /3 takes deposits itself: the wallet adds only an approve, for tokens that have one (AB-030).
+  const depositOps = async (signer, token, from, value, locker = LOCKER) => ((await tokenHasApprove(provider, token))
+    ? [(await new Contract({ id: token, abi: TOKEN_APPROVE_ABI, provider, signer }).functions.approve({ owner: from, spender: locker, value: String(value) }, { onlyOperation: true })).operation]
+    : []);
   const transferOp = async (signer, token, from, to, value) => (await new Contract({ id: token, abi: utils.tokenAbi, provider, signer }).functions.transfer({ from, to, value: String(value) }, { onlyOperation: true })).operation;
   const date = (ms) => new Date(Number(ms)).toISOString();
   // A test "dApp" contract: a call to it with [address][entry][args] makes that call.
@@ -116,18 +123,46 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     setupDone = done;
     assert.equal(done.read.proven, true, 'its set-up transaction is found and checked on the chain');
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
-    assert.equal(done.read.knownTemplate, 'koinos-tools-token-lock/2');
+    assert.equal(done.read.knownTemplate, 'koinos-tools-token-lock/3');
     assert.equal(done.read.sealed, true);
     assert.equal(done.read.info.name, 'Test locks');
     t.diagnostic(`set up used ${done.rcUsed} rc, usage ${JSON.stringify(done.usage, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
     await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Again', network: 'test' }), /already has a contract/);
   });
 
-  await t.test('a lock without the tokens sent in the same transaction is refused', async () => {
+  await t.test('attack (AB-030): tokens already in a token lock (the upload\'s spare KOIN, a mistaken send) can never be booked as a deposit', async () => {
+    // A second token lock, set up the page's way: the upload leaves spare KOIN on its address.
+    const key2 = await chain.newAccount({ koin: '500', token: '0' });
+    key2.provider = provider;
+    const L2 = (await setupTokenLock({ provider, nodeUrl, signer: key2, bytecode, name: 'Spare', network: 'test' })).locker;
     const now = await headMs();
-    await assert.rejects(raw(alice, [await op(alice, 'create_lock', {
-      token: TKN, beneficiary: BOB, amount: String(5n * E8), start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
-    })]), /send the tokens to the token lock in the same transaction/);
+    const koinBal = async (a) => balance(a, KOIN);
+    const held2 = async (token) => BigInt((await new Contract({ id: L2, abi: TOKEN_LOCK_ABI, provider }).functions.held({ address: token })).result?.value ?? '0');
+    const spare = await koinBal(L2);
+    assert.ok(spare > 0n, 'the set-up leaves spare KOIN on the token lock');
+    // Someone sends TKN there by mistake.
+    await raw(alice, [await transferOp(alice, TKN, ALICE, L2, 5n * E8)]);
+    const lockFor = async (token, amount) => ({ call_contract: { ...(await op(alice, 'create_lock', {
+      token, beneficiary: ALICE, amount: String(amount), start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
+    })).call_contract, contract_id: L2 } });
+    // Booking the stray TKN without an approve: the contract tries to take the tokens from Alice, and the token says no.
+    await assert.rejects(raw(alice, [await lockFor(TKN, 5n * E8)]), /refused to move the tokens here|authoriz/i);
+    // KOIN: Alice signs, so KOIN lets the contract take her own KOIN; the spare KOIN is never booked.
+    const aliceKoin = await koinBal(ALICE);
+    await raw(alice, [await lockFor(KOIN, spare)]);
+    assert.equal(await koinBal(L2), spare * 2n, 'the lock holds Alice\'s KOIN on top of the spare');
+    assert.ok(await koinBal(ALICE) <= aliceKoin - spare, 'the KOIN came from Alice');
+    assert.equal(await held2(KOIN), spare, 'only Alice\'s deposit is owed');
+    // Control: the TKN lock with the approve works and takes exactly the amount from Alice.
+    const aliceTkn = await balance(ALICE);
+    await raw(alice, [...await depositOps(alice, TKN, ALICE, 1n, L2), await lockFor(TKN, 1n)]);
+    assert.equal(await balance(ALICE), aliceTkn - 1n);
+    assert.equal(await balance(L2), 5n * E8 + 1n);
+    assert.equal(await held2(TKN), 1n, 'the stray TKN is owed to nobody');
+  });
+
+  await t.test('a lock with bad settings is refused', async () => {
+    const now = await headMs();
     await assert.rejects(raw(alice, [await op(alice, 'create_lock', {
       token: BOB, beneficiary: BOB, amount: '1', start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
     })]), /must be a token contract/);
@@ -136,10 +171,10 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     })]), /authoriz/i);
     // A vesting start far in the past (a fake "already mostly unlocked" lock) and the token lock as the
     // receiving wallet are refused, even with the tokens sent.
-    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'create_lock', {
+    await assert.rejects(raw(alice, [...await depositOps(alice, TKN, ALICE, 1n), await op(alice, 'create_lock', {
       token: TKN, beneficiary: BOB, amount: '1', start_ms: '1', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
     })]), /start date can not be in the past/);
-    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'create_lock', {
+    await assert.rejects(raw(alice, [...await depositOps(alice, TKN, ALICE, 1n), await op(alice, 'create_lock', {
       token: TKN, beneficiary: LOCKER, amount: '1', start_ms: '0', cliff_ms: '0', end_ms: String(now + 60_000n), title: '', creator: ALICE,
     })]), /can not be the token lock/);
     assert.equal(await balance(LOCKER), 0n);
@@ -231,11 +266,11 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(pool.admin, ALICE);
     // Only the admin can add rewards.
     await assert.rejects(buildAction('fund_pool', { amount: '600', days: '1' }, { locker: LOCKER, wallet: BOB, token: tknInfo, pool }), /Only the pool's admin/);
-    await assert.rejects(raw(bob, [await transferOp(bob, TKN, BOB, LOCKER, 600n * E8), await op(bob, 'fund_pool', { id: '1', amount: String(600n * E8), duration_ms: '60000' })]), /authoriz/i);
+    await assert.rejects(raw(bob, [...await depositOps(bob, TKN, BOB, 600n * E8), await op(bob, 'fund_pool', { id: '1', amount: String(600n * E8), duration_ms: '60000' })]), /authoriz/i);
     // Rewards with nobody staking wait: the payout clock does not run.
     await act(alice, 'fund_pool', { amount: '600', days: String(60 / 86400) }, { pool });
     // The admin can not slow down a running payout by adding a crumb over a long time.
-    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'fund_pool', { id: '1', amount: '1', duration_ms: String(1000n * 86_400_000n) })]), /would slow down the payout/);
+    await assert.rejects(raw(alice, [...await depositOps(alice, TKN, ALICE, 1n), await op(alice, 'fund_pool', { id: '1', amount: '1', duration_ms: String(1000n * 86_400_000n) })]), /would slow down the payout/);
     await sleep(5_000);
     await act(bob, 'stake', { amount: '300' }, { pool: await readPool(provider, LOCKER, pool.id) });
     await act(alice, 'stake', { amount: '100' }, { pool: await readPool(provider, LOCKER, pool.id) });
@@ -318,7 +353,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // Refused lock dates: start at the u64 limit, an end past 100 years, a cliff before the start.
     const now = await headMs();
-    const badLock = async (start, cliff, end) => raw(alice, [await transferOp(alice, BIG, ALICE, LOCKER, 1n),
+    const badLock = async (start, cliff, end) => raw(alice, [...await depositOps(alice, BIG, ALICE, 1n),
       await op(alice, 'create_lock', { token: BIG, beneficiary: ALICE, amount: '1', start_ms: String(start), cliff_ms: String(cliff), end_ms: String(end), title: '', creator: ALICE })]);
     await assert.rejects(badLock(U64_MAX, U64_MAX, U64_MAX));
     await assert.rejects(badLock(now, now, now + 101n * 365n * 86_400_000n), /100 years/);
@@ -328,13 +363,13 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RWD, title: 'max' })]);
     const pools = await listPools(provider, LOCKER);
     const P = pools.find((p) => p.stakeToken === BIG).id;
-    const stake = async (s, who, amount) => raw(s, [await transferOp(s, BIG, who, LOCKER, amount), await op(s, 'stake', { id: String(P), staker: who, amount: String(amount) })]);
+    const stake = async (s, who, amount) => raw(s, [...await depositOps(s, BIG, who, amount), await op(s, 'stake', { id: String(P), staker: who, amount: String(amount) })]);
     await stake(carol, CAROL, 1n);
     await stake(bob, BOB, HALF);
     // The whole u64 range of rewards over the shortest time.
-    await raw(alice, [await transferOp(alice, RWD, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(P), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    await raw(alice, [...await depositOps(alice, RWD, ALICE, U64_MAX), await op(alice, 'fund_pool', { id: String(P), amount: U64_MAX.toString(), duration_ms: '60000' })]);
     // Not even one more unit fits.
-    await assert.rejects(raw(alice, [await transferOp(alice, RWD, ALICE, LOCKER, 0n), await op(alice, 'fund_pool', { id: String(P), amount: '1', duration_ms: '60000' })]));
+    await assert.rejects(raw(alice, [...await depositOps(alice, RWD, ALICE, 0n), await op(alice, 'fund_pool', { id: String(P), amount: '1', duration_ms: '60000' })]));
     // A dust staker pokes the pool again and again during the payout (each one rounds a little down).
     for (let k = 0; k < 10; k++) await stake(carol, CAROL, 1n);
     let pool = await readPool(provider, LOCKER, P);
@@ -378,11 +413,11 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const BON = await launchMax('BON');
     await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RW2, title: 'max decay', schedule: 1, decay_steps: 8, bonus_token: BON })]);
     const D = (await listPools(provider, LOCKER)).find((p) => p.title === 'max decay').id;
-    const stakeD = async (s, who, amount) => raw(s, [await transferOp(s, BIG, who, LOCKER, amount), await op(s, 'stake', { id: String(D), staker: who, amount: String(amount) })]);
+    const stakeD = async (s, who, amount) => raw(s, [...await depositOps(s, BIG, who, amount), await op(s, 'stake', { id: String(D), staker: who, amount: String(amount) })]);
     await stakeD(carol, CAROL, 1n);
     await stakeD(bob, BOB, HALF);
-    await raw(alice, [await transferOp(alice, RW2, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_pool', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
-    await raw(alice, [await transferOp(alice, BON, ALICE, LOCKER, U64_MAX), await op(alice, 'fund_bonus', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    await raw(alice, [...await depositOps(alice, RW2, ALICE, U64_MAX), await op(alice, 'fund_pool', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
+    await raw(alice, [...await depositOps(alice, BON, ALICE, U64_MAX), await op(alice, 'fund_bonus', { id: String(D), amount: U64_MAX.toString(), duration_ms: '60000' })]);
     for (let k = 0; k < 10; k++) await stakeD(carol, CAROL, 1n);
     let dp = await readPool(provider, LOCKER, D);
     await sleep(Math.max(0, Number(dp.periodEndMs > dp.bonusPeriodEndMs ? dp.periodEndMs : dp.bonusPeriodEndMs) - Date.now()) + 2_000);
@@ -437,7 +472,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(p.startMs, start);
     assert.equal(p.decaying, true);
     assert.equal(p.bonusToken, BN);
-    const stakeRaw = async (signer, amount) => raw(signer, [await transferOp(signer, TKN, signer.getAddress(), LOCKER, amount), await op(signer, 'stake', { id: String(p.id), staker: signer.getAddress(), amount: String(amount) })]);
+    const stakeRaw = async (signer, amount) => raw(signer, [...await depositOps(signer, TKN, signer.getAddress(), amount), await op(signer, 'stake', { id: String(p.id), staker: signer.getAddress(), amount: String(amount) })]);
     // Limits.
     await assert.rejects(stakeRaw(bob, E8 / 2n), /below this pool's minimum stake/);
     await assert.rejects(stakeRaw(bob, 101n * E8), /over this pool's most per wallet/);
@@ -463,7 +498,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(p.bonusPeriodEndMs, start + 60_000n);
     const r0 = p.rate;
     assert.ok(r0 * 30_000n * 3n / 2n <= 1200n * SCALE, 'the halving schedule never promises more than funded');
-    await assert.rejects(raw(alice, [await transferOp(alice, RW, ALICE, LOCKER, 1n), await op(alice, 'fund_pool', { id: String(p.id), amount: '1', duration_ms: '60000' })]), /only after its payout has ended/);
+    await assert.rejects(raw(alice, [...await depositOps(alice, RW, ALICE, 1n), await op(alice, 'fund_pool', { id: String(p.id), amount: '1', duration_ms: '60000' })]), /only after its payout has ended/);
     // Before the start nothing is earned.
     assert.equal((await readStake(provider, LOCKER, p.id, ALICE)).earned, 0n);
     // After the first step the rate is half.
@@ -493,7 +528,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await held(RW), p.rewardReserve);
     assert.equal(await held(BN), p.bonusReserve);
     // Funding again after the end works (a fresh decaying payout).
-    await raw(alice, [await transferOp(alice, RW, ALICE, LOCKER, 10n), await op(alice, 'fund_pool', { id: String(p.id), amount: '10', duration_ms: '60000' })]);
+    await raw(alice, [...await depositOps(alice, RW, ALICE, 10n), await op(alice, 'fund_pool', { id: String(p.id), amount: '10', duration_ms: '60000' })]);
     await act(alice, 'unstake', { amount: '100' }, { pool: p, stake: sa });
     await act(bob, 'unstake', { amount: '50' }, { pool: p, stake: await readStake(provider, LOCKER, p.id, BOB) });
   });
@@ -518,7 +553,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     let s = await readStake(provider, LOCKER, hard.id, BOB);
     assert.ok(s.unlockMs > (await headMs()), 'locked after staking');
     // A stake restarts the lock, so nobody else may stake in bob's name (it could keep him locked forever).
-    await assert.rejects(raw(alice, [await transferOp(alice, TKN, ALICE, LOCKER, 1n), await op(alice, 'stake', { id: String(hard.id), staker: BOB, amount: '1' })]), /authoriz/i);
+    await assert.rejects(raw(alice, [...await depositOps(alice, TKN, ALICE, 1n), await op(alice, 'stake', { id: String(hard.id), staker: BOB, amount: '1' })]), /authoriz/i);
     assert.equal((await readStake(provider, LOCKER, hard.id, BOB)).unlockMs, s.unlockMs, 'the unlock date did not move');
     await assert.rejects(raw(bob, [await op(bob, 'unstake', { id: String(hard.id), staker: BOB, amount: '1' })]), /locked until/);
     await assert.rejects(buildAction('unstake', { amount: '1' }, { locker: LOCKER, wallet: BOB, token: tknInfo, nowMs: Number(await headMs()), pool: hard, stake: s }), /locked until/);
@@ -654,11 +689,11 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(found.rows.map((r) => [r.token.address, r.spender]), [[TKN, RE]]);
     // The page code refuses to put tokens in it.
     const now = await headMs();
-    const built = await buildAction('create_lock', { token: TKN, amount: '5', beneficiary: ALICE, mode: 'once', end: date(now + 3_600_000n) }, { locker: TRAP, wallet: ALICE, nowMs: Number(now), token: tknInfo });
+    const built = await buildAction('create_lock', { token: TKN, amount: '5', beneficiary: ALICE, mode: 'once', end: date(now + 3_600_000n) }, { locker: TRAP, wallet: ALICE, nowMs: Number(now), token: tknInfo, depositStyle: 'approve' });
     await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, locker: TRAP, built, network: 'test' }), /permission to move its tokens.*Nothing was sent/);
     assert.equal(await balance(TRAP), 0n);
     // This is the danger: tokens put in it anyway (bypassing the page) can be taken by the spender.
-    await raw(alice, [await transferOp(alice, TKN, ALICE, TRAP, 5n * E8), await op(alice, 'create_lock', {
+    await raw(alice, [...await depositOps(alice, TKN, ALICE, 5n * E8, TRAP), await op(alice, 'create_lock', {
       token: TKN, beneficiary: ALICE, amount: String(5n * E8), start_ms: '0', cliff_ms: '0', end_ms: String(now + 3_600_000n), title: '', creator: ALICE,
     }).then((o) => ({ call_contract: { ...o.call_contract, contract_id: TRAP } }))]);
     assert.equal(await balance(TRAP), 5n * E8);

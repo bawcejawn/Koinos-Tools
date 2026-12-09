@@ -61,8 +61,13 @@ test('the code keeps the promises the page makes', () => {
   assert.match(src, /if \(i\.template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\);/);
   assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\)\);\n\s+\}\n\s+return new authority\.authorize_result\(false\);/);
   assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
-  // Tokens leave only through payOut, to a lock's wallet or a staker.
-  assert.equal([...src.matchAll(/\.transfer\(/g)].length, 1, 'one transfer call, in payOut');
+  // Tokens move only in payOut (out, to a lock's wallet or a staker) and takeDeposit (in, from the wallet that
+  // called, measured: AB-030).
+  assert.equal([...src.matchAll(/\.transfer\(/g)].length, 2, 'payOut and takeDeposit');
+  const take = src.slice(src.indexOf('  takeDeposit('), src.indexOf('\n  }\n', src.indexOf('  takeDeposit(')));
+  assert.match(take, /t\.transfer\(from, this\.contractId, amount\)/);
+  assert.match(take, /after >= before && after - before == amount/);
+  assert.doesNotMatch(take, /balance - held >= amount/, 'tokens already here are never booked');
   assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claimOf (rewards and bonus)');
   // No re-entry: every method that changes anything takes the guard first and drops it last.
   for (const name of ['create_lock', 'claim_lock', 'set_beneficiary', 'extend_lock', 'create_pool', 'fund_pool', 'fund_bonus', 'set_pool_admin', 'loosen_pool_limits', 'stake', 'unstake', 'claimOf']) {
@@ -83,9 +88,10 @@ test('the code keeps the promises the page makes', () => {
   const checks = [...src.matchAll(/System\.requireAuthority\(authority\.authorization_type\.contract_call, ([\w.]+)\)/g)].map((m) => m[1]);
   assert.deepEqual(checks.sort(), ['account', 'this.contractId']);
   for (const who of ['args.creator', 'args.admin', 'p.admin', 'args.staker']) assert.ok(src.includes(`this.requireDirect(${who});`), who);
-  // A stake restarts the lock, so in a locked pool only the staker's own wallet may stake (review finding:
-  // otherwise tiny stakes in someone's name could keep them locked forever).
-  assert.match(src, /if \(p\.lock_ms > 0\) this\.requireDirect\(args\.staker\);/);
+  // The stake comes from the staker's own wallet, so only the staker may stake (also: a stake restarts the
+  // lock, so tiny stakes in someone's name could otherwise keep them locked forever).
+  const stakeBody = src.slice(src.indexOf('  stake(args'), src.indexOf('\n  }\n', src.indexOf('  stake(args')));
+  assert.match(stakeBody, /\n    this\.requireDirect\(args\.staker\);/);
   // An early exit gives up rewards only when the call says so.
   assert.match(src, /System\.require\(args\.accept_forfeit, /);
   // A clean start: initialize refuses an address with data from earlier code, and saves its proof.
