@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge,
+  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge, checkFiles,
   encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
@@ -407,7 +407,7 @@ test('damaged or missing lists are left out and named, never trusted', async () 
   assert.ok(!r.findings.some((x) => /reads like KOIN/.test(x.title)), 'no list, no look-alike claim');
 });
 
-test('loadSiteFiles reads the five lists, and names the ones it could not read', async () => {
+test('loadSiteFiles reads the six lists, and names the ones it could not read', async () => {
   const seen = [];
   const fetchFn = async (href) => {
     seen.push(href);
@@ -415,7 +415,7 @@ test('loadSiteFiles reads the five lists, and names the ones it could not read',
     return { ok: true, json: async () => ({ from: href }) };
   };
   const { files: got, notes } = await loadSiteFiles('https://example.org/site/', { fetchFn });
-  assert.deepEqual(Object.keys(got).sort(), ['codeAudit', 'knownContracts', 'sameNames', 'sourceIndex', 'tokenList']);
+  assert.deepEqual(Object.keys(got).sort(), ['codeAudit', 'knownContracts', 'sameNames', 'scamReports', 'sourceIndex', 'tokenList']);
   assert.equal(notes.length, 1);
   assert.match(notes[0], /watchlist.json \(HTTP 404\)/);
   assert.ok(seen.every((h) => h.startsWith('https://example.org/site/')));
@@ -496,4 +496,44 @@ test('verdict: a scan that did not finish says so even when there are other find
   assert.match(verdict([danger, retry]).text, /did not finish/);
   assert.match(verdict([warn]).text, /^Nothing urgent/);
   assert.equal(verdict([retry]).level, 'incomplete');
+});
+
+test('scam reports (item 71): a reported spender, token, contract or the wallet itself is flagged, on mainnet only', async () => {
+  const { buildReports } = await import('../../report-scam/src/report-scam.js');
+  const SPENDER = addr('drainer');
+  const TOKEN = addr('fake-airdrop');
+  const USED = addr('rug');
+  const issue = (number, target, reason) => ({ number, labels: ['scam-confirmed'], created_at: '2026-12-08', body: `### What is it?\n\nA contract\n\n### Address or link\n\n${target}\n\n### What kind of scam?\n\n${reason}` });
+  const scamReports = buildReports([issue(1, SPENDER, 'Takes coins (drainer, fake approval)'), issue(2, TOKEN, 'Fake airdrop or giveaway'), issue(3, USED, 'Rug pull (makers took the money)'), issue(4, W, 'Something else')]);
+  const { files: ok, notes } = checkFiles({ scamReports });
+  assert.deepEqual(notes, []);
+  const knowledge = buildKnowledge({ chainId: MAINNET_CHAIN_ID, ...ok });
+  assert.equal(knowledge.reports.size, 4);
+  assert.equal(buildKnowledge({ chainId: 'other-chain', ...ok }).reports.size, 0, 'mainnet reports never flag test-chain addresses');
+  const contract = (address) => ({ address, isContract: true, state: { exists: true }, rule: { level: 'one-key' } });
+  const f = buildFindings({
+    owner: W, network: 'mainnet', knowledge,
+    contracts: new Map([[SPENDER, contract(SPENDER)], [USED, contract(USED)]]),
+    tokens: [{ address: TOKEN, symbol: 'FREE', decimals: 0, balance: 5n }],
+    allowanceRows: [{ token: { address: TOKEN, symbol: 'FREE', decimals: 0 }, spender: SPENDER, value: 1n, unlimited: false }],
+    activity: { available: true, called: new Map([[USED, 2], [SPENDER, 1]]) }, failed: [],
+  });
+  const reported = f.filter((x) => /report/i.test(`${x.title} ${x.detail}`));
+  assert.equal(f.find((x) => x.kind === 'reported').level, 'danger');
+  const allowance = f.find((x) => x.kind === 'allowance');
+  assert.equal(allowance.level, 'danger');
+  assert.match(allowance.title, /reported scam may spend/);
+  assert.match(allowance.detail, /drainer.*#1/);
+  const token = f.find((x) => x.kind === 'token');
+  assert.equal(token.level, 'danger');
+  assert.deepEqual(token.action, { text: 'Read the report', tool: 'report-scam', params: { q: TOKEN } });
+  const used = f.filter((x) => x.kind === 'contract');
+  assert.equal(used.length, 1, 'the spender is not warned about twice');
+  assert.equal(used[0].address, USED);
+  assert.match(used[0].detail, /rug pull/);
+  assert.equal(reported.length, 4);
+  // A damaged reports file is left out, and named.
+  const broken = checkFiles({ scamReports: { ...scamReports, reports: [{ kind: 'site', target: '<b>', reason: 'other', issue: 1 }] } });
+  assert.equal(broken.files.scamReports, undefined);
+  assert.match(broken.notes[0], /scam report list could not be used/);
 });

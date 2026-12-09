@@ -184,6 +184,9 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#new-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
     assert.equal(await page.isDisabled('#save-backup'), true);
+    // The locked (password) backup comes first; the plain file is folded under Advanced.
+    assert.equal(await page.isVisible('#save-locked-backup'), true);
+    await page.click('#backup-box details summary');
     await page.check('#backup-ok');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-backup')]);
     const path = await download.path();

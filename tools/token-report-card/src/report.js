@@ -56,9 +56,13 @@ export const LIMITS = Object.freeze({
 export const LOW_GRADES = Object.freeze(['D', 'F']);
 export const LOW_GRADE_WARNING = 'Low grade: read every reason above before you buy or accept this token. This site does not suggest buying it.';
 
+// Fairer grading (Carl, 2026-12-09: "a couple felt not good"). A check we could not make ('unknown') costs nothing:
+// a token is never marked down for what this site can't read (a long history, taxes outside the launch template).
+// But a grade with UNCHECKED_CAP or more checks missing can't be an A, since we know too little to say "solid".
 export const GRADING = Object.freeze({
-  points: Object.freeze({ good: 0, ok: 0, info: 5, unknown: 5, warn: 15, bad: 35 }),
+  points: Object.freeze({ good: 0, ok: 0, info: 2, unknown: 0, warn: 10, bad: 30 }),
   grades: Object.freeze([['A', 90], ['B', 75], ['C', 60], ['D', 40], ['F', -Infinity]]),
+  uncheckedCap: 2,
 });
 export const GRADE_WORDS = Object.freeze({
   A: 'Looks solid on every check we can make.',
@@ -67,6 +71,60 @@ export const GRADE_WORDS = Object.freeze({
   D: 'Risky: several warning signs.',
   F: 'Stay away, or be very careful.',
 });
+
+const SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+const ISSUE = 'https://github.com/bawcejawn/Koinos-Tools/issues/new';
+/**
+ * Fair ways a token's team can raise its grade: each one is a real change anyone can check on chain, or a public
+ * record anyone can rebuild. There is no paid way, and no way to hide a reason (Carl, 2026-12-09).
+ * Keyed by reason id, then level. Each: { text, href, label }.
+ */
+export const IMPROVE = Object.freeze({
+  name: Object.freeze({
+    info: { text: 'Get on the token list: open a GitHub issue with a public page that names this address (your site, docs or socials).', href: ISSUE, label: 'Open an issue' },
+    ok: { text: 'Get it verified on the token list: open a GitHub issue with a public page that names this address.', href: ISSUE, label: 'Open an issue' },
+  }),
+  code: Object.freeze({
+    warn: { text: 'Publish the source code and have it rebuilt: when the rebuild matches the chain, this check turns green.', href: `${SITE}source-verification/`, label: 'Source verification' },
+    info: { text: 'Publish the source code and have it rebuilt, so people can read your rules, not just the code\'s fingerprint.', href: `${SITE}source-verification/`, label: 'Source verification' },
+    bad: { text: 'Have the code that runs now verified again (publish the source of the new version).', href: `${SITE}source-verification/`, label: 'Source verification' },
+  }),
+  changes: Object.freeze({
+    warn: { text: 'Take away the single key: let a 2-of-3 multisig approve upgrades, or make the code refuse new uploads for good.', href: `${SITE}multisig/`, label: '2-of-3 multisig' },
+    bad: { text: 'Explain the change in public and have the new code verified.', href: `${SITE}upgrade-transparency/`, label: 'Upgrade watcher' },
+  }),
+  powers: Object.freeze({
+    warn: { text: 'Remove the power in a verified new version, or put it behind a 2-of-3 multisig so one key alone can\'t use it.', href: `${SITE}multisig/`, label: '2-of-3 multisig' },
+    bad: { text: 'Publish an ABI that lists every function, and verify the source so people can see what the hidden ones do.', href: `${SITE}source-verification/`, label: 'Source verification' },
+  }),
+  taxes: Object.freeze({
+    warn: { text: 'Lower the buy and sell taxes to 5% or less (an owner setting of the launch template), or finish setting the token up.', href: `${SITE}token-launch/`, label: 'Launch a token' },
+  }),
+  holders: Object.freeze({
+    bad: { text: 'Lock the team\'s tokens in a token lock with vesting: tokens in a lock are not counted as one person\'s.', href: `${SITE}token-lock/`, label: 'Token lock' },
+    warn: { text: 'Lock the team\'s tokens in a token lock with vesting, or share them out with a fair airdrop.', href: `${SITE}token-lock/`, label: 'Token lock' },
+    info: { text: 'Grow the number of holders the fair way, for example with an airdrop claim anyone can take.', href: `${SITE}airdrop-claims/`, label: 'Airdrop claims' },
+  }),
+  locks: Object.freeze({
+    ok: { text: 'Lock the team\'s share or your pool shares in a token lock, so people can see they can\'t be pulled early.', href: `${SITE}token-lock/`, label: 'Token lock' },
+  }),
+  pools: Object.freeze({
+    bad: { text: 'Add a pool against KOIN: anyone can make a pair on KoinDX, and A Few Pools adds pairs on request.', href: 'https://koindx.com/pools', label: 'KoinDX pools' },
+    warn: { text: 'Add more KOIN to the pool. A deeper pool means smaller price jumps for buyers and sellers.', href: 'https://koindx.com/pools', label: 'KoinDX pools' },
+  }),
+});
+export const IMPROVE_PROMISE = 'No one can pay for a better grade. Every fix below is a real change that anyone can check on chain, and the grade updates by itself.';
+
+/** The fair ways to raise this grade, one per reason that is not green: [{ id, title, text, href, label }]. */
+export function improvements(reasons) {
+  return reasons
+    .filter((r) => !r.fail) // a known copy or a non-token can't be fixed: it is not the real token
+    .map((r) => {
+      const tip = IMPROVE[r.id]?.[r.level];
+      return tip ? { id: r.id, title: r.title, ...tip } : null;
+    })
+    .filter(Boolean);
+}
 
 // A KOIN amount (raw, 8 decimals) as a whole number with thousands separators.
 const koinText = (raw) => Number(raw / 100000000n).toLocaleString('en-US');
@@ -189,7 +247,10 @@ export function holderReasons(summary, kinds, info) {
     const top5 = share(people.slice(0, 5).reduce((s, h) => s + BigInt(h.balance), 0n), total);
     const count = `${summary.holderCount.toLocaleString('en-US')} holder${summary.holderCount === 1 ? '' : 's'}`;
     const who = people[0] ? ` The largest (not a pool or lock) is ${people[0].address}${kinds[people[0].address] === 'contract' ? ', a contract' : ''}, with ${pct(top1)}.` : '';
-    if (top1 > 0.5) out.push({ id: 'holders', level: 'bad', title: `Holders: one account holds ${pct(top1)}`, detail: `${count}.${who} One sale could crash the price.` });
+    // A contract at the top is often a staking, reward or bridge pool, not one person: a warning to look, not a fail.
+    const topIsContract = kinds[people[0]?.address] === 'contract';
+    if (top1 > 0.5 && topIsContract) out.push({ id: 'holders', level: 'warn', title: `Holders: one contract holds ${pct(top1)}`, detail: `${count}.${who} It may be a staking or reward pool, or a team wallet run by code: check what it is before you buy.` });
+    else if (top1 > 0.5) out.push({ id: 'holders', level: 'bad', title: `Holders: one account holds ${pct(top1)}`, detail: `${count}.${who} One sale could crash the price.` });
     else if (top1 > 0.2 || top5 > 0.6) out.push({ id: 'holders', level: 'warn', title: `Holders: concentrated (largest ${pct(top1)}, top 5 ${pct(top5)})`, detail: `${count}.${who} A few accounts can move the price a lot.` });
     else if (summary.holderCount < 20) out.push({ id: 'holders', level: 'info', title: `Holders: only ${count}`, detail: `Spread is fine so far, but few people hold it.${who}` });
     else out.push({ id: 'holders', level: 'good', title: `Holders: spread out (${count})`, detail: `Pools and token locks are not counted as people.${who}` });
@@ -226,11 +287,17 @@ export function poolReason(token, pools, { koinPerStable = null } = {}) {
   return { id: 'pools', level: 'good', title: `Pools: deep (about ${koinText(koinSide)} KOIN)`, detail };
 }
 
-/** The grade from the reasons: { letter, score, words }. A known copy or a missing contract is always F. */
+/**
+ * The grade from the reasons: { letter, score, words, unchecked }. A known copy or a missing contract is always F.
+ * Checks we could not make cost nothing, but with GRADING.uncheckedCap or more of them the best grade is a B.
+ */
 export function grade(reasons) {
   const score = Math.max(0, 100 - reasons.reduce((s, r) => s + (GRADING.points[r.level] ?? 0), 0));
-  const letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
-  return { letter, score, words: GRADE_WORDS[letter] };
+  const unchecked = reasons.filter((r) => r.level === 'unknown').length;
+  let letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
+  if (letter === 'A' && unchecked >= GRADING.uncheckedCap) letter = 'B';
+  const words = unchecked ? `${GRADE_WORDS[letter]} ${unchecked} check${unchecked === 1 ? '' : 's'} could not be made here, and cost${unchecked === 1 ? 's' : ''} nothing.` : GRADE_WORDS[letter];
+  return { letter, score, words, unchecked };
 }
 
 // ---- reading ----
@@ -363,7 +430,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   const outNotes = [...knowledge.notes, ...problems.map((p) => `Could not read ${p}.`)];
   if (network !== 'mainnet') outNotes.push('This is a test chain: the grade only describes this chain.');
   return {
-    token, info, chainId, reasons, grade: g, pools,
+    token, info, chainId, reasons, grade: g, pools, improve: improvements(reasons),
     holders: summary ? summary.holders.slice(0, lim.topHolders).map((h) => ({ ...h, kind: kinds[h.address] ?? 'wallet' })) : [],
     // No buy button for a D or an F (UX fix 14): a plain warning instead. Nor on a test chain.
     swap: LOW_GRADES.includes(g.letter) || network !== 'mainnet' ? null : swapLink(token),
