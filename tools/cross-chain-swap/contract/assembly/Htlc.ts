@@ -49,7 +49,10 @@ function idKey(id: u64): Uint8Array {
 // multisig and polls). Koinos keeps a called contract's storage writes when it ends in a failure its caller ignores
 // (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag left on by such a failure would freeze every lock.
 // A lock left by an earlier transaction never blocks; only a call back in during the same transaction is refused.
-// Every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+// Our own exits after the lock is taken are System.revert (System.require is one), never System.fail. A failure
+// can still be caught when it comes from a system call such as System.checkAuthority (a wallet's authorize() ending
+// in System.fail): that is the AB-113 path, and it is safe only because nothing but this lock is written before the
+// authority check. Keep it that way: no state write before _requireAuthority.
 function txId(): Uint8Array {
   const v = System.getTransactionField("id");
   System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
@@ -154,7 +157,7 @@ export class Htlc {
 
   // ---------- actions ----------
 
-  // Every change takes the busy flag FIRST, before any read and before any authority check: checking a smart
+  // Every change takes the busy lock FIRST, before any read and before any authority check: checking a smart
   // wallet's authority runs its authorize(), which could otherwise call back in.
   lock(args: htlc.lock_args): htlc.lock {
     this._enter();

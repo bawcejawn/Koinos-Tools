@@ -376,7 +376,8 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const inner = (await op(H, 'lock', { sender: X, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })).call_contract;
     const ignoring = (await x.functions.call_ignore({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
     const result = await raw(bob, [ignoring]);
-    t.diagnostic(`AB-113: ${result === 'ok' ? 'the caller caught the failure and the transaction was kept' : `whole transaction reverted: ${result.slice(0, 120)}`}`);
+    // the attack path must really run: the caller caught the failure and the chain KEPT the transaction
+    assert.equal(result, 'ok', `the caller's transaction must be kept for this test to mean anything: ${result.slice(0, 120)}`);
     assert.equal(await count(), before, 'the failed lock made no lock');
     // the next transaction works: the lock contract was not left busy
     const r = await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })]);

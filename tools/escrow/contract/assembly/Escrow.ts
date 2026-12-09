@@ -88,7 +88,10 @@ function validNote(n: string): bool {
 // multisig and polls). Koinos keeps a called contract's storage writes when it ends in a failure its caller ignores
 // (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag left on by such a failure would freeze every deal.
 // A lock left by an earlier transaction never blocks; only a call back in during the same transaction is refused.
-// Every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+// Our own exits after the lock is taken are System.revert (System.require is one), never System.fail. A failure
+// can still be caught when it comes from a system call such as System.checkAuthority (a wallet's authorize() ending
+// in System.fail): that is the AB-113 path, and it is safe only because nothing but this lock is written before the
+// authority check. Keep it that way: no state write before _requireAuthority.
 function txId(): Uint8Array {
   const v = System.getTransactionField("id");
   System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");

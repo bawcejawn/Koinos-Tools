@@ -44,7 +44,7 @@ test('every contract with a busy lock is on the list (none can be missed again)'
     for (const f of readdirSync(new URL(`../${dir}`, import.meta.url))) {
       if (!f.endsWith('.ts') || f === 'proto.ts' || f === 'index.ts') continue;
       const src = read(`${dir}/${f}`);
-      if (/_enter\(|busy/i.test(src)) found.push(`${dir}/${f}`);
+      if (/_enter\(|busy|reentr|guard\b/i.test(src)) found.push(`${dir}/${f}`);
     }
   }
   assert.ok(found.length >= CONTRACTS.length, `harness: found ${found.join(', ')}`);

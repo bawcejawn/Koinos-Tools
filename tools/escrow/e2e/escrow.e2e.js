@@ -574,7 +574,8 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const inner = (await op('create', await t0args({ maker: X }))).call_contract;
     const ignoring = (await x.functions.call_ignore({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
     const result = await raw(bob, [ignoring]);
-    t.diagnostic(`AB-113: ${result === 'ok' ? 'the caller caught the failure and the transaction was kept' : `whole transaction reverted: ${result.slice(0, 120)}`}`);
+    // the attack path must really run: the caller caught the failure and the chain KEPT the transaction
+    assert.equal(result, 'ok', `the caller's transaction must be kept for this test to mean anything: ${result.slice(0, 120)}`);
     assert.equal((await readEscrow({ nodeUrl, provider, address: ESC })).info.dealCount, before, 'the failed create made no deal');
     // the next transactions work: the escrow was not left busy
     const c = await action(alice, { action: 'cancel', id });
