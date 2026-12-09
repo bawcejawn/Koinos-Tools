@@ -731,6 +731,11 @@ body.shell > footer { max-width: 1200px; }
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 .facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }
+/* DAO voting: the list of DAOs in the shared contract (unverified tokens in light red) */
+.dao-list { list-style: none; padding: 0; margin: .5rem 0; }
+.dao-row { padding: .5rem .75rem; margin: .4rem 0; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
+@media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
 /* My Koinos card (item 80) */
 .kcard { --kc: #5b3cc4; max-width: 26rem; margin: 1rem auto; padding: 1.4rem 1.2rem; border-radius: 18px; text-align: center;
@@ -767,3 +772,11 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Game kit: a game's top 10 */
+.game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }
+.game-board li { padding: 0.3rem 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.game-board li.me { font-weight: 600; }
+.game-board li.empty { list-style: none; color: var(--muted, #666); }
+.game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
+.game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }

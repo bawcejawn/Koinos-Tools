@@ -1,15 +1,64 @@
-// A Few Pools' EVM escrow with a fee (tools/escrow/evm/EscrowFee.sol, afp-escrow-fee/1) on a local Hardhat chain.
+// A Few Pools' EVM escrow with a fee (tools/escrow/evm/EscrowFee.sol, afp-escrow-fee/2) on a local Hardhat chain.
 // TEST ONLY. Checks every rule, every coin, the fee limits, the attacks (fee-on-transfer tokens, reentry, frozen
 // wallets), and a random run that checks after every step that the contract holds exactly what open deals put in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { compile, ESCROW_SOL } from '../../cross-chain-swap/evm/build.js';
 import { NATIVE, readEvmBalance, selector } from '../../cross-chain-swap/src/evm.js';
 import { buildEvmTestContracts } from '../../cross-chain-swap/e2e/build-test-contracts.js';
 import { reverted, startEvmChain } from '../../cross-chain-swap/e2e/evm-chain.js';
-import { ESCROW_GAS, buildEvmCancel, buildEvmMake, buildEvmTake, checkEvmEscrow, dealIdFromReceipt, escrowDeployData, maxEscrowFee, readEvmDeal } from '../src/evm-escrow.js';
+import {
+  ESCROW_GAS, buildEvmCancel, buildEvmCancelTo, buildEvmMake, buildEvmTake, checkEvmEscrow, checkEvmEscrowCreation, dealIdFromReceipt, escrowDeployData, maxEscrowFee, readEvmDeal,
+} from '../src/evm-escrow.js';
+
+const solc = createRequire(new URL('../../cross-chain-swap/evm/package.json', import.meta.url))('solc');
+function compileTest(name, src) {
+  const out = JSON.parse(solc.compile(JSON.stringify({
+    language: 'Solidity', sources: { 'T.sol': { content: src } },
+    settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['evm.bytecode.object'] } } },
+  })));
+  const errors = (out.errors ?? []).filter((e) => e.severity === 'error');
+  if (errors.length) throw new Error(errors.map((e) => e.formattedMessage).join('\n'));
+  return `0x${out.contracts['T.sol'][name].evm.bytecode.object}`;
+}
+// TEST ONLY (audit AB-101): creation code that writes a fake open deal (maker = `maker`, `amount` of the chain's coin)
+// at deal number `id`, optionally sets dealCount, and then puts the GENUINE escrow runtime code at the address.
+const planter = ({ runtime, feeTo, maker, amount, deadline, id, count = 0n }) => compileTest('Planter', `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+contract Planter {
+  constructor() payable {
+    bytes memory rt = hex"${runtime.replace(/^0x/, '')}";
+    bytes32 base = keccak256(abi.encode(uint256(${id}), uint256(2))); // deals: slot 2
+    assembly {
+      sstore(0, ${feeTo})
+      sstore(1, ${count})
+      sstore(base, ${maker})
+      sstore(add(base, 3), ${amount})
+      sstore(add(base, 4), 0x000000000000000000000000000000000000dEaD)
+      sstore(add(base, 5), 1)
+      sstore(add(base, 6), or(${deadline}, shl(192, 1)))
+      return(add(rt, 32), mload(rt))
+    }
+  }
+}`);
+// TEST ONLY (audit AB-105): keeps 10% of every transfer() (not transferFrom), so pulls arrive in full but payouts don't.
+const OUT_TAX = `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+contract OutTaxToken {
+  mapping(address => uint256) public balanceOf;
+  mapping(address => mapping(address => uint256)) public allowance;
+  function mint(address to, uint256 v) external { balanceOf[to] += v; }
+  function approve(address s, uint256 v) external returns (bool) { allowance[msg.sender][s] = v; return true; }
+  function transferFrom(address f, address to, uint256 v) external returns (bool) {
+    allowance[f][msg.sender] -= v; balanceOf[f] -= v; balanceOf[to] += v; return true;
+  }
+  function transfer(address to, uint256 v) external returns (bool) {
+    balanceOf[msg.sender] -= v; uint256 tax = v / 10; balanceOf[address(0xdead)] += tax; balanceOf[to] += v - tax; return true;
+  }
+}`;
 
 const word = (v) => BigInt(v).toString(16).padStart(64, '0');
 const addrWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
@@ -29,7 +78,7 @@ function rng(seed) {
   };
 }
 
-test('EVM escrow with fee (afp-escrow-fee/1) on a local chain', { timeout: 10 * 60_000 }, async (t) => {
+test('EVM escrow with fee (afp-escrow-fee/2) on a local chain', { timeout: 10 * 60_000 }, async (t) => {
   const evm = await startEvmChain({ port: 18655 });
   t.after(() => evm.stop());
   const built = compile('EscrowFee', ESCROW_SOL);
@@ -220,7 +269,7 @@ test('EVM escrow with fee (afp-escrow-fee/1) on a local chain', { timeout: 10 * 
   await t.test('the page library end to end: check, make, read, take and cancel, each using under 70% of its gas limit (room for a token proxy like USDC)', async () => {
     const E2 = (await evm.deploy(D, escrowDeployData(built.bytecode, FEE))).toLowerCase();
     const c = await checkEvmEscrow(evm.url, E2, { feeTo: FEE });
-    assert.deepEqual([c.ok, c.template], [true, 'afp-escrow-fee/1']);
+    assert.deepEqual([c.ok, c.template], [true, 'afp-escrow-fee/2']);
     assert.match((await checkEvmEscrow(evm.url, E2, { feeTo: X })).reason, /different wallet/);
     assert.match((await checkEvmEscrow(evm.url, USDC, { anyFeeWallet: true })).reason, /not the A Few Pools escrow/);
     // AB-102: a copy of the same code paying a thief is refused, also when the page forgets the fee wallet
@@ -256,6 +305,82 @@ test('EVM escrow with fee (afp-escrow-fee/1) on a local chain', { timeout: 10 * 
     assert.equal((await readEvmDeal(evm.url, E2, id2)).state, 'cancelled');
     assert.equal(await bal(NATIVE, E2), 0n);
     assert.equal(await bal(USDC, E2), 0n);
+  });
+
+  await t.test('AB-101: deal numbers the escrow never handed out are refused, even 2^200', async () => {
+    const count = await dealCount();
+    for (const id of [count + 1n, 2n ** 200n]) {
+      assert.match(await reverted(evm.send(M, { ...buildEvmCancel(E, id) })), /no deal with that number/);
+      assert.match(await reverted(evm.send(M, { ...buildEvmCancelTo(E, id, X) })), /no deal with that number/);
+      assert.match(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(id)}`, gas: hex(300_000) })), /no deal with that number/);
+      assert.match(await reverted(evm.send(K, { to: E, data: `${TAKE}${word(id)}${word(0)}${word(0)}`, gas: hex(600_000) })), /no deal with that number/);
+    }
+  });
+
+  await t.test('AB-101: a deal planted by other creation code can\'t be paid out, and the creation check refuses such a copy', async () => {
+    const ETH = 10n ** 18n;
+    const deadline = (await nowTs()) + 30 * 86400;
+    // a hidden deal far above dealCount: version 2 never touches it
+    const hidden = (await evm.send(X, { data: planter({ runtime: built.runtime, feeTo: FEE, maker: X, amount: 5n * ETH, deadline, id: 2n ** 200n }), gas: hex(5_000_000) }));
+    const EV = hidden.contractAddress.toLowerCase();
+    assert.equal((await checkEvmEscrow(evm.url, EV, { feeTo: FEE })).ok, true, 'the runtime code check alone passes it');
+    await evm.send(M, { to: EV, data: `${MAKE}${addrWord(NATIVE)}${word(5n * ETH)}${addrWord(USDC)}${word(1n)}${addrWord(NATIVE)}${word(deadline)}`, value: hex(5n * ETH), gas: hex(500_000) });
+    const xBefore = await bal(NATIVE, X);
+    assert.match(await reverted(evm.send(X, { ...buildEvmCancel(EV, 2n ** 200n) })), /no deal with that number/);
+    assert.match(await reverted(evm.send(X, { ...buildEvmCancelTo(EV, 2n ** 200n, X) })), /no deal with that number/);
+    assert.ok(await bal(NATIVE, X) <= xBefore, 'the planter got nothing');
+    assert.equal(await bal(NATIVE, EV), 5n * ETH, 'the deposit is all there');
+    assert.equal(await reverted(evm.send(M, { ...buildEvmCancel(EV, 1n) })), 'ok', 'the honest maker gets out');
+    // the creation check: catches both the hidden deal and a planted deal 1 with dealCount set to 1 (which the bound
+    // alone can't tell from a real deal), and passes an honest deploy
+    const visible = await evm.send(X, { data: planter({ runtime: built.runtime, feeTo: FEE, maker: X, amount: ETH, deadline, id: 1n, count: 1n }), gas: hex(5_000_000) });
+    const honest = await evm.send(D, { data: escrowDeployData(built.bytecode, FEE), gas: hex(5_000_000) });
+    const check = (r) => checkEvmEscrowCreation(evm.url, r.contractAddress, r.transactionHash, { bytecode: built.bytecode, feeTo: FEE });
+    assert.deepEqual(await check(honest), { ok: true });
+    for (const bad of [hidden, visible]) assert.match((await check(bad)).reason, /not made with the published code/);
+    assert.match((await checkEvmEscrowCreation(evm.url, EV, honest.transactionHash, { bytecode: built.bytecode, feeTo: FEE })).reason, /did not create this address/);
+    assert.match((await checkEvmEscrowCreation(evm.url, honest.contractAddress, honest.transactionHash, { bytecode: built.bytecode, feeTo: X })).reason, /not made with the published code/);
+  });
+
+  await t.test('AB-105: a token that taxes payouts can\'t short the taker (the take fails), and the maker can still get out', async () => {
+    const TAX = await deploy(compileTest('OutTaxToken', OUT_TAX));
+    await fund(TAX, M, 1000n);
+    const at = await nowTs();
+    await evm.send(M, { to: E, data: `${MAKE}${addrWord(TAX)}${word(1000n)}${addrWord(NATIVE)}${word(10n ** 15n)}${addrWord(NATIVE)}${word(at + 3600)}`, gas: hex(500_000) });
+    const id = await dealCount();
+    const kBefore = await bal(TAX, K);
+    assert.match(await reverted(evm.send(K, { to: E, data: `${TAKE}${word(id)}${word(0)}${word(0)}`, value: hex(10n ** 15n), gas: hex(600_000) })), /would not get the full amount/);
+    assert.equal(await bal(TAX, K), kBefore);
+    assert.equal((await readDeal(id)).state, 1, 'still open');
+    assert.equal(await reverted(evm.send(M, { ...buildEvmCancel(E, id) })), 'ok', 'giving the maker their own tokens back is lenient');
+    assert.equal(await bal(TAX, E), 0n);
+  });
+
+  await t.test('AB-106: a maker frozen by the token can cancel to another wallet of theirs; nobody else can', async () => {
+    const id = await make({ sell: USDC, sellAmount: 500n, want: WETH, wantAmount: 1n });
+    await evm.send(D, { to: USDC, data: `${selector('freeze(address,bool)')}${addrWord(M)}${word(1)}` });
+    assert.notEqual(await reverted(evm.send(M, { ...buildEvmCancel(E, id) })), 'ok', 'a plain cancel to the frozen maker fails');
+    assert.match(await reverted(evm.send(X, { ...buildEvmCancelTo(E, id, X) })), /only the maker can cancel/);
+    assert.match(await reverted(evm.send(M, { to: E, data: `${selector('cancelTo(uint256,address)')}${word(id)}${word(0)}`, gas: hex(300_000) })), /bad receiver/);
+    assert.match(await reverted(evm.send(M, { to: E, data: `${selector('cancelTo(uint256,address)')}${word(id)}${addrWord(E)}`, gas: hex(300_000) })), /bad receiver/);
+    assert.throws(() => buildEvmCancelTo(E, id, E), /not the escrow/);
+    assert.throws(() => buildEvmCancelTo(E, id, NATIVE), /zero address/);
+    const before = await bal(USDC, X);
+    assert.equal(await reverted(evm.send(M, { ...buildEvmCancelTo(E, id, X) })), 'ok');
+    assert.equal(await bal(USDC, X), before + 500n);
+    assert.equal((await readDeal(id)).state, 3);
+    await evm.send(D, { to: USDC, data: `${selector('freeze(address,bool)')}${addrWord(M)}${word(0)}` });
+  });
+
+  await t.test('AB-107: amounts above 2^200 are refused at make; the largest allowed deal takes with the full fee', async () => {
+    const at = await nowTs();
+    const huge = 2n ** 255n;
+    await fund(WETH, M, 10n);
+    assert.match(await reverted(evm.send(M, { to: E, data: `${MAKE}${addrWord(WETH)}${word(10n)}${addrWord(USDC)}${word(huge)}${addrWord(NATIVE)}${word(at + 3600)}`, gas: hex(500_000) })), /amount too large/);
+    const max = 2n ** 200n;
+    const id = await make({ sell: WETH, sellAmount: 10n, want: USDC, wantAmount: max });
+    assert.equal(await reverted(take(id, { payFee: fee(max) })), 'ok', 'the fee math does not overflow');
+    assert.equal(fee(max), maxEscrowFee(max));
   });
 
   await t.test('random run: the escrow always holds exactly what open deals put in', async () => {

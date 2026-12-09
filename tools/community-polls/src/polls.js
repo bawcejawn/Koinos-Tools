@@ -20,7 +20,7 @@ import { ENTRY, POLLS_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-polls/1';
 // SHA-256 of every community polls build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '5c0ee5a2b7a27bf323e27beb7f094981ea961927b4893c8ccfa59e79724ffc21': TEMPLATE,
+  'cf8c6fbac4081b224deb9336d2a92bcc3b2ad264ed4eeb95c1735eb412464648': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 

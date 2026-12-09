@@ -13,6 +13,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.relay(Protobuf.decode<relay.relay_args>(call.args, relay.relay_args.decode)), relay.empty_object.encode);
     break;
   }
+  case 0xc10ecac0: { // try_relay
+    out = Protobuf.encode(contract.try_relay(Protobuf.decode<relay.relay_args>(call.args, relay.relay_args.decode)), relay.empty_object.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);

@@ -447,5 +447,13 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
  }
 ];
