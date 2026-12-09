@@ -495,5 +495,13 @@ export const TOOLS = [
   "icon": "🔤",
   "tagline": "A daily five-letter word, locked on chain",
   "category": "play"
+ },
+ {
+  "id": "scavenger-hunt",
+  "page": "scavenger-hunt",
+  "name": "Chain scavenger hunt",
+  "icon": "🗺️",
+  "tagline": "Ten clues to real things on Koinos",
+  "category": "play"
  }
 ];

@@ -64,6 +64,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Streak garden](research/streak-garden.md): no Koinos habit game existed; a forgiving daily streak with the game kit's marks, kept in the browser (item 122).
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
+- [Chain scavenger hunt](research/scavenger-hunt.md): ten weekly clues checked against real blocks and this site's lists (item 125).
 
 ## Upstream proposals
 

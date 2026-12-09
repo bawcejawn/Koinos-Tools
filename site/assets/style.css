@@ -840,3 +840,20 @@ body.shell > footer { max-width: 1200px; }
 .word-form input { text-transform: uppercase; max-width: 9rem; letter-spacing: .2em; }
 .word-streak { font-weight: 600; }
 .word-proof { font-size: .8rem; color: var(--muted); word-break: break-all; }
+
+/* Chain scavenger hunt (item 125) */
+.hunt-week { font-weight: 600; margin: 0; }
+.hunt-bar { height: .8rem; border-radius: 999px; background: var(--soft, #eee); overflow: hidden; border: 1px solid var(--border, #ddd); margin: .5rem 0 1rem; }
+.hunt-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e9b4f, #7cc576); transition: width .4s; }
+.hunt-clues { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.hunt-clue { border: 1px solid var(--border, #ddd); border-left: .35rem solid var(--border, #ccc); border-radius: .6rem; padding: .7rem .9rem; }
+.hunt-clue.is-found { border-left-color: #2e9b4f; background: #f0f9f2; }
+.hunt-clue h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.hunt-text { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.hunt-where { font-size: .85rem; color: var(--muted); margin: 0 0 .4rem; }
+.hunt-clue .form { margin: 0; }
+.hunt-say { margin: .3rem 0 0; font-weight: 600; }
+.hunt-say.bad { color: #b3261e; }
+.hunt-say.good { color: #1e7a3a; }
+.hunt-final { font-size: 1.3rem; font-weight: 800; text-align: center; margin: .8rem 0 .4rem; }
+.hunt-badges { font-weight: 600; }

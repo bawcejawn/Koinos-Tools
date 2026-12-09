@@ -1416,9 +1416,9 @@
       "tagline": "Ten clues to real things on Koinos",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.",
-      "page": null
+      "page": "scavenger-hunt"
     },
     {
       "id": "pocket-signer",

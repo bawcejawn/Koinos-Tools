@@ -718,6 +718,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:cheer:happy'], props: ['book'], say: 'Got it!' },
         tools: ['word-of-the-block'],
       },
+      {
+        id: 'scavenger-hunt',
+        text: 'Ten clues a week send Sam and Jo to real blocks and tokens on the chain. They find all ten and get a shiny badge.',
+        scene: { bg: 'home', cast: ['sam:think', 'jo:happy:smile'], props: ['magnifier'], say: 'Found it!' },
+        tools: ['scavenger-hunt'],
+      },
     ],
   },
   {
