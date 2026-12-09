@@ -49,6 +49,7 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
             getSigner: (address) => ({
               signMessage: async (m) => {
                 window.reportAsked(m);
+                await new Promise((r) => setTimeout(r, 1_100)); // a person reads Kondor first: the clock moves on meanwhile
                 if (${JSON.stringify(signWith)} === 'no') throw new Error('Request rejected by the user');
                 return new Signer({ privateKey: ${JSON.stringify(signKey)} }).signMessage(m);
               },
