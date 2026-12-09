@@ -12,11 +12,21 @@ import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256 } fro
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
+// The browser bundles are built into a temp folder, never the shared site/lib: other test files (the installer test)
+// copy the repo while this runs, and rewriting site/lib under them made those copies fail.
+const LIB_DIR = mkdtempSync(join(tmpdir(), 'pocket-site-lib-'));
+test.after(() => rmSync(LIB_DIR, { recursive: true, force: true }));
+let built = false;
+function libDir() {
+  if (!built) buildSite({ out: LIB_DIR });
+  built = true;
+  return LIB_DIR;
+}
+
 test('the export holds the page, its code and nothing that loads from elsewhere', () => {
-  buildSite();
   const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
   try {
-    const files = exportSite({ out });
+    const files = exportSite({ out, lib: libDir() });
     for (const f of ['index.html', 'app.js', 'pocket.css', 'lib/koilib/koinos.min.js', 'lib/long/index.js', 'lib/tools/pocket-signer/src/pocket.js',
       'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '.nojekyll']) {
       assert.ok(files.includes(f), `${f} is exported`);
@@ -44,12 +54,10 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
 });
 
 test('the export refuses a koilib or long that is not the pinned build', () => {
-  // site/lib was built by the first test in this file (tests in one file run in order). Building it again here
-  // would rewrite site/lib while other test files (the Windows installer test) copy the repo.
   const lib = mkdtempSync(join(tmpdir(), 'pocket-lib-'));
   const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
   try {
-    for (const f of LIB) cpSync(join(ROOT, 'site', 'lib', f), join(lib, f));
+    for (const f of LIB) cpSync(join(libDir(), f), join(lib, f));
     for (const f of Object.keys(LIB_SHA256)) {
       const good = readFileSync(join(lib, f));
       writeFileSync(join(lib, f), Buffer.concat([good, Buffer.from('\n;globalThis.stolen = 1;\n')]));
