@@ -316,6 +316,7 @@ npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings,
 npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
 npm run build:game-kit-contract # build the game kit contract (used by test:game-kit)
 npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
+npm run test:which-wallet # Which wallet should I use? in a browser: wallet cards, the three-question picker, a shared pick link, no node read (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

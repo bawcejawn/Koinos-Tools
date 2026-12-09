@@ -425,6 +425,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "which-wallet",
+  "page": "which-wallet",
+  "name": "Which wallet should I use?",
+  "icon": "👛",
+  "tagline": "Koinos wallets compared in plain words",
+  "category": "wallet"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",

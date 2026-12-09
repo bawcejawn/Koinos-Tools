@@ -928,9 +928,9 @@
       "tagline": "Koinos wallets compared in plain words",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe.",
-      "page": null
+      "page": "which-wallet"
     },
     {
       "id": "token-profile",
