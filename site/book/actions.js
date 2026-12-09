@@ -607,7 +607,10 @@ export const ACTIONS = {
         }
       }));
       steps.append(s1, s2, s3);
-      root.append(steps, said, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until Kondor holds your guest wallet, or your key is backed up.'));
+      // AB-025: BUN and FLOUR follow KCS-4 like KOIN: an app you sign for can move them.
+      const trust = make('p', 'act-say oops', '⚠️ Once your key is in Kondor, sign only for apps you trust. An app you sign for can move your BUN and FLOUR, just like your KOIN.');
+      trust.dataset.signWarning = 'kcs4';
+      root.append(steps, said, trust, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until Kondor holds your guest wallet, or your key is backed up.'));
     },
   },
 
