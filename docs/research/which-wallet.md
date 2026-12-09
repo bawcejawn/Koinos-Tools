@@ -12,6 +12,7 @@ passkey) decides whether a lost phone means lost coins.
   Veive's contracts; the app's server sets the account up with sponsored Mana; our Pocket Signer research notes Veive
   modules can be replaced by their deployer's key.
 - Pocket Signer (ours, item 126, pocket-signer.github.io): opens a person's own key on their own device to sign.
+- Guest wallet (ours, the picture book at sams-koinos-book.github.io; added 2026-12-09 at Carl's ask): a key made in the browser, kept only in that browser's storage, with a backup file and a "Show my key" behind a privacy check. Real BUN and FLOUR claims are paid by the book's Mana sponsor. Picked for "just learn and try Koinos".
 - Koinos CLI (koinos/koinos-cli): the official command line wallet, Go.
 - Older or developer projects left out: joticajulian/koinos-wallet-webapp (last change 2022), My Koinos Wallet SDK
   (npm @roamin/my-koinos-wallet-sdk, last publish 2023-01, its app's repo is gone), WalletConnect Koinos SDK (a
