@@ -1,0 +1,110 @@
+{
+  "$comment": "Official links (item 70): the hand-checked part. Each project's real websites (https only), with where we checked it. Contracts come from site/known-contracts/mainnet.json, the upgrade watch list and the verified token list by `project` name; token projects with a website on the verified token list are added by `npm run official-links`. Never add a site you have not checked. Order: Koinos itself, then A Few Pools first among apps (Carl's rule), then the rest.",
+  "projects": [
+    {
+      "id": "koinos",
+      "name": "Koinos",
+      "kind": "chain",
+      "about": "The Koinos blockchain itself: its website and developer docs.",
+      "sites": ["https://koinos.io", "https://docs.koinos.io", "https://github.com/koinos"],
+      "system": true,
+      "source": "site/token-list/mainnet.json (KOIN and VHP website) and docs links used across this site"
+    },
+    {
+      "id": "kondor",
+      "name": "Kondor wallet",
+      "kind": "wallet",
+      "about": "The browser wallet for Koinos. Install it only from this Chrome Web Store page: a look-alike listing exists.",
+      "sites": ["https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl", "https://github.com/joticajulian/kondor"],
+      "source": "site/assets/wallet.js KONDOR_URL"
+    },
+    {
+      "id": "a-few-pools",
+      "name": "A Few Pools",
+      "kind": "trade",
+      "about": "Swaps, pools, baskets and liquidity on Koinos.",
+      "sites": ["https://afewpools.com"],
+      "project": "A Few Pools",
+      "source": "site/known-contracts/mainnet.json"
+    },
+    {
+      "id": "koindx",
+      "name": "KoinDX",
+      "kind": "trade",
+      "about": "A swap and its KOINDX token.",
+      "sites": ["https://koindx.com"],
+      "project": "KoinDX",
+      "tokens": ["KOINDX"],
+      "source": "site/known-contracts/mainnet.json and the verified token list"
+    },
+    {
+      "id": "knode-games",
+      "name": "Knode Games",
+      "kind": "games",
+      "about": "Games on Koinos, with a vault, swap desk and picks.",
+      "sites": ["https://knodegames.com"],
+      "watchPrefix": "Knode",
+      "source": "site/upgrade-transparency/watchlist.json"
+    },
+    {
+      "id": "trade-koinos",
+      "name": "Trade Koinos",
+      "kind": "trade",
+      "about": "An order book on Koinos.",
+      "sites": ["https://tradekoinos.com"],
+      "project": "Trade Koinos",
+      "source": "site/known-contracts/mainnet.json"
+    },
+    {
+      "id": "vortex",
+      "name": "Vortex bridge",
+      "kind": "bridge",
+      "about": "Bridged coins from other chains: vETH, vUSDT and vUSDC.",
+      "sites": ["https://vortexbridge.io"],
+      "tokens": ["vETH", "vUSDT", "vUSDC"],
+      "source": "the verified token list"
+    },
+    {
+      "id": "burnkoin",
+      "name": "Burn Koin",
+      "kind": "staking",
+      "about": "Pooled VHP (pVHP).",
+      "sites": ["https://burnkoin.com"],
+      "tokens": ["pVHP"],
+      "source": "the verified token list"
+    },
+    {
+      "id": "kanvas",
+      "name": "Kanvas",
+      "kind": "nft",
+      "about": "NFTs on Koinos and the KAN token.",
+      "sites": ["https://kanvas-app.com"],
+      "tokens": ["KAN"],
+      "source": "the verified token list"
+    },
+    {
+      "id": "koinosscan",
+      "name": "KoinosScan",
+      "kind": "explorer",
+      "about": "A block explorer for Koinos.",
+      "sites": ["https://koinosscan.com"],
+      "source": "explorer links used across this site"
+    },
+    {
+      "id": "koinosblocks",
+      "name": "Koinos Blocks",
+      "kind": "explorer",
+      "about": "A block explorer and public node for Koinos.",
+      "sites": ["https://koinosblocks.com"],
+      "source": "site/health-board/nodes.json"
+    },
+    {
+      "id": "koinos-tools",
+      "name": "Koinos Tools",
+      "kind": "tools",
+      "about": "This site: free tools for the whole Koinos community, and the picture book on its own site.",
+      "sites": ["https://bawcejawn.github.io/Koinos-Tools", "https://sams-koinos-book.github.io", "https://github.com/bawcejawn/Koinos-Tools"],
+      "source": "this repo"
+    }
+  ]
+}

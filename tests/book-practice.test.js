@@ -8,7 +8,7 @@ import * as L from '../site/book/ledger.js';
 
 const memory = () => {
   const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m };
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), map: m };
 };
 
 // ---- guest wallet ----
@@ -437,6 +437,43 @@ test('chapter bonuses: closed until the chapter is done, then once per wallet; a
   assert.ok(loaded);
   L.finishChapter(loaded, 'friends');
   L.claim(loaded, 'bonus-friends');
+});
+
+// Audit AB-038 / AB-041: the guest key can be forgotten once Kondor holds it; the book tells the truth about real claims.
+test('guest wallet: forget the key in this browser, only once Kondor holds that same account', () => {
+  const s = memory();
+  const w = G.createGuest(Signer);
+  G.saveGuest(s, w);
+  assert.throws(() => G.forgetKey(w), /into Kondor first/, 'not in Kondor yet: forgetting would lose the coins');
+  assert.throws(() => G.forgetKey({ ...w, kondor: G.createGuest(Signer).address }), /into Kondor first/, 'Kondor holds another account');
+  const gone = G.forgetKey({ ...w, kondor: w.address });
+  assert.equal(gone.wif, null);
+  assert.equal(G.saveGuest(s, gone), true);
+  const raw = s.getItem(G.STORE);
+  assert.doesNotMatch(raw, new RegExp(w.wif), 'the key is no longer stored');
+  const back = G.loadGuest(s, Signer);
+  assert.deepEqual(back, { address: w.address, wif: null, forgotten: true, backedUp: false, kondor: w.address, made: w.made });
+  assert.equal(G.warning(back), null);
+  assert.throws(() => G.forgetKey(back), /already forgot/);
+  // a planted "forgotten" record for an address Kondor does not hold is not trusted
+  s.setItem(G.STORE, JSON.stringify({ ...back, kondor: null }));
+  assert.equal(G.loadGuest(s, Signer), null);
+  const code = readFileSync(new URL('../site/book/guest-wallet.js', import.meta.url), 'utf8');
+  assert.match(code, /removeItem\(STORE\)/);
+});
+
+test('the book: key reveal says small amounts only; forget button; footer tells the truth about real claims', () => {
+  const actions = readFileSync(new URL('../site/book/actions.js', import.meta.url), 'utf8');
+  const reveal = actions.slice(actions.indexOf('function keyReveal('), actions.indexOf('const err ='));
+  assert.match(reveal, /small, learning amounts only/);
+  assert.match(reveal, /if \(!hasKey\(ctx\.wallet\(\)\)\)/, 'no key to show once forgotten');
+  assert.match(actions, /Forget my key in this browser/);
+  assert.match(actions, /ctx\.setWallet\(forgetKey\(ctx\.wallet\(\)\)\)/);
+  const real = actions.slice(actions.indexOf('function realBox('), actions.indexOf('function claimAction('));
+  assert.ok(real.indexOf('if (!hasKey(w))') < real.indexOf('realClaim('), 'no real claim without the guest key');
+  const html = readFileSync(new URL('../site/book/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /nothing is sent to Koinos/i);
+  assert.match(html, /sends one real Koinos claim, signed with your guest wallet's key in this browser/);
 });
 
 test('audit AB-025/022/047: the risks of BUN and FLOUR are said where it counts', () => {
