@@ -423,6 +423,12 @@ export const CHAPTERS = [
         tools: [],
       },
       {
+        id: 'which-wallet',
+        text: 'Kim asks which wallet to get. Sam says: Kondor on a computer, a fingerprint wallet on a phone. And never tell anyone your secret words!',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:phone:smile'], props: ['shield'], say: 'Pick one!' },
+        tools: ['which-wallet'],
+      },
+      {
         id: 'get-koin',
         text: 'Jo wants real KOIN. Sam says: check the address, pick the Koinos network, and send a little first. A coin just named KOIN may be a fake!',
         scene: { bg: 'market', cast: ['jo:think', 'sam:point'], props: ['magnifier', 'coins'], say: 'Little first!' },
