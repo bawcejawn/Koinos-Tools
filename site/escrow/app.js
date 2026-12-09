@@ -68,6 +68,11 @@ function pickNetwork() {
 const provider = (net) => new TimeoutProvider([net.rpc]);
 
 function escrowAddress() {
+  // mainnet: only the pinned escrow (DEPLOYMENTS), never a pasted or linked one (a look-alike copy can hide planted deals)
+  if ($('network').value === 'mainnet') {
+    if (!DEPLOYMENTS.mainnet) throw new Error('The escrow is not live on Koinos mainnet yet. Try it on a test chain for now.');
+    return DEPLOYMENTS.mainnet;
+  }
   const a = $('escrow').value.trim();
   if (!ADDRESS.test(a)) throw new Error('Paste the escrow address first (under Advanced, at the top).');
   return a;
@@ -76,10 +81,12 @@ function escrowAddress() {
 function fillDefaultEscrow() {
   if ($('network').value === 'mainnet') {
     $('escrow').value = DEPLOYMENTS.mainnet ?? '';
+    $('escrow').readOnly = true;
     $('escrow-note').textContent = DEPLOYMENTS.mainnet
-      ? 'The shared Koinos Tools escrow on mainnet.'
+      ? 'The shared escrow on mainnet (the one A Few Pools uses). On mainnet this page uses no other address.'
       : 'For real deals on mainnet, use the escrow on A Few Pools: https://afewpools.com/escrow.html. Here you can paste an escrow address, or try it free on the local test chain.';
   } else {
+    $('escrow').readOnly = false;
     $('escrow-note').textContent = 'Paste the escrow address on this test chain, or put one there (see "Put the escrow on a network" below).';
   }
   showWhere();
@@ -112,7 +119,7 @@ function showWhere() {
 async function verifiedEscrow(net, address) {
   const key = `${net.rpc}|${address}`;
   if (!state.escrows[key]) {
-    const e = await readEscrow({ nodeUrl: net.rpc, provider: provider(net), address });
+    const e = await readEscrow({ nodeUrl: net.rpc, provider: provider(net), address, network: net.network });
     if (!e.ok) throw new Error(`${e.reason} Its deals are not shown.`);
     state.escrows[key] = e;
   }
@@ -131,7 +138,7 @@ const verifiedList = () => Object.keys(state.verified);
 async function checkEscrow() {
   try {
     const net = pickNetwork();
-    const e = await readEscrow({ nodeUrl: net.rpc, provider: provider(net), address: escrowAddress() });
+    const e = await readEscrow({ nodeUrl: net.rpc, provider: provider(net), address: escrowAddress(), network: net.network });
     if (!e.ok) throw new Error(e.reason);
     say('setup-status', `This is a Koinos Tools escrow (${e.template}) nobody can change. Deals so far: ${e.info.dealCount}.`, 'ok');
     return true;
@@ -606,7 +613,7 @@ if (params.get('rpc')) {
 }
 $('custom-row').hidden = $('network').value !== 'custom';
 fillDefaultEscrow();
-if (ADDRESS.test(params.get('escrow') ?? '')) $('escrow').value = params.get('escrow');
+if (ADDRESS.test(params.get('escrow') ?? '') && $('network').value !== 'mainnet') $('escrow').value = params.get('escrow'); // mainnet: only the pinned one
 showWhere();
 loadTokenList();
 if (/^\d{1,19}$/.test(params.get('deal') ?? '') && $('escrow').value) {

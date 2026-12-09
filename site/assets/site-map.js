@@ -401,6 +401,30 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "contract-safety",
+  "page": "contract-safety",
+  "name": "Contract safety check",
+  "icon": "🛡️",
+  "tagline": "Can someone mint, pause, block or change this contract?",
+  "category": "wallet"
+ },
+ {
+  "id": "official-links",
+  "page": "official-links",
+  "name": "Official links",
+  "icon": "🔗",
+  "tagline": "Checked websites and contracts for every Koinos project",
+  "category": "network"
+ },
+ {
+  "id": "predeploy-check",
+  "page": "predeploy-check",
+  "name": "Pre-deploy checklist",
+  "icon": "✅",
+  "tagline": "Check a contract for known Koinos traps before uploading",
+  "category": "developer"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",

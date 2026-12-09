@@ -1247,6 +1247,51 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:this-week
 
+  contract-safety:
+    # The Contract safety check page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Contract safety check page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:contract-safety
+  official-links:
+    # The Official links page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Official links page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:official-links
+  predeploy-check:
+    # The Pre-deploy checklist page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Pre-deploy checklist page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:predeploy-check
   mana-budget:
     # The Mana budget helper page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Mana budget helper page (ubuntu-latest)"
