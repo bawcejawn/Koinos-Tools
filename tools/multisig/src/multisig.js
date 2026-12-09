@@ -25,7 +25,7 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '6ef3e83d3b75062ce496ba73a5417c6a3a47594d942075c2c73a496ee9bdd2c7': TEMPLATE, // never on mainnet before this build: older test builds dropped
+  '9b37aa33843e32e939d9aa5b8489fe44221bc1494c9e34871b101e0e6ea57745': TEMPLATE, // never on mainnet before this build: older test builds dropped
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

@@ -19,6 +19,7 @@ import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { FREEZE_TOKEN_ABI } from '../../escrow/e2e/contracts/freeze-token/abi.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey, giftsUploadKoin,
@@ -287,6 +288,26 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     const k = newGiftKey();
     const args = await proven({ giver: A, token: FEE, amount: String(10n * E8), claim_key: k.address, expires: String(await now() + 3_600_000), note: '' }, k);
     assert.match(await raw(alice, [await op('create', args)]), /did not deliver the full amount/);
+  });
+
+  await t.test('attack (AB-014): a contract that ignores a failed claim can\'t leave the gifts busy', async () => {
+    const X = await deployTest('ignore-fail', IGNORE_FAIL_ABI);
+    const k = newGiftKey();
+    const made = await createGift({ ...base, signer: alice, contract: G, key: k.key, form: { token: KOIN, amount: '1', days: '1' } });
+    const id = made.gift.id;
+    // claims that can't be right: a bad recovery byte, random bytes, a signature for another wallet
+    const bad = [new Uint8Array(65).fill(0xff), new Uint8Array(65).map((_, i) => (i * 37 + 11) & 0xff)];
+    const forBob = await signClaim(k.key, { chainId, contract: G, id, to: B });
+    for (const sig of [...bad.map((b) => utils.encodeBase64url(b)), forBob]) {
+      const inner = (await op('claim', { id: String(id), to: C, signature: sig })).call_contract;
+      const ignoring = (await new Contract({ id: X, abi: IGNORE_FAIL_ABI }).functions.call_ignore({ target: G, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+      const r = await raw(carol, [ignoring]);
+      assert.ok(r === 'ok' || /revert|not signed|signature/i.test(r), r);
+    }
+    // the next transactions work: nothing was left busy
+    assert.equal((await readGift({ provider, contract: G, id })).state, 'open');
+    const got = await claimGift({ ...base, signer: bob, link: linkOf(k), to: B });
+    assert.equal(got.gift.state, 'claimed');
   });
 
   await t.test('attack: a contract the giver called for something else can\'t make or take back gifts for them', async () => {

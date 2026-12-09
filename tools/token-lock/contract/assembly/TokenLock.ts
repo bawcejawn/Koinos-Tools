@@ -126,6 +126,17 @@ function isContract(address: Uint8Array): bool {
   return meta != null && meta!.hash.length > 0;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class TokenLock {
   contractId: Uint8Array = System.getContractId();
 
@@ -150,15 +161,18 @@ export class TokenLock {
   heldBy: Storage.Map<Uint8Array, token_lock.uint64> = new Storage.Map(
     this.contractId, HELD_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
   );
-  guard: Storage.Obj<token_lock.uint64> = new Storage.Obj(
-    this.contractId, GUARD_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
+  guard: Storage.Obj<token_lock.busy_lock> = new Storage.Obj(
+    this.contractId, GUARD_SPACE_ID, token_lock.busy_lock.decode, token_lock.busy_lock.encode, () => new token_lock.busy_lock()
   );
 
   // No re-entry: a token's code, called during a deposit or a payout, can not call back into a method
-  // that changes anything. A failed call rolls the flag back with everything else.
+  // that changes anything. The lock is per transaction: see txId.
   enter(): void {
-    System.require(this.guard.get()!.value == 0, "the token lock is busy: a token tried to call back in");
-    this.guard.put(u64v(1));
+    const id = txId();
+    System.require(!Arrays.equal(this.guard.get()!.transaction, id), "the token lock is busy: a token tried to call back in");
+    const l = new token_lock.busy_lock();
+    l.transaction = id;
+    this.guard.put(l);
   }
 
   leave(): void {
@@ -249,7 +263,7 @@ export class TokenLock {
       i.name.length == 0 && i.lock_count == 0 && i.pool_count == 0 && i.setup_transaction.length == 0 &&
       this.locks.getNext(empty) == null && this.byToken.getNext(empty) == null && this.byBeneficiary.getNext(empty) == null &&
       this.pools.getNext(empty) == null && this.stakes.getNext(empty) == null && this.heldBy.getNext(empty) == null &&
-      this.guard.get()!.value == 0,
+      this.guard.get()!.transaction.length == 0,
       "this address already holds data from other code: set up a token lock on a NEW, empty account"
     );
     const n = new token_lock.lock_info();

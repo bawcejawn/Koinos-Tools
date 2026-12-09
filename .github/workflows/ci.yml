@@ -442,7 +442,8 @@ jobs:
   book-rewards:
     # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
     # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
-    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key.
+    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key,
+    # and a BUN DAO made with our DAO voting template (votes lock, count and return BUN).
     # Linux only.
     name: Book reward token end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -1341,3 +1342,36 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:glossary
+  game-kit:
+    # Game kit: the contract built with the pinned compiler (the build must match tools/game-kit/contract/wasm.sha256),
+    # used on a real local chain in Docker (set up, check-ins and streaks over TEST ONLY 4-second days, scores and the
+    # top 10, badges, owner hand-over, the seal, a relay attack, every refusal), then its page in a real browser with
+    # a pretend node. Linux only.
+    name: "Game kit end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:game-kit
+  why-wont-it-send:
+    # The Why won't it send? page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Why won't it send? page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:why-wont-it-send
