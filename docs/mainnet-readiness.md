@@ -206,6 +206,10 @@ mainnet; the payment gets a fixed gas amount, so a griefer can't force a claim i
 after the secret is public leave the payment waiting instead of undoing the claim; and the first claim is
 checked with a real call before the wallet opens.
 
+Audit 2026-12-08 (AB-101): every lock contract now only uses lock numbers it handed out. New builds, none deployed
+yet: Koinos `koinos-tools-htlc/2`, EVM `koinos-tools-htlc/3` and `afp-htlc-fee/2` (fingerprints in
+`tools/cross-chain-swap/contract/wasm.sha256` and `evm/runtime*.sha256`).
+
 ### Book reward tokens BUN and FLOUR (changed: `3083ff7b…`)
 
 Coins are made only by claiming an airdrop, once per wallet. A seeded random run of claims, sends,

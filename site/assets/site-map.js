@@ -447,5 +447,13 @@ export const TOOLS = [
   "icon": "🎲",
   "tagline": "Fair picks and secret moves for games",
   "category": "developer"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
  }
 ];

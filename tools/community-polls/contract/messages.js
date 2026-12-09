@@ -13,6 +13,7 @@ export const ABI_EXPORT = 'POLLS_ABI';
 export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
+  busy_lock: [[1, 'transaction', 'bytes']],
   address: [[1, 'value', 'address']],
   balance_of_args: [[1, 'owner', 'address']],
 
