@@ -8,7 +8,7 @@ import {
   challengeLink, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof, verifyProof,
 } from '../lib/tools/wallet-proof/src/proof.js';
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, usingPocket } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -84,6 +84,10 @@ function withTimeout(promise, ms, message) {
 // The header's Connect wallet presses this button too (site/assets/wallet.js).
 $('connect').addEventListener('click', async () => {
   show('prove');
+  if (usingPocket()) {
+    say('prove-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
+    return;
+  }
   if (!window.kondor) {
     say('prove-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;

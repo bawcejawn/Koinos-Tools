@@ -79,6 +79,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     answers: {
       'chain.get_chain_id': { chain_id: MAINNET_CHAIN_ID },
       'chain.get_account_rc': { rc: '300000000' },
+      'chain.get_account_nonce': { nonce: 'KAA=' },
       'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
         if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) };
         throw new Error('pretend node: unknown read');
@@ -95,10 +96,21 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   await page.goto(toolsUrl('token-holders/'));
   let popup;
 
-  await t.test('"Use Pocket Signer" opens Pocket Signer, which shares the address only after Share', async () => {
+  await t.test('"Don\'t share" leaves the wallet choice as it was', async () => {
     await page.click('details.wallet-bar > summary');
     const [p] = await Promise.all([context.waitForEvent('page'), page.click('.wallet-row[data-chain="koinos"] button.pocket-connect')]);
+    await p.waitForSelector('#share-card:not([hidden])');
+    await p.click('#share-no');
+    await page.waitForFunction(() => /not to share/.test(document.querySelector('.wallet-row[data-chain="koinos"] .wallet-address')?.textContent ?? ''));
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), null, 'not left on Pocket Signer');
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos')), null);
+    await p.close();
+  });
+
+  await t.test('"Use Pocket Signer" opens Pocket Signer, which shares the address only after Share', async () => {
+    const [p] = await Promise.all([context.waitForEvent('page'), page.click('.wallet-row[data-chain="koinos"] button.pocket-connect')]);
     popup = p;
+    assert.match(await popup.textContent('#link-card'), /pocket-signer\.github\.io/, 'says which address to check');
     await popup.waitForSelector('#link-card:not([hidden])');
     assert.equal(await popup.textContent('#link-origin'), tools);
     assert.equal(await popup.textContent('#link-name'), 'A test page on this computer');
@@ -152,14 +164,42 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     assert.match(r.error, /Cancel/);
   });
 
+  await t.test('one request at a time; a send started in Pocket Signer refuses the page\'s open request', async () => {
+    await ask(await transfer(me.getAddress(), other, '11'));
+    await popup.waitForSelector('#check-card:not([hidden])');
+    const second = await page.evaluate(async ({ t1, address }) => {
+      const { walletSigner } = await import('/assets/wallet.js');
+      return walletSigner(address).signTransaction(t1, {}).then(() => 'signed', (e) => e.message);
+    }, { t1: await transfer(me.getAddress(), other, '12'), address: me.getAddress() });
+    assert.match(second, /busy/);
+    // the first request is still there; starting a send in Pocket Signer itself refuses it
+    await popup.fill('#to', other);
+    await popup.fill('#amount', '1');
+    await popup.click('#review');
+    const r = await answer();
+    assert.match(r.error, /started a send in Pocket Signer/);
+    await popup.waitForSelector('#check-card:not([hidden])');
+    await popup.click('#cancel');
+  });
+
   await t.test('a transaction for another wallet is refused before any box', async () => {
     await ask(await transfer(other, me.getAddress()));
     const r = await answer();
     assert.match(r.error, /another wallet|Nothing was signed/);
   });
 
-  await t.test('the next Koinos Tools page in the same tab links up again by itself', async () => {
+  await t.test('the next Koinos Tools page in the same tab links up again by itself, and "Open Pocket Signer" never reloads it', async () => {
     await page.goto(toolsUrl('portfolio/'));
+    // pressed before the Pocket Signer tab said hello to this page: it is found by name and only brought forward
+    let opened = 0;
+    const count = () => { opened += 1; };
+    context.on('page', count);
+    await page.click('details.wallet-bar > summary');
+    await page.click('.wallet-row[data-chain="koinos"] button.pocket-open');
+    await page.waitForTimeout(500);
+    context.off('page', count);
+    assert.equal(opened, 0, 'no new tab');
+    assert.equal(await popup.isVisible('#wallet-card'), true, 'the key is still open');
     await page.waitForFunction(async () => (await import('/assets/pocket-link.js')).pocketOpen(), null, { timeout: 10_000 });
     const tx = await transfer(me.getAddress(), other, '7');
     await ask(tx);

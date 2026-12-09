@@ -123,8 +123,8 @@ keys at run time). It is the only place with a key box, and it lives alone on it
 on bawcejawn.github.io: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
 Its rules, checked by its tests: the key stays in a KeySession's private field, never stored, logged or sent;
 Disconnect, leaving the page or 5 quiet minutes zero it; nothing is signed before Sign in its own "Check before you
-sign" box, not even a Mana dry run; a session signs only sends it built and checked, and wallet proofs, never a raw
-hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
+sign" box, not even a Mana dry run; a session signs only sends it built and checked, transactions a linked page asked
+for (below), and wallet proofs, never a raw hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
 the independent review.
 
 Pocket Signer is also in every page's Connect wallet menu ("Use Pocket Signer", Carl 2026-12-08: "use it with every

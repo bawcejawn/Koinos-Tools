@@ -34,7 +34,8 @@ $('origin-name').textContent = location.origin;
 
 let session = null;
 let idle = null;
-let pending = null; // the prepared send shown in the check box
+let pending = null; // the prepared send, or a page's request, shown in the check box
+let inFlight = false; // a signature (and send) is under way: no page request is taken meanwhile
 let lastActivity = Date.now();
 let hiddenAt = null;
 
@@ -245,7 +246,7 @@ $('save-backup').addEventListener('click', () => {
 // checked by the clock whenever the tab comes back, and before every signature.
 window.addEventListener('pagehide', () => disconnect());
 // Linked to Koinos Tools, the person goes back to its tab after each signature: the 5 quiet minutes still count.
-const hiddenLimit = () => (LINKED ? IDLE_MS : HIDDEN_MS);
+const hiddenLimit = () => (LINK.origin ? IDLE_MS : HIDDEN_MS);
 function tooQuiet() {
   const now = Date.now();
   if (!session) {
@@ -309,6 +310,7 @@ $('review').addEventListener('click', async () => {
   if (!s) return;
   $('review').disabled = true;
   $('check-card').hidden = true;
+  if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'You started a send in Pocket Signer instead. Nothing was signed.' });
   pending = null;
   say('send-status', 'Building the transaction… nothing is signed yet.');
   try {
@@ -410,9 +412,14 @@ $('sign').addEventListener('click', async () => {
   pending = null;
   $('sign').disabled = true;
   $('cancel').disabled = true;
+  inFlight = true;
   if (p.kind === 'app') {
-    await signForApp(p);
-    $('cancel').disabled = false;
+    try {
+      await signForApp(p);
+    } finally {
+      inFlight = false;
+      $('cancel').disabled = false;
+    }
     return;
   }
   setBusy(true); // no second send while this one is out (it would reuse the same nonce)
@@ -426,6 +433,7 @@ $('sign').addEventListener('click', async () => {
   } catch (e) {
     say('check-status', plain(e), 'bad');
   } finally {
+    inFlight = false;
     $('cancel').disabled = false;
     setBusy(false);
   }
@@ -532,7 +540,7 @@ async function showRequest(m) {
       rcLimit: BigInt(tx.header.rc_limit),
       summary: [
         `${LINK.name} (${LINK.origin}) asks you to sign this.`,
-        'Signing lets it send this right away. Some pages ask twice: first a free test run, then the real one. Each one is a signature.',
+        'Each signature is a real transaction this site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
       ],
     });
     await showCheck(item, c.url);
@@ -578,7 +586,7 @@ function onLinkMessage(event) {
   // sign
   if (!session) return reply(m.id, 'refused', { message: 'Pocket Signer has no key open. Open your key in the Pocket Signer tab, then try again. Nothing was signed.' });
   if (!LINK.shared) return reply(m.id, 'refused', { message: 'Share your address in Pocket Signer first. Nothing was signed.' });
-  if (pending) return reply(m.id, 'refused', { message: 'Pocket Signer is busy with another request. Finish or cancel it there first. Nothing was signed.' });
+  if (pending || inFlight) return reply(m.id, 'refused', { message: 'Pocket Signer is busy with another request. Finish or cancel it there first. Nothing was signed.' });
   showRequest(m);
 }
 

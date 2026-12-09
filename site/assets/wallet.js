@@ -527,7 +527,7 @@ function row(chain, title, who, use, getUrl, getText) {
   if (known) show(known);
   else clear();
 
-  const connect = async () => {
+  const connect = async ({ undoVia = null } = {}) => {
     button.disabled = true;
     pocket.disabled = true;
     change.disabled = true;
@@ -546,6 +546,8 @@ function row(chain, title, who, use, getUrl, getText) {
         fillPage(address, { replace: true });
       }
     } catch (e) {
+      // Trying Pocket Signer failed (blocked tab, not shared): keep using the wallet chosen before.
+      if (undoVia !== null) useWallet(undoVia);
       const known = remembered(chain);
       if (known) show(known);
       else clear();
@@ -568,15 +570,17 @@ function row(chain, title, who, use, getUrl, getText) {
     if (chain === 'koinos') useWallet('kondor');
     connect();
   });
+  change.addEventListener('click', () => connect());
   pocket.addEventListener('click', () => {
+    const before = usingPocket() ? 'pocket' : 'kondor';
     useWallet('pocket');
     pocketNote.hidden = false;
-    connect(); // opens the Pocket Signer tab straight from this click
+    connect({ undoVia: before }); // opens the Pocket Signer tab straight from this click
   });
   reopen.addEventListener('click', () => {
     if (!openPocket()) state.textContent = 'Your browser blocked the Pocket Signer tab. Allow pop-ups for this site.';
   });
-  change.addEventListener('click', connect);
+
   off.addEventListener('click', () => {
     forget(chain);
     clear();

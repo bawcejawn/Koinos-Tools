@@ -18,7 +18,7 @@ import {
   backupFileName, checkAddressFor, checkMakerLock, checkOffer, checkTokenFor, decodeBackup, decodeOffer, encodeBackup, encodeOffer, hashOf, knownToken,
   makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
-import { evmAccounts, kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { evmAccounts, kondorAccounts, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 
 const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
@@ -178,6 +178,7 @@ $('connect-kondor').addEventListener('click', async () => {
   if (state.busy) return;
   setBusy(true);
   try {
+    if (usingPocket()) throw new Error('Cross-chain swaps here use test networks for now, and Pocket Signer signs on Koinos mainnet only. Connect Kondor for this page.');
     if (!walletReady()) throw new Error('Kondor is not installed. Install it, reload this page and try again.');
     const accounts = await kondorAccounts();
     state.kondor = (Array.isArray(accounts) ? accounts : []).filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(a?.address)))

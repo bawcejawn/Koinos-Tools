@@ -73,6 +73,14 @@ test('a page\'s transaction is signed only when it is this key\'s, on mainnet, a
   noRoot.id = Transaction.computeTransactionId(noRoot.header);
   await refuse(noRoot, /fingerprint/);
 
+  // One kind per action: two kinds in one action (the chain keeps only one), unknown kinds, system settings
+  const two = structuredClone(tx);
+  two.operations[0].upload_contract = { contract_id: s.address, bytecode: 'AA' };
+  await refuse(two, /does not sign/);
+  await refuse({ ...structuredClone(tx), operations: [{ set_system_call: { call_id: 1 } }] }, /does not sign/);
+  await refuse({ ...structuredClone(tx), operations: [{ call_contract: 'x' }] }, /does not sign/);
+  await refuse({ ...structuredClone(tx), operations: [{}] }, /does not sign/);
+
   // Not plain or not finished:
   await refuse({ header: tx.header, operations: tx.operations }, /not a finished transaction/);
   await refuse({ ...tx, operations: [] }, /1 to 20 actions/);

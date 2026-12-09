@@ -39,6 +39,8 @@ export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
 export const MAX_REQUEST_BYTES = 64 * 1024;
 const MAX_OPERATIONS = 20;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The kinds of action a page may ask Pocket Signer to sign: a contract call, or uploading a contract. */
+export const ACTION_KINDS = Object.freeze(['call_contract', 'upload_contract']);
 
 /** A page on this computer (the tests): http on localhost or 127.0.0.1, any port. */
 export function isLocalOrigin(origin) {
@@ -86,6 +88,12 @@ export async function checkRequestedTransaction(transaction, { address, chainIds
   if (!Array.isArray(ops) || ops.length < 1 || ops.length > MAX_OPERATIONS) throw new SaidHere(`A transaction must have 1 to ${MAX_OPERATIONS} actions. Nothing was signed.`);
   if (tx.signatures !== undefined && (!Array.isArray(tx.signatures) || tx.signatures.length > 8 || !tx.signatures.every((s) => typeof s === 'string' && s.length <= 200))) {
     throw new SaidHere('The page sent odd signatures with the transaction. Nothing was signed.');
+  }
+  // Each action holds exactly one known kind. An action with two kinds is written whole, but the chain keeps only
+  // one of them, which may not be the one the box describes. Changing the chain's system settings is never signed.
+  for (const op of ops) {
+    const keys = isObject(op) ? Object.keys(op) : [];
+    if (keys.length !== 1 || !ACTION_KINDS.includes(keys[0]) || !isObject(op[keys[0]])) throw new SaidHere('The page sent an action Pocket Signer does not sign. Nothing was signed.');
   }
   const h = tx.header;
   if (!Array.isArray(chainIds) || !chainIds.includes(h.chain_id)) throw new SaidHere('This transaction is for another network. Pocket Signer signs only on Koinos mainnet. Nothing was signed.');

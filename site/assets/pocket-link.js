@@ -9,14 +9,17 @@
 export const PROTOCOL = 'pocket-signer/1';
 export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
 export const POCKET_URL = `${POCKET_ORIGIN}/`;
-const WINDOW_NAME = 'koinos-pocket-signer';
+// The Pocket Signer tab's name: random, one per Koinos Tools tab (kept for this tab only), never a fixed public name,
+// so no other page can find that tab by name and send it somewhere else.
+const NAME_KEY = 'koinos-tools.pocket-window';
+const NAME = /^pocket-[0-9a-f]{24}$/;
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/;
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 /** How long a request waits for the person in the Pocket Signer tab. */
 export const ASK_WAIT_MS = 10 * 60_000;
-/** How long a page waits for an open Pocket Signer tab to say hello. */
-export const LINK_WAIT_MS = 4_000;
+/** How long a page waits for an open Pocket Signer tab to say hello (phones slow down tabs in the background). */
+export const LINK_WAIT_MS = 8_000;
 
 /**
  * Where Pocket Signer is. Always its own site; only a page running on this computer (the tests) may name another
@@ -29,6 +32,19 @@ export function pocketOrigin(loc = globalThis.location) {
 }
 
 const link = { win: null, address: '', hellosSeen: false, hellos: [], waits: new Map() };
+
+function windowName() {
+  try {
+    let name = globalThis.sessionStorage?.getItem(NAME_KEY) ?? '';
+    if (!NAME.test(name)) {
+      name = `pocket-${newId()}`;
+      globalThis.sessionStorage?.setItem(NAME_KEY, name);
+    }
+    return name;
+  } catch {
+    return `pocket-${newId()}`;
+  }
+}
 
 const newId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -87,9 +103,22 @@ export function openPocket() {
   }
   const origin = pocketOrigin();
   const url = origin === POCKET_ORIGIN ? POCKET_URL : `${origin}/?app=${encodeURIComponent(location.origin)}`;
-  // Not "noopener": Pocket Signer needs to know this tab opened it, and answers only Koinos Tools.
-  const win = window.open(url, WINDOW_NAME);
+  // Not "noopener": Pocket Signer needs to know this tab opened it, and answers only its allowed sites.
+  // First look for this tab's own Pocket Signer tab by its name, without loading anything: after a page change it
+  // is still open, and opening its address again would reload it and wipe the key. Only a new, empty tab is sent
+  // to Pocket Signer.
+  const win = window.open('', windowName());
   if (!win) return false;
+  let empty = false;
+  try {
+    empty = win.location.href === 'about:blank';
+  } catch {
+    empty = false; // another site's page: the Pocket Signer tab that is already open
+  }
+  if (empty) win.location.href = url;
+  else {
+    try { win.focus(); } catch { /* the browser decides */ }
+  }
   link.win = win;
   link.hellosSeen = false;
   return true;
@@ -100,7 +129,7 @@ function waitForLink(ms = LINK_WAIT_MS) {
   return new Promise((yes, no) => {
     const timer = setTimeout(() => {
       link.hellos = link.hellos.filter((f) => f !== done);
-      no(new Error('Pocket Signer is not open. Use Connect wallet, then "Open Pocket Signer", open your key there, then try again. Nothing was signed.'));
+      no(new Error('Pocket Signer did not answer. Switch to the Pocket Signer tab for a moment (or use Connect wallet, then "Open Pocket Signer"), come back and try again. Nothing was signed.'));
     }, ms);
     const done = () => {
       clearTimeout(timer);
@@ -208,7 +237,7 @@ export function pocketSigner(address) {
   };
 }
 
-/** For the tests: forget the Pocket Signer tab. */
+/** For the tests: forget the Pocket Signer tab (the window name stays). */
 export function resetPocketLink() {
   link.win = null;
   link.address = '';

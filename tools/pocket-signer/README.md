@@ -22,3 +22,6 @@ Safety rules (also in CLAUDE.md): the key box exists on this site only; the key 
 sent; nothing is signed before Sign in the "Check before you sign" box; a session signs only sends it built,
 transactions a linked page asked for (for this key, on mainnet, id and actions checked) and wallet proofs;
 tests use keys made at run time and never touch mainnet.
+
+Apps that use the frozen "Preview before signing" add-on (`site/sign-preview/v1/`, `data-wrap="kondor"`) wrap only
+Kondor. That is fine for Pocket Signer: it shows its own "Check before you sign" box for every request.
