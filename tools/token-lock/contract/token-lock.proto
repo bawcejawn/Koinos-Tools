@@ -17,6 +17,16 @@ message busy_lock {
   bytes transaction = 1;
 }
 
+message balance_of_args {
+  bytes account = 1 [(koinos.btype) = ADDRESS];
+}
+
+message transfer_args {
+  bytes from = 1 [(koinos.btype) = ADDRESS];
+  bytes to = 2 [(koinos.btype) = ADDRESS];
+  uint64 value = 3 [jstype = JS_STRING];
+}
+
 message initialize_args {
   string name = 1;
 }

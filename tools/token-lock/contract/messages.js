@@ -17,6 +17,9 @@ export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
   busy_lock: [[1, 'transaction', 'bytes']],
+  // Token calls made by the lock itself (read with a System.require/revert, never the SDK's catchable System.fail).
+  balance_of_args: [[1, 'account', 'address']], // field 1 of the token's balance_of (the token calls it owner)
+  transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64']],
   initialize_args: [[1, 'name', 'string']],
   lock_info: [
     [1, 'template', 'string'], [2, 'name', 'string'], [3, 'lock_count', 'uint64'], [4, 'pool_count', 'uint64'],

@@ -222,7 +222,8 @@
         <li>In Kondor, add a <strong>new account</strong>. Its address becomes the token lock's address.</li>
         <li>Send it some KOIN for Mana. Setting up uses about as much Mana as launching a token; the free test run in
           Kondor shows the exact amount before anything is sent. After the set up this account can do nothing else,
-          and KOIN left in it stays there forever, so send only a little more than the test run asks for.</li>
+          and KOIN left in it stays there for good (nobody can take it, not even with a deposit), so send only a little more
+          than the test run asks for.</li>
         <li>Press Connect Kondor above and share the new account. Pick it below, type a name, then Set up.</li>
       </ol>
       <div class="form">
@@ -245,9 +246,12 @@
       <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and
         <code>authorizes_upload_contract</code> on. After <code>initialize</code>, <code>authorize</code> refuses
         everything except the contract's own calls, so the address's key can never upload code or move tokens.</p>
-      <p>Deposits: transfer the tokens to the token lock and call <code>create_lock</code>, <code>stake</code> or
-        <code>fund_pool</code> in the same transaction. The contract counts what it owes per token (<code>held</code>)
-        and accepts only what arrived on top, so it works with tokens without allowances, like KOIN.</p>
+      <p>Deposits (template /3): <code>create_lock</code>, <code>stake</code>, <code>fund_pool</code> and
+        <code>fund_bonus</code> take the tokens from the calling wallet themselves. Tokens with <code>approve</code> need an
+        approve for the token lock in the same transaction (the page adds it); KOIN needs none. Only what really arrives
+        counts, so tokens already there (the upload's spare KOIN, tokens sent by mistake) are owed to nobody, and tokens
+        with a fee or tax on transfers in can't be used. Older builds (/1, /2) took what was sent in the same
+        transaction; the page still sends those the old way.</p>
       <p>Vesting is linear from <code>start_ms</code> to <code>end_ms</code>, with nothing before <code>cliff_ms</code>.
         Staking rewards use a reward-per-staked-unit counter (10<sup>18</sup> scale); <code>get_stake</code> shows what a
         wallet has earned now.</p>
