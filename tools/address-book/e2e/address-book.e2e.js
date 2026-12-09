@@ -53,7 +53,7 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await new Promise((res) => setTimeout(res, 1000));
     }
     assert.equal(r.verdict.level, 'ok', JSON.stringify(r.findings));
-    assert.ok(r.findings.some((f) => f.text === 'In your address book as "Alice".'));
+    assert.ok(r.findings.some((f) => f.level === 'info' && f.text.startsWith('Saved in your address book on this browser as "Alice".')));
     assert.ok(r.findings.some((f) => /plain wallet/.test(f.text)));
 
     const n = await checkAddress(NOBODY, { url, chainId: info.chainId, knowledge });
