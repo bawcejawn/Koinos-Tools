@@ -70,6 +70,7 @@ test('the template shows chain and typed text as text, never asks for a key, and
   assert.match(code('app.js'), /window\.kondor\.getSigner\(from\)/);
   assert.match(code('app.js'), /if \(!previewReady\(\)\) throw/, 'no send without the preview box');
   assert.match(code('app.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
+  assert.match(code('app.js'), /if \(receipt\?\.reverted\) throw/, 'a reverted send is never shown as sent');
   for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/);
 });
 

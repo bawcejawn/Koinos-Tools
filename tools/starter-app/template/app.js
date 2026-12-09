@@ -104,7 +104,9 @@ async function send() {
     // Send our own transaction with the wallet's signatures, and only if the wallet signed exactly it (same id).
     const ready = signedAsPrepared(tx, signed);
     say('send-status', 'Sending…');
-    const { transaction } = await provider.sendTransaction(ready);
+    const { transaction, receipt } = await provider.sendTransaction(ready);
+    // A transaction can land REVERTED (Mana spent, nothing moved) without koilib throwing: check it.
+    if (receipt?.reverted) throw new Error(`The send failed on the chain: ${(receipt.logs ?? []).join('; ') || 'reverted'}. Nothing was sent.`);
     sentId = transaction.id;
     say('send-status', 'Sent. Waiting for the next block…');
     const { blockNumber } = await transaction.wait('byBlock', 60_000);
