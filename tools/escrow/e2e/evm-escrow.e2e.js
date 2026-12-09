@@ -383,6 +383,39 @@ test('EVM escrow with fee (afp-escrow-fee/2) on a local chain', { timeout: 10 * 
     assert.equal(fee(max), maxEscrowFee(max));
   });
 
+  await t.test('a maker contract that refuses coins blocks only its own deal: the taker loses gas, not funds, and the deposit still comes back', async () => {
+    const RM = await deploy(compileTest('RefusingMaker', `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+interface IE { function make(address,uint256,address,uint256,address,uint64) external payable returns (uint256); }
+interface IT { function approve(address,uint256) external returns (bool); }
+contract RefusingMaker {
+  function go(address e, address tok, uint256 amt, uint256 wantWei, uint64 deadline) external returns (uint256) {
+    IT(tok).approve(e, amt);
+    return IE(e).make(tok, amt, address(0), wantWei, address(0), deadline);
+  }
+  receive() external payable { revert("no coins"); }
+}`));
+    await evm.send(D, { to: WETH, data: `${selector('mint(address,uint256)')}${addrWord(RM)}${word(777n)}` });
+    const held = await bal(WETH, E);
+    await evm.send(X, { to: RM, data: `${selector('go(address,address,uint256,uint256,uint64)')}${addrWord(E)}${addrWord(WETH)}${word(777n)}${word(10n ** 18n)}${word((await nowTs()) + 7 * 86400)}`, gas: hex(600_000) });
+    const id = await dealCount();
+    const deal = await readDeal(id);
+    assert.equal(deal.maker, RM);
+    assert.equal(deal.wantToken, NATIVE);
+    const ethBefore = await bal(NATIVE, K);
+    assert.notEqual(await reverted(take(id)), 'ok', 'the maker refuses the coins, so the take fails as a whole');
+    assert.ok(ethBefore - await bal(NATIVE, K) < 10n ** 16n, 'the taker lost gas only, never the 1 ETH');
+    assert.equal((await readDeal(id)).state, 1, 'still open');
+    // a failed take never leaves the contract busy
+    const other = await make();
+    assert.equal(await reverted(take(other)), 'ok');
+    assert.equal((await readDeal(other)).state, 2);
+    await evm.later(8 * 86400);
+    assert.equal(await reverted(evm.send(X, { to: E, data: `${selector('returnExpired(uint256)')}${word(id)}`, gas: hex(300_000) })), 'ok', 'the deposit is not locked forever');
+    assert.equal(await bal(WETH, RM), 777n);
+    assert.equal(await bal(WETH, E), held, 'the escrow holds what it held before');
+  });
+
   await t.test('random run: the escrow always holds exactly what open deals put in', async () => {
     const seed = Number(process.env.FUZZ_SEED ?? 7);
     const steps = Number(process.env.FUZZ_STEPS ?? 300);
