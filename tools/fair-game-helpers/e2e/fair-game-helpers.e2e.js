@@ -84,6 +84,48 @@ test('fair-game-helpers page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('game night: teams from a block a minute ahead; it waits by itself; the shared link shows the same teams', async () => {
+    const { makeTeams } = await import('../src/game-night.js');
+    let lib = 100;
+    const answers = {
+      'chain.get_head_info': () => ({ head_topology: { height: '1000', id: '0x1220aa' }, last_irreversible_block: String(lib) }),
+      'block_store.get_blocks_by_height': (p) => ({ block_items: [{ block_id: BLOCK, block_height: p.ancestor_start_height }] }),
+    };
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers });
+    await page.goto(base);
+    await page.selectOption('#night-kind', 'teams');
+    assert.ok(await page.locator('#night-names').isVisible());
+    await page.fill('#night-game', 'Friday');
+    await page.fill('#night-names', 'Sam\nLee\n<b>Ana</b>\nJo\nMo');
+    await page.click('#night-start');
+    await page.waitForFunction(() => /Waiting for block 1,020 to be final: 920 blocks to go/.test(document.querySelector('#night-status').textContent));
+    const link = await page.textContent('#night-link');
+    assert.match(link, /\?night=teams&block=1020&game=Friday&names=Sam%0ALee/);
+    lib = 1100;
+    await page.waitForSelector('#night-result:not([hidden])', { timeout: 30_000 }); // checks again by itself
+    const want = (await makeTeams(BLOCK, ['Sam', 'Lee', '<b>Ana</b>', 'Jo', 'Mo'], 2, 'Friday')).map((t, i) => `Team ${i + 1}: ${t.join(', ')}`);
+    assert.deepEqual(await page.locator('#night-answer p').allTextContents(), want);
+    assert.equal(await page.locator('#night-answer b').count(), 0, 'names are text');
+    for (const c of node.calls) assert.ok(READS.includes(c.method), c.method);
+    await page.close();
+    // a friend opens the link: same teams, nothing to type
+    const friend = await browser.newPage();
+    const friendSeen = watchPage(friend);
+    await pretendNode(friend, { site, answers });
+    await friend.goto(link.replace('https://bawcejawn.github.io/Koinos-Tools', site).replace(/^https?:\/\/[^/]+/, site));
+    await friend.waitForSelector('#night-result:not([hidden])');
+    assert.deepEqual(await friend.locator('#night-answer p').allTextContents(), want);
+    // a coin needs no names; too few names are refused before any read
+    await friend.selectOption('#night-kind', 'turns');
+    await friend.fill('#night-names', 'Sam');
+    await friend.click('#night-start');
+    await friend.waitForFunction(() => /at least two names/.test(document.querySelector('#night-status').textContent));
+    assert.deepEqual([...seen.errors, ...friendSeen.errors], []);
+    await friend.close();
+  });
+
   await t.test('no node answers: one plain message', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
