@@ -63,6 +63,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Fair game helpers](research/fair-game-helpers.md): commit-and-reveal moves and dice from future blocks, on the raffle's number stream (item 111).
 - [My Koinos card](research/koinos-card.md): @names and Kondor's QR existed separately; one card link that checks @names on chain and opens Pay me links (item 80).
 - [Which wallet should I use?](research/which-wallet.md): the Koinos wallets found, which are left out and why (item 85).
+- [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
 - [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
 
 ## Upstream proposals

@@ -98,6 +98,7 @@ export const TOOL_SOURCES = [
   'tools/fair-game-helpers/src',
   'tools/koinos-card/src',
   'tools/which-wallet/src',
+  'tools/get-koin/src',
   'tools/spot-the-fake/src',
 ];
 

@@ -434,6 +434,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['kim:think', 'sam:phone:smile'], props: ['shield'], say: 'Pick one!' },
         tools: ['which-wallet'],
       },
+      {
+        id: 'get-koin',
+        text: 'Jo wants real KOIN. Sam says: check the address, pick the Koinos network, and send a little first. A coin just named KOIN may be a fake!',
+        scene: { bg: 'market', cast: ['jo:think', 'sam:point'], props: ['magnifier', 'coins'], say: 'Little first!' },
+        tools: ['get-koin'],
+      },
     ],
   },
   {

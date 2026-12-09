@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Get KOIN safely · Koinos Tools</title>
+  <meta name="description" content="Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧭</span><h1>Get KOIN safely</h1></div>
+    <p class="tagline">Where to buy KOIN, how to move it in, traps to avoid.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>No wallet needed</li><li>5 ways in</li><li>5 traps</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A short guide to getting your first KOIN: pick what you have now (nothing yet, an exchange, coins on Ethereum,
+          other Koinos tokens or a friend) and follow the numbered steps for that way in.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Most lost coins are lost on the first day: a fake token called KOIN, the wrong network on an exchange, or a
+          fake bridge site. Each way in below says where those traps are, and the check tells you what an address really is.</p>
+        <p class="example"><strong>Example:</strong> you bought KOIN on an exchange. You paste your wallet address in the
+          check, it says "good, no typo", you withdraw a small amount on the Koinos network first, then the rest.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press the way in that fits you.</li>
+      <li>Follow its steps in order. Each link opens the tool or site for that step.</li>
+      <li>Before you send or receive, paste the address in <strong>What is this address?</strong>.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase, and nobody real ever will.
+      We are not paid by any exchange or bridge.</p>
+
+    <section class="get-koin" aria-label="Get KOIN safely">
+      <h2>Which way in fits you?</h2>
+      <div id="routes" class="koin-routes" role="tablist" aria-label="Ways in"></div>
+      <div id="route" class="koin-route" role="tabpanel" hidden>
+        <h3 id="route-title"></h3>
+        <ol id="route-steps" class="koin-steps"></ol>
+      </div>
+
+      <h2>What is this address?</h2>
+      <div class="form">
+        <label for="address">Paste a Koinos or Ethereum address</label>
+        <input id="address" data-wallet-fill="koinos" type="text" placeholder="1... or 0x..." autocomplete="off" spellcheck="false" maxlength="64">
+        <button id="check" type="button">Check</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+
+      <h2>Traps to avoid</h2>
+      <ul id="traps" class="koin-traps"></ul>
+      <p class="koin-checked">Checked <span id="checked"></span>. Exchanges and bridges change: always check on their own pages.</p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Check an address the same way in your own app (Node.js 22 or a browser). No network needed.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkAddress, KOIN } from './tools/get-koin/src/get-koin.js';
+
+console.log(await checkAddress(KOIN)); // { kind: 'real-koin', says: 'This is the real KOIN token. ...' }</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The routes and traps are fixed text in <code>tools/get-koin/src/get-koin.js</code>, checked on the date shown.</li>
+        <li>The address check needs no network: it checks the Koinos address checksum, compares with the real KOIN
+          (19GYjD...), the old launch KOIN (15DJN4...) and vKOIN on Ethereum, and with this site's list of tokens that
+          borrow the KOIN name (<code>token-list/same-names.json</code>).</li>
+        <li>Nothing is signed, sent or saved. Links to other sites open in a new tab.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Exchanges and price sites have generic "how to buy" pages; none covers the Koinos network, vKOIN or the
+        look-alike tokens. This guide links to our token list, official links and A Few Pools instead of repeating them.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/get-koin">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -1200,9 +1200,9 @@
       "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.",
-      "page": null
+      "page": "get-koin"
     },
     {
       "id": "this-week",
