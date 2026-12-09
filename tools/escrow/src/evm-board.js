@@ -41,9 +41,10 @@ export const BOARD_SEL = Object.freeze({
   feeToken: selector('feeToken()'),
   minFee: selector('minFee()'),
 });
-// post: a note up to 1000 bytes in storage, the clean-up of up to 9 old entries, a sweep of 3 and a USDC transferFrom;
+// post: a note up to 1000 bytes in storage, the clean-up of up to 10 old entries, a sweep of 3 and a USDC transferFrom;
 // cancel: the entry plus up to 9 old ones; prune: up to 50 closed ids. The e2e builds each worst case and checks it
-// stays under 70% of these (room for a token proxy like USDC). A 1000-byte note alone is ~32 storage slots.
+// still goes through when sent with only 70% of these (room for a token proxy like USDC). A 1000-byte note alone is
+// ~32 storage slots.
 export const BOARD_GAS = Object.freeze({ post: '0x2625a0', cancel: '0xc3500', prune: '0x2625a0' }); // 2.5M, 800k, 2.5M
 
 const U256 = 2n ** 256n - 1n;
@@ -220,12 +221,23 @@ export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled
 
 // Reads a whole open list, page by page (the contract keeps only open entries there, plus expired ones not swept out
 // yet, so cancelled or expired spam can't push open ones out of view). Every page is read at the same block, so a
-// cancel between two reads can't move an entry from an unread page into a read one; entries are still de-duplicated.
+// cancel between two reads can't move an entry from an unread page into a read one (if the node can't answer for that
+// block, once more at 'latest'); entries are de-duplicated either way.
 // `complete` says whether every page was read. Returns { list, complete, stale } (stale: ids seen there that are
 // closed now, for prune).
 async function readOpenList(url, board, countData, pageData, { nowMs, pages }, opts) {
   if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
   const block = await latestBlock(url, opts);
+  try {
+    return await readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block);
+  } catch {
+    // a public node spread over several machines may send the read to one a block behind ("header not found"):
+    // read once more at 'latest' (entries are still de-duplicated; a bad answer is refused again)
+    return readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, 'latest');
+  }
+}
+
+async function readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block) {
   const h = hexAnswer(await call(url, board, countData, opts, block));
   if (h.length !== 64) bad();
   const count = wordAt(h, 0);

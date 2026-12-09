@@ -188,6 +188,20 @@ test('paged reads use one block for every page, and say when the list was not re
   assert.equal(r.complete, false, '120 messages, 2 pages of 50 read');
   assert.equal(r.list.length, 50, 'the same 50 twice are shown once');
   assert.ok(blocks.length === 3 && blocks.every((b) => b === '0x99'), `every read at one block: ${blocks}`);
+  // a node one block behind refuses the pinned block: the read is made once more at 'latest'
+  const behind = [];
+  const lagging = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.method === 'eth_call') behind.push(body.params[1]);
+    if (body.method === 'eth_call' && body.params[1] !== 'latest') return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: 'header not found' } }) };
+    const data = body.params?.[0]?.data ?? '';
+    const result = body.method === 'eth_getBlockByNumber' ? { number: '0x99' } : data.startsWith(BOARD_SEL.openReplyCount) ? `0x${W(50)}` : page;
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
+  };
+  const again = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, details: true }, { fetchFn: lagging });
+  assert.equal(again.list.length, 50);
+  assert.equal(again.complete, true);
+  assert.deepEqual(behind, ['0x99', 'latest', 'latest']);
   const bad = async (url, opts) => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: JSON.parse(opts.body).id, result: { number: 'latest' } }) });
   await assert.rejects(readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: bad }), /does not understand/);
 });

@@ -43,10 +43,10 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(who)}${word(amount)}` });
     await evm.send(who, { to: USDC, data: `${selector('approve(address,uint256)')}${addrWord(spender)}${word(amount)}` });
   };
-  const post = async (from, args, { fundIt = true } = {}) => {
+  const post = async (from, args, { fundIt = true, gas } = {}) => {
     const tx = buildEvmPost(BOARD, { minFee: USD, days: 7, ...args });
     if (fundIt) await fund(from, boardFeeToPay(args.kind, args.fee ?? 0n, USD));
-    return evm.send(from, tx);
+    return evm.send(from, gas ? { ...tx, gas } : tx);
   };
   const count = async () => BigInt(await evm.raw('eth_call', [{ to: BOARD, data: selector('listingCount()') }, 'latest']));
 
@@ -247,7 +247,10 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     assert.equal(await readEvmListing(evm.url, BOARD, 99999n), null);
   });
 
-  const under = (r, limit, what) => assert.ok(BigInt(r.gasUsed) < (BigInt(limit) * 7n) / 10n, `${what} used ${BigInt(r.gasUsed)} of ${BigInt(limit)}`);
+  // each worst case is sent with only 70% of the library's gas limit and must still go through (gas before storage
+  // refunds is what a limit has to cover, so this proves the margin; the rest is room for a token proxy like USDC)
+  const at70 = (limit) => `0x${((BigInt(limit) * 7n) / 10n).toString(16)}`;
+  const under = async (sending, what) => assert.equal(await reverted(sending), 'ok', `${what} within 70% of its gas limit`);
 
   await t.test('gas: prune of 50 closed listings stays well under its limit', async () => {
     const wallets = evm.accounts.slice(5, 15).map((a) => a.toLowerCase());
@@ -258,7 +261,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     }
     await evm.later(2 * 86400);
     const n = await openCount();
-    under(await evm.send(D, buildEvmBoardPrune(BOARD, ids)), BOARD_GAS.prune, 'prune of 50');
+    await under(evm.send(D, { ...buildEvmBoardPrune(BOARD, ids), gas: at70(BOARD_GAS.prune) }), 'prune of 50');
     assert.equal(await openCount(), n - 50n, 'all 50 left the open list');
   });
 
@@ -271,20 +274,25 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     await post(W, { kind: 2, note: 'keep', days: 7 });
     const keep = await count();
     await evm.later(2 * 86400);
-    under(await evm.send(W, buildEvmBoardCancel(BOARD, keep)), BOARD_GAS.cancel, 'cancel');
+    await under(evm.send(W, { ...buildEvmBoardCancel(BOARD, keep), gas: at70(BOARD_GAS.cancel) }), 'cancel');
     assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 0);
   });
 
-  await t.test('gas: a full-size post with nine old listings and messages to clean and a sweep stays well under its limit', async () => {
+  await t.test('gas: a full-size post with ten old messages to clean and three listings swept stays well under its limit', async () => {
+    await evm.later(31 * 86400); // everything on the board so far has expired, so the sweep below drops all 3 it checks
     const W = evm.accounts[18].toLowerCase();
     const targets = [];
-    for (let i = 0; i < 2; i++) { await post(A, { kind: 2, note: `target ${i}`, days: 7 }); targets.push(await count()); }
-    for (let i = 0; i < 5; i++) await post(W, { kind: 2, note: 'x', days: 1 });
-    for (let i = 0; i < 4; i++) await post(W, { kind: 3, refId: targets[i % 2], note: 'm'.repeat(1000), days: 1 });
-    for (let i = 0; i < 6; i++) await post(evm.accounts[5 + i].toLowerCase(), { kind: 2, note: 'to sweep', days: 1 });
+    for (let i = 0; i < 10; i++) { await post(evm.accounts[6 + i].toLowerCase(), { kind: 2, note: `target ${i}`, days: 1 }); targets.push(await count()); }
+    // W's 10 old entries are messages on 10 separate lists (the costliest clean-up, and out of the sweep's reach)
+    for (let i = 0; i < 10; i++) await post(W, { kind: 3, refId: targets[i], note: 'm'.repeat(1000), days: 1 });
+    assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 10);
     await evm.later(2 * 86400);
-    under(await post(W, { kind: 2, note: 'é'.repeat(500), fee: 999n * USD }), BOARD_GAS.post, 'post');
-    assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 1, 'only the new one is left');
+    const before = await openCount();
+    assert.ok(before >= 3n);
+    await under(post(W, { kind: 2, note: 'é'.repeat(500), fee: 999n * USD }, { gas: at70(BOARD_GAS.post) }), 'post');
+    assert.equal((await readEvmMyListings(evm.url, BOARD, W)).length, 1, 'all 10 old messages were cleaned up');
+    assert.equal(await openCount(), before - 3n + 1n, '3 expired listings were swept, 1 new');
+    for (const id of targets) assert.equal(BigInt(await evm.raw('eth_call', [{ to: BOARD, data: `${BOARD_SEL.openReplyCount}${word(id)}` }, 'latest'])), 0n, `message list of ${id} is empty`);
   });
 
   await t.test('AB-109: a deal listing counts only when its lister is the deal\'s maker and the deal is open', async () => {
