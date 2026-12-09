@@ -14,5 +14,5 @@ export const TEMPLATE_CODE = Object.freeze({
   '579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6': TEMPLATE_V2,
   // Template /3 (audits AB-028, AB-030): the busy lock lasts one transaction, and deposits are taken by the
   // contract itself (only what arrives counts, so the upload's spare KOIN can't be booked). The build to upload.
-  'a12fadbb5527fa0536089de95ea779a930c65cc2c027ab325183b9b6b68781ee': TEMPLATE,
+  '6198abf079cf50347e7df2d16a6867c1ae2a8f4a7dfda8ac80160aa8ab4b79ff': TEMPLATE,
 });

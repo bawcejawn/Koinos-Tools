@@ -22,6 +22,9 @@ for (const [file, field, ns] of CONTRACTS) {
     assert.doesNotMatch(src, new RegExp(`this\\.${field}\\.get\\(\\)!\\.value`), 'no plain flag is read anywhere');
     assert.doesNotMatch(src, /System\.fail\(/, 'System.fail can be caught and ignored by a calling contract: use System.revert');
     assert.doesNotMatch(src, /System\.exit\(\s*-/, 'no negative exit codes');
+    // The SDK's Token helper ends a failed token call in System.fail (catchable): read and move tokens with own
+    // helpers that end in System.require / System.revert (independent review, Dec 9).
+    assert.doesNotMatch(src, /new Token\(|checkErrorCode/, 'no SDK Token helper (it fails with System.fail)');
     const messages = read(file.replace(/assembly\/[^/]+$/, 'messages.js'));
     assert.match(messages, /busy_lock: \[\[1, 'transaction', 'bytes'\]\]/);
   });

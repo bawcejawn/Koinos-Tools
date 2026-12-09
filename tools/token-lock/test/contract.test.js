@@ -63,9 +63,11 @@ test('the code keeps the promises the page makes', () => {
   assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
   // Tokens move only in payOut (out, to a lock's wallet or a staker) and takeDeposit (in, from the wallet that
   // called, measured: AB-030).
-  assert.equal([...src.matchAll(/\.transfer\(/g)].length, 2, 'payOut and takeDeposit');
+  assert.equal([...src.matchAll(/this\.tokenSend\(/g)].length, 2, 'payOut and takeDeposit');
+  assert.equal([...src.matchAll(/System\.call\(tokenId, TRANSFER_ENTRY/g)].length, 1, 'one place moves tokens, and it reverts on failure');
+  assert.match(src, /if \(res\.code != 0\) System\.revert\(refused\);/);
   const take = src.slice(src.indexOf('  takeDeposit('), src.indexOf('\n  }\n', src.indexOf('  takeDeposit(')));
-  assert.match(take, /t\.transfer\(from, this\.contractId, amount\)/);
+  assert.match(take, /this\.tokenSend\(tokenId, from, this\.contractId, amount,/);
   assert.match(take, /after >= before && after - before == amount/);
   assert.doesNotMatch(take, /balance - held >= amount/, 'tokens already here are never booked');
   assert.equal([...src.matchAll(/this\.payOut\(/g)].length, 3, 'claim_lock, unstake, claimOf (rewards and bonus)');

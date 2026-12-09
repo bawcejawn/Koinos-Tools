@@ -371,3 +371,14 @@ test('the shared signing code refuses a wallet copy with changed operations befo
   const body = src.slice(src.indexOf('export function checkedSigner'), src.indexOf('export async function signAndSend'));
   assert.doesNotMatch(body, /catch/, 'checkedSigner never swallows a failed check');
 });
+
+test('tokenHasApprove: only the token refusing means "no approve"; a busy or unreachable node is an error, never a guess', async () => {
+  const { tokenHasApprove } = await import('../src/lock.js');
+  const T = addr();
+  const answering = (fn) => ({ readContract: fn });
+  assert.equal(await tokenHasApprove(answering(async () => ({ result: '' })), T), true);
+  assert.equal(await tokenHasApprove(answering(async () => { throw new Error('unknown entry point'); }), T), false);
+  for (const e of [new TypeError('Failed to fetch'), new Error('fetch failed'), new Error('request timed out'), new Error('HTTP 429 Too Many Requests'), new Error('connect ECONNREFUSED 127.0.0.1:8080')]) {
+    await assert.rejects(tokenHasApprove(answering(async () => { throw e; }), T), /node did not answer\). Nothing was sent/, e.message);
+  }
+});
