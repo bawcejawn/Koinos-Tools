@@ -105,7 +105,9 @@ test('AB-031: on mainnet set_pool takes only the A Few Pools pool contract; AB-0
   const bytes = (name) => src.match(new RegExp(`const ${name}: u8\\[\\] = \\[([0-9, ]+)\\];`))[1].split(',').map((x) => Number(x.trim()));
   assert.deepEqual(bytes('MAINNET_AFP_POOL'), [...utils.decodeBase58('17JXKTCKbhAemkUnU7414frEXBj2X6DebR')]);
   assert.deepEqual(bytes('MAINNET_CHAIN_ID'), [...Buffer.from('EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', 'base64url')]);
-  assert.match(src, /if \(Arrays\.equal\(System\.getChainId\(\), bytesOf\(MAINNET_CHAIN_ID\)\)\) \{\n\s+System\.require\(Arrays\.equal\(args\.address, bytesOf\(MAINNET_AFP_POOL\)\)/);
+  const { KOINDX_PAIR_CODES } = await import('../../contract-audit/src/audit.js');
+  assert.deepEqual([bytes('KOINDX_PAIR_CODE_1'), bytes('KOINDX_PAIR_CODE_2')], KOINDX_PAIR_CODES.map((h) => [...Buffer.from(h, 'hex')]));
+  assert.match(src, /if \(Arrays\.equal\(System\.getChainId\(\), bytesOf\(MAINNET_CHAIN_ID\)\)\) \{\n\s+const code = sha256Of\(meta!\.hash\);\n\s+System\.require\(\n\s+Arrays\.equal\(args\.address, bytesOf\(MAINNET_AFP_POOL\)\) \|\| Arrays\.equal\(code, bytesOf\(KOINDX_PAIR_CODE_1\)\) \|\| Arrays\.equal\(code, bytesOf\(KOINDX_PAIR_CODE_2\)\)/);
   const transfer = src.slice(src.indexOf('  transfer(args'), src.indexOf('\n  }\n', src.indexOf('  transfer(args')));
   assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /System\.fail\(/, 'no System.fail anywhere');
   assert.ok(transfer.indexOf('if (before < debit)') < transfer.indexOf('this.checkAuthority(args.from'), 'balance checked before the allowance is spent');

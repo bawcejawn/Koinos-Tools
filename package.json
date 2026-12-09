@@ -96,7 +96,7 @@
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
-    "test:token-launch": "npm run build:token-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
+    "test:token-launch": "npm run build:token-contract && npm run build:escrow-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
     "build:claims-contract": "npm ci --prefix tools/airdrop-claims/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/airdrop-claims/contract",
     "test:airdrop-claims": "npm run build:claims-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",

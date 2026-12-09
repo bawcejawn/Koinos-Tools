@@ -243,7 +243,12 @@ test('owner actions for /2 options only move in holders\' favour', async () => {
 
 test('AB-031: on mainnet only the A Few Pools pool contract can be marked as a pool (the page says so before the wallet opens)', async () => {
   const { AFP_POOL } = await import('../src/liquidity.js');
-  await assert.rejects(buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet' }, null), /only the A Few Pools pool contract/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet' }, null), /only the A Few Pools pool contract .* or a KoinDX pair/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet', poolCodeSha256: 'ab'.repeat(32) }, null), /KoinDX pair/);
+  const { KOINDX_PAIR_CODES } = await import('../src/liquidity.js');
+  const { KOINDX_PAIR_CODES: audited } = await import('../../contract-audit/src/audit.js');
+  assert.deepEqual([...KOINDX_PAIR_CODES], [...audited], 'the same KoinDX pair codes as the contract audit');
+  for (const code of KOINDX_PAIR_CODES) assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet', poolCodeSha256: code }, null)).words, /Mark/);
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: AFP_POOL, network: 'mainnet' }, null)).words, /Mark/);
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet', enabled: false }, null)).words, /Unmark/, 'unmarking is always allowed');
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'test' }, null)).words, /Mark/);

@@ -20,6 +20,8 @@ import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana,
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 
 const PROJECT = 'koinos-tools-token-launch-test';
 const RPC_PORT = 8460;
@@ -278,6 +280,30 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       [tokenFns(buyer).approve, { owner: BUYER, spender: POOL, value: all.toString() }],
       [poolFns(buyer).swap, { from: BUYER, token_in: TOKEN, token_out: TKN, amount_in: all.toString(), min_out: '1', receiver: BUYER }],
     ]), /keep \d+ more/);
+  });
+
+  await t.test('attack (AB-033): a contract that ignores a failed transfer can\'t use up an allowance', async () => {
+    // A contract that calls the token and ignores a failure (tools/escrow/e2e/contracts/ignore-fail).
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const upload = { upload_contract: { contract_id: key.getAddress(), bytecode: utils.encodeBase64url(buildTestContract('ignore-fail')), abi: JSON.stringify(IGNORE_FAIL_ABI) } };
+    const tx = new Transaction({ signer: key, provider, options: { rcLimit: '200000000' } });
+    await tx.pushOperation(upload);
+    await tx.send();
+    await tx.wait('byBlock', 60_000);
+    const X = key.getAddress();
+    const had = await balance(OWNER);
+    await send(owner, [[tokenFns(owner).approve, { owner: OWNER, spender: X, value: String(had + 1000n) }]]);
+    const allowance = async () => BigInt((await tokenFns().allowance({ owner: OWNER, spender: X })).result?.value ?? '0');
+    const before = await allowance();
+    // X asks the token to move more than the owner has, through the allowance, and ignores the answer.
+    const args = utils.decodeBase64url((await tokenFns().transfer({ from: OWNER, to: X, value: String(had + 1n) }, { onlyOperation: true })).operation.call_contract.args);
+    const xFns = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider }).functions;
+    const stranger = await chain.newAccount({ koin: '100', token: '0' });
+    await assert.rejects(send(stranger, [[xFns.call_ignore, { target: TOKEN, entry: 0x27f576ca, args: utils.encodeBase64url(args) }]]), /insufficient balance|reverted/);
+    assert.equal(await allowance(), before, 'the allowance is untouched');
+    assert.equal(await balance(OWNER), had);
+    await send(owner, [[tokenFns(owner).approve, { owner: OWNER, spender: X, value: '0' }]]);
   });
 
   await t.test('sending between wallets is never taxed', async () => {

@@ -26,8 +26,8 @@
 //  - The owner can: lower taxes, list pools, list tax-free addresses, change the tax wallet, lock the code
 //    forever, hand over or give up ownership (only once the code is locked; the old owner stops being
 //    tax-free). The owner can NOT: mint, raise taxes, or move anyone's tokens.
-//  - Pools: on Koinos mainnet only the A Few Pools pool contract (17JXKTCKbhAemkUnU7414frEXBj2X6DebR) can be
-//    listed, so no owner can tax or block other contracts (shared airdrop, gift, lock or escrow contracts,
+//  - Pools: on Koinos mainnet only the A Few Pools pool contract (17JXKTCKbhAemkUnU7414frEXBj2X6DebR) and KoinDX
+//    pairs (by code fingerprint) can be listed, so no owner can tax or block other contracts (shared airdrop, gift, lock or escrow contracts,
 //    smart wallets: audit AB-031). On test chains any contract can be listed. A listed pool is taxed and,
 //    before trading start, closed to everyone but the owner adding liquidity.
 //  - Code lock: the token is uploaded with "authorizes upload" on, so the chain asks authorize() before any
@@ -45,6 +45,17 @@ export const TEMPLATE = "koinos-tools-launch-token/2";
 // Koinos mainnet's chain id and the A Few Pools pool contract there (17JXKTCKbhAemkUnU7414frEXBj2X6DebR), as bytes.
 const MAINNET_CHAIN_ID: u8[] = [18, 32, 89, 43, 241, 134, 84, 253, 7, 253, 245, 213, 0, 205, 227, 232, 64, 46, 207, 127, 129, 250, 93, 222, 143, 20, 82, 123, 8, 187, 168, 128, 95, 72];
 const MAINNET_AFP_POOL: u8[] = [0, 69, 33, 34, 101, 21, 240, 11, 22, 196, 34, 190, 0, 229, 98, 140, 155, 57, 155, 158, 188, 156, 222, 195, 48];
+
+// The code fingerprints (SHA-256) of every KoinDX pair on mainnet (664 pairs share these two codes: see
+// tools/contract-audit/src/audit.js KOINDX_PAIR_CODES; a test checks both lists match).
+const KOINDX_PAIR_CODE_1: u8[] = [163, 202, 113, 173, 92, 168, 1, 8, 2, 101, 174, 236, 120, 66, 161, 213, 28, 29, 34, 14, 100, 97, 199, 42, 152, 52, 79, 73, 184, 229, 165, 50];
+const KOINDX_PAIR_CODE_2: u8[] = [9, 198, 132, 177, 155, 6, 117, 46, 67, 15, 167, 238, 106, 192, 107, 211, 238, 73, 50, 220, 96, 140, 176, 214, 8, 186, 66, 69, 230, 165, 84, 232];
+
+// The 32-byte SHA-256 inside a contract's code hash (the chain may give it as a multihash: 0x12 0x20 + 32 bytes).
+function sha256Of(hash: Uint8Array): Uint8Array {
+  if (hash.length == 34 && hash[0] == 0x12 && hash[1] == 0x20) return hash.slice(2);
+  return hash;
+}
 
 function bytesOf(a: u8[]): Uint8Array {
   const b = new Uint8Array(a.length);
@@ -594,7 +605,11 @@ export class LaunchToken {
         const meta = System.getContractMetadata(args.address);
         System.require(meta != null && meta!.hash.length > 0, "only a contract (a pool) can be marked as a pool, not a wallet");
         if (Arrays.equal(System.getChainId(), bytesOf(MAINNET_CHAIN_ID))) {
-          System.require(Arrays.equal(args.address, bytesOf(MAINNET_AFP_POOL)), "on mainnet only the A Few Pools pool contract (17JXKTCKbhAemkUnU7414frEXBj2X6DebR) can be marked as a pool");
+          const code = sha256Of(meta!.hash);
+          System.require(
+            Arrays.equal(args.address, bytesOf(MAINNET_AFP_POOL)) || Arrays.equal(code, bytesOf(KOINDX_PAIR_CODE_1)) || Arrays.equal(code, bytesOf(KOINDX_PAIR_CODE_2)),
+            "on mainnet only the A Few Pools pool contract (17JXKTCKbhAemkUnU7414frEXBj2X6DebR) or a KoinDX pair can be marked as a pool"
+          );
         }
       }
       map.put(args.address, yes());
