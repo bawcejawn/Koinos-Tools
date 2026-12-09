@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAINNET_CHAIN_ID, compareAbis, normalizeAbi, validateRegistry } from './abi.js';
 import { mapLimit, probe, readChainAbi, readOnlyRpc } from './chain.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const SITE_DIR = fileURLToPath(new URL('../../../site/abi-registry/', import.meta.url));
 export const DEFAULT_NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
@@ -37,7 +38,7 @@ export async function recheck({ registry, abiFiles, nodes = DEFAULT_NODES, rpc =
     try {
       const c = rpc(url);
       const id = (await c('chain.get_chain_id', {})).chain_id;
-      if (id !== MAINNET_CHAIN_ID) { log(`  ${url}: another chain (${id}), skipped`); continue; }
+      if (!isMainnetChainId(id)) { log(`  ${url}: another chain (${id}), skipped`); continue; }
       call = c;
       log(`Reading from ${url}`);
       break;

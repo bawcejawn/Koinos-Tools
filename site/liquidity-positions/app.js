@@ -5,6 +5,7 @@ import { MAINNET, MAINNET_CHAIN_ID, checkAddress, readChainId, readPositions } f
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { actions, afpSwap, afpUrl, report } from '../assets/viewer.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -83,13 +84,13 @@ async function show() {
   try {
     say('Connecting to the node…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const v = await readPositions({
       url, owner, venues,
       onProgress: (s) => say(s.step === 'history' ? 'Reading this wallet\'s history…' : `Checking ${s.total} pools…`),
     });
-    render(v, choice, chainId === MAINNET_CHAIN_ID);
+    render(v, choice, isMainnetChainId(chainId));
     say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read the positions: '), 'bad');

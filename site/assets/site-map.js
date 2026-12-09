@@ -425,11 +425,35 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
+  "id": "which-wallet",
+  "page": "which-wallet",
+  "name": "Which wallet should I use?",
+  "icon": "👛",
+  "tagline": "Koinos wallets compared in plain words",
+  "category": "wallet"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",
   "icon": "🔤",
   "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
+  "id": "get-koin",
+  "page": "get-koin",
+  "name": "Get KOIN safely",
+  "icon": "🧭",
+  "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
   "category": "wallet"
  },
  {
@@ -439,6 +463,46 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
+ },
+ {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
+  "id": "fair-game-helpers",
+  "page": "fair-game-helpers",
+  "name": "Fair game helpers",
+  "icon": "🎲",
+  "tagline": "Fair picks and secret moves for games",
+  "category": "developer"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  },
  {
   "id": "spot-the-fake",
@@ -463,5 +527,13 @@ export const TOOLS = [
   "icon": "🪙",
   "tagline": "Tap the coin for 30 seconds, once a day",
   "category": "play"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
+  "category": "wallet"
  }
 ];

@@ -68,7 +68,7 @@ export const MIN_MANA_KOIN: u64 = 20_000_000;
 const GIFTS_SPACE_ID = 0;   // id (8 bytes, big endian) -> gift
 const COUNT_SPACE_ID = 1;   // number of gifts made
 const ACCOUNT_SPACE_ID = 2; // account (25 bytes) + id -> nothing (an index: gifts an account gave or claimed, and each gift by its key's address)
-const LOCK_SPACE_ID = 3;    // 1 while a gift is being changed (no reentry)
+const LOCK_SPACE_ID = 3;    // the transaction changing a gift (no reentry; see txId)
 const KEYS_SPACE_ID = 4;    // claim_key (25 bytes) -> gift id: each gift key opens one gift, ever
 const SETUP_SPACE_ID = 5;   // the set-up record (koin, set-up proof)
 
@@ -167,6 +167,27 @@ function validNote(n: string): bool {
   return true;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
+// Koinos mainnet's chain id and the KOIN contract there (19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK), as bytes.
+const MAINNET_CHAIN_ID: u8[] = [18, 32, 89, 43, 241, 134, 84, 253, 7, 253, 245, 213, 0, 205, 227, 232, 64, 46, 207, 127, 129, 250, 93, 222, 143, 20, 82, 123, 8, 187, 168, 128, 95, 72];
+const MAINNET_KOIN: u8[] = [0, 90, 177, 187, 14, 235, 98, 80, 132, 183, 129, 140, 163, 207, 205, 154, 24, 51, 103, 55, 190, 165, 250, 242, 192];
+
+function bytesOf(a: u8[]): Uint8Array {
+  const b = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) b[i] = a[i];
+  return b;
+}
+
 export class Gifts {
   contractId: Uint8Array = System.getContractId();
 
@@ -179,8 +200,8 @@ export class Gifts {
   accounts: Storage.Map<Uint8Array, gifts.empty_object> = new Storage.Map(
     this.contractId, ACCOUNT_SPACE_ID, gifts.empty_object.decode, gifts.empty_object.encode, () => new gifts.empty_object()
   );
-  lock: Storage.Obj<gifts.uint64> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, gifts.uint64.decode, gifts.uint64.encode, () => new gifts.uint64()
+  lock: Storage.Obj<gifts.busy_lock> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, gifts.busy_lock.decode, gifts.busy_lock.encode, () => new gifts.busy_lock()
   );
   keys: Storage.Map<Uint8Array, gifts.uint64> = new Storage.Map(
     this.contractId, KEYS_SPACE_ID, gifts.uint64.decode, gifts.uint64.encode, () => new gifts.uint64()
@@ -208,14 +229,15 @@ export class Gifts {
   }
 
   _enter(): void {
-    System.require(this.lock.get()!.value == 0, "busy: try again");
-    const one = new gifts.uint64();
-    one.value = 1;
-    this.lock.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
+    const l = new gifts.busy_lock();
+    l.transaction = id;
+    this.lock.put(l);
   }
 
   _exit(): void {
-    this.lock.put(new gifts.uint64());
+    this.lock.remove();
   }
 
   // The chain's authority check passes for ANY contract running inside a transaction the account signed, so a
@@ -337,6 +359,14 @@ export class Gifts {
 
   get_gift(args: gifts.gift_id_args): gifts.gift {
     return this._get(args.id);
+  }
+
+  // The gift a link's key opens, straight from the key's record: gifts claimed TO the key's address can't push
+  // it out of view (audit AB-015). An empty gift (id 0) when the key never made one.
+  get_gift_by_key(args: gifts.key_args): gifts.gift {
+    const id = this.keys.get(args.key)!.value;
+    if (id == 0) return new gifts.gift();
+    return this._get(id);
   }
 
   get_gifts(args: gifts.list_args): gifts.gifts {
@@ -494,6 +524,10 @@ export class Gifts {
       "upload the gift contract with all three 'authorizes' options on, so its key can never act for it"
     );
     System.require(isAddress(args.koin) && !Arrays.equal(args.koin, this.contractId), "koin: the KOIN contract's address");
+    // On mainnet only the real KOIN is accepted, so no other app can be fooled by a copy set up with a fake (AB-017).
+    if (Arrays.equal(System.getChainId(), bytesOf(MAINNET_CHAIN_ID))) {
+      System.require(Arrays.equal(args.koin, bytesOf(MAINNET_KOIN)), "koin: on mainnet this must be KOIN, 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK");
+    }
     const meta2 = System.getContractMetadata(args.koin);
     System.require(meta2 != null && meta2!.hash.length > 0, "koin: no contract at that address");
     const n = new gifts.info();
@@ -516,7 +550,9 @@ export class Gifts {
   // Anything unexpected is a no. A transaction too big to read here fails outright, which is also a no.
   _paysFor(): bool {
     if (this.setup.get()!.koin.length != 25) return false;
-    if (this.lock.get()!.value != 0) return false;
+    // busy in THIS transaction (a lock left by an earlier transaction never blocks: see txId)
+    const tid = System.getTransactionField("id");
+    if (tid == null || tid!.bytes_value.length == 0 || Arrays.equal(this.lock.get()!.transaction, tid!.bytes_value)) return false;
     const tx = System.getTransaction();
     if (tx.header == null) return false;
     const h = tx.header!;

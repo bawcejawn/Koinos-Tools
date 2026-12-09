@@ -45,6 +45,7 @@ export const READ_METHODS = Object.freeze([
   'chain.get_contract_meta',
   'chain.get_resource_limits',
   'mempool.get_reserved_account_rc',
+  'mempool.get_pending_nonce',
   'block_store.get_blocks_by_height',
   'block_store.get_blocks_by_id',
   'account_history.get_account_history',

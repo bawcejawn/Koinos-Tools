@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Guided tour · Koinos Tools</title>
+  <meta name="description" content="An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧭</span><h1>Guided tour</h1></div>
+    <p class="tagline">A 4-minute tour of what you can do here.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>8 short stops</li><li>Skip any stop</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>There are a lot of tools here, and a newcomer can't tell where to start. The tour shows what is possible,
+          what to look out for, and gets you a wallet made and connected. Nothing is forced: every link opens in a new
+          tab, and you can stop whenever you like.</p>
+        <p class="example"><strong>Example:</strong> you heard about Koinos from a friend. In a few minutes the tour helps
+          you pick Kondor, make an account, connect it here and see your coins, then shows how to spot a fake token.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Read the stop, then press <strong>Next</strong> (or the arrow keys).</li>
+      <li>Press any <strong>Try it</strong> button to open that tool in a new tab, then come back.</li>
+      <li>At <strong>Connect it here</strong>, press <strong>Open the wallet menu</strong> and connect your wallet.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It reads nothing from the chain and saves nothing.</p>
+
+    <section class="app-card tour" aria-label="Guided tour">
+      <p id="tour-progress" class="where" aria-live="polite"></p>
+      <progress id="tour-bar" class="tour-bar" value="1" max="8"></progress>
+      <div id="tour-dots" class="tour-dots" role="group" aria-label="Jump to a stop"></div>
+      <div id="tour-card" class="tour-card"></div>
+      <div id="tour-connect" class="tour-connect" hidden>
+        <button id="tour-open-wallet" type="button">👛 Open the wallet menu</button>
+        <p id="tour-connected" class="result" role="status" aria-live="polite">Not connected yet. That's fine: you can still look around.</p>
+      </div>
+      <div class="tour-nav">
+        <button id="tour-back" type="button" class="secondary">← Back</button>
+        <button id="tour-next" type="button">Next →</button>
+      </div>
+      <details id="tour-all" class="tour-all">
+        <summary>See all stops on one page</summary>
+        <ol id="tour-list" class="tour-list"></ol>
+      </details>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The stops are fixed text in <code>tools/site-tour/src/site-tour.js</code>. A test checks that every link goes to a live tool or an https site.</li>
+        <li>No network, no storage, no signing. The Connect stop opens the site's own wallet menu (<code>site/assets/wallet.js</code>), which only ever sees public addresses.</li>
+        <li><code>?stop=3</code> or <code>?stop=connect</code> opens a stop directly, so you can share one.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The picture book (<a href="https://sams-koinos-book.github.io/" target="_blank" rel="noopener noreferrer">Sam's Big Koinos Day</a>) teaches the same things as a story on a practice chain; this tour is the quick version for the real site.
+        Wallets have their own onboarding (Kondor, KOIN Vault), and docs.koinos.io has a quick start for developers.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/site-tour">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

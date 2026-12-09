@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Fair game helpers · Koinos Tools</title>
+  <meta name="description" content="A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎲</span><h1>Fair game helpers</h1></div>
+    <p class="tagline">Fair picks and secret moves for games.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Nothing to install</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Two small helpers for games. <strong>Secret moves</strong>: lock a move now and show it later, so nobody sees it
+          early and nobody can change it. <strong>Fair dice</strong>: roll dice or pick winners from a future block that
+          nobody can know in advance.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>If the game's maker rolls the dice, players have to trust them. With a future block, anyone can check the
+          roll. With a locked move, rock-paper-scissors works even when one player moves first.</p>
+        <p class="example"><strong>Example:</strong> you and a friend play rock-paper-scissors in a chat. You both post a
+          fingerprint, then both reveal. This page shows nobody changed their move.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li><strong>Secret move</strong>: type your move, press <strong>Lock my move</strong>, post the fingerprint, and keep the reveal text.</li>
+      <li>When everyone has posted, share your reveal text. Paste anyone's reveal and press <strong>Check a move</strong>.</li>
+      <li><strong>Fair dice</strong>: press <strong>Pick a future block</strong> and agree on it, then come back when it is done
+        and press <strong>Roll</strong>.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads one public block from the chain.</p>
+
+    <section class="fair-box" aria-label="Secret moves">
+      <h3>Secret moves</h3>
+      <div class="form">
+        <label for="move">Your move</label>
+        <input id="move" type="text" placeholder="rock" autocomplete="off" spellcheck="false" maxlength="500">
+        <button id="lock" type="button">Lock my move</button>
+      </div>
+      <div id="locked" hidden>
+        <p><strong>Post this fingerprint now</strong> (it hides your move):</p>
+        <div class="code"><button type="button" class="copy" data-copy="fingerprint">Copy</button><pre id="fingerprint"></pre></div>
+        <p><strong>Keep this until it is time to reveal</strong>, then share it:</p>
+        <div class="code"><button type="button" class="copy" data-copy="reveal">Copy</button><pre id="reveal"></pre></div>
+      </div>
+      <label for="check-text">Check a reveal (paste the three lines)</label>
+      <textarea id="check-text" rows="3" spellcheck="false" placeholder="fingerprint: ...&#10;move: rock&#10;code: ..."></textarea>
+      <p><button id="check-move" type="button" class="secondary">Check a move</button></p>
+      <p id="move-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="fair-box" aria-label="Fair dice">
+      <h3>Fair dice from a future block</h3>
+      <div class="form">
+        <label for="height">Block number</label>
+        <input id="height" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="press Pick a future block">
+        <button id="future" type="button" class="secondary">Pick a future block</button>
+        <label for="label">Game name</label>
+        <input id="label" type="text" value="dice" autocomplete="off" spellcheck="false" maxlength="100">
+        <label for="sides">Sides</label>
+        <input id="sides" type="number" min="2" max="1000000" value="6">
+        <label for="count">Dice</label>
+        <input id="count" type="number" min="1" max="100" value="2">
+        <button id="check" type="button">Roll</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden></div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Use both helpers in your own game (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { newMoveCode, lockMove, checkMove, rollDice } from './tools/fair-game-helpers/src/fair-game-helpers.js';
+
+const code = newMoveCode();
+const fingerprint = await lockMove('rock', code);        // post this first
+console.log(await checkMove(fingerprint, 'rock', code)); // true: the move was not changed
+console.log(await rollDice('0x1220...block id', { sides: 6, count: 2, label: 'my-game round 1' }));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Secret move fingerprint: SHA-256 of <code>koinos-fair-move v1</code>, the 64-character code and the move, one per line. The code is a game value, not a wallet key.</li>
+        <li>Dice: SHA-256 of <code>koinos-fair-pick v1</code>, the game name and the block id seed the raffle's bias-free number stream (WinFairly v1 style). Each game name gets its own numbers.</li>
+        <li>The block is read only once it is irreversible, so it can't be replaced. "Pick a future block" picks one at least 20 blocks ahead. Nothing is signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Our raffle draws winners from future blocks; WinFairly does the same for giveaways. No small library gave games both commit-and-reveal moves and block dice.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/fair-game-helpers">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

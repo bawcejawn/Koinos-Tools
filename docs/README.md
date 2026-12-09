@@ -57,6 +57,15 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Official links](research/official-links.md): what exists, and how the allowlist and look-alike check work (item 70).
 - [Pre-deploy checklist](research/predeploy-check.md): no checklist of Koinos-specific traps existed; hints from our own lessons, the .wasm file and the upload Mana (item 76).
 - [Plain-word glossary](research/glossary.md): about 50 Koinos words, one plain sentence each, linked to tools (item 106).
+- [Game kit](research/game-kit.md): no shared game contracts exist on Koinos yet; ours is sealed, holds no tokens, and keeps check-ins, streaks, badges and top-10 boards (item 112).
+- [Why won't it send?](research/why-wont-it-send.md): wallets show only the error; this shows waiting sends, held Mana and when it is safe to send again (item 113).
+- [Mana budget helper](research/mana-budget.md): no ready "actions left" answer existed for apps; built on the Mana calculator's math (item 110).
+- [Fair game helpers](research/fair-game-helpers.md): commit-and-reveal moves and dice from future blocks, on the raffle's number stream (item 111).
+- [My Koinos card](research/koinos-card.md): @names and Kondor's QR existed separately; one card link that checks @names on chain and opens Pay me links (item 80).
+- [Which wallet should I use?](research/which-wallet.md): the Koinos wallets found, which are left out and why (item 85).
+- [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
+- [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
+- [Guided tour](research/site-tour.md): what exists and how the optional newcomer tour is built (item 127).
 - [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
 - [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 - [Koin clicker daily](research/koin-clicker.md): a 30-second clicker that teaches Mana; no Koinos game like it existed (item 121).

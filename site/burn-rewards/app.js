@@ -6,6 +6,7 @@ import { formatAmount, formatWait, parseAmount } from '../lib/tools/mana-calcula
 import { DEFAULT_NODES, MAINNET_CHAIN_ID, readBalance, readNetwork } from '../lib/tools/burn-rewards/src/chain.js';
 import { PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, networkNumbers } from '../lib/tools/burn-rewards/src/rewards.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
@@ -42,7 +43,7 @@ async function readFromNodes() {
   for (const url of DEFAULT_NODES) {
     try {
       const d = await readNetwork(url);
-      if (d.chainId !== MAINNET_CHAIN_ID) throw Object.assign(new Error('that node is not Koinos mainnet'), { kind: 'chain' });
+      if (!isMainnetChainId(d.chainId)) throw Object.assign(new Error('that node is not Koinos mainnet'), { kind: 'chain' });
       nodeUrl = url;
       return d;
     } catch (e) {
