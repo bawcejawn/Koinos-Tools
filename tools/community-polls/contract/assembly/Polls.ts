@@ -9,8 +9,9 @@
 //              that, so anyone can call recount(voter, item) to read that balance again (a wallet holding none
 //              loses its vote). The totals are advisory: they are as fresh as the last recount.
 //  - The owner can hand the owner role to another wallet (propose_owner, then accept_owner signed by it).
-//  - New code needs TWO keys: the owner announces it (announce_upgrade) and then, within 24 hours, ONE upload paid
-//    by the owner wallet AND signed by the poll address's own key. Nobody can act as the poll otherwise.
+//  - New code needs TWO keys: the owner announces it (announce_upgrade); after a 24-hour notice (so voters see the
+//    warning first: audit AB-034), within the next 24 hours, ONE upload paid by the owner wallet AND signed by the
+//    poll address's own key. Nobody can act as the poll otherwise.
 //
 // Rebuilt for Koinos Tools from the design of Carl's (bawcejawn) A Few Pools Roadmap votes contract: the two voting
 // modes, the rule that locks at the first vote, recount, the owner hand-over and the two-key upgrade. The one-time
@@ -29,6 +30,7 @@ const ONE_WALLET: u32 = 0;
 const TOKEN_BALANCE: u32 = 1;
 
 const MAX_LIST: u32 = 50;
+const UPGRADE_NOTICE_MS: u64 = 24 * 3600 * 1000; // an announced upload waits this long, so the page warning shows first
 const UPGRADE_WINDOW_MS: u64 = 24 * 3600 * 1000;
 const BALANCE_OF: u32 = 0x5c721497;
 
@@ -172,7 +174,8 @@ export class Polls {
   _upgradeInfo(at: u64): polls.upgrade_info {
     const u = new polls.upgrade_info();
     u.announced_at = at;
-    u.allowed_until = at == 0 ? 0 : at + UPGRADE_WINDOW_MS;
+    u.allowed_from = at == 0 ? 0 : at + UPGRADE_NOTICE_MS;
+    u.allowed_until = at == 0 ? 0 : at + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS;
     return u;
   }
 
@@ -401,7 +404,8 @@ export class Polls {
     if (args.type == authority.authorization_type.contract_upload) {
       const a = this.upgrade.get()!.value;
       const now = this._now();
-      if (a == 0 || now < a || now > a + UPGRADE_WINDOW_MS) return new authority.authorize_result(false);
+      // never in the announcing transaction or its notice period (AB-034)
+      if (a == 0 || now < a + UPGRADE_NOTICE_MS || now > a + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS) return new authority.authorize_result(false);
       const s = this.settings.get()!;
       if (s.owner.length == 0) return new authority.authorize_result(false);
       const payer = System.getTransactionField("header.payer");

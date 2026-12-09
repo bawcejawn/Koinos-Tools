@@ -1446,9 +1446,9 @@
       "tagline": "Water your plant every day and watch it grow",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day.",
-      "page": null
+      "page": "streak-garden"
     },
     {
       "id": "boss-raid",

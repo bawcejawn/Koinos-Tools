@@ -28,7 +28,14 @@ Design decisions:
 
 - Own site (its own origin), like the picture book: no other page shares its storage or can script it.
 - The key is held in memory only, inside a private field; Disconnect, leaving the page or 5 quiet minutes
-  zero its bytes. Nothing is written to browser storage (a later item may add a fingerprint lock).
+  zero its bytes. The only thing written to browser storage is the optional fingerprint lock (below).
+- Fingerprint lock (Carl, 2026-12-09): "Save with fingerprint" makes a passkey on the phone and uses the WebAuthn
+  `prf` extension: the passkey gives back a secret only after the fingerprint (or face, or phone PIN) check, and
+  that secret (through HKDF) encrypts the key with AES-GCM, bound to its address. Only the locked copy is stored,
+  on Pocket Signer's own site. Without `prf` (older phones) it says so and keeps the backup file as the way in.
+  No server, no Veive or smart-wallet contract: the key stays a plain Koinos key that works in any wallet.
+- Backup files are locked with a password by default (PBKDF2-SHA256, 600,000 rounds, AES-GCM; A Few Pools review,
+  2026-12-09); the plain file is under Advanced.
 - Nothing is signed before the person presses Sign in the box, not even a Mana dry run: a dry-run signature
   handed to a node could be broadcast by that node. The Mana limit is the account's Mana (only what is
   needed is used).

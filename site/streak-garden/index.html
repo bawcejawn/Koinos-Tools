@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Streak garden · Koinos Tools</title>
+  <meta name="description" content="Water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🌱</span><h1>Streak garden</h1></div>
+    <p class="tagline">Water your plant every day and watch it grow.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>10 seconds a day</li><li>1 rain day a week</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A plant that grows while you keep a daily streak. Press Water once a day: a seed becomes a sprout at 3 days,
+          a seedling at 7, a bush at 14, flowers at 30 and a tree at 100.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Small daily habits are how people learn a new chain. The streak marks (3, 7, 30, 100 days) are the same ones the
+          Koinos Tools game kit gives as badges on chain, so it is also a gentle look at how a game keeps streaks.</p>
+        <p class="example"><strong>Example:</strong> you water every morning with your coffee, miss a Sunday, and on Monday
+          the rain day has covered it: your sprout keeps growing.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Water</strong>. That plants your seed.</li>
+      <li>Come back tomorrow and water again. Days change at midnight UTC.</li>
+      <li>Missed one day? Water the next day: one rain day a week covers it. Copy your garden to share it.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
+      Your garden stays only in this browser.</p>
+
+    <section id="garden" class="garden" aria-label="Your garden">
+      <div id="plant" class="garden-plant" aria-hidden="true">🟫</div>
+      <p id="stage" class="garden-stage">Bare soil</p>
+      <p id="growth" class="garden-growth"></p>
+      <ul class="facts garden-numbers" aria-label="Your streak">
+        <li id="streak">0 days</li><li id="best">Best: 0</li><li id="rain">Rain day: free this week</li>
+      </ul>
+      <ol id="week" class="garden-week" aria-label="The last 7 days"></ol>
+      <p class="actions"><button id="water" type="button">💧 Water</button></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>The same rules in your own app (Node.js 22 or a browser): water and look are plain functions of the day.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { newGarden, water, look, dayOf } from './tools/streak-garden/src/streak-garden.js';
+
+const today = dayOf(Date.now());
+const { garden, what } = water(newGarden(), today);
+console.log(what, look(garden, today + 1).state); // first thirsty</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Days are UTC days. Watering the day after the last one adds 1 to the streak.</li>
+        <li>Missing exactly one day uses that week's rain day (weeks start Monday, UTC) and the streak goes on. Missing more,
+          or a second day in the same week, wilts the plant: the next watering plants a new seed, and the best streak stays.</li>
+        <li>The garden is saved in this browser only, under <code>koinos-tools.streak-garden.v1</code> (no address, no key).
+          Nothing is read from a node. A game that wants streaks on chain can use the <a href="../game-kit/">game kit</a>.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Streak gardens are a well-known habit idea; no Koinos one existed. It reuses the game kit's streak marks.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/streak-garden">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

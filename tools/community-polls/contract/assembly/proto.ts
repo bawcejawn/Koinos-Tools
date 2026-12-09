@@ -444,6 +444,7 @@ export namespace polls {
     static encode(message: upgrade_info, writer: Writer): void {
       if (message.announced_at != 0) { writer.uint32(8); writer.uint64(message.announced_at); }
       if (message.allowed_until != 0) { writer.uint32(16); writer.uint64(message.allowed_until); }
+      if (message.allowed_from != 0) { writer.uint32(24); writer.uint64(message.allowed_from); }
     }
 
     static decode(reader: Reader, length: i32): upgrade_info {
@@ -454,6 +455,7 @@ export namespace polls {
         switch (tag >>> 3) {
           case 1: message.announced_at = reader.uint64(); break;
           case 2: message.allowed_until = reader.uint64(); break;
+          case 3: message.allowed_from = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -462,6 +464,7 @@ export namespace polls {
 
     announced_at: u64 = 0;
     allowed_until: u64 = 0;
+    allowed_from: u64 = 0;
   }
 
 }
