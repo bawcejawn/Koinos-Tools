@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { readFileSync } from 'node:fs';
-import { MESSAGES, assertProject, checkDocker, composeArgs, composeDown, composeEnv, composeUp, isPortFree } from '../src/docker.js';
+import { MESSAGES, PULL_HICCUP, UP_TRIES, assertProject, checkDocker, composeArgs, composeDown, composeEnv, composeUp, isPortFree } from '../src/docker.js';
 import { COMPOSE_FILE } from '../src/assets.js';
 
 // A fake "run" that answers each docker command from a table.
@@ -91,4 +91,36 @@ test('node services that share the state volume start after chain (no config.yml
     if (name === 'chain') continue;
     assert.match(block, /\n {4}depends_on: \[amqp, chain\]\n/, name);
   }
+});
+
+test('a Docker Hub download that breaks off is tried again; other failures are not', async () => {
+  const opts = { project: 'koinos-tools-p', runDir: '/x', rpcPort: 9 };
+  const reset = { code: 1, stdout: '', stderr: 'Image koinos/koinos-jsonrpc:v1.2.0 Pulling\nfailed to copy: httpReadSeeker: failed open: read tcp 10.1.0.218:47412->143.204.1.90:443: read: connection reset by peer' };
+  // breaks once, then works
+  let ups = 0;
+  const calls = [];
+  const waits = [];
+  const flaky = async (cmd, args) => {
+    calls.push(args.slice(5)[0]);
+    if (args.includes('up')) return (ups += 1) === 1 ? reset : { code: 0, stdout: '', stderr: '' };
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  await composeUp(opts, flaky, async (ms) => waits.push(ms));
+  assert.deepEqual(calls, ['down', 'up', 'down', 'up']);
+  assert.deepEqual(waits, [10_000]);
+  // always breaks: gives up after UP_TRIES with the real message
+  const upFails = (answer, seen = []) => async (cmd, args) => {
+    seen.push({ args });
+    return args.includes('up') ? answer : { code: 0, stdout: '', stderr: '' };
+  };
+  const always = upFails(reset);
+  await assert.rejects(composeUp(opts, always, async () => {}), /connection reset by peer/);
+  // a real problem (bad compose file, port taken) is not retried
+  const seen = [];
+  const bad = upFails({ code: 1, stdout: '', stderr: 'Bind for 127.0.0.1:9 failed: port is already allocated' }, seen);
+  await assert.rejects(composeUp(opts, bad, async () => assert.fail('no wait')), /port is already allocated/);
+  assert.equal(seen.filter((c) => c.args.includes('up')).length, 1);
+  assert.equal(UP_TRIES, 3);
+  assert.match('read: connection reset by peer', PULL_HICCUP);
+  assert.doesNotMatch('no such image', PULL_HICCUP);
 });
