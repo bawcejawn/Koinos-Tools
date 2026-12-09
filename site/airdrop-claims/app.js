@@ -10,14 +10,15 @@ import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import {
   CLAIMS_CONTRACTS, CLAIMS_SHA256, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
   firstComeSchedule, isFirstCome, nextAmount, percentToPpm, planFirstComeTransaction, ppmToPercent, readCampaign, readClaims, readFirstCome, readInfo,
-  shrinkingFirstRange,
+  shrinkingFirstRange, tokenHasApprove,
 } from '../lib/tools/airdrop-claims/src/claims.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/deploy.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -57,7 +58,7 @@ async function pickNode() {
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id.');
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
@@ -161,7 +162,7 @@ async function render() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -240,7 +241,7 @@ $('more').addEventListener('click', async () => {
 
 // Kondor's signer, handed plain data and the claims contract's own ABI, so Kondor shows "claim".
 function kondorSigner(address, claimsId) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = { [claimsId]: JSON.parse(JSON.stringify(CLAIMS_ABI)) };
   return {
     getAddress: () => address,
@@ -261,7 +262,7 @@ function kondorSigner(address, claimsId) {
 }
 
 async function connectedAddress() {
-  if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.');
+  if (!walletReady()) throw new Error('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.');
   // Kondor says which account signs and pays (it may not be the one remembered in the header).
   const accounts = await kondorAccounts();
   const a = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).find((x) => ADDRESS.test(String(x)));
@@ -639,15 +640,17 @@ $('fc-start').addEventListener('click', async () => {
       expires = checkExpiry(ms, now, 1);
     }
     const info = await readInfo(n.provider, n.claimsId);
+    // the claims contract pulls the total itself (audit AB-012): tokens with allowances get an approve first
+    const approve = await tokenHasApprove(n.provider, fc.token.token);
     const plan = await planFirstComeTransaction({
-      contract: n.claimsId, token: fc.token.token, creator, nextId: info.nextId, title: $('fc-title').value.trim(), expires,
+      contract: n.claimsId, token: fc.token.token, creator, nextId: info.nextId, title: $('fc-title').value.trim(), expires, approve,
       mode: s.mode === 1 ? 'shrinking' : 'share', total: s.total, firstAmount: s.firstAmount, maxClaims: s.maxClaims, ratePpm: s.ratePpm,
       eligibleToken: s.eligibleToken, minHolding: s.minHolding,
     });
     // The token (and the holders' token) must still run the code that passed the checks.
     await assertSameCode({ url: n.url, token: fc.token.token, codeSha256: fc.token.codeSha256 });
     if (s.eligibleToken) await assertSameCode({ url: n.url, token: fc.hold.token, codeSha256: fc.hold.codeSha256 });
-    fcSay(`Kondor opens: check it sends ${formatAmount(s.total, fc.token.decimals)} ${fc.token.symbol} to ${n.claimsId}, then create and open. You can never take them back.`);
+    fcSay(`Kondor opens: check it lets ${n.claimsId} take ${formatAmount(s.total, fc.token.decimals)} ${fc.token.symbol}, then create (which takes them) and open. You can never take them back.`);
     await sendOperations({ provider: n.provider, signer: kondorSigner(creator, n.claimsId), network: n.network, operations: plan.transactions[0], rcLimit: RC_FIRST_COME_CREATE });
     const link = new URL(location.href);
     link.search = '';
@@ -699,7 +702,7 @@ const setup = { accounts: [], bytecode: null, busy: false };
 const setupSay = (text, kind = '') => { $('setup-status').className = `result ${kind}`.trim(); $('setup-status').textContent = text; };
 const SETUP_STEPS = {
   check: 'Checking the network, the code and the NEW account…',
-  estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: approve the upload from the NEW account…',
   send: 'Sending…',
   wait: 'Sent. Waiting for a block…',
@@ -720,7 +723,7 @@ async function setupNode() {
   if (!urls.length) throw new Error('Pick a network.');
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
@@ -756,7 +759,7 @@ $('network').addEventListener('change', () => { if ($('setup-box').open) showSet
 
 $('setup-connect').addEventListener('click', async () => {
   try {
-    if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension, reload this page, and try again.');
+    if (!walletReady()) throw new Error('Kondor was not found. Install the Kondor extension, reload this page, and try again.');
     const accounts = await kondorAccounts();
     setup.accounts = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).filter((x) => ADDRESS.test(String(x)));
     $('setup-account').replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }), ...setup.accounts.map((a) => el('option', { value: a, text: a })));

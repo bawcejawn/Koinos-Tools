@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Connect button kit · Koinos Tools</title>
+  <meta name="description" content="A drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔌</span><h1>Connect button kit</h1></div>
+    <p class="tagline">One connect button that never hangs.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>One small file</li><li>Never signs</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A ready "Connect wallet" button for Koinos apps. It asks Kondor for the wallet's address, stops waiting after
+          8 seconds, and always tells the player what happened and what to do next.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Without Kondor installed, a plain connect button spins forever and players leave. This one says "Kondor did not
+          answer", shows an Install Kondor link, and has a Cancel button.</p>
+        <p class="example"><strong>Example:</strong> you build a game. A friend without Kondor presses Connect: after 8
+          seconds they see what to install, instead of a button that never stops spinning.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Try it below: press <strong>Connect wallet</strong>. With Kondor you see your address; without it, the plain message.</li>
+      <li>Copy the code example into your app, with <code>connect-button-kit.js</code> next to it.</li>
+      <li>Load kondor-js on your page as Kondor's guide says. The button does the rest.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The button only asks your wallet for its public address.</p>
+
+    <section class="kit-demo" aria-label="Try the connect button">
+      <h3>Try it</h3>
+      <div id="demo" class="kit-box"></div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Add the button to your own app (any web page with kondor-js loaded).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">&lt;div id="wallet"&gt;&lt;/div&gt;
+&lt;script type="module"&gt;
+  import { mountConnectButton } from './connect-button-kit.js';
+  mountConnectButton(document.getElementById('wallet'), {
+    onConnect: (address) =&gt; console.log('player', address),
+  });
+&lt;/script&gt;</pre></div>
+    <p>Or only the ask, with your own button: <code>const r = await connect();</code> gives <code>{ ok: true, address }</code> or
+      <code>{ ok: false, reason }</code>, and <code>explain(r.reason).words</code> is the line to show.</p>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>It calls Kondor's <code>getAccounts()</code> with an 8-second limit and a Cancel. kondor-js sets <code>window.kondor</code> even without the extension, and the ask then never answers: that is the case it catches.</li>
+        <li>Every ending has one plain line: connected, no wallet script on the page, Kondor did not answer, no account, the wallet said no, cancelled.</li>
+        <li>It only reads the public address the wallet shares. It never asks for a key, never signs, never sends, and keeps nothing.</li>
+        <li>On this page the button asks through the site's own wallet spot (<code>kondorAccounts()</code>), as every page here does.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>kondor-js gives the raw <code>getAccounts()</code> with no time limit. This site's own wallet spot solves the same hang for our pages; this kit is the small stand-alone version for other apps.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/connect-button-kit">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

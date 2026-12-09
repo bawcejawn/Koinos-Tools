@@ -20,6 +20,8 @@ import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana,
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 
 const PROJECT = 'koinos-tools-token-launch-test';
 const RPC_PORT = 8460;
@@ -131,6 +133,12 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(s.initial_supply, 1_000_000n * E8);
     assert.equal(s.max_tax_bps, 1000);
     assert.equal(launched.info.codeSha256, TEMPLATE_SHA256);
+    // The contract's mainnet pool rule (AB-031) reads the same metadata hash: it must be 0x12 0x20 + sha256(code),
+    // which sha256Of() in LaunchToken.ts strips (independent review: proven on a real chain, not only by regex).
+    const up = await import('../../upgrade-transparency/src/upgrades.js');
+    const res = await provider.call('chain.invoke_system_call', { id: up.GET_CONTRACT_METADATA, args: up.argsBase64(up.encodeField1(utils.decodeBase58(TOKEN))) });
+    const hash = up.decodeFields(up.decodeFields(up.base64ToBytes(res.value))[1][0])[1][0];
+    assert.equal(Buffer.from(hash).toString('hex'), `1220${createHash('sha256').update(bytecode).digest('hex')}`, 'metadata hash = 0x1220 + sha256(code)');
     assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/2');
     assert.equal(launched.info.uploadNeedsContract, true);
     assert.deepEqual(launched.info.exempt, [OWNER]);
@@ -278,6 +286,30 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       [tokenFns(buyer).approve, { owner: BUYER, spender: POOL, value: all.toString() }],
       [poolFns(buyer).swap, { from: BUYER, token_in: TOKEN, token_out: TKN, amount_in: all.toString(), min_out: '1', receiver: BUYER }],
     ]), /keep \d+ more/);
+  });
+
+  await t.test('attack (AB-033): a contract that ignores a failed transfer can\'t use up an allowance', async () => {
+    // A contract that calls the token and ignores a failure (tools/escrow/e2e/contracts/ignore-fail).
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const upload = { upload_contract: { contract_id: key.getAddress(), bytecode: utils.encodeBase64url(buildTestContract('ignore-fail')), abi: JSON.stringify(IGNORE_FAIL_ABI) } };
+    const tx = new Transaction({ signer: key, provider, options: { rcLimit: '200000000' } });
+    await tx.pushOperation(upload);
+    await tx.send();
+    await tx.wait('byBlock', 60_000);
+    const X = key.getAddress();
+    const had = await balance(OWNER);
+    await send(owner, [[tokenFns(owner).approve, { owner: OWNER, spender: X, value: String(had + 1000n) }]]);
+    const allowance = async () => BigInt((await tokenFns().allowance({ owner: OWNER, spender: X })).result?.value ?? '0');
+    const before = await allowance();
+    // X asks the token to move more than the owner has, through the allowance, and ignores the answer.
+    const args = utils.decodeBase64url((await tokenFns().transfer({ from: OWNER, to: X, value: String(had + 1n) }, { onlyOperation: true })).operation.call_contract.args);
+    const xFns = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider }).functions;
+    const stranger = await chain.newAccount({ koin: '100', token: '0' });
+    await assert.rejects(send(stranger, [[xFns.call_ignore, { target: TOKEN, entry: 0x27f576ca, args: utils.encodeBase64url(args) }]]), /insufficient balance|reverted/);
+    assert.equal(await allowance(), before, 'the allowance is untouched');
+    assert.equal(await balance(OWNER), had);
+    await send(owner, [[tokenFns(owner).approve, { owner: OWNER, spender: X, value: '0' }]]);
   });
 
   await t.test('sending between wallets is never taxed', async () => {
@@ -469,11 +501,14 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
           const x = rng.edgeAmount(b(from));
           await sendOps(signers[from], [(await t3(signers[from]).approve({ owner: from, spender: RP, value: x.toString() }, { onlyOperation: true })).operation]);
           m.allow.set(`${from}>${RP}`, x);
-          const y = rng.pick([x, x + 1n, x > 0n ? x - 1n : 0n, 0n]);
+          // A pull one more than the allowance, but never past the u64 limit: a value the chain cannot even hold
+          // is not a "more than allowed" test (seed 889440193 drew x = u64 max).
+          const y = rng.pick([x, x < U64_MAX ? x + 1n : U64_MAX, x > 0n ? x - 1n : 0n, 0n]);
           const to = rng.pick([W3, from === W1 ? W2 : W1]);
           let want = expectTransfer(from, to, y);
-          // The relay can't use the wallet's signature: zero always fails, more than the allowance fails.
-          if (y === 0n || y > x) want = 'not authorized';
+          // The relay can't use the wallet's signature: zero always fails, more than the allowance fails. Build 5
+          // checks the balance before the allowance (AB-033), so a transfer that fails anyway says why first.
+          if (typeof want !== 'string' && (y === 0n || y > x)) want = 'not authorized';
           const run = sendOps(relayKey, [await viaRelay('transfer', { from, to, value: y.toString() })]);
           if (typeof want === 'string') await assert.rejects(run, WHY[want], `${label}: pull ${y} of ${x}`);
           else { await run; applyTransfer(from, to, want); m.allow.set(`${from}>${RP}`, x - y); }

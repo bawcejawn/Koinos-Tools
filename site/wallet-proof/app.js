@@ -8,7 +8,7 @@ import {
   challengeLink, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof, verifyProof,
 } from '../lib/tools/wallet-proof/src/proof.js';
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, usingPocket } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -84,6 +84,10 @@ function withTimeout(promise, ms, message) {
 // The header's Connect wallet presses this button too (site/assets/wallet.js).
 $('connect').addEventListener('click', async () => {
   show('prove');
+  if (usingPocket()) {
+    say('prove-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
+    return;
+  }
   if (!window.kondor) {
     say('prove-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
@@ -106,6 +110,7 @@ $('sign').addEventListener('click', async () => {
   if (state.busy || !state.connected) return;
   state.busy = true;
   $('sign').disabled = true;
+  let signed = false;
   try {
     const message = draft();
     $('message').textContent = message;
@@ -119,12 +124,17 @@ $('sign').addEventListener('click', async () => {
     $('proof-open').href = link;
     $('proved').hidden = false;
     say('prove-status', 'Signed. Nothing was sent and no Mana was spent.', 'ok');
+    signed = true;
   } catch (e) {
     say('prove-status', /reject|denied|cancel/i.test(String(e?.message ?? e)) ? 'You said no in Kondor. Nothing was signed.' : String(e?.message ?? e).slice(0, 200), 'bad');
   } finally {
     state.busy = false;
-    preview();
-    $('proved').hidden = !$('proof-link').textContent;
+    if (signed) {
+      $('sign').disabled = false; // keep showing the exact message Kondor signed (a new preview would put a newer time in it)
+    } else {
+      preview();
+      $('proved').hidden = !$('proof-link').textContent;
+    }
   }
 });
 

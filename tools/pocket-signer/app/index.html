@@ -27,9 +27,26 @@
   <main class="guide">
     <p class="where" id="where">Only type your key at <strong id="origin-name">this exact address</strong>. Bookmark it, or add it to your home screen. Pocket Signer never asks for your key anywhere else, and no one from it will ever message you for it.</p>
 
+    <section class="app-card link-card" id="link-card" aria-labelledby="link-title" hidden>
+      <h2 id="link-title">Connected to <span id="link-name"></span></h2>
+      <p>This tab is linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. Your key stays here: you check every request below and press Sign yourself.</p>
+      <p class="status" id="link-status" role="status"></p>
+    </section>
+
+    <section class="app-card" id="share-card" aria-labelledby="share-title" hidden>
+      <h2 id="share-title">Share your address?</h2>
+      <p>The site that opened this tab asks for your wallet address (public, safe to share). It never gets your key.</p>
+      <p class="hint" id="share-needs-key">Open your key below first.</p>
+      <div class="row">
+        <button id="share-yes" type="button" disabled>Share my address</button>
+        <button id="share-no" type="button" class="secondary">Don't share</button>
+      </div>
+    </section>
+
     <section class="app-card" id="open-card" aria-labelledby="open-title">
       <h2 id="open-title">Open your key</h2>
       <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
+      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.github.io</strong>. If it says anything else, close the tab.</p>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>

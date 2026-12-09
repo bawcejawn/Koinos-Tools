@@ -6,6 +6,7 @@ import { TimeoutProvider } from '../../koilib-fixes/src/index.js';
 import { KNOWN_FEEDS } from './sources.js';
 import { priceOf, readerFor } from './read.js';
 import { q64ToSignificant, twapQ64 } from './twap.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const MAINNET_RPC = ['https://api.koinos.io'];
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -33,7 +34,7 @@ export async function checkFeed(provider, feed, { waitMs = 4000, sleep = (ms) =>
 
 export async function checkAll(provider, feeds = KNOWN_FEEDS, options) {
   const chainId = await provider.getChainId();
-  if (chainId !== MAINNET_CHAIN_ID) throw new Error('the node is not Koinos mainnet');
+  if (!isMainnetChainId(chainId)) throw new Error('the node is not Koinos mainnet');
   const results = await Promise.all(feeds.map((f) => checkFeed(provider, f, options)));
   return { ok: results.every((r) => r.ok), lines: results.map((r) => r.line) };
 }

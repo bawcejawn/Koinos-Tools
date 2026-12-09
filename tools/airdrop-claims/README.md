@@ -25,10 +25,11 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
 
 ## The rules (all in the contract, all tested)
 
-1. **Create.** In ONE transaction the creator sends the total to the contract and calls `create` with the
-   number the airdrop must get (`expected_id`). The contract checks its own balance covers this total on
-   top of every other airdrop of that token. A wrong number, or tokens that did not arrive, and the whole
-   transaction is refused: nothing moves.
+1. **Create.** The creator calls `create` with the total and the number the airdrop must get (`expected_id`);
+   `create` pulls the total from the creator itself (the page adds an approve first for tokens with allowances)
+   and checks its own balance went up by exactly the total. Only what arrives in `create` counts, so tokens that
+   were already in the contract (the upload's spare KOIN, a mis-send) can never be booked as an airdrop (audit
+   AB-012). A wrong number, or tokens that did not fully arrive, and the whole transaction is refused: nothing moves.
 2. **List.** `add_recipients`, up to 100 addresses per call, by the creator, before it opens. No address
    twice; the list can not add up to more than the total.
 3. **Open.** Only when the list adds up to exactly the total, and the end date (if any) is at least 1 day
@@ -76,18 +77,23 @@ npm run test:airdrop-claims     # builds, then tests it all on a local chain (ne
     - No end date: if not every claim is taken, the rest stays locked for good. The page defaults to an end
       date 30 days away and warns when there is none.
     - Once no claim is left (all claims made, or a share would be 0), `burn_expired` burns what is left, as
-      after an end date. Nothing ever goes back to the creator, and a first-come airdrop can't be cancelled.
+      after an end date. Nothing ever goes back to the creator once it is open. Any airdrop, first-come included, can be cancelled
+      while it is still a draft (the page creates and opens a first-come airdrop in one transaction).
     - `get_claim` for an address that has not claimed shows what the next claim gets.
 
-**Builds.** Build 2 (`koinos-tools-airdrop-claims/2`, the current `wasm.sha256`) adds first-come airdrops.
-Build 1 (`cd206f85…`, lists only) is still recognized by `buildOf()` in `src/claims.js`: the pages use it for
-lists and say it has no first-come airdrops. The early build `60e2eea0…` (before rule 8) is refused. None of
-them is on mainnet.
+**Builds.** Build 3 (`koinos-tools-airdrop-claims/3`, the current `wasm.sha256`): `create` pulls the tokens itself
+and every payout and burn is measured (audit 2026-12-08, AB-012 and AB-013). Build 2 (`e6ca7a49…`, first-come
+airdrops), build 1 (`cd206f85…`, lists only) and the early build `60e2eea0…` are still named by `buildOf()` in
+`src/claims.js`, but refused: they counted tokens already in the contract as a new airdrop's deposit. None of them
+is on mainnet.
 
 **Things to know**
 
-- Tokens sent to the contract WITHOUT `create` (by mistake) are owed to nobody, and the next `create` of
-  that token can use them. The airdrop page always sends and creates in one transaction.
+- Tokens sent to the contract WITHOUT `create` (by mistake) are owed to nobody and stay there for good: `create`
+  counts only what it pulls itself.
+- Every payout (claim, cancel) and every burn checks the contract's balance went down by exactly that amount, so a
+  token that also takes a fee or tax from the sender can never pay one airdrop out of another's tokens (audit
+  AB-013). Such a token is refused at its first payout; other tokens' airdrops are untouched.
 - If a token's own owner can replace the token's code, that owner could change the token itself; the
   claims contract can not prevent that. The claim page shows the token's upgrade warning.
 - A claim runs the token's code in a transaction the claimer signs, so the claim page only claims tokens
@@ -101,7 +107,9 @@ them is on mainnet.
 
 Not done yet. `CLAIMS_CONTRACTS.mainnet` in `src/claims.js` is empty, so both pages say claim airdrops are
 not live on mainnet. The upload uses `deployClaims()` from a NEW, empty Kondor account: its address becomes the
-claims contract, all three switches are on, and the KOIN on it pays the upload's Mana and then stays there for good.
+claims contract, all three switches are on, and the KOIN on it pays the upload's Mana. What is left stays
+there: build 3 counts only tokens `create` itself takes, so nobody can book the spare KOIN as an airdrop (audit AB-012;
+builds 1 and 2 let anyone take it with `create` on KOIN plus `cancel`).
 So the page reads the chain's prices and asks for just enough (`uploadCost()`: code bytes times the disk price, the
 whole transaction times the network price, a little compute, 2% spare; at Dec 8 2026 prices about 56.8 KOIN).
 

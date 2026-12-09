@@ -7,7 +7,7 @@ import {
   ADDRESS, NETWORKS, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, poll: null, armed: null, openReviewed: null, deployReviewed: null, ownerArmed: null, older: null };
@@ -137,7 +137,7 @@ async function loadTokenList() {
 // ---------- Kondor ----------
 
 function kondorSigner(address, poll) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = poll ? { [poll]: JSON.parse(JSON.stringify(POLLS_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -167,7 +167,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -191,13 +191,13 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (step 1).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (step 1).');
   return w;
 }
 
 const STEPS = {
   check: 'Checking the network, the poll and the question…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',

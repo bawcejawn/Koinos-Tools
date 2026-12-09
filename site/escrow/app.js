@@ -5,10 +5,10 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DEPLOYMENTS, ESCROW_ABI, NETWORKS, TEMPLATE_SHA256, createSummary, deployEscrow, describeDeal, describeError, formatAmount,
-  UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  UNVERIFIED_RISK, unitPrice, listDeals, listMyDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, escrows: {}, createReviewed: null, reviewedArgs: null, armed: null };
@@ -201,7 +201,7 @@ async function showToken(inputId, noteId) {
 // ---------- Kondor ----------
 
 function kondorSigner(address, escrow) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = escrow ? { [escrow]: JSON.parse(JSON.stringify(ESCROW_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -231,7 +231,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -255,13 +255,13 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
   return w;
 }
 
 const STEPS = {
   check: 'Checking the network, the escrow and the tokens…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',
@@ -509,10 +509,10 @@ $('my-deals').addEventListener('click', () => run(async () => {
   const escrow = escrowAddress();
   const me = wallet();
   await verifiedEscrow(net, escrow);
-  const deals = await listAccountDeals({ provider: provider(net), address: escrow, account: me, limit: 50 });
-  // your own deals first: anyone can name your wallet in a deal, so those come after
-  deals.sort((a, b) => Number(b.maker === me) - Number(a.maker === me));
-  await showDeals(deals.slice(0, 20), net, escrow);
+  // your own deals (made or taken) first, read further back; open deals that only name your wallet come after:
+  // anyone can name your wallet in a deal (AB-111)
+  const { own, named } = await listMyDeals({ provider: provider(net), address: escrow, account: me });
+  await showDeals([...own, ...named].slice(0, 30), net, escrow);
 }));
 
 $('recent-deals').addEventListener('click', () => run(async () => {

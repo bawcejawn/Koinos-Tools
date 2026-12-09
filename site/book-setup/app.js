@@ -8,7 +8,7 @@ import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, claimStatus, claimWithWal
 import { BOOK_FLOUR, MAINNET_BUN, MAINNET_FLOUR, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
 import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor, withdrawFromSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
 import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -85,7 +85,7 @@ function koinAddress(net) {
 // ---------- Kondor ----------
 
 function kondorSigner(address) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   return {
     getAddress: () => address,
     async signTransaction(transaction) {
@@ -162,7 +162,7 @@ async function tokensToCheck() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('status', 'Kondor was not found. Install the Kondor extension, reload this page, and try again.', 'bad');
     return;
   }
@@ -404,6 +404,8 @@ $('check').addEventListener('click', async () => {
       let taxLine = '';
       if (token.codeSha256 === FLOUR_SHA256) {
         const f = await readFlour({ provider, nodeUrl }, address);
+        // AB-026: a BUN allowance given by the FLOUR address (to anyone but its pool) is a red flag.
+        if (f.allowanceProblem) throw new Error(f.reason);
         const x = f.tax;
         if (x) {
           taxLine = ` Tax: ${x.buyTaxBps / 100}% buy, ${x.sellTaxBps / 100}% sell, on ${x.marked.length} pool contract(s). Waiting for the next run: ${formatAmount(x.waiting, i.decimals)}. Runs so far: ${x.runs}, pool shares locked in the token: ${x.lpShares}. Owner: ${x.owner || 'nobody'}.`;

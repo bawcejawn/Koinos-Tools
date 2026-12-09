@@ -24,11 +24,12 @@ too: it is the same thing as a plain lock, for the pool's share token.
   switches on; after `initialize`, `authorize` refuses everything except the contract's own calls.
   So the key of the address it lives at can never upload new code or move what it holds. Anyone can
   set up their own copy from the page, or everyone can share one.
-- **Deposits in the same transaction**: the page sends the tokens and calls the contract in one
-  transaction. The contract counts what it owes per token (`held`) and takes as a deposit only what
-  arrived on top. This works with every token, including KOIN, which has no allowances. (A contract
-  pulling tokens from a wallet with `transfer` fails on Koinos unless the token has an allowance:
-  see the launch-a-token note.)
+- **Deposits are taken by the contract** (template /3, audit AB-030): `create_lock`, `stake`,
+  `fund_pool` and `fund_bonus` call the token's `transfer` from the calling wallet and count only the
+  measured rise in the token lock's balance. Tokens with `approve` need an approve for the token lock in
+  the same transaction (the page adds it); KOIN needs none, because the wallet's signature authorizes it.
+  Templates /1 and /2 instead counted whatever sat above `held`, so the upload's spare KOIN or a mistaken
+  send could be booked by the next deposit.
 - **Locks** unlock all at once or bit by bit (linear vesting) between a start and an end date, with an
   optional cliff. They can not be cancelled or shortened. The receiving wallet can hand a lock over,
   or keep an all-at-once lock locked longer (useful for liquidity locks). Anyone can press Claim; the

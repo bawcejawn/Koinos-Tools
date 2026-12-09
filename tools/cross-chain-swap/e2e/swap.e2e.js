@@ -61,7 +61,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(want, TEMPLATE_SHA256);
     const runtime = createHash('sha256').update(Buffer.from(evmBuild.runtime.slice(2), 'hex')).digest('hex');
     assert.equal(runtime, readFileSync(new URL('../evm/runtime.sha256', import.meta.url), 'utf8').trim());
-    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/2');
+    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/3');
   });
 
   // ---------- the two chains ----------

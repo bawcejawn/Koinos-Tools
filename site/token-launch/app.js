@@ -3,10 +3,10 @@
 // Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
-import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
+import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
 const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
@@ -121,7 +121,7 @@ function unreview() {
 
 function updateButtons() {
   $('launch').disabled = state.busy || !state.reviewed || !state.bytecode;
-  for (const id of ['connect', 'review', 'network', 'read-token', 'do-action', 'lq-mark']) $(id).disabled = state.busy;
+  for (const id of ['connect', 'review', 'network', 'read-token', 'do-action', 'lq-mark', 'kdx-mark']) $(id).disabled = state.busy;
 }
 
 function setBusy(busy) {
@@ -132,7 +132,7 @@ function setBusy(busy) {
 // ---------- Kondor ----------
 
 function kondorSigner(address, token) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = token ? { [token]: JSON.parse(JSON.stringify(LAUNCH_TOKEN_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -161,7 +161,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('launch-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -275,7 +275,7 @@ $('launch').addEventListener('click', async () => {
     const net = pickNetwork();
     const steps = {
       check: 'Checking the network and the token account…',
-      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: 'Kondor opens again: this is the real one. Check it says Upload contract with the fingerprint above, and accept…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -291,7 +291,7 @@ $('launch').addEventListener('click', async () => {
       onStep: (s) => { step = s; say('launch-status', steps[s] ?? s); },
     });
     unreview();
-    say('launch-status', `Done: ${result.info.settings.name} (${result.info.settings.symbol}) is live at ${result.token} (block ${result.blockNumber}). Next: add liquidity on A Few Pools (the last step).`, 'ok');
+    say('launch-status', `Done: ${result.info.settings.name} (${result.info.settings.symbol}) is live at ${result.token} (block ${result.blockNumber}). Next: add liquidity on KoinDX or A Few Pools (the last step).`, 'ok');
     $('manage-token').value = result.token;
     await readToken();
   } catch (e) {
@@ -354,7 +354,7 @@ async function readToken() {
 }
 
 const HELP = {
-  set_pool: 'Paste the pool contract\'s address (for A Few Pools, the pool contract that holds your pair). Buys from it and sells to it then pay the tax.',
+  set_pool: 'Paste the pool contract\'s address (for A Few Pools, the pool contract that holds your pair). Buys from it and sells to it then pay the tax. On mainnet only the A Few Pools pool contract or a KoinDX pair can be marked.',
   set_taxes: 'Type the new taxes. They can only go down.',
   set_tax_exempt: 'Tax-free addresses never pay the tax, for example your own wallets that add liquidity.',
   set_tax_to: 'Paste the wallet that should receive the tax, or leave it empty to burn the tax.',
@@ -405,7 +405,8 @@ async function runOwnerAction(action, params, ui) {
   try {
     const { address, info } = state.token;
     // Checked here first, so a mistake never opens Kondor.
-    const { words } = await buildOwnerAction(address, action, params, info.settings);
+    const poolCodeSha256 = action === 'set_pool' && state.token.network === 'mainnet' ? await poolCode(pickNetwork().rpc, params.address) : undefined;
+    const { words } = await buildOwnerAction(address, action, { ...params, network: state.token.network, poolCodeSha256 }, info.settings);
     if (ONE_WAY.includes(action) && !ui.confirm?.checked) throw new Error('Tick "I understand this can never be undone" first.');
     const key = JSON.stringify({ address, action, params });
     if (ui.reviewed() !== key) {
@@ -418,13 +419,13 @@ async function runOwnerAction(action, params, ui) {
       return;
     }
     const owner = info.settings.owner;
-    if (!window.kondor || !state.accounts.some((a) => a.address === owner)) {
+    if (!walletReady() || !state.accounts.some((a) => a.address === owner)) {
       throw new Error(`Only the owner can do this. Press Connect Kondor above and share the owner account (${owner}).`);
     }
     const net = pickNetwork();
     const steps = {
       check: `${words} Checking…`,
-      estimate: 'Kondor opens for a free test run (nothing is sent). Accept it…',
+      estimate: 'Kondor opens for a free test run (the node tries a signed test copy and does not put it in a block). Accept it…',
       sign: `Kondor opens again: the real one. Check it says ${action}, and accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -472,7 +473,7 @@ $('do-action').addEventListener('click', () => runOwnerAction($('action').value,
   reviewed: () => state.actionReviewed, setReviewed: (k) => { state.actionReviewed = k; }, reset: unreviewAction,
 }));
 
-// ---------- add liquidity on A Few Pools ----------
+// ---------- add liquidity: KoinDX (anyone can make a pair) or A Few Pools (pairs on request) ----------
 // A Few Pools makes the pool and takes the deposit on its own page; here the token gets ready for it.
 
 function unreviewMark() {
@@ -521,6 +522,25 @@ $('lq-mark').addEventListener('click', () => runOwnerAction('set_pool', { addres
   reviewed: () => state.markReviewed, setReviewed: (k) => { state.markReviewed = k; }, reset: unreviewMark,
 }));
 $('lq-rules').replaceChildren(...lockTable().map((l) => el('li', { text: l })));
+
+// A KoinDX pair: the owner pastes its address and marks it (checked against KoinDX's pair code on mainnet).
+function unreviewKdx() {
+  state.kdxReviewed = null;
+  $('kdx-mark-review').replaceChildren();
+  $('kdx-mark-review').className = '';
+  $('kdx-mark').textContent = 'Mark this KoinDX pair as a pool';
+}
+$('kdx-pair').addEventListener('input', unreviewKdx);
+$('kdx-mark').addEventListener('click', () => {
+  if (!state.token) {
+    say('kdx-status', 'Read your token first ("Manage a token").', 'bad');
+    return;
+  }
+  runOwnerAction('set_pool', { address: $('kdx-pair').value.trim(), enabled: true }, {
+    button: 'kdx-mark', review: 'kdx-mark-review', status: 'kdx-status', confirm: null,
+    reviewed: () => state.kdxReviewed, setReviewed: (k) => { state.kdxReviewed = k; }, reset: unreviewKdx,
+  });
+});
 
 $('read-token').addEventListener('click', readToken);
 

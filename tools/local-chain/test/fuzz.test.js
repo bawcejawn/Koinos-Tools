@@ -34,3 +34,8 @@ test('stressSeed reads STRESS_SEED and refuses junk', () => {
   const s = stressSeed({});
   assert.ok(Number.isInteger(s) && s >= 0);
 });
+
+test('edgeAmount never goes above the u64 maximum, even for a balance at the maximum', () => {
+  const r = makeRng(1610430741);
+  for (let i = 0; i < 3000; i++) assert.ok(r.edgeAmount(U64_MAX) <= U64_MAX);
+});

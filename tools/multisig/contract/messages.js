@@ -41,6 +41,7 @@ export const MESSAGES = {
   proposal_list: [[1, 'proposals', 'list:proposal']],
   replace_owner_args: [[1, 'old_owner', 'address'], [2, 'new_owner', 'address']],
   uint64: [[1, 'value', 'uint64']],
+  busy_lock: [[1, 'transaction', 'bytes']],
 
   // Events.
   proposal_event: [[1, 'kind', 'string'], [2, 'id', 'uint64'], [3, 'owner', 'address']],

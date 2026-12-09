@@ -48,7 +48,7 @@ test('scripts: pinned bundles from this site, the koilib import map, no inline c
 });
 
 test('signing: only through Kondor, and every action goes through the checked library calls', () => {
-  assert.match(app, /window\.kondor\.getSigner\(address\)/);
+  assert.match(app, /walletSigner\(address\)/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(app, /\.send\(|submit_transaction|signAndSend/);
   assert.equal([...app.matchAll(/await sendPollAction\(/g)].length, 3);

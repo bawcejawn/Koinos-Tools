@@ -32,3 +32,9 @@ test('chain ABIs are only checked as data, never decoded with', () => {
 test('CI runs the end-to-end test', () => {
   assert.match(read('.github/workflows/ci.yml'), /run: npm run test:contract-diff/);
 });
+
+test('the compare details leave out empty lists instead of printing "null" (seen live on mainnet, 2026-12-09)', () => {
+  const app = readFileSync(new URL('../../../site/contract-diff/app.js', import.meta.url), 'utf8');
+  assert.match(app, /details\.append\(\.\.\.\[\s*\/\/[^\n]*\n?\s*list\('Functions added'|details\.append\(\.\.\.\[\s*list\('Functions added'/);
+  assert.match(app, /list\('Events removed', r\.abi\.eventsRemoved\),\s*\]\.filter\(Boolean\)\);/);
+});

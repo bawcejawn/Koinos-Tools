@@ -41,6 +41,75 @@ export namespace token_lock {
     value: u64 = 0;
   }
 
+  export class busy_lock {
+    static encode(message: busy_lock, writer: Writer): void {
+      if (message.transaction.length != 0) { writer.uint32(10); writer.bytes(message.transaction); }
+    }
+
+    static decode(reader: Reader, length: i32): busy_lock {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new busy_lock();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.transaction = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    transaction: Uint8Array = new Uint8Array(0);
+  }
+
+  export class balance_of_args {
+    static encode(message: balance_of_args, writer: Writer): void {
+      if (message.account.length != 0) { writer.uint32(10); writer.bytes(message.account); }
+    }
+
+    static decode(reader: Reader, length: i32): balance_of_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new balance_of_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.account = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    account: Uint8Array = new Uint8Array(0);
+  }
+
+  export class transfer_args {
+    static encode(message: transfer_args, writer: Writer): void {
+      if (message.from.length != 0) { writer.uint32(10); writer.bytes(message.from); }
+      if (message.to.length != 0) { writer.uint32(18); writer.bytes(message.to); }
+      if (message.value != 0) { writer.uint32(24); writer.uint64(message.value); }
+    }
+
+    static decode(reader: Reader, length: i32): transfer_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new transfer_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.from = reader.bytes(); break;
+          case 2: message.to = reader.bytes(); break;
+          case 3: message.value = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    from: Uint8Array = new Uint8Array(0);
+    to: Uint8Array = new Uint8Array(0);
+    value: u64 = 0;
+  }
+
   export class initialize_args {
     static encode(message: initialize_args, writer: Writer): void {
       if (message.name.length != 0) { writer.uint32(10); writer.string(message.name); }
