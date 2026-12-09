@@ -233,6 +233,10 @@ function watchConnectClicks() {
   }, true);
 }
 
+// Pocket Signer chosen in the header for this one Connect press, saved as the wallet only once an address comes back.
+let tryingPocket = false;
+const pocketAsked = () => tryingPocket || usingPocket();
+
 export async function kondorAccounts() {
   fromMemory = false;
   if (quiet.koinos) {
@@ -243,9 +247,10 @@ export async function kondorAccounts() {
       return known.map((address) => ({ address, name: '' }));
     }
   }
-  if (usingPocket()) {
+  if (pocketAsked()) {
     hideKondorWait();
     const list = remember('koinos', await pocketAccounts());
+    if (list.length) useWallet('pocket');
     if (list.length) connected('koinos', list[0]);
     return list.map((address) => ({ address, name: '' }));
   }
@@ -271,7 +276,7 @@ export async function evmAccounts() {
 }
 
 export async function connectKoinos() {
-  if (usingPocket()) {
+  if (pocketAsked()) {
     const address = (await kondorAccounts())?.[0]?.address;
     if (!address) throw new Error('Pocket Signer shared no address.');
     return address;
@@ -527,7 +532,8 @@ function row(chain, title, who, use, getUrl, getText) {
   if (known) show(known);
   else clear();
 
-  const connect = async ({ undoVia = null } = {}) => {
+  const connect = async ({ viaPocket = false } = {}) => {
+    tryingPocket = viaPocket;
     button.disabled = true;
     pocket.disabled = true;
     change.disabled = true;
@@ -546,8 +552,6 @@ function row(chain, title, who, use, getUrl, getText) {
         fillPage(address, { replace: true });
       }
     } catch (e) {
-      // Trying Pocket Signer failed (blocked tab, not shared): keep using the wallet chosen before.
-      if (undoVia !== null) useWallet(undoVia);
       const known = remembered(chain);
       if (known) show(known);
       else clear();
@@ -555,6 +559,7 @@ function row(chain, title, who, use, getUrl, getText) {
       state.textContent = String(e?.message ?? e).slice(0, 200);
       document.dispatchEvent(new CustomEvent('koinos-tools:wallet-error', { detail: { chain, message: state.textContent } }));
     } finally {
+      tryingPocket = false; // a failed try leaves the wallet chosen before
       button.disabled = false;
       pocket.disabled = false;
       change.disabled = false;
@@ -572,10 +577,8 @@ function row(chain, title, who, use, getUrl, getText) {
   });
   change.addEventListener('click', () => connect());
   pocket.addEventListener('click', () => {
-    const before = usingPocket() ? 'pocket' : 'kondor';
-    useWallet('pocket');
     pocketNote.hidden = false;
-    connect({ undoVia: before }); // opens the Pocket Signer tab straight from this click
+    connect({ viaPocket: true }); // opens the Pocket Signer tab straight from this click
   });
   reopen.addEventListener('click', () => {
     if (!openPocket()) state.textContent = 'Your browser blocked the Pocket Signer tab. Allow pop-ups for this site.';

@@ -129,6 +129,12 @@ function waitForLink(ms = LINK_WAIT_MS) {
   return new Promise((yes, no) => {
     const timer = setTimeout(() => {
       link.hellos = link.hellos.filter((f) => f !== done);
+      // A tab by that name that never says hello (moved to another site, or a copied tab's name): next time make a
+      // new Pocket Signer tab under a new name instead of bringing this one forward again.
+      if (!link.hellosSeen) {
+        link.win = null;
+        try { globalThis.sessionStorage?.removeItem(NAME_KEY); } catch { /* a new name is made anyway */ }
+      }
       no(new Error('Pocket Signer did not answer. Switch to the Pocket Signer tab for a moment (or use Connect wallet, then "Open Pocket Signer"), come back and try again. Nothing was signed.'));
     }, ms);
     const done = () => {

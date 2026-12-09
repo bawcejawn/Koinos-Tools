@@ -111,6 +111,14 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     const [p] = await Promise.all([context.waitForEvent('page'), page.click('.wallet-row[data-chain="koinos"] button.pocket-connect')]);
     popup = p;
     assert.match(await popup.textContent('#link-card'), /pocket-signer\.github\.io/, 'says which address to check');
+    // a random name for this tab's Pocket Signer tab, never a fixed public one another page could look up
+    const name = await popup.evaluate(() => window.name);
+    assert.match(name, /^pocket-[0-9a-f]{24}$/);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('koinos-tools.pocket-window')), name);
+    const otherTab = await context.newPage();
+    await otherTab.goto(toolsUrl('token-holders/'));
+    assert.equal(await otherTab.evaluate(() => sessionStorage.getItem('koinos-tools.pocket-window')), null, 'each tab makes its own');
+    await otherTab.close();
     await popup.waitForSelector('#link-card:not([hidden])');
     assert.equal(await popup.textContent('#link-origin'), tools);
     assert.equal(await popup.textContent('#link-name'), 'A test page on this computer');

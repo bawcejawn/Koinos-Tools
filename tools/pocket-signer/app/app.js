@@ -36,6 +36,7 @@ let session = null;
 let idle = null;
 let pending = null; // the prepared send, or a page's request, shown in the check box
 let inFlight = false; // a signature (and send) is under way: no page request is taken meanwhile
+let building = false; // a send is being built here (Review): no page request is taken meanwhile
 let lastActivity = Date.now();
 let hiddenAt = null;
 
@@ -312,6 +313,7 @@ $('review').addEventListener('click', async () => {
   $('check-card').hidden = true;
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'You started a send in Pocket Signer instead. Nothing was signed.' });
   pending = null;
+  building = true;
   say('send-status', 'Building the transaction… nothing is signed yet.');
   try {
     const c = await readChain();
@@ -321,12 +323,14 @@ $('review').addEventListener('click', async () => {
     const decimals = await decimalsOf(c, token);
     const raw = toRaw($('amount').value, decimals);
     const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
+    building = false;
     if (session !== s) return; // disconnected while it was being built
     pending = prepared;
     prepared.shown = { amount: formatAmount(raw, decimals), coin: token === c.koin ? 'KOIN' : 'units of the token', to };
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
   } catch (e) {
+    building = false;
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
     $('review').disabled = false;
@@ -586,7 +590,7 @@ function onLinkMessage(event) {
   // sign
   if (!session) return reply(m.id, 'refused', { message: 'Pocket Signer has no key open. Open your key in the Pocket Signer tab, then try again. Nothing was signed.' });
   if (!LINK.shared) return reply(m.id, 'refused', { message: 'Share your address in Pocket Signer first. Nothing was signed.' });
-  if (pending || inFlight) return reply(m.id, 'refused', { message: 'Pocket Signer is busy with another request. Finish or cancel it there first. Nothing was signed.' });
+  if (pending || inFlight || building) return reply(m.id, 'refused', { message: 'Pocket Signer is busy with another request. Finish or cancel it there first. Nothing was signed.' });
   showRequest(m);
 }
 
