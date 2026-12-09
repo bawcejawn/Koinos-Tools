@@ -543,5 +543,13 @@ export const TOOLS = [
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "installable-app",
+  "page": "installable-app",
+  "name": "Install the hub as an app",
+  "icon": "📱",
+  "tagline": "Keep Koinos Tools one tap away on your phone",
+  "category": "wallet"
  }
 ];

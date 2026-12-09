@@ -1518,9 +1518,9 @@
       "tagline": "Keep Koinos Tools one tap away on your phone",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Koinos Tools can be added to a phone's home screen and opens like an app, so daily pages are one tap away. (Next-100 idea 94.)",
-      "page": null
+      "page": "installable-app"
     },
     {
       "id": "mana-sponsor",
