@@ -74,12 +74,29 @@ Konio), docs.koinos.io, npm and GitHub, and the notes on Carl's own repos in
   like one of your saved addresses without being it. Uses the wallet scanner, the token list and the
   name lookup. The history and portfolio pages show your labels.
 
-## Item 69: Address poisoning alarm
+## Item 72: Revoke many at once
 
+**Real-world use.** A wallet that tried many apps often has a dozen approvals or more, several of them unlimited.
+Cancelling them one by one means two Kondor pop-ups each.
+
+**What exists (checked 2026-12-08).** The allowance checker (item 3) already put up to 10 cancels in one transaction.
+Nothing on Koinos (Kondor, Koin Vault, KoinosScan) cancels approvals in bulk. On other chains, revoke.cash batches
+revokes the same way: one transaction per batch, signed in the person's own wallet. No code is copied.
+
+**How it is built.** The upgrade stays inside the allowance checker:
+- Quick picks: tick every unlimited approval, all of them, or none, in one click.
+- More than 10: `revokeInBatches` splits the list into transactions of 10 (`revokeBatches`, at most 100 in one go) and runs
+  the same reviewed `revokeAllowances` for each one, one after another. Every batch keeps every check (signer is the
+  owner, network, exact operations, dry run for the Mana limit, the signed transaction compared before sending, each
+  allowance read back).
+- It stops at the first batch that fails or that the person refuses in Kondor. Rows cancelled by earlier batches are
+  marked at once, and the message says how many were already cancelled and that the rest were not sent.
+- Why not one big transaction: a transaction with more operations needs more Mana at once and grows past the size
+  limits we found on Koinos; 10 per transaction was measured on the local chain in item 3.
+## Item 69: Address poisoning alarm
 What exists: the address check already warned when ONE address looks like a saved contact. Wallets on other chains
 (and explorers like Etherscan) hide zero-value transfers or label "address poisoning"; nothing on Koinos scans a
 wallet's history for it. Built on our own address check (`looksAlike`) and wallet history reader; nothing copied.
-
 - `tools/address-book/src/poisoning.js`: reads up to 10 pages (500 entries) of the wallet's history, newest first.
   Real contacts = addresses the wallet SENT to, plus the address book. Every other address in the history that
   starts and ends like a contact (4+3 or 3+4 letters, `looksAlike`) is flagged, with how many transfers came from it

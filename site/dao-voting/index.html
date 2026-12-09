@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>DAO voting · Koinos Tools</title>
   <meta name="description" content="Token holders vote yes or no on proposals. Votes count locked tokens, so nobody can vote twice. Rules are fixed forever. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -29,7 +29,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>A voting contract for one community and its token. Holders start yes/no votes; you vote by locking tokens, and take them back when it ends.</p>
+        <p>One shared voting contract where any community makes its own DAO for its token. Holders start yes/no votes; you vote by locking tokens, and take them back when it ends.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -41,10 +41,10 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
-      <li>Paste your community's DAO address (or open a shared link) and press <strong>Open</strong>.</li>
+      <li>Type your community's DAO number (or open a shared link) and press <strong>Open</strong>. <strong>All DAOs</strong> lists them.</li>
       <li><strong>Vote:</strong> pick yes, no or abstain, type how many tokens to lock, press <strong>Vote</strong>.</li>
       <li><strong>When it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
-      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>. No DAO yet? Open <em>Make a new DAO</em> at the bottom.</li>
+      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>. No DAO yet? Open <em>Make a new DAO</em> at the bottom: one cheap transaction.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote or a proposal in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. A vote only records what holders decided: it does not move any money by itself.</p>
@@ -65,11 +65,16 @@
         <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
         <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
       </div>
-      <label for="dao">DAO address</label>
+      <label for="dao-contract">Shared DAO contract</label>
+      <input id="dao-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <p class="hint" id="contract-note"></p>
+      <label for="dao">DAO number</label>
       <div class="row">
-        <input id="dao" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <input id="dao" type="text" inputmode="numeric" placeholder="1" autocomplete="off" maxlength="20">
         <button type="button" id="open-dao" class="secondary">Open</button>
+        <button type="button" id="list-daos" class="secondary">All DAOs</button>
       </div>
+      <div id="dao-list"></div>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
@@ -120,14 +125,12 @@
 
     <details>
       <summary>Make a new DAO</summary>
-      <p>Each community gets its own DAO with its own rules. They can never be changed, so think them through. Try
-        them on the local test chain first.</p>
+      <p>Each community gets its own DAO, with its own number, inside the shared contract. Its rules can never be
+        changed, not even by you, so think them through. Try them on the local test chain first.</p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>: its address becomes the DAO's address.</li>
-        <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the DAO account for good</strong> (nobody can
-          move it, by design).</li>
-        <li>Fill in the rules, press <strong>Connect Kondor</strong> above and share the new account. Pick it below and
-          press <strong>Review</strong>, then <strong>Make the DAO</strong>.</li>
+        <li>Press <strong>Connect Kondor</strong> above and pick your wallet. It pays a little Mana; there is no upload and no fee.</li>
+        <li>Fill in the rules, press <strong>Review</strong>, then <strong>Make the DAO</strong>.</li>
+        <li>Share the link it gives you with your holders.</li>
       </ol>
       <div class="form">
         <label for="new-name">Name</label>
@@ -146,23 +149,38 @@
         <label for="new-pass">Passes when yes is more than this % of yes + no (50 = simple majority)</label>
         <input id="new-pass" type="text" inputmode="decimal" value="50" autocomplete="off" maxlength="6">
         <datalist id="known-tokens"></datalist>
-        <label for="deploy-account">New account (becomes the DAO)</label>
+        <label><input id="create-unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
+        <div id="create-review"></div>
+        <div class="row"><button type="button" id="create">Review</button></div>
+      </div>
+      <p id="create-status" class="result" role="status" aria-live="polite"></p>
+    </details>
+
+    <details>
+      <summary>Put the shared DAO contract on a new chain (one time)</summary>
+      <p>Only needed once per chain. On mainnet it is already done when the contract box above fills in by itself.</p>
+      <ol>
+        <li>In Kondor, add a <strong>new account</strong>: its address becomes the shared contract's address.</li>
+        <li>Send it KOIN for the upload's Mana. <strong>That KOIN stays in that account for good</strong> (nobody can
+          move it, by design).</li>
+        <li>Press <strong>Connect Kondor</strong> above and share the new account. Pick it below and press <strong>Upload</strong>.</li>
+      </ol>
+      <div class="form">
+        <label for="deploy-account">New account (becomes the shared contract)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
-        <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else, and the rules can never change</label>
-        <label><input id="deploy-unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
-        <div id="deploy-review"></div>
-        <div class="row"><button type="button" id="deploy">Review</button></div>
+        <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
+        <div class="row"><button type="button" id="deploy">Upload</button></div>
       </div>
       <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
     </details>
 
     <details>
       <summary>For developers</summary>
-      <p>The DAO is an AssemblyScript contract (<code>koinos-tools-dao-voting/1</code>), MIT licensed, one per
-        community. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
+      <p>The DAO is an AssemblyScript contract (<code>koinos-tools-dao-voting/2</code>), MIT licensed, one shared
+        contract that holds every community's DAO, each under its own number. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
         The build is reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
-      <p>Rules in the code: <code>initialize</code> runs once, in the deploy transaction, and needs the DAO address's
-        own signature. <code>propose</code> needs the proposer's signature and at least
+      <p>Rules in the code: <code>create_dao</code> needs its creator's signature, gives the DAO the next number and
+        fixes its rules for good; the creator gets no powers. <code>propose</code> needs the proposer's signature and at least
         <code>proposal_threshold</code> tokens. <code>vote</code> pulls exactly <code>add</code> tokens from the voter
         (a token that delivers less is refused) and counts every locked token as one vote; the choice can change
         while voting is open. <code>withdraw</code> before the end needs the voter and removes the vote; after the end
@@ -171,19 +189,20 @@
         yes &times; 10000 &gt; (yes + no) &times; <code>pass_bps</code> (with <code>pass_bps</code> 10000: some yes
         and no "no" at all). The proposal threshold checks the proposer's balance when they propose; it
         is not locked, so it limits who can start votes but not how many. It is uploaded with all three
-        <code>authorizes_*</code> switches on, so the deploy key can't move the locked tokens, send transactions as
-        the DAO or upload new code. Every change takes a reentrancy lock first.</p>
+        <code>authorizes_*</code> switches on, so the upload key can't move the locked tokens, send transactions as
+        the contract or upload new code. Every locked token is booked to one DAO, vote and voter and only goes back to
+        that voter. Every change takes a reentrancy lock first; the lock holds only for the transaction that took it, so a
+        failure some other contract ignores can never leave it stuck.</p>
       <p>Read a proposal from your own code (browser or Node.js; read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
 import { readProposal } from './tools/dao-voting/src/dao.js';
 
 const provider = new Provider(['https://api.koinos.io']);
-const p = await readProposal({ provider, address: '1Dao...', id: 1n });
+const p = await readProposal({ provider, address: '1Dao...', dao: 1n, id: 1n });
 console.log(p.title, p.yes, p.no, p.result);</pre></div>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:dao-contract</pre></div>
-      <p>Voting choices, tallies and the one-time set up signed by the contract key come from the A Few Pools votes
-        contract, which Carl released under MIT for Koinos Tools.
+      <p>Voting choices and tallies come from the A Few Pools votes contract, which Carl released under MIT for Koinos Tools.
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/dao-voting">Code and tests</a></p>
     </details>
   </main>

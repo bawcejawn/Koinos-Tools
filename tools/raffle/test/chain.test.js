@@ -23,7 +23,7 @@ export function fakeNode({ head = 1000, lib = 940, calls = [], broken = null } =
 }
 
 test('only read methods can be called', async () => {
-  assert.deepEqual(READ_METHODS, ['chain.get_head_info', 'block_store.get_blocks_by_height']);
+  assert.deepEqual(READ_METHODS, ['chain.get_head_info', 'block_store.get_blocks_by_height', 'chain.get_chain_id']);
   await assert.rejects(rpc('http://x', 'chain.submit_transaction', {}, { fetchFn: fakeNode() }), /not a read method/);
   await assert.rejects(rpc('http://x', 'chain.get_head_info', {}, { fetchFn: async () => ({ ok: false, status: 500 }) }), /HTTP 500/);
   await assert.rejects(rpc('http://x', 'chain.get_head_info', {}, { fetchFn: async () => ({ ok: true, json: async () => ({ error: { message: 'boom' } }) }) }), /boom/);
@@ -71,4 +71,20 @@ test('command line options are checked', () => {
   assert.throws(() => parseArgs(['lock', '--list', 'a', '--winners', '0']), /--winners/);
   assert.throws(() => parseArgs(['lock', '--list', 'a', '--nope', '1']), /unknown/);
   assert.equal(parseArgs(['draw', '--list', 'a', '--start', '5', '--hash', 'AB']).hash, 'ab');
+});
+
+test('readChainId reads the node\'s chain id (to refuse an unofficial node that says it is mainnet, AB-045)', async () => {
+  const { readChainId, MAINNET_CHAIN_ID } = await import('../src/chain.js');
+  const answer = (result) => async () => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) });
+  assert.equal(await readChainId('http://x', { fetchFn: answer({ chain_id: MAINNET_CHAIN_ID }) }), MAINNET_CHAIN_ID);
+  await assert.rejects(readChainId('http://x', { fetchFn: answer({ chain_id: '<img>' }) }), /bad chain id/);
+  await assert.rejects(readChainId('http://x', { fetchFn: answer({}) }), /bad chain id/);
+});
+
+test('the raffle page never picks a node named in a link by itself, and refuses one that says mainnet', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../../../site/raffle/app.js', import.meta.url), 'utf8');
+  const link = app.slice(app.indexOf("const rpcParam = params.get('rpc');"));
+  assert.doesNotMatch(link, /\$\('network'\)\.value = 'custom'/);
+  assert.match(app, /if \(net\.key === 'custom' && await readChainId\(net\.rpc\) === MAINNET_CHAIN_ID\) \{\s*throw new Error/);
 });

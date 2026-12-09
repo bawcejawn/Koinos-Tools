@@ -764,9 +764,9 @@
       "tagline": "Cancel several risky approvals with one signature",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet.",
-      "page": null,
+      "status": "live",
+      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time.",
+      "page": "allowances",
       "upgrades": "allowances"
     },
     {
@@ -1260,9 +1260,9 @@
       "tagline": "Ready contracts for daily check-ins and boards",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.",
-      "page": null
+      "page": "game-kit"
     },
     {
       "id": "why-wont-it-send",
@@ -1272,9 +1272,9 @@
       "tagline": "Find out why a send fails, in plain words",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.",
-      "page": null
+      "page": "why-wont-it-send"
     },
     {
       "id": "got-hacked",
