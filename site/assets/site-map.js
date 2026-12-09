@@ -441,6 +441,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "code-cookbook",
+  "page": "code-cookbook",
+  "name": "Code cookbook",
+  "icon": "📖",
+  "tagline": "Tiny copy-paste recipes for everyday Koinos code",
+  "category": "developer"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",

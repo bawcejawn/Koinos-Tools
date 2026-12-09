@@ -994,3 +994,8 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* Code cookbook (item 102): one card per recipe. */
+article.recipe { border-top: 1px solid var(--border); padding: .75rem 0; }
+article.recipe h3 { margin: 0 0 .25rem; font-size: 1rem; }
+article.recipe p { margin: 0 0 .4rem; }

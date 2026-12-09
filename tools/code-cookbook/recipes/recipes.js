@@ -1,0 +1,475 @@
+// Code cookbook (item 102): tiny copy-paste recipes for everyday Koinos code, with koilib 10.0.0.
+//
+// Each recipe is one small function below, with a comment block that names it:
+//   @recipe <id>   @group <read|tokens|send|events|wallet|tools>   @title <plain title>
+// The page shows each function exactly as written here (site/code-cookbook/recipes.json, made by
+// `npm run code-cookbook`; a test fails when it is out of date), so what people copy is what the tests run.
+// Every chain recipe runs on a real local test chain in tools/code-cookbook/e2e/ (never mainnet).
+//
+// Recipes never ask for a key. Sends take a `signer`: in a browser, the person's wallet
+// (window.kondor.getSigner(address)); in a script, a koilib Signer made from your own key, kept in an
+// environment variable, never written in your code.
+
+import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
+
+// ---------- read the chain ----------
+
+/**
+ * @recipe connect
+ * @group read
+ * @title Connect to a node
+ * One Provider for all reads and sends. Give two nodes: koilib tries the next one when a node fails.
+ */
+export function connectToNode(nodes = ['https://api.koinos.io', 'https://api.koinosblocks.com']) {
+  return new Provider(nodes);
+}
+
+/**
+ * @recipe head
+ * @group read
+ * @title Latest block and its time
+ * The newest block's number and time, and the last irreversible block (the one that can never change).
+ */
+export async function latestBlock(provider) {
+  const head = await provider.getHeadInfo();
+  return {
+    height: Number(head.head_topology.height),
+    time: new Date(Number(head.head_block_time)),
+    irreversible: Number(head.last_irreversible_block ?? 0), // a field that is 0 is left out of the answer
+  };
+}
+
+/**
+ * @recipe is-mainnet
+ * @group read
+ * @title Is this node on mainnet?
+ * Compare the node's chain id with Koinos mainnet's before showing "real coins".
+ */
+export async function isMainnet(provider) {
+  const MAINNET = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+  return (await provider.getChainId()) === MAINNET;
+}
+
+/**
+ * @recipe mana
+ * @group read
+ * @title Mana of an account
+ * How much Mana an account can spend now, in KOIN (Mana uses KOIN's 8 decimals).
+ */
+export async function manaOf(provider, address) {
+  const rc = await provider.getAccountRc(address);
+  return utils.formatUnits(rc, 8);
+}
+
+/**
+ * @recipe nonce
+ * @group read
+ * @title Next nonce of an account
+ * The count of transactions this account has sent. koilib fills it in for you; read it to debug "nonce" errors.
+ */
+export async function nonceOf(provider, address) {
+  return Number(await provider.getNonce(address));
+}
+
+/**
+ * @recipe block
+ * @group read
+ * @title Read one block
+ * A block by number, with its transactions.
+ */
+export async function readBlock(provider, height) {
+  const [entry] = await provider.getBlocks(height, 1);
+  const block = entry?.block;
+  return { id: entry?.block_id, height: Number(entry?.block_height ?? height), transactions: block?.transactions?.length ?? 0, producer: block?.header?.signer };
+}
+
+/**
+ * @recipe tx-by-id
+ * @group read
+ * @title Find a transaction by id
+ * Where a transaction landed (its block), or null when the node has not seen it.
+ */
+export async function findTransaction(provider, id) {
+  const { transactions } = await provider.getTransactionsById([id]);
+  const found = transactions?.[0];
+  if (!found) return null;
+  return { id: found.transaction.id, blocks: found.containing_blocks ?? [], operations: found.transaction.operations?.length ?? 0 };
+}
+
+/**
+ * @recipe history
+ * @group read
+ * @title Latest transactions of an account
+ * The newest entries of an account's history (needs a node with account history, like api.koinos.io).
+ */
+export async function recentHistory(provider, address, limit = 10) {
+  const { values = [] } = await provider.call('account_history.get_account_history', { address, limit, ascending: false, irreversible: false });
+  return values.map((v) => ({ seq: Number(v.seq_num ?? 0), transaction: v.trx?.transaction?.id ?? null, block: v.block?.header?.height ?? null }));
+}
+
+// ---------- tokens ----------
+
+/**
+ * @recipe token
+ * @group tokens
+ * @title Open a token contract
+ * Any Koinos token (KOIN too) with koilib's built-in token ABI. Never use an ABI read from the chain or typed by a person in a browser.
+ */
+export function openToken(provider, address, signer) {
+  return new Contract({ id: address, abi: utils.tokenAbi, provider, signer });
+}
+
+/**
+ * @recipe token-info
+ * @group tokens
+ * @title Name, symbol, decimals and supply
+ * What a token says about itself. Names can be copied: check the address too.
+ */
+export async function tokenInfo(token) {
+  const read = async (name) => (await token.functions[name]()).result?.value;
+  const [name, symbol, decimals, supply] = await Promise.all([read('name'), read('symbol'), read('decimals'), read('totalSupply')]);
+  return { name, symbol, decimals: Number(decimals), supply: utils.formatUnits(supply ?? '0', Number(decimals)) };
+}
+
+/**
+ * @recipe balance
+ * @group tokens
+ * @title Balance of an account
+ * A token balance as text with the token's decimals ("12.5"). KOIN: decimals 8.
+ */
+export async function balanceOf(token, owner, decimals = 8) {
+  const { result } = await token.functions.balanceOf({ owner });
+  return utils.formatUnits(result?.value ?? '0', decimals);
+}
+
+/**
+ * @recipe allowance
+ * @group tokens
+ * @title How much a spender may take
+ * What `spender` may move from `owner` with transferFrom (an approval). "0" means none.
+ */
+export async function allowanceOf(token, owner, spender, decimals = 8) {
+  const { result } = await token.functions.allowance({ owner, spender });
+  return utils.formatUnits(result?.value ?? '0', decimals);
+}
+
+/**
+ * @recipe parse-amount
+ * @group tokens
+ * @title Typed amount to whole units
+ * "2.5" KOIN becomes "250000000". Exact: never use floating point for coins.
+ */
+export function toUnits(text, decimals = 8) {
+  const s = String(text).trim();
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type a plain number, like 2.5');
+  const units = utils.parseUnits(s, decimals);
+  if (BigInt(units) <= 0n) throw new Error('The amount must be more than 0');
+  return units;
+}
+
+/**
+ * @recipe format-amount
+ * @group tokens
+ * @title Whole units to a readable amount
+ * "250000000" with 8 decimals becomes "2.5".
+ */
+export function fromUnits(units, decimals = 8) {
+  return utils.formatUnits(String(units), decimals);
+}
+
+/**
+ * @recipe check-address
+ * @group tokens
+ * @title Check an address for typos
+ * Koinos addresses carry a checksum: a one-letter typo fails this check.
+ */
+export function isGoodAddress(text) {
+  const a = String(text).trim();
+  return /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a) && utils.isChecksumAddress(a);
+}
+
+// ---------- send ----------
+
+/**
+ * @recipe send
+ * @group send
+ * @title Send a token (or KOIN)
+ * Signs and sends a transfer, then waits for its block. token: opened with a signer. value: whole units.
+ * Always set rcLimit: koilib's default is ALL your Mana, which makes a second quick send fail.
+ */
+export async function sendToken(token, to, value) {
+  const from = token.signer.getAddress();
+  const rcLimit = await manaLimit(token.provider, from);
+  const { transaction, receipt } = await token.functions.transfer({ from, to, value }, { rcLimit });
+  const { blockNumber } = await transaction.wait('byBlock', 60_000);
+  return { id: transaction.id, block: blockNumber, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
+}
+
+/**
+ * @recipe mana-limit
+ * @group send
+ * @title Cap the Mana a send may use
+ * rc_limit is the most Mana a transaction may burn. Use the account's Mana, but never more than a cap you pick.
+ */
+export async function manaLimit(provider, address, capKoin = '1') {
+  const rc = BigInt(await provider.getAccountRc(address));
+  const cap = BigInt(utils.parseUnits(capKoin, 8));
+  if (rc === 0n) throw new Error('No Mana: this account needs some KOIN');
+  return (rc < cap ? rc : cap).toString();
+}
+
+/**
+ * @recipe send-capped
+ * @group send
+ * @title Send with your own Mana limit
+ * The same transfer with rcLimit set, so one send can never use more Mana than you allow.
+ */
+export async function sendWithLimit(token, to, value, rcLimit) {
+  const { transaction } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit });
+  await transaction.wait('byBlock', 60_000);
+  return transaction.id;
+}
+
+/**
+ * @recipe approve
+ * @group send
+ * @title Approve a spender
+ * Lets a contract (an app, like a pool) take up to `value` of your tokens. On Koinos only contracts can spend
+ * approvals, not wallets. Approve only what is needed.
+ */
+export async function approve(token, spender, value) {
+  const owner = token.signer.getAddress();
+  const rcLimit = await manaLimit(token.provider, owner);
+  const { transaction } = await token.functions.approve({ owner, spender, value }, { rcLimit });
+  await transaction.wait('byBlock', 60_000);
+  return transaction.id;
+}
+
+/**
+ * @recipe revoke
+ * @group send
+ * @title Cancel an approval
+ * Sets the allowance back to 0. Removing a site in your wallet does not do this: approvals live on the chain.
+ */
+export async function revoke(token, spender) {
+  return approve(token, spender, '0');
+}
+
+/**
+ * @recipe batch
+ * @group send
+ * @title Two sends in one transaction
+ * Both happen or neither does, and you sign once. Build each operation with onlyOperation, then send them together.
+ */
+export async function sendMany(provider, token, signer, payments) {
+  const from = signer.getAddress();
+  const tx = new Transaction({ signer, provider, options: { rcLimit: await manaLimit(provider, from) } });
+  for (const { to, value } of payments) {
+    const { operation } = await token.functions.transfer({ from, to, value }, { onlyOperation: true });
+    await tx.pushOperation(operation);
+  }
+  const receipt = await tx.send();
+  await tx.wait('byBlock', 60_000);
+  return { id: tx.transaction.id, operations: payments.length, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
+}
+
+/**
+ * @recipe sign-then-send
+ * @group send
+ * @title Sign first, send later
+ * Prepare and sign without sending (to show it, or hand it to someone), then send exactly that.
+ */
+export async function signThenSend(provider, token, signer, to, value) {
+  const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });
+  const header = { rc_limit: await manaLimit(provider, signer.getAddress()) };
+  const tx = await Transaction.prepareTransaction({ header, operations: [operation] }, provider, signer.getAddress());
+  const signed = await signer.signTransaction(tx);
+  const { transaction } = await provider.sendTransaction(signed);
+  await transaction.wait('byBlock', 60_000);
+  return transaction.id;
+}
+
+/**
+ * @recipe another-payer
+ * @group send
+ * @title Let another account pay the Mana
+ * The payer covers the Mana, so a wallet with no KOIN can still send a token. Both sign the same transaction.
+ */
+export async function sendPaidBy(provider, token, signer, payerSigner, to, value) {
+  const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });
+  const payer = payerSigner.getAddress();
+  const tx = await Transaction.prepareTransaction({ header: { payer, rc_limit: await manaLimit(provider, payer) }, operations: [operation] }, provider, payer);
+  await signer.signTransaction(tx);
+  await payerSigner.signTransaction(tx);
+  const { transaction } = await provider.sendTransaction(tx);
+  await transaction.wait('byBlock', 60_000);
+  return transaction.id;
+}
+
+/**
+ * @recipe why-failed
+ * @group send
+ * @title Explain why a send failed
+ * Turn a node error into one plain line for people.
+ */
+export function plainError(error) {
+  const m = String(error?.message ?? error);
+  if (/insufficient.*(rc|mana|resources)|rc limit/i.test(m)) return 'Not enough Mana. Wait for it to refill, or hold more KOIN.';
+  if (/insufficient|balance/i.test(m)) return 'Not enough coins for this send.';
+  if (/nonce/i.test(m)) return 'Another send from this account is still pending. Wait a few seconds and try again.';
+  if (/reject|denied|cancel/i.test(m)) return 'The wallet said no. Nothing was sent.';
+  if (/fetch|network|timeout/i.test(m)) return 'Could not reach the node. Try again.';
+  return `It did not go through: ${m.slice(0, 200)}`;
+}
+
+// ---------- events and receipts ----------
+
+/**
+ * @recipe receipt-events
+ * @group events
+ * @title Read what a transaction did
+ * Decode the events in a receipt (for a token: transfers with from, to and value).
+ */
+export async function eventsOf(token, receipt) {
+  const events = (receipt.events ?? []).filter((e) => e.source === token.getId());
+  return Promise.all(events.map(async (e) => {
+    const d = await token.decodeEvent(e);
+    return { name: d.name, ...d.args };
+  }));
+}
+
+/**
+ * @recipe block-transfers
+ * @group events
+ * @title Token transfers in a block
+ * Every transfer event of one token in one block, read from the block's receipts.
+ */
+export async function transfersInBlock(provider, token, height) {
+  const [entry] = await provider.getBlocks(height, 1, undefined, { returnReceipt: true });
+  const out = [];
+  for (const r of entry?.receipt?.transaction_receipts ?? []) {
+    for (const e of r.events ?? []) {
+      if (e.source !== token.getId() || !/transfer/.test(e.name)) continue;
+      const d = await token.decodeEvent(e);
+      out.push({ transaction: r.id, from: d.args.from, to: d.args.to, value: d.args.value });
+    }
+  }
+  return out;
+}
+
+/**
+ * @recipe decode-operation
+ * @group events
+ * @title Read the calls inside a transaction
+ * What a transaction asks a token to do, in words (the method and its arguments).
+ */
+export async function callsIn(token, transaction) {
+  const calls = (transaction.operations ?? []).filter((op) => op.call_contract?.contract_id === token.getId());
+  return Promise.all(calls.map(async (op) => {
+    const d = await token.decodeOperation(op);
+    return { method: d.name, args: d.args };
+  }));
+}
+
+/**
+ * @recipe wait-tx
+ * @group events
+ * @title Wait until a transaction is in a block
+ * byBlock works on every node; give up after a time limit instead of waiting forever.
+ */
+export async function waitFor(transaction, ms = 60_000) {
+  const { blockNumber } = await transaction.wait('byBlock', ms);
+  return blockNumber;
+}
+
+// ---------- wallets and signatures ----------
+
+/**
+ * @recipe kondor-signer
+ * @group wallet
+ * @title Use the person's Kondor wallet
+ * In a browser with Kondor: ask for the accounts, then get a signer. Kondor asks the person before signing.
+ */
+export async function kondorSigner(kondor = globalThis.kondor) {
+  const [account] = await kondor.getAccounts();
+  if (!account) throw new Error('Kondor shared no account');
+  return kondor.getSigner(account.address);
+}
+
+/**
+ * @recipe sign-message
+ * @group wallet
+ * @title Sign a message
+ * Proves you hold an address without sending anything. The signature is public; the key never leaves the signer.
+ */
+export async function signMessage(signer, message) {
+  const signature = await signer.signMessage(message);
+  return utils.encodeBase64url(signature);
+}
+
+/**
+ * @recipe verify-message
+ * @group wallet
+ * @title Check a signed message
+ * Which address signed this message? Compare it with the address the person claims.
+ */
+export async function signedBy(message, signatureBase64url) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message)));
+  return Signer.recoverAddress(hash, utils.decodeBase64url(signatureBase64url));
+}
+
+/**
+ * @recipe who-signed
+ * @group wallet
+ * @title Who signed a transaction
+ * The addresses whose signatures are on a transaction.
+ */
+export async function signersOf(transaction) {
+  return Signer.recoverAddresses(transaction);
+}
+
+// ---------- tools ----------
+
+/**
+ * @recipe retry
+ * @group tools
+ * @title Retry a read when the node is busy
+ * Public nodes limit bursts. Try again with growing waits before showing an error.
+ */
+export async function withRetry(read, tries = 4) {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await read();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 300 * 2 ** i));
+    }
+  }
+}
+
+/**
+ * @recipe many-balances
+ * @group tools
+ * @title Balances of many accounts
+ * A few at a time, so the node does not refuse a burst.
+ */
+export async function balancesOf(token, owners, decimals = 8, atOnce = 4) {
+  const out = {};
+  for (let i = 0; i < owners.length; i += atOnce) {
+    const part = owners.slice(i, i + atOnce);
+    const values = await Promise.all(part.map((o) => withRetry(() => balanceOf(token, o, decimals))));
+    part.forEach((o, j) => { out[o] = values[j]; });
+  }
+  return out;
+}
+
+/**
+ * @recipe short-address
+ * @group tools
+ * @title Show an address short
+ * "1AbCd…xYz9" for buttons and lists. Always show the full address before a send.
+ */
+export function shortAddress(address) {
+  const a = String(address);
+  return a.length > 12 ? `${a.slice(0, 5)}…${a.slice(-4)}` : a;
+}

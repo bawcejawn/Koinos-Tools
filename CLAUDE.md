@@ -353,6 +353,8 @@ npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, re
 npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: taps, an empty Mana bar, gold taps, today's best, nothing read from a node (needs Playwright's Chromium)
 npm run test:streak-garden # Streak garden in a browser with a fake clock: water day by day, a rain day, a wilt, broken saved data, nothing read from a node (needs Playwright's Chromium)
+npm run code-cookbook # rebuild site/code-cookbook/recipes.json from tools/code-cookbook/recipes/recipes.js (no network; commit the result)
+npm run test:code-cookbook # Code cookbook: every chain recipe on a local chain, then the page in a browser: groups, search, Copy (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

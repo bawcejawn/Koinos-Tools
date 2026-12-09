@@ -1139,9 +1139,9 @@
       "tagline": "Tiny copy-paste recipes for everyday Koinos code",
       "kind": "guide",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "About 40 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
-      "page": null
+      "page": "code-cookbook"
     },
     {
       "id": "event-decoder",
