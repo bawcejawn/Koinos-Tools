@@ -83,7 +83,7 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
   await t.test('save with fingerprint: only a locked copy is stored, never the key', async () => {
     assert.equal(await page.isVisible('#saved-box'), false, 'nothing saved yet');
     await openWith(wif);
-    await page.click('#fingerprint-box summary');
+    await page.evaluate(() => { document.querySelector('#fingerprint-box').open = true; });
     await page.click('#save-fingerprint');
     await page.waitForFunction(() => /^Saved\./.test(document.querySelector('#fingerprint-status').textContent));
     const s = await stored();
@@ -103,6 +103,28 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
     assert.equal(await page.textContent('#address'), signer.getAddress());
   });
 
+  await t.test('saving another wallet over the saved one takes a second press, for that exact wallet', async () => {
+    const before = await stored();
+    const other = () => new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getPrivateKey('wif');
+    await page.click('#disconnect');
+    await openWith(other());
+    await page.evaluate(() => { document.querySelector('#fingerprint-box').open = true; });
+    await page.click('#save-fingerprint');
+    assert.match(await page.textContent('#fingerprint-status'), /replaces the key saved before/);
+    assert.equal(await stored(), before, 'one press replaces nothing');
+    // The warning does not carry over to another wallet opened later.
+    await page.click('#disconnect');
+    await openWith(other());
+    await page.evaluate(() => { document.querySelector('#fingerprint-box').open = true; });
+    await page.click('#save-fingerprint');
+    assert.match(await page.textContent('#fingerprint-status'), /replaces the key saved before/);
+    assert.equal(await stored(), before);
+    await page.click('#disconnect');
+    await page.click('#open-fingerprint');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    assert.equal(await page.textContent('#address'), signer.getAddress(), 'the first saved wallet still opens');
+  });
+
   await t.test('a reload still offers the saved key, and a new passkey reader cannot open it', async () => {
     await page.reload();
     await page.waitForSelector('#saved-box:not([hidden])');
@@ -118,14 +140,14 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
     authenticatorId = await reader(false);
     const before = await stored();
     await openWith(wif);
-    await page.click('#fingerprint-box summary');
+    await page.evaluate(() => { document.querySelector('#fingerprint-box').open = true; });
     await page.click('#save-fingerprint');
     await page.waitForFunction(() => /cannot lock a key with a fingerprint/.test(document.querySelector('#fingerprint-status').textContent));
     assert.equal(await stored(), before, 'the saved copy is untouched');
   });
 
   await t.test('locked backup file: the key is not in it, and it opens only with its password', async () => {
-    await page.click('#backup-box summary');
+    await page.evaluate(() => { document.querySelector('#backup-box').open = true; });
     await page.fill('#backup-password', 'short');
     await page.fill('#backup-password2', 'short');
     await page.click('#save-locked-backup');

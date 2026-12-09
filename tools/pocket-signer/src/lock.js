@@ -23,6 +23,8 @@ export const PRF_INFO = 'pocket-signer/fingerprint-lock/1';
 export const BACKUP_KIND = 'pocket-signer-locked-backup/1';
 export const PBKDF2_ROUNDS = 600_000;
 export const MIN_PASSWORD = 10;
+// A file asking for more rounds than this is refused: it would freeze a phone for minutes.
+export const MAX_ROUNDS = 2_000_000;
 
 const enc = new TextEncoder();
 const rand = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -217,7 +219,7 @@ export function readLockedBackup(text) {
     return null;
   }
   if (d?.kind !== BACKUP_KIND || d.kdf !== 'PBKDF2-SHA256' || !ADDRESS.test(String(d.address))
-    || !Number.isInteger(d.rounds) || d.rounds < 100_000 || d.rounds > 10_000_000) return null;
+    || !Number.isInteger(d.rounds) || d.rounds < 100_000 || d.rounds > MAX_ROUNDS) return null;
   return d;
 }
 

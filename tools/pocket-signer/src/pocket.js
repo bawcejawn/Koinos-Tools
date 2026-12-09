@@ -124,7 +124,10 @@ export async function openKey(text) {
  * wipes them on disconnect.
  */
 export function openKeyBytes(bytes, { address } = {}) {
-  if (!(bytes instanceof Uint8Array) || bytes.length !== 32 || !inRange(bytes)) throw new SaidHere(DAMAGED);
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 32 || !inRange(bytes)) {
+    if (bytes instanceof Uint8Array) bytes.fill(0);
+    throw new SaidHere(DAMAGED);
+  }
   // Made from bytes, so disconnect() can overwrite them (koilib keeps a WIF-made key as a string).
   const signer = new Signer({ privateKey: bytes });
   if (!ADDRESS.test(signer.getAddress())) throw new SaidHere(DAMAGED);
@@ -205,10 +208,12 @@ export class KeySession {
    * Encrypts this key with `aesKey` (AES-GCM, a CryptoKey made by src/lock.js from the person's fingerprint or
    * password), bound to this address. The key's bytes never leave this object; only the locked copy does.
    */
-  async lockWith(aesKey, random = (a) => globalThis.crypto.getRandomValues(a)) {
+  async lockWith(aesKey) {
     const signer = this.#live();
     if (!(signer.privateKey instanceof Uint8Array) || signer.privateKey.length !== 32) throw new SaidHere('This key cannot be locked. Open it again and retry.');
-    const iv = random(new Uint8Array(12));
+    // Only a non-extractable AES-GCM key: anything else would make this a way to export the key.
+    if (aesKey?.type !== 'secret' || aesKey.extractable !== false || aesKey.algorithm?.name !== 'AES-GCM') throw new SaidHere('This key cannot be locked that way.');
+    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
     const additionalData = new TextEncoder().encode(this.address);
     const locked = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, aesKey, signer.privateKey));
     return { iv, locked };

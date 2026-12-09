@@ -157,6 +157,7 @@ function disconnect(why = '') {
   $('save-backup').disabled = true;
   $('backup-password').value = '';
   $('backup-password2').value = '';
+  delete $('save-fingerprint').dataset.replace;
   say('backup-status', '');
   say('fingerprint-status', '');
   closeUnlock();
@@ -258,6 +259,7 @@ $('unlock-password').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('unlock-open').click();
 });
 $('unlock-cancel').addEventListener('click', () => {
+  generation += 1; // an unlock still working is dropped when it finishes
   closeUnlock();
   say('open-status', '');
 });
@@ -288,12 +290,12 @@ $('save-fingerprint').addEventListener('click', async () => {
   const s = session;
   if (!s) return;
   const before = savedKey();
-  if (before && before.address !== s.address) {
-    say('fingerprint-status', `This replaces the key saved before (${before.address}). Press again to replace it.`, 'bad');
-    if (!$('save-fingerprint').dataset.replace) {
-      $('save-fingerprint').dataset.replace = before.address;
-      return;
-    }
+  // Replacing another wallet's saved key takes a second press, for this exact pair of wallets.
+  const pair = before && before.address !== s.address ? `${before.address}>${s.address}` : '';
+  if (pair && $('save-fingerprint').dataset.replace !== pair) {
+    $('save-fingerprint').dataset.replace = pair;
+    say('fingerprint-status', `This replaces the key saved before (${before.address}). Make sure you have its backup, then press again to replace it.`, 'bad');
+    return;
   }
   delete $('save-fingerprint').dataset.replace;
   $('save-fingerprint').disabled = true;
@@ -382,7 +384,10 @@ function tooQuiet() {
   const now = Date.now();
   if (!session) {
     // A key typed in but never opened is cleared after the quiet time too.
-    if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > hiddenLimit())) $('key-input').value = '';
+    if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > hiddenLimit())) {
+      $('key-input').value = '';
+      closeUnlock(); // a locked backup and its password, typed but never opened
+    }
     return false;
   }
   if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > hiddenLimit())) {

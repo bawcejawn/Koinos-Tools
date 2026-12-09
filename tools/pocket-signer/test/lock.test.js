@@ -60,6 +60,8 @@ test('fingerprint: save, then one touch opens the same wallet; storage holds onl
   const stored = storage.map.get(STORE_KEY);
   assert.ok(stored);
   assert.ok(!stored.includes(wif), 'the key is never stored in the clear');
+  const r = JSON.parse(stored);
+  assert.deepEqual(Object.keys(r).sort(), ['address', 'id', 'iv', 'locked', 'made', 'salt', 'v']);
   assert.equal(JSON.parse(stored).address, s.address);
   assert.deepEqual(savedKey(storage), { address: s.address, made: JSON.parse(stored).made });
 
@@ -139,6 +141,12 @@ test('password backup: opens with the password only; the key is not in the file'
   await assert.rejects(openLockedBackup(text.replace(JSON.stringify(d), JSON.stringify({ ...d, address: other.address })), 'correct horse battery'), /Wrong password, or the file was changed/);
   // Too few rounds (a weakened file) is not accepted as a backup.
   assert.equal(readLockedBackup(text.replace(JSON.stringify(d), JSON.stringify({ ...d, rounds: 10 }))), null);
+  // Too many rounds (a file made to freeze the phone) is refused too.
+  assert.equal(readLockedBackup(text.replace(JSON.stringify(d), JSON.stringify({ ...d, rounds: 2_000_001 }))), null);
+  // Wrong salt, iv or locked lengths: refused as damaged, before any work.
+  for (const bad of [{ salt: 'AAAA' }, { iv: 'AAAA' }, { locked: 'AAAA' }]) {
+    await assert.rejects(openLockedBackup(text.replace(JSON.stringify(d), JSON.stringify({ ...d, ...bad })), 'correct horse battery'), /damaged/);
+  }
   assert.equal(readLockedBackup('Koinos key backup\nPrivate key: 5K...'), null);
   await assert.rejects(lockedBackupText(s, 'short'), /at least 10/);
   assert.equal(passwordProblem('aaaaaaaaaaaa'), 'Use a password that is not one letter repeated.');
@@ -149,4 +157,22 @@ test('the default backup uses 600,000 PBKDF2 rounds', async () => {
   const s = newKey();
   const text = await lockedBackupText(s, 'another good password');
   assert.equal(readLockedBackup(text).rounds, 600_000);
+});
+
+test('lockWith refuses any key that could be read back, and a hex copy of the key is never stored', async () => {
+  const s = newKey();
+  const readable = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  await assert.rejects(s.lockWith(readable), /cannot be locked that way/);
+  const hmac = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  await assert.rejects(s.lockWith(hmac), /cannot be locked that way/);
+  await assert.rejects(s.lockWith(null), /cannot be locked that way/);
+  const storage = memoryStorage();
+  const bytes = await (async () => {
+    const t = s.backupText().match(/WIF[^:]*: (\S+)/)[1];
+    const { wifToBytes } = await import('../src/pocket.js');
+    return Buffer.from(await wifToBytes(t)).toString('hex');
+  })();
+  await saveWithFingerprint(s, { nav: phone(), storage, rpId: 'x.test' });
+  assert.ok(!storage.map.get(STORE_KEY).toLowerCase().includes(bytes));
+  assert.ok(!Buffer.from(JSON.parse(storage.map.get(STORE_KEY)).locked, 'base64url').toString('hex').includes(bytes));
 });
