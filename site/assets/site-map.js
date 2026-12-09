@@ -417,6 +417,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "report-scam",
+  "page": "report-scam",
+  "name": "Report a scam",
+  "icon": "🚨",
+  "tagline": "Warn everyone about a scam, in one trusted place",
+  "category": "wallet"
+ },
+ {
   "id": "predeploy-check",
   "page": "predeploy-check",
   "name": "Pre-deploy checklist",
@@ -534,6 +542,14 @@ export const TOOLS = [
   "name": "Koin clicker daily",
   "icon": "🪙",
   "tagline": "Tap the coin for 30 seconds, once a day",
+  "category": "play"
+ },
+ {
+  "id": "streak-garden",
+  "page": "streak-garden",
+  "name": "Streak garden",
+  "icon": "🌱",
+  "tagline": "Water your plant every day and watch it grow",
   "category": "play"
  },
  {

@@ -69,6 +69,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
 - [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 - [Koin clicker daily](research/koin-clicker.md): a 30-second clicker that teaches Mana; no Koinos game like it existed (item 121).
+- [Streak garden](research/streak-garden.md): no Koinos habit game existed; a forgiving daily streak with the game kit's marks, kept in the browser (item 122).
+- [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
 - [Starter app](research/starter-app.md): no small copy-and-run Koinos app existed; plain files, pinned libraries, preview before signing (item 101).
 
 ## Upstream proposals
