@@ -13,8 +13,9 @@ whose code is locked forever. Page: <https://bawcejawn.github.io/Koinos-Tools/mu
 | Revoke, cancel | An owner can take back their approval while it waits; the proposer can cancel it. |
 | Time | A proposal can be approved for 1 minute to 30 days (chosen when proposing); after that it can never run. |
 | Swap an owner | Only through an approved proposal that calls the wallet's own `replace_owner`. Approvals from a removed owner stop counting. The wallet may call itself for nothing else. |
-| Sealed | After `initialize`, `authorize` allows only the wallet's own calls (while a proposal runs). The key of its address can never upload code or move funds. |
-| No call-backs | While a proposal runs, every other method refuses, so a called contract can not call back in. A proposal is marked done before its calls run. |
+| Sealed | After `initialize`, `authorize` allows only the wallet's own calls, and only while one of its proposals runs (audit AB-036). The page sets it up only from a NEW account that never sent a transaction. The key of its address can never upload code or move funds. |
+| Owners' own coins | The calls run inside the approving owner's own signed transaction, and a wallet's signature counts for every contract in it. So a token call (`transfer`, `approve`, `burn`, `transfer_from`, `set_approval_for_all`) must name the multisig itself as `from`/`owner`, and any other call may not name an owner at all (audit AB-032). An unknown contract could still move the approver's coins on its own: the page says so in red before an approval runs one. |
+| No call-backs | While a proposal runs, every other method refuses (the busy lock lasts one transaction), so a called contract can not call back in. A proposal is marked done only after all its calls worked; a failed call reverts the whole transaction (audit AB-029). |
 | Trust | A copy is trusted only with proof of a clean start: `initialize` refuses an address holding data from earlier code and saves its own transaction; pages check that transaction on chain. |
 
 ## Files

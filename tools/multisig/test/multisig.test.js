@@ -221,3 +221,13 @@ test('missingTransfers: a token send that emitted no transfer event is reported 
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'token.approve_event' }] }), [T]);
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'fake.not_a_transfer_eventx' }] }), [T]);
 });
+
+test('AB-032: a custom call naming an owner is refused before the wallet opens; approving an unknown call warns about YOUR OWN coins', async () => {
+  const withOwner = utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(B), 0x10, 1]));
+  await assert.rejects(buildAction('propose_custom', { contract: TOKEN, entryPoint: '0x12345678', args: withOwner, title: 'Sneaky' }, ctx()), /name owner .* own signed transaction/);
+  const call = { contract_id: TOKEN, entry_point: 0x12345678, args: 'AQID' };
+  const runs = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [call] }) }));
+  assert.match(runs.lines.join(' '), /DANGER: .*YOUR OWN coins/);
+  const notYet = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [call], approvals: [] }) }));
+  assert.doesNotMatch(notYet.lines.join(' '), /DANGER/);
+});
