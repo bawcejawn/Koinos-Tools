@@ -27,7 +27,7 @@ import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null, free: { ok: false, reason: '' }, useKondor: false };
+const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null, free: { ok: false, reason: '' }, useKondor: false, risky: false };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -307,19 +307,21 @@ function updateClaimButton() {
   const words = state.gift ? describeGift(state.gift, state.meta, Date.now()) : null;
   const riskOk = $('risk-row').hidden || $('risk-ok').checked;
   // a free gift needs only an address; otherwise (or if the person picks it) Kondor signs and pays
-  const free = Boolean(words?.free && state.free.ok && !state.useKondor);
+  // a gift in an unverified token is only ever claimed the free way: the wallet must not sign the token's code
+  const free = Boolean(words?.free && state.free.ok && (!state.useKondor || state.risky));
   $('claim').textContent = free ? 'Claim for free' : 'Claim to my wallet';
-  $('use-kondor').hidden = !(words?.free && state.free.ok && !state.useKondor);
+  $('use-kondor').hidden = !(words?.free && state.free.ok && !state.useKondor && !state.risky);
   const to = $('claim-to').value.trim();
   const typo = ADDRESS.test(to) && !validAddress(to);
   let how = '';
   if (words?.canClaim) {
     if (free) how = 'Free: the giver paid the Mana. Paste any Koinos address you own (or connect Kondor). You sign nothing.';
     else how = `${words.free && !state.free.ok ? `${state.free.reason} ` : ''}Claiming uses a little Mana, which comes from KOIN: connect Kondor with a wallet that holds some KOIN.`;
+    if (!free && state.risky) how = 'This token is not on the verified token list, so it can only be claimed the free way, where your wallet signs nothing. That is not possible for this gift: ask the giver to take it back.';
     if (typo) how = 'That address has a typo (its checksum does not match). Copy it again.';
   }
   $('claim-how').textContent = how;
-  $('claim').disabled = !((free || state.connected) && words?.canClaim && riskOk && validAddress(to) && !state.busy);
+  $('claim').disabled = !((free || (state.connected && !state.risky)) && words?.canClaim && riskOk && validAddress(to) && !state.busy);
 }
 $('claim-to').addEventListener('input', updateClaimButton);
 $('use-kondor').addEventListener('click', () => {
@@ -351,6 +353,7 @@ async function openLink(link) {
     const words = describeGift(gift, state.meta, await chainNow(p));
     state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
+    state.risky = risky;
     box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
     box.replaceChildren(
       el('p', { class: 'big' }, el('strong', { text: words.canClaim ? `🎁 ${words.what}` : words.what })),
@@ -376,7 +379,7 @@ $('claim').addEventListener('click', async () => {
   const to = $('claim-to').value.trim();
   try {
     const { rpc: url, network } = net();
-    const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && !state.useKondor;
+    const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && (!state.useKondor || state.risky);
     const steps = {
       check: 'Checking the gift…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',

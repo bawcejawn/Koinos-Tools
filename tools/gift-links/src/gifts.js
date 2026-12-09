@@ -402,6 +402,8 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
   }
   const risky = unverifiedTokens([args.token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  // an unverified token's gift can only be claimed the free way (see claimGift), so it needs the Mana deposit
+  if (risky.length && BigInt(args.mana_koin) <= 0n) throw new Error('A gift in a token that is not on the verified list must be free to claim (keep "The gift pays the Mana" ticked): your friend\'s wallet must never sign that token\'s code. Nothing was sent.');
   const existing = await findGiftByKey({ provider, contract, address: claimKey });
   if (existing) throw new Error('This gift link was already used for a gift. Make a new link. Nothing was sent.');
   args.key_proof = await signCreate(key, { chainId, contract, giver: args.giver, token: args.token, amount: args.amount, expires: args.expires });
@@ -420,7 +422,7 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
  * Claims the gift a link opens, to `to` (normally the connected wallet, which also signs and pays the Mana).
  * The claim is signed with the gift key here, for exactly this chain, contract, gift and wallet.
  */
-export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
@@ -433,10 +435,12 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   if (expect && ['id', 'giver', 'token', 'amount', 'claimKey'].some((k) => String(expect[k]) !== String(gift[k]))) {
     throw new Error('This is not the gift you were shown. Reload the link and read it again. Nothing was sent.');
   }
-  // claiming runs the token's own code in a transaction the claimer signed: on mainnet, verified tokens only
-  // unless the person accepted the risk
+  // claiming runs the token's own code in a transaction the claimer's WALLET signed, so a fake token could move
+  // anything else that wallet holds (a signature counts for every contract in the transaction). On mainnet an
+  // unverified token is never claimed this way, even if the person ticked the risk box: only the free claim, which
+  // only the empty gift key signs (contract audit, 2026-12-08).
   const risky = unverifiedTokens([gift.token], network, verified);
-  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  if (risky.length) throw new Error(`${UNVERIFIED_RISK} A gift in a token that is not on the verified list can only be claimed the free way, where your wallet signs nothing. Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const words = describeGift(gift, null, await chainNow(provider));
   if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
   const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
