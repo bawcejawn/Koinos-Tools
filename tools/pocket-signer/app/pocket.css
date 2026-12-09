@@ -19,3 +19,6 @@
 .verdict.ok, .verdict.info { color: #1f8a4c; }
 #check-ops li, #check-warnings li { margin: .35rem 0; word-break: break-word; }
 .framed { padding: 2rem; font-weight: 700; }
+.fingerprint-tip { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #2e7d32; border-radius: 8px; padding: .5rem .7rem; }
+.fingerprint-offer { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; margin: .8rem 0; }
+.fingerprint-offer h3 { margin: 0 0 .3rem; font-size: 1rem; }

@@ -129,6 +129,7 @@ async function decimalsOf(c, token) {
 
 function show(connected) {
   $('open-card').hidden = connected;
+  showSaved();
   for (const id of ['wallet-card', 'send-card', 'proof-card']) $(id).hidden = !connected;
   if (!connected) $('check-card').hidden = true;
 }
@@ -267,9 +268,15 @@ $('unlock-cancel').addEventListener('click', () => {
 // ---- Fingerprint: the key saved on this phone, locked by a passkey (src/lock.js) ----
 function showSaved() {
   const saved = savedKey();
+  const possible = fingerprintPossible();
   $('saved-box').hidden = !saved;
   $('saved-address').textContent = saved?.address ?? '';
-  $('save-fingerprint').disabled = !fingerprintPossible();
+  $('save-fingerprint').disabled = !possible;
+  // Plain to find (Carl, 2026-12-09): a tip before the key is open, the offer in plain view after.
+  $('fingerprint-tip').hidden = Boolean(saved) || !possible;
+  const thisOne = Boolean(saved && session && saved.address === session.address);
+  $('fingerprint-saved').hidden = !thisOne;
+  $('save-fingerprint').hidden = thisOne;
 }
 showSaved();
 $('open-fingerprint').addEventListener('click', async () => {
@@ -302,7 +309,10 @@ $('save-fingerprint').addEventListener('click', async () => {
   say('fingerprint-status', 'Follow your phone: touch the fingerprint reader…');
   try {
     await saveWithFingerprint(s);
-    if (session === s) say('fingerprint-status', 'Saved. Next time, press "Open with fingerprint".', 'ok');
+    if (session === s) {
+      say('fingerprint-status', 'Saved. Next time, press "Open with fingerprint".', 'ok');
+      showSaved();
+    }
   } catch (e) {
     if (session === s) say('fingerprint-status', plain(e), 'bad');
   } finally {
