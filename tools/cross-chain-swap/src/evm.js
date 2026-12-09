@@ -9,16 +9,18 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  'b8c3f4890bc626416af8974636b1381782689a798fb1798f990fb7c60a22db9f': 'koinos-tools-htlc/2',
+  // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
+  '627e951e1e29ba0d053c860297fe8f29143de32bc8ada3626439ba57e193eb59': 'koinos-tools-htlc/3',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
-  'adaa370fd2464cfcc414d2b6615e8ce817b8ef16e8906c18f488b3372187d889': 'afp-htlc-fee/1',
+  // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
+  'c3388ebc8482d4d14c0aba44190ee804ac71a088df54c156269f932d77546435': 'afp-htlc-fee/2',
 });
-export const FEE_TEMPLATE = 'afp-htlc-fee/1';
+export const FEE_TEMPLATE = 'afp-htlc-fee/2';
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
 export const maxEvmFee = (amount) => (BigInt(amount) * FEE_BPS) / 10000n;
 export const NATIVE = '0x0000000000000000000000000000000000000000';
-export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
+export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt', 'eth_getTransactionByHash'];
 const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const U256 = 2n ** 256n - 1n;
 
@@ -92,6 +94,25 @@ const b32Word = (h) => {
 const words = (data) => (String(data).replace(/^0x/, '').match(/.{64}/g) ?? []);
 const wordAddr = (w) => toChecksum(`0x${w.slice(24)}`);
 
+/**
+ * A node's answer as exactly `count` 32-byte words: only 0x and hex, no missing or extra bytes. A lying node's odd
+ * answer is refused instead of being cut, padded or read loosely.
+ */
+export function strictWords(data, count, what = 'answer') {
+  const h = String(data ?? '');
+  if (!/^0x([0-9a-fA-F]{64})*$/.test(h)) throw new Error(`The node's ${what} is not in the expected format.`);
+  const w = h.slice(2).toLowerCase().match(/.{64}/g) ?? [];
+  if (count !== undefined && w.length !== count) throw new Error(`The node's ${what} is not in the expected format.`);
+  return w;
+}
+/** An address word: the high 12 bytes must be zero (a dirty word is refused, never cut). */
+export function strictAddressWord(w, what = 'address') {
+  if (!/^0{24}[0-9a-f]{40}$/.test(String(w))) throw new Error(`The node's ${what} is not a clean address.`);
+  return toChecksum(`0x${w.slice(24)}`);
+}
+// The largest approval these tools ever build: far above any real amount (2^128 base units), far below "unlimited".
+export const MAX_APPROVE = 2n ** 128n - 1n;
+
 // ---------- reads ----------
 
 export async function rpc(url, method, params = [], { timeoutMs = 20_000, fetchFn = globalThis.fetch } = {}) {
@@ -146,9 +167,12 @@ export async function readEvmHtlc(url, address, opts) {
   if (!template) return { ok: false, reason: 'This contract is not a swap contract published by Koinos Tools.' };
   if (template !== FEE_TEMPLATE) return { ok: true, address: a, template, fee: false };
   // the fee version: its fee wallet is a value, not code, so it is read here (callers compare it with the one they expect)
-  const w = words(await call(url, a, SEL.feeTo, opts))[0];
-  if (!w) return { ok: false, reason: 'The swap contract did not say its fee wallet.' };
-  const feeTo = wordAddr(w);
+  let feeTo;
+  try {
+    feeTo = strictAddressWord(strictWords(await call(url, a, SEL.feeTo, opts), 1, 'fee wallet')[0], 'fee wallet');
+  } catch {
+    return { ok: false, reason: 'The swap contract did not say its fee wallet clearly.' };
+  }
   return { ok: true, address: a, template, fee: true, feeTo };
 }
 
@@ -160,13 +184,20 @@ export const STATE = Object.freeze({ 1: 'locked', 2: 'claimed', 3: 'refunded' })
  * feePayout: 0 none, 1 paid, 2 waiting (payOutFee). The receiver gets amount - fee.
  */
 export async function readEvmLock(url, contract, id, opts) {
-  const w = words(await call(url, contract, `${SEL.getLock}${word(id)}`, opts));
-  if (w.length !== 11 && w.length !== 13) throw new Error('No lock with that number.');
+  let w;
+  let addr;
+  try {
+    w = strictWords(await call(url, contract, `${SEL.getLock}${word(id)}`, opts), undefined, 'lock');
+    if (w.length !== 11 && w.length !== 13) throw new Error('size');
+    addr = [0, 1, 2].map((i) => strictAddressWord(w[i], 'lock'));
+  } catch {
+    throw new Error('No lock with that number.');
+  }
   return {
     id: BigInt(id),
-    sender: wordAddr(w[0]),
-    receiver: wordAddr(w[1]),
-    token: wordAddr(w[2]),
+    sender: addr[0],
+    receiver: addr[1],
+    token: addr[2],
     amount: BigInt(`0x${w[3]}`),
     hashlock: w[4],
     deadline: Number(BigInt(`0x${w[5]}`)) * 1000,
@@ -217,19 +248,29 @@ export async function readEvmToken(url, chain, token, opts) {
   if (sameAddress(token, NATIVE)) return { address: NATIVE, symbol: chain.symbol, decimals: 18, native: true };
   const code = await rpc(url, 'eth_getCode', [token, 'latest'], opts);
   if (!code || code === '0x') throw new Error('No token contract at that address on this chain.');
-  const decimals = Number(BigInt(await call(url, token, SEL.decimals, opts)));
-  if (!Number.isInteger(decimals) || decimals > 36) throw new Error('This token reports strange decimals.');
-  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]/g, '').slice(0, 12) || '?';
+  let decimals;
+  try {
+    decimals = Number(BigInt(`0x${strictWords(await call(url, token, SEL.decimals, opts), 1, 'decimals')[0]}`));
+  } catch {
+    throw new Error('This token reports strange decimals.');
+  }
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error('This token reports strange decimals.');
+  // printable ASCII only, and no characters that mean something in HTML
+  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]|[<>"'&`]/g, '').trim().slice(0, 12) || '?';
   return { address: toChecksum(token), symbol, decimals, native: false };
 }
 
 export async function readEvmBalance(url, token, owner, opts) {
-  if (sameAddress(token, NATIVE)) return BigInt(await rpc(url, 'eth_getBalance', [owner, 'latest'], opts));
-  return BigInt(await call(url, token, `${SEL.balanceOf}${addrWord(owner)}`, opts));
+  if (sameAddress(token, NATIVE)) {
+    const v = await rpc(url, 'eth_getBalance', [owner, 'latest'], opts);
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(String(v))) throw new Error('The node\'s balance is not in the expected format.');
+    return BigInt(v);
+  }
+  return BigInt(`0x${strictWords(await call(url, token, `${SEL.balanceOf}${addrWord(owner)}`, opts), 1, 'balance')[0]}`);
 }
 
 export async function readEvmAllowance(url, token, owner, spender, opts) {
-  return BigInt(await call(url, token, `${SEL.allowance}${addrWord(owner)}${addrWord(spender)}`, opts));
+  return BigInt(`0x${strictWords(await call(url, token, `${SEL.allowance}${addrWord(owner)}${addrWord(spender)}`, opts), 1, 'allowance')[0]}`);
 }
 
 /** Chain time: the newest block's time, in ms. */
@@ -240,7 +281,7 @@ export async function evmNow(url, opts) {
 
 // ---------- transactions (built here, signed and sent by the wallet) ----------
 
-// fee: only for the fee contract (afp-htlc-fee/1), and then always given (0n for none); at most maxEvmFee(amount).
+// fee: only for the fee contract (afp-htlc-fee/2), and then always given (0n for none); at most maxEvmFee(amount).
 export function buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs, fee }) {
   const seconds = BigInt(Math.floor(deadlineMs / 1000));
   if (fee !== undefined && (BigInt(fee) < 0n || BigInt(fee) > maxEvmFee(amount))) throw new Error('The fee can be at most 0.15% of the amount. Nothing was sent.');
@@ -251,7 +292,11 @@ export function buildEvmLock(contract, { receiver, token, amount, hashlock, dead
     value: sameAddress(token, NATIVE) ? `0x${BigInt(amount).toString(16)}` : '0x0',
   };
 }
-export const buildEvmApprove = (token, spender, amount) => ({ to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' });
+/** An approval for exactly `amount` (a BigInt only; 0 clears an old allowance, as USDT needs). Never unlimited: anything above MAX_APPROVE is refused. */
+export function buildEvmApprove(token, spender, amount) {
+  if (typeof amount !== 'bigint' || amount < 0n || amount > MAX_APPROVE) throw new Error('An approval must be for an exact amount, never unlimited. Nothing was sent.');
+  return { to: token, data: `${SEL.approve}${addrWord(spender)}${word(amount)}`, value: '0x0' };
+}
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
@@ -272,7 +317,14 @@ export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
+// the spender an approve call names (null when its address word has anything in the upper 12 bytes)
+const approveSpender = (data) => {
+  const d = String(data);
+  return /^0{24}$/.test(d.slice(10, 34)) ? `0x${d.slice(34, 74)}` : null;
+};
+
 /**
+ * lockRules: { swaps, deployments } for tests only (the mainnet switch and listed contracts of chains.js otherwise).
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
@@ -313,19 +365,20 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
-export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
-  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
-  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
+  // the spender of that approval must be the listed swap contract on a mainnet (AFP-O01)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain, { ...lockRules, contract: approveSpender(tx.data) });
+  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep, lockRules });
 }
 
 /**
  * sendEvmTx without the approval gate, for other tools that keep their own mainnet switch (A Few Pools' EVM escrow
  * pages): the same chain, wallet and account checks, then the wallet sends tx. Swap locks still need the switch.
  */
-export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
-  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain, { ...lockRules, contract: tx.to });
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });

@@ -7,7 +7,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError, formatAmount } from '../lib/tools/escrow/src/escrow.js';
-import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
+import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
 import {
   NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
   readEvmLock, readEvmToken, sameAddress, sendEvmTx,
@@ -121,6 +121,12 @@ function contractFor(key, side) {
 }
 
 async function checkContract(chain, address) {
+  // on a mainnet only the listed contract, never an address from a link, even with the same code (audit AFP-O01)
+  try {
+    assertListedContract(chain, address);
+  } catch (e) {
+    throw new Error(`${chain.label}: ${e.message}`);
+  }
   if (chain.kind === 'koinos') {
     const r = await readKoinosHtlc({ nodeUrl: chain.rpc, provider: kProvider(chain.rpc), address });
     if (!r.ok) throw new Error(`${chain.label}: ${r.reason}`);
@@ -148,8 +154,13 @@ async function readLock(chain, contract, id) {
 }
 
 // "2.5" with `decimals` -> base units (Koinos tokens: at most 2^64 - 1).
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 function parseUnits(text, decimals, kind) {
-  const s = String(text ?? '').trim().replace(/[,_\s]/g, '');
+  const typed = String(text ?? '').trim().replace(/[_\s]/g, '');
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new Error('Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).');
+  const s = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type amounts as plain numbers, like 10 or 2.5.');
   const [whole, frac = ''] = s.split('.');
   if (frac.length > decimals) throw new Error(`This token has ${decimals} decimals at most.`);
@@ -236,7 +247,7 @@ async function lockOn(chain, contract, { sender, receiver, token, amount, hashlo
     if (!r.lock) throw new Error('Locked, but the lock could not be read back yet. Reload in a minute.');
     return r.lock;
   }
-  assertCanLock(chain);
+  assertCanLock(chain, { contract });
   if (!sameAddress(token, NATIVE)) {
     const allowed = await readEvmAllowance(chain.rpc, token, sender, contract);
     if (allowed < amount) await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: sender, tx: buildEvmApprove(token, contract, amount), onStep });
@@ -512,7 +523,8 @@ async function openSwap(text) {
   // Mainnet offers open only while the switch is on and "Real money" is picked; claims and refunds of locks made
   // before a switch-off still work from "Get coins back" (lock numbers), which never needs the switch.
   // A mainnet offer opens whatever the switch says, so its locks can always be claimed or refunded; only a NEW
-  // lock needs the switch (canLock below, and assertCanLock in the library).
+  // lock needs the switch (canLock below, and assertCanLock in the library). It opens only with the listed
+  // contracts, though: parseLink (checkOffer) and checkContract refuse any other address (AFP-O01).
   const mainnet = isMainnet(CHAINS[offer.give.chain]);
   if (mainnet && state.network !== 'mainnet') say('network-status', 'This is a MAINNET (real money) swap.', 'bad');
   const give = chainView(offer.give.chain);

@@ -1,4 +1,4 @@
-// Gas and griefing tests of the FEE version of the EVM swap contract (HtlcSwapFee.sol, afp-htlc-fee/1) on a local
+// Gas and griefing tests of the FEE version of the EVM swap contract (HtlcSwapFee.sol, afp-htlc-fee/2) on a local
 // Hardhat chain. TEST ONLY. A claim makes two payments (receiver and fee wallet), so these check that:
 //  - at the lowest gas limit a claim goes through with, BOTH payments are made (nothing is starved into "waiting");
 //  - one gas below, the contract's own check refuses the whole claim (it can't be forced into "waiting", and nothing

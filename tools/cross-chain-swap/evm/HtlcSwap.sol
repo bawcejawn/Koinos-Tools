@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/2), EVM side
+/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/3), EVM side
 /// @notice The other-chain half of a swap with Koinos (an "atomic swap"):
 ///  - The sender locks coins (the chain's own coin, or a token) for one receiver, with a hashlock: the SHA-256
 ///    of a 32-byte secret, and a deadline.
@@ -22,7 +22,7 @@ interface IERC20 {
 }
 
 contract HtlcSwap {
-    string public constant TEMPLATE = "koinos-tools-htlc/2";
+    string public constant TEMPLATE = "koinos-tools-htlc/3";
     uint256 public constant MIN_LOCK = 1 hours;
     uint256 public constant MAX_LOCK = 30 days;
 
@@ -66,8 +66,15 @@ contract HtlcSwap {
     }
 
     function getLock(uint256 id) external view returns (Lock memory) {
+        return locks[_id(id)];
+    }
+
+    // Only lock numbers 1..lockCount are ever read or changed (audit AB-101): a hidden record above the count, written
+    // by other creation code before this runtime code was put at the address, is never used. Such creation code could
+    // also have written lockCount, so the address to use must still be pinned or its creation transaction checked.
+    function _id(uint256 id) private view returns (uint256) {
         require(id != 0 && id <= lockCount, "no lock with that number");
-        return locks[id];
+        return id;
     }
 
     /// @notice Lock `amount` of `token` (address(0) for the chain's own coin, sent as the value) for `receiver`.
@@ -95,7 +102,7 @@ contract HtlcSwap {
     /// refuses the payment right now (a frozen address, paused transfers), the claim still counts and the payment
     /// waits for payOut.
     function claim(uint256 id, bytes32 secret) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == LOCKED, "no open lock with that number");
         require(block.timestamp < l.deadline, "the deadline has passed: this lock can only be refunded now");
         require(sha256(abi.encodePacked(secret)) == l.hashlock, "wrong secret");
@@ -113,7 +120,7 @@ contract HtlcSwap {
 
     /// @notice Anyone: retry a claimed lock's waiting payment. It can only go to the lock's receiver.
     function payOut(uint256 id) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == CLAIMED && l.payout == WAITING, "no waiting payment for that lock");
         l.payout = PAID;
         emit PaidOut(id);
@@ -122,7 +129,7 @@ contract HtlcSwap {
 
     /// @notice Anyone, from the deadline on: the sender gets the coins back.
     function refund(uint256 id) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == LOCKED, "no open lock with that number");
         require(block.timestamp >= l.deadline, "not yet: refunds open at the deadline");
         l.state = REFUNDED;

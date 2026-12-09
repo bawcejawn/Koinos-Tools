@@ -1,4 +1,4 @@
-// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, template afp-escrow-fee/1.
+// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, templates afp-escrow-fee/1 (live on Base) and /2.
 // Reads (plain JSON-RPC, read methods only) and the transactions the person's own wallet (MetaMask or any EIP-1193
 // wallet) signs. This file never sees a private key. No dependencies: Node 22+ and the browser.
 //
@@ -10,11 +10,15 @@
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
 import { EVM_MAINNET_IDS } from '../../cross-chain-swap/src/chains.js';
-import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
+  // version 1: the live Base escrow (ESCROW_DEPLOYMENTS[8453]), kept so its deals can still be taken and closed
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
+  // version 2 (audit 2026-12-08): deal numbers bounded (AB-101), receivers get exactly their amount on a take
+  // (AB-105), cancelTo (AB-106), amounts capped (AB-107)
+  'd01f65cb89fda434a213bdc899e03f6dcbd711c732e8585d44b0b7a96791324b': 'afp-escrow-fee/2',
 });
 // The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
 // ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
@@ -32,6 +36,7 @@ export const ESCROW_SEL = Object.freeze({
   make: selector('make(address,uint256,address,uint256,address,uint64)'),
   take: selector('take(uint256,uint256,uint256)'),
   cancel: selector('cancel(uint256)'),
+  cancelTo: selector('cancelTo(uint256,address)'), // version 2 only
   returnExpired: selector('returnExpired(uint256)'),
   getDeal: selector('getDeal(uint256)'),
   dealCount: selector('dealCount()'),
@@ -40,7 +45,7 @@ export const ESCROW_SEL = Object.freeze({
 export const MADE_TOPIC = topic('Made(uint256,address,address,address,uint256,address,uint256,uint64)');
 // Each call carries its own gas limit (a token proxy like USDC plus up to four payments), so the wallet need not
 // estimate; unused gas is not paid. e2e/evm-escrow.e2e.js sends every action with these limits.
-export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0' }); // 400k, 600k, 300k, 300k
+export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0', cancelTo: '0x493e0' }); // 400k, 600k, 300k, 300k, 300k
 
 const U256 = 2n ** 256n - 1n;
 const word = (n) => {
@@ -55,8 +60,6 @@ const addrWord = (a) => {
 };
 // a token side: the chain's own coin (NATIVE) or a checked token address
 const side = (a, what) => (sameAddress(a, NATIVE) ? NATIVE : checkEvmAddress(a, what));
-const words = (data) => (String(data).replace(/^0x/, '').match(/.{64}/g) ?? []);
-const wordAddr = (w) => toChecksum(`0x${w.slice(24)}`);
 const hex = (v) => `0x${BigInt(v).toString(16)}`;
 const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'latest'], opts);
 
@@ -65,7 +68,7 @@ const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'lates
  * paying the pinned fee wallet. expectChainId: the chain the page picked; a node on another chain is refused.
  * Returns { ok, reason?, address, template, feeTo, chainId }. Use this before showing deals or sending anything.
  */
-export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId } = {}, opts) {
+export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId, anyFeeWallet = false } = {}, opts) {
   let a;
   try {
     a = checkEvmAddress(address, 'escrow address');
@@ -76,12 +79,16 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId 
   if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
   if (expectChainId !== undefined && chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
   const pinned = ESCROW_DEPLOYMENTS[chainId];
-  if (EVM_MAINNET_IDS.includes(chainId) || pinned) {
+  const mainnet = EVM_MAINNET_IDS.includes(chainId) || !!pinned;
+  if (mainnet) {
     if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
     if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };
     if (want !== undefined && !sameAddress(want, pinned.feeTo)) return { ok: false, reason: 'This site\'s fee wallet is not the one the escrow on this chain pays.' };
   }
-  const c = await checkEvmEscrowBuild(url, a, { feeTo: want }, opts);
+  // the fee wallet is always checked: a page that forgets it is refused. Only a test network may say on purpose that
+  // any fee wallet will do (practice coins), and only with anyFeeWallet: true.
+  if (want === undefined && !(anyFeeWallet === true && !mainnet)) return { ok: false, reason: 'The page did not say which fee wallet the escrow must pay, so it was not checked.' };
+  const c = await buildCheck(url, a, want, opts);
   if (c.ok && pinned && !sameAddress(c.feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
   return c.ok ? { ...c, chainId } : c;
 }
@@ -107,36 +114,52 @@ export async function checkEvmEscrowBuild(url, address, { feeTo: want } = {}, op
   } catch (e) {
     return { ok: false, reason: e.message };
   }
+  if (want === undefined) return { ok: false, reason: 'The page did not say which fee wallet the escrow must pay, so it was not checked.' };
+  return buildCheck(url, a, want, opts);
+}
+
+// code and fee wallet; want undefined = any fee wallet (only reached from checkEvmEscrow on a test network)
+async function buildCheck(url, a, want, opts) {
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
   const template = ESCROW_RUNTIME[await sha256Hex(hexToBytes(code))];
   if (!template) return { ok: false, reason: 'This contract is not the A Few Pools escrow.' };
-  const w = words(await call(url, a, ESCROW_SEL.feeTo, opts))[0];
-  if (!w) return { ok: false, reason: 'The escrow did not say its fee wallet.' };
-  const feeTo = wordAddr(w);
+  let feeTo;
+  try {
+    feeTo = strictAddressWord(strictWords(await call(url, a, ESCROW_SEL.feeTo, opts), 1, 'fee wallet')[0], 'fee wallet');
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
   if (want !== undefined && !sameAddress(feeTo, want)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than this site\'s.' };
   return { ok: true, address: a, template, feeTo };
 }
 
 export async function readEvmDealCount(url, contract, opts) {
-  return BigInt(await call(url, contract, ESCROW_SEL.dealCount, opts));
+  return BigInt(`0x${strictWords(await call(url, contract, ESCROW_SEL.dealCount, opts), 1, 'deal count')[0]}`);
 }
 
 /** One deal. Times in ms (the contract keeps seconds). state: 'open', 'taken' or 'cancelled'. */
 export async function readEvmDeal(url, contract, id, opts) {
-  const w = words(await call(url, contract, `${ESCROW_SEL.getDeal}${word(id)}`, opts));
-  if (w.length !== 12) throw new Error('No deal with that number.');
+  let w;
+  try {
+    w = strictWords(await call(url, contract, `${ESCROW_SEL.getDeal}${word(id)}`, opts), 12, 'deal');
+  } catch {
+    throw new Error('No deal with that number.');
+  }
   const n = (i) => BigInt(`0x${w[i]}`);
   const state = DEAL_STATE[Number(n(9))];
-  if (!state) throw new Error('No deal with that number.');
-  const taker = wordAddr(w[1]);
+  if (!state || n(9) > 3n) throw new Error('No deal with that number.');
+  const addr = (i) => {
+    try { return strictAddressWord(w[i], 'deal'); } catch { throw new Error('No deal with that number.'); }
+  };
+  const taker = addr(1);
   return {
     id: BigInt(id),
-    maker: wordAddr(w[0]),
+    maker: addr(0),
     taker: sameAddress(taker, NATIVE) ? null : taker, // null: anyone may take it (an open deal)
-    sellToken: wordAddr(w[2]),
+    sellToken: addr(2),
     sellAmount: n(3),
-    wantToken: wordAddr(w[4]),
+    wantToken: addr(4),
     wantAmount: n(5),
     deadlineMs: Number(n(6)) * 1000,
     createdMs: Number(n(7)) * 1000,
@@ -171,6 +194,7 @@ export function buildEvmTake(contract, deal, { payFee, getFee, nowMs = Date.now(
   checkEvmAddress(contract, 'escrow address');
   if (deal.state !== 'open') throw new Error('This deal is not open any more. Nothing was sent.');
   if (!(nowMs < deal.deadlineMs)) throw new Error('This deal has passed its end date. Nothing was sent.');
+  bigints(deal);
   const pf = BigInt(payFee);
   const gf = BigInt(getFee);
   if (pf < 0n || gf < 0n || pf > maxEscrowFee(deal.wantAmount) || gf > maxEscrowFee(deal.sellAmount)) throw new Error('The fee can be at most 0.15% of each side. Nothing was sent.');
@@ -183,11 +207,23 @@ export function buildEvmTake(contract, deal, { payFee, getFee, nowMs = Date.now(
 }
 
 export const buildEvmCancel = (contract, id) => ({ to: contract, data: `${ESCROW_SEL.cancel}${word(id)}`, value: '0x0', gas: ESCROW_GAS.cancel });
+/** Version 2 only: the maker cancels and the tokens go to `to`, another wallet of theirs (e.g. a token froze the maker). */
+export function buildEvmCancelTo(contract, id, to) {
+  const a = checkEvmAddress(to, 'wallet to send the tokens to');
+  if (sameAddress(a, NATIVE) || sameAddress(a, contract)) throw new Error('Send them to a wallet address (not the escrow). Nothing was sent.');
+  return { to: contract, data: `${ESCROW_SEL.cancelTo}${word(id)}${addrWord(a)}`, value: '0x0', gas: ESCROW_GAS.cancelTo };
+}
 export const buildEvmReturn = (contract, id) => ({ to: contract, data: `${ESCROW_SEL.returnExpired}${word(id)}`, value: '0x0', gas: ESCROW_GAS.returnExpired });
 
 /** What a take pays and gets, for the "Check before you sign" box. */
 export function takeSummary(deal, { payFee, getFee }) {
+  bigints(deal);
   return { pay: deal.wantAmount + BigInt(payFee), get: deal.sellAmount - BigInt(getFee), makerGets: deal.wantAmount, fees: { want: BigInt(payFee), sell: BigInt(getFee) } };
+}
+
+// a deal's amounts must be BigInts read from the chain (readEvmDeal), never text from a link: '100' + 0n is '1000'
+function bigints(deal) {
+  if (typeof deal?.wantAmount !== 'bigint' || typeof deal?.sellAmount !== 'bigint' || deal.wantAmount < 0n || deal.sellAmount < 0n) throw new Error('The deal\'s amounts were not read from the chain. Nothing was sent.');
 }
 
 /** The deal number from a make transaction's receipt. */
@@ -195,6 +231,32 @@ export function dealIdFromReceipt(receipt, contract) {
   const log = (receipt.logs ?? []).find((l) => sameAddress(l.address, contract) && l.topics?.[0] === MADE_TOPIC);
   if (!log) throw new Error('The transaction did not make a deal.');
   return BigInt(log.topics[1]);
+}
+
+/**
+ * For an escrow that is NOT pinned (a test network, someone else's copy): was it made the honest way? Different
+ * creation code can write deals into the contract's storage and then put the published runtime code there, which
+ * the code check alone can't see (AB-101). This checks that transaction `txHash` created exactly `address` and that
+ * its input is exactly escrowDeployData(bytecode, feeTo): the published creation code and nothing else.
+ * Returns { ok, reason? }.
+ */
+export async function checkEvmEscrowCreation(url, address, txHash, { bytecode, feeTo }, opts) {
+  try {
+    const a = checkEvmAddress(address, 'escrow address');
+    if (!/^0x[0-9a-fA-F]{64}$/.test(String(txHash))) return { ok: false, reason: 'That is not a transaction hash.' };
+    const expected = escrowDeployData(bytecode, feeTo).toLowerCase();
+    const tx = await rpc(url, 'eth_getTransactionByHash', [txHash], opts);
+    if (!tx || typeof tx !== 'object') return { ok: false, reason: 'The node does not know that transaction.' };
+    if (tx.to !== null && tx.to !== undefined) return { ok: false, reason: 'That transaction did not create a contract by itself (it called another contract).' };
+    if (typeof tx.input !== 'string' || tx.input.toLowerCase() !== expected) return { ok: false, reason: 'This escrow was not made with the published code and this fee wallet: don\'t use it.' };
+    const r = await rpc(url, 'eth_getTransactionReceipt', [txHash], opts);
+    if (!r || r.status !== '0x1' || typeof r.contractAddress !== 'string' || !sameAddress(r.contractAddress, a)) {
+      return { ok: false, reason: 'That transaction did not create this address.' };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
 }
 
 /** The creation code for a new escrow paying its fees to feeTo (bytecode: evm/build/EscrowFee.json). */

@@ -8,6 +8,15 @@
       "read_only": false,
       "entry-point": "0x682fbae2",
       "read-only": false
+    },
+    "try_relay": {
+      "argument": "relay.relay_args",
+      "return": "relay.empty_object",
+      "description": "Call target with args and succeed even if that call fails (a caught failure)",
+      "entry_point": 3238972096,
+      "read_only": false,
+      "entry-point": "0xc10ecac0",
+      "read-only": false
     }
   },
   "events": {},

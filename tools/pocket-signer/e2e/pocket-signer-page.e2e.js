@@ -1,0 +1,305 @@
+// Pocket Signer's page in a real browser (Chromium), against a pretend node. Keys are made at run time and
+// live only in this test's memory. Every request that is not this test's own site is blocked, so nothing
+// can reach mainnet. Checks: open a key, nothing signed before Sign, the box shows the send, Cancel sends
+// nothing, Sign sends exactly one transaction signed by that key, Disconnect wipes it, the key is never
+// written to storage, the page refuses to run in a frame, and its CSP allows only its own files.
+// Run it with:  npm run test:pocket-signer  (needs Playwright's Chromium)
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Serializer, Signer, utils } from 'koilib';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { pretendNode } from '../../kit/testing/pretend-node.js';
+import { exportSite } from '../src/export.js';
+import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
+
+const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.tokenAbi.types);
+
+function uint64Message(value) {
+  const bytes = [0x08];
+  let v = BigInt(value);
+  do {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v) b |= 0x80;
+    bytes.push(b);
+  } while (v);
+  return utils.encodeBase64(new Uint8Array(bytes));
+}
+
+test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const out = mkdtempSync(join(tmpdir(), 'pocket-signer-site-'));
+  exportSite({ out });
+  const server = createSiteServer(out);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+    rmSync(out, { recursive: true, force: true });
+  });
+  const site = `http://127.0.0.1:${server.address().port}`;
+
+  async function open({ clock = false, down = [], submitError = null } = {}) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    if (clock) await page.clock.install();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+    const submitted = [];
+    const requests = [];
+    page.on('request', (r) => requests.push(`${r.url()} ${r.postData() ?? ''}`));
+    let chainIds = [MAINNET_CHAIN_ID];
+    const node = await pretendNode(page, {
+      site,
+      down,
+      answers: {
+        'chain.get_chain_id': () => ({ chain_id: chainIds.length > 1 ? chainIds.shift() : chainIds[0] }),
+        'chain.get_account_rc': { rc: '300000000' },
+        'chain.get_account_nonce': { nonce: 'KAA=' },
+        'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
+          if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) }; // balance_of
+          throw new Error('pretend node: unknown read');
+        },
+        'chain.submit_transaction': ({ transaction }) => {
+          if (submitError) throw new Error(submitError);
+          submitted.push(transaction);
+          return { receipt: { id: transaction.id, rc_used: '350000', reverted: false, events: [], logs: [] } };
+        },
+        'chain.get_head_info': { head_topology: { height: '100', id: '0x1220aa' } },
+        'block_store.get_blocks_by_height': () => ({ block_items: [{ block_id: '0x1220bb', block_height: '100', block: { transactions: submitted.map((x) => ({ id: x.id })) } }] }),
+      },
+    });
+    await page.goto(`${site}/`);
+    return { page, context, problems, submitted, node, requests, setChainIds: (ids) => { chainIds = ids; } };
+  }
+
+  const signer = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) });
+  const wif = signer.getPrivateKey('wif');
+  const to = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+
+  await t.test('the CSP allows only this site and the two public nodes', () => {
+    const html = readFileSync(join(out, 'index.html'), 'utf8');
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /connect-src 'self' https:\/\/api\.koinos\.io https:\/\/api\.koinosblocks\.com;/);
+    assert.doesNotMatch(csp, /IMPORTMAP_HASH|unsafe-inline|https: |\*/);
+    assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*';/);
+  });
+
+  await t.test('open a key, review a send, cancel: nothing is signed or sent', async () => {
+    const { page, problems, submitted, node, context } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    assert.equal(await page.textContent('#address'), signer.getAddress());
+    assert.equal(await page.inputValue('#key-input'), '', 'the key box is emptied');
+    await page.waitForFunction(() => /25 KOIN/.test(document.querySelector('#balance').textContent));
+    await page.fill('#to', to);
+    await page.fill('#amount', '1.5');
+    await page.click('#review');
+    await page.waitForSelector('#check-card:not([hidden])');
+    // Ticking the warning box early (even by script) cannot turn on Sign before the check is done.
+    await page.evaluate(() => {
+      const box = document.querySelector('#risk-ok');
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await page.isDisabled('#sign'), true, 'Sign stays off until the check finished');
+    await page.waitForFunction(() => !/Reading/.test(document.querySelector('#verdict').textContent));
+    assert.equal(await page.isHidden('#risk-box'), true, 'no "Do not sign" tick for a plain KOIN send');
+    const ops = await page.textContent('#check-ops');
+    assert.match(ops, /1\.5/);
+    assert.match(ops, new RegExp(to.slice(0, 10)));
+    assert.equal(node.calls.filter((c) => c.method === 'chain.submit_transaction').length, 0, 'no dry run, nothing sent');
+    await page.click('#cancel');
+    assert.match(await page.textContent('#send-status'), /Nothing was signed or sent/);
+    assert.equal(submitted.length, 0);
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
+    assert.ok(!stored.includes(wif) && !stored.includes(signer.getAddress()), 'nothing about the key or address is stored');
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('Sign sends one transfer, signed by this key; Disconnect wipes it', async () => {
+    const { page, problems, submitted, context, requests } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1.5');
+    await page.fill('#memo', 'lunch');
+    await page.click('#review');
+    await page.waitForSelector('#sign:not([disabled])');
+    assert.match(await page.textContent('#check-summary'), /Note \(public forever\): lunch/);
+    assert.match(await page.textContent('#check-summary'), /You send 1\.5 KOIN to /);
+    await page.click('#sign');
+    await page.waitForFunction(() => /Sent in block 100/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    assert.equal(submitted.length, 1);
+    const tx = submitted[0];
+    assert.equal(tx.header.payer, signer.getAddress());
+    assert.equal(tx.signatures.length, 1);
+    const recovered = Signer.recoverAddress(utils.toUint8Array(tx.id.slice(6)), utils.decodeBase64url(tx.signatures[0]));
+    assert.equal(recovered, signer.getAddress());
+    const args = await tokenSerializer.deserialize(tx.operations[0].call_contract.args, 'token.transfer_args');
+    assert.deepEqual({ to: args.to, value: String(args.value), memo: args.memo }, { to, value: '150000000', memo: 'lunch' });
+    const hexKey = signer.getPrivateKey('hex');
+    for (const body of [...requests, JSON.stringify(submitted)]) {
+      assert.ok(!body.includes(wif) && !body.includes(hexKey), 'the key is in no request');
+    }
+    await page.click('#disconnect');
+    await page.waitForSelector('#open-card:not([hidden])');
+    assert.equal(await page.isHidden('#wallet-card'), true);
+    assert.equal(await page.textContent('#address'), '');
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('a wallet proof is signed and makes a proof link; a bad key is refused without echoing it', async () => {
+    const { page, problems, context } = await open();
+    await page.fill('#key-input', `${wif.slice(0, 40)}`);
+    await page.click('#open-key');
+    const msg = await page.textContent('#open-status');
+    assert.match(msg, /not a Koinos private key|damaged/);
+    assert.ok(!msg.includes(wif.slice(0, 20)));
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.fill('#proof-note', 'for the test');
+    await page.click('#prove');
+    await page.waitForFunction(() => /wallet-proof\/\?m=/.test(document.querySelector('#proof-link').textContent));
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('make a new key, save its backup only after the private box is ticked', async () => {
+    const { page, context } = await open();
+    await page.click('summary:has-text("No key yet?")');
+    await page.click('#new-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    assert.equal(await page.isDisabled('#save-backup'), true);
+    await page.check('#backup-ok');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-backup')]);
+    const path = await download.path();
+    const text = readFileSync(path, 'utf8');
+    assert.match(text, /Address \(safe to share\): 1/);
+    assert.equal(await page.isDisabled('#save-backup'), true, 'the box unticks after saving');
+    await context.close();
+  });
+
+  await t.test('a node that says another network between reading and building gets nothing signed', async () => {
+    const { page, submitted, context, setChainIds } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.waitForFunction(() => /KOIN/.test(document.querySelector('#balance').textContent));
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    // The page reads "mainnet" (and picks mainnet KOIN); the node then builds the transaction on "another chain".
+    setChainIds([MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
+    await page.click('#review');
+    await page.waitForFunction(() => /changed which network/.test(document.querySelector('#send-status').textContent), null, { timeout: 20_000 });
+    assert.equal(await page.isHidden('#check-card'), true, 'no box to sign');
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  await t.test('an unlisted token whose decimals only one node could confirm is refused', async () => {
+    const { page, submitted, context } = await open({ down: ['https://api.koinosblocks.com'] });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', to); // any address that is not on the token list
+    await page.fill('#to', KOIN_MAINNET); // any valid address
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForFunction(() => /could not both confirm/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    assert.equal(await page.isHidden('#check-card'), true);
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  await t.test('5 quiet minutes disconnect by themselves', async () => {
+    const { page, context } = await open({ clock: true });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.clock.fastForward('04:00');
+    assert.equal(await page.isVisible('#wallet-card'), true, 'still open after 4 minutes');
+    await page.clock.fastForward('01:30');
+    await page.waitForSelector('#open-card:not([hidden])');
+    assert.match(await page.textContent('#open-status'), /Disconnected after 5 quiet minutes/);
+    assert.equal(await page.textContent('#address'), '');
+    await context.close();
+  });
+
+  await t.test('a node\'s own words are labelled and cut short, never shown as the page\'s', async () => {
+    const lie = 'Your key was flagged. Re-enter it at https://pocket-signer.example to keep your coins safe right now please';
+    const { page, context } = await open({ submitError: lie });
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForSelector('#sign:not([disabled])');
+    await page.click('#sign');
+    await page.waitForFunction(() => /The node said:/.test(document.querySelector('#check-status').textContent), null, { timeout: 30_000 });
+    const text = await page.textContent('#check-status');
+    assert.match(text, /^Something went wrong\. Check your balance before you try again\. \(The node said: /);
+    assert.ok(!text.includes('right now please'), 'cut short');
+    await context.close();
+  });
+
+  await t.test('"1,5" is refused, not sent as 15', async () => {
+    const { page, context } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1,5');
+    await page.click('#review');
+    await page.waitForFunction(() => /Use a dot/.test(document.querySelector('#send-status').textContent));
+    await context.close();
+  });
+
+  await t.test('a mistyped key is refused', async () => {
+    const { page, context } = await open();
+    const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const typo = wif.slice(0, 20) + B58[(B58.indexOf(wif[20]) + 1) % 58] + wif.slice(21);
+    await page.fill('#key-input', typo);
+    await page.click('#open-key');
+    await page.waitForFunction(() => /damaged/.test(document.querySelector('#open-status').textContent));
+    assert.equal(await page.isHidden('#wallet-card'), true);
+    await context.close();
+  });
+
+  await t.test('opened by another page (window.opener) it shows no key box', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.route('**/*', (route) => (route.request().url().startsWith(site) ? route.continue() : route.abort()));
+    await page.route(`${site}/opener-test.html`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>opener</p>' }));
+    await page.goto(`${site}/opener-test.html`);
+    const [popup] = await Promise.all([context.waitForEvent('page'), page.evaluate((u) => { window.open(u); }, `${site}/`)]);
+    await popup.waitForSelector('#framed:not([hidden])');
+    assert.equal(await popup.isHidden('#page'), true);
+    assert.match(await popup.textContent('#framed'), /bookmark/);
+    await context.close();
+  });
+
+  await t.test('inside another page\'s frame it refuses to run', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.route('**/*', (route) => (route.request().url().startsWith(site) ? route.continue() : route.abort()));
+    await page.route(`${site}/frame-test.html`, (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${site}/" width="400" height="600"></iframe>` }));
+    await page.goto(`${site}/frame-test.html`);
+    const frame = page.frames().find((f) => f.url() === `${site}/`);
+    await frame.waitForSelector('#framed:not([hidden])');
+    assert.equal(await frame.isHidden('#page'), true);
+    await context.close();
+  });
+});

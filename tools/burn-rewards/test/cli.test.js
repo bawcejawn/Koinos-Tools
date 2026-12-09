@@ -5,7 +5,8 @@ import { readNetwork } from '../src/chain.js';
 import { DEFAULT_STATE, fakeFetch } from './fake-node.js';
 
 test('parseArgs', () => {
-  assert.equal(parseArgs(['--vhp', '10,000']).vhp, 1_000_000_000_000n);
+  assert.equal(parseArgs(['--vhp', '10000']).vhp, 1_000_000_000_000n);
+  assert.throws(() => parseArgs(['--vhp', '10,000']), /dot for decimals/, 'a comma alone could be a decimal comma (AB-037)');
   assert.deepEqual(parseArgs(['--node', 'http://127.0.0.1:8080']).nodes, ['http://127.0.0.1:8080']);
   assert.throws(() => parseArgs(['--node', 'file:///x']), /URL/);
   assert.throws(() => parseArgs(['--blocks', '1']), /10 to 5000/);

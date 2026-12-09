@@ -740,9 +740,9 @@
       "tagline": "Checked websites and contracts for every Koinos project",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "One checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins.",
-      "page": null
+      "status": "live",
+      "summary": "One checked list of each Koinos project's real websites and contracts, as an open file other tools use, plus paste any link to see if it is real or a look-alike. Fake sites are the top way people lose coins.",
+      "page": "official-links"
     },
     {
       "id": "report-scam",
@@ -816,9 +816,9 @@
       "tagline": "Check a contract for known Koinos traps before uploading",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.",
-      "page": null
+      "page": "predeploy-check"
     },
     {
       "id": "shop-checkout",
@@ -1188,9 +1188,9 @@
       "tagline": "Mana, VHP, burn and more, one sentence each",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.",
-      "page": null
+      "page": "glossary"
     },
     {
       "id": "get-koin",
@@ -1260,9 +1260,9 @@
       "tagline": "Ready contracts for daily check-ins and boards",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.",
-      "page": null
+      "page": "game-kit"
     },
     {
       "id": "why-wont-it-send",
@@ -1418,6 +1418,18 @@
       "category": "play",
       "status": "planned",
       "summary": "Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.",
+      "page": null
+    },
+    {
+      "id": "pocket-signer",
+      "number": 126,
+      "name": "Pocket Signer",
+      "icon": "📲",
+      "tagline": "Open your own key on your phone, sign, then disconnect",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "building",
+      "summary": "An extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server.",
       "page": null
     }
   ]
