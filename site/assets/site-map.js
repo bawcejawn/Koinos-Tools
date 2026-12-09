@@ -551,5 +551,13 @@ export const TOOLS = [
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "search-previews",
+  "page": "search-previews",
+  "name": "Found in search, nice when shared",
+  "icon": "🔎",
+  "tagline": "Search engines find every page; links show a picture",
+  "category": "developer"
  }
 ];

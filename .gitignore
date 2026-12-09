@@ -46,3 +46,5 @@ tools/book-flour/contract/build/
 site/this-week/data/
 tools/pocket-signer/out/
 tools/game-kit/contract/build/
+site/new-on-koinos/feed.xml
+site/this-week/feed.xml

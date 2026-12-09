@@ -147,7 +147,10 @@
     "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js",
     "test:streak-garden": "node --test tools/streak-garden/e2e/streak-garden.e2e.js",
     "scam-reports": "node tools/report-scam/src/cli.js",
-    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js"
+    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js",
+    "test:search-previews": "node --test tools/search-previews/e2e/search-previews.e2e.js",
+    "search-previews": "node tools/search-previews/scripts/build.js",
+    "search-previews:image": "node tools/search-previews/scripts/image.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

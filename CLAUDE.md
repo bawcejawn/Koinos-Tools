@@ -359,6 +359,9 @@ npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: t
 npm run test:streak-garden # Streak garden in a browser with a fake clock: water day by day, a rain day, a wilt, broken saved data, nothing read from a node (needs Playwright's Chromium)
 npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
 npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
+npm run search-previews # put link-preview tags in every page and write site/sitemap.xml (--check checks; `feeds` writes the RSS feeds in the Pages build)
+npm run search-previews:image # redraw site/assets/share-card.png, the picture a shared link shows (needs Playwright's Chromium)
+npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

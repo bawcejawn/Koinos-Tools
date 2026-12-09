@@ -221,6 +221,10 @@ jobs:
       - name: This week on Koinos, no half-written file is published
         if: ${{ !cancelled() }}
         run: rm -f site/this-week/data/week.json.part
+      # No network: RSS feeds for New on Koinos and This week from the lists just made (search-previews, item 156).
+      - name: RSS feeds (no network)
+        continue-on-error: true
+        run: npm run search-previews -- feeds
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

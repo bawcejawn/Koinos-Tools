@@ -17,6 +17,8 @@ const GENERATED = new Set([
   'site/pool-depth/data/latest.json',
   'site/pool-depth/data/history.json',
   'site/this-week/data/week.json',
+  'site/new-on-koinos/feed.xml', // npm run search-previews -- feeds, in pages.yml
+  'site/this-week/feed.xml',
 ]);
 
 // Files in the repo. Without git (the one-paste installer's downloaded copy has no .git folder),

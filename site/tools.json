@@ -1869,9 +1869,9 @@
       "tagline": "Search engines find every page; links show a picture",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.",
-      "page": null
+      "page": "search-previews"
     },
     {
       "id": "giveaway-mode",
