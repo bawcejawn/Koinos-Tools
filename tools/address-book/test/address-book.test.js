@@ -179,6 +179,19 @@ test('check: an address nobody used is amber (a typo?)', async () => {
   assert.ok(r.findings.some((f) => /Nobody has ever used this address/.test(f.text)));
 });
 
+test('check: an address with a checked scam report is red, and says why (item 71)', async () => {
+  const { buildReports } = await import('../../report-scam/src/report-scam.js');
+  const SCAM = addr('reported-drainer');
+  const scamReports = buildReports([{ number: 9, labels: ['scam-confirmed'], body: `### What is it?\n\nA wallet address\n\n### Address or link\n\n${SCAM}\n\n### What kind of scam?\n\nTakes coins (drainer, fake approval)` }]);
+  const k = makeKnowledge({ chainId: MAINNET_CHAIN_ID, files: { ...files, scamReports } });
+  const r = await checkAddress(SCAM, { url: 'http://node', knowledge: k, fetchFn: node({ history: {} }) });
+  assert.equal(r.verdict.level, 'danger');
+  assert.equal(r.facts.report.issue, 9);
+  assert.ok(r.findings.some((f) => f.level === 'danger' && /Reported as a scam: it takes coins.*#9.*Do not send anything here/.test(f.text)));
+  const clean = await checkAddress(NEW, { url: 'http://node', knowledge: k, fetchFn: node({ history: {} }) });
+  assert.equal(clean.facts.report, null);
+});
+
 test('check: a look-alike of a saved address is red, and says which one', async () => {
   const fake = addr('scammer');
   const book = { standard: STANDARD, entries: [{ address: MOM, label: 'Mom' }] };

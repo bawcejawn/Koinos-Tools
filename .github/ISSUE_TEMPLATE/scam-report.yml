@@ -1,0 +1,53 @@
+# Report a scam (roadmap item 71: site/report-scam/). Reports are checked by hand. Only the kind, the address or
+# site, and the reason picked below are ever published (site/report-scam/reports.json), after the label
+# "scam-confirmed" is added. What you write under "What happened" is never copied anywhere.
+name: Report a scam
+description: A scam token, contract, wallet or website on Koinos. Never write a private key or seed phrase here.
+title: "Scam report: "
+labels: ["scam-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **Never write a private key, seed phrase or password here**: this page is public.
+        We check each report by hand. Once confirmed, the wallet scanner and the address check warn everyone about it.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A token
+        - A contract
+        - A wallet address
+        - A website
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Address or link
+      description: The Koinos address (starts with 1), or the website's address.
+      placeholder: "1... or https://..."
+    validations:
+      required: true
+  - type: dropdown
+    id: reason
+    attributes:
+      label: What kind of scam?
+      options:
+        - Fake copy of a real token or app
+        - Takes coins (drainer, fake approval)
+        - Fake website
+        - Fake airdrop or giveaway
+        - Pretends to be a person or team
+        - Rug pull (makers took the money)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Links to transactions help. This text is only read by the people who check reports.
+    validations:
+      required: false

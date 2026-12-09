@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/) and This week on Koinos (site/this-week/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/), This week on Koinos (site/this-week/) and the checked scam reports (site/report-scam/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -181,6 +181,24 @@ jobs:
       - name: New on Koinos, from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
+      # READ ONLY: the scam reports a maintainer confirmed (label scam-confirmed) into site/report-scam/reports.json.
+      # Only the kind, address or site, the form's reason and the issue number are copied, never the reporter's words.
+      # If it fails, the repo's list is published.
+      - name: Checked scam reports (read only)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="${RUNNER_TEMP}/scam-reports"
+          mkdir -p "$dir"
+          echo "[]" > "$dir/all.json"
+          for page in 1 2 3 4 5 6 7 8 9 10; do
+            gh api "repos/${GITHUB_REPOSITORY}/issues?labels=scam-confirmed&state=all&per_page=100&page=${page}" > "$dir/page.json"
+            jq -s '.[0] + .[1]' "$dir/all.json" "$dir/page.json" > "$dir/next.json" && mv "$dir/next.json" "$dir/all.json"
+            [ "$(jq length "$dir/page.json")" -lt 100 ] && break
+          done
+          npm run scam-reports -- --issues "$dir/all.json"
       # This week on Koinos (site/this-week/), step 1: put the file the site published last time in place, so if the
       # update below fails or is stopped, the same file is published again and no saved history is lost.
       - name: This week on Koinos, the published file (read only)
