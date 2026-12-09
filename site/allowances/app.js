@@ -69,6 +69,7 @@ el.network.addEventListener('change', () => {
 });
 
 el.connect.addEventListener('click', async () => {
+  let runAfter = false;
   if (!window.kondor) {
     say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
@@ -86,12 +87,16 @@ el.connect.addEventListener('click', async () => {
     if (!(lastAnswerFromMemory() && el.owner.value.trim())) el.owner.value = address;
     say(`Connected: ${address}`, 'ok');
     if (state.view) render(state.view);
+    else runAfter = true;
   } catch (error) {
     say(plain(error, 'connect'), 'bad');
   } finally {
     clearTimeout(hint);
     setBusy(false);
   }
+  // Connected (or reconnected from memory on load) and nothing shown yet: show this wallet's allowances at
+  // once, instead of a page that seems to do nothing until Check is pressed (Carl, 2026-12-09).
+  if (runAfter && !state.view && isAddress(el.owner.value.trim())) check();
 });
 
 el.check.addEventListener('click', () => check());

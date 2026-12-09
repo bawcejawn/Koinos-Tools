@@ -465,6 +465,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
+ },
+ {
   "id": "mana-budget",
   "page": "mana-budget",
   "name": "Mana budget helper",
@@ -494,6 +502,14 @@ export const TOOLS = [
   "name": "Why won't it send?",
   "icon": "🧯",
   "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
  }
 ];
