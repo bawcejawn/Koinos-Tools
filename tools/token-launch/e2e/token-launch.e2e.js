@@ -501,7 +501,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
           const x = rng.edgeAmount(b(from));
           await sendOps(signers[from], [(await t3(signers[from]).approve({ owner: from, spender: RP, value: x.toString() }, { onlyOperation: true })).operation]);
           m.allow.set(`${from}>${RP}`, x);
-          const y = rng.pick([x, x + 1n, x > 0n ? x - 1n : 0n, 0n]);
+          // A pull one more than the allowance, but never past the u64 limit: a value the chain cannot even hold
+          // is not a "more than allowed" test (seed 889440193 drew x = u64 max).
+          const y = rng.pick([x, x < U64_MAX ? x + 1n : U64_MAX, x > 0n ? x - 1n : 0n, 0n]);
           const to = rng.pick([W3, from === W1 ? W2 : W1]);
           let want = expectTransfer(from, to, y);
           // The relay can't use the wallet's signature: zero always fails, more than the allowance fails. Build 5
