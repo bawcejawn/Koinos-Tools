@@ -843,6 +843,23 @@ body.shell > footer { max-width: 1200px; }
 .game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
 .game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }
 
+/* Streak garden (item 122) */
+.garden { text-align: center; }
+.garden-plant { font-size: 4rem; line-height: 1.2; transition: transform .3s; }
+.garden-plant.level-2 { font-size: 4.6rem; }
+.garden-plant.level-3 { font-size: 5.2rem; }
+.garden-plant.level-4, .garden-plant.level-5, .garden-plant.level-6 { font-size: 6rem; }
+.garden-plant.is-thirsty, .garden-plant.is-rain-saves { transform: rotate(-8deg); opacity: .85; }
+.garden-plant.is-wilted { opacity: .6; }
+.garden-stage { font-size: 1.3rem; font-weight: 700; margin: .2rem 0; }
+.garden-growth { color: var(--muted); margin: 0 0 .6rem; }
+.garden-numbers { justify-content: center; }
+.garden-week { display: flex; justify-content: center; gap: .35rem; list-style: none; padding: 0; margin: .8rem 0; }
+.garden-week li { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: .5rem;
+  border: 1px solid var(--line, #ddd); font-size: 1.1rem; }
+.garden-week li.is-water { background: #e6f2ff; }
+.garden-week li.is-rain { background: #eef0f6; }
+.garden-week li.is-missed { background: #fdecec; }
 /* Get KOIN safely (item 107) */
 .koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;

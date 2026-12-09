@@ -730,6 +730,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['koin-clicker'],
       },
+      {
+        id: 'streak-garden',
+        text: 'Sam waters a little plant every day. Miss one day and the rain helps. Seven days in a row, and it has leaves!',
+        scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
+        tools: ['streak-garden'],
+      },
     ],
   },
   {
