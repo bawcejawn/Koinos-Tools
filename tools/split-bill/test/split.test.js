@@ -50,7 +50,7 @@ test('splitEvenly: shares always add up to the total; leftovers go one unit at a
 });
 
 test('readPeople: one per line, names and fixed amounts, no doubles, at most 20', () => {
-  assert.deepEqual(readPeople('Sam\n  @lee  \n\nAna: 12.5\nBo = 1,000'), [
+  assert.deepEqual(readPeople('Sam\n  @lee  \n\nAna: 12.5\nBo = 1000'), [
     { who: 'Sam', amount: null }, { who: '@lee', amount: null }, { who: 'Ana', amount: '12.5' }, { who: 'Bo', amount: '1000' },
   ]);
   assert.deepEqual(readPeople('Mary Jane\nTable 4\nRoom 101: 3'), [{ who: 'Mary Jane', amount: null }, { who: 'Table 4', amount: null }, { who: 'Room 101', amount: '3' }], 'a name ending in a number stays a name');

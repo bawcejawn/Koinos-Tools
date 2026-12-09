@@ -16,14 +16,21 @@ const TOKEN = addr();
 const ME = addr();
 const rows = (n, amount = 5n) => Array.from({ length: n }, () => ({ address: addr(), amount }));
 
-test('a small list is one transaction: send the total, create, the list, open', async () => {
-  const p = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(3), nextId: 7n, title: 'Hi' });
+test('a small list is one transaction: approve, create (it pulls the total: AB-012), the list, open', async () => {
+  const p = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(3), nextId: 7n, title: 'Hi', approve: true });
   assert.equal(p.total, 15n);
   assert.equal(p.id, 7n);
   assert.equal(p.transactions.length, 1);
-  const [send, create, add, open] = p.transactions[0];
-  assert.equal(send.call_contract.contract_id, TOKEN);
-  assert.equal(send.call_contract.entry_point, 0x27f576ca);
+  const [approve, create, add, open] = p.transactions[0];
+  assert.equal(approve.call_contract.contract_id, TOKEN);
+  assert.equal(approve.call_contract.entry_point, 0x74e21680);
+  const { Serializer } = await import('koilib');
+  const { TOKEN_APPROVE_ABI } = await import('../../escrow/src/escrow.js');
+  const ap = await new Serializer(TOKEN_APPROVE_ABI.koilib_types).deserialize(approve.call_contract.args, 'kcs4.approve_args');
+  assert.deepEqual([ap.owner, ap.spender, ap.value], [ME, CLAIMS, '15']);
+  // never a transfer to the claims contract: create pulls the tokens itself
+  const plain = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(3), nextId: 7n });
+  assert.ok(plain.transactions.flat().every((o) => o.call_contract.contract_id === CLAIMS));
   assert.equal(create.call_contract.entry_point, ENTRY.create);
   const createArgs = await new (await import('koilib')).Serializer(CLAIMS_ABI.koilib_types).deserialize(create.call_contract.args, 'claims.create_args');
   assert.equal(createArgs.expected_id, '7', 'create must get exactly the planned number');
@@ -35,7 +42,7 @@ test('a small list is one transaction: send the total, create, the list, open', 
 test('a long list: 100 addresses per call, at most 2 calls per later transaction, open in the last', async () => {
   const p = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(501), nextId: 1n });
   // create+100 | 200 | 200 | 1 + open
-  assert.deepEqual(p.transactions.map((t) => t.length), [3, 2, 2, 2]);
+  assert.deepEqual(p.transactions.map((t) => t.length), [2, 2, 2, 2]);
   const info = describeTransactions(p, 501);
   assert.deepEqual(info.map((i) => i.addresses), [100, 200, 200, 1]);
   assert.deepEqual(info.map((i) => i.open), [false, false, false, true]);
@@ -194,3 +201,15 @@ test('readClaims looks at fewer entries per read when a node says the read was t
 function utils64(bytes) {
   return Buffer.from(bytes).toString('base64url');
 }
+
+test('tokenHasApprove: only the token refusing means "no approve"; a busy or unreachable node is an error, never a guess', async () => {
+  const { tokenHasApprove } = await import('../src/claims.js');
+  const { Signer } = await import('koilib');
+  const T = new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+  const answering = (fn) => ({ readContract: fn });
+  assert.equal(await tokenHasApprove(answering(async () => ({ result: '' })), T), true);
+  assert.equal(await tokenHasApprove(answering(async () => { throw new Error('unknown entry point'); }), T), false);
+  for (const e of [new TypeError('Failed to fetch'), new Error('fetch failed'), new Error('request timed out'), new Error('HTTP 503'), new Error('getaddrinfo ENOTFOUND node')]) {
+    await assert.rejects(tokenHasApprove(answering(async () => { throw e; }), T), /node did not answer\). Nothing was sent/, e.message);
+  }
+});

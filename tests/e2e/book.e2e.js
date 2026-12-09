@@ -76,7 +76,7 @@ async function open(width, height, hash = '', { unlocked = false } = {}) {
 }
 
 const B = (page, text) => page.click(`.action button:has-text("${text}")`);
-const sign = async (page, mana = /Mana: paid by the book sponsor/) => {
+const sign = async (page, mana = /PRACTICE: only in this book/) => {
   await page.waitForSelector('.preview');
   assert.match(await page.textContent('.preview'), mana);
   await page.click('.preview .go');
@@ -120,7 +120,7 @@ const DO = {
     await B(p, 'Pay my share');
     await sign(p);
   },
-  'tip-jar': async (p) => { await B(p, '2 FLOUR'); await sign(p); },
+  'tip-jar': async (p) => { await B(p, '2 practice FLOUR'); await sign(p); },
   'wallet-proof': async (p) => {
     assert.match(await p.textContent('.action'), /Koinos wallet proof/);
     await B(p, 'Sign the note');
@@ -130,7 +130,7 @@ const DO = {
     assert.match(await p.textContent('.act-table'), /#4.*You/);
     await B(p, 'Claim it');
     await sign(p);
-    assert.match(await p.textContent('.action'), /You claimed 25 FLOUR as claim number 4/);
+    assert.match(await p.textContent('.action'), /You claimed 25 practice FLOUR as claim number 4/);
   },
   'pool-share': async (p) => {
     assert.match(await p.textContent('.act-table'), /If you had just kept it/);
@@ -153,7 +153,16 @@ const DO = {
     assert.match(await p.textContent('.action'), /One wallet, one vote/);
   },
   swap: async (p) => { await B(p, 'Swap'); await sign(p); },
-  'add-liquidity': async (p) => { await B(p, 'Add to the pool'); await sign(p); },
+  'add-liquidity': async (p) => {
+    // the pool holds about 10 FLOUR per BUN: 20 FLOUR goes with about 2 BUN, never 200 (Carl, 2026-12-08)
+    const want = await p.textContent('.action .act-big');
+    const m = want.match(/about ([\d.,]+) practice BUN \(the pool keeps ([\d.]+) practice FLOUR for each practice BUN\)/);
+    assert.ok(m, want);
+    assert.ok(Number(m[1].replace(/,/g, '')) < 5 && Number(m[2]) > 5, want);
+    await B(p, 'Add to the pool');
+    assert.match(await p.textContent('.preview'), /Put 20 practice FLOUR and about [12]\.\d+ practice BUN/);
+    await sign(p);
+  },
   'remove-liquidity': async (p) => { await B(p, 'Take out 50%'); await sign(p); },
   kondor: async (p) => p.click('.act-skip'),
   'claim-holders': async (p) => { await B(p, 'Claim it'); await sign(p); },
@@ -162,7 +171,7 @@ const DO = {
   lock: async (p) => { await B(p, 'Lock them'); await sign(p); },
   stake: async (p) => {
     await B(p, 'Make it'); await sign(p);
-    await B(p, 'Stake 20 FLOUR'); await sign(p);
+    await B(p, 'Stake 20 practice FLOUR'); await sign(p);
     await B(p, 'skip a week');
     await B(p, 'Collect'); await sign(p);
   },
@@ -576,7 +585,7 @@ test('a hidden airdrop link opens its claim box; the real claim only reads from 
     await page.waitForSelector('.action.egg');
     await page.click('.action.egg button:has-text("Claim it")');
     await sign(page);
-    assert.match(await page.textContent('.action.egg'), /You claimed 20 BUN/);
+    assert.match(await page.textContent('.action.egg'), /You claimed 20 practice BUN/);
     // The real claim: this wallet already has it on chain (pretend node), so nothing is signed or sent.
     await page.click('.action.egg button:has-text("Get the real BUN on Koinos")');
     await page.waitForSelector('.action.egg .preview');

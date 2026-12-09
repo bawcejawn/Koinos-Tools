@@ -182,3 +182,60 @@ test('the website shell stays: wallet.js loads it and mounts the bar in its top 
   assert.match(code, /^import '\.\/shell\.js';/m);
   assert.match(code, /\(document\.getElementById\('site-wallet'\) \?\? header\)\.append\(bar\);/);
 });
+
+// Audit AB-039: a box that says where coins go is never filled from a remembered (possibly planted) address.
+test('money-receiving boxes are filled only by a fresh connect, never from memory on load', async () => {
+  const { fillPage } = await import('../site/assets/wallet.js');
+  const RECEIVER_LABEL = /(who gets|gets the tips|gets paid|pay(s)? (to|me)|receive|goes to|claim to|the wallet that gets)/i;
+  for (const dir of readdirSync(new URL('../site/', import.meta.url), { withFileTypes: true })) {
+    if (!dir.isDirectory() || ['lib', 'book'].includes(dir.name) || !existsSync(join(root, `site/${dir.name}/index.html`))) continue;
+    const html = read(`site/${dir.name}/index.html`);
+    if (/id="connect(-kondor)?"/.test(html)) continue; // pages with their own button check lastAnswerFromMemory()
+    for (const m of html.matchAll(/<input[^>]*data-wallet-fill="koinos"[^>]*>/g)) {
+      const id = /id="([^"]+)"/.exec(m[0])?.[1];
+      const label = new RegExp(`<label[^>]*for="${id}"[^>]*>([^<]*)<`).exec(html)?.[1] ?? '';
+      assert.doesNotMatch(label, RECEIVER_LABEL, `${dir.name}#${id} receives coins: use data-wallet-fill="koinos-receiver"`);
+    }
+  }
+  for (const id of ['tip-jar', 'split-bill']) assert.match(read(`site/${id}/index.html`), /id="to"[^>]*data-wallet-fill="koinos-receiver"/, id);
+  assert.match(read('site/assets/wallet.js'), /if \(known && !pageButton\('koinos'\)\) fillPage\(known, \{ fromMemory: true \}\);/);
+  // fillPage itself: from memory skips the receiver box; a fresh connect fills both
+  const box = (kind) => ({ value: '', dataset: {}, kind, dispatchEvent() {} });
+  const viewer = box('koinos');
+  const receiver = box('koinos-receiver');
+  const saved = globalThis.document;
+  globalThis.document = {
+    querySelectorAll: (sel) => [viewer, receiver].filter((b) => sel.includes(`"${b.kind}"`)),
+    dispatchEvent() {},
+    getElementById: () => null,
+  };
+  globalThis.CustomEvent ??= class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+  try {
+    const planted = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+    fillPage(planted, { fromMemory: true });
+    assert.equal(viewer.value, planted);
+    assert.equal(receiver.value, '', 'a remembered address never becomes where coins go');
+    fillPage(planted, { replace: true });
+    assert.equal(receiver.value, planted, 'a fresh connect fills it');
+  } finally {
+    globalThis.document = saved;
+  }
+});
+
+test('Carl 2026-12-09: a page that reads a wallet shows it as soon as a wallet is connected (no extra press)', () => {
+  for (const [id, box] of Object.entries({ allowances: 'owner', 'mana-calculator': 'who', 'wallet-scanner': 'owner', 'wallet-history': 'owner', portfolio: 'owners', 'why-wont-it-send': 'address', 'mana-budget': 'address' })) {
+    const html = read(`site/${id}/index.html`);
+    const run = html.match(new RegExp(`id="${box}"[^>]*data-wallet-run="([^"]+)"`))?.[1];
+    assert.ok(run, `${id}: #${box} has data-wallet-run`);
+    assert.match(html, new RegExp(`id="${run}"`), `${id}: the run button #${run} exists`);
+  }
+  // every run button, and every box a run needs, exists on its page
+  for (const dir of readdirSync(join(root, 'site'))) {
+    const file = join(root, 'site', dir, 'index.html');
+    if (!existsSync(file)) continue;
+    const html = readFileSync(file, 'utf8');
+    for (const [, ids] of html.matchAll(/data-wallet-run(?:-needs)?="([^"]+)"/g)) {
+      for (const id of ids.split(/\s+/)) assert.match(html, new RegExp(`id="${id}"`), `${dir}: #${id}`);
+    }
+  }
+});

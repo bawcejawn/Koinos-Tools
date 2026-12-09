@@ -1,9 +1,10 @@
-// Koinos Tools airdrop claims (template "koinos-tools-airdrop-claims/1"). MIT licensed.
+// Koinos Tools airdrop claims (template "koinos-tools-airdrop-claims/3"). MIT licensed.
 //
 // One shared contract where anyone can set up an airdrop that people claim themselves:
-//  1. create: in ONE transaction, the creator sends the tokens to this contract and calls create with the
-//     same total. The contract checks it really holds that many more tokens than all other airdrops of that
-//     token need, so it works for any KCS-4 token and never trusts a number it was told.
+//  1. create: the contract itself pulls the total from the creator (a KCS-4 transfer from the creator, who signs
+//     the transaction; the page adds an approve first for tokens that have one) and checks its balance went up by
+//     exactly the total. Only what arrives in create counts, so KOIN or tokens that were already here (the upload's
+//     spare KOIN, or a mis-send) can never be booked as someone's airdrop (audit AB-012).
 //  2. add_recipients: the creator lists addresses and amounts (up to 100 per call), before it opens.
 //  3. open: once every token is given to someone, the creator opens it. Nothing can change after that:
 //     no more names, no cancel, no taking tokens back.
@@ -37,14 +38,16 @@
 //    call made as this contract unless this contract's own code made it (claim, cancel and burn_expired).
 //  - create refuses to start while that is not the case (get_info.code_locked).
 // Amounts are in the token's smallest unit (like satoshi for KOIN).
-// Tokens sent to this contract WITHOUT create (by mistake) are owed to nobody: the next create of that
-// token counts them, so whoever calls create can use them. Always send and create in one transaction.
+// Tokens sent to this contract WITHOUT create (by mistake) are owed to nobody and stay here for good: create
+// counts only what it pulls itself. Every payout and burn checks this contract's balance went down by exactly the
+// amount, so a token that takes a fee or a tax from the sender can't make one airdrop pay out of another's
+// tokens (audit AB-013): such a token is refused at the first payout, and its own airdrop stays in place.
 
 import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { u128 } from "as-bignum/assembly";
 import { claims } from "./proto";
 
-export const TEMPLATE = "koinos-tools-airdrop-claims/2";
+export const TEMPLATE = "koinos-tools-airdrop-claims/3";
 export const MAX_PER_CALL: u32 = 100;
 export const MAX_RECIPIENTS: u32 = 100000;
 export const MAX_TITLE: i32 = 60;
@@ -207,7 +210,7 @@ function mustSucceed(r: System.callReturn, what: string): void {
   }
 }
 
-function transferOut(token: Uint8Array, from: Uint8Array, to: Uint8Array, value: u64): void {
+function transfer(token: Uint8Array, from: Uint8Array, to: Uint8Array, value: u64): void {
   const a = new claims.transfer_args();
   a.from = from;
   a.to = to;
@@ -215,11 +218,31 @@ function transferOut(token: Uint8Array, from: Uint8Array, to: Uint8Array, value:
   mustSucceed(System.call(token, TRANSFER, Protobuf.encode(a, claims.transfer_args.encode)), "transfer");
 }
 
+// Tokens out of this contract: exactly `value` must leave it, so a token that takes more from the sender (a fee
+// or a tax) can never pay one airdrop out of another airdrop's tokens (audit AB-013).
+function transferOut(token: Uint8Array, self: Uint8Array, to: Uint8Array, value: u64): void {
+  const before = balanceOf(token, self);
+  transfer(token, self, to, value);
+  const after = balanceOf(token, self);
+  System.require(before >= after && before - after == value, "this token took more or less than the amount from the claims contract (a fee or tax on transfers?): it can't be used here");
+}
+
+// Tokens in: the contract pulls them from the creator and counts only what arrived (audit AB-012).
+function transferIn(token: Uint8Array, self: Uint8Array, from: Uint8Array, value: u64): void {
+  const before = balanceOf(token, self);
+  transfer(token, from, self, value);
+  const after = balanceOf(token, self);
+  System.require(after >= before && after - before == value, "this token did not deliver the full total (a fee or tax on transfers?): it can't be used here");
+}
+
 function burnOwn(token: Uint8Array, from: Uint8Array, value: u64): void {
+  const before = balanceOf(token, from);
   const a = new claims.burn_args();
   a.from = from;
   a.value = value;
   mustSucceed(System.call(token, BURN, Protobuf.encode(a, claims.burn_args.encode)), "burn (this token may have no burn: its unclaimed tokens stay locked here forever)");
+  const after = balanceOf(token, from);
+  System.require(before >= after && before - after == value, "this token burned more or less than asked: it can't be used here");
 }
 
 export class AirdropClaims {
@@ -411,13 +434,12 @@ export class AirdropClaims {
     }
     this.checkMode(args);
 
-    // The tokens must already be here, on top of what every other airdrop of this token is owed.
-    // (balance_of first: a token's own code runs in it, so what is owed is read afterwards.)
-    const held = balanceOf(args.token, this.contractId);
+    // Pull the total from the creator; only what arrives counts (audit AB-012). What is owed is read after the
+    // token's code ran, so a token that calls back in can't make this airdrop count tokens twice.
+    transferIn(args.token, this.contractId, args.creator, args.total);
     const owed = this.owe(args.token);
-    System.require(held >= owed && held - owed >= args.total,
-      "this contract has not received the tokens: send exactly the total to it in the same transaction, just before create (a token that takes a fee on transfers can't be used)");
     System.require(owed <= u64.MAX_VALUE - args.total, "total too large");
+    System.require(balanceOf(args.token, this.contractId) >= owed + args.total, "the contract's books do not add up for this token");
     this.setOwe(args.token, owed + args.total);
 
     const s = this.state.get()!;

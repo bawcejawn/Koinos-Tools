@@ -1,3 +1,4 @@
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 // Contract ABI registry: check, clean up and look up contract ABIs (the names, entry points and
 // argument types of a contract's functions), so any app can show a contract call in words.
 //
@@ -53,13 +54,28 @@ function typeName(value, where) {
 // koilib_types is handed to protobufjs when decoding. Refuse keys that could reach an object's
 // prototype, and absurd nesting, anywhere inside it (an ABI from the chain can be written by anyone).
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-function checkPlainTree(value, depth = 0) {
+// Names and strings inside koilib_types: plain identifiers only (a dotted path for type references, and an
+// option name in brackets like "(btype)"). protobufjs builds code from type and field names, so a name with
+// code characters in it (CVE-2026-41242) is refused here, as one more guard after "never decode with a chain
+// ABI in the browser" (audit AB-043).
+const TYPE_KEY = /^\(?[A-Za-z_][A-Za-z0-9_.]{0,127}\)?$/;
+const TYPE_REF = /^\.?[A-Za-z_][A-Za-z0-9_.]{0,127}$/;
+// Other strings (option values such as a go_package path): no quotes, backslashes or line breaks.
+const PLAIN_TEXT = /^[^"'`\\\u0000-\u001f\u2028\u2029]{0,256}$/;
+const REF_KEYS = new Set(['type', 'keyType', 'extend']);
+function checkPlainTree(value, depth = 0, parentKey = '') {
   if (depth > 40) throw new Error('ABI "koilib_types" is nested too deeply');
-  if (Array.isArray(value)) { for (const v of value) checkPlainTree(v, depth + 1); return; }
+  if (typeof value === 'string') {
+    const ok = REF_KEYS.has(parentKey) ? TYPE_REF.test(value) : PLAIN_TEXT.test(value);
+    if (!ok) throw new Error(`ABI "koilib_types" has a name with characters that are not allowed: ${value.slice(0, 40)}`);
+    return;
+  }
+  if (Array.isArray(value)) { for (const v of value) checkPlainTree(v, depth + 1, parentKey); return; }
   if (value === null || typeof value !== 'object') return;
   for (const key of Object.keys(value)) {
     if (DANGEROUS_KEYS.has(key)) throw new Error(`ABI "koilib_types" has a forbidden key: ${key}`);
-    checkPlainTree(value[key], depth + 1);
+    if (!TYPE_KEY.test(key)) throw new Error(`ABI "koilib_types" has a name with characters that are not allowed: ${key.slice(0, 40)}`);
+    checkPlainTree(value[key], depth + 1, key);
   }
 }
 
@@ -183,7 +199,7 @@ export function validateRegistry(registry, { abiFiles } = {}) {
   if (!isObject(registry)) return ['the registry is not a JSON object'];
   if (registry.standard !== REGISTRY_STANDARD) say(`standard must be ${REGISTRY_STANDARD}`);
   if (registry.network !== 'mainnet') say('network must be mainnet');
-  if (registry.chainId !== MAINNET_CHAIN_ID) say('chainId must be the mainnet chain id');
+  if (!isMainnetChainId(registry.chainId)) say('chainId must be the mainnet chain id');
   if (!DATE.test(registry.updated ?? '')) say('updated must be a date like 2026-12-05');
   if (!Array.isArray(registry.abis) || registry.abis.length === 0) return [...problems, 'abis must be a non-empty list'];
   if (!Array.isArray(registry.contracts)) return [...problems, 'contracts must be a list'];

@@ -28,6 +28,7 @@ import { readKoindxPair, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
 import { describeFamily } from '../../contract-audit/src/lookup.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { loadSiteFiles, MAINNET_CHAIN_ID, readChainId };
 
@@ -306,8 +307,8 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   token = await checkTokenAddress(token);
   onProgress('Connecting to the node…');
   const chainId = await readChainId(url, options);
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-  if (network !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a test chain.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+  if (network !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a test chain.');
   const checked = checkFiles(files);
   const knowledge = buildKnowledge({ chainId, ...checked.files, notes: [...notes, ...checked.notes] });
 

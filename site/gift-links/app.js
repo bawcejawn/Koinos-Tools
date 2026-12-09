@@ -23,6 +23,7 @@ import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrade
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -72,7 +73,7 @@ $('token-pick').addEventListener('change', () => {
 // KOIN on the chain picked: the real KOIN on mainnet; a test chain must say where its KOIN is.
 async function tokenPicked(url, chainId, prefix = '') {
   if ($(`${prefix}token-pick`).value !== 'KOIN') return $(`${prefix}token`).value.trim();
-  if (chainId === MAINNET_CHAIN_ID) return KOIN_MAINNET;
+  if (isMainnetChainId(chainId)) return KOIN_MAINNET;
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
   return local;
@@ -204,7 +205,7 @@ $('make-gift').addEventListener('click', async () => {
     const p = provider();
     say('make-status', 'Checking…');
     const chainId = await p.getChainId();
-    if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) throw new Error(c.reason);
     const token = await tokenPicked(url, chainId);
@@ -224,8 +225,8 @@ $('make-gift').addEventListener('click', async () => {
     $('made').hidden = false;
     const steps = {
       check: 'Checking the gift contract and the token…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
-      sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
+      sign: `Kondor opens again: this is the real one. It puts ${formatAmount(args.amount, meta?.decimals ?? 8)} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading your gift back from the chain…',
@@ -382,7 +383,7 @@ $('claim').addEventListener('click', async () => {
     const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && (!state.useKondor || state.risky);
     const steps = {
       check: 'Checking the gift…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: free ? `Signing the claim to ${to} with the gift link (free: the gift pays the Mana)…` : `Kondor opens again: this is the real one. It claims the gift to ${to}. Accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -452,7 +453,7 @@ $('deploy').addEventListener('click', async () => {
       onStep: (s) => {
         step = s;
         say('deploy-status', {
-          estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+          estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
           sign: 'Kondor opens again: approve the upload from the NEW account…',
           wait: 'Sent. Waiting for a block…',
         }[s] ?? 'Working…');
@@ -527,8 +528,8 @@ $('send-check').addEventListener('click', async () => {
     const { rpc: url } = net();
     say('send-status', 'Checking…');
     const chainId = await readChainId(url);
-    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
+    if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
     const who = await resolveInput($('send-to').value, { url, chainId });
     const token = await tokenPicked(url, chainId, 'send-');
     if (!ADDRESS.test(token)) throw new Error('Paste the token\'s address (it starts with 1).');
@@ -549,7 +550,7 @@ $('send-check').addEventListener('click', async () => {
     findings.replaceChildren();
     const add = (level, text) => findings.append(el('li', { class: `finding level-${level}`, text }));
     for (const w of who.nameWarnings ?? []) add('warning', w.text);
-    if (token !== KOIN_MAINNET && chainId === MAINNET_CHAIN_ID) {
+    if (token !== KOIN_MAINNET && isMainnetChainId(chainId)) {
       if (info.fakeKoin) add('danger', `This token calls itself ${info.symbol}, but it is NOT the real KOIN.`);
       else add('warning', 'This is a token other than KOIN. Check it on the token report card first.');
     }
@@ -589,7 +590,7 @@ $('send-now').addEventListener('click', async () => {
   let sentId = null;
   const steps = {
     check: 'Checking the network…',
-    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
     sign: `Kondor opens again: this is the real one. Check it says transfer ${g.amount}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',
@@ -654,12 +655,18 @@ async function showGot() {
     const m = metas[g.token];
     const symbol = m ? cleanNote(m.symbol, PAY_LIMITS.symbol) || '?' : '?';
     const what = m ? `${formatAmount(g.arrived, m.decimals)} ${symbol}` : `${g.arrived} units of ${g.token}`;
-    const unverified = mainnet && !verified.has(g.token);
+    // AB-044: anyone can send anything with a gift note. The sender and the note are what the transfer says,
+    // not facts; tokens are checked on every network; a tiny amount with a note is a common phishing trick.
+    const unverified = mainnet ? !verified.has(g.token) : true;
     const fakeKoin = unverified && /^[^a-z0-9]*koin[^a-z0-9]*$/i.test(symbol);
+    const dust = !unverified && m && g.note && g.arrived * 100n < 10n ** BigInt(m.decimals); // under 0.01
     return el('li', { class: 'deal' },
-      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` from ${g.from}`),
-      unverified ? el('p', { class: 'finding level-danger', text: `${fakeKoin ? `This is NOT the real KOIN. ` : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.` }) : null,
-      g.note ? el('p', { text: `“${g.note}”` }) : null,
+      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` sent by ${g.from}`),
+      unverified ? el('p', { class: 'finding level-danger', text: mainnet
+        ? `${fakeKoin ? 'This is NOT the real KOIN. ' : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.`
+        : `Test network: this token (${g.token}) is not checked against any list. Never follow links in its note.` }) : null,
+      dust ? el('p', { class: 'finding level-warning', text: 'A tiny amount with a note: a common trick to get you to read a message. Never follow links or instructions in it.' }) : null,
+      g.note ? el('p', { class: 'hint', text: `Note written by the sender (anyone can write anything): “${g.note}”` }) : null,
       $('network').value === 'mainnet' ? el('p', { class: 'hint' }, el('a', { href: EXPLORER_TX(g.txId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' })) : null);
   }));
   const more = r.complete ? '' : ` (in your newest ${r.searched} history entries)`;

@@ -16,6 +16,7 @@ import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrade
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -75,7 +76,7 @@ $('token-pick').addEventListener('change', () => {
 
 // KOIN on the chain picked: the real KOIN on mainnet, the test chain's own KOIN elsewhere.
 async function koinOn(url, chainId) {
-  if (chainId === MAINNET_CHAIN_ID) return KOIN;
+  if (isMainnetChainId(chainId)) return KOIN;
   // Test chains without the name service (like the local test chain kit) cannot say where KOIN is.
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
@@ -91,7 +92,7 @@ $('make-link').addEventListener('click', async () => {
     const { rpc: url } = net();
     say('make-status', 'Checking…');
     const chainId = await readChainId(url);
-    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     const who = await resolveInput($('to').value, { url, chainId });
     const token = $('token-pick').value === 'KOIN' ? await koinOn(url, chainId) : $('token').value.trim();
     const req = await checkRequest({ to: who.address, name: who.name ?? '', token, amount: $('amount').value, note: $('note').value, id: newRequestId() });
@@ -145,8 +146,8 @@ async function openRequest(req) {
   say('paid-status', 'Reading the chain…');
   try {
     const chainId = await readChainId(url);
-    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a test chain.');
+    if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a test chain.');
     state.token = await readRequestToken(url, req);
     state.payee = await checkPayee(url, req, { chainId });
     showRequest(req);
@@ -174,7 +175,7 @@ async function showPayeeChecks(url, chainId, req) {
   box.replaceChildren();
   const add = (level, text) => box.append(el('li', { class: `finding level-${level}`, text }));
   if (state.payee.nameMoved) add('danger', `@${req.name} now points to ${state.payee.nameNow ?? 'nobody'}, not to the address in this link. The payment goes to the address in the link (${req.to}). Ask the person if that is still right.`);
-  if (req.token !== KOIN && chainId === MAINNET_CHAIN_ID) {
+  if (req.token !== KOIN && isMainnetChainId(chainId)) {
     if (state.token.fakeKoin) add('danger', `This token calls itself ${state.token.symbol}, but it is NOT the real KOIN. Do not pay unless you know why.`);
     else add('warning', 'This link asks for a token other than KOIN. Check it on the token report card first.');
   }
@@ -299,7 +300,7 @@ $('pay-now').addEventListener('click', async () => {
   const t = state.token;
   const steps = {
     check: 'Checking the request and the network…',
-    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
     sign: `Kondor opens again: this is the real one. Check it says transfer ${formatAmount(t.raw - state.paid.paid, t.decimals)} ${t.symbol}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',

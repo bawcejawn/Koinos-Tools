@@ -124,6 +124,26 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     assert.deepEqual(errors, []);
   });
 
+  await t.test('allowances: a remembered wallet is checked at once, no Check press needed (Carl, 2026-12-09)', async () => {
+    const { page, errors } = await open('allowances/');
+    await page.waitForFunction((a) => document.getElementById('owner').value === a, a1);
+    // the check ran by itself: the status moves on from "Connected" to the check's own answer
+    await page.waitForFunction(() => !/^Connected: |^$/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#status'), /allowance|node|check/i);
+    assert.equal(asked, 1, 'no pop-up on page load');
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test('game kit: a remembered wallet fills the player but does not press Show before a game is given', async () => {
+    const { page, errors } = await open('game-kit/');
+    await page.waitForFunction((a) => document.getElementById('address').value === a, a1);
+    await page.waitForTimeout(500);
+    assert.doesNotMatch(await page.textContent('#status'), /game's address first/);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('switch accounts in the header: no pop-up, and the page follows', async () => {
     const { page, errors } = await open('escrow/?steps=all');
     await page.waitForFunction((a) => document.getElementById('wallet').value === a, a1);
@@ -159,6 +179,22 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await page.close();
     assert.deepEqual(errors, []);
   });
+
+  // Audit AB-039: the tip jar and split the bill have no Connect step of their own; their "who gets paid" box
+  // must still never fill from memory (a value planted in localStorage), only after the person connects.
+  for (const id of ['tip-jar', 'split-bill']) {
+    await t.test(`${id}: a remembered wallet does not fill "who gets paid" on load; picking it in the header does`, async () => {
+      const { page, errors } = await open(`${id}/`);
+      await page.waitForSelector('details.wallet-bar.connected');
+      await page.waitForTimeout(500);
+      assert.equal(await page.inputValue('#to'), '', 'restore from memory left "who gets paid" empty');
+      await openBar(page);
+      await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+      await page.waitForFunction(() => /^1/.test(document.getElementById('to').value));
+      await page.close();
+      assert.deepEqual(errors, []);
+    });
+  }
 
   await t.test('switching back to the second account for the next tests', async () => {
     const { page, errors } = await open('mana-calculator/');

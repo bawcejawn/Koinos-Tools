@@ -727,9 +727,9 @@
       "tagline": "Spot fake look-alike addresses in your history",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {
@@ -740,9 +740,9 @@
       "tagline": "Checked websites and contracts for every Koinos project",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "One checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins.",
-      "page": null
+      "status": "live",
+      "summary": "One checked list of each Koinos project's real websites and contracts, as an open file other tools use, plus paste any link to see if it is real or a look-alike. Fake sites are the top way people lose coins.",
+      "page": "official-links"
     },
     {
       "id": "report-scam",
@@ -764,9 +764,9 @@
       "tagline": "Cancel several risky approvals with one signature",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet.",
-      "page": null,
+      "status": "live",
+      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time.",
+      "page": "allowances",
       "upgrades": "allowances"
     },
     {
@@ -816,9 +816,9 @@
       "tagline": "Check a contract for known Koinos traps before uploading",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.",
-      "page": null
+      "page": "predeploy-check"
     },
     {
       "id": "shop-checkout",
@@ -865,9 +865,9 @@
       "tagline": "One page with your @name, address, QR code and links",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.",
-      "page": null
+      "page": "koinos-card"
     },
     {
       "id": "tidy-balances",
@@ -928,9 +928,9 @@
       "tagline": "Koinos wallets compared in plain words",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe.",
-      "page": null
+      "page": "which-wallet"
     },
     {
       "id": "token-profile",
@@ -1188,9 +1188,9 @@
       "tagline": "Mana, VHP, burn and more, one sentence each",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.",
-      "page": null
+      "page": "glossary"
     },
     {
       "id": "get-koin",
@@ -1200,9 +1200,9 @@
       "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.",
-      "page": null
+      "page": "get-koin"
     },
     {
       "id": "this-week",
@@ -1224,9 +1224,9 @@
       "tagline": "One connect button that never hangs",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do.",
-      "page": null
+      "status": "live",
+      "summary": "A drop-in connect button for apps: spots a missing Kondor, stops waiting after a few seconds and says what to do.",
+      "page": "connect-button-kit"
     },
     {
       "id": "mana-budget",
@@ -1236,9 +1236,9 @@
       "tagline": "How many plays are left, and when more come",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "One function an app calls to tell a player how many actions their Mana allows now and when it refills.",
-      "page": null
+      "page": "mana-budget"
     },
     {
       "id": "fair-game-helpers",
@@ -1248,9 +1248,9 @@
       "tagline": "Fair picks and secret moves for games",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.",
-      "page": null
+      "page": "fair-game-helpers"
     },
     {
       "id": "game-kit",
@@ -1260,9 +1260,9 @@
       "tagline": "Ready contracts for daily check-ins and boards",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.",
-      "page": null
+      "page": "game-kit"
     },
     {
       "id": "why-wont-it-send",
@@ -1272,9 +1272,9 @@
       "tagline": "Find out why a send fails, in plain words",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.",
-      "page": null
+      "page": "why-wont-it-send"
     },
     {
       "id": "got-hacked",
@@ -1419,6 +1419,30 @@
       "status": "planned",
       "summary": "Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.",
       "page": null
+    },
+    {
+      "id": "pocket-signer",
+      "number": 126,
+      "name": "Pocket Signer",
+      "icon": "📲",
+      "tagline": "Open your own key on your phone, sign, then disconnect",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "building",
+      "summary": "An extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server.",
+      "page": null
+    },
+    {
+      "id": "site-tour",
+      "number": 127,
+      "name": "Guided tour",
+      "icon": "🧭",
+      "tagline": "A 4-minute tour of what you can do here",
+      "kind": "guide",
+      "category": "wallet",
+      "status": "live",
+      "summary": "An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.",
+      "page": "site-tour"
     }
   ]
 }
