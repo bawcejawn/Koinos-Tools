@@ -6,7 +6,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
 const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
@@ -132,7 +132,7 @@ function setBusy(busy) {
 // ---------- Kondor ----------
 
 function kondorSigner(address, token) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = token ? { [token]: JSON.parse(JSON.stringify(LAUNCH_TOKEN_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -161,7 +161,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('launch-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -419,7 +419,7 @@ async function runOwnerAction(action, params, ui) {
       return;
     }
     const owner = info.settings.owner;
-    if (!window.kondor || !state.accounts.some((a) => a.address === owner)) {
+    if (!walletReady() || !state.accounts.some((a) => a.address === owner)) {
       throw new Error(`Only the owner can do this. Press Connect Kondor above and share the owner account (${owner}).`);
     }
     const net = pickNetwork();

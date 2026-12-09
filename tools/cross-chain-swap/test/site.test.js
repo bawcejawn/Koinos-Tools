@@ -85,7 +85,7 @@ test('links carry the offer only: never a node, so nobody can point the page at 
 });
 
 test('signing: Kondor for Koinos, the EIP-1193 wallet for EVM; reads never go through the wallet', () => {
-  assert.match(app, /window\.kondor\.getSigner\(/);
+  assert.match(app, /walletSigner\(/);
   assert.match(app, /sendEvmTx\(\{ wallet: window\.ethereum,/);
   assert.doesNotMatch(app, /submit_transaction|eth_sendRawTransaction/);
   assert.doesNotMatch(app, /ethereum\.request\(\{ method: 'eth_(call|getBalance|getCode)'/);

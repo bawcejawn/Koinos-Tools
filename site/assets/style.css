@@ -374,6 +374,9 @@ details.wallet-bar.connected > summary { color: var(--good, #1a7f37); }
 .wallet-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: var(--good, #1a7f37); box-shadow: 0 0 0 3px rgba(26, 127, 55, .18); vertical-align: middle; }
 .wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .wallet-row select.account-pick { width: auto; min-width: 11rem; }
+.wallet-row details.kondor-sites { margin-top: .4rem; font-size: .9rem; }
+.wallet-row details.kondor-sites summary { cursor: pointer; color: var(--muted); }
+.wallet-row details.kondor-sites ol { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
 .wallet-row button.small { padding: .3rem .7rem; font-size: .9rem; }
 .kondor-wait { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .25rem 0; }
 #kondor-cancel { min-height: 44px; }
@@ -816,6 +819,9 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Pocket Signer link: the bar shown while Pocket Signer has a request open (site/assets/pocket-link.js) */
+.pocket-wait { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; max-width: calc(100% - 2rem); padding: .6rem .9rem; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, #ccd); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 
 /* Game kit: a game's top 10 */
 .game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }

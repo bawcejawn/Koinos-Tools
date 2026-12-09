@@ -130,9 +130,28 @@ keys at run time). It is the only place with a key box, and it lives alone on it
 on bawcejawn.github.io: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
 Its rules, checked by its tests: the key stays in a KeySession's private field, never stored, logged or sent;
 Disconnect, leaving the page or 5 quiet minutes zero it; nothing is signed before Sign in its own "Check before you
-sign" box, not even a Mana dry run; a session signs only sends it built and checked, and wallet proofs, never a raw
-hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
+sign" box, not even a Mana dry run; a session signs only sends it built and checked, transactions a linked page asked
+for (below), and wallet proofs, never a raw hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
 the independent review.
+
+Pocket Signer is also in every page's Connect wallet menu ("Use Pocket Signer", Carl 2026-12-08: "use it with every
+tool"). `site/assets/pocket-link.js` opens it in its own tab from a click and talks to it only with postMessage
+(protocol in `tools/pocket-signer/src/link.js`): the page gets the address the person shares, and transactions the
+person checked in Pocket Signer's own box and signed there; the key never comes to this site. Pocket Signer answers
+only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), refuses any other opener, and signs a
+page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
+Same-origin rules (A Few Pools review, 2026-12-09): every Pages site of one GitHub account or organization shares one
+origin, and a page on the same origin can script the key tab. So the `Pocket-Signer` organization has exactly one repo
+with Pages on (`pocket-signer.github.io`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
+`https://bawcejawn.github.io` is allowed only for Koinos Tools: no other `bawcejawn` repo may have Pages turned on (or
+Koinos Tools moves to its own domain, and only that is allowed). A linked page may ask only for contract calls, never
+a contract upload. The key page is published from a pinned Koinos-Tools commit (`publish.yml` in the Pocket Signer
+repo), never from `main` on a timer, so a merge here changes nothing live until that pin moves; its export checks the
+koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
+
+Pages that sign never call `window.kondor.getSigner` themselves: they use `walletSigner(address)` and
+`walletReady()` from `site/assets/wallet.js` (Kondor or Pocket Signer, whichever the person connected;
+`tests/wallet-bar.test.js` checks every page).
 
 ## Starting a new tool: the starter kit (`tools/kit/`)
 
@@ -310,8 +329,8 @@ npm run token-grades  # grade the next tokens for the Every token, graded list (
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
 npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every 30 minutes)
 npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer/out/
-npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames (needs Playwright's Chromium)
-npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, then its page sending there (needs Docker)
+npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; plus "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect (needs Playwright's Chromium)
+npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)

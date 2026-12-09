@@ -4,8 +4,10 @@
 // Safety rules this file keeps:
 //  - The key is only ever held inside a KeySession, in a private field. Nothing here writes it to storage,
 //    sends it over the network, or logs it. disconnect() overwrites the key's bytes with zeros and drops it.
-//  - A session can sign only two things: a transaction (the caller shows "Check before you sign" first and
-//    must pass the same transaction it showed), and a "Koinos wallet proof" message (tools/wallet-proof).
+//  - A session can sign only three things: a send built here (the caller shows "Check before you sign" first and
+//    must pass the same transaction it showed), a transaction a Koinos Tools page asked for (src/link.js checks
+//    its id, its actions and that it is for this key, and the page shows it in the same box first), and a
+//    "Koinos wallet proof" message (tools/wallet-proof).
 //    It never signs a raw hash or a free-form message, so no page can get a signature for something else.
 //  - Sends are built here with koilib's BUILT-IN token ABI (tools/pay-links buildPayOperation), and the
 //    signed transaction is checked field by field against what was built before it is sent.
@@ -15,6 +17,7 @@
 import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
+import { checkRequestedTransaction } from './link.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 
 export { isMainnetChainId };
@@ -161,6 +164,16 @@ export class KeySession {
       getAddress: () => this.address,
       signTransaction: async (tx) => this.#live().signTransaction(tx),
     };
+  }
+
+  /**
+   * Signs a transaction a Koinos Tools page asked for, after the person checked it and pressed Sign. Checks it
+   * again here (src/link.js: this key's own, on `chainIds`, id and actions match), so nothing else can be signed.
+   */
+  async signRequested(transaction, { chainIds }) {
+    const tx = await checkRequestedTransaction(transaction, { address: this.address, chainIds });
+    const signer = this.#live();
+    return JSON.parse(JSON.stringify(await signer.signTransaction(tx)));
   }
 
   /** Signs a "Koinos wallet proof" message (tools/wallet-proof); refuses anything else. */
