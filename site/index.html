@@ -22,12 +22,20 @@
       <li>📖 Open source, MIT licensed</li>
       <li id="hub-totals" hidden></li>
     </ul>
+    <div class="hero-banners">
     <a class="book-banner" href="./book/">
       <span class="book-emoji" aria-hidden="true">📖</span>
       <span><strong>New to crypto? Read the picture book</strong>
         <span class="sub">Sam's Big Koinos Day: every tool, in pictures and easy words.</span></span>
       <span class="go">Read it →</span>
     </a>
+    <a class="book-banner pocket-banner" href="https://pocket-signer.github.io/" target="_blank" rel="noopener">
+      <span class="book-emoji" aria-hidden="true">📱</span>
+      <span><strong>On your phone? Use Pocket Signer</strong>
+        <span class="sub">A wallet for any browser: open your own key, send, then disconnect. Nothing is stored.</span></span>
+      <span class="go">Open it →</span>
+    </a>
+    </div>
     <p class="book-share">Share the book: <code id="book-link">https://sams-koinos-book.github.io/</code>
       <button type="button" class="copy" data-copy="book-link">Copy link</button></p>
   </header>
@@ -45,13 +53,17 @@
         <a class="task" href="./koin-usd-price/"><span class="tool-icon" aria-hidden="true">💲</span><span>See a price, or swap</span></a>
         <a class="task" href="./health-board/"><span class="tool-icon" aria-hidden="true">🩺</span><span>Is Koinos running well?</span></a>
         <a class="task" href="./community-polls/"><span class="tool-icon" aria-hidden="true">🗳️</span><span>Run a poll or a giveaway</span></a>
-        <a class="task" href="#group-developer"><span class="tool-icon" aria-hidden="true">🛠️</span><span>Build a Koinos app</span></a>
+        <a class="task" href="contents/?group=developer"><span class="tool-icon" aria-hidden="true">🛠️</span><span>Build a Koinos app</span></a>
       </div>
       <p class="hint">A swap is a <a href="./swap-links/">swap link</a>. A person-to-person escrow on this site is not on mainnet yet. For a real one today, use <a href="https://afewpools.com/escrow.html" rel="noopener">A Few Pools</a>.</p>
     </section>
+    <section class="hub-groups" aria-labelledby="groups-title">
+      <h2 id="groups-title">Browse by group</h2>
+      <div id="group-cards" class="group-cards"></div>
+    </section>
     <section class="all-tools" aria-labelledby="all-title">
-      <h2 id="all-title">All tools</h2>
-      <p class="hint"><a href="contents/">📑 See the table of contents</a>: every tool on one page, sorted by what you want to do.</p>
+      <h2 id="all-title">Find any tool</h2>
+      <p class="hint">Type what you want to do, or <a href="contents/">📑 open the table of contents</a>: every tool on one page.</p>
       <div id="tools" aria-live="polite">Loading the tool list…</div>
       <noscript>Turn on JavaScript to see the tool list, or read it in the README on GitHub.</noscript>
     </section>
