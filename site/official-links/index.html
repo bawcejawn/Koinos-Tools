@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Official links · Koinos Tools</title>
+  <meta name="description" content="One checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔗</span><h1>Official links</h1></div>
+    <p class="tagline">Checked websites and contracts for every Koinos project.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Paste any link</li><li>Open file for apps</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>The real website and contracts of every Koinos project, checked by us. Paste any link to see if it is the real site, a fake made to look like one, or a site we do not know.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Fake sites are the top way people lose coins. A fake looks exactly like the real one, and one swapped letter in the address is easy to miss.</p>
+        <p class="example"><strong>Example:</strong> you get a message: "KoinDX airdrop, claim at k0indx.com". You paste it here and it says: this is NOT KoinDX. You close it.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a link someone sent you, then press <strong>Check this link</strong>.</li>
+      <li>Green is the real site. Red is a fake: close it. Grey means we do not know it.</li>
+      <li>Or pick a project below and open its real site from here.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase, and it never opens the link you paste. It only compares it with our list.</p>
+
+    <section aria-label="Is this link real?">
+      <div class="form">
+        <label for="link">Link or address</label>
+        <div class="row">
+          <input id="link" type="text" placeholder="https://... or 1..." autocomplete="off" spellcheck="false" maxlength="300">
+          <button id="check" type="button">Check this link</button>
+        </div>
+      </div>
+      <div class="demos" id="demos">
+        <span class="hint">Try:</span>
+        <button type="button" class="secondary" data-demo="https://afewpools.com">afewpools.com</button>
+        <button type="button" class="secondary" data-demo="https://k0indx.com/airdrop">k0indx.com/airdrop</button>
+        <button type="button" class="secondary" data-demo="https://koinos.io.claim-now.xyz">koinos.io.claim-now.xyz</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="verdict" class="link-verdict" hidden></div>
+    </section>
+
+    <h2>Every project's real sites</h2>
+    <label for="filter" class="hint">Find a project</label>
+    <input id="filter" type="search" placeholder="KoinDX, Kondor, vETH..." autocomplete="off" maxlength="40">
+    <div id="projects" class="project-grid"></div>
+    <p class="hint">Missing a project? <a href="https://github.com/bawcejawn/Koinos-Tools/issues/new?title=Official%20link%3A%20">Tell us</a>, with where the project itself shows its address.</p>
+
+    <h2>Code example</h2>
+    <p>Use the same list and check in your own app or bot (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkLink } from './tools/official-links/src/official-links.js';
+
+const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/official-links/links.json')).json();
+const r = checkLink('https://k0indx.com/airdrop', list);
+console.log(r.level, r.text); // danger This is NOT KoinDX...</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The list is an open file, <a href="links.json">links.json</a> (standard <code>koinos-official-links/1</code>):
+          each project's sites and contracts. It is built from this site's checked lists: the
+          <a href="../token-list/">verified token list</a>, the <a href="../known-contracts/">known contracts</a> and the
+          <a href="../upgrade-transparency/">upgrade watch list</a>, plus a hand-checked list of projects.</li>
+        <li>A link is real when its site and path are on the list. It is a fake when it uses the same name on another
+          domain, swaps look-alike letters (0 for o, rn for m), is one letter off, uses letters from other alphabets,
+          starts with a real address and then goes elsewhere (koinos.io.claim-now.xyz), or hides its address before an @.
+          On GitHub, X and the Chrome Web Store the account or listing name is checked too.</li>
+        <li>Nothing is opened or sent: the check runs in your browser against this site's own file.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Each project shows its own links, and the <a href="https://docs.koinos.io" target="_blank" rel="noopener noreferrer">Koinos docs</a> list the chain's
+        own sites. Nothing put them in one checked place with a look-alike check. Code and tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/official-links">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

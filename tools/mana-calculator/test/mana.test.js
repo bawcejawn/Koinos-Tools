@@ -9,7 +9,8 @@ test('parseAmount reads plain numbers into rc', () => {
   assert.equal(parseAmount('1.5'), 150_000_000n);
   assert.equal(parseAmount(' 0.00000001 '), 1n);
   assert.equal(parseAmount('.5'), 50_000_000n);
-  assert.equal(parseAmount('1,250'), 1250n * M);
+  assert.equal(parseAmount('1,250.5'), 125_050_000_000n);
+  assert.throws(() => parseAmount('1,250'), /dot for decimals/, '1,250 could mean 1.25 (AB-037)');
   assert.equal(parseAmount('3.'), 3n * M);
   for (const bad of ['', 'abc', '-1', '1e5', '0.000000001', '1.2.3', '0x10', '9999999999999']) {
     assert.throws(() => parseAmount(bad), /Type a number/, bad);

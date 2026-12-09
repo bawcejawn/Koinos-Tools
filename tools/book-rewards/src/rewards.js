@@ -14,7 +14,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances } from '../../allowances/src/sealed.js';
 import {
-  checkHeader, checkNetwork, checkSetupProof, checkedSigner, refuser, sha256Hex, signAndSend,
+  checkHeader, checkNetwork, checkSetupProof, checkedSigner, refuser, sha256Hex, signAndSend, MAINNET_CHAIN_ID,
 } from '../../token-lock/src/lock.js';
 import { ENTRY, REWARD_TOKEN_ABI } from './abi.js';
 import { FLOUR_CODE } from '../../book-flour/src/code.js';
@@ -227,6 +227,67 @@ export async function hasClaimed(provider, token, account, drop) {
   if (!DROP_ID.test(String(drop))) throw new Error('Airdrop: unknown id.');
   const { result } = await tokenContract(token, provider).functions.has_claimed({ account, drop });
   return Boolean(result?.value);
+}
+
+// The book's coins on mainnet (the same as MAINNET_BUN / MAINNET_FLOUR in book-flour; a test checks): on mainnet a
+// wallet claims only these, never a look-alike set up from the same template.
+export const MAINNET_BOOK_TOKENS = Object.freeze({ BUN: '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc', FLOUR: '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb' });
+
+/**
+ * Every airdrop of a proven reward token (BUN or FLOUR), and whether this wallet can claim it:
+ * { symbol, decimals, balance, drops: [{ id, amount, needsBalance, maxClaims, claims, claimed, full, needsMore }] }.
+ */
+export async function claimStatus({ provider, nodeUrl }, token, account) {
+  if (!ADDRESS.test(String(account))) throw new Error('Wallet: not a Koinos address.');
+  const read = await readRewardToken({ provider, nodeUrl }, token);
+  if (!read.isRewardToken || !read.sealed || !read.proven || read.notSetUp) throw new Error(read.reason ?? 'That is not a proven reward token.');
+  const c = tokenContract(token, provider);
+  const { result: b } = await c.functions.balance_of({ owner: account });
+  const balance = big(b?.value);
+  const drops = [];
+  for (const d of read.info.drops) {
+    const claimed = await hasClaimed(provider, token, account, d.id);
+    drops.push({ ...d, claimed, full: d.maxClaims > 0n && d.claims >= d.maxClaims, needsMore: balance < d.needsBalance });
+  }
+  return { symbol: read.info.symbol, decimals: read.info.decimals, balance, drops };
+}
+
+/**
+ * Claims one airdrop for the signer's OWN wallet, which signs and pays its own Mana (no sponsor). For the person's
+ * own wallet in Kondor, e.g. the owner wallet that adds the first pool liquidity. Checks the token is proven, the
+ * airdrop exists, this wallet has not claimed it, it is not full and the wallet holds what it needs, then that the
+ * signed transaction is exactly this one claim. Returns { transactionId, ... } from signAndSend.
+ */
+export async function claimWithWallet({ provider, nodeUrl, signer, token, drop, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
+  const account = signer.getAddress();
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  if (chainId === MAINNET_CHAIN_ID && !Object.values(MAINNET_BOOK_TOKENS).includes(token)) throw new Error('On mainnet only the book\'s real BUN and FLOUR can be claimed here. Nothing was sent.');
+  if (!DROP_ID.test(String(drop))) throw new Error('Airdrop: unknown id. Nothing was sent.');
+  const status = await claimStatus({ provider, nodeUrl }, token, account);
+  const d = status.drops.find((x) => x.id === drop);
+  if (!d) throw new Error(`${status.symbol} has no airdrop called "${drop}". Nothing was sent.`);
+  if (d.claimed) throw new Error(`This wallet already claimed ${status.symbol} "${drop}". Each wallet claims each airdrop once. Nothing was sent.`);
+  if (d.full) throw new Error(`Every ${status.symbol} "${drop}" claim is taken. Nothing was sent.`);
+  if (d.needsMore) throw new Error(`"${drop}" is only for wallets that already hold ${status.symbol}. Claim another ${status.symbol} airdrop first. Nothing was sent.`);
+  const operations = JSON.parse(JSON.stringify([await buildClaim({ token, account, drop })]));
+  const verify = (tx, extra) => verifyClaimTransaction(tx, { account, token, operations }, { chainId, network, ...extra });
+  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: account } });
+  for (const o of operations) await transaction.pushOperation(o);
+  verify(transaction.transaction, {});
+  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  return { ...sent, symbol: status.symbol, amount: d.amount, decimals: status.decimals };
+}
+
+/** Throws unless tx is the wallet's own single claim on this token, exactly as built, paid by the wallet. */
+export function verifyClaimTransaction(tx, { account, token, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, account, expect, refuser);
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 1 || Object.keys(ops[0] ?? {}).length !== 1) refuser('it must be exactly one claim');
+  const c = ops[0].call_contract;
+  if (!c || c.contract_id !== token || Number(c.entry_point) !== ENTRY.claim) refuser('it is not a claim on this token');
+  if (!same(ops, operations)) refuser('the operations were changed');
 }
 
 export { ENTRY, REWARD_TOKEN_ABI };

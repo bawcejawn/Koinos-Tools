@@ -148,6 +148,9 @@ a.try:hover, a.try:focus-visible { border-color: var(--accent); }
 .ws-coin { background: var(--soft); border-radius: 999px; padding: .1rem .6rem; font-size: .88rem; font-weight: 600; }
 .ws-coin.lp { background: #e5f7ef; color: #14683a; }
 .ws-coin.practice { background: #fff; border: 1.5px dashed #b59af0; color: #4a3a7a; }
+.ws-coin.real { background: #e5f7ef; color: #14683a; border: 1.5px solid #3fbf78; }
+.ws-real { align-items: center; }
+.ws-label { font-size: .85rem; font-weight: 700; color: #14683a; }
 .soon-cards li { display: block; }
 .soon-cards .soon-tag { display: block; margin-top: .15rem; }
 .ws-coin.empty { font-weight: 400; color: var(--muted); }
@@ -169,6 +172,8 @@ a.try:hover, a.try:focus-visible { border-color: var(--accent); }
 .act-say.good { color: #14683a; font-weight: 700; }
 .act-say.oops { color: #8b1e12; font-weight: 600; }
 .act-say.flash { background: #e5f7ef; border-radius: 10px; padding: .4rem .6rem; animation: pop .35s; }
+.act-say.oops.flash { background: #fde8e6; }
+.act-say.oops:not(.flash) { background: #fde8e6; border-radius: 10px; padding: .4rem .6rem; }
 .act-hint { color: #4a3f66; font-size: .95rem; }
 .act-big { font-size: 1.1rem; font-weight: 700; }
 .act-title { font-weight: 700; }
@@ -218,7 +223,8 @@ a.real-tool .try-icon { font-size: 1rem; }
   .action-title { color: #c9b8ff; }
   .act-hint { color: #c4bce0; }
   .act-say.good { color: #5fd394; }
-  .act-say.oops { color: #ff9a8a; }
+  .act-say.oops { color: #ffb3a8; }
+  .act-say.oops:not(.flash), .act-say.oops.flash { background: #4a1d18; }
   .ws-warn { background: #3a2c08; color: #ffe3a0; }
 }
 .preview, .perm, .act-table, .act-addr, .key-box, .act-field input { color: #1c1c22; }
@@ -257,3 +263,12 @@ a.real-tool .try-icon { font-size: 1rem; }
 .toc-steps { font-size: .85rem; color: var(--muted); }
 .toc-bonus { background: #fff4d6; }
 .action.bonus { border-color: #e0a100; }
+
+/* PRACTICE vs REAL, plain at a glance (Carl, 2026-12-08) */
+.kind-tag { display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: .03em; border-radius: 999px; padding: .05rem .5rem; vertical-align: middle; }
+.kind-tag.practice { background: #fff; color: #4a3a7a; border: 1.5px dashed #b59af0; }
+.preview-kind { margin: 0 0 .3rem; font-size: .85rem; font-weight: 800; }
+.preview.practice .preview-kind { color: #4a3a7a; }
+.preview.real { border-color: #14683a; }
+.preview.real .preview-kind, .real-kind { color: #14683a; }
+.real-kind { margin: .3rem 0 0; font-size: .85rem; font-weight: 800; }

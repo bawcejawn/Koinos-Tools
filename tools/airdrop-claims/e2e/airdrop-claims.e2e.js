@@ -20,6 +20,7 @@ import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { CLAIMS_ABI } from '../src/abi.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, SetupError, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
+import { claimsUploadKoin, deployClaims } from '../src/deploy.js';
 import {
   CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
   planClaimTransactions, readCampaign, readClaims, readInfo,
@@ -90,7 +91,22 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const plan = await planClaimTransactions({ contract: plainKey.getAddress(), token: TKN, creator: A, rows: [{ address: B, amount: 1n }], nextId: pi.nextId });
     await assert.rejects(send(alice, plan.transactions[0]), /not uploaded with its code locked/);
 
-    await send(claimsKey, [deployOperation(CLAIMS, bytecode)]);
+    // The set-up the page does (Carl's way on mainnet): refused from a used account, then from the NEW one.
+    const used = await chain.newAccount({ koin: '100', token: '0' });
+    used.provider = provider;
+    const koin = new Contract({ id: KOIN, abi: utils.tokenAbi, provider });
+    await send(used, [(await koin.functions.transfer({ from: used.getAddress(), to: A, value: '1' }, { onlyOperation: true })).operation]);
+    await assert.rejects(deployClaims({ provider, nodeUrl: chain.rpcUrl, signer: used, bytecode, network: 'test' }), /already sent transactions|already has a contract/);
+    await assert.rejects(deployClaims({ provider, nodeUrl: chain.rpcUrl, signer: claimsKey, bytecode: Uint8Array.from([...bytecode, 0]), network: 'test' }), /not the build Koinos Tools publishes/);
+    await assert.rejects(deployClaims({ provider, nodeUrl: chain.rpcUrl, signer: claimsKey, bytecode, network: 'mainnet' }), /not Koinos mainnet/);
+    const need = await claimsUploadKoin(chain.rpcUrl, bytecode);
+    const done = await deployClaims({ provider, nodeUrl: chain.rpcUrl, signer: claimsKey, bytecode, network: 'test', waitMs: 60_000 });
+    assert.equal(done.contract, CLAIMS);
+    // The KOIN the page asks for covers the upload, with at most a few percent to spare (so little KOIN gets stuck).
+    t.diagnostic(`upload used ${done.rcUsed} Mana; the page asks for ${need}`);
+    assert.ok(need >= done.rcUsed, `estimate ${need} below what the upload used (${done.rcUsed})`);
+    assert.ok(need <= (done.rcUsed * 110n) / 100n + 10_000_000n, `estimate ${need} more than 10% over what the upload used (${done.rcUsed})`);
+    await assert.rejects(deployClaims({ provider, nodeUrl: chain.rpcUrl, signer: claimsKey, bytecode, network: 'test' }), /already has a contract/);
     const i = await readInfo(provider, CLAIMS);
     assert.equal(i.template, TEMPLATE);
     assert.equal(i.codeLocked, true);
@@ -774,6 +790,21 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await bal(ER), 7n * E8);
     assert.match(await page.textContent('#claims-rows'), /Claimed/);
 
+    // AB-016: a link that names a node which says it is mainnet is refused before anything is read or signed.
+    let lyingCalls = 0;
+    await page.route('http://localhost:9/lying-node/**', (route) => {
+      lyingCalls += 1;
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { chain_id: MAINNET_CHAIN_ID } }) });
+    });
+    const signedBefore = signRequests;
+    await page.goto(`${base}/airdrop-claims/?steps=all&node=${encodeURIComponent('http://localhost:9/lying-node/')}&id=${id}&address=${ER}`);
+    assert.equal(await page.inputValue('#network'), 'custom');
+    await page.click('#find');
+    await page.waitForFunction(() => /"Another node" is for test chains only, and this one says it is Koinos mainnet/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.ok(lyingCalls >= 1, 'the page asked the lying node its chain id');
+    assert.equal(signRequests, signedBefore, 'nothing was signed');
+    await page.unroute('http://localhost:9/lying-node/**');
+
     // 3. A first-come airdrop on the claim page: Dave sees the curve, starts it; Erin claims the first share.
     wallet = dave;
     await page.goto(`${base}/airdrop-claims/?steps=all&node=${encodeURIComponent(chain.rpcUrl)}&contract=${CLAIMS}`);
@@ -821,6 +852,30 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.locator('#open-rows tr', { hasText: `#${fcId}` }).locator('button.claim').click();
     await page.waitForFunction(() => /^Claimed 1 airdrop/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
     assert.equal(await bal(ER), erBefore + 30n * E8);
+
+    // 3. Set up a second claims contract from the claim page (what Carl does once on mainnet), from a NEW account.
+    const fresh2 = new Signer({ privateKey: randomBytes(32), provider });
+    await chain.fund(fresh2.getAddress(), { koin: '100', token: '0' });
+    wallet = fresh2;
+    await page.click('#setup-box summary');
+    await page.waitForFunction(() => /needs about [\d.]+ KOIN/.test(document.querySelector('#setup-cost').textContent), null, { timeout: 30_000 });
+    await page.click('#setup-connect');
+    await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length > 1);
+    await page.selectOption('#setup-account', fresh2.getAddress());
+    await page.click('#setup');
+    await page.waitForFunction(() => /Tick/.test(document.querySelector('#setup-status').textContent));
+    await page.check('#setup-confirm');
+    const signsBefore = signRequests;
+    await page.click('#setup');
+    await page.waitForFunction(() => /^Done: the claims contract is at/.test(document.querySelector('#setup-status').textContent), null, { timeout: 120_000 });
+    assert.equal(signRequests, signsBefore + 2); // the free test run, then the upload
+    assert.equal(await page.inputValue('#contract'), fresh2.getAddress());
+    const second = await readInfo(provider, fresh2.getAddress());
+    assert.equal(second.codeLocked, true);
+    // Pressed again: the address has a contract now, so nothing is sent.
+    await page.click('#setup');
+    await page.waitForFunction(() => /already has a contract/.test(document.querySelector('#setup-status').textContent), null, { timeout: 60_000 });
+    assert.equal(signRequests, signsBefore + 2); // no new pop-up
     assert.deepEqual(problems, []);
   });
 });

@@ -139,7 +139,21 @@
     </section>
 
     <section class="step-card">
-    <h3>6. Check and share</h3>
+    <h3>6. Claim BUN and FLOUR with your own wallet</h3>
+    <div class="form">
+      <p class="hint">For any wallet in Kondor, like the owner wallet that adds the first pool liquidity. Each wallet claims each airdrop once. Your wallet uses its own Mana: about 1.5 KOIN worth a claim, which comes back by itself (no KOIN is spent). The sponsor is only for readers.</p>
+      <label for="cl-wallet">Wallet</label>
+      <select id="cl-wallet" class="wallet-pick"><option value="">Connect Kondor first</option></select>
+      <label for="cl-token">Coin</label>
+      <select id="cl-token"><option value="BUN">BUN</option><option value="FLOUR">FLOUR</option></select>
+      <div class="row"><button type="button" id="cl-load" class="secondary" disabled>Show my airdrops</button></div>
+    </div>
+    <ul id="cl-list" class="findings"></ul>
+    <p id="cl-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card">
+    <h3>7. Check and share</h3>
     <div class="form">
       <label for="check-address">Any BUN, FLOUR or sponsor address</label>
       <div class="row">
