@@ -18,6 +18,7 @@ import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/deploy.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -57,7 +58,7 @@ async function pickNode() {
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id.');
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
@@ -701,7 +702,7 @@ const setup = { accounts: [], bytecode: null, busy: false };
 const setupSay = (text, kind = '') => { $('setup-status').className = `result ${kind}`.trim(); $('setup-status').textContent = text; };
 const SETUP_STEPS = {
   check: 'Checking the network, the code and the NEW account…',
-  estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: approve the upload from the NEW account…',
   send: 'Sending…',
   wait: 'Sent. Waiting for a block…',
@@ -722,7 +723,7 @@ async function setupNode() {
   if (!urls.length) throw new Error('Pick a network.');
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could

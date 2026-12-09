@@ -8,6 +8,7 @@ import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js'
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { keepNodes, report } from '../assets/viewer.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -108,8 +109,8 @@ async function start() {
     const l = await loadLists();
     say('Connecting to the node…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const ctx = makeContext({ chainId, files: l.files, notes: l.notes, registry: l.registry, abis: l.abis, chain: { url } });
     state = { owner, url, choice, chainId, ctx, items: [], next: null, done: false };
     await readPage();
@@ -158,7 +159,7 @@ function itemLinks(item) {
     explain.searchParams.set('id', item.id);
     if (state.choice === 'local') explain.searchParams.set('network', 'local');
     p.append(el('a', { href: explain.href, text: 'Explain this transaction' }));
-    if (state.chainId === MAINNET_CHAIN_ID) {
+    if (isMainnetChainId(state.chainId)) {
       for (const x of EXPLORERS) p.append(el('a', { href: x.tx(item.id), target: '_blank', rel: 'noopener noreferrer', text: `Open in ${x.name}` }));
     }
   }

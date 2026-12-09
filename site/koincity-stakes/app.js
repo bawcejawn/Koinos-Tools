@@ -8,6 +8,7 @@ import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, nice, report } from '../assets/viewer.js';
 import { remembered } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 
 const NODES = {
@@ -87,22 +88,22 @@ async function show() {
   try {
     say('Connecting to the node…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     let tokenList = null;
     try {
       const res = await fetch(new URL('../token-list/mainnet.json', location.href), { cache: 'no-cache' });
       if (res.ok) tokenList = await res.json();
     } catch { /* the view says the tokens were not checked */ }
-    if (chainId === MAINNET_CHAIN_ID) contracts = MAINNET;
+    if (isMainnetChainId(chainId)) contracts = MAINNET;
     const v = await readKoinCity({
       url, owner, contracts, tokenList,
       onProgress: (s) => say(s.step === 'locks' ? 'Reading token locks…' : `Reading pools (${s.done} of ${s.total})…`),
     });
     // A mainnet node always means KoinCity's own contracts, even if other addresses were pasted under Advanced.
-    if (chainId === MAINNET_CHAIN_ID) contracts = MAINNET;
-    Object.assign(view, { v, url, contracts, network: chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test', choice });
-    render(v, choice, chainId === MAINNET_CHAIN_ID);
+    if (isMainnetChainId(chainId)) contracts = MAINNET;
+    Object.assign(view, { v, url, contracts, network: isMainnetChainId(chainId) ? 'mainnet' : 'test', choice });
+    render(v, choice, isMainnetChainId(chainId));
     say(`Done: ${new Date().toLocaleString()}.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read KoinCity: '), 'bad');
@@ -261,7 +262,7 @@ function kondorSigner(address) {
 }
 
 const STEPS = {
-  estimate: 'Kondor opens for a free test run: the node only tries it, it is not put in a block. Accept it…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it…',
   sign: 'Kondor opens again: this is the real one. Check it and accept…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',

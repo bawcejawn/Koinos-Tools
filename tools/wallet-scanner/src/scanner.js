@@ -23,6 +23,7 @@ import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { indexReports, reportLine, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -418,7 +419,7 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  */
 export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, scamReports = null, apps = [], notes = [] } = {}) {
   const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
-  const onMainnet = chainId === MAINNET_CHAIN_ID;
+  const onMainnet = isMainnetChainId(chainId);
   const list = forThisChain(tokenList) ? tokenList : null;
   const k = {
     chainId,
@@ -764,8 +765,8 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   onProgress({ step: 'node' });
   const chainId = await readChainId(url, opts);
   if (!chainId) throw new Error('The node did not give its chain id.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
   const checked = checkFiles(files);
   const knowledge = buildKnowledge({ chainId, ...checked.files, apps: KNOWN_APPS, notes: [...notes, ...checked.notes] });
   const failed = [];
@@ -778,7 +779,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   const activity = await readActivity(url, owner, { maxEntries: max.historyEntries, pageSize: max.historyPage, ...opts });
 
   // Tokens: well-known ones, ones it approved, ones that moved, and any the person typed.
-  const base = chainId === MAINNET_CHAIN_ID ? MAINNET_BASE_TOKENS : [];
+  const base = isMainnetChainId(chainId) ? MAINNET_BASE_TOKENS : [];
   const candidates = [];
   for (const a of [...base, ...activity.approved, ...extraTokens, ...activity.tokens]) {
     if (typeof a === 'string' && a !== owner && !candidates.includes(a)) candidates.push(a);

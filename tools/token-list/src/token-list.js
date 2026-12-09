@@ -11,6 +11,7 @@
 // by its author, Carl (bawcejawn), and rewritten and extended for this repo.
 
 import { sameNameCheck } from './same-names.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const STANDARD = 'koinos-token-list/1';
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -109,7 +110,7 @@ export function validateList(list) {
   if (!DATE.test(list.updated ?? '')) fail(errors, 'list', 'updated must be a YYYY-MM-DD date');
   if (typeof list.network !== 'string' || !list.network) fail(errors, 'list', 'network is missing');
   if (typeof list.chainId !== 'string' || !list.chainId) fail(errors, 'list', 'chainId is missing');
-  if (list.network === 'mainnet' && list.chainId !== MAINNET_CHAIN_ID) fail(errors, 'list', 'chainId is not the Koinos mainnet chain id');
+  if (list.network === 'mainnet' && !isMainnetChainId(list.chainId)) fail(errors, 'list', 'chainId is not the Koinos mainnet chain id');
   if (!Array.isArray(list.tokens)) return [...errors, 'list: tokens must be an array'];
   if (!Array.isArray(list.lookalikes ?? [])) return [...errors, 'list: lookalikes must be an array'];
 

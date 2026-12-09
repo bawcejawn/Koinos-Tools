@@ -449,6 +449,22 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
+  "id": "fair-game-helpers",
+  "page": "fair-game-helpers",
+  "name": "Fair game helpers",
+  "icon": "🎲",
+  "tagline": "Fair picks and secret moves for games",
+  "category": "developer"
+ },
+ {
   "id": "game-kit",
   "page": "game-kit",
   "name": "Game kit",

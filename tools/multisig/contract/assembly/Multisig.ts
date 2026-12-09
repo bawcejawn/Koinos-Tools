@@ -34,6 +34,13 @@ const MAX_TOTAL_ARGS_BYTES: i32 = 4096; // all calls of one proposal together: i
 const LIST_BYTES: i32 = 32768; // a page of proposals stops before about this many bytes of call arguments
 const MAX_LIST: u32 = 20;
 const REPLACE_OWNER_ENTRY: u32 = 0xe67d169a; // first 4 bytes of sha256("replace_owner"); a test checks it
+// Token methods whose first field is the account whose coins move (KCS-4 / KCS-5): transfer, approve, burn,
+// transfer_from, set_approval_for_all. A test checks each against sha256(name).
+const TRANSFER_ENTRY: u32 = 0x27f576ca;
+const APPROVE_ENTRY: u32 = 0x74e21680;
+const BURN_ENTRY: u32 = 0x859facc5;
+const TRANSFER_FROM_ENTRY: u32 = 0x86c8ccd7;
+const APPROVAL_FOR_ALL_ENTRY: u32 = 0x20442216;
 
 const INFO_SPACE_ID = 0;
 const PROPOSALS_SPACE_ID = 1;
@@ -97,6 +104,91 @@ function txId(): Uint8Array {
   const v = System.getTransactionField("id");
   System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
   return v!.bytes_value;
+}
+
+// True if `needle` appears anywhere in `hay`.
+function containsBytes(hay: Uint8Array, needle: Uint8Array): bool {
+  if (needle.length == 0 || hay.length < needle.length) return false;
+  for (let s = 0; s <= hay.length - needle.length; s++) {
+    let k = 0;
+    while (k < needle.length && hay[s + k] == needle[k]) k++;
+    if (k == needle.length) return true;
+  }
+  return false;
+}
+
+// Reads one varint at `pos[0]` into `out[0]`, only if written in its shortest form (no padded copies).
+function readVarint(b: Uint8Array, pos: i32[], out: u64[]): bool {
+  let v: u64 = 0;
+  let shift: u32 = 0;
+  let p = pos[0];
+  const start = p;
+  while (true) {
+    if (p >= b.length || shift > 63) return false;
+    const x = b[p++];
+    if (shift == 63 && x > 1) return false;
+    v |= (<u64>(x & 0x7f)) << shift;
+    if ((x & 0x80) == 0) {
+      if (x == 0 && p - start > 1) return false;
+      break;
+    }
+    shift += 7;
+  }
+  pos[0] = p;
+  out[0] = v;
+  return true;
+}
+
+// True only if `args` is plain protobuf with field 1 present exactly once as a 25-byte value equal to `self`, every
+// field number used at most once, and only varint (0) or length-delimited (2) fields.
+function fromIsSelfOnly(args: Uint8Array, self: Uint8Array): bool {
+  const seen = new Set<u64>();
+  const pos: i32[] = [0];
+  const out: u64[] = [0];
+  let from = false;
+  while (pos[0] < args.length) {
+    if (!readVarint(args, pos, out)) return false;
+    const field = out[0] >> 3;
+    const wire = out[0] & 7;
+    if (field == 0 || seen.has(field)) return false;
+    seen.add(field);
+    if (wire == 0) {
+      if (field == 1 || !readVarint(args, pos, out)) return false;
+    } else if (wire == 2) {
+      if (!readVarint(args, pos, out)) return false;
+      const len = out[0];
+      if (len > <u64>(args.length - pos[0])) return false;
+      const start = pos[0];
+      pos[0] = start + <i32>len;
+      if (field == 1) {
+        if (len != 25 || !Arrays.equal(args.slice(start, start + 25), self)) return false;
+        from = true;
+      }
+    } else {
+      return false;
+    }
+  }
+  return from;
+}
+
+// A proposal's calls run inside the final approver's own signed transaction, and a plain wallet's signature counts
+// for every contract in it (audit AB-032). So a call may never name an owner's own coins: a token call
+// (transfer, approve, burn, transfer_from, set_approval_for_all) must move the wallet's own coins (its first
+// field is this wallet), and any other call may not name an owner at all. Swapping an owner (a call to the
+// wallet itself) is the one exception.
+function checkCall(self: Uint8Array, owners: Uint8Array[], c: multisig.call): void {
+  if (Arrays.equal(c.contract_id, self)) return;
+  const e = c.entry_point;
+  if (e == TRANSFER_ENTRY || e == APPROVE_ENTRY || e == BURN_ENTRY || e == TRANSFER_FROM_ENTRY || e == APPROVAL_FOR_ALL_ENTRY) {
+    // Field 1 (from/owner) must be this wallet, written once (0x0a 0x19 <address>). Every field is read, because a
+    // protobuf decoder keeps the LAST copy of a repeated field: "0a19<wallet> 0a19<owner>" would name the owner.
+    System.require(fromIsSelfOnly(c.args, self),
+      "a proposal can only move the wallet's own coins, never an owner's: the token call must name this wallet as from/owner, once");
+    return;
+  }
+  for (let k = 0; k < owners.length; k++) {
+    System.require(!containsBytes(c.args, owners[k]), "a proposal's call can't name an owner: it would run in that owner's own signed transaction");
+  }
 }
 
 export class Multisig {
@@ -228,6 +320,7 @@ export class Multisig {
       if (Arrays.equal(c.contract_id, this.contractId)) {
         System.require(c.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner");
       }
+      checkCall(this.contractId, i.owners, c);
     }
     System.require(args.life_ms >= MIN_LIFE_MS && args.life_ms <= MAX_LIFE_MS, "a proposal can wait 1 minute to 30 days");
 
@@ -267,6 +360,7 @@ export class Multisig {
       // can't run twice: the lock refuses any call back into approve during this transaction.
       for (let k = 0; k < p.calls.length; k++) {
         const c = p.calls[k];
+        checkCall(this.contractId, i.owners, c); // the owners can't have changed (owners_version), checked again anyway
         const r = System.call(c.contract_id, c.entry_point, c.args);
         if (r.code != 0) {
           const why = r.res.error && r.res.error!.message.length > 0 ? r.res.error!.message : "unknown error";
@@ -384,8 +478,10 @@ export class Multisig {
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     const i = this.info.get()!;
     if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
+    // Only while one of its own proposals runs (the wallet holds its busy lock in this transaction), and only for
+    // a call the wallet itself makes (audit AB-036).
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
-      return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId));
+      return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId) && this.held());
     }
     return new authority.authorize_result(false);
   }

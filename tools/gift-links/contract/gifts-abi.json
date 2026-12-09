@@ -18,6 +18,15 @@
       "entry-point": "0xcfc3d323",
       "read-only": true
     },
+    "get_gift_by_key": {
+      "argument": "gifts.key_args",
+      "return": "gifts.gift",
+      "description": "The gift a gift key's address opens (empty if none): one read, junk gifts sent to that address can't hide it",
+      "entry_point": 2054567138,
+      "read_only": true,
+      "entry-point": "0x7a7634e2",
+      "read-only": true
+    },
     "get_gifts": {
       "argument": "gifts.list_args",
       "return": "gifts.gifts",
@@ -322,6 +331,17 @@
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "key_args": {
+            "fields": {
+              "key": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }

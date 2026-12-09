@@ -168,6 +168,7 @@ test('idleTimer fires once after the quiet time, poke restarts it, stop cancels 
 
 test('networkOf and toRaw', () => {
   assert.equal(networkOf(MAINNET_CHAIN_ID), 'mainnet');
+  assert.equal(networkOf(Buffer.from(MAINNET_CHAIN_ID, 'base64url').toString('base64')), 'mainnet', 'another spelling of mainnet is still mainnet (AB-009)');
   assert.equal(networkOf(TEST_CHAIN), 'test');
   assert.throws(() => networkOf(''), /did not say/);
   assert.equal(toRaw('12.5', 8), 1_250_000_000n);

@@ -94,6 +94,8 @@ export const TOOL_SOURCES = [
   'tools/glossary/src',
   'tools/game-kit/src',
   'tools/why-wont-it-send/src',
+  'tools/mana-budget/src',
+  'tools/fair-game-helpers/src',
   'tools/report-scam/src',
 ];
 
