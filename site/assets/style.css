@@ -731,6 +731,11 @@ body.shell > footer { max-width: 1200px; }
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 .facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }
+/* DAO voting: the list of DAOs in the shared contract (unverified tokens in light red) */
+.dao-list { list-style: none; padding: 0; margin: .5rem 0; }
+.dao-row { padding: .5rem .75rem; margin: .4rem 0; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
+@media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
 /* Connect button kit (its own class names, so apps can copy these few lines) */
 .kit-box { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
