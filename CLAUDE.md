@@ -314,6 +314,8 @@ npm run official-links # rebuild site/official-links/links.json from the checked
 npm run test:official-links # Official links: paste a link (real, fake, unknown), project cards, reading only its own file, in a browser (needs Playwright's Chromium)
 npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings, a .wasm file, the upload address's Mana with a pretend node (needs Playwright's Chromium)
 npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
+npm run build:game-kit-contract # build the game kit contract (used by test:game-kit)
+npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
