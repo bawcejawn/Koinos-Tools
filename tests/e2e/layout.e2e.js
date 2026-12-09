@@ -105,7 +105,10 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     assert.equal(await page.locator('#all-tools-fold[open]').count(), 0);
     assert.equal(await page.locator('.tool-card:visible').count(), 0);
     assert.ok(await page.locator('.group-card').count() >= 5);
-    assert.equal(await page.locator('a.pocket-banner[href="https://pocket-signer.github.io/"]').count(), 1);
+    assert.equal(await page.locator('a.pocket-link[href="https://pocket-signer.github.io/"]').count(), 1);
+    // The guides sit together at the top and in the top bar (Carl, 2026-12-09)
+    assert.equal(await page.locator('.hero-banners a.book-banner').count(), 2);
+    assert.equal(await page.locator('.site-guides a.site-guide').count(), 2);
     const ids = await page.$$eval('.tool-card', (cards) => cards.map((c) => c.dataset.id));
     assert.equal(ids.length, tools.length);
     assert.equal(new Set(ids).size, tools.length);

@@ -133,9 +133,18 @@ function searchBox() {
 // Pages that live on their own sites (Carl, 2026-12-09: "where is the Pocket wallet?"). Shown in the All tools menu,
 // the hub and the footer, so they are never more than one click away.
 export const OWN_SITES = Object.freeze([
-  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
   { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.github.io/' },
+  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
 ]);
+
+// The two guides for newcomers, together and first everywhere (Carl, 2026-12-09: "the book and the 4 minute guide should be
+// right at the top together and easiest to access"; Pocket Signer is "just like any other wallet", so it comes after them).
+export const GUIDES = Object.freeze([
+  { id: 'book', icon: '📖', name: 'Picture book', short: 'Book', tagline: OWN_SITES.find((x) => x.id === 'book').tagline, href: OWN_SITES.find((x) => x.id === 'book').href, own: true },
+  { id: 'site-tour', icon: '🧭', name: 'Guided tour', short: '4-min tour', tagline: 'A 4-minute tour of what you can do here', page: 'site-tour/' },
+]);
+const guideHref = (g) => (g.own ? g.href : href(g.page));
+const guideAttrs = (g) => (g.own ? { target: '_blank', rel: 'noopener' } : {});
 
 /** Where a group's own page is: the table of contents, showing only that group (site/contents/?group=<id>). */
 export const groupHref = (id) => href(`contents/?group=${encodeURIComponent(id)}`);
@@ -178,10 +187,16 @@ function topBar(tool) {
       make('p', { class: 'site-menu-head', text: sec.label }),
       make('ul', { class: 'mega-list' }, ...sec.tools.map(menuEntry))])));
   const start = make('div', { class: 'mega-start' },
+    make('span', { class: 'site-menu-head', text: 'Start here' }),
+    ...GUIDES.map((g) => make('a', { class: 'site-menu-link guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
+      make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.name)),
     make('a', { class: 'site-menu-link', href: href('contents/') }, make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Table of contents'),
-    ...OWN_SITES.map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
-      make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)),
-    make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'));
+    make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'),
+    ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
+      make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)));
+  const guides = make('div', { class: 'site-guides', 'aria-label': 'Guides' },
+    ...GUIDES.map((g) => make('a', { class: 'site-guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
+      make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.short)));
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
   const menu = make('details', { class: 'site-menu mega' },
     make('summary', {}, make('span', { 'aria-hidden': 'true', text: '🧭 ' }), 'All tools'),
@@ -191,7 +206,7 @@ function topBar(tool) {
     make('div', { class: 'site-bar-inner' },
       make('a', { class: 'site-brand', href: href('./') }, make('span', { 'aria-hidden': 'true', text: '🧰' }), ' Koinos Tools'),
       toggle,
-      make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu), searchBox()),
+      make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu, guides), searchBox()),
       make('div', { class: 'site-wallet', id: 'site-wallet' })));
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');
@@ -273,9 +288,10 @@ function siteFooter() {
     make('h3', { text: '🧰 Koinos Tools' }),
     make('ul', {},
       make('li', {}, make('a', { href: href('./'), text: 'Home' })),
+      ...GUIDES.map((g) => make('li', {}, make('a', { href: guideHref(g), text: g.name, ...guideAttrs(g) }))),
       make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
       make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
-      ...OWN_SITES.map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
+      ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
       make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
     make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
