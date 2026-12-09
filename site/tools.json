@@ -1200,9 +1200,9 @@
       "tagline": "A small ready Koinos app to build on",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A small, tested app: connect Kondor, read, send with the sign preview, with a light UP token and A Few Pools example (never pushy). A new builder has a working app in minutes.",
-      "page": null
+      "status": "live",
+      "summary": "A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.",
+      "page": "starter-app"
     },
     {
       "id": "code-cookbook",
