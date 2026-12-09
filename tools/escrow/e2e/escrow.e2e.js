@@ -554,6 +554,8 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   await t.test('AB-106: the maker can cancel to another wallet of theirs; nobody else can, and never to the escrow', async () => {
+    // the seeded random run above can leave Alice with little of the test token: top her up first
+    await chain.fund(A, { koin: '10', token: '100' });
     const r = await action(alice, { action: 'create', form: { giveToken: TKN, giveAmount: '5', getToken: KOIN, getAmount: '1', days: '1', taker: '' } });
     const id = r.deal.id;
     await assert.rejects(action(bob, { action: 'cancel_to', id, to: B }), /Only the maker/);
