@@ -176,6 +176,27 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     });
   }
 
+  // Carl, 2026-12-09: Kondor answers "Share other accounts" from its memory of the site, so the menu shows how to
+  // remove the site in Kondor's connected sites, right where the person changes accounts.
+  await t.test('Kondor sharing the same accounts again opens the "connected sites" steps in the wallet menu', async () => {
+    const { page, errors } = await open('mana-calculator/');
+    await page.waitForSelector('details.wallet-bar.connected');
+    await openBar(page);
+    const sites = page.locator('.wallet-row[data-chain="koinos"] details.kondor-sites');
+    assert.equal(await sites.isVisible(), true);
+    assert.equal(await sites.evaluate((d) => d.open), false);
+    await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+    await page.waitForFunction(() => document.querySelector('.wallet-row[data-chain="koinos"] details.kondor-sites').open);
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .wallet-address'), /Kondor shared the same accounts/);
+    const steps = await sites.innerText();
+    assert.match(steps, /connected sites/);
+    assert.match(steps, new RegExp(`remove ${await page.evaluate(() => location.host)}`.replace(/\./g, '\\.')));
+    assert.match(steps, /Nothing is sent and no coins move/);
+    assert.equal(await page.locator('.wallet-row[data-chain="evm"] details.kondor-sites').count(), 0);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('switching back to the second account for the next tests', async () => {
     const { page, errors } = await open('mana-calculator/');
     await openBar(page);
@@ -192,6 +213,8 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await page.click('.wallet-row[data-chain="koinos"] button.disconnect');
     await page.waitForFunction(() => !document.querySelector('details.wallet-bar').classList.contains('connected'));
     assert.match(await summary(page).innerText(), /Connect wallet/);
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .wallet-address'), /remove it under Kondor's connected sites/);
+    assert.equal(await page.locator('.wallet-row[data-chain="koinos"] details.kondor-sites').isVisible(), false);
     assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos')), null);
     await page.close();
     const next = await open('escrow/?steps=all');

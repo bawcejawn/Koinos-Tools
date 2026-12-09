@@ -441,10 +441,24 @@ function row(chain, title, who, use, getUrl, getText) {
   // Switch between accounts the wallet already shared, with no new pop-up (Carl, 2026-12-06).
   const pick = make('select', { class: 'account-pick', 'aria-label': 'Use this account' });
   const when = make('span', { class: 'row when-connected' }, pick, copy, change, off);
+  // Kondor remembers which accounts it shared with each site and answers with the same ones, so "Share other
+  // accounts" can't change them. A web page can't make Kondor forget a site: only Kondor's own connected sites
+  // list can (Carl, 2026-12-09). These steps sit right here in the wallet menu.
+  const sites = chain === 'koinos'
+    ? make('details', { class: 'kondor-sites' },
+      make('summary', {}, 'Kondor keeps sharing the same accounts?'),
+      make('p', { class: 'hint', text: 'Kondor remembers which accounts it shares with each site. To pick others:' }),
+      make('ol', {},
+        make('li', { text: 'Open Kondor (its icon in your browser bar).' }),
+        make('li', { text: `Go to its connected sites and remove ${location.host || 'this site'}.` }),
+        make('li', {}, 'Come back and press ', make('strong', { text: 'Share other accounts' }), '. Kondor asks again: tick the accounts you want.')),
+      make('p', { class: 'hint', text: 'Removing the site in Kondor only stops it seeing your accounts. Nothing is sent and no coins move.' }))
+    : null;
   const box = make('div', { class: 'wallet-row', 'data-chain': chain },
     make('p', {}, make('strong', { text: title }), ` · ${who}`),
     make('p', { class: 'hint', text: use }),
-    make('div', { class: 'row' }, button, state, when, get));
+    make('div', { class: 'row' }, button, state, when, get),
+    ...(sites ? [sites] : []));
   const show = (address) => {
     current = address;
     box.classList.add('connected');
@@ -462,6 +476,7 @@ function row(chain, title, who, use, getUrl, getText) {
     button.hidden = true;
     when.hidden = false;
     get.hidden = true;
+    if (sites) sites.hidden = false;
   };
   const clear = () => {
     current = '';
@@ -472,13 +487,16 @@ function row(chain, title, who, use, getUrl, getText) {
     button.hidden = false;
     when.hidden = true;
     get.hidden = false;
+    if (sites) sites.hidden = true;
   };
   views[chain] = { show, clear };
   const known = remembered(chain);
   if (known) show(known);
   else clear();
 
-  const connect = async () => {
+  const connect = async (event) => {
+    const again = event?.currentTarget === change;
+    const before = rememberedList(chain).join(' ');
     button.disabled = true;
     change.disabled = true;
     state.className = 'wallet-address';
@@ -486,6 +504,11 @@ function row(chain, title, who, use, getUrl, getText) {
     try {
       const address = chain === 'koinos' ? await connectKoinos() : await connectEvm();
       show(address);
+      if (again && sites && rememberedList(chain).join(' ') === before) {
+        // Kondor answered from its memory of this site: show how to make it ask again.
+        sites.open = true;
+        state.textContent = `${state.textContent}. Kondor shared the same accounts: see the steps below.`;
+      }
       const own = pageButton(chain);
       if (own) {
         // the page has its own connect step: connect it too (from memory, no second pop-up) and open it
@@ -521,6 +544,11 @@ function row(chain, title, who, use, getUrl, getText) {
     updateSummary();
     // No reload: a page may hold work in progress (a swap's secret lives only in the page).
     if (pageButton(chain)) state.textContent = 'Disconnected. This page keeps the account it has until you reload it.';
+    // Kondor still lists this site: say where to remove it too (Carl, 2026-12-09).
+    if (chain === 'koinos') {
+      state.textContent = `${pageButton(chain) ? state.textContent : 'Disconnected.'} Kondor still remembers this site: remove it under Kondor's connected sites to pick other accounts next time.`;
+      state.title = '';
+    }
   });
   return box;
 }
