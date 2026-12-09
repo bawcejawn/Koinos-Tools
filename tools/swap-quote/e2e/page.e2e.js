@@ -52,6 +52,8 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
       }
     });
     await page.goto(`${base}/swap-quote/`);
+    // app.js is a module: until it has run, a click on a mode tab does nothing (seen on a slow CI runner).
+    await page.waitForFunction(() => document.querySelector('#mode-note')?.textContent.trim());
     return { page, errors, seen };
   };
 

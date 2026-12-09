@@ -429,7 +429,7 @@ const OWNER_WORDS = {
   rule: 'The question\'s rule changes (only possible before its first vote).',
   propose_owner: 'The owner role is offered to that wallet; it changes when that wallet accepts.',
   accept_owner: 'You take the owner role of this poll.',
-  announce_upgrade: 'Everyone will see that new code may be uploaded in the next 24 hours (it also needs the poll account\'s key).',
+  announce_upgrade: 'Everyone will see that new code may be uploaded from 24 hours from now, for 24 hours (it also needs the poll account\'s key).',
   cancel_upgrade: 'The window for new code closes.',
 };
 

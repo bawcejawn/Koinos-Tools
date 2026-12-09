@@ -19,7 +19,7 @@ test('normalize: chain values become numbers, bigints and plain fields', () => {
   assert.equal(i.up, 3n);
   assert.equal(i.mode, 1);
   assert.equal(i.locked, true);
-  assert.deepEqual(normalizeUpgrade({}), { announcedAt: 0, allowedUntil: 0 });
+  assert.deepEqual(normalizeUpgrade({}), { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 });
 });
 
 test('setup form: name and owner', () => {
@@ -56,6 +56,9 @@ test('plain words: totals, rule, advisory note, and the upgrade warning', () => 
   const calm = describePoll(poll.settings, { announcedAt: 0, allowedUntil: 0 }, now);
   assert.equal(calm.upgradeOpen, false);
   assert.match(calm.lines.join(' '), /two keys/);
+  const notice = describePoll(poll.settings, { announcedAt: now - 1000, allowedFrom: now + 3_600_000, allowedUntil: now + 7_200_000 }, now);
+  assert.equal(notice.upgradeOpen, true, 'the warning shows during the notice (AB-034)');
+  assert.match(notice.lines.join(' '), /can be uploaded from/);
   const open = describePoll(poll.settings, { announcedAt: now - 1000, allowedUntil: now + 3_600_000 }, now);
   assert.equal(open.upgradeOpen, true);
   assert.match(open.lines.join(' '), /WARNING: the owner announced new code/);

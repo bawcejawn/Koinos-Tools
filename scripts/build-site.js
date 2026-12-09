@@ -104,6 +104,7 @@ export const TOOL_SOURCES = [
   'tools/spot-the-fake/src',
   'tools/trivia-daily/src',
   'tools/koin-clicker/src',
+  'tools/streak-garden/src',
   'tools/egg-hunt/src',
 ];
 

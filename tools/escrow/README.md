@@ -70,9 +70,18 @@ another contract running in a transaction the person signed.
 
 ## Versions
 
+**Version 1 is retired (audit AB-113, 2026-12-09).** Its busy flag stays set when a call into it fails and the caller
+ignores the failure, so one cheap transaction could freeze every deposit in it, and its code is sealed. The library and
+both pages never make a new deal on a version 1 escrow (`takesNewDeals`), the live one is listed in `RETIRED_ESCROWS`,
+and its page shows a banner asking makers to cancel back, with a read-only "List every open deal" button
+(`listOpenDeals`). On mainnet every take also reads the deal again from a second, independent node (`secondNodeFor`,
+`confirmOnSecondNode`) and is refused on any difference (AB-114). The two listed public nodes (api.koinos.io and
+api.koinosblocks.com) are assumed to be run separately: the check stops one lying node or a proxy in front of it, not
+both nodes lying together. Version 2 closes it in the contract (the take carries the terms).
+
 | Version | Where it runs | What changed |
 | --- | --- | --- |
-| `koinos-tools-escrow/1` (code `00792685…8ad3`) | Koinos mainnet, `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (pinned) | first version |
+| `koinos-tools-escrow/1` (code `00792685…8ad3`) | Koinos mainnet, `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (pinned, **retired**: take and cancel only, no new deals) | first version |
 | `koinos-tools-escrow/2` (code in `contract/wasm.sha256`) | not deployed yet | only deal numbers it handed out (1..count) are ever used (AB-101); on a take the taker must receive exactly the amount (AB-105); `cancel_to` lets the maker send a cancelled deal to another wallet of theirs (AB-106); a wallet named as taker is listed under that wallet only once it takes the deal (AB-111) |
 | `afp-escrow-fee/1` (runtime `4c4e8066…592d`) | Base, `0xeE974e00E1bc9cF38bB6315c801076a9183e08a7` (pinned) | first version |
 | `afp-escrow-fee/2` (runtime in `evm/runtime-fee.sha256`) | not deployed yet | deal numbers bounded (AB-101); every receiver of a take gets exactly its amount (AB-105); `cancelTo` (AB-106); amounts capped at 2^200 so the fee math can't overflow (AB-107) |

@@ -731,6 +731,12 @@ export const CHAPTERS = [
         tools: ['koin-clicker'],
       },
       {
+        id: 'streak-garden',
+        text: 'Sam waters a little plant every day. Miss one day and the rain helps. Seven days in a row, and it has leaves!',
+        scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
+        tools: ['streak-garden'],
+      },
+      {
         id: 'egg-hunt',
         text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
         scene: { bg: 'home', cast: ['sam:think'], props: [] },

@@ -1,7 +1,7 @@
 // Token report card page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from
 // the chain (names, symbols) is shown with textContent, never as HTML.
 
-import { MAINNET, checkTokenAddress, loadSiteFiles, reportCard } from '../lib/tools/token-report-card/src/report.js';
+import { IMPROVE_PROMISE, MAINNET, checkTokenAddress, loadSiteFiles, reportCard } from '../lib/tools/token-report-card/src/report.js';
 import { plainError } from '../assets/errors.js';
 import { KOINDX_LP_SYMBOL, knownLabels, parseUploads, whoMade } from '../lib/tools/chain-memory/src/summary.js';
 
@@ -20,7 +20,7 @@ const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), venuesRow: $('venues-row'), afp: $('afp-contract'),
   token: $('token'), grade: $('grade'), status: $('status'), results: $('results'), head: $('head'), reasons: $('reasons'),
   maker: $('maker'), makerLine: $('maker-line'), makerWarn: $('maker-warn'), makerTrail: $('maker-trail'), makerMore: $('maker-more'),
-  holders: $('holder-rows'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), lowGrade: $('low-grade'), where: $('where'),
+  holders: $('holder-rows'), improve: $('improve'), improveList: $('improve-list'), improvePromise: $('improve-promise'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), lowGrade: $('low-grade'), where: $('where'),
 };
 
 function el(tag, props = {}, ...children) {
@@ -107,6 +107,9 @@ async function run() {
   }
 }
 
+const OUR_SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+const isOurs = (href) => href.startsWith(OUR_SITE);
+const localHref = (href) => (isOurs(href) ? `../${href.slice(OUR_SITE.length)}` : href);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const pct = (x) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
 
@@ -130,6 +133,14 @@ function render(card, choice) {
     if (r.action === 'token-holders') li.append(el('p', {}, el('a', { href: `../token-holders/?token=${encodeURIComponent(card.token)}`, text: 'Read every holder on the Token holders page' })));
     return li;
   }));
+
+  // Fair ways up (Carl, 2026-12-09): real changes anyone can check, never a paid boost. Links to this site stay on it.
+  const tips = card.improve ?? [];
+  ui.improve.hidden = !tips.length;
+  ui.improvePromise.textContent = IMPROVE_PROMISE;
+  ui.improveList.replaceChildren(...tips.map((x) => el('li', {},
+    el('strong', { text: `${x.title}: ` }), el('span', { text: `${x.text} ` }),
+    el('a', { href: localHref(x.href), ...(isOurs(x.href) ? {} : { target: '_blank', rel: 'noopener noreferrer' }), text: `${x.label} →` }))));
 
   ui.holders.replaceChildren(...(card.holders ?? []).map((h) => el('tr', {},
     el('td', {}, onMainnet ? el('a', { href: EXPLORER(h.address), target: '_blank', rel: 'noopener noreferrer', text: short(h.address) }) : el('span', { text: short(h.address) })),

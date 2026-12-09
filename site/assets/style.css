@@ -410,6 +410,9 @@ fieldset.network-switch label { font-weight: 400; }
 /* Token report card (site/token-report-card/): the big grade and its reasons */
 .report-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .grade-letter { font-size: 3.2rem; font-weight: 800; line-height: 1; width: 4.5rem; height: 4.5rem; border-radius: 14px; display: grid; place-items: center; color: #fff; background: var(--muted); }
+/* Token report card: fair ways a team can raise its grade */
+.improve-list { padding-left: 1.2rem; }
+.improve-list li { margin: .35rem 0; }
 .grade-A, .grade-B { background: #1f8a4c; }
 .grade-C { background: #b26a00; }
 .grade-D, .grade-F { background: #c0392b; }
@@ -843,6 +846,23 @@ body.shell > footer { max-width: 1200px; }
 .game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
 .game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }
 
+/* Streak garden (item 122) */
+.garden { text-align: center; }
+.garden-plant { font-size: 4rem; line-height: 1.2; transition: transform .3s; }
+.garden-plant.level-2 { font-size: 4.6rem; }
+.garden-plant.level-3 { font-size: 5.2rem; }
+.garden-plant.level-4, .garden-plant.level-5, .garden-plant.level-6 { font-size: 6rem; }
+.garden-plant.is-thirsty, .garden-plant.is-rain-saves { transform: rotate(-8deg); opacity: .85; }
+.garden-plant.is-wilted { opacity: .6; }
+.garden-stage { font-size: 1.3rem; font-weight: 700; margin: .2rem 0; }
+.garden-growth { color: var(--muted); margin: 0 0 .6rem; }
+.garden-numbers { justify-content: center; }
+.garden-week { display: flex; justify-content: center; gap: .35rem; list-style: none; padding: 0; margin: .8rem 0; }
+.garden-week li { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: .5rem;
+  border: 1px solid var(--line, #ddd); font-size: 1.1rem; }
+.garden-week li.is-water { background: #e6f2ff; }
+.garden-week li.is-rain { background: #eef0f6; }
+.garden-week li.is-missed { background: #fdecec; }
 /* Get KOIN safely (item 107) */
 .koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;
@@ -953,3 +973,27 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .hero-banners .book-banner { margin: 0; }
 @media (max-width: 900px) { .hero-banners { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .site-bar.open .site-search { order: -1; margin: 0 0 .6rem; } }
+/* Home (Carl, 2026-12-09): the two guides side by side at the top; Pocket Signer is one wallet among others */
+.tour-banner { background: linear-gradient(135deg, #e6f7ef, #eef3ff); }
+@media (prefers-color-scheme: dark) { .tour-banner { background: linear-gradient(135deg, #0f2a22, #1a2140); } }
+.pocket-line { margin: .4rem 0 0; font-size: .92rem; color: var(--muted); }
+.fresh-cards, .friend-cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 2rem; }
+.fresh-card, .friend-card { display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: .8rem 1rem; color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.fresh-card:hover, .fresh-card:focus-visible, .friend-card:hover, .friend-card:focus-visible { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
+.fresh-card strong, .friend-card strong { display: block; }
+.fresh-card .sub, .friend-card .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.friend-card .friend-emoji { font-size: 2rem; line-height: 1; }
+.friend-card .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.friend-card.afp { background: linear-gradient(135deg, #e7f6ff, #f4f0ff); }
+.friend-card.kg { background: linear-gradient(135deg, #fff3e3, #f4f0ff); }
+@media (prefers-color-scheme: dark) {
+  .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
+  .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
+}
+/* Top bar: the guides, one click from every page */
+.site-guides { display: flex; gap: .3rem; }
+.site-guide { padding: .35rem .7rem; border-radius: 10px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
+.site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
+.mega-start .site-menu-head { margin: 0 .3rem 0 0; }
+.friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

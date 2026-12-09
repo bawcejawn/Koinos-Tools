@@ -38,7 +38,7 @@ export const MESSAGES = {
   // one wallet's vote: value 0, 1 or 2; weight = how much it counts (1 in mode 0)
   choice: [[1, 'value', 'uint32'], [2, 'weight', 'uint64']],
   vote_event: [[1, 'item', 'uint64'], [2, 'voter', 'address'], [3, 'choice', 'uint32'], [4, 'weight', 'uint64']],
-  upgrade_info: [[1, 'announced_at', 'uint64'], [2, 'allowed_until', 'uint64']],
+  upgrade_info: [[1, 'announced_at', 'uint64'], [2, 'allowed_until', 'uint64'], [3, 'allowed_from', 'uint64']],
 };
 
 // [name, argument, return, read only, description]
@@ -55,7 +55,7 @@ export const METHODS = [
   ['recount', 'voter_args', 'choice', false, 'Anyone: read a voter\'s token balance again on a token-weighted question'],
   ['propose_owner', 'address', 'settings', false, 'Owner: offer the owner role to another wallet (empty cancels)'],
   ['accept_owner', 'empty_object', 'settings', false, 'The offered wallet takes the owner role'],
-  ['announce_upgrade', 'empty_object', 'upgrade_info', false, 'Owner: allow ONE upload of new code in the next 24 hours, which also needs the poll address\'s signature'],
+  ['announce_upgrade', 'empty_object', 'upgrade_info', false, 'Owner: allow ONE upload of new code from 24 hours from now, for 24 hours, which also needs the poll address\'s signature'],
   ['cancel_upgrade', 'empty_object', 'upgrade_info', false, 'Owner: close the upload window'],
 ];
 

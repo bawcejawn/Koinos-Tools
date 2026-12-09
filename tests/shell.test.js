@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
 import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -104,10 +104,31 @@ test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks 
   assert.doesNotMatch(shell, /for \(const g of GROUPS\) \{\s*const tools = .*\s*.*make\('details'/, 'no menu per group in the top bar');
 });
 
-test('Pocket Signer and the picture book are one click away: the menu, Home, the footer and the contents', () => {
-  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://pocket-signer.github.io/', 'https://sams-koinos-book.github.io/']);
-  assert.match(read('site/index.html'), /class="book-banner pocket-banner" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+test('the guides come first: the book and the tour together at the top of Home, the menu and the footer', () => {
+  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']);
+  assert.deepEqual(GUIDES.map((g) => g.id), ['book', 'site-tour']);
+  assert.ok(TOOLS.some((t) => t.id === 'site-tour'), 'the tour is live');
+  const home = read('site/index.html');
+  const banners = home.slice(home.indexOf('class="hero-banners guides"'), home.indexOf('</header>'));
+  assert.match(banners, /class="book-banner" href="\.\/book\/"/);
+  assert.match(banners, /class="book-banner tour-banner" href="\.\/site-tour\/"/);
+  assert.ok(home.indexOf('tour-banner') < home.indexOf('What do you want to do?'), 'the guides sit above the task tiles');
+  // Pocket Signer is still one click away from Home, but as a plain line, like any other wallet (Carl, 2026-12-09).
+  assert.doesNotMatch(home, /pocket-banner/);
+  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+  const shell = read('site/assets/shell.js');
+  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu, guides\)/, 'the guides sit next to All tools in the top bar');
   assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
+});
+
+test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
+  const home = read('site/index.html');
+  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
+  for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
+    assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));
+    assert.ok(TOOLS.some((t) => t.id === id), `${id} is live`);
+  }
 });
 
 test('a group page is the contents with ?group=<id>; anything else shows the whole table', () => {
