@@ -148,8 +148,13 @@ async function readLock(chain, contract, id) {
 }
 
 // "2.5" with `decimals` -> base units (Koinos tokens: at most 2^64 - 1).
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 function parseUnits(text, decimals, kind) {
-  const s = String(text ?? '').trim().replace(/[,_\s]/g, '');
+  const typed = String(text ?? '').trim().replace(/[_\s]/g, '');
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new Error('Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).');
+  const s = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type amounts as plain numbers, like 10 or 2.5.');
   const [whole, frac = ''] = s.split('.');
   if (frac.length > decimals) throw new Error(`This token has ${decimals} decimals at most.`);
