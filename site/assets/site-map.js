@@ -471,5 +471,13 @@ export const TOOLS = [
   "icon": "🪙",
   "tagline": "Tap the coin for 30 seconds, once a day",
   "category": "play"
+ },
+ {
+  "id": "streak-garden",
+  "page": "streak-garden",
+  "name": "Streak garden",
+  "icon": "🌱",
+  "tagline": "Water your plant every day and watch it grow",
+  "category": "play"
  }
 ];
