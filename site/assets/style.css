@@ -746,6 +746,9 @@ body.shell > footer { max-width: 1200px; }
 .dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
 @media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
+/* Fair game helpers */
+.fair-box { border: 1px solid var(--line, #ddd); border-radius: .8rem; padding: .4rem 1rem 1rem; margin: 1rem 0; }
+.fair-box textarea { width: 100%; font-family: ui-monospace, monospace; }
 /* Pre-deploy checklist (item 76) */
 .predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
 .predeploy-part h3 { margin-top: 0; }

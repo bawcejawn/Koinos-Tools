@@ -318,6 +318,7 @@ npm run build:game-kit-contract # build the game kit contract (used by test:game
 npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
 npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
+npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
