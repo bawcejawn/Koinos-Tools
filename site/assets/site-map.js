@@ -441,6 +441,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
+ },
+ {
   "id": "spot-the-fake",
   "page": "spot-the-fake",
   "name": "Spot the fake",
