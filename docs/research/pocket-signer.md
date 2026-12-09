@@ -35,3 +35,10 @@ Design decisions:
 - A session signs only transactions it built and checked, and "Koinos wallet proof" messages. No raw hash
   or free-form message signing.
 - Strict CSP: only its own files and two public nodes. Refuses to run inside a frame.
+- In every Connect wallet menu (Carl, 2026-12-08: "use it with every tool"): a page opens Pocket Signer in its own
+  tab (`window.open` from a click, not `noopener`, so Pocket Signer can see its opener) and talks to it only with
+  postMessage, both sides naming the exact other origin. Pocket Signer stays hidden until its opener answers from
+  an allowed site (Koinos Tools, A Few Pools, Knode Games); anything else gets the refusal, because an opener can
+  later swap the tab for a look-alike key box. The person shares the address with a tap, and checks and signs each
+  request in the same box as its own sends. It says hello every 2 seconds, so the next page in the same tab links
+  up again with no new tab. The same approach as other web wallets that use a pop-up (no extension needed).

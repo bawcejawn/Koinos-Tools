@@ -9,6 +9,12 @@ import { bpsToPercent } from './settings.js';
 export const AFP_SITE = 'https://afewpools.com';
 // One contract holds every A Few Pools pair, so marking it as a pool taxes every pair of the token there.
 export const AFP_POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
+// The code fingerprints every KoinDX pair on mainnet runs (copied from tools/contract-audit/src/audit.js, which is
+// Node-only; a test checks they match). With AFP_POOL, the only pools a launch token may mark on mainnet (AB-031).
+export const KOINDX_PAIR_CODES = Object.freeze([
+  'a3ca71ad5ca801080265aeec7842a1d51c1d220e6461c72a98344f49b8e5a532',
+  '09c684b19b06752e430fa7ee6ac06bd3ee4932dc608cb0d608ba4245e6a554e8',
+]);
 // The pair tokens offered on the launch page (official A Few Pools tokens, Koinos mainnet).
 export const PAIR_TOKENS = Object.freeze([
   Object.freeze({ symbol: 'KOIN', address: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', decimals: 8 }),

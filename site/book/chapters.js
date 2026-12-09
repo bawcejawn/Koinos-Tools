@@ -255,6 +255,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think:wow'], props: ['magnifier', 'paws'], say: 'One address!' },
         tools: [],
       },
+      {
+        id: 'spot-the-fake',
+        text: 'Game time! Two coins, same name. Which is real? Sam checks the address, not the name, and wins ten in a row.',
+        scene: { bg: 'home', cast: ['sam:cheer', 'jo:wave'], props: ['twocoins', 'magnifier'], say: 'Got it!' },
+        tools: ['spot-the-fake'],
+      },
     ],
   },
   {
@@ -711,6 +717,12 @@ export const CHAPTERS = [
         text: 'On Sunday Sam reads the week on Koinos. How busy was the chain? Which Koinos Fund ideas get paid next? Sam backs a favourite.',
         scene: { bg: 'home', cast: ['sam:think:happy'], props: ['blocks'], say: 'Busy week!' },
         tools: ['this-week'],
+      },
+      {
+        id: 'trivia-daily',
+        text: 'Five quick questions a day. Sam learns why Mana comes back and how to spot a fake coin.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['trivia-daily'],
       },
     ],
   },

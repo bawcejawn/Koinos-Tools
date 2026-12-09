@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/airdrop-claims/src/claims.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/deploy.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
@@ -162,7 +162,7 @@ async function render() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -241,7 +241,7 @@ $('more').addEventListener('click', async () => {
 
 // Kondor's signer, handed plain data and the claims contract's own ABI, so Kondor shows "claim".
 function kondorSigner(address, claimsId) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = { [claimsId]: JSON.parse(JSON.stringify(CLAIMS_ABI)) };
   return {
     getAddress: () => address,
@@ -262,7 +262,7 @@ function kondorSigner(address, claimsId) {
 }
 
 async function connectedAddress() {
-  if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.');
+  if (!walletReady()) throw new Error('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.');
   // Kondor says which account signs and pays (it may not be the one remembered in the header).
   const accounts = await kondorAccounts();
   const a = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).find((x) => ADDRESS.test(String(x)));
@@ -759,7 +759,7 @@ $('network').addEventListener('change', () => { if ($('setup-box').open) showSet
 
 $('setup-connect').addEventListener('click', async () => {
   try {
-    if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension, reload this page, and try again.');
+    if (!walletReady()) throw new Error('Kondor was not found. Install the Kondor extension, reload this page, and try again.');
     const accounts = await kondorAccounts();
     setup.accounts = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).filter((x) => ADDRESS.test(String(x)));
     $('setup-account').replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }), ...setup.accounts.map((a) => el('option', { value: a, text: a })));

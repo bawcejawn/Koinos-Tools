@@ -505,6 +505,22 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "spot-the-fake",
+  "page": "spot-the-fake",
+  "name": "Spot the fake",
+  "icon": "🕵️",
+  "tagline": "Can you tell the real token from the copy?",
+  "category": "play"
+ },
+ {
+  "id": "trivia-daily",
+  "page": "trivia-daily",
+  "name": "Koinos trivia daily",
+  "icon": "❓",
+  "tagline": "Five quick questions about Koinos a day",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

@@ -15,6 +15,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
+import { AFP_POOL, KOINDX_PAIR_CODES } from './liquidity.js';
 import {
   DAY_MS, MAX_FUTURE_DAYS, MAX_LAUNCH_RULE_DAYS, MAX_TAX_BPS, MIN_TEAM_VEST_DAYS, TEMPLATE_SHA256, bpsToPercent, dateText, formatAmount, parseAmount,
   percentToBps, readLaunchToken, sharePercentToBps,
@@ -437,6 +438,16 @@ export const ACTIONS = Object.freeze({
 // Actions that can never be undone: the page asks for a tick first.
 export const ONE_WAY = Object.freeze(['lock_code', 'transfer_ownership', 'limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start']);
 
+/** The code fingerprint of a would-be pool (for the mainnet pool rule), or undefined when it can't be read. */
+export async function poolCode(nodeUrl, address) {
+  if (!ADDRESS.test(String(address ?? '').trim())) return undefined;
+  try {
+    return (await readContractState(nodeUrl, String(address).trim())).codeSha256;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Checks an owner action against the token's settings as they are now, and builds it.
  * params: set_taxes { buyTax, sellTax } (percent text); set_pool / set_tax_exempt { address, enabled };
@@ -465,6 +476,11 @@ export async function buildOwnerAction(token, action, params, settings) {
       if (!ADDRESS.test(address)) throw new Error('Paste the address first.');
       if (address === token) throw new Error('The token address itself can\'t be listed.');
       const enabled = params.enabled !== false;
+      // AB-031: on mainnet only the A Few Pools pool contract may be marked (build 5 refuses anything else, and the
+      // page says no for older builds too, so no owner taxes or blocks a shared contract or a smart wallet).
+      if (action === 'set_pool' && enabled && params.network === 'mainnet' && address !== AFP_POOL && !KOINDX_PAIR_CODES.includes(params.poolCodeSha256)) {
+        throw new Error(`On mainnet only the A Few Pools pool contract (${AFP_POOL}) or a KoinDX pair can be marked as a pool.`);
+      }
       args = { address, enabled };
       words = action === 'set_pool'
         ? `${enabled ? 'Mark' : 'Unmark'} ${address} as a pool: sends to and from it (buys, sells, liquidity) ${enabled ? 'pay' : 'stop paying'} the tax. Only an address with contract code can be a pool.`
@@ -581,7 +597,8 @@ export async function sendOwnerAction({ provider, nodeUrl, signer, token, action
   const owner = signer.getAddress();
   if (!before.settings.owner) throw new Error('This token has no owner any more: nothing can be changed. Nothing was sent.');
   if (before.settings.owner !== owner) throw new Error(`Only the owner (${before.settings.owner}) can do this. Pick that account in Kondor. Nothing was sent.`);
-  const { operation } = await buildOwnerAction(token, action, { ...params, nowMs: await chainTime(provider) }, before.settings);
+  const poolCodeSha256 = action === 'set_pool' ? await poolCode(nodeUrl, params?.address) : undefined;
+  const { operation } = await buildOwnerAction(token, action, { ...params, network, poolCodeSha256, nowMs: await chainTime(provider) }, before.settings);
   const target = { owner, token, operation };
   const verify = (tx, extra) => verifyOwnerTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: owner } });

@@ -138,8 +138,8 @@ already has, and link to it or build on it rather than copy it.
 | 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
 | 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | planned |
 | 109 | 118 | Koinos Wrapped: a year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share. | Wallet | tool | planned |
-| 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. | Play | tool | planned |
-| 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Answer free in the browser, then save your score once if you like. | Play | tool | planned |
+| 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. [Page](https://bawcejawn.github.io/Koinos-Tools/spot-the-fake/), [code](tools/spot-the-fake/) | Play | tool | live |
+| 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Free in the browser, each answer with why and where the fact comes from. [Page](https://bawcejawn.github.io/Koinos-Tools/trivia-daily/), [code](tools/trivia-daily/) | Play | tool | live |
 | 112 | 121 | Koin clicker daily: tap a big KOIN coin as fast as you can for 30 seconds in the browser. Once a day, save your best score on chain with one signature. | Play | tool | planned |
 | 113 | 122 | Streak garden: water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day. | Play | tool | planned |
 | 114 | 123 | Boss raid: a giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge. | Play | tool | planned |

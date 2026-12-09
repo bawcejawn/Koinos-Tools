@@ -66,6 +66,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
 - [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
 - [Guided tour](research/site-tour.md): what exists and how the optional newcomer tour is built (item 127).
+- [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
+- [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 
 ## Upstream proposals
 

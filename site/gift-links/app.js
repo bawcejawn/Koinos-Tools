@@ -22,7 +22,7 @@ import { loadSiteFiles, readTokenInfo } from '../lib/tools/wallet-scanner/src/sc
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
@@ -88,7 +88,7 @@ function fromWallet(error) {
 // Kondor's signer, handed plain data and the ABIs built into this site (the gift contract's and the token's),
 // so Kondor shows the calls in words.
 function kondorSigner(address, token) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = {};
   if (ADDRESS.test(contract())) abis[contract()] = JSON.parse(JSON.stringify(GIFTS_ABI));
   if (token) abis[token] = JSON.parse(JSON.stringify({ ...utils.tokenAbi, methods: { ...utils.tokenAbi.methods, ...TOKEN_APPROVE_ABI.methods } }));
@@ -127,7 +127,7 @@ const networkName = () => ($('network').value === 'mainnet' ? 'mainnet' : 'test'
 
 $('connect').addEventListener('click', async () => {
   const status = $('open').hidden ? 'send-status' : 'open-status';
-  if (!window.kondor) {
+  if (!walletReady()) {
     say(status, 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
   }

@@ -374,6 +374,9 @@ details.wallet-bar.connected > summary { color: var(--good, #1a7f37); }
 .wallet-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: var(--good, #1a7f37); box-shadow: 0 0 0 3px rgba(26, 127, 55, .18); vertical-align: middle; }
 .wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .wallet-row select.account-pick { width: auto; min-width: 11rem; }
+.wallet-row details.kondor-sites { margin-top: .4rem; font-size: .9rem; }
+.wallet-row details.kondor-sites summary { cursor: pointer; color: var(--muted); }
+.wallet-row details.kondor-sites ol { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
 .wallet-row button.small { padding: .3rem .7rem; font-size: .9rem; }
 .kondor-wait { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .25rem 0; }
 #kondor-cancel { min-height: 44px; }
@@ -746,6 +749,32 @@ body.shell > footer { max-width: 1200px; }
 .dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
 @media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
+/* Spot the fake (item 119) */
+.fake-game { max-width: 36rem; margin: 1rem auto; }
+.fake-start { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; margin: 1rem 0; }
+.fake-start[hidden], .fake-play[hidden], .fake-end[hidden], .fake-answer[hidden] { display: none; }
+.fake-top { display: flex; justify-content: space-between; font-weight: 600; }
+.fake-progress { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: .4rem 0 .8rem; }
+.fake-progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.fake-clue { font-size: 1.1rem; overflow-wrap: anywhere; }
+.fake-options { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+@media (max-width: 520px) { .fake-options { grid-template-columns: 1fr; } }
+.fake-option { display: flex; flex-direction: column; gap: .3rem; align-items: center; padding: 1rem .6rem; min-height: 6rem;
+  background: var(--card); color: inherit; border: 2px solid var(--border); border-radius: 14px; font-size: 1.15rem; }
+.fake-option:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+.fake-option-text { font-weight: 700; overflow-wrap: anywhere; }
+.fake-option-sub { font-size: .75rem; font-family: ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.fake-option.is-real { border-color: #1f8a4c; background: rgba(31, 138, 76, .1); }
+.fake-option.is-fake { border-color: #c0392b; background: rgba(192, 57, 43, .08); }
+.fake-tag { font-size: .8rem; font-weight: 700; }
+.fake-verdict { font-size: 1.2rem; font-weight: 700; }
+.fake-verdict.good { color: #1f8a4c; } .fake-verdict.bad { color: #c0392b; }
+.fake-final { font-size: 2.6rem; font-weight: 800; text-align: center; margin: .5rem 0; }
+
+/* Koinos trivia daily: reuses the Spot the fake game styles; answers are text, so smaller boxes. */
+.trivia-options .fake-option { min-height: 4rem; }
+.trivia-options .fake-option-text { font-weight: 600; }
+.trivia-source { font-size: .85rem; margin: .2rem 0 .8rem; }
 /* Connect button kit (its own class names, so apps can copy these few lines) */
 .kit-box { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .kit-box .kit-line { flex-basis: 100%; margin: .3rem 0 0; }
@@ -790,6 +819,9 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Pocket Signer link: the bar shown while Pocket Signer has a request open (site/assets/pocket-link.js) */
+.pocket-wait { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; max-width: calc(100% - 2rem); padding: .6rem .9rem; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, #ccd); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 
 /* Game kit: a game's top 10 */
 .game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }

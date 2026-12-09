@@ -23,7 +23,7 @@ test('no key or seed fields; the wallet\'s key is never asked for; transactions 
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   for (const m of page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)) assert.doesNotMatch(m[0], /seed|phrase|password|mnemonic|secret|wif|private/i, m[0]);
   assert.match(page, /never asks for your wallet's key or seed phrase/);
-  assert.match(app, /window\.kondor\.getSigner\(/);
+  assert.match(app, /walletSigner\(/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(code(app), /\.send\(|submit_transaction|privateKey|fromWif|fromSeed/);
   assert.doesNotMatch(code(lib), /fromWif|fromSeed|signTransaction\(/);
