@@ -8,13 +8,16 @@ import { assertSameCode, auditToken, loadSiteFiles } from '../lib/tools/airdrop/
 import { formatAmount, parseAmount } from '../lib/tools/airdrop/src/plan.js';
 import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import {
-  CLAIMS_CONTRACTS, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
+  CLAIMS_CONTRACTS, CLAIMS_SHA256, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
   firstComeSchedule, isFirstCome, nextAmount, percentToPpm, planFirstComeTransaction, ppmToPercent, readCampaign, readClaims, readFirstCome, readInfo,
   shrinkingFirstRange,
 } from '../lib/tools/airdrop-claims/src/claims.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, claimRcLimit, sendOperations } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/deploy.js';
+import { describeError } from '../lib/tools/escrow/src/escrow.js';
+import { isNetworkError, OFFLINE } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -57,6 +60,9 @@ async function pickNode() {
   const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
+  // vouch for a harmful token while Kondor signs a real claim: for mainnet the page uses only its own nodes.
+  if (choice === 'custom' && network === 'mainnet') throw new Error('"Another node" is for test chains only, and this one says it is Koinos mainnet. To use mainnet, pick Koinos mainnet: the page then uses the official nodes. Nothing was sent.');
   let claimsId;
   if (network === 'mainnet') {
     if (!CLAIMS_CONTRACTS.mainnet) throw new Error('Claim airdrops are not live on Koinos mainnet yet: the shared claims contract has not been uploaded. Nothing is waiting there.');
@@ -686,3 +692,101 @@ if ($('network').value !== 'custom') {
     if ($('address').value) await find();
   })();
 }
+
+// ---- set up the shared claims contract (once per network; Carl does it on mainnet) ----
+
+const setup = { accounts: [], bytecode: null, busy: false };
+const setupSay = (text, kind = '') => { $('setup-status').className = `result ${kind}`.trim(); $('setup-status').textContent = text; };
+const SETUP_STEPS = {
+  check: 'Checking the network, the code and the NEW account…',
+  estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+  sign: 'Kondor opens again: approve the upload from the NEW account…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for a block…',
+  confirm: 'Checking the contract on chain…',
+};
+// Errors in plain words; a send the node did not confirm is never shown as "try again" (that would upload twice).
+function setupError(e, step) {
+  if (isNetworkError(e) && !['wait', 'confirm'].includes(step)) return OFFLINE;
+  if (step === 'wait' && !/refused|reverted/i.test(String(e?.message))) {
+    return 'It was sent, but the node did not confirm it in time. Wait a minute and look the NEW account up in the wallet scanner: if it shows a contract, it worked. Do not upload again.';
+  }
+  return describeError(e, step === 'confirm' ? 'done' : step);
+}
+
+async function setupNode() {
+  const choice = $('network').value;
+  const urls = choice === 'custom' ? [parseNodeUrl($('custom-url').value)] : [...(NETWORKS[choice]?.rpc ?? [])];
+  if (!urls.length) throw new Error('Pick a network.');
+  const provider = new TimeoutProvider(urls);
+  const chainId = await provider.getChainId();
+  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
+  if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
+  // vouch for a harmful token while Kondor signs a real claim: for mainnet the page uses only its own nodes.
+  if (choice === 'custom' && network === 'mainnet') throw new Error('"Another node" is for test chains only, and this one says it is Koinos mainnet. To use mainnet, pick Koinos mainnet: the page then uses the official nodes. Nothing was sent.');
+  return { provider, url: urls[0], network };
+}
+
+async function loadClaimsCode() {
+  if (setup.bytecode) return setup.bytecode;
+  const res = await fetch('../lib/airdrop-claims/airdrop-claims.wasm');
+  if (!res.ok) throw new Error(`The claims contract code could not be loaded (HTTP ${res.status}).`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  if (Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') !== CLAIMS_SHA256) throw new Error('The claims contract code does not match its published fingerprint. Reload the page.');
+  setup.bytecode = bytes;
+  return bytes;
+}
+
+// The KOIN the upload needs, from the chain's live Mana prices: send the new account this much, no more.
+async function showSetupCost() {
+  try {
+    const [bytes, n] = await Promise.all([loadClaimsCode(), setupNode()]);
+    const need = await claimsUploadKoin(n.url, bytes);
+    $('setup-cost').textContent = `⚡ Mana: the upload needs about ${formatAmount(need, 8)} KOIN on the NEW account (from ${n.network === 'mainnet' ? 'Koinos mainnet' : 'this test chain'}'s prices right now). `
+      + 'Send it exactly that. If Kondor says there is not enough Mana, add 1 KOIN and press again: a refused try costs nothing.';
+  } catch (e) {
+    $('setup-cost').textContent = `⚡ Mana: could not read the price right now (${e.message}). Close and open this section to try again.`;
+  }
+}
+$('setup-box').addEventListener('toggle', () => { if ($('setup-box').open) showSetupCost(); });
+$('network').addEventListener('change', () => { if ($('setup-box').open) showSetupCost(); });
+
+$('setup-connect').addEventListener('click', async () => {
+  try {
+    if (!window.kondor) throw new Error('Kondor was not found. Install the Kondor extension, reload this page, and try again.');
+    const accounts = await kondorAccounts();
+    setup.accounts = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).filter((x) => ADDRESS.test(String(x)));
+    $('setup-account').replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }), ...setup.accounts.map((a) => el('option', { value: a, text: a })));
+    setupSay(setup.accounts.length ? 'Pick the NEW account.' : 'Kondor did not share an account.');
+  } catch (e) {
+    setupSay(setupError(e, 'connect'), 'bad');
+  }
+});
+
+$('setup').addEventListener('click', async () => {
+  if (setup.busy) return;
+  setup.busy = true;
+  $('setup').disabled = true;
+  let step = 'check';
+  try {
+    const account = $('setup-account').value;
+    if (!account || !setup.accounts.includes(account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
+    if (!$('setup-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
+    const [bytecode, n] = await Promise.all([loadClaimsCode(), setupNode()]);
+    const r = await deployClaims({
+      provider: n.provider, nodeUrl: n.url, signer: kondorSigner(account, account), bytecode, network: n.network,
+      onStep: (s) => { step = s; setupSay(SETUP_STEPS[s] ?? 'Working…'); },
+    });
+    if (n.network !== 'mainnet') $('contract').value = r.contract;
+    reset();
+    setupSay(`Done: the claims contract is at ${r.contract} (block ${r.blockNumber}).${n.network === 'mainnet' ? ' Send this address to Koinos Tools so the site can use it.' : ' Its address is filled in above.'}`, 'ok');
+  } catch (e) {
+    setupSay(setupError(e, step), 'bad');
+  } finally {
+    setup.busy = false;
+    $('setup').disabled = false;
+  }
+});

@@ -63,7 +63,7 @@ test('lock, approve, claim and refund calls are encoded word by word', () => {
   assert.equal(token.value, '0x0'); // token locks never send coins along
   assert.throws(() => buildEvmLock(HTLC, { receiver: B, token: A, amount: -1, hashlock: H, deadlineMs: 1 }), /range/);
   assert.throws(() => buildEvmLock(HTLC, { receiver: B, token: A, amount: 1, hashlock: 'ab', deadlineMs: 1 }), /64 hex/);
-  assert.equal(buildEvmApprove(A, HTLC, 7).data, `${SEL.approve}${HTLC.slice(2).toLowerCase().padStart(64, '0')}${'7'.padStart(64, '0')}`);
+  assert.equal(buildEvmApprove(A, HTLC, 7n).data, `${SEL.approve}${HTLC.slice(2).toLowerCase().padStart(64, '0')}${'7'.padStart(64, '0')}`);
   assert.equal(buildEvmClaim(HTLC, 3, H).data, `${SEL.claim}${'3'.padStart(64, '0')}${H}`);
   assert.equal(buildEvmRefund(HTLC, 3).data, `${SEL.refund}${'3'.padStart(64, '0')}`);
 });
@@ -259,7 +259,7 @@ test('mainnet switch: a NEW lock on a mainnet is refused before the wallet opens
   await withNode({ eth_chainId: '0x1', eth_getTransactionReceipt: okReceipt }, async () => {
     const w = fakeWallet({ chainId: '0x1' });
     await assert.rejects(sendEvmTx({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 1n, hashlock: H, deadlineMs: 2e12 }) }), /switched off/);
-    await assert.rejects(sendEvmTx({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmApprove(A, HTLC, 1) }), /switched off/);
+    await assert.rejects(sendEvmTx({ wallet: w, url: 'http://x', chain: ETHEREUM, from: A, tx: buildEvmApprove(A, HTLC, 1n) }), /switched off/);
     assert.deepEqual(w.asked, []);
     for (const t of [buildEvmClaim(HTLC, 1, H), buildEvmRefund(HTLC, 1), buildEvmPayOut(HTLC, 1)]) {
       const ok = fakeWallet({ chainId: '0x1' });
@@ -280,7 +280,7 @@ test('sendWalletTx: a fee lock is gated like a plain lock (whoever sends it); an
     }
     assert.deepEqual(w.asked, []);
     const ok = fakeWallet({ chainId: '0x1' });
-    const approve = buildEvmApprove(A, HTLC, 1);
+    const approve = buildEvmApprove(A, HTLC, 1n);
     await sendWalletTx({ wallet: ok, url: 'http://x', chain: ETHEREUM, from: A, tx: { ...approve, to: HTLC }, sleep: async () => {} });
     assert.equal(ok.asked.at(-1).data, approve.data, 'another tool\'s approval goes (it keeps its own switch)');
   });
@@ -316,4 +316,29 @@ test('fix 3: canReceive asks the token (eth_call, as the swap contract) whether 
   // the chain's own coin: a call that sends the coins from the swap contract to the address
   await canReceive('http://x', { contract: HTLC, token: NATIVE, to: B, amount: 7n }, { fetchFn: node(false) });
   assert.deepEqual(seen.at(-1), { from: HTLC, to: B, value: '0x7', data: '0x' });
+});
+
+test('AB-110: token reads refuse odd decimals, strip markup from symbols; approvals are never unlimited', async () => {
+  const { readEvmToken, buildEvmApprove, MAX_APPROVE, SEL: S } = await import('../src/evm.js');
+  const { EVM } = await import('../src/chains.js');
+  const LOCAL = EVM['evm-31337'];
+  const TOKEN = '0x5555555555555555555555555555555555555555';
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const abiString = (s) => { const h = Buffer.from(s).toString('hex'); return `0x${word(32)}${word(h.length / 2)}${h.padEnd(Math.ceil(h.length / 64) * 64 || 64, '0')}`; };
+  const tokenNode = ({ decimals, symbol }) => async (_u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const result = method === 'eth_getCode' ? '0x6000' : params[0].data === S.decimals ? decimals : params[0].data === S.symbol ? symbol : '0x';
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  };
+  for (const decimals of ['-1', -1, '', '0x', '12', `0x${word(37)}`, `0x${'f'.repeat(64)}`, `0x${word(6)}${word(6)}`]) {
+    await assert.rejects(readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: tokenNode({ decimals, symbol: abiString('X') }) }), /strange decimals/, JSON.stringify(decimals));
+  }
+  const t = await readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: tokenNode({ decimals: `0x${word(6)}`, symbol: abiString('<b x="1">\'&') }) });
+  assert.equal(t.decimals, 6);
+  assert.ok(!/[<>"'&]/.test(t.symbol), t.symbol);
+  for (const amount of [2n ** 256n - 1n, MAX_APPROVE + 1n, -1n, '100', 1.5, 100]) {
+    assert.throws(() => buildEvmApprove(TOKEN, TOKEN, amount), /never unlimited/, String(amount));
+  }
+  assert.equal(buildEvmApprove(TOKEN, TOKEN, MAX_APPROVE).data.slice(-64), MAX_APPROVE.toString(16).padStart(64, '0'));
+  assert.equal(buildEvmApprove(TOKEN, TOKEN, 0n).data.slice(-64), '0'.repeat(64), 'clearing an old allowance (USDT) is allowed');
 });
