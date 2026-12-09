@@ -789,3 +789,11 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Game kit: a game's top 10 */
+.game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }
+.game-board li { padding: 0.3rem 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.game-board li.me { font-weight: 600; }
+.game-board li.empty { list-style: none; color: var(--muted, #666); }
+.game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
+.game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }
