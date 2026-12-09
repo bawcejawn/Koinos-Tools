@@ -651,12 +651,18 @@ async function showGot() {
     const m = metas[g.token];
     const symbol = m ? cleanNote(m.symbol, PAY_LIMITS.symbol) || '?' : '?';
     const what = m ? `${formatAmount(g.arrived, m.decimals)} ${symbol}` : `${g.arrived} units of ${g.token}`;
-    const unverified = mainnet && !verified.has(g.token);
+    // AB-044: anyone can send anything with a gift note. The sender and the note are what the transfer says,
+    // not facts; tokens are checked on every network; a tiny amount with a note is a common phishing trick.
+    const unverified = mainnet ? !verified.has(g.token) : true;
     const fakeKoin = unverified && /^[^a-z0-9]*koin[^a-z0-9]*$/i.test(symbol);
+    const dust = !unverified && m && g.note && g.arrived * 100n < 10n ** BigInt(m.decimals); // under 0.01
     return el('li', { class: 'deal' },
-      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` from ${g.from}`),
-      unverified ? el('p', { class: 'finding level-danger', text: `${fakeKoin ? `This is NOT the real KOIN. ` : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.` }) : null,
-      g.note ? el('p', { text: `“${g.note}”` }) : null,
+      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` sent by ${g.from}`),
+      unverified ? el('p', { class: 'finding level-danger', text: mainnet
+        ? `${fakeKoin ? 'This is NOT the real KOIN. ' : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.`
+        : `Test network: this token (${g.token}) is not checked against any list. Never follow links in its note.` }) : null,
+      dust ? el('p', { class: 'finding level-warning', text: 'A tiny amount with a note: a common trick to get you to read a message. Never follow links or instructions in it.' }) : null,
+      g.note ? el('p', { class: 'hint', text: `Note written by the sender (anyone can write anything): “${g.note}”` }) : null,
       $('network').value === 'mainnet' ? el('p', { class: 'hint' }, el('a', { href: EXPLORER_TX(g.txId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' })) : null);
   }));
   const more = r.complete ? '' : ` (in your newest ${r.searched} history entries)`;
