@@ -30,6 +30,7 @@ export const SHARED = [
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
   ['assets/families.js', 'assets/families.js'],
+  ['assets/ref-links.js', 'assets/ref-links.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

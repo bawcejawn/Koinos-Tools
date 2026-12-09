@@ -14,7 +14,7 @@ const NODES = {
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
 };
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
-const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}`;
+const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}&ref=tools`;
 
 const $ = (id) => document.getElementById(id);
 const ui = {

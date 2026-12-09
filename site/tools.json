@@ -1831,9 +1831,9 @@
       "tagline": "Every swap button carries our tag, and we count the clicks",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
-      "summary": "Every swap, pool and trade button on the site goes to A Few Pools with the Koinos Tools tag, checked by a test, and a monthly click count shows what it brings.",
-      "page": null,
+      "status": "live",
+      "summary": "Every swap, pool and trade button on the site goes to A Few Pools with the Koinos Tools tag (ref=tools), checked by a test, so A Few Pools can count each month what Koinos Tools brings.",
+      "page": "swap-links",
       "upgrades": "swap-links"
     },
     {

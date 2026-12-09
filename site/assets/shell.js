@@ -12,6 +12,7 @@
 import { TOOLS } from './site-map.js';
 import { sectionsOf } from './topics.js';
 import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
+import { startRefLinks } from './ref-links.js';
 
 // The menus, the footer and "More like this" show one entry per family of tabs (site/assets/families.js).
 const LISTED = oneEntryPerFamily(TOOLS);
@@ -334,6 +335,7 @@ export function startShell() {
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());
   if (main) watchWideTables(main);
+  startRefLinks();
   document.body.classList.add('shell-ready');
 }
 
