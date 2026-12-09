@@ -513,6 +513,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "spot-the-fake",
+  "page": "spot-the-fake",
+  "name": "Spot the fake",
+  "icon": "🕵️",
+  "tagline": "Can you tell the real token from the copy?",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

@@ -101,6 +101,7 @@ export const TOOL_SOURCES = [
   'tools/get-koin/src',
   'tools/connect-button-kit/src',
   'tools/site-tour/src',
+  'tools/spot-the-fake/src',
   'tools/report-scam/src',
 ];
 

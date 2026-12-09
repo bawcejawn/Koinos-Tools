@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Spot the fake · Koinos Tools</title>
+  <meta name="description" content="Ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🕵️</span><h1>Spot the fake</h1></div>
+    <p class="tagline">Can you tell the real token from the copy?.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>10 rounds, about 2 minutes</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A quick game: ten rounds, two choices each. One is real, one is a copy: a token with the same name, an
+          address that starts and ends the same, an @name with one swapped letter, or a fake website.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>These are the tricks real scammers use on Koinos. The tokens in the game are real copies from the chain.
+          Ten rounds teach the habits that keep your coins safe.</p>
+        <p class="example"><strong>Example:</strong> you play at breakfast, get 8 of 10, read why you missed two,
+          and share your green squares with a friend.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Start today's ten</strong>. Everyone gets the same ten rounds today.</li>
+      <li>Read the clue and tap the one you think is real. Each round explains the trick.</li>
+      <li>At the end, copy your score to share, or play a new random ten.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.</p>
+
+    <section id="game" class="fake-game" aria-label="Spot the fake">
+      <div id="start-box" class="fake-start">
+        <button id="start" type="button">Start today's ten</button>
+        <button id="random" type="button" class="secondary">Play a random ten</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="play" class="fake-play" hidden>
+        <div class="fake-top"><span id="round-no"></span><span id="score"></span></div>
+        <div class="fake-progress" aria-hidden="true"><span id="bar"></span></div>
+        <p id="clue" class="fake-clue"></p>
+        <div id="options" class="fake-options"></div>
+        <div id="answer" class="fake-answer" hidden>
+          <p id="verdict" class="fake-verdict"></p>
+          <p id="why"></p>
+          <button id="next" type="button">Next</button>
+        </div>
+      </div>
+      <div id="end" class="fake-end" hidden>
+        <p id="final" class="fake-final"></p>
+        <p id="final-words"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <p class="actions"><button id="again" type="button">Play a random ten</button> <a class="button secondary" href="../token-list/">See the real token list</a></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make the same ten rounds from the token list files (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readFileSync } from 'node:fs';
+import { makeRounds, daySeed } from './tools/spot-the-fake/src/spot-the-fake.js';
+
+const tokenList = JSON.parse(readFileSync('site/token-list/mainnet.json', 'utf8'));
+const sameNames = JSON.parse(readFileSync('site/token-list/same-names.json', 'utf8'));
+for (const r of makeRounds({ tokenList, sameNames, seed: daySeed() })) console.log(r.kind, r.clue);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Token rounds use real same-name tokens from the chain memory (<a href="../token-list/">token list</a> and its same-name list).
+          The other rounds make a copy on the spot: a different middle for an address, a swapped letter for an @name, a small change to a website.</li>
+        <li>Today's ten come from today's date, so everyone plays the same rounds. Nothing is read from a node or saved.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Phishing quizzes exist for email and websites, but none uses real Koinos tokens and addresses.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/spot-the-fake">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

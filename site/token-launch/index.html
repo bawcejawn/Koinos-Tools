@@ -43,7 +43,7 @@
       <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>: its address becomes your token's address. Send it a little KOIN for Mana.</li>
       <li>Fill in the form. Press <strong>Connect Kondor</strong>: the new account is the <strong>token account</strong>, your main wallet the <strong>owner</strong>.</li>
       <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor opens twice: a free test run, then the real one.</li>
-      <li>In <strong>Add liquidity on A Few Pools</strong>, pick KOIN, UP or vETH, mark A Few Pools as a pool so buys and sells pay your tax, then add your first liquidity on A Few Pools.</li>
+      <li>In <strong>Add liquidity</strong>, make your pair on KoinDX (anyone can) and mark it so trades pay your tax. Or, if your token meets its rules, ask A Few Pools for a pair.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
@@ -265,9 +265,24 @@
     </section>
 
     <section class="step-card">
-    <h3>Add liquidity on A Few Pools</h3>
-    <p>Pair your token with KOIN, UP or vETH so people can buy and sell it. A Few Pools makes the pair and takes
-      your first deposit on its own page; this step gets your token ready and opens that page.</p>
+    <h3>Add liquidity</h3>
+    <p>Pair your token so people can buy and sell it. <strong>KoinDX</strong> lets anyone make a pair with any token:
+      start there. <strong>A Few Pools</strong> adds new pairs on request, for tokens that meet its rules. Either way,
+      swaps on A Few Pools find the best price across both.</p>
+    <div class="form" id="kdx-box">
+      <p><strong>Make your pair on KoinDX</strong></p>
+      <ol class="steps">
+        <li>Open <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>, make a pool with your token and add your first liquidity there.</li>
+        <li>Copy the new pair's address from KoinDX and paste it below, then mark it, so buys and sells there pay your taxes.</li>
+      </ol>
+      <label for="kdx-pair">KoinDX pair address</label>
+      <input id="kdx-pair" autocomplete="off" spellcheck="false" placeholder="1...">
+      <div id="kdx-mark-review"></div>
+      <div class="row"><button type="button" id="kdx-mark">Mark this KoinDX pair as a pool</button></div>
+      <p class="hint">On mainnet only a real KoinDX pair (checked by its code) or the A Few Pools pool contract can be marked.</p>
+      <p id="kdx-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <p><strong>Or ask for a pair on A Few Pools</strong></p>
     <div class="form">
       <label for="lq-pair">Pair it with</label>
       <select id="lq-pair">

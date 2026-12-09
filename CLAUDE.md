@@ -330,6 +330,7 @@ npm run test:which-wallet # Which wallet should I use? in a browser: wallet card
 npm run test:get-koin # Get KOIN safely in a browser: pick a way in, its links, the traps, the address check (real, old and look-alike KOIN, typos, Ethereum), no node read (needs Playwright's Chromium)
 npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
 npm run test:site-tour # Guided tour in a browser: every stop, Back / Next, links to live tools only, the Connect stop opens the wallet menu, nothing read or saved (needs Playwright's Chromium)
+npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
 npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
 npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
 ```

@@ -1,0 +1,90 @@
+// The Spot the fake page in a real browser (Chromium). It must never read a node: every request that is not
+// this test's own site is blocked. Run it with:  npm run test:spot-the-fake  (needs Playwright's Chromium).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+
+test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const base = `${site}/spot-the-fake/`;
+
+  async function playAll(page, pickReal) {
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForSelector('#options button:not([disabled])');
+      const n = await page.evaluate(() => document.querySelectorAll('#options button').length);
+      assert.equal(n, 2);
+      // Find the real one the way a careful player would: the option the clue names (token, address),
+      // else plain letters / the known site. The page marks them only after the pick, so ask the game state.
+      const choice = pickReal ? await page.evaluate(() => [...document.querySelectorAll('#options button')]
+        .findIndex((b) => document.querySelector('#clue').textContent.includes(b.querySelector('.fake-option-sub')?.textContent ?? '\u0000'))) : -1;
+      const index = choice >= 0 ? choice : 0;
+      await page.click(`#options button[data-index="${index}"]`);
+      await page.waitForSelector('#answer:not([hidden])');
+      const tags = await page.$$eval('#options .fake-tag', (els) => els.map((e) => e.textContent).sort());
+      assert.deepEqual(tags, ['Fake', 'Real']);
+      assert.ok((await page.textContent('#why')).length > 20);
+      await page.click('#next');
+    }
+  }
+
+  await t.test('today\'s ten: play every round, see the score and the share text; nothing outside the site', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers: {} });
+    await page.goto(base);
+    await page.click('#start');
+    await playAll(page, true);
+    await page.waitForSelector('#end:not([hidden])');
+    assert.match(await page.textContent('#final'), /^\d+ of 10$/);
+    const share = await page.textContent('#share');
+    assert.match(share, /^Spot the fake \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}/u);
+    assert.equal(node.calls.length, 0);
+    assert.deepEqual(seen.errors, []);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+  });
+
+  await t.test('?seed= replays the same rounds; a random ten starts from the end screen', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: {} });
+    await page.goto(`${base}?seed=123`);
+    await page.waitForSelector('#options button');
+    const first = await page.textContent('#clue');
+    await page.goto(`${base}?seed=123`);
+    await page.waitForSelector('#options button');
+    assert.equal(await page.textContent('#clue'), first);
+    await playAll(page, false);
+    await page.click('#again');
+    await page.waitForSelector('#play:not([hidden])');
+    assert.match(await page.textContent('#round-no'), /Round 1 of 10/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('the token list does not load: one plain line, no game', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ status: 503, body: 'down' }));
+    await page.goto(base);
+    await page.click('#start');
+    await page.waitForFunction(() => /did not load/.test(document.querySelector('#status').textContent));
+    assert.ok(await page.locator('#play').isHidden());
+    await page.close();
+  });
+});

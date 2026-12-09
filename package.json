@@ -96,7 +96,7 @@
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
-    "test:token-launch": "npm run build:token-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
+    "test:token-launch": "npm run build:token-contract && npm run build:escrow-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
     "build:claims-contract": "npm ci --prefix tools/airdrop-claims/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/airdrop-claims/contract",
     "test:airdrop-claims": "npm run build:claims-contract && npm run build:escrow-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",
@@ -142,6 +142,7 @@
     "test:get-koin": "node --test tools/get-koin/e2e/get-koin.e2e.js",
     "test:connect-button-kit": "node --test tools/connect-button-kit/e2e/connect-button-kit.e2e.js",
     "test:site-tour": "node --test tools/site-tour/e2e/site-tour.e2e.js",
+    "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js",
     "scam-reports": "node tools/report-scam/src/cli.js",
     "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js"
   },

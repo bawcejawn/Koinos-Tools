@@ -1344,9 +1344,9 @@
       "tagline": "Can you tell the real token from the copy?",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list.",
-      "page": null
+      "page": "spot-the-fake"
     },
     {
       "id": "trivia-daily",

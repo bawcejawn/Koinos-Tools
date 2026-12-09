@@ -26,7 +26,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const TYPES = ['viewer', 'app'];
 // The book chapter a new tool's page goes in, by its group (the tool's author moves it if a better one fits).
-export const BOOK_CHAPTER = { wallet: 'market', create: 'your-coin', developer: 'builder', network: 'evening', trading: 'market' };
+export const BOOK_CHAPTER = { wallet: 'market', create: 'your-coin', developer: 'builder', network: 'evening', trading: 'market', play: 'evening' };
 
 export class KitError extends Error {}
 
