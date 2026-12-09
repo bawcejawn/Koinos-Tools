@@ -286,7 +286,7 @@ npm run test:layout   # every page in a real browser at desktop and phone width,
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)
 npm run names:recheck # check the Nicknames contract on mainnet still answers as expected (read only)
-npm run test:pay-links # pay me links end to end: real payments with a memo on a local chain, a tampering wallet caught, plus its page (needs Docker)
+npm run test:pay-links # pay me links end to end: real payments with a memo on a local chain, a tampering wallet caught, plus its page and QR codes for any text (needs Docker)
 npm run test:split-bill # split the bill page in a browser, with a pretend node: split, who has paid, Pay my share links (needs Playwright's Chromium)
 npm run test:tip-jar # tip jar page in a browser, with a pretend node: the one-line button, picking a tip, the Pay me link it opens (needs Playwright's Chromium)
 npm run test:wallet-proof # prove I own this wallet in a browser, with a stand-in Kondor: ask, sign, check, tampered proofs caught (needs Playwright's Chromium)

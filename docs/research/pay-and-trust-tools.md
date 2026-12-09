@@ -203,3 +203,18 @@ contract holding most of the supply is amber instead of red (it is often a staki
 card lists the real, fair fixes for each reason that isn't green: verify the source, put upgrades
 behind a multisig, lock tokens or pool shares, add a pool, get on the token list. Nobody can pay for a
 better grade. Put on the roadmap in PR 239.
+
+## Item 159: QR codes for anything
+
+**Real-world use.** Carl (2026-12-09): everyday tools are modes of existing tools, never duplicates. A market stall,
+a club or a teacher wants a QR code for a menu, a website or a note; Pay me links already draws QR codes, so it does
+this too, with "get paid in KOIN" one click away.
+
+**What exists (checked 2026-12-09).** Many free QR makers exist, most with ads, sign-ups or tracking short links. Ours
+puts the text straight into the code (no short link, nothing stored), using the same pinned qrcode-generator 2.0.4.
+
+**What we built.** A "QR code for any link or text" card on the Pay me links page (`site/pay-links/qr-any.js`,
+`tools/pay-links/src/qr-text.js`): up to 1,000 characters, UTF-8 so any language works, saved as a PNG. Links must be
+web links; a link with a name hidden before the host (`https://afewpools.com@evil.example/`) and hidden
+right-to-left characters are refused, and an http link is flagged. Nothing is signed or sent, and it never touches the
+payment code.

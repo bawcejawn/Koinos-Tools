@@ -1907,9 +1907,9 @@
       "tagline": "Make a QR code for any link or text",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Pay me links can make a QR code for any link or text too, not only payments, with \"get paid in KOIN\" one click away.",
-      "page": null,
+      "page": "pay-links",
       "upgrades": "pay-links"
     },
     {

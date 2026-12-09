@@ -72,7 +72,7 @@
     "burn-rewards": "node tools/burn-rewards/src/cli.js",
     "test:burn-rewards": "node --test tools/burn-rewards/e2e/burn-rewards.e2e.js",
     "test:koincity-stakes": "npm run build:polls-contract && node --test tools/koincity-stakes/e2e/koincity-stakes.e2e.js tools/koincity-stakes/e2e/actions.e2e.js",
-    "test:pay-links": "node --test tools/pay-links/e2e/pay-links.e2e.js",
+    "test:pay-links": "node --test tools/pay-links/e2e/pay-links.e2e.js tools/pay-links/e2e/qr-any.e2e.js",
     "test:split-bill": "node --test tools/split-bill/e2e/split-bill.e2e.js",
     "test:tip-jar": "node --test tools/tip-jar/e2e/tip-jar.e2e.js",
     "test:wallet-proof": "node --test tools/wallet-proof/e2e/wallet-proof.e2e.js",
