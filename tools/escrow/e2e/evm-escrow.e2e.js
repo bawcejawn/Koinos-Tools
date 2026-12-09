@@ -222,7 +222,12 @@ test('EVM escrow with fee (afp-escrow-fee/1) on a local chain', { timeout: 10 * 
     const c = await checkEvmEscrow(evm.url, E2, { feeTo: FEE });
     assert.deepEqual([c.ok, c.template], [true, 'afp-escrow-fee/1']);
     assert.match((await checkEvmEscrow(evm.url, E2, { feeTo: X })).reason, /different wallet/);
-    assert.match((await checkEvmEscrow(evm.url, USDC, {})).reason, /not the A Few Pools escrow/);
+    assert.match((await checkEvmEscrow(evm.url, USDC, { anyFeeWallet: true })).reason, /not the A Few Pools escrow/);
+    // AB-102: a copy of the same code paying a thief is refused, also when the page forgets the fee wallet
+    const clone = (await evm.deploy(X, escrowDeployData(built.bytecode, X))).toLowerCase();
+    assert.equal((await checkEvmEscrow(evm.url, clone, { feeTo: FEE })).ok, false);
+    assert.equal((await checkEvmEscrow(evm.url, clone, {})).ok, false);
+    assert.equal((await checkEvmEscrow(evm.url, clone)).ok, false);
     const nowMs = (await nowTs()) * 1000;
     const approve = (tok, who, amt) => evm.send(who, { to: tok, data: `${selector('approve(address,uint256)')}${addrWord(E2)}${word(amt)}` });
     await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(M)}${word(10n ** 9n)}` });

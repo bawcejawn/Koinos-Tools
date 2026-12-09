@@ -274,7 +274,9 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
     add('info', `@${name} points to this address. A name can be created by anyone: check the address itself.`);
     for (const w of nw) add('warning', w.text);
   }
-  if (saved) add('ok', `In your address book as "${saved.label}".`);
+  // AB-019: the book lives in this browser's storage, which other pages of this web address could change, so
+  // being in it is a note, never an "ok" by itself.
+  if (saved) add('info', `Saved in your address book on this browser as "${saved.label}". The book is only a note: it does not prove this is the right address.`);
 
   for (const x of lookAlikes(address, { book, knowledge: k })) {
     add('danger', x.mine

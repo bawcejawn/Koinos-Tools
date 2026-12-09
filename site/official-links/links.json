@@ -1,0 +1,406 @@
+{
+  "standard": "koinos-official-links/1",
+  "name": "Koinos official links",
+  "network": "mainnet",
+  "updated": "2026-12-06",
+  "about": "Each Koinos project's real websites and contracts, checked by Koinos Tools. Anything not listed here is unknown, not necessarily fake.",
+  "projects": [
+    {
+      "id": "koinos",
+      "name": "Koinos",
+      "kind": "chain",
+      "about": "The Koinos blockchain itself: its website and developer docs.",
+      "sites": [
+        "https://koinos.io",
+        "https://docs.koinos.io",
+        "https://github.com/koinos"
+      ],
+      "contracts": [
+        {
+          "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
+          "name": "KOIN token"
+        },
+        {
+          "address": "12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq",
+          "name": "VHP token"
+        },
+        {
+          "address": "19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX",
+          "name": "Governance"
+        },
+        {
+          "address": "159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv",
+          "name": "Proof of Burn (block production)"
+        },
+        {
+          "address": "19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE",
+          "name": "Name service"
+        },
+        {
+          "address": "1HGN9h47CzoFwU2bQZwe6BYoX4TM6pXc4b",
+          "name": "Resources (Mana prices)"
+        },
+        {
+          "address": "18zw3ZokdfHtudzaWAUnU4tUvKzKiJeN76",
+          "name": "KOIN claim"
+        },
+        {
+          "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9",
+          "name": "Koinos Fund"
+        }
+      ],
+      "source": "site/token-list/mainnet.json (KOIN and VHP website) and docs links used across this site"
+    },
+    {
+      "id": "kondor",
+      "name": "Kondor wallet",
+      "kind": "wallet",
+      "about": "The browser wallet for Koinos. Install it only from this Chrome Web Store page: a look-alike listing exists.",
+      "sites": [
+        "https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl",
+        "https://github.com/joticajulian/kondor"
+      ],
+      "contracts": [],
+      "source": "site/assets/wallet.js KONDOR_URL"
+    },
+    {
+      "id": "a-few-pools",
+      "name": "A Few Pools",
+      "kind": "trade",
+      "about": "Swaps, pools, baskets and liquidity on Koinos.",
+      "sites": [
+        "https://afewpools.com"
+      ],
+      "contracts": [
+        {
+          "address": "17JXKTCKbhAemkUnU7414frEXBj2X6DebR",
+          "name": "A Few Pools pool contract"
+        },
+        {
+          "address": "175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch",
+          "name": "A Few Pools baskets contract"
+        }
+      ],
+      "source": "site/known-contracts/mainnet.json"
+    },
+    {
+      "id": "koindx",
+      "name": "KoinDX",
+      "kind": "trade",
+      "about": "A swap and its KOINDX token.",
+      "sites": [
+        "https://koindx.com"
+      ],
+      "contracts": [
+        {
+          "address": "17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s",
+          "name": "KoinDX swap (periphery)"
+        },
+        {
+          "address": "1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg",
+          "name": "Koindx Token (KOINDX) token"
+        }
+      ],
+      "source": "site/known-contracts/mainnet.json and the verified token list"
+    },
+    {
+      "id": "knode-games",
+      "name": "Knode Games",
+      "kind": "games",
+      "about": "Games on Koinos, with a vault, swap desk and picks.",
+      "sites": [
+        "https://knodegames.com"
+      ],
+      "contracts": [
+        {
+          "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+          "name": "Knode Games vault"
+        },
+        {
+          "address": "1FKTpXBhhHEbu5vVchM8UsVbAvPArJsRmR",
+          "name": "Knode Swap desk"
+        },
+        {
+          "address": "1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm",
+          "name": "Knode Games picks"
+        },
+        {
+          "address": "1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K",
+          "name": "Knode Games race picks"
+        },
+        {
+          "address": "1ByDDSBUzy5zkRceELc54Jh8i41yNRoKt8",
+          "name": "Knode Games Mana sponsor"
+        }
+      ],
+      "source": "site/upgrade-transparency/watchlist.json"
+    },
+    {
+      "id": "trade-koinos",
+      "name": "Trade Koinos",
+      "kind": "trade",
+      "about": "An order book on Koinos.",
+      "sites": [
+        "https://tradekoinos.com"
+      ],
+      "contracts": [
+        {
+          "address": "1Bke72aGbpq4brDY3m1UQxRCGBB9GPTJQz",
+          "name": "Trade Koinos order book"
+        }
+      ],
+      "source": "site/known-contracts/mainnet.json"
+    },
+    {
+      "id": "vortex",
+      "name": "Vortex bridge",
+      "kind": "bridge",
+      "about": "Bridged coins from other chains: vETH, vUSDT and vUSDC.",
+      "sites": [
+        "https://vortexbridge.io"
+      ],
+      "contracts": [
+        {
+          "address": "1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG",
+          "name": "Vortex ETH (vETH) token"
+        },
+        {
+          "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",
+          "name": "Vortex Tether USD (vUSDT) token"
+        },
+        {
+          "address": "1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj",
+          "name": "Vortex USD Coin (vUSDC) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "burnkoin",
+      "name": "Burn Koin",
+      "kind": "staking",
+      "about": "Pooled VHP (pVHP).",
+      "sites": [
+        "https://burnkoin.com"
+      ],
+      "contracts": [
+        {
+          "address": "1NHReq2apWsQ6UPBjNqcV3ABsj88Ncimiy",
+          "name": "Pooled VHP (pVHP) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "kanvas",
+      "name": "Kanvas",
+      "kind": "nft",
+      "about": "NFTs on Koinos and the KAN token.",
+      "sites": [
+        "https://kanvas-app.com"
+      ],
+      "contracts": [
+        {
+          "address": "1LeWGhDVD8g5rGCL4aDegEf9fKyTL1KhsS",
+          "name": "Kanvas (KAN) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "koinosscan",
+      "name": "KoinosScan",
+      "kind": "explorer",
+      "about": "A block explorer for Koinos.",
+      "sites": [
+        "https://koinosscan.com"
+      ],
+      "contracts": [],
+      "source": "explorer links used across this site"
+    },
+    {
+      "id": "koinosblocks",
+      "name": "Koinos Blocks",
+      "kind": "explorer",
+      "about": "A block explorer and public node for Koinos.",
+      "sites": [
+        "https://koinosblocks.com"
+      ],
+      "contracts": [],
+      "source": "site/health-board/nodes.json"
+    },
+    {
+      "id": "koinos-tools",
+      "name": "Koinos Tools",
+      "kind": "tools",
+      "about": "This site: free tools for the whole Koinos community, and the picture book on its own site.",
+      "sites": [
+        "https://bawcejawn.github.io/Koinos-Tools",
+        "https://sams-koinos-book.github.io",
+        "https://github.com/bawcejawn/Koinos-Tools"
+      ],
+      "contracts": [],
+      "source": "this repo"
+    },
+    {
+      "id": "token-drugs",
+      "name": "DARE (DRUGS)",
+      "kind": "token",
+      "about": "The DRUGS token's website, from the verified token list.",
+      "sites": [
+        "https://buydrugs.fun"
+      ],
+      "contracts": [
+        {
+          "address": "1A7ix1dr77wUVD3XtCwbthbysT5LeB1CeG",
+          "name": "DARE (DRUGS) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-ogas",
+      "name": "Koin Ogas (OGAS)",
+      "kind": "token",
+      "about": "The OGAS token's website, from the verified token list.",
+      "sites": [
+        "https://twitter.com/KoinOgas"
+      ],
+      "contracts": [
+        {
+          "address": "143CLkKmfqa6trCbjxDMKojjeLq2q4RGD8",
+          "name": "Koin Ogas (OGAS) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-egg",
+      "name": "Egg (EGG)",
+      "kind": "token",
+      "about": "The EGG token's website, from the verified token list.",
+      "sites": [
+        "https://1egg.art"
+      ],
+      "contracts": [
+        {
+          "address": "1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC",
+          "name": "Egg (EGG) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-dgk",
+      "name": "Dogekoin (DGK)",
+      "kind": "token",
+      "about": "The DGK token's website, from the verified token list.",
+      "sites": [
+        "https://dogekoin.app"
+      ],
+      "contracts": [
+        {
+          "address": "1KU6cUY3TwYQzTRHakUcviiYmxNepRKkhQ",
+          "name": "Dogekoin (DGK) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-krok",
+      "name": "KroKoin (KROK)",
+      "kind": "token",
+      "about": "The KROK token's website, from the verified token list.",
+      "sites": [
+        "https://krokoin.com"
+      ],
+      "contracts": [
+        {
+          "address": "1KroK111wVj8QU3ydFHqPpNyVtfgV8n755",
+          "name": "KroKoin (KROK) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-kg",
+      "name": "Koinos Garden (KG)",
+      "kind": "token",
+      "about": "The KG token's website, from the verified token list.",
+      "sites": [
+        "https://koinosgarden.com"
+      ],
+      "contracts": [
+        {
+          "address": "1GNkfsZp9ySg314QFVZAAew1VDbjGNZrZP",
+          "name": "Koinos Garden (KG) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-meow",
+      "name": "Maine Koon (MEOW)",
+      "kind": "token",
+      "about": "The MEOW token's website, from the verified token list.",
+      "sites": [
+        "https://mainekoon.info"
+      ],
+      "contracts": [
+        {
+          "address": "1EoGf6wPB632JudW1P12aSByLJdeNajWoU",
+          "name": "Maine Koon (MEOW) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-gas",
+      "name": "FEEs (GAS)",
+      "kind": "token",
+      "about": "The GAS token's website, from the verified token list.",
+      "sites": [
+        "https://koinosgasfees.com"
+      ],
+      "contracts": [
+        {
+          "address": "1LntV8aVpngLCYLTZuHuuevvUZcBhVPegf",
+          "name": "FEEs (GAS) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-run",
+      "name": "STEALTH (RUN)",
+      "kind": "token",
+      "about": "The RUN token's website, from the verified token list.",
+      "sites": [
+        "https://stealthirun.github.io/Whitepaper"
+      ],
+      "contracts": [
+        {
+          "address": "18JRrBdnNqQ99faV6sn6Un1MbvU5sZWgzf",
+          "name": "STEALTH (RUN) token"
+        }
+      ],
+      "source": "the verified token list"
+    },
+    {
+      "id": "token-fr",
+      "name": "Frenchie (FR)",
+      "kind": "token",
+      "about": "The FR token's website, from the verified token list.",
+      "sites": [
+        "https://frenchiekoin.com"
+      ],
+      "contracts": [
+        {
+          "address": "1C4pGZS9oBBLs4vCTehGNBa7StXqYFRc16",
+          "name": "Frenchie (FR) token"
+        }
+      ],
+      "source": "the verified token list"
+    }
+  ]
+}

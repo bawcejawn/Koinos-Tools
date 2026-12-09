@@ -58,8 +58,13 @@ export function cleanNote(text, max = LIMITS.note) {
 }
 
 /** "12.5" with `decimals` -> raw units (BigInt). Throws a plain message. */
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 export function parseAmount(text, decimals) {
-  const t = String(text ?? '').trim().replace(/,/g, '');
+  const typed = String(text ?? '').trim();
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new Error('Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).');
+  const t = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(t)) throw new Error('Type the amount as a number, like 50 or 12.5.');
   const [whole, frac = ''] = t.split('.');
   if (frac.length > decimals) throw new Error(`This token has ${decimals} decimal places at most.`);
