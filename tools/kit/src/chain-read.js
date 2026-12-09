@@ -51,7 +51,13 @@ export const READ_METHODS = Object.freeze([
   'account_history.get_account_history',
   'transaction_store.get_transactions_by_id',
   'contract_meta_store.get_contract_meta',
+  'chain.invoke_system_call', // only the read-only system calls in READ_SYSTEM_CALLS (checked in call())
 ]);
+
+// System calls a tool may invoke through chain.invoke_system_call: read-only ones only.
+// 112 = get_contract_metadata (the code fingerprint an address runs now and its authorize switches).
+export const GET_CONTRACT_METADATA = 112;
+export const READ_SYSTEM_CALLS = Object.freeze([GET_CONTRACT_METADATA]);
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 export const DEFAULT_RETRIES = 3; // extra rounds over all nodes after the first
@@ -211,6 +217,26 @@ export function readFields(bytes) {
   return out;
 }
 
+/** get_contract_metadata's answer (see contractCode). Fixed decoding, no ABI. */
+export function decodeContractMetadata(bytes) {
+  const inner = readFields(bytes)[1]?.[0];
+  if (!(inner instanceof Uint8Array)) return { exists: false };
+  const f = readFields(inner);
+  const hash = f[1]?.[0];
+  if (!(hash instanceof Uint8Array) || hash.length === 0) return { exists: false };
+  let raw;
+  if (hash.length === 34 && hash[0] === 0x12 && hash[1] === 0x20) raw = hash.subarray(2);
+  else if (hash.length === 32) raw = hash;
+  else throw new ChainError('The node sent a code fingerprint in an unknown format.', 'bad-answer');
+  const bool = (n) => { const v = f[n]?.[f[n].length - 1]; return typeof v === 'bigint' && v !== 0n; };
+  return {
+    exists: true,
+    codeSha256: [...raw].map((b) => b.toString(16).padStart(2, '0')).join(''),
+    system: bool(2),
+    switches: { authorizesCallContract: bool(3), authorizesTransactionApplication: bool(4), authorizesUploadContract: bool(5) },
+  };
+}
+
 /** A uint64 field of a message (BigInt), 0n when absent (protobuf leaves out zero values). */
 export function uint64Of(bytes, field = 1) {
   const v = readFields(bytes)[field]?.[0] ?? 0n;
@@ -311,6 +337,9 @@ export function createReader({
 
   async function call(method, params = {}) {
     if (!READ_METHODS.includes(method)) throw new ChainError(`${method} is not a read method: this tool only reads the chain.`, 'refused');
+    if (method === 'chain.invoke_system_call' && !(READ_SYSTEM_CALLS.includes(params?.id) && params?.name === undefined)) {
+      throw new ChainError('Only read-only system calls are allowed: this tool only reads the chain.', 'refused');
+    }
     return slot(async () => {
       let failed = [];
       for (let attempt = 0; ; attempt += 1) {
@@ -359,6 +388,16 @@ export function createReader({
       if (!Number.isInteger(entryPoint) || entryPoint < 0 || entryPoint > 0xffffffff) throw new Error('entry point must be a 32-bit number');
       const r = await call('chain.read_contract', { contract_id: String(contractId).trim(), entry_point: entryPoint, args: bytesToBase64url(args) });
       return base64urlToBytes(r?.result ?? '');
+    },
+    /**
+     * The code an address runs now (get_contract_metadata): { exists: false } for a plain wallet, else
+     * { exists: true, codeSha256 (hex), system, switches: { authorizesCallContract,
+     * authorizesTransactionApplication, authorizesUploadContract } }.
+     */
+    async contractCode(address) {
+      const bytes = await addressBytes(address);
+      const r = await call('chain.invoke_system_call', { id: GET_CONTRACT_METADATA, args: bytesToBase64url(bytesField(1, bytes)) });
+      return decodeContractMetadata(base64urlToBytes(r?.value ?? ''));
     },
     /** A KCS-4 token balance in the smallest unit (BigInt). */
     async balanceOf(token, owner) {

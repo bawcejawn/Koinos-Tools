@@ -57,17 +57,26 @@ async function open(width, height, hash = '', { unlocked = false } = {}) {
     outside.push(url);
     return route.abort('internetdisconnected');
   });
+  // The Koinos node: the wallet bar reads the guest wallet's real BUN and FLOUR (read only). A pretend node answers
+  // 0 for every read and refuses anything else; a test that needs other answers routes the node itself.
+  const nodeAsked = [];
+  await context.route('https://api.koinos.io/**', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    nodeAsked.push(body.method);
+    const result = body.method === 'chain.read_contract' ? { result: '' } : {};
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+  });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.goto(`${base}book/${hash}`);
   await page.waitForSelector('.spread');
-  return { context, page, problems, outside };
+  return { context, page, problems, outside, nodeAsked };
 }
 
 const B = (page, text) => page.click(`.action button:has-text("${text}")`);
-const sign = async (page, mana = /Mana: paid by the book sponsor/) => {
+const sign = async (page, mana = /PRACTICE: only in this book/) => {
   await page.waitForSelector('.preview');
   assert.match(await page.textContent('.preview'), mana);
   await page.click('.preview .go');
@@ -144,7 +153,16 @@ const DO = {
     assert.match(await p.textContent('.action'), /One wallet, one vote/);
   },
   swap: async (p) => { await B(p, 'Swap'); await sign(p); },
-  'add-liquidity': async (p) => { await B(p, 'Add to the pool'); await sign(p); },
+  'add-liquidity': async (p) => {
+    // the pool holds about 10 FLOUR per BUN: 20 FLOUR goes with about 2 BUN, never 200 (Carl, 2026-12-08)
+    const want = await p.textContent('.action .act-big');
+    const m = want.match(/about ([\d.,]+) BUN \(the pool keeps ([\d.]+) FLOUR for each BUN\)/);
+    assert.ok(m, want);
+    assert.ok(Number(m[1].replace(/,/g, '')) < 5 && Number(m[2]) > 5, want);
+    await B(p, 'Add to the pool');
+    assert.match(await p.textContent('.preview'), /Put 20 FLOUR and about [12]\.\d+ BUN/);
+    await sign(p);
+  },
   'remove-liquidity': async (p) => { await B(p, 'Take out 50%'); await sign(p); },
   kondor: async (p) => p.click('.act-skip'),
   'claim-holders': async (p) => { await B(p, 'Claim it'); await sign(p); },
@@ -206,7 +224,8 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, /The end/);
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
-      for (const s of ['@reader', 'FLOUR', 'BUN', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      for (const s of ['@reader', 'FLOUR', 'BUN', 'Story steps are practice']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      await page.waitForFunction(() => /Real on Koinos:\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');

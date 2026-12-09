@@ -11,7 +11,7 @@
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, describeError, describeGift,
+  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
   findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
@@ -418,6 +418,21 @@ async function loadCode() {
   return bytes;
 }
 
+// The KOIN the upload needs, from the chain's live Mana prices: send the new account this much, no more.
+async function showDeployCost() {
+  try {
+    if (!state.bytecode) state.bytecode = await loadCode();
+    const need = await giftsUploadKoin(net().rpc, state.bytecode);
+    $('deploy-cost').textContent = `⚡ Mana: the upload needs about ${formatAmount(need, 8)} KOIN on the NEW account (from ${$('network').value === 'mainnet' ? 'Koinos mainnet' : 'this test chain'}'s prices right now). `
+      + 'Send it exactly that. If Kondor says there is not enough Mana, add 1 KOIN and press again: a refused try costs nothing.';
+  } catch (e) {
+    $('deploy-cost').textContent = `⚡ Mana: could not read the price right now (${e.message}). Close and open this section to try again.`;
+  }
+}
+const deployBox = $('deploy').closest('details');
+deployBox?.addEventListener('toggle', () => { if (deployBox.open) showDeployCost(); });
+$('network').addEventListener('change', () => { if (deployBox?.open) showDeployCost(); });
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   state.busy = true;
@@ -431,7 +446,14 @@ $('deploy').addEventListener('click', async () => {
     const koin = network === 'mainnet' ? MAINNET_KOIN : $('deploy-koin').value.trim();
     const r = await deployGifts({
       provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test', koin,
-      onStep: (s) => { step = s; say('deploy-status', s === 'sign' ? 'Kondor opens: approve the upload from the NEW account…' : 'Working…'); },
+      onStep: (s) => {
+        step = s;
+        say('deploy-status', {
+          estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+          sign: 'Kondor opens again: approve the upload from the NEW account…',
+          wait: 'Sent. Waiting for a block…',
+        }[s] ?? 'Working…');
+      },
     });
     $('contract').value = r.contract;
     showWhere();

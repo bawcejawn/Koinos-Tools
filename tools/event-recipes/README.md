@@ -20,6 +20,7 @@ each run (`permissions: issues: write`).
 |---|---|---|
 | `activity` | any transaction touches the address | `hours` (look back, default 2) |
 | `transfers` | the address sends or receives tokens | `direction` (in/out/any), `token`, `min-amount`, `hours` |
+| `approvals` | the address gives a new spending approval (not cancels, not approvals others give it), with a link to cancel it (item 75) | `token` (one or any), `hours` |
 | `code-changed` | a contract runs code other than the fingerprint you know | `code-sha256` |
 | `producer-quiet` | a producer made no block in the last hours | `hours` (1 to 4) |
 | `balance-below` | a token balance (KOIN by default) is lower than an amount | `token`, `below` |

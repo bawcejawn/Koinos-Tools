@@ -236,3 +236,24 @@ test('the book page loads real.js only through actions.js, and nothing else read
   const html = readFileSync(new URL('../site/book/index.html', import.meta.url), 'utf8');
   assert.match(html, /connect-src 'self' https:\/\/api\.koinos\.io;/);
 });
+
+test('the wallet bar reads the real BUN and FLOUR of the guest wallet (read only), and nothing when real claims are off', async () => {
+  const { realBalances } = await import('../site/book/real.js');
+  const asked = [];
+  const stub = {
+    Contract: class {
+      constructor({ id, abi }) { this.id = id; assert.equal(abi, TOKEN_ABI, 'built-in ABI only'); }
+      get functions() {
+        return { balance_of: async ({ owner }) => { asked.push([this.id, owner]); return { result: { value: this.id === MAINNET.tokens.BUN ? '1000000000' : '23000000000' } }; } };
+      }
+    },
+  };
+  const account = '17Ufp79MpoKSppwg6aieg119jQdTSnCgPY';
+  assert.deepEqual(await realBalances({ koilib: stub, provider: {}, account }), { BUN: 10n * 10n ** 8n, FLOUR: 230n * 10n ** 8n });
+  assert.deepEqual(asked, [[MAINNET.tokens.BUN, account], [MAINNET.tokens.FLOUR, account]]);
+  assert.equal(await realBalances({ koilib: stub, provider: {}, net: { ...MAINNET, sponsor: null }, account }), null);
+  assert.equal(await realBalances({ koilib: stub, provider: {}, account: 'nope' }), null);
+  const book = readFileSync(new URL('../site/book/book.js', import.meta.url), 'utf8');
+  assert.match(book, /⛓️ Real on Koinos:/);
+  assert.doesNotMatch(book, /'🧪 Practice mode'/, 'the badge says the story steps are practice, not the whole book');
+});

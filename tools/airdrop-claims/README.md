@@ -14,6 +14,7 @@ anyone types an address to see every airdrop waiting for it.
 | [`contract/test-relay/`](contract/test-relay/) | TEST ONLY: a fake token that tries to steal through the claims contract. Built into `build-test/`, uploaded only by the end-to-end test on the local chain. Never use it anywhere else. |
 | [`src/claims.js`](src/claims.js) | Builds the operations (create, add, open, claim, cancel, burn, upload), reads airdrops and claims page by page, checks a claims contract is the published, locked build, and says end dates in plain words. |
 | [`src/setup.js`](src/setup.js) | Sends the setup transactions one by one from the creator's wallet, with the airdrop tool's protection against locking tokens twice; and a plain sender for claims, cancel and burn. |
+| [`src/deploy.js`](src/deploy.js) | The one-time upload of the claims contract from a NEW, empty account (only the published build, all three switches on, a used account refused), and `uploadCost()`: the KOIN that upload needs from the chain's live Mana prices. |
 | `test/` | Fast tests (`npm test`) |
 | `e2e/` | Everything on a real local chain, plus both pages in a browser (`npm run test:airdrop-claims`, needs Docker) |
 
@@ -99,7 +100,22 @@ them is on mainnet.
 ## Uploading it on mainnet (Carl, once)
 
 Not done yet. `CLAIMS_CONTRACTS.mainnet` in `src/claims.js` is empty, so both pages say claim airdrops are
-not live on mainnet. The upload uses `deployOperation()` (all three switches on) from a new, empty Kondor
-account that has never been used for anything else (never approve anything with it); an upload button on the claim page will follow once the token launch page's Kondor upload flow
-is merged, and its steps will be written here click by click. After the upload, its address goes into
-`CLAIMS_CONTRACTS.mainnet` in a pull request.
+not live on mainnet. The upload uses `deployClaims()` from a NEW, empty Kondor account: its address becomes the
+claims contract, all three switches are on, and the KOIN on it pays the upload's Mana and then stays there for good.
+So the page reads the chain's prices and asks for just enough (`uploadCost()`: code bytes times the disk price, the
+whole transaction times the network price, a little compute, 2% spare; at Dec 8 2026 prices about 56.8 KOIN).
+
+Steps (Windows, Chrome with Kondor):
+
+1. In Kondor, click your account name at the top, then **Create new account**. Name it "Claims contract". Copy its
+   address. Never use this account for anything else, and never approve anything with it.
+2. Open https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/, pick **Koinos mainnet** as the network, and open **Set up the claims contract (once per network)** (near
+   the bottom). Read the KOIN amount on the ⚡ Mana line.
+3. In Kondor, from your main account, send exactly that many KOIN to the new account. Wait one minute.
+4. On the page, press **Connect Kondor**, share the new account, and pick it in the list.
+5. Tick "I understand this account can never be used for anything else", then press the **Set up the claims contract** button.
+6. Kondor opens twice: first a free test run (nothing is sent), then the real upload. Approve both.
+7. When the page says "Done: the claims contract is at …", copy that address and send it to Claude. It goes into
+   `CLAIMS_CONTRACTS.mainnet` in a pull request, and claim airdrops go live.
+
+If Kondor says there is not enough Mana, send 1 more KOIN and press the button again: a refused try costs nothing.
