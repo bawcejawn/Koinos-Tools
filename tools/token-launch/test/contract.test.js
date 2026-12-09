@@ -98,3 +98,16 @@ test('template /2 options can only move in holders\' favour, and launch rules en
   // A limit is never below 0.1% of the supply (no trap where nobody can buy).
   assert.match(src, /export const MIN_LIMIT_DIVISOR: u64 = 1000;/);
 });
+
+test('AB-031: on mainnet set_pool takes only the A Few Pools pool contract; AB-033: balance before allowance, revert never fail', async () => {
+  const { utils } = await import('koilib');
+  const src = read('assembly/LaunchToken.ts');
+  const bytes = (name) => src.match(new RegExp(`const ${name}: u8\\[\\] = \\[([0-9, ]+)\\];`))[1].split(',').map((x) => Number(x.trim()));
+  assert.deepEqual(bytes('MAINNET_AFP_POOL'), [...utils.decodeBase58('17JXKTCKbhAemkUnU7414frEXBj2X6DebR')]);
+  assert.deepEqual(bytes('MAINNET_CHAIN_ID'), [...Buffer.from('EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', 'base64url')]);
+  assert.match(src, /if \(Arrays\.equal\(System\.getChainId\(\), bytesOf\(MAINNET_CHAIN_ID\)\)\) \{\n\s+System\.require\(Arrays\.equal\(args\.address, bytesOf\(MAINNET_AFP_POOL\)\)/);
+  const transfer = src.slice(src.indexOf('  transfer(args'), src.indexOf('\n  }\n', src.indexOf('  transfer(args')));
+  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /System\.fail\(/, 'no System.fail anywhere');
+  assert.ok(transfer.indexOf('if (before < debit)') < transfer.indexOf('this.checkAuthority(args.from'), 'balance checked before the allowance is spent');
+  assert.ok(transfer.indexOf('this.checkAuthority(args.from') < transfer.indexOf('fromBalance.value >= debit'), 'and checked again after');
+});

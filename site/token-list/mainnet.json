@@ -70,6 +70,18 @@
         }
       ],
       "checked": "2026-12-06"
+    },
+    {
+      "codeSha256": "77bbe2930236de89de11aa9c4a31340103af16767d31cddc03f01d34f596ed21",
+      "name": "Koinos Tools launch token template /2 (build 5)",
+      "note": "Tax at most 10%, only goes down. Same options as build 4. On mainnet only the A Few Pools pool contract can be marked as a pool; a short balance never spends an allowance. No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-09"
     }
   ],
   "tokens": [

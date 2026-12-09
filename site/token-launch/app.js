@@ -354,7 +354,7 @@ async function readToken() {
 }
 
 const HELP = {
-  set_pool: 'Paste the pool contract\'s address (for A Few Pools, the pool contract that holds your pair). Buys from it and sells to it then pay the tax.',
+  set_pool: 'Paste the pool contract\'s address (for A Few Pools, the pool contract that holds your pair). Buys from it and sells to it then pay the tax. On mainnet only the A Few Pools pool contract can be marked.',
   set_taxes: 'Type the new taxes. They can only go down.',
   set_tax_exempt: 'Tax-free addresses never pay the tax, for example your own wallets that add liquidity.',
   set_tax_to: 'Paste the wallet that should receive the tax, or leave it empty to burn the tax.',
@@ -405,7 +405,7 @@ async function runOwnerAction(action, params, ui) {
   try {
     const { address, info } = state.token;
     // Checked here first, so a mistake never opens Kondor.
-    const { words } = await buildOwnerAction(address, action, params, info.settings);
+    const { words } = await buildOwnerAction(address, action, { ...params, network: state.token.network }, info.settings);
     if (ONE_WAY.includes(action) && !ui.confirm?.checked) throw new Error('Tick "I understand this can never be undone" first.');
     const key = JSON.stringify({ address, action, params });
     if (ui.reviewed() !== key) {
