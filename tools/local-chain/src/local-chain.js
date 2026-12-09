@@ -33,6 +33,9 @@ export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA=
 
 export const TOKEN_DECIMALS = 8;
 
+// How long a block waits for the account history service to show its last transaction (see waitForHistory).
+export const HISTORY_WAIT_MS = 20_000;
+
 // How much fund() gives unless asked otherwise (whole tokens).
 export const DEFAULT_GRANT = { koin: '1000', token: '1000' };
 
@@ -202,6 +205,10 @@ export class LocalChain {
     for (;;) {
       try {
         await this.provider.getHeadInfo();
+        // The account history service must answer before the first block: one that starts after the chain's
+        // first blocks never indexes any later block (seen on busy CI runners, 2026-12-09), so every history
+        // read in the tests would come back empty.
+        await this.provider.call('account_history.get_account_history', { address: this.genesis.getAddress(), limit: 1, ascending: false, irreversible: false });
         return;
       } catch (error) {
         if (!this.running) throw new Error('stopped');
@@ -260,7 +267,7 @@ export class LocalChain {
     const last = transactions[transactions.length - 1];
     const payer = last?.header?.payer;
     if (!last?.id || !payer) return;
-    const deadline = Date.now() + 20_000;
+    const deadline = Date.now() + HISTORY_WAIT_MS;
     for (;;) {
       let answer;
       try {
