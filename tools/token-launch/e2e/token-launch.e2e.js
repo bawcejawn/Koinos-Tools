@@ -133,6 +133,12 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(s.initial_supply, 1_000_000n * E8);
     assert.equal(s.max_tax_bps, 1000);
     assert.equal(launched.info.codeSha256, TEMPLATE_SHA256);
+    // The contract's mainnet pool rule (AB-031) reads the same metadata hash: it must be 0x12 0x20 + sha256(code),
+    // which sha256Of() in LaunchToken.ts strips (independent review: proven on a real chain, not only by regex).
+    const up = await import('../../upgrade-transparency/src/upgrades.js');
+    const res = await provider.call('chain.invoke_system_call', { id: up.GET_CONTRACT_METADATA, args: up.argsBase64(up.encodeField1(utils.decodeBase58(TOKEN))) });
+    const hash = up.decodeFields(up.decodeFields(up.base64ToBytes(res.value))[1][0])[1][0];
+    assert.equal(Buffer.from(hash).toString('hex'), `1220${createHash('sha256').update(bytecode).digest('hex')}`, 'metadata hash = 0x1220 + sha256(code)');
     assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/2');
     assert.equal(launched.info.uploadNeedsContract, true);
     assert.deepEqual(launched.info.exempt, [OWNER]);
