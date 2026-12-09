@@ -34,8 +34,13 @@ npm run test:escrow             # local chain in Docker + the page in Chromium
 
 One escrow serves everyone on a network. The page's "Put the escrow on a network" section uploads the
 published build from a NEW Kondor account (that account's address becomes the escrow). The KOIN that
-account holds for Mana stays there for good: nobody can move it. On mainnet Carl does this himself;
-then its address goes in `DEPLOYMENTS.mainnet` in `src/escrow.js`.
+account holds for Mana stays there for good: nobody can move it. The page does this on test chains only.
+
+On mainnet the escrow is pinned: `DEPLOYMENTS.mainnet` in `src/escrow.js` (Koinos) and `ESCROW_DEPLOYMENTS` in
+`src/evm-escrow.js` (EVM chains, with the fee wallet). The page and the library use no other address there, and a
+`?escrow=` link is ignored on mainnet. Passing the code check is not enough on its own: a copy of the same code at
+another address could hold deals written into its storage before it was sealed. A new escrow version goes live
+only by changing those pins in a reviewed pull request.
 
 The account must never have given a token allowance: an allowance given by its key before the upload survives
 sealing, so that spender could take tokens people put in. The page refuses such an account, and refuses to put

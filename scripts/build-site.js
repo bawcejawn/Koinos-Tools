@@ -88,6 +88,9 @@ export const TOOL_SOURCES = [
   'tools/token-grades/src',
   'tools/new-on-koinos/src',
   'tools/this-week/src',
+  'tools/contract-safety/src',
+  'tools/official-links/src',
+  'tools/predeploy-check/src',
   'tools/fair-game-helpers/src',
 ];
 

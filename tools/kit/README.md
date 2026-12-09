@@ -37,7 +37,7 @@ Then fill in every `TODO(new-tool)` (`npm test` lists them), run `npm test` and
 ## Shared pieces
 
 - `src/chain-read.js`: the read-only Koinos client for Node and the browser. `createReader({ network })` gives
-  `call`, `headInfo`, `chainId`, `accountRc`, `readContract`, `balanceOf`; plus `addressBytes` (checksum),
+  `call`, `headInfo`, `chainId`, `accountRc`, `readContract`, `balanceOf`, `contractCode` (the code an address runs now and its upload switches: `chain.invoke_system_call` is allowed only for the read-only ids in `READ_SYSTEM_CALLS`); plus `addressBytes` (checksum),
   `bytesToBase64url` (with the padding nodes need), `readFields` / `uint64Of` / `bytesField` / `uint64Field`
   (just enough protobuf), and exact `formatUnits` / `parseUnits`. Only `READ_METHODS` can be called.
 - `testing/pretend-node.js`: `pretendNode(page, { site, answers })` answers a page's JSON-RPC calls in a
