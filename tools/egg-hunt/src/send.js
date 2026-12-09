@@ -7,7 +7,7 @@
 // wallet opens is in checkEggAction, which reads nothing (easy to test).
 
 import { Contract, utils } from 'koilib';
-import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
 import {
   TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
@@ -38,7 +38,7 @@ export async function buildDeployOperations(basket, bytecode, { name, owner }) {
   return [upload, await op(basket, 'initialize', { name, owner })];
 }
 
-/** egg_args for koilib: code_hash as 0x-hex ('' = no secret word). */
+/** egg_args for koilib: code_hash as 0x-hex ('' = no magic word). */
 const eggArgs = (args, codeHash) => ({ ...args, code_hash: codeHash ? `0x${codeHash}` : '' });
 
 export const buildAddEggOperations = async (basket, args, codeHash) => [await op(basket, 'add_egg', eggArgs({ ...args, id: '0' }, codeHash))];
@@ -102,7 +102,7 @@ export function checkEggAction({ action, basket, me, now, egg, find, tokenInfo, 
   if (action === 'find') {
     if (me === basket.address) stop('The basket can\'t find its own eggs.');
     if (find?.found) stop('This wallet already found this egg.');
-    if (egg.codeHash && !normalizeWord(args.word)) stop('This egg needs its secret word.');
+    if (egg.codeHash && !normalizeWord(args.word)) stop('This egg needs its magic word.');
     const r = nextReward(egg, now);
     if (r === 0n) stop('This egg can\'t be found right now (paused, ended, every find made, or empty until a refill).');
     return;
@@ -219,4 +219,4 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   return { basket, ...sent, settings: b.settings };
 }
 
-export { EGG_HUNT_ABI };
+export { ADDRESS, EGG_HUNT_ABI, describeError, sha256Hex };

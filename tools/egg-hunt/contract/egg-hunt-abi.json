@@ -66,7 +66,7 @@
     "set_egg": {
       "argument": "egghunt.egg_args",
       "return": "egghunt.egg",
-      "description": "Owner: change an egg's reward, rules, clue, page, end, secret word or pause (not its token)",
+      "description": "Owner: change an egg's reward, rules, clue, page, end, magic word or pause (not its token)",
       "entry_point": 1756481162,
       "read_only": false,
       "entry-point": "0x68b1c68a",

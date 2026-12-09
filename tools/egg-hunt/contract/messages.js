@@ -27,7 +27,7 @@ export const MESSAGES = {
   // mode 0 = the same reward every find (amount); 1 = shrinking: amount, then step less each find, never below floor;
   //   2 = a share: rate_ppm millionths of what the egg holds now, never below floor.
   // max_finds: 0 = no limit. ends: block time in ms (0 = never). budget: tokens set aside for this egg now;
-  // paid: every token it ever gave out. code_hash: empty = no secret word; else sha256 of the word (lower case, trimmed).
+  // paid: every token it ever gave out. code_hash: empty = no magic word; else sha256 of the word (lower case, trimmed).
   // page: where on the site the egg hides (a path like /mana-calculator/); clue: a hint shown on the hunt page.
   egg: [
     [1, 'id', 'uint64'], [2, 'token', 'address'], [3, 'title', 'string'], [4, 'clue', 'string'], [5, 'page', 'string'],
@@ -53,7 +53,7 @@ export const MESSAGES = {
   // withdraw: free tokens back to the owner (never what an egg holds).
   withdraw_args: [[1, 'token', 'address'], [2, 'amount', 'uint64']],
 
-  // code: the secret word as typed (empty if the egg has none). min_amount: refuse if the reward is now smaller.
+  // code: the magic word as typed (empty if the egg has none). min_amount: refuse if the reward is now smaller.
   find_args: [[1, 'id', 'uint64'], [2, 'finder', 'address'], [3, 'code', 'string'], [4, 'min_amount', 'uint64']],
   finder_args: [[1, 'id', 'uint64'], [2, 'finder', 'address']],
   // found: this wallet already found it (got = what it got). next: what a find would pay now (0 = none: see the egg).
@@ -78,7 +78,7 @@ export const METHODS = [
   ['get_token', 'token_args', 'token_info', true, 'What the basket holds of a token, what its eggs hold, and what is free'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set the name and owner once, in the deploy transaction (signed by the basket address)'],
   ['add_egg', 'egg_args', 'egg', false, 'Owner: make a new egg for a token, with its reward rules (it starts empty: fund it)'],
-  ['set_egg', 'egg_args', 'egg', false, 'Owner: change an egg\'s reward, rules, clue, page, end, secret word or pause (not its token)'],
+  ['set_egg', 'egg_args', 'egg', false, 'Owner: change an egg\'s reward, rules, clue, page, end, magic word or pause (not its token)'],
   ['fund', 'amount_args', 'egg', false, 'Owner: move free tokens the basket holds into an egg (send tokens to the basket first)'],
   ['unfund', 'amount_args', 'egg', false, 'Owner: move tokens out of an egg back to free'],
   ['withdraw', 'withdraw_args', 'token_info', false, 'Owner: send free tokens (none an egg holds) back to the owner'],

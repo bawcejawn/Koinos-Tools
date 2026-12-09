@@ -352,7 +352,9 @@ npm run test:site-tour # Guided tour in a browser: every stop, Back / Next, link
 npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
 npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: taps, an empty Mana bar, gold taps, today's best, nothing read from a node (needs Playwright's Chromium)
-npm run test:egg-hunt # Easter egg hunt: the page in a browser with a stand-in Kondor and a pretend node (needs Playwright's Chromium)
+npm run build:egg-hunt-contract # build the egg hunt basket contract (used by test:egg-hunt and the Pages build)
+npm run test:egg-hunt # Easter egg hunt end to end: a basket on a local chain (eggs, refills, finds, shrinking rewards, caps, secret words, attacks, stress), its page finding and refilling there, hidden eggs on pages (needs Docker)
+npm run egg-hunt:eggs # where this site's eggs hide, into site/egg-hunt/eggs.json (read only; the Pages build runs it every 30 minutes)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

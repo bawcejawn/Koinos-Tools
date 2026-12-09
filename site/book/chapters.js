@@ -732,7 +732,7 @@ export const CHAPTERS = [
       },
       {
         id: 'egg-hunt',
-        text: 'TODO(new-tool): what egg-hunt does for Sam, in easy words.',
+        text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['egg-hunt'],
       },

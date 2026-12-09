@@ -1527,10 +1527,14 @@ jobs:
       - run: npm run test:koin-clicker
 
   egg-hunt:
-    # The Easter egg hunt page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Easter egg hunt page (ubuntu-latest)"
+    # Easter egg hunt: the basket contract built with the pinned compiler (the build must match
+    # tools/egg-hunt/contract/wasm.sha256), used on a real local chain in Docker (set up, eggs, refills, send-ins,
+    # finds, shrinking and share rewards, caps, pause, end times, secret words, withdraws, owner hand-over, the seal,
+    # relay and token attacks, a random stress run checking the books every step), then its page in a real browser:
+    # finds and owner actions on that chain, hidden eggs on pages. Linux only. Never mainnet.
+    name: "Easter egg hunt end-to-end (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

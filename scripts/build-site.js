@@ -130,6 +130,7 @@ export const BUILT_CODE = [
   ['tools/book-rewards/contract/build/reward-token.wasm', 'book-rewards/reward-token.wasm'],
   ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
   ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
+  ['tools/egg-hunt/contract/build/egg-hunt.wasm', 'egg-hunt/egg-hunt.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

@@ -1,9 +1,9 @@
 // The egg hunt on a real local chain in Docker: a basket made and used through the same code the page uses (set up,
 // eggs, refills, send-ins, finds, rule changes, withdraws, owner hand-over), every refusal the contract promises,
-// end times, secret words, attacks (a relay, a fee token, a sender-tax token, a token that tries to grab another
+// end times, magic words, attacks (a relay, a fee token, a sender-tax token, a token that tries to grab another
 // token), the seal, and a random stress run that checks the books after every step.
 // Never touches mainnet. Not part of "npm test". Run it with:
-//   npm run test:egg-hunt-chain   (needs Docker; builds the contract first)
+//   npm run test:egg-hunt   (needs Docker and Playwright's Chromium; builds the contract first, then also runs the page test)
 //
 // Keys: every account is made at random when the test runs, memory only.
 
@@ -22,6 +22,9 @@ import { SENDER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/sender-tax-toke
 import { GRAB_TOKEN_ABI } from '../../escrow/e2e/contracts/grab-token/abi.js';
 import { EGG_HUNT_ABI } from '../src/abi.js';
 import { buildAttackContract } from './build-test-contracts.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { fileURLToPath } from 'node:url';
 import {
   TEMPLATE_SHA256, nextReward, previewRewards, readBasket, readEgg, readEggs, readFind, readTokenInfo, wordHash,
 } from '../src/egg-hunt.js';
@@ -301,7 +304,7 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await checkBooks(TKN, 'shrinking and share');
   });
 
-  await t.test('caps, pause, end time, rule changes and secret words', async () => {
+  await t.test('caps, pause, end time, rule changes and magic words', async () => {
     let r = await act(owner, 'add_egg', { form: fixedForm({ title: 'Two finds only', amount: '1', maxFinds: '2' }) });
     const M = r.result.id;
     await act(owner, 'refill', { id: M, amount: 5n * E8 });
@@ -331,13 +334,13 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await act(owner, 'set_egg', { id: M, form: { title: 'Three finds', mode: 'fixed', amount: '1.5', maxFinds: '3', paused: true } });
     await assert.rejects(act(carol, 'find', { id: M }), /can't be found right now/);
     assert.match(await raw(carol, await buildFindOperations(K, { id: M, finder: carol.getAddress(), word: '', minAmount: 0n })), /paused/);
-    // a secret word (stored as its sha256: only the word, trimmed and in lower case, opens it)
+    // a magic word (stored as its sha256: only the word, trimmed and in lower case, opens it)
     await act(owner, 'set_egg', { id: M, form: { title: 'Three finds', mode: 'fixed', amount: '1.5', maxFinds: '3', word: '  Golden Crumb ' } });
     const e = await readEgg(reader, K, M);
     assert.equal(e.codeHash, await wordHash('golden crumb'));
-    await assert.rejects(act(carol, 'find', { id: M }), /needs its secret word/);
-    assert.match(await raw(carol, await buildFindOperations(K, { id: M, finder: carol.getAddress(), word: '', minAmount: 0n })), /needs its secret word/);
-    assert.match(await raw(carol, await buildFindOperations(K, { id: M, finder: carol.getAddress(), word: 'golden crust', minAmount: 0n })), /not this egg's secret word/);
+    await assert.rejects(act(carol, 'find', { id: M }), /needs its magic word/);
+    assert.match(await raw(carol, await buildFindOperations(K, { id: M, finder: carol.getAddress(), word: '', minAmount: 0n })), /needs its magic word/);
+    assert.match(await raw(carol, await buildFindOperations(K, { id: M, finder: carol.getAddress(), word: 'golden crust', minAmount: 0n })), /not this egg's magic word/);
     r = await act(carol, 'find', { id: M, word: 'GOLDEN crumb' });
     assert.equal(r.result.got, 15n * E8 / 10n);
     // keepWord keeps it through a later change; no word and no keepWord removes it
@@ -411,6 +414,118 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await act(bob, 'propose_owner', { value: O });
     await act(owner, 'accept_owner');
     assert.equal((await readBasket(reader, K)).settings.owner, O);
+  });
+
+  await t.test('the web page on this chain: make an egg, refill it, find it, and a link to a hidden egg', async (tt) => {
+    let chromium;
+    try {
+      ({ chromium } = await import('playwright'));
+    } catch {
+      tt.skip('playwright is not installed');
+      return;
+    }
+    buildSite();
+    const server = createSiteServer(fileURLToPath(new URL('../../../site/', import.meta.url)));
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const browser = await chromium.launch();
+    tt.after(async () => {
+      await browser.close();
+      server.close();
+    });
+    const site = `http://127.0.0.1:${server.address().port}`;
+    const erin = await chain.newAccount({ koin: '100', token: '0' });
+    erin.provider = provider;
+    const E = erin.getAddress();
+    const keys = { [O]: owner, [E]: erin };
+    // A stand-in for the Kondor extension: the page talks to window.kondor; this one signs in Node.js with the test
+    // keys (memory only, made at run time) and hands back plain JSON, like the real extension.
+    const openPage = async (accounts, query) => {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.exposeFunction('__testSign', async (address, txJson) => {
+        const signer = keys[address];
+        if (!signer) throw new Error(`no test key for ${address}`);
+        return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+      });
+      await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.kondor = {
+          getAccounts: async () => ${JSON.stringify(accounts.map((address) => ({ address })))},
+          getSigner: (address) => ({
+            getAddress: () => address,
+            signTransaction: async (tx, abis) => {
+              if (!abis || !Object.keys(abis).length) throw new Error('no ABI given to the wallet');
+              return window.__testSign(address, JSON.stringify(tx));
+            },
+          }),
+        };`,
+      }));
+      await page.goto(`${site}/egg-hunt/?steps=all&rpc=${encodeURIComponent(chain.rpcUrl)}&basket=${K}${query ?? ''}`);
+      await page.click('#connect');
+      await page.waitForSelector('#wallet-status.good');
+      return { page, errors };
+    };
+    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
+    const sign = async (page, re) => {
+      await page.waitForSelector('#review-box:not([hidden])');
+      await page.click('#sign');
+      await waitFor(page, 'status', re);
+    };
+
+    // the owner makes an egg with no page (found on the hunt page itself) and refills it
+    const { page: op1, errors: e1 } = await openPage([O]);
+    const next = (await readBasket(reader, K)).settings.eggs + 1n;
+    await op1.click('summary:text("Make or change an egg")');
+    await op1.fill('#egg-token', TKN);
+    await op1.fill('#egg-title', 'Page egg');
+    await op1.fill('#egg-clue', 'Right here');
+    await op1.selectOption('#egg-mode', 'shrinking');
+    await op1.fill('#egg-amount', '1');
+    await op1.fill('#egg-step', '0.25');
+    await op1.fill('#egg-floor', '0.5');
+    await op1.fill('#egg-max', '5');
+    await op1.click('#egg-save');
+    await waitFor(op1, 'review-lines', /Makes a new egg/);
+    const saveLines = (await op1.locator('#review-lines li').allTextContents()).join(' | ');
+    assert.match(saveLines, /Makes a new egg .*first find gets 1 TKN, each next one 0\.25 TKN less, never below 0\.5 TKN/i, saveLines);
+    await sign(op1, /Egg #\d+ saved/);
+    assert.equal((await readEgg(reader, K, next)).title, 'Page egg');
+    await op1.click('summary:text("Refill an egg, or move tokens")');
+    await op1.selectOption('#move-kind', 'refill');
+    await op1.fill('#move-id', String(next));
+    await op1.fill('#move-amount', '3');
+    await op1.click('#move');
+    await waitFor(op1, 'review-lines', /Sends 3 TKN from your wallet/);
+    await sign(op1, /Done/);
+    assert.equal((await readEgg(reader, K, next)).budget, 3n * E8);
+    assert.deepEqual(e1, []);
+    await op1.close();
+
+    // a finder finds it from the hunt page; the reward shrinks for the next one
+    const { page: fp, errors: e2 } = await openPage([E]);
+    await fp.click('#load');
+    await waitFor(fp, 'eggs-status', /egg/);
+    const card = fp.locator(`[data-egg="${next}"]`);
+    assert.match(await card.textContent(), /A find now gets 1 TKN/);
+    await card.locator('button').click();
+    await waitFor(fp, 'review-lines', /You get: 1 TKN/);
+    await sign(fp, /Found! 1 TKN sent to your wallet/);
+    assert.equal(await balance(TKN, E), E8);
+    await fp.waitForFunction((id) => /You found this egg and got 1 TKN/.test(document.querySelector(`[data-egg="${id}"]`)?.textContent ?? ''), String(next), { timeout: 60_000 });
+    // an egg that hides on a page shows no Find button on the hunt page ...
+    assert.match(await fp.locator('[data-egg="1"]').textContent(), /hides on a page of this site/);
+    assert.equal(await fp.locator('[data-egg="1"] button').count(), 0);
+    assert.deepEqual(e2, []);
+    await fp.close();
+    // ... until the finder comes from the egg itself (?egg=1)
+    const { page: hp, errors: e3 } = await openPage([E], '&egg=1');
+    await waitFor(hp, 'eggs-status', /egg/);
+    const first = hp.locator('#eggs > div').first();
+    assert.equal(await first.getAttribute('data-egg'), '1');
+    assert.match(await first.locator('button').textContent(), /You found it/);
+    assert.deepEqual(e3, []);
+    await hp.close();
   });
 
   await t.test('stress: random refills, send-ins, finds, rule changes and withdraws; the books add up after every step', async () => {

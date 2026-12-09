@@ -11,7 +11,7 @@
 //     - mode 2, a share: each find gets rate_ppm millionths of what the egg holds now (so it shrinks by itself), never
 //       below `floor`;
 //     plus max_finds (0 = no limit), an end time (0 = never), pause, a page where it hides, a clue, and an optional
-//     secret word (only its sha256 is stored; the word becomes public on chain with the first find that uses it).
+//     magic word (only its sha256 is stored; the word becomes public on chain with the first find that uses it).
 //  4. find: any wallet, once per egg, signing and paying the transaction itself, calling directly (no contract can
 //     find for it), so one transaction finds for one wallet only. min_amount refuses a find whose reward dropped
 //     (someone found it first, or the owner changed the reward). If the egg holds less than the reward, the find is
@@ -98,10 +98,10 @@ function validPage(p: string): bool {
 
 function sha256(data: Uint8Array): Uint8Array {
   const h = System.hash(Crypto.multicodec.sha2_256, data);
-  System.require(h != null, "could not hash the secret word");
+  System.require(h != null, "could not hash the magic word");
   // The chain answers a multihash (0x12, 0x20, then the 32 bytes); keep the 32 bytes.
   const d = h!.length == 34 ? h!.subarray(2) : h!;
-  System.require(d.length == 32, "could not hash the secret word");
+  System.require(d.length == 32, "could not hash the magic word");
   return d;
 }
 
@@ -240,7 +240,7 @@ export class EggHunt {
     System.require(plainText(a.title, 1, MAX_TITLE), "title: 1 to 40 plain letters, numbers, spaces or signs");
     System.require(plainText(a.clue, 0, MAX_CLUE), "clue: at most 120 plain letters, numbers, spaces or signs");
     System.require(validPage(a.page), "page: empty, or a site path like /mana-calculator/ (at most 80 characters)");
-    System.require(a.code_hash.length == 0 || a.code_hash.length == 32, "secret word: give its sha256 (32 bytes), or nothing");
+    System.require(a.code_hash.length == 0 || a.code_hash.length == 32, "magic word: give its sha256 (32 bytes), or nothing");
     System.require(a.max_finds <= MAX_FINDS, "at most 1,000,000 finds");
     System.require(a.max_finds == 0 || a.max_finds >= e.finds, "the most finds can't be lower than the finds already made");
     System.require(a.ends == 0 || a.ends > t, "the end time must be in the future (or 0 for never)");
@@ -445,8 +445,8 @@ export class EggHunt {
     const k = findKey(e.id, args.finder);
     System.require(!this.finds.has(k), "this wallet already found this egg");
     if (e.code_hash.length > 0) {
-      System.require(args.code.length > 0 && args.code.length <= MAX_CODE, "this egg needs its secret word");
-      System.require(Arrays.equal(sha256(StringBytes.stringToBytes(args.code)), e.code_hash), "that is not this egg's secret word");
+      System.require(args.code.length > 0 && args.code.length <= MAX_CODE, "this egg needs its magic word");
+      System.require(Arrays.equal(sha256(StringBytes.stringToBytes(args.code)), e.code_hash), "that is not this egg's magic word");
     }
     const t = now();
     System.require(!e.paused, "this egg is paused");

@@ -1,14 +1,39 @@
-# Easter egg hunt
+# Easter egg hunt (item 128)
 
-Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.
+Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your
+own wallet, and the reward can shrink with every find.
 Page: https://bawcejawn.github.io/Koinos-Tools/egg-hunt/
 
 ## How it works
 
-- `src/egg-hunt.js`: the rules and the plain-words "Check before you sign" lines.
-- TODO(new-tool): what it reads, from where, and what it never does.
+- `contract/`: the basket contract (AssemblyScript, template `koinos-tools-egg-hunt/1`). `contract/messages.js` is the
+  one source of its messages; `node scripts/contract-codegen.js tools/egg-hunt/contract` writes the rest. The build
+  must match `contract/wasm.sha256` (`npm run build:egg-hunt-contract`).
+  - One basket per owner, put on the chain from a NEW, empty account, sealed for good. Its authorize lets only its own
+    code move its tokens (finds, withdraws); nobody can upload new code or send transactions as it.
+  - Tokens sent to the basket's address wait as free tokens. `fund` puts free tokens in an egg, `unfund` takes them
+    out, `withdraw` sends free tokens to the owner. `owed[token]` is every egg's budget; after every token call the
+    basket must still hold at least that, so one egg can never pay out of another's tokens.
+  - Rewards: fixed, shrinking (`amount`, then `step` less each find, never below `floor`), or a share (`rate_ppm` of
+    what the egg holds, never below `floor`); `max_finds` (0 = no limit), `ends` (0 = never), `paused`, `page`, `clue`,
+    an optional magic word (sha256 of the trimmed, lower-case word). The owner changes all of these at any time, never
+    the token.
+  - `find`: once per wallet per egg; the wallet signs, pays the transaction and calls directly; `min_amount` refuses a
+    reward that dropped; an egg holding less than one reward is "empty, waiting for a refill" (never a part payment).
+- `src/egg-hunt.js`: reads a basket with the starter kit's read-only client, decodes with fixed code, the reward math
+  (`nextReward`, the same as the contract), the owner form, plain-words lines, and `BASKETS` (this site's basket per
+  network: none on mainnet yet).
+- `src/send.js`: builds every action, checks it before the wallet opens (`checkEggAction`), and sends through the
+  escrow's checked pipeline (what the wallet signed must be what was built). `deployBasket` refuses mainnet while
+  `MAINNET_READY` is false (it waits for its audits).
+- `src/eggs-file.js`: writes `site/egg-hunt/eggs.json` (eggs that hide on a page and can be found now). The Pages build
+  runs it every 30 minutes (read only). `site/assets/egg-spots.js`, loaded on every page by `wallet.js`, draws a small
+  egg from that file: no node read, no wallet read.
 
 ## Tests
 
-- `npm test`: the rules (`test/egg-hunt.test.js`) and the page's safety checks (`test/site.test.js`).
-- `npm run test:egg-hunt` (Playwright's Chromium): the page in a real browser, with a pretend node.
+- `npm test`: the contract's generated files, fingerprint and safety rules (`test/contract.test.js`), the rules and
+  forms (`test/egg-hunt.test.js`), and the page's safety checks (`test/site.test.js`).
+- `npm run test:egg-hunt` (Docker and Playwright's Chromium): a basket on a real local chain (every action and
+  refusal, attack tokens, a relay, the seal, a random stress run that checks the books after every step; `EGG_SEED`
+  replays one), its page finding and refilling there, and hidden eggs drawn on pages.

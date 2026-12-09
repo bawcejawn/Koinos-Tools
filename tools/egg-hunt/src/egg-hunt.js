@@ -11,9 +11,13 @@ import { ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-egg-hunt/1';
 // SHA-256 of every egg hunt build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  fb264f0bfed7f1ab3ed84b1d99780cb0e5143534832e644c57cbfb4325008139: TEMPLATE,
+  '56fdd9dcbd7ed60cdb74274c8a53457837c99b29bff0ae0d7a3830fa56ab7d9a': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+
+// This site's own egg basket on each network. Mainnet: none yet (it waits for its two contract audits; Carl puts it on
+// the chain himself, then a reviewed PR sets it here). Only this basket's eggs are drawn on the site's pages.
+export const BASKETS = Object.freeze({ mainnet: null });
 
 export const MODES = Object.freeze({ fixed: 0, shrinking: 1, share: 2 });
 export const MODE_NAMES = Object.freeze(['fixed', 'shrinking', 'share']);
@@ -170,9 +174,27 @@ export async function readTokenMeta(reader, token) {
   return { symbol: plain(text(s, 1), 12) || '?', decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 && d[1] ? decimals : 8 };
 }
 
+// ---------- where eggs hide (site/egg-hunt/eggs.json) ----------
+
+/** The eggs a page should show: on a page, findable now. -> [{ id, page, title }] (plain text, for the site file). */
+export function hiddenEggs(eggs, now) {
+  return eggs
+    .filter((e) => /^\/[A-Za-z0-9\-_./?=&]{0,79}$/.test(e.page) && !whyNot(e, now))
+    .map((e) => ({ id: String(e.id), page: e.page.split('?')[0], title: plain(e.title, 40) }));
+}
+
+/** The site file: { basket, network, updated, eggs }. */
+export async function siteEggsFile(reader, { basket = BASKETS.mainnet, network = 'mainnet', now } = {}) {
+  if (!basket) return { basket: null, network, updated: null, eggs: [] };
+  const b = await readBasket(reader, basket);
+  if (!b.ok) throw new Error(b.reason);
+  const time = now ?? Number((await reader.headInfo()).time || Date.now());
+  return { basket, network, updated: new Date(time).toISOString(), eggs: hiddenEggs(await readEggs(reader, basket), time) };
+}
+
 // ---------- forms ----------
 
-/** The secret word as the contract sees it: trimmed, lower case. '' = none. */
+/** The magic word as the contract sees it: trimmed, lower case. '' = none. */
 export const normalizeWord = (w) => String(w ?? '').trim().toLowerCase();
 
 /** sha256 of the normalized word, as hex (what the contract stores). */
@@ -200,7 +222,7 @@ function units(v, decimals, what, problems, { allowZero = false } = {}) {
 /**
  * The add or change egg form -> { args, problems } (args ready for egg_args, except code_hash, which send.js adds).
  * form: { token, title, clue, page, mode: 'fixed'|'shrinking'|'share', amount, step, floor, sharePercent, maxFinds,
- *   endsAt (ms or ''), paused, word (new secret word), keepWord (keep the old one) }; decimals: the token's decimals.
+ *   endsAt (ms or ''), paused, word (new magic word), keepWord (keep the old one) }; decimals: the token's decimals.
  */
 export function readEggForm(form = {}, decimals = 8) {
   const problems = [];
@@ -233,7 +255,7 @@ export function readEggForm(form = {}, decimals = 8) {
   const ends = form.endsAt === '' || form.endsAt === undefined || form.endsAt === null ? 0 : Number(form.endsAt);
   if (!Number.isFinite(ends) || ends < 0) problems.push('End: a date, or empty for never.');
   const word = normalizeWord(form.word);
-  if (word && !/^[\x20-\x7e]{1,64}$/.test(word)) problems.push('Secret word: 1 to 64 plain letters, numbers, spaces or signs.');
+  if (word && !/^[\x20-\x7e]{1,64}$/.test(word)) problems.push('Magic word: 1 to 64 plain letters, numbers, spaces or signs.');
   return {
     args: {
       id: '0', token: String(form.token ?? '').trim(), title, clue, page, mode: mode ?? 0,
@@ -258,7 +280,7 @@ export function describeRule(egg, meta = { symbol: '?', decimals: 8 }) {
   const limits = [];
   limits.push(egg.maxFinds ? `${egg.finds} of ${egg.maxFinds} finds made` : `${egg.finds} find${egg.finds === 1 ? '' : 's'} so far`);
   if (egg.ends) limits.push(`ends ${new Date(egg.ends).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
-  if (egg.codeHash) limits.push('needs a secret word');
+  if (egg.codeHash) limits.push('needs a magic word');
   return `${rule} Once per wallet. ${limits.join(', ')}.`;
 }
 
@@ -268,8 +290,36 @@ export function describeFind({ basket, egg, finder, reward, meta, word }) {
     `Wallet: ${finder} (it signs and pays the Mana)`,
     `Egg #${egg.id}: ${plain(egg.title, 40)} in basket ${basket}`,
     `You get: ${formatUnits(reward, meta.decimals)} ${meta.symbol} (or nothing at all: if someone finds it first and the reward drops, the find is refused)`,
-    word ? `Secret word: "${plain(word, 64)}" (it becomes public on the chain once sent)` : 'No secret word.',
+    word ? `Magic word: "${plain(word, 64)}" (it becomes public on the chain once sent)` : 'No magic word.',
     'Nothing leaves your wallet but the Mana. Each wallet can find each egg once.',
+  ];
+}
+
+/** What an owner action will do, in plain lines. kind: refill | fund | unfund | withdraw. amount: BigInt. */
+export function describeMove({ kind, basket, owner, egg, token, amount, meta }) {
+  const u = `${formatUnits(amount, meta.decimals)} ${meta.symbol}`;
+  const lines = [`Wallet: ${owner} (the basket's owner; it signs and pays the Mana)`];
+  if (kind === 'refill') lines.push(`Sends ${u} from your wallet to the basket ${basket}, and puts it in egg #${egg.id} (${plain(egg.title, 40)}), in one transaction.`);
+  if (kind === 'fund') lines.push(`Puts ${u} of the basket's free tokens into egg #${egg.id} (${plain(egg.title, 40)}). Nothing leaves your wallet.`);
+  if (kind === 'unfund') lines.push(`Takes ${u} out of egg #${egg.id} (${plain(egg.title, 40)}); it stays in the basket as free tokens until you withdraw it.`);
+  if (kind === 'withdraw') lines.push(`Sends ${u} of the basket's free tokens (${token}) back to your wallet. Tokens in eggs stay where they are.`);
+  if (egg) lines.push(`The egg holds ${formatUnits(egg.budget, meta.decimals)} ${meta.symbol} now.`);
+  return lines;
+}
+
+/** What an egg save will do, in plain lines. egg: the egg now (null for a new one). */
+export function describeEggSave({ basket, owner, egg, args, meta, word, keepWord }) {
+  const rule = describeRule({
+    mode: args.mode, amount: BigInt(args.amount), step: BigInt(args.step), floor: BigInt(args.floor), ratePpm: args.rate_ppm,
+    maxFinds: args.max_finds, finds: egg?.finds ?? 0, ends: Number(args.ends), codeHash: word || (keepWord && egg?.codeHash) ? 'yes' : '',
+  }, meta);
+  return [
+    `Wallet: ${owner} (the basket's owner; it signs and pays the Mana)`,
+    egg ? `Changes egg #${egg.id} in basket ${basket}. Its token stays ${egg.token}.` : `Makes a new egg in basket ${basket} for the token ${args.token}. It starts empty: refill it next.`,
+    `Name: ${plain(args.title, 40)}. ${args.clue ? `Clue: ${plain(args.clue, 120)}. ` : ''}${args.page ? `Hides on: ${args.page}` : 'Hides on no page (people find it on the egg hunt page)'}.`,
+    `Reward: ${rule}`,
+    args.paused ? 'Paused: nobody can find it until you unpause it.' : 'Open for finds.',
+    word ? `New magic word: "${plain(word, 64)}" (only its fingerprint is stored; it becomes public once someone uses it).` : (keepWord && egg?.codeHash ? 'Keeps its magic word.' : 'No magic word.'),
   ];
 }
 
