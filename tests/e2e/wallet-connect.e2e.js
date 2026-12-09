@@ -189,8 +189,11 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     const { page, errors } = await open('mana-calculator/');
     await page.waitForSelector('details.wallet-bar.connected');
     await openBar(page);
+    // Next to Disconnect: where to go when the wallet keeps offering the same accounts (Carl, 2026-12-09).
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .site-tip'), /connected sites/);
     await page.click('.wallet-row[data-chain="koinos"] button.disconnect');
     await page.waitForFunction(() => !document.querySelector('details.wallet-bar').classList.contains('connected'));
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .site-tip'), /remove this site/, 'the tip stays after Disconnect');
     assert.match(await summary(page).innerText(), /Connect wallet/);
     assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos')), null);
     await page.close();

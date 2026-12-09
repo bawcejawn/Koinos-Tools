@@ -492,12 +492,16 @@ function row(chain, title, who, use, getUrl, getText) {
   const pocket = make('button', { type: 'button', class: 'secondary pocket-connect', title: 'Open your own key on Pocket Signer\'s own site, in its own tab' }, 'Use Pocket Signer');
   const reopen = make('button', { type: 'button', class: 'secondary small pocket-open' }, 'Open Pocket Signer');
   const pocketNote = make('p', { class: 'hint pocket-note', hidden: '' }, 'Pocket Signer opens in its own tab, on its own site. Open your key there and share your address. This site never sees your key. ', make('a', { href: POCKET_URL, rel: 'noopener noreferrer', target: '_blank' }, 'About Pocket Signer'));
+  // Carl, 2026-12-09: a wallet that remembers this site keeps offering the same accounts. A page cannot remove
+  // itself from a wallet's connected sites, so say where that is, right next to Disconnect.
+  const siteTip = make('p', { class: 'hint site-tip', hidden: '' }, 'Want other accounts? Press Share other accounts. If your wallet keeps offering the same ones, remove this site from the wallet\'s connected sites (in Kondor), then press Share other accounts again.');
   const when = make('span', { class: 'row when-connected' }, pick, copy, change, off);
   if (chain === 'koinos') when.prepend(reopen);
   const box = make('div', { class: 'wallet-row', 'data-chain': chain },
     make('p', {}, make('strong', { text: title }), ` · ${who}`),
     make('p', { class: 'hint', text: use }),
     make('div', { class: 'row' }, button, ...(chain === 'koinos' ? [pocket] : []), state, when, get),
+    siteTip,
     ...(chain === 'koinos' ? [pocketNote] : []));
   const show = (address) => {
     current = address;
@@ -508,6 +512,7 @@ function row(chain, title, who, use, getUrl, getText) {
     state.textContent = `Connected${via ? ' with Pocket Signer' : ''}: ${name ? `@${name} · ` : ''}${short(address)}`;
     reopen.hidden = !via;
     change.hidden = via;
+    siteTip.hidden = via || chain !== 'koinos';
     state.title = address;
     const list = rememberedList(chain);
     pick.replaceChildren(...list.map((a) => {
@@ -593,6 +598,7 @@ function row(chain, title, who, use, getUrl, getText) {
     forget(chain);
     clear();
     updateSummary();
+    siteTip.hidden = chain !== 'koinos';
     // No reload: a page may hold work in progress (a swap's secret lives only in the page).
     if (pageButton(chain)) state.textContent = 'Disconnected. This page keeps the account it has until you reload it.';
   });
