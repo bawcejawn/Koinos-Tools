@@ -195,7 +195,8 @@ test('every page that signs asks the wallet the person chose (Kondor or Pocket S
     .filter((id) => existsSync(new URL(`../site/${id}/app.js`, import.meta.url)));
   let signing = 0;
   for (const id of pages) {
-    const app = readFileSync(new URL(`../site/${id}/app.js`, import.meta.url), 'utf8');
+    // Code only: a comment may name walletSigner (the starter kit's app template tells the builder to use it).
+    const app = readFileSync(new URL(`../site/${id}/app.js`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     if (id === 'wallet-proof') continue; // signs a message, not a transaction; Pocket Signer has its own proof card
     assert.doesNotMatch(app, /kondor\.getSigner/, `${id} must use walletSigner() from wallet.js`);
     if (/walletSigner\(/.test(app)) {
