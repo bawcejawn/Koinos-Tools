@@ -487,5 +487,13 @@ export const TOOLS = [
   "icon": "🧯",
   "tagline": "Find out why a send fails, in plain words",
   "category": "wallet"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
+  "category": "wallet"
  }
 ];

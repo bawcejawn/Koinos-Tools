@@ -428,6 +428,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['kim:think', 'sam:phone:smile'], props: ['shield'], say: 'Pick one!' },
         tools: ['which-wallet'],
       },
+      {
+        id: 'site-tour',
+        text: 'Kim is new. Sam shows the short tour of Koinos Tools. Eight stops: make a wallet, connect it, spot tricks. Skip any stop!',
+        scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
+        tools: ['site-tour'],
+      },
     ],
   },
   {
