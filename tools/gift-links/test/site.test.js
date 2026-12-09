@@ -105,3 +105,13 @@ test('claiming and making: exactly the gift shown, and on mainnet unverified tok
   assert.match(app, /Token: \$\{gift\.token\}/, 'the token address is always shown');
   assert.match(app, /history\.replaceState\(null, '', `\$\{location\.pathname\}\$\{location\.search\}`\)/, 'the key leaves the address bar once claimed');
 });
+
+test('"Gifts I got": sender and note shown as claims, tokens warned on every network, tiny amounts with notes flagged (AB-044)', () => {
+  const got = app.slice(app.indexOf('async function showGot('), app.indexOf("$('got-show').addEventListener"));
+  assert.match(got, /const unverified = mainnet \? !verified\.has\(g\.token\) : true;/);
+  assert.match(got, /` sent by \$\{g\.from\}`/);
+  assert.match(got, /Note written by the sender \(anyone can write anything\)/);
+  assert.match(got, /const dust = !unverified && m && g\.note && g\.arrived \* 100n < 10n \*\* BigInt\(m\.decimals\);/);
+  assert.match(got, /A tiny amount with a note: a common trick/);
+  assert.doesNotMatch(got, /innerHTML/);
+});

@@ -5,7 +5,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DEPLOYMENTS, ESCROW_ABI, NETWORKS, TEMPLATE_SHA256, createSummary, deployEscrow, describeDeal, describeError, formatAmount,
-  UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  UNVERIFIED_RISK, unitPrice, listDeals, listMyDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
 import { kondorAccounts } from '../assets/wallet.js';
@@ -261,7 +261,7 @@ function wallet() {
 
 const STEPS = {
   check: 'Checking the network, the escrow and the tokens…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',
@@ -509,10 +509,10 @@ $('my-deals').addEventListener('click', () => run(async () => {
   const escrow = escrowAddress();
   const me = wallet();
   await verifiedEscrow(net, escrow);
-  const deals = await listAccountDeals({ provider: provider(net), address: escrow, account: me, limit: 50 });
-  // your own deals first: anyone can name your wallet in a deal, so those come after
-  deals.sort((a, b) => Number(b.maker === me) - Number(a.maker === me));
-  await showDeals(deals.slice(0, 20), net, escrow);
+  // your own deals (made or taken) first, read further back; open deals that only name your wallet come after:
+  // anyone can name your wallet in a deal (AB-111)
+  const { own, named } = await listMyDeals({ provider: provider(net), address: escrow, account: me });
+  await showDeals([...own, ...named].slice(0, 30), net, escrow);
 }));
 
 $('recent-deals').addEventListener('click', () => run(async () => {
@@ -588,8 +588,10 @@ $('escrow').addEventListener('input', showWhere);
 // "1 TKN = 0.24 KOIN" under the swap box, from what is typed (for reading only; the review shows exact amounts).
 function showPrice() {
   const box = $('price-line');
-  const give = Number($('give-amount').value.replace(/,/g, ''));
-  const get = Number($('get-amount').value.replace(/,/g, ''));
+  // a decimal comma ("0,5") shows no price rather than a wrong one (AB-037); the review shows exact amounts
+  const plain = (v) => (v.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(v.trim()) ? NaN : Number(v.replace(/,/g, '')));
+  const give = plain($('give-amount').value);
+  const get = plain($('get-amount').value);
   if (!(give > 0) || !(get > 0) || !Number.isFinite(give) || !Number.isFinite(get)) {
     box.textContent = '';
     return;

@@ -8,7 +8,8 @@ export const NETWORKS = {
   mainnet: { label: 'Koinos mainnet', rpc: 'https://api.koinos.io' },
   local: { label: 'the local test chain', rpc: 'http://127.0.0.1:8280' },
 };
-export const READ_METHODS = ['chain.get_head_info', 'block_store.get_blocks_by_height'];
+export const READ_METHODS = ['chain.get_head_info', 'block_store.get_blocks_by_height', 'chain.get_chain_id'];
+export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const BLOCK_MS = 3000;
 const DIGITS = /^\d{1,20}$/;
 const BLOCK_ID = /^0x[0-9a-f]{4,128}$/;
@@ -47,6 +48,14 @@ const height = (value, what) => {
   if (!DIGITS.test(text)) throw new Error(`The node sent a bad ${what}.`);
   return Number(text);
 };
+
+// The chain id a node says it is on (to refuse an unofficial node that claims to be mainnet).
+export async function readChainId(url, opts) {
+  const r = await rpc(url, 'chain.get_chain_id', {}, opts);
+  const id = String(r.chain_id ?? '');
+  if (!/^[A-Za-z0-9_=-]{8,120}$/.test(id)) throw new Error('The node sent a bad chain id.');
+  return id;
+}
 
 export async function readHead(url, opts) {
   const r = await rpc(url, 'chain.get_head_info', {}, opts);

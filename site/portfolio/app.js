@@ -7,6 +7,7 @@ import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scan
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, report } from '../assets/viewer.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -46,7 +47,7 @@ function forgetGoal() {
 
 function heldForGoal() {
   if (!lastPortfolio || !savedGoal) return null;
-  if (lastPortfolio.chainId !== MAINNET_CHAIN_ID) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
+  if (!isMainnetChainId(lastPortfolio.chainId)) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
   if (savedGoal.unit === 'usd') {
     if (lastPortfolio.totals.usd === null) return { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
     return { held: lastPortfolio.totals.usd };
@@ -198,8 +199,8 @@ async function show() {
     const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
     say('Connecting to the node…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const p = await readPortfolio({
       url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes,
       onProgress: (s) => say({
@@ -224,7 +225,7 @@ function render(p, choice) {
   lastPortfolio = p;
   exampleHeld = null;
   paintGoal();
-  const onMainnet = p.chainId === MAINNET_CHAIN_ID;
+  const onMainnet = isMainnetChainId(p.chainId);
   const wallets = p.owners.length === 1 ? 'This wallet holds' : `These ${p.owners.length} wallets hold`;
   const lines = [];
   if (onMainnet) {

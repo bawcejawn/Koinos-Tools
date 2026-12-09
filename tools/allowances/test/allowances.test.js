@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Contract, Serializer, Signer, utils } from 'koilib';
 import { NodeError, SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import {
-  MAINNET_CHAIN_ID, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
-  findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, verifyTransaction,
+  MAINNET_CHAIN_ID, MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
+  findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, revokeBatches, revokeInBatches, verifyTransaction,
 } from '../src/allowances.js';
 import { checkAccountAllowances } from '../src/sealed.js';
 
@@ -501,4 +502,108 @@ test('revokeAllowances: a wallet that raises the Mana limit or changes the id is
     await assert.rejects(revokeAllowances({ provider: node, signer, owner: owner.getAddress(), items: [{ token, spender: newAddress() }], network: 'test' }), /Nothing was sent/);
     assert.deepEqual(node.sent.map((x) => x.broadcast), [false]);
   }
+});
+
+// ---- item 72: revoke many at once ----
+
+test('revokeBatches: transactions of at most 10, in order; refuses empty, repeats and more than 100', () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 23 }, () => ({ token, spender: newAddress() }));
+  const batches = revokeBatches(owner, items);
+  assert.deepEqual(batches.map((b) => b.length), [10, 10, 3]);
+  assert.deepEqual(batches.flat(), items);
+  assert.deepEqual(revokeBatches(owner, items.slice(0, 10)).map((b) => b.length), [10]);
+  assert.throws(() => revokeBatches(owner, []), /at least one/);
+  assert.throws(() => revokeBatches(owner, [items[0], items[0]]), /listed twice/);
+  const many = Array.from({ length: MAX_REVOKES_IN_ONE_GO + 1 }, () => ({ token, spender: newAddress() }));
+  assert.throws(() => revokeBatches(owner, many), /at most 100/);
+  assert.equal(revokeBatches(owner, many.slice(0, MAX_REVOKES_IN_ONE_GO)).length, MAX_REVOKES_IN_ONE_GO / MAX_REVOKES_PER_TX);
+  assert.throws(() => revokeBatches(owner, [{ token, spender: 'nope' }]), /spender/);
+  assert.throws(() => revokeBatches('nope', items), /owner/);
+  assert.throws(() => revokeBatches(owner, items, { size: 11 }), /1 to 10/);
+});
+
+test('revokeInBatches: one revokeAllowances per batch, one after another, every option passed on', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 21 }, () => ({ token, spender: newAddress() }));
+  const calls = [];
+  const events = [];
+  const revoke = async (opts) => {
+    calls.push(opts);
+    return { transactionId: `tx${calls.length}`, blockNumber: calls.length, confirmed: opts.items.map((i) => ({ ...i, value: 0n })) };
+  };
+  const out = await revokeInBatches({
+    provider: 'P', signer: 'S', owner, items, network: 'test', onStep: 'STEP', revoke,
+    onBatch: (w) => events.push(['batch', w.batch, w.of, w.items.length]),
+    onDone: (r, w) => events.push(['done', r.transactionId, w.batch]),
+  });
+  assert.equal(out.batches, 3);
+  assert.equal(out.confirmed.length, 21);
+  assert.deepEqual(calls.map((c) => c.items.length), [10, 10, 1]);
+  for (const c of calls) {
+    assert.equal(c.provider, 'P');
+    assert.equal(c.signer, 'S');
+    assert.equal(c.owner, owner);
+    assert.equal(c.network, 'test');
+    assert.equal(c.onStep, 'STEP');
+    assert.equal(c.onBatch, undefined, 'its own callbacks are not passed to each transaction');
+  }
+  assert.deepEqual(events, [['batch', 1, 3, 10], ['done', 'tx1', 1], ['batch', 2, 3, 10], ['done', 'tx2', 2], ['batch', 3, 3, 1], ['done', 'tx3', 3]]);
+});
+
+test('revokeInBatches: stops at the first batch that fails (or the person says no); earlier batches stay done', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 25 }, () => ({ token, spender: newAddress() }));
+  let n = 0;
+  const revoke = async (opts) => {
+    n += 1;
+    if (n === 2) throw new Error('The person said no in the wallet.');
+    return { confirmed: opts.items.map((i) => ({ ...i, value: 0n })) };
+  };
+  const done = [];
+  await assert.rejects(revokeInBatches({ owner, items, revoke, onDone: (r) => done.push(r) }), (e) => {
+    assert.match(e.message, /said no/);
+    assert.equal(e.batch, 2);
+    assert.equal(e.of, 3);
+    assert.equal(e.results.length, 1);
+    return true;
+  });
+  assert.equal(n, 2, 'the third batch is never tried');
+  assert.equal(done.length, 1);
+  // A bad list is refused before anything is asked.
+  n = 0;
+  await assert.rejects(revokeInBatches({ owner, items: [items[0], items[0]], revoke }), /listed twice/);
+  assert.equal(n, 0);
+});
+
+test('revokeInBatches with the real revokeAllowances: a wrong signer is refused before anything is sent', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 12 }, () => ({ token, spender: newAddress() }));
+  const node = fakeNode();
+  const signer = new Signer({ privateKey: randomBytes(32) });
+  await assert.rejects(revokeInBatches({ provider: node, signer, owner, items, network: 'test' }), (e) => /not the wallet/.test(e.message) && e.batch === 1);
+  assert.deepEqual(node.sent, []);
+});
+
+test('revokeInBatches (review): a problem in the page\'s own onDone never turns a landed batch into a failure', async () => {
+  const owner = newAddress();
+  const token = newAddress();
+  const items = Array.from({ length: 15 }, () => ({ token, spender: newAddress() }));
+  let n = 0;
+  const revoke = async (opts) => { n += 1; return { confirmed: opts.items.map((i) => ({ ...i, value: 0n })) }; };
+  const out = await revokeInBatches({ owner, items, revoke, onDone: () => { throw new Error('render broke'); } });
+  assert.equal(n, 2);
+  assert.equal(out.confirmed.length, 15);
+});
+
+test('allowance page (review): each batch starts its step afresh, and a batch that may have landed is never called "not sent"', () => {
+  const app = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
+  assert.match(app, /onBatch: \(w\) => \{ where = w; step = 'start'; \}/);
+  assert.match(app, /const maybeSent = step === 'wait' \|\| step === 'confirm';/);
+  assert.match(app, /pick\.disabled = state\.busy \|\| !canRevoke\(\);/);
+  assert.match(app, /button\.disabled = state\.busy \|\| !canRevoke\(\);/);
 });

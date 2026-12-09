@@ -100,6 +100,12 @@ export const CHAPTERS = [
         toy: 'mana',
       },
       {
+        id: 'glossary',
+        text: 'Mana, VHP, burn... so many new words! Sam keeps a little word book. Each word gets one short line and a picture.',
+        scene: { bg: 'home', cast: ['sam:think:wow'], props: ['book'], say: 'What is VHP?' },
+        tools: ['glossary'],
+      },
+      {
         id: 'claim-welcome',
         text: 'Flour, or FLOUR, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
@@ -181,6 +187,12 @@ export const CHAPTERS = [
         scene: { bg: 'market', cast: ['sam:think:wow'], props: ['magnifier', 'coins'] },
         tools: ['token-list'],
         action: 'fake-coin',
+      },
+      {
+        id: 'official-links',
+        text: 'A message says: free KOIN at k0indx.com! Sam pastes the link into Official links. It says FAKE. Sam opens the real site from the list instead.',
+        scene: { bg: 'home', cast: ['sam:phone'], props: ['magnifier'], say: 'Nice try!' },
+        tools: ['official-links'],
       },
       {
         id: 'report-card',
@@ -393,6 +405,12 @@ export const CHAPTERS = [
         toy: 'escrow',
       },
       {
+        id: 'why-wont-it-send',
+        text: 'Mia presses Send, but nothing happens. Is it stuck? Sam checks: one send is waiting, and Mana is low. Wait a minute, then it works.',
+        scene: { bg: 'market', cast: ['mia:think', 'sam:point'], props: ['bolt', 'magnifier'], say: 'Just wait!' },
+        tools: ['why-wont-it-send'],
+      },
+      {
         id: 'big-hat',
         text: "A stranger in a big hat offers Sam 1,000 KOIN for the golden recipe. You send first! Sam says: only through escrow. The stranger runs off. Was that a tail?",
         scene: { bg: 'market', cast: ['sam:point:wow'], props: ['chest', 'paws'], say: 'Escrow only!' },
@@ -517,6 +535,13 @@ export const CHAPTERS = [
         scene: { bg: 'bakery', cast: ['sam:cheer:wow'], props: ['ticket', 'cake'] },
         tools: ['raffle'],
         toy: 'raffle',
+      },
+      {
+        id: 'game-time',
+        text: 'Break time! Kim and Lee play a real game on Koinos at Knode Games. Tap the button to play too.',
+        scene: { bg: 'town', cast: ['kim:cheer', 'lee:happy'], props: ['phonebig', 'cake'] },
+        tools: [],
+        also: [{ href: 'https://knodegames.com/', label: '🎮 Play Knode Games' }],
       },
     ],
   },
@@ -756,6 +781,12 @@ export const CHAPTERS = [
         text: 'Jo adds one line to the app. Now every user sees plain words and Continue or Cancel before signing.',
         scene: { bg: 'lab', cast: ['jo:point', 'sam:happy'], props: ['laptop', 'shield'] },
         tools: ['sign-preview'],
+      },
+      {
+        id: 'predeploy-check',
+        text: 'Before Jo uploads a contract, a checklist looks for old traps: the wrong KOIN, a missing owner check. Jo fixes them first.',
+        scene: { bg: 'lab', cast: ['jo:think'], props: ['laptop', 'check'], say: 'All clear?' },
+        tools: ['predeploy-check'],
       },
     ],
   },
