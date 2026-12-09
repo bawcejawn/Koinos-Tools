@@ -3,13 +3,16 @@
 // (tools/local-chain/e2e/ignored-failure.e2e.js measures it), so a plain flag could freeze a contract forever.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const CONTRACTS = [
   ['tools/gift-links/contract/assembly/Gifts.ts', 'lock', 'gifts'],
   ['tools/token-lock/contract/assembly/TokenLock.ts', 'guard', 'token_lock'],
   ['tools/multisig/contract/assembly/Multisig.ts', 'guard', 'multisig'],
   ['tools/community-polls/contract/assembly/Polls.ts', 'lock', 'polls'],
+  ['tools/escrow/contract/assembly/Escrow.ts', 'lock', 'escrow'], // AB-113
+  ['tools/cross-chain-swap/contract/assembly/Htlc.ts', 'busy', 'htlc'], // AB-113
+  ['tools/dao-voting/contract/assembly/DaoVoting.ts', 'lock', 'dao'],
 ];
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -29,3 +32,21 @@ for (const [file, field, ns] of CONTRACTS) {
     assert.match(messages, /busy_lock: \[\[1, 'transaction', 'bytes'\]\]/);
   });
 }
+
+// The lesson of AB-113: the fix in 8fb2b72 missed two contracts because this list was written by hand. Every
+// contract source in the repo that has a busy lock (an _enter(), or the word "busy") must be on the list above.
+test('every contract with a busy lock is on the list (none can be missed again)', () => {
+  const listed = new Set(CONTRACTS.map(([f]) => f));
+  const found = [];
+  for (const tool of readdirSync(new URL('../tools/', import.meta.url))) {
+    const dir = `tools/${tool}/contract/assembly`;
+    if (!existsSync(new URL(`../${dir}`, import.meta.url))) continue;
+    for (const f of readdirSync(new URL(`../${dir}`, import.meta.url))) {
+      if (!f.endsWith('.ts') || f === 'proto.ts' || f === 'index.ts') continue;
+      const src = read(`${dir}/${f}`);
+      if (/_enter\(|busy/i.test(src)) found.push(`${dir}/${f}`);
+    }
+  }
+  assert.ok(found.length >= CONTRACTS.length, `harness: found ${found.join(', ')}`);
+  for (const f of found) assert.ok(listed.has(f), `${f} has a busy lock but is not checked here: add it to CONTRACTS`);
+});

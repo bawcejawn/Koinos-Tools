@@ -23,7 +23,7 @@ export const TEMPLATE = 'koinos-tools-htlc/2';
 // SHA-256 of every Koinos lock contract build this repo published. The newest equals contract/wasm.sha256.
 export const TEMPLATE_CODE = Object.freeze({
   // version 2 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 1 was never deployed.
-  '5fe30faa1173f8a8b81b2241022c1f7180d996be73072a21eeba491ff6cf444b': TEMPLATE,
+  '4329d51d8ec2b934b43b1023204f730dd6e1d158c10be68c51f3068341ca949e': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 

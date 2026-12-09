@@ -20,6 +20,27 @@ export namespace escrow {
     }
   }
 
+  export class busy_lock {
+    static encode(message: busy_lock, writer: Writer): void {
+      if (message.transaction.length != 0) { writer.uint32(10); writer.bytes(message.transaction); }
+    }
+
+    static decode(reader: Reader, length: i32): busy_lock {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new busy_lock();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.transaction = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    transaction: Uint8Array = new Uint8Array(0);
+  }
+
   export class uint64 {
     static encode(message: uint64, writer: Writer): void {
       if (message.value != 0) { writer.uint32(8); writer.uint64(message.value); }
@@ -216,6 +237,10 @@ export namespace escrow {
     static encode(message: take_args, writer: Writer): void {
       if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
       if (message.taker.length != 0) { writer.uint32(18); writer.bytes(message.taker); }
+      if (message.give_token.length != 0) { writer.uint32(26); writer.bytes(message.give_token); }
+      if (message.give_amount != 0) { writer.uint32(32); writer.uint64(message.give_amount); }
+      if (message.get_token.length != 0) { writer.uint32(42); writer.bytes(message.get_token); }
+      if (message.get_amount != 0) { writer.uint32(48); writer.uint64(message.get_amount); }
     }
 
     static decode(reader: Reader, length: i32): take_args {
@@ -226,6 +251,10 @@ export namespace escrow {
         switch (tag >>> 3) {
           case 1: message.id = reader.uint64(); break;
           case 2: message.taker = reader.bytes(); break;
+          case 3: message.give_token = reader.bytes(); break;
+          case 4: message.give_amount = reader.uint64(); break;
+          case 5: message.get_token = reader.bytes(); break;
+          case 6: message.get_amount = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -234,6 +263,10 @@ export namespace escrow {
 
     id: u64 = 0;
     taker: Uint8Array = new Uint8Array(0);
+    give_token: Uint8Array = new Uint8Array(0);
+    give_amount: u64 = 0;
+    get_token: Uint8Array = new Uint8Array(0);
+    get_amount: u64 = 0;
   }
 
   export class deal_id_args {

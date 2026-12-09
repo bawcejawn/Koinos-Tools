@@ -12,6 +12,8 @@ export const ABI_EXPORT = 'ESCROW_ABI';
 // [field number, name, type]
 export const MESSAGES = {
   empty_object: [],
+  // the busy lock holds the id of the transaction that took it (AB-113)
+  busy_lock: [[1, 'transaction', 'bytes']],
   uint64: [[1, 'value', 'uint64']],
   str: [[1, 'value', 'string']],
   // the standard token calls the contract makes
@@ -32,7 +34,13 @@ export const MESSAGES = {
     [8, 'deadline', 'uint64'], [9, 'note', 'string'], [10, 'state', 'uint32'],
     [11, 'created_at', 'uint64'], [12, 'closed_at', 'uint64'], [13, 'taken_by', 'address'],
   ],
-  take_args: [[1, 'id', 'uint64'], [2, 'taker', 'address']],
+  // the terms the taker reviewed (AB-114): the contract refuses the take unless they match the deal on chain, so a
+  // lying node can't make a taker pay more or get less than what they saw
+  take_args: [
+    [1, 'id', 'uint64'], [2, 'taker', 'address'],
+    [3, 'give_token', 'address'], [4, 'give_amount', 'uint64'],
+    [5, 'get_token', 'address'], [6, 'get_amount', 'uint64'],
+  ],
   deal_id_args: [[1, 'id', 'uint64']],
   cancel_to_args: [[1, 'id', 'uint64'], [2, 'to', 'address']],
   list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32'], [3, 'descending', 'bool']],
