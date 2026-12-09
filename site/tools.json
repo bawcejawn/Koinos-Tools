@@ -1357,9 +1357,9 @@
       "tagline": "A calm plan for the worst moment",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account.",
-      "page": null
+      "page": "got-hacked"
     },
     {
       "id": "share-cards",

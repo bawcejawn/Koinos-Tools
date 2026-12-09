@@ -147,7 +147,8 @@
     "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js",
     "test:streak-garden": "node --test tools/streak-garden/e2e/streak-garden.e2e.js",
     "scam-reports": "node tools/report-scam/src/cli.js",
-    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js"
+    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js",
+    "test:got-hacked": "node --test tools/got-hacked/e2e/got-hacked.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

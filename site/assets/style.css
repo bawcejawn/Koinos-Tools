@@ -1007,3 +1007,11 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* I think I got hacked: one card per step, struck through when done. */
+ol.hack-plan { list-style: none; padding: 0; display: grid; gap: .75rem; }
+ol.hack-plan .hack-step { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1.1rem; }
+ol.hack-plan .hack-step h3 { margin: 0 0 .3rem; }
+ol.hack-plan .hack-step p { margin: .25rem 0; }
+ol.hack-plan .hack-step.done { opacity: .65; }
+ol.hack-plan .hack-step.done h3 { text-decoration: line-through; }

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>I think I got hacked · Koinos Tools</title>
+  <meta name="description" content="A calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🚨</span><h1>I think I got hacked</h1></div>
+    <p class="tagline">A calm plan for the worst moment.</p>
+    <ul class="facts" aria-label="At a glance"><li>7 calm steps</li><li>Each step one click</li><li>Never asks for your key</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A calm numbered plan for when you think your wallet was hacked: cancel spending rights, make a new wallet, move what is left, check who controls the account and warn others. Each step opens the page that does it.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>In the first minutes after a theft, people panic, and scammers who promise to "get it back" strike again. A plan in the right order saves what is left.</p>
+        <p class="example"><strong>Example:</strong> you signed something on a fake site and tokens are leaving your wallet. You cancel its spending rights first, make a new wallet, move what is left, then report the address.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste the address of the wallet you think was hacked, or press <strong>Connect wallet</strong>.</li>
+      <li>Go down the plan in order. Each <strong>Open</strong> button opens the page for that step, filled in for your wallet.</li>
+      <li>Tick <strong>Done</strong> as you go.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase, and nobody real ever will. Anyone who offers to recover your coins for a fee is a scammer.</p>
+
+    <section class="app-card" aria-label="Your plan">
+      <div class="form">
+        <label for="address">The wallet you think was hacked (optional)</label>
+        <div class="row">
+          <input id="address" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="use" type="button">Use this wallet</button>
+        </div>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <p id="plan-count" class="hint"></p>
+      <ol id="plan" class="hack-plan"></ol>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The plan is built into the site (<code>tools/got-hacked/src/got-hacked.js</code>). The page reads nothing from a node and stores nothing; the ticks are gone when you close it.</li>
+        <li>Each step links to the Koinos Tools page that does it, with <code>?address=</code> where that page takes one. Every send or cancel happens on that page, in your own wallet, after a preview.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Wallet makers and Revoke.cash (other chains) publish "what to do if you were hacked" articles. None link each step to a tool for Koinos.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/got-hacked">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -452,6 +452,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
         tools: ['site-tour'],
       },
+      {
+        id: 'got-hacked',
+        text: 'Oh no! Kim signed on a fake site. Sam stays calm. Cancel spending rights. Make a new wallet. Move what is left. Warn others.',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:point'], props: ['shield'], say: 'Stay calm!' },
+        tools: ['got-hacked'],
+      },
     ],
   },
   {
