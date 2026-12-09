@@ -313,9 +313,19 @@ export async function tokenHasApprove(provider, token) {
   try {
     await provider.readContract({ contract_id: token, entry_point: 0x32f09fa1, args: utils.encodeBase64url(new Uint8Array([0x0a, 25, ...self, 0x12, 25, ...self])) });
     return true;
-  } catch {
+  } catch (e) {
+    // Only the token refusing the call means "no approve". A busy or unreachable node is not an answer: guessing
+    // would build the wrong transaction (independent review, Dec 9).
+    if (isNetworkError(e)) refuse('Could not ask the token whether it has approve (the node did not answer). Nothing was sent: try again.');
     return false;
   }
+}
+
+/** True for a failed or busy connection (no answer from the token at all). */
+export function isNetworkError(e) {
+  const m = String(e?.message ?? e ?? '');
+  return e?.name === 'TypeError' || e?.name === 'AbortError' || e?.name === 'TimeoutError'
+    || /failed to fetch|fetch failed|network|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|socket|\b(429|502|503|504)\b|too many requests/i.test(m);
 }
 
 // The creator's approve for the claims contract to pull exactly the total (only for tokens that have approve).

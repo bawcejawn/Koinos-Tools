@@ -201,3 +201,15 @@ test('readClaims looks at fewer entries per read when a node says the read was t
 function utils64(bytes) {
   return Buffer.from(bytes).toString('base64url');
 }
+
+test('tokenHasApprove: only the token refusing means "no approve"; a busy or unreachable node is an error, never a guess', async () => {
+  const { tokenHasApprove } = await import('../src/claims.js');
+  const { Signer } = await import('koilib');
+  const T = new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+  const answering = (fn) => ({ readContract: fn });
+  assert.equal(await tokenHasApprove(answering(async () => ({ result: '' })), T), true);
+  assert.equal(await tokenHasApprove(answering(async () => { throw new Error('unknown entry point'); }), T), false);
+  for (const e of [new TypeError('Failed to fetch'), new Error('fetch failed'), new Error('request timed out'), new Error('HTTP 503'), new Error('getaddrinfo ENOTFOUND node')]) {
+    await assert.rejects(tokenHasApprove(answering(async () => { throw e; }), T), /node did not answer\). Nothing was sent/, e.message);
+  }
+});

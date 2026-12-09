@@ -228,15 +228,25 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const spare = await bal(CLAIMS, koin);
     t.diagnostic(`spare KOIN on the claims contract: ${spare}`);
     assert.ok(spare > 0n, 'the upload leaves KOIN on the contract');
-    const thief = await chain.newAccount({ koin: '10', token: '0' });
+    // The thief holds more KOIN than the spare, so the create really can pull the total: the transaction may go
+    // through, but only as a round trip of the thief's own KOIN (independent review: check balances, not a refusal).
+    const thief = await chain.newAccount({ koin: String(spare / E8 + 50n), token: '0' });
     thief.provider = provider;
     const T = thief.getAddress();
+    const thiefHad = await bal(T, koin);
+    assert.ok(thiefHad > spare);
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     const i = await readInfo(provider, CLAIMS);
     const take = (await c.functions.create({ creator: T, token: KOIN, total: String(spare), expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
     const koinApprove = (await tokenHasApprove(provider, KOIN)) ? [await approveOp(T, spare, KOIN)] : [];
-    await assert.rejects(send(thief, [...koinApprove, take, await cancelOperation(CLAIMS, i.nextId)]));
+    try {
+      await send(thief, [...koinApprove, take, await cancelOperation(CLAIMS, i.nextId)]);
+      t.diagnostic('create + cancel went through: a round trip of the thief\'s own KOIN');
+    } catch (e) {
+      t.diagnostic(`create + cancel refused: ${e.message}`);
+    }
     assert.equal(await bal(CLAIMS, koin), spare, 'the spare KOIN is still there');
+    assert.ok(await bal(T, koin) <= thiefHad, 'the thief got back at most their own KOIN');
   });
 
   await t.test('a fake token cannot use the claims contract to move a real token (authorize checks the direct caller)', async () => {
@@ -652,6 +662,26 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     await assert.rejects(send(alice, [(await c.functions.add_recipients({ id: String(plan.id), recipients: [{ address: A, amount: '1' }] }, { onlyOperation: true })).operation]), /has no list/);
     await assert.rejects(send(alice, [await cancelOperation(CLAIMS, plan.id)]), /has not opened yet/);
+  });
+
+  await t.test('first come: a draft that never opened can be cancelled; the creator gets every token back', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 40n, maxClaims: 4 });
+    const opened = await openOperation(CLAIMS, plan.id);
+    const draft = plan.transactions[0].filter((o) => JSON.stringify(o) !== JSON.stringify(opened));
+    assert.equal(draft.length, plan.transactions[0].length - 1, 'the plan opens it in its last step');
+    const before = await bal(A);
+    const held = await bal(CLAIMS);
+    await send(alice, draft);
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'draft');
+    assert.equal(await bal(A), before - 100n);
+    const { w, a } = await claimer();
+    await assert.rejects(send(w, [await claimOperation(CLAIMS, plan.id, a)]));
+    await assert.rejects(send(bob, [await cancelOperation(CLAIMS, plan.id)]), 'only the creator cancels');
+    await send(alice, [await cancelOperation(CLAIMS, plan.id)]);
+    assert.equal(await bal(A), before, 'every token back');
+    assert.equal(await bal(CLAIMS), held, 'nothing left owed on the contract');
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'cancelled');
   });
 
   await t.test('first come: the creator can not open and claim in the same transaction', async () => {
