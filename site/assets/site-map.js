@@ -487,5 +487,13 @@ export const TOOLS = [
   "icon": "🐉",
   "tagline": "Everyone hits the giant monster once a day",
   "category": "play"
+ },
+ {
+  "id": "word-of-the-block",
+  "page": "word-of-the-block",
+  "name": "Word of the block",
+  "icon": "🔤",
+  "tagline": "A daily five-letter word, locked on chain",
+  "category": "play"
  }
 ];
