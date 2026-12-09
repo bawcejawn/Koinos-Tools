@@ -9,16 +9,18 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  'b8c3f4890bc626416af8974636b1381782689a798fb1798f990fb7c60a22db9f': 'koinos-tools-htlc/2',
+  // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
+  '627e951e1e29ba0d053c860297fe8f29143de32bc8ada3626439ba57e193eb59': 'koinos-tools-htlc/3',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
-  'adaa370fd2464cfcc414d2b6615e8ce817b8ef16e8906c18f488b3372187d889': 'afp-htlc-fee/1',
+  // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
+  'c3388ebc8482d4d14c0aba44190ee804ac71a088df54c156269f932d77546435': 'afp-htlc-fee/2',
 });
-export const FEE_TEMPLATE = 'afp-htlc-fee/1';
+export const FEE_TEMPLATE = 'afp-htlc-fee/2';
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
 export const maxEvmFee = (amount) => (BigInt(amount) * FEE_BPS) / 10000n;
 export const NATIVE = '0x0000000000000000000000000000000000000000';
-export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
+export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt', 'eth_getTransactionByHash'];
 const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const U256 = 2n ** 256n - 1n;
 
@@ -279,7 +281,7 @@ export async function evmNow(url, opts) {
 
 // ---------- transactions (built here, signed and sent by the wallet) ----------
 
-// fee: only for the fee contract (afp-htlc-fee/1), and then always given (0n for none); at most maxEvmFee(amount).
+// fee: only for the fee contract (afp-htlc-fee/2), and then always given (0n for none); at most maxEvmFee(amount).
 export function buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs, fee }) {
   const seconds = BigInt(Math.floor(deadlineMs / 1000));
   if (fee !== undefined && (BigInt(fee) < 0n || BigInt(fee) > maxEvmFee(amount))) throw new Error('The fee can be at most 0.15% of the amount. Nothing was sent.');
@@ -315,7 +317,14 @@ export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
+// the spender an approve call names (null when its address word has anything in the upper 12 bytes)
+const approveSpender = (data) => {
+  const d = String(data);
+  return /^0{24}$/.test(d.slice(10, 34)) ? `0x${d.slice(34, 74)}` : null;
+};
+
 /**
+ * lockRules: { swaps, deployments } for tests only (the mainnet switch and listed contracts of chains.js otherwise).
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
@@ -356,19 +365,20 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
-export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
-  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
-  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
+  // the spender of that approval must be the listed swap contract on a mainnet (AFP-O01)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain, { ...lockRules, contract: approveSpender(tx.data) });
+  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep, lockRules });
 }
 
 /**
  * sendEvmTx without the approval gate, for other tools that keep their own mainnet switch (A Few Pools' EVM escrow
  * pages): the same chain, wallet and account checks, then the wallet sends tx. Swap locks still need the switch.
  */
-export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
-  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain, { ...lockRules, contract: tx.to });
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });

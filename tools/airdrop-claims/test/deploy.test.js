@@ -68,3 +68,11 @@ test('the gift contract\'s live upload cost reads the chain\'s prices and nothin
   assert.deepEqual(calls, ['chain.get_resource_limits']);
   assert.ok(koin(need) >= 57 && koin(need) <= 58, `asks ${koin(need)}`);
 });
+
+test('docs: first-come drafts can be cancelled; spare upload KOIN is safe only from build 3 on (AB-012)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const root = new URL('../../../', import.meta.url);
+  const readme = await readFile(new URL('tools/airdrop-claims/README.md', root), 'utf8');
+  assert.doesNotMatch(readme, /first-come airdrop can't be cancelled/, 'drafts of any kind can be cancelled');
+  assert.match(readme, /builds 1 and 2 let anyone take it/);
+});

@@ -104,6 +104,28 @@ function forgetSignatures(transaction, signed) {
  * must be at least rcUsed + extraRc), and the node's own error (with .explained) when the
  * transaction would fail, for example a revert. Refuses a transaction that is already signed.
  */
+// Said when the person backs out after the free test run (audit AB-006): the dry run hands the node a signed copy
+// with the same turn number (nonce), which the node could still send.
+export const TEST_COPY_NOTE = 'This page sent nothing. The free test run did give the node a signed test copy, which it could still send. To cancel that copy for sure, send any small transaction from the same account.';
+
+// After the dry run, a "no" from the wallet for the real signature carries afterTestRun, so pages can say the
+// truth above instead of "nothing was sent".
+function markTestCopy(transaction) {
+  const signer = transaction.signer;
+  if (!signer || signer.testCopyMarked) return;
+  const wrapped = Object.create(signer);
+  wrapped.testCopyMarked = true;
+  wrapped.signTransaction = async (...args) => {
+    try {
+      return await signer.signTransaction(...args);
+    } catch (error) {
+      if (error && typeof error === 'object') error.afterTestRun = true;
+      throw error;
+    }
+  };
+  transaction.signer = wrapped;
+}
+
 export async function estimateMana(transaction, options = {}) {
   assertTransaction(transaction);
   const provider = options.provider ?? transaction.provider;
@@ -126,6 +148,7 @@ export async function estimateMana(transaction, options = {}) {
     ({ receipt } = await provider.sendTransaction(signed, false));
   } catch (error) {
     forgetSignatures(transaction, signed);
+    if (signed?.signatures?.length) markTestCopy(transaction);
     const explained = explainError(error);
     // With the whole Mana as the limit, "limit too low" means the account does not have enough.
     if (explained?.kind === 'rc_limit_too_low') throw new ManaError('out_of_mana', { ...status, payer, cause: error });
@@ -133,6 +156,7 @@ export async function estimateMana(transaction, options = {}) {
     throw error;
   }
   forgetSignatures(transaction, signed);
+  markTestCopy(transaction);
 
   // koilib turns some node timeouts into a receipt with rpc_error and an empty rc_used.
   if (receipt?.rpc_error) {

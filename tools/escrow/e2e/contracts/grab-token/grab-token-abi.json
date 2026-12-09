@@ -1,0 +1,196 @@
+{
+  "methods": {
+    "name": {
+      "argument": "grab.empty_object",
+      "return": "grab.str",
+      "description": "Name",
+      "entry_point": 2191741823,
+      "read_only": true,
+      "entry-point": "0x82a3537f",
+      "read-only": true
+    },
+    "symbol": {
+      "argument": "grab.empty_object",
+      "return": "grab.str",
+      "description": "Symbol",
+      "entry_point": 3077209249,
+      "read_only": true,
+      "entry-point": "0xb76a7ca1",
+      "read-only": true
+    },
+    "decimals": {
+      "argument": "grab.empty_object",
+      "return": "grab.uint32",
+      "description": "Decimals",
+      "entry_point": 4001430831,
+      "read_only": true,
+      "entry-point": "0xee80fd2f",
+      "read-only": true
+    },
+    "balance_of": {
+      "argument": "grab.balance_of_args",
+      "return": "grab.uint64",
+      "description": "Balance",
+      "entry_point": 1550980247,
+      "read_only": true,
+      "entry-point": "0x5c721497",
+      "read-only": true
+    },
+    "transfer": {
+      "argument": "grab.transfer_args",
+      "return": "grab.empty_object",
+      "description": "Send; then try to send `value` of `token` from `from` to `to` (set_grab), ignoring the result",
+      "entry_point": 670398154,
+      "read_only": false,
+      "entry-point": "0x27f576ca",
+      "read-only": false
+    },
+    "mint": {
+      "argument": "grab.mint_args",
+      "return": "grab.empty_object",
+      "description": "Anyone can mint (test only)",
+      "entry_point": 3698268091,
+      "read_only": false,
+      "entry-point": "0xdc6f17bb",
+      "read-only": false
+    },
+    "set_grab": {
+      "argument": "grab.grab_args",
+      "return": "grab.empty_object",
+      "description": "What every transfer also tries to move (test only)",
+      "entry_point": 2808098002,
+      "read_only": false,
+      "entry-point": "0xa7602cd2",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "grab": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "str": {
+            "fields": {
+              "value": {
+                "type": "string",
+                "id": 1
+              }
+            }
+          },
+          "uint32": {
+            "fields": {
+              "value": {
+                "type": "uint32",
+                "id": 1
+              }
+            }
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "memo": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "mint_args": {
+            "fields": {
+              "to": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "grab_args": {
+            "fields": {
+              "token": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "from": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

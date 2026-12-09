@@ -80,13 +80,19 @@ Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The h
 rate-limit bursts with no CORS header, so a browser read sees only "Failed to fetch": retry those with
 growing waits, and show a failed read as "did not load, scan again", never as a finding.
 `tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
-website with the tool"): a top bar with a menu per group, a search box and the wallet button; "Home › Group ›
-Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+website with the tool"): a slim top bar with ONE "All tools" menu (every group in columns, its sections, every page or family of tabs,
+plus Table of contents, Pocket Signer, Picture book and Roadmap: every page two clicks from anywhere, Carl 2026-12-09),
+a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
+(`contents/?group=<id>`: that group's sections as cards); Home shows "What do you want to do?" tiles, Picture book and
+Pocket Signer banners and one card per group, with every tool's card folded under the search; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
 better"): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"). The
-sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). The hub's
+sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). Tools that do one job together are one page with
+tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; every tab keeps its own page and address
+(old links still work), the shell draws the tab strip on each of them, and the menus, the hub, the footer and "More like
+this" show one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
@@ -198,7 +204,7 @@ npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain
 npm run chain:stop    # stop the local test chain
-npm run test:chain    # end-to-end test on a real local chain (needs Docker)
+npm run test:chain    # end-to-end test on a real local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
@@ -251,7 +257,7 @@ npm run test:kit      # starter kit end to end: two new tools on a copy of the r
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
-npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
+npm run test:address-book # address book and address check end to end, plus its page in a browser, plus the poisoning alarm with a pretend node (needs Docker)
 npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
@@ -314,6 +320,16 @@ npm run official-links # rebuild site/official-links/links.json from the checked
 npm run test:official-links # Official links: paste a link (real, fake, unknown), project cards, reading only its own file, in a browser (needs Playwright's Chromium)
 npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings, a .wasm file, the upload address's Mana with a pretend node (needs Playwright's Chromium)
 npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
+npm run build:game-kit-contract # build the game kit contract (used by test:game-kit)
+npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
+npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
+npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
+npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
+npm run test:koinos-card # My Koinos card in a browser: make a card, open it, faked @names never shown, Pay me link, with a pretend node (needs Playwright's Chromium)
+npm run test:which-wallet # Which wallet should I use? in a browser: wallet cards, the three-question picker, a shared pick link, no node read (needs Playwright's Chromium)
+npm run test:get-koin # Get KOIN safely in a browser: pick a way in, its links, the traps, the address check (real, old and look-alike KOIN, typos, Ethereum), no node read (needs Playwright's Chromium)
+npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
+npm run test:site-tour # Guided tour in a browser: every stop, Back / Next, links to live tools only, the Connect stop opens the wallet menu, nothing read or saved (needs Playwright's Chromium)
 npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
 npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 ```
