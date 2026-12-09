@@ -44,7 +44,8 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
 });
 
 test('the export refuses a koilib or long that is not the pinned build', () => {
-  buildSite();
+  // site/lib was built by the first test in this file (tests in one file run in order). Building it again here
+  // would rewrite site/lib while other test files (the Windows installer test) copy the repo.
   const lib = mkdtempSync(join(tmpdir(), 'pocket-lib-'));
   const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
   try {
