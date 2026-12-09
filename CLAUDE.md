@@ -71,7 +71,8 @@ safety notices hold only the "never asks for a key" line and what is special to 
 `site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
 connect button it opens that step and presses it; elsewhere it connects itself and fills
-`input[data-wallet-fill="koinos"]`. The connection is remembered across pages, tabs and reloads until
+`input[data-wallet-fill="koinos"]`; a box that says where coins GO uses `data-wallet-fill="koinos-receiver"`, which a
+remembered address never fills, only a fresh connect (audit AB-039). The connection is remembered across pages, tabs and reloads until
 Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The header shows the short address
 (or @name), an account switcher, Copy, Share other accounts and Disconnect. Pages never call
 `kondor.getAccounts()` or `eth_requestAccounts` themselves: they use `kondorAccounts()` / `evmAccounts()` from
