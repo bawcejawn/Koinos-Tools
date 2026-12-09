@@ -100,6 +100,7 @@ export const TOOL_SOURCES = [
   'tools/which-wallet/src',
   'tools/get-koin/src',
   'tools/connect-button-kit/src',
+  'tools/site-tour/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
