@@ -409,6 +409,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "official-links",
+  "page": "official-links",
+  "name": "Official links",
+  "icon": "🔗",
+  "tagline": "Checked websites and contracts for every Koinos project",
+  "category": "network"
+ },
+ {
   "id": "predeploy-check",
   "page": "predeploy-check",
   "name": "Pre-deploy checklist",

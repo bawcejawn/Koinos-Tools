@@ -732,3 +732,13 @@ body.shell > footer { max-width: 1200px; }
 .predeploy-names { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere; }
 .predeploy-fix, .predeploy-learned { font-size: .95rem; }
 .predeploy-list li { margin: .3rem 0; }
+/* Official links (item 70): the verdict for a pasted link, and a card per project */
+.link-verdict { margin-top: .8rem; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--border); border-left: 6px solid var(--border); background: var(--card); }
+.link-verdict.good { border-left-color: var(--good); }
+.link-verdict.bad { border-left-color: #c0392b; }
+.link-verdict.warn { border-left-color: #b26a00; }
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .7rem; margin: .8rem 0; }
+.project-card { border: 1px solid var(--border); border-radius: 12px; padding: .7rem .9rem; background: var(--card); }
+.project-card h3 { margin: .1rem 0 .3rem; }
+.project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
+.project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
