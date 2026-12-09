@@ -1554,9 +1554,9 @@
       "tagline": "See why a token got its grade and how to raise it fairly",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
-      "summary": "Report card grades get a second look so they feel fair, and every grade shows the fair steps a project can take to raise it, like verifying its source, locking liquidity or giving up owner powers.",
-      "page": null,
+      "status": "live",
+      "summary": "Report card grades got a second look so they feel fair (a check this site cannot make no longer costs points), and every card lists the fair steps a project can take to raise its grade, like verifying its source, locking liquidity or using a multisig. No one can pay for a better grade.",
+      "page": "token-report-card",
       "upgrades": "token-report-card"
     },
     {
