@@ -104,4 +104,5 @@ message vote_event {
 message upgrade_info {
   uint64 announced_at = 1 [jstype = JS_STRING];
   uint64 allowed_until = 2 [jstype = JS_STRING];
+  uint64 allowed_from = 3 [jstype = JS_STRING];
 }
