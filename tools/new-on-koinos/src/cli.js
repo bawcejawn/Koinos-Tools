@@ -13,6 +13,7 @@ import { DATA_DIR } from '../../chain-memory/src/memory.js';
 import { knownLabels, parseUploads } from '../../chain-memory/src/summary.js';
 import { MAINNET_CHAIN_ID } from '../../token-list/src/token-list.js';
 import { buildNewList, validateNewList } from './new-on-koinos.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const SITE_DIR = join(ROOT, 'site');
@@ -56,7 +57,7 @@ export function readSiteFiles(siteDir) {
 /** Builds the list from chain memory in `memory` and site files in `site`. Pure apart from reading files. */
 export function build({ memory, site }) {
   const index = JSON.parse(readFileSync(join(memory, 'contract-index.json'), 'utf8'));
-  if (index.standard !== 'koinos-contract-index/1' || index.chainId !== MAINNET_CHAIN_ID) throw new Error('the chain memory is not Koinos mainnet\'s');
+  if (index.standard !== 'koinos-contract-index/1' || !isMainnetChainId(index.chainId)) throw new Error('the chain memory is not Koinos mainnet\'s');
   const uploads = parseUploads(readFileSync(join(memory, 'uploads.jsonl'), 'utf8'));
   const { files, notes } = readSiteFiles(site);
   const labels = knownLabels({ known: files.known, tokenList: files.tokenList, audit: files.audit });

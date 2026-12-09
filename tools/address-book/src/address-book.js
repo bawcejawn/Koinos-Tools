@@ -22,6 +22,7 @@ import {
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { NICKNAMES_MAINNET, cleanName, lookupName, nameWarnings, namesOf } from '../../names/src/names.js';
 import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID };
 
@@ -246,7 +247,7 @@ export async function resolveInput(text, { url, chainId, fetchFn = globalThis.fe
     return { address: raw };
   }
   if (/^@?[a-zA-Z][a-zA-Z0-9.-]{1,40}$/.test(raw)) {
-    if (chainId !== MAINNET_CHAIN_ID) throw new Error('@names are looked up on Koinos mainnet only. Paste an address instead.');
+    if (!isMainnetChainId(chainId)) throw new Error('@names are looked up on Koinos mainnet only. Paste an address instead.');
     const found = await lookupName(url, raw, { contract: NICKNAMES_MAINNET, fetchImpl: fetchFn, timeoutMs });
     if (found.problem) throw new Error(`@${cleanName(raw)}: ${found.problem}`);
     if (!found.address) throw new Error(`Nobody has the name @${found.name}.`);
@@ -315,7 +316,7 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   else if (a.scanned > 0) add('info', `It has been used (${a.complete ? a.scanned : `${a.scanned}+`} entries in its history).`);
 
   // Its @names (mainnet only).
-  if (chainId === MAINNET_CHAIN_ID) {
+  if (isMainnetChainId(chainId)) {
     try {
       const n = await namesOf(url, address, { contract: NICKNAMES_MAINNET, fetchImpl: fetchFn, timeoutMs, limit: 10 });
       facts.names = n;

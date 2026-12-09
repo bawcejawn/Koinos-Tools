@@ -18,6 +18,7 @@ import { assertAddress, isAddress } from './address.js';
 
 export { assertAddress, isAddress };
 import { DEFAULT_PROJECT, checkDocker, composeDown, composeUp, isPortFree } from './docker.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const DEFAULTS = {
   rpcPort: 8280,
@@ -157,7 +158,7 @@ export class LocalChain {
       if (!this.running) throw new Error('stopped while starting');
       await this.waitForNode();
       this.chainId = await this.provider.getChainId();
-      if (this.chainId === MAINNET_CHAIN_ID) throw new Error(`${this.rpcUrl} is Koinos MAINNET, not the local chain. Nothing was sent.`);
+      if (isMainnetChainId(this.chainId)) throw new Error(`${this.rpcUrl} is Koinos MAINNET, not the local chain. Nothing was sent.`);
       this.producer = this.produceLoop();
 
       this.log('Deploying test tokens...');

@@ -12,7 +12,7 @@
 // the Mana; what the wallet signed is compared, field by field, with what was built; then it is sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
@@ -20,6 +20,7 @@ import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 };
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
@@ -609,8 +610,8 @@ export function checkHeader(h, payer, expect, refuse) {
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
   // A wallet may write base64 header fields its own way (+/ and padding): compare the bytes, not the text.
   if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
-  if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && b64(h.chain_id) !== b64(MAINNET_CHAIN_ID)) refuse('it is not for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       const base64 = ['chain_id', 'nonce', 'operation_merkle_root'].includes(field);
@@ -712,8 +713,8 @@ export async function checkNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   return chainId;
 }
 
@@ -858,7 +859,7 @@ export function describeError(error, step) {
     return 'It was sent, but the node did not confirm it in time. Look again in a minute before trying again.';
   }
   if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

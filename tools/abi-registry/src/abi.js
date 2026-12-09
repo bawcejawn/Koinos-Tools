@@ -1,3 +1,4 @@
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 // Contract ABI registry: check, clean up and look up contract ABIs (the names, entry points and
 // argument types of a contract's functions), so any app can show a contract call in words.
 //
@@ -198,7 +199,7 @@ export function validateRegistry(registry, { abiFiles } = {}) {
   if (!isObject(registry)) return ['the registry is not a JSON object'];
   if (registry.standard !== REGISTRY_STANDARD) say(`standard must be ${REGISTRY_STANDARD}`);
   if (registry.network !== 'mainnet') say('network must be mainnet');
-  if (registry.chainId !== MAINNET_CHAIN_ID) say('chainId must be the mainnet chain id');
+  if (!isMainnetChainId(registry.chainId)) say('chainId must be the mainnet chain id');
   if (!DATE.test(registry.updated ?? '')) say('updated must be a date like 2026-12-05');
   if (!Array.isArray(registry.abis) || registry.abis.length === 0) return [...problems, 'abis must be a non-empty list'];
   if (!Array.isArray(registry.contracts)) return [...problems, 'contracts must be a list'];

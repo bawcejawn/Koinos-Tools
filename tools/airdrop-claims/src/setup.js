@@ -21,6 +21,7 @@ import { assertSameCode } from '../../airdrop/src/audit.js';
 import { findInBlocks, resolveUnknown } from '../../airdrop/src/send.js';
 import { ENTRY } from './abi.js';
 import { LIMITS, SETUP_MS_PER_TRANSACTION, readCampaign } from './claims.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Mana per transaction: measured on the local chain (tools/airdrop-claims/e2e): about 72,300 per address
 // added, about 3 million for the token transfer and create. Limits get a margin; unused Mana is not charged.
@@ -79,8 +80,8 @@ export function verifySetupTransaction(tx, plannedOps, { creator, chainId, netwo
   if (h.payer !== creator) refuse('another account pays for it');
   if (h.payee && h.payee !== creator) refuse('another account is its payee');
   if (chainId !== undefined && h.chain_id !== chainId) refuse('it is for another chain');
-  if (network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (header) {
     for (const k of ['chain_id', 'rc_limit', 'nonce', 'payer', 'operation_merkle_root']) {
       if (h[k] !== header[k]) refuse(`its ${k} changed`);
