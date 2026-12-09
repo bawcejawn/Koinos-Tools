@@ -524,6 +524,13 @@ export const CHAPTERS = [
         tools: ['raffle'],
         toy: 'raffle',
       },
+      {
+        id: 'game-time',
+        text: 'Break time! Kim and Lee play a real game on Koinos at Knode Games. Tap the button to play too.',
+        scene: { bg: 'town', cast: ['kim:cheer', 'lee:happy'], props: ['phonebig', 'cake'] },
+        tools: [],
+        also: [{ href: 'https://knodegames.com/', label: '🎮 Play Knode Games' }],
+      },
     ],
   },
   {
