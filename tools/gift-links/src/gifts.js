@@ -27,6 +27,7 @@ import {
 import { ENTRY, GIFTS_ABI } from './abi.js';
 import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
@@ -203,7 +204,7 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(info.koin)) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was never set up (its KOIN address is missing). Don\'t use it.' };
   const chainId = await provider.getChainId().catch(() => '');
   if (!chainId) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'The node did not say which chain it is on. Try again.' };
-  if (chainId === MAINNET_CHAIN_ID && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
+  if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
   return { ok: true, codeSha256: state.codeSha256, template, info };
 }
 
@@ -511,7 +512,7 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  if (chainId === MAINNET_CHAIN_ID && koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
+  if (isMainnetChainId(chainId) && koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   if (!ADDRESS.test(String(koin))) throw new Error('Type the KOIN contract address of this network. Nothing was sent.');
   if (!(await readContractState(nodeUrl, koin)).exists) throw new Error('There is no contract at that KOIN address on this network. Nothing was sent.');
   const sha = await sha256Hex(bytecode);

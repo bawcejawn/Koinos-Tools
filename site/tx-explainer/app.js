@@ -5,6 +5,7 @@
 import { explainTransaction, fetchTransaction, loadAbiRegistry, makeContext, parseInput, MAINNET_CHAIN_ID } from '../lib/tools/tx-explainer/src/explain.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: 'https://api.koinos.io',
@@ -90,8 +91,8 @@ async function run() {
     if (url) {
       say('Connecting to the node…');
       chainId = await readChainId(url);
-      if (ui.network.value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-      if (ui.network.value === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+      if (ui.network.value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+      if (ui.network.value === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     }
     if (parsed.id) {
       say('Getting the transaction from the node…');

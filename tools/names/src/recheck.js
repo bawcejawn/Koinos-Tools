@@ -14,6 +14,7 @@ import { ENTRY_POINTS, decodeField1 } from '../../token-list/src/token-list.js';
 import { DEFAULT_NODES, MAINNET_CHAIN_ID, NICKNAMES_MAINNET, checkAvailable, lookupName, namesOf } from './names.js';
 import { readChainId, rpcCall } from '../../mana-calculator/src/chain.js';
 import { fromBase64Url } from './names.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 async function readText(node, entry) {
   const r = await rpcCall(node, 'chain.read_contract', { contract_id: NICKNAMES_MAINNET, entry_point: ENTRY_POINTS[entry], args: '' });
@@ -30,7 +31,7 @@ export async function recheck({ nodes = DEFAULT_NODES, readCode, log = console.l
   const errors = [];
   for (const node of nodes) {
     try {
-      if ((await readChainId(node)) !== MAINNET_CHAIN_ID) throw new Error('not mainnet');
+      if (!isMainnetChainId(await readChainId(node))) throw new Error('not mainnet');
       const info = { name: await readText(node, 'name'), symbol: await readText(node, 'symbol') };
       if (info.name !== 'Nicknames' || info.symbol !== 'NICK') problems.push(`name/symbol on chain are "${info.name}"/"${info.symbol}", expected Nicknames/NICK`);
       const random = `check-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

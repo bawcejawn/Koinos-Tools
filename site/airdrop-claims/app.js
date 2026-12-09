@@ -18,6 +18,7 @@ import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
 import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/deploy.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -57,7 +58,7 @@ async function pickNode() {
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id.');
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   let claimsId;
@@ -717,7 +718,7 @@ async function setupNode() {
   if (!urls.length) throw new Error('Pick a network.');
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   return { provider, url: urls[0], network };

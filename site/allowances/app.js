@@ -11,6 +11,7 @@ import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
 import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -51,7 +52,7 @@ async function pickNode() {
     const url = parseNodeUrl(el.customUrl.value);
     const provider = new TimeoutProvider([url]);
     const chainId = await provider.getChainId();
-    const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+    const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
     return { provider, network, knownTokens: network === 'mainnet' ? [...NETWORKS.mainnet.knownTokens] : [], label: url, custom: true };
   }
   const preset = NETWORKS[choice];

@@ -20,6 +20,7 @@ import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../
 import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -104,7 +105,7 @@ async function pickNode() {
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id.');
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   return { provider, url: urls[0], network, chainId, custom: choice === 'custom' };

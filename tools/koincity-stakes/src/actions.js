@@ -18,6 +18,7 @@ import { assertExact64, assertNetwork, MAINNET_CHAIN_ID } from '../../allowances
 import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { MAINNET } from './stakes.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Write methods of KoinCity's contracts (their ABIs on mainnet, 2026-12-06).
 export const ACTIONS = Object.freeze({
@@ -86,8 +87,8 @@ export async function verifyAction(tx, action, params, { contracts = MAINNET, ch
   if (!user || h.payer !== user) no('another account pays for it');
   if (h.payee && h.payee !== user) no('another account is its payee');
   if (chainId !== undefined && h.chain_id !== chainId) no('it is for another chain');
-  if (network === 'test' && h.chain_id === MAINNET_CHAIN_ID) no('it is for mainnet');
-  if (network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) no('it is not for mainnet');
+  if (network === 'test' && isMainnetChainId(h.chain_id)) no('it is for mainnet');
+  if (network === 'mainnet' && !isMainnetChainId(h.chain_id)) no('it is not for mainnet');
   if (header) for (const k of ['chain_id', 'rc_limit', 'nonce', 'payer', 'operation_merkle_root']) if (String(h[k] ?? '') !== String(header[k] ?? '')) no(`the wallet changed its ${k}`);
   const ops = tx?.operations;
   if (!Array.isArray(ops) || ops.length !== 1) no('it must hold exactly one call');

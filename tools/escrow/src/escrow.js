@@ -19,6 +19,7 @@ export { TEST_COPY_NOTE };
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/1';
 // SHA-256 of every escrow build this repo published -> template name. The newest must equal
@@ -120,7 +121,7 @@ export async function readEscrow({ nodeUrl, provider, address, network }) {
     let chainId = null;
     try { chainId = await provider.getChainId(); } catch { /* refused below */ }
     if (typeof chainId !== 'string' || !chainId) return { ok: false, reason: 'The node did not give its chain id.' };
-    const onMainnet = chainId === MAINNET_CHAIN_ID ? escrowNotAllowed('mainnet', address) : '';
+    const onMainnet = isMainnetChainId(chainId) ? escrowNotAllowed('mainnet', address) : '';
     if (onMainnet) return { ok: false, reason: `This node is Koinos mainnet. ${onMainnet}` };
   }
   const state = await readContractState(nodeUrl, address);
@@ -362,8 +363,8 @@ function checkHeader(h, payer, expect, refuse) {
   if (h.payer !== payer) refuse('another account pays for it');
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
   if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
-  if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && b64(h.chain_id) !== b64(MAINNET_CHAIN_ID)) refuse('it is not for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       const norm = ['chain_id', 'nonce', 'operation_merkle_root'].includes(field) ? b64 : String;
@@ -388,8 +389,8 @@ export async function checkNetwork(provider, network) {
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
   // compared as bytes: another base64 spelling of the mainnet id is still mainnet (audit AB-009)
-  if (network === 'mainnet' && b64(chainId) !== b64(MAINNET_CHAIN_ID)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && b64(chainId) === b64(MAINNET_CHAIN_ID)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   return chainId;
 }
 

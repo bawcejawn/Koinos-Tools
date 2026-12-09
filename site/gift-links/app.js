@@ -23,6 +23,7 @@ import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrade
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -72,7 +73,7 @@ $('token-pick').addEventListener('change', () => {
 // KOIN on the chain picked: the real KOIN on mainnet; a test chain must say where its KOIN is.
 async function tokenPicked(url, chainId, prefix = '') {
   if ($(`${prefix}token-pick`).value !== 'KOIN') return $(`${prefix}token`).value.trim();
-  if (chainId === MAINNET_CHAIN_ID) return KOIN_MAINNET;
+  if (isMainnetChainId(chainId)) return KOIN_MAINNET;
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
   return local;
@@ -204,7 +205,7 @@ $('make-gift').addEventListener('click', async () => {
     const p = provider();
     say('make-status', 'Checking…');
     const chainId = await p.getChainId();
-    if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) throw new Error(c.reason);
     const token = await tokenPicked(url, chainId);
@@ -524,8 +525,8 @@ $('send-check').addEventListener('click', async () => {
     const { rpc: url } = net();
     say('send-status', 'Checking…');
     const chainId = await readChainId(url);
-    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
+    if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
     const who = await resolveInput($('send-to').value, { url, chainId });
     const token = await tokenPicked(url, chainId, 'send-');
     if (!ADDRESS.test(token)) throw new Error('Paste the token\'s address (it starts with 1).');
@@ -546,7 +547,7 @@ $('send-check').addEventListener('click', async () => {
     findings.replaceChildren();
     const add = (level, text) => findings.append(el('li', { class: `finding level-${level}`, text }));
     for (const w of who.nameWarnings ?? []) add('warning', w.text);
-    if (token !== KOIN_MAINNET && chainId === MAINNET_CHAIN_ID) {
+    if (token !== KOIN_MAINNET && isMainnetChainId(chainId)) {
       if (info.fakeKoin) add('danger', `This token calls itself ${info.symbol}, but it is NOT the real KOIN.`);
       else add('warning', 'This is a token other than KOIN. Check it on the token report card first.');
     }
