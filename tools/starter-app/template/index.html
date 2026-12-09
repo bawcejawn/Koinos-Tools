@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- What this page may load. koilib needs 'unsafe-eval'. bawcejawn.github.io is the preview box. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://bawcejawn.github.io; style-src 'self'; connect-src https://api.koinos.io; frame-src https://bawcejawn.github.io; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>My Koinos app</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Wallet and chain code, served from your own app (npm install puts them in node_modules). -->
+  <script src="lib/long.js"></script>
+  <script src="lib/koinos.min.js"></script>
+  <script src="lib/kondor.min.js"></script>
+  <!-- Preview before signing: shows what a transaction does, in plain words, before Kondor signs it. -->
+  <script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp" crossorigin="anonymous" data-wrap="kondor"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1 id="app-name">My Koinos app</h1>
+    <div id="wallet"></div>
+  </header>
+  <main>
+    <p id="network" class="note"></p>
+
+    <section class="card" aria-labelledby="balances-title">
+      <h2 id="balances-title">Your balances</h2>
+      <p id="balances-hint" class="note">Connect your wallet to see them.</p>
+      <dl id="balances" hidden>
+        <div><dt id="koin-symbol">KOIN</dt><dd id="koin-balance">…</dd></div>
+        <div><dt id="extra-symbol">UP</dt><dd id="extra-balance">…</dd></div>
+        <div><dt>Mana</dt><dd id="mana">…</dd></div>
+      </dl>
+      <button id="refresh" type="button" hidden>Refresh</button>
+    </section>
+
+    <section class="card" aria-labelledby="send-title">
+      <h2 id="send-title">Send KOIN</h2>
+      <label for="to">To (a Koinos address)</label>
+      <input id="to" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="1...">
+      <label for="amount">Amount of KOIN</label>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="30" placeholder="0.5">
+      <button id="send" type="button" disabled>Send</button>
+      <p id="send-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <footer>
+    <p>Need some <span id="swap-symbol">UP</span>? <a id="swap" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>.</p>
+    <p>Made from the <a href="https://bawcejawn.github.io/Koinos-Tools/starter-app/" target="_blank" rel="noopener noreferrer">Koinos Tools starter app</a> (MIT).</p>
+  </footer>
+</body>
+</html>

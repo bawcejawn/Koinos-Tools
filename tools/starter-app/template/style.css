@@ -1,0 +1,22 @@
+/* Plain, readable styles. Change anything. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2330; background: #f5f7fb; }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; background: #fff; border-bottom: 1px solid #dde3ee; }
+h1 { margin: 0; font-size: 1.3rem; }
+main { max-width: 36rem; margin: 1.5rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
+.card { background: #fff; border: 1px solid #dde3ee; border-radius: 12px; padding: 1rem 1.25rem; }
+.card h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+input { width: 100%; padding: .6rem .7rem; border: 1px solid #b9c3d6; border-radius: 8px; font: inherit; }
+button { margin-top: .75rem; padding: .55rem 1.1rem; border: 0; border-radius: 8px; background: #3355dd; color: #fff; font: inherit; cursor: pointer; }
+button:disabled { background: #9aa6c4; cursor: not-allowed; }
+dl { display: grid; gap: .4rem; margin: 0; }
+dl div { display: flex; justify-content: space-between; border-bottom: 1px solid #eef1f6; padding: .2rem 0; }
+dt { font-weight: 600; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.note { color: #56607a; margin: 0; }
+.status { min-height: 1.5em; margin: .75rem 0 0; overflow-wrap: anywhere; }
+.status.good, [data-tone="good"] { color: #17703a; }
+.status.bad, [data-tone="bad"] { color: #b3261e; background: #fde8e6; padding: .3rem .5rem; border-radius: 6px; }
+[hidden] { display: none !important; }
+footer { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #56607a; font-size: .9rem; }

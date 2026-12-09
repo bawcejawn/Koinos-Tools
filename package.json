@@ -144,7 +144,9 @@
     "test:site-tour": "node --test tools/site-tour/e2e/site-tour.e2e.js",
     "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js",
     "test:trivia-daily": "node --test tools/trivia-daily/e2e/trivia-daily.e2e.js",
-    "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js"
+    "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js",
+    "test:starter-app": "node --test tools/starter-app/e2e/starter-app.e2e.js",
+    "test:starter-app-chain": "node --test tools/starter-app/e2e/template-app.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
