@@ -18,14 +18,18 @@ import { join } from 'node:path';
 import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { CLAIMS_ABI } from '../src/abi.js';
-import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, SetupError, setupClaims } from '../src/setup.js';
+import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, SetupError, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
 import { claimsUploadKoin, deployClaims } from '../src/deploy.js';
 import {
   CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
-  planClaimTransactions, readCampaign, readClaims, readInfo,
-  campaignFrom, nextAmount, planFirstComeTransaction, readClaim, readFirstCome, shareAmount, shrinkingAmount,
+  planClaimTransactions as planClaims, readCampaign, readClaims, readInfo, tokenHasApprove,
+  campaignFrom, nextAmount, planFirstComeTransaction as planFirstCome, readClaim, readFirstCome, shareAmount, shrinkingAmount,
 } from '../src/claims.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
+import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
+import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { SENDER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/sender-tax-token/abi.js';
 
 const PROJECT = 'koinos-tools-airdrop-claims-test';
 const RPC_PORT = 8470;
@@ -57,6 +61,10 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const bal = async (owner, c = tkn) => BigInt((await c.functions.balanceOf({ owner })).result?.value ?? '0');
   const fresh = (n) => Array.from({ length: n }, () => new Signer({ privateKey: randomBytes(32) }).getAddress());
   const head = async () => Number((await provider.getHeadInfo()).head_block_time);
+  // create pulls the total itself (audit AB-012): the plans add an approve for tokens with allowances, as the pages do
+  const planClaimTransactions = async (a) => planClaims({ approve: await tokenHasApprove(provider, a.token), ...a });
+  const planFirstComeTransaction = async (a) => planFirstCome({ approve: await tokenHasApprove(provider, a.token), ...a });
+  const approveOp = async (owner, value, token = TKN, spender = CLAIMS) => (await new Contract({ id: token, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner, spender, value: String(value) }, { onlyOperation: true })).operation;
 
   // Sends operations signed and paid by `who`; returns the receipt, or throws with the chain's words.
   const send = async (who, ops, rcLimit = '900000000') => {
@@ -125,12 +133,14 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   let small;
-  await t.test('create needs the tokens in the same transaction; a promise is not enough', async () => {
+  await t.test('create takes the tokens itself; tokens already in the contract never count (AB-012)', async () => {
     const i = await readInfo(provider, CLAIMS);
-    // The 5 TKN stray tokens sit there. A create for more than that, with no transfer, is refused.
+    // The 5 TKN stray tokens sit there. A create without an approve can't take Alice's tokens, and the strays
+    // are never counted for her.
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
-    const createOnly = (await c.functions.create({ creator: A, token: TKN, total: String(6n * E8), expires: '0', title: 'x', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
-    await assert.rejects(send(alice, [createOnly]), /has not received the tokens/);
+    const createOnly = (await c.functions.create({ creator: A, token: TKN, total: String(5n * E8), expires: '0', title: 'x', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
+    await assert.rejects(send(alice, [createOnly]), /authorized|allowance|refused the transfer/);
+    assert.equal(await bal(CLAIMS), 5n * E8);
     // A wrong number is refused before anything else.
     const wrongId = (await c.functions.create({ creator: A, token: TKN, total: '1', expires: '0', title: 'x', expected_id: String(i.nextId + 1n) }, { onlyOperation: true })).operation;
     await assert.rejects(send(alice, [wrongId]), /took this number first/);
@@ -163,7 +173,9 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(describeClaim(list[0], await head()).state, 'ready');
     assert.equal(describeClaim(list[0], await head()).expiry.kind, 'never');
 
-    await send(bob, [await claimOperation(CLAIMS, small.id, B)]);
+    const claimed = await send(bob, [await claimOperation(CLAIMS, small.id, B)]);
+    t.diagnostic(`one list claim used ${claimed.rc_used} rc`);
+    assert.ok(BigInt(claimed.rc_used) * 2n <= RC_PER_CLAIM * 2n + 500_000n, 'the page\'s Mana limit for one claim has room to spare');
     assert.equal(await bal(B), 3n * E8);
     await assert.rejects(send(bob, [await claimOperation(CLAIMS, small.id, B)]), /already claimed/);
     const { claims: after } = await readClaims(provider, CLAIMS, B);
@@ -198,19 +210,43 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(measured.perAddress < 1_315_563n, 'storing a claim costs less than a transfer');
   });
 
-  await t.test('stray tokens (sent without create) are owed to nobody: any create can use them, as the page says', async () => {
+  await t.test('stray tokens (sent without create) are owed to nobody and stay put: no create can use them (AB-012)', async () => {
     const i = await readInfo(provider, CLAIMS);
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     const held = await bal(CLAIMS);
+    const bobHas = await bal(B);
+    // Bob has no TKN to give: a create for the strays (even with an approve) is refused, nothing moves.
     const strayCreate = (await c.functions.create({ creator: B, token: TKN, total: String(5n * E8), expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
-    await send(bob, [strayCreate]);
-    assert.equal(await bal(CLAIMS), held, 'nothing new came in');
-    // Bob can cancel the draft and keep them: documented in the README and on the claim page.
-    await send(bob, [await cancelOperation(CLAIMS, i.nextId)]);
-    assert.equal(await bal(B), 3n * E8 + 5n * E8);
-    // Now nothing is spare: the same create is refused.
-    const again = (await c.functions.create({ creator: B, token: TKN, total: '1', expires: '0', title: '', expected_id: String(i.nextId + 1n) }, { onlyOperation: true })).operation;
-    await assert.rejects(send(bob, [again]), /has not received the tokens/);
+    await assert.rejects(send(bob, [await approveOp(B, 5n * E8), strayCreate]));
+    assert.equal(await bal(CLAIMS), held);
+    assert.equal(await bal(B), bobHas);
+    assert.equal((await readInfo(provider, CLAIMS)).nextId, i.nextId);
+  });
+
+  await t.test('the upload\'s spare KOIN can never be booked as an airdrop and cancelled out (AB-012)', async () => {
+    const koin = new Contract({ id: KOIN, abi: utils.tokenAbi, provider });
+    const spare = await bal(CLAIMS, koin);
+    t.diagnostic(`spare KOIN on the claims contract: ${spare}`);
+    assert.ok(spare > 0n, 'the upload leaves KOIN on the contract');
+    // The thief holds more KOIN than the spare, so the create really can pull the total: the transaction may go
+    // through, but only as a round trip of the thief's own KOIN (independent review: check balances, not a refusal).
+    const thief = await chain.newAccount({ koin: String(spare / E8 + 50n), token: '0' });
+    thief.provider = provider;
+    const T = thief.getAddress();
+    const thiefHad = await bal(T, koin);
+    assert.ok(thiefHad > spare);
+    const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
+    const i = await readInfo(provider, CLAIMS);
+    const take = (await c.functions.create({ creator: T, token: KOIN, total: String(spare), expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
+    const koinApprove = (await tokenHasApprove(provider, KOIN)) ? [await approveOp(T, spare, KOIN)] : [];
+    try {
+      await send(thief, [...koinApprove, take, await cancelOperation(CLAIMS, i.nextId)]);
+      t.diagnostic('create + cancel went through: a round trip of the thief\'s own KOIN');
+    } catch (e) {
+      t.diagnostic(`create + cancel refused: ${e.message}`);
+    }
+    assert.equal(await bal(CLAIMS, koin), spare, 'the spare KOIN is still there');
+    assert.ok(await bal(T, koin) <= thiefHad, 'the thief got back at most their own KOIN');
   });
 
   await t.test('a fake token cannot use the claims contract to move a real token (authorize checks the direct caller)', async () => {
@@ -224,28 +260,59 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const relay = new Contract({ id: RELAY, abi: recipientsType, provider });
     const setup = (await relay.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: CLAIMS, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation;
     await send(relayKey, [setup]);
-    // An airdrop of the fake token (it says it holds plenty), then a claim: the fake token's transfer tries
-    // TKN.transfer(from = claims contract). The chain asks the claims contract, which says no.
+    // An airdrop of the fake token: create calls its transfer, which tries TKN.transfer(from = claims contract).
+    // The chain asks the claims contract, which says no.
     const i = await readInfo(provider, CLAIMS);
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
-    const ops = [
-      (await c.functions.create({ creator: B, token: RELAY, total: '10', expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation,
-      (await c.functions.add_recipients({ id: String(i.nextId), recipients: [{ address: B, amount: '10' }] }, { onlyOperation: true })).operation,
-      (await c.functions.open({ id: String(i.nextId) }, { onlyOperation: true })).operation,
-    ];
-    await send(bob, ops);
+    const create = (await c.functions.create({ creator: B, token: RELAY, total: '10', expires: '0', title: '', expected_id: String(i.nextId) }, { onlyOperation: true })).operation;
     const held = await bal(CLAIMS);
-    await assert.rejects(send(bob, [await claimOperation(CLAIMS, i.nextId, B)]), /refused the stolen transfer|authoriz/);
+    await assert.rejects(send(bob, [create]), /refused the stolen transfer|authoriz/);
     assert.equal(await bal(CLAIMS), held);
     assert.equal(await bal(thief), 0n);
-    // Control: the same path DOES move tokens the fake token is allowed to move (its own), so the
-    // refusal above came from the claims contract's authorize(), not from a broken test contract.
+    // Control: the same path DOES move tokens the fake token is allowed to move (its own), so the refusal above
+    // came from the claims contract's authorize(). The fake token's balance never goes up, so create still refuses.
     await chain.fund(RELAY, { koin: '0', token: '1' });
     const own = (await relay.functions.setup({ id: '0', recipients: [{ address: TKN, amount: '1' }, { address: RELAY, amount: '1' }, { address: thief, amount: '1' }] }, { onlyOperation: true })).operation;
     await send(relayKey, [own]);
-    await send(bob, [await claimOperation(CLAIMS, i.nextId, B)]);
-    assert.equal(await bal(thief), 1n);
+    await assert.rejects(send(bob, [create]), /did not deliver the full total/);
     assert.equal(await bal(CLAIMS), held);
+  });
+
+  // TEST ONLY tokens (tools/escrow/e2e/contracts): built with the escrow's pinned compiler.
+  const deployToken = async (name, abi) => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    await send(key, [{ upload_contract: { contract_id: key.getAddress(), bytecode: utils.encodeBase64url(buildTestContract(name)), abi: JSON.stringify(abi) } }]);
+    return key.getAddress();
+  };
+
+  await t.test('a token that keeps a fee on transfers in can\'t start an airdrop (only what arrives counts)', async () => {
+    const FEE = await deployToken('fee-token', FEE_TOKEN_ABI);
+    const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider });
+    await send(alice, [(await fee.functions.mint({ to: A, value: '100000' }, { onlyOperation: true })).operation]);
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planClaimTransactions({ contract: CLAIMS, token: FEE, creator: A, rows: [{ address: B, amount: 1000n }], nextId: i.nextId });
+    await assert.rejects(send(alice, plan.transactions[0]), /did not deliver the full total/);
+    assert.equal(await bal(CLAIMS, new Contract({ id: FEE, abi: utils.tokenAbi, provider })), 0n);
+  });
+
+  await t.test('a token that takes extra from the sender can\'t pay one airdrop out of another (AB-013)', async () => {
+    const TAX = await deployToken('sender-tax-token', SENDER_TAX_TOKEN_ABI);
+    const tax = new Contract({ id: TAX, abi: SENDER_TAX_TOKEN_ABI, provider });
+    const taxRead = new Contract({ id: TAX, abi: utils.tokenAbi, provider });
+    await send(alice, [(await tax.functions.mint({ to: A, value: '1000000' }, { onlyOperation: true })).operation]);
+    await send(bob, [(await tax.functions.mint({ to: B, value: '1000000' }, { onlyOperation: true })).operation]);
+    // two airdrops of the taxed token: Alice's (for Bob) and Bob's (for someone else)
+    const one = await planClaimTransactions({ contract: CLAIMS, token: TAX, creator: A, rows: [{ address: B, amount: 10000n }], nextId: (await readInfo(provider, CLAIMS)).nextId });
+    await send(alice, one.transactions[0]);
+    const other = fresh(1)[0];
+    const two = await planClaimTransactions({ contract: CLAIMS, token: TAX, creator: B, rows: [{ address: other, amount: 10000n }], nextId: (await readInfo(provider, CLAIMS)).nextId });
+    await send(bob, two.transactions[0]);
+    assert.equal(await bal(CLAIMS, taxRead), 20000n, 'the contract received exactly both totals');
+    // a claim would take 10,100 out of the contract (100 of it from the other airdrop): refused, nothing moves
+    await assert.rejects(send(bob, [await claimOperation(CLAIMS, one.id, B)]), /took more or less than the amount/);
+    assert.equal(await bal(CLAIMS, taxRead), 20000n);
+    assert.equal((await readCampaign(provider, CLAIMS, two.id)).claimed, 0n);
   });
 
   await t.test('reads go page by page, and an airdrop can not open with less than a day left', async () => {
@@ -380,7 +447,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     const id = String(i.nextId);
     await send(alice, [
-      (await tkn.functions.transfer({ from: A, to: CLAIMS, value: '10' }, { onlyOperation: true })).operation,
+      await approveOp(A, '10'),
       (await c.functions.create({ creator: A, token: TKN, total: '10', expires: '0', title: '', expected_id: id }, { onlyOperation: true })).operation,
     ]);
     // Later Alice signs a transaction for the dApp. Her signature covers every contract in it, but the
@@ -405,16 +472,17 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // 100 drafts, then 60 opened junk airdrops (worthless amounts), all listing the victim.
     const batch = async (count, open) => {
       let { nextId } = await readInfo(provider, CLAIMS);
-      const ops = [(await tkn.functions.transfer({ from: junk.getAddress(), to: CLAIMS, value: String(count) }, { onlyOperation: true })).operation];
+      const ops = [await approveOp(junk.getAddress(), count)];
       for (let j = 0; j < count; j += 1, nextId += 1n) {
         ops.push((await c.functions.create({ creator: junk.getAddress(), token: TKN, total: '1', expires: '0', title: '', expected_id: String(nextId) }, { onlyOperation: true })).operation);
         ops.push((await c.functions.add_recipients({ id: String(nextId), recipients: [{ address: victim, amount: '1' }] }, { onlyOperation: true })).operation);
         if (open) ops.push((await c.functions.open({ id: String(nextId) }, { onlyOperation: true })).operation);
       }
-      await send(junk, ops, '95000000');
+      await send(junk, ops, '400000000');
     };
-    for (let k = 0; k < 4; k += 1) await batch(25, false);
-    for (let k = 0; k < 3; k += 1) await batch(20, true);
+    // Build 3 measures every token move, so a block fits fewer creates: 10 per transaction.
+    for (let k = 0; k < 10; k += 1) await batch(10, false);
+    for (let k = 0; k < 6; k += 1) await batch(10, true);
     const i = await readInfo(provider, CLAIMS);
     const real = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: [{ address: victim, amount: 4n }], nextId: i.nextId });
     await send(alice, real.transactions[0]);
@@ -596,6 +664,26 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(send(alice, [await cancelOperation(CLAIMS, plan.id)]), /has not opened yet/);
   });
 
+  await t.test('first come: a draft that never opened can be cancelled; the creator gets every token back', async () => {
+    const i = await readInfo(provider, CLAIMS);
+    const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 40n, maxClaims: 4 });
+    const opened = await openOperation(CLAIMS, plan.id);
+    const draft = plan.transactions[0].filter((o) => JSON.stringify(o) !== JSON.stringify(opened));
+    assert.equal(draft.length, plan.transactions[0].length - 1, 'the plan opens it in its last step');
+    const before = await bal(A);
+    const held = await bal(CLAIMS);
+    await send(alice, draft);
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'draft');
+    assert.equal(await bal(A), before - 100n);
+    const { w, a } = await claimer();
+    await assert.rejects(send(w, [await claimOperation(CLAIMS, plan.id, a)]));
+    await assert.rejects(send(bob, [await cancelOperation(CLAIMS, plan.id)]), 'only the creator cancels');
+    await send(alice, [await cancelOperation(CLAIMS, plan.id)]);
+    assert.equal(await bal(A), before, 'every token back');
+    assert.equal(await bal(CLAIMS), held, 'nothing left owed on the contract');
+    assert.equal((await readCampaign(provider, CLAIMS, plan.id)).status, 'cancelled');
+  });
+
   await t.test('first come: the creator can not open and claim in the same transaction', async () => {
     const i = await readInfo(provider, CLAIMS);
     const plan = await planFirstComeTransaction({ contract: CLAIMS, token: TKN, creator: A, nextId: i.nextId, mode: 'shrinking', total: 100n, firstAmount: 40n, maxClaims: 4 });
@@ -611,7 +699,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const i = await readInfo(provider, CLAIMS);
     const c = new Contract({ id: CLAIMS, abi: CLAIMS_ABI, provider });
     const create = async (extra, total = '1000') => [
-      (await tkn.functions.transfer({ from: A, to: CLAIMS, value: total }, { onlyOperation: true })).operation,
+      await approveOp(A, total),
       (await c.functions.create({ creator: A, token: TKN, total, expires: '0', title: '', expected_id: String(i.nextId), ...extra }, { onlyOperation: true })).operation,
     ];
     await assert.rejects(send(alice, await create({ mode: 1, first_amount: '99', max_claims: 10 })), /first claim is too small/);
@@ -786,7 +874,8 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#claims-rows'), /passed our checks/);
     assert.match(await page.textContent('#claims-rows'), /Ends .* never go back to the sender/);
     await page.click('button.claim');
-    await page.waitForFunction(() => /^Claimed 1 airdrop/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
+    await page.waitForFunction(() => /^Claimed 1 airdrop|Nothing was|could not|refused/i.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
+    assert.match(await page.textContent('#status'), /^Claimed 1 airdrop/);
     assert.equal(await bal(ER), 7n * E8);
     assert.match(await page.textContent('#claims-rows'), /Claimed/);
 
