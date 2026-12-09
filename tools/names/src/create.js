@@ -9,7 +9,7 @@
 //  5. After the block, the name is read back: it must point to the wallet.
 
 import { Transaction } from 'koilib';
-import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { ENTRY, MAINNET_CHAIN_ID, NICKNAMES_MAINNET, checkAvailable, cleanName, lookupName, mintArgs, nameProblem, readMintArgs } from './names.js';
 
 export const NETWORKS = Object.freeze({
@@ -140,7 +140,7 @@ export function describeError(error, step) {
     return 'The name was sent, but the node did not confirm it in time. Look the name up in a minute before trying again.';
   }
   if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

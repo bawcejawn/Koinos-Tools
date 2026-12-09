@@ -224,7 +224,7 @@ $('make-gift').addEventListener('click', async () => {
     $('made').hidden = false;
     const steps = {
       check: 'Checking the gift contract and the token…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -379,7 +379,7 @@ $('claim').addEventListener('click', async () => {
     const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && !state.useKondor;
     const steps = {
       check: 'Checking the gift…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: free ? `Signing the claim to ${to} with the gift link (free: the gift pays the Mana)…` : `Kondor opens again: this is the real one. It claims the gift to ${to}. Accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -449,7 +449,7 @@ $('deploy').addEventListener('click', async () => {
       onStep: (s) => {
         step = s;
         say('deploy-status', {
-          estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+          estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
           sign: 'Kondor opens again: approve the upload from the NEW account…',
           wait: 'Sent. Waiting for a block…',
         }[s] ?? 'Working…');
@@ -586,7 +586,7 @@ $('send-now').addEventListener('click', async () => {
   let sentId = null;
   const steps = {
     check: 'Checking the network…',
-    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
     sign: `Kondor opens again: this is the real one. Check it says transfer ${g.amount}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',

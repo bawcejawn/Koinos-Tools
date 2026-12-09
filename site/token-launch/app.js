@@ -275,7 +275,7 @@ $('launch').addEventListener('click', async () => {
     const net = pickNetwork();
     const steps = {
       check: 'Checking the network and the token account…',
-      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: 'Kondor opens again: this is the real one. Check it says Upload contract with the fingerprint above, and accept…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -424,7 +424,7 @@ async function runOwnerAction(action, params, ui) {
     const net = pickNetwork();
     const steps = {
       check: `${words} Checking…`,
-      estimate: 'Kondor opens for a free test run (nothing is sent). Accept it…',
+      estimate: 'Kondor opens for a free test run (the node tries a signed test copy and does not put it in a block). Accept it…',
       sign: `Kondor opens again: the real one. Check it says ${action}, and accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',

@@ -13,7 +13,7 @@
 //    textContent, never as HTML.
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
-import { NodeError, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { NodeError, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 
 // A uint64 allowance of 2^64 - 1 means "no limit": the spender can take everything.
 export const UNLIMITED = 2n ** 64n - 1n;
@@ -561,7 +561,7 @@ export function describeError(error, step) {
     return 'The cancel was sent, but the node did not confirm it in time. Click "Check allowances" again before cancelling again.';
   }
   if (error?.fromWallet && (step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

@@ -583,7 +583,7 @@ async function runAirdrop() {
       // does not fit in one transaction, try smaller batches (only before anything was sent).
       for (;;) {
         const first = p.batches.find((_, i) => toSend(p.saved.progress[i]));
-        say(`Kondor opens for a free test run of ${first.length} transfers: the node only tries it, it is not put in a block. Accept it to measure the Mana…`);
+        say(`Kondor opens for a free test run of ${first.length} transfers: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…`);
         try {
           const m = await measureBatch({ provider: node.provider, signer, network: node.network, token, sender: state.sender, batch: first });
           p.saved.rcPerTransfer = m.rcPerTransfer;

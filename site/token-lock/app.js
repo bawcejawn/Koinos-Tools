@@ -525,7 +525,7 @@ $('send').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the token lock…',
-      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it…',
       sign: 'Kondor opens again: this is the real one. Check it, and accept…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',

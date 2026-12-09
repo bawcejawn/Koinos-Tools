@@ -696,7 +696,7 @@ const setup = { accounts: [], bytecode: null, busy: false };
 const setupSay = (text, kind = '') => { $('setup-status').className = `result ${kind}`.trim(); $('setup-status').textContent = text; };
 const SETUP_STEPS = {
   check: 'Checking the network, the code and the NEW account…',
-  estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: approve the upload from the NEW account…',
   send: 'Sending…',
   wait: 'Sent. Waiting for a block…',

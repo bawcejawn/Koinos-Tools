@@ -13,7 +13,9 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+
+export { TEST_COPY_NOTE };
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
@@ -385,8 +387,9 @@ export async function checkNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  // compared as bytes: another base64 spelling of the mainnet id is still mainnet (audit AB-009)
+  if (network === 'mainnet' && b64(chainId) !== b64(MAINNET_CHAIN_ID)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && b64(chainId) === b64(MAINNET_CHAIN_ID)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   return chainId;
 }
 
@@ -470,7 +473,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   onStep('sign');
   const signed = await transaction.sign();
   if (signed && signed !== transaction.transaction) transaction.transaction = signed;
-  if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
+  if (!transaction.transaction.signatures?.length) throw new Error(rcLimit === undefined ? `The wallet did not sign. ${TEST_COPY_NOTE}` : 'The wallet did not sign. Nothing was sent.');
   // Kondor may put its own Mana limit in the header (so a new id). Allowed only up to the Mana the payer has; every
   // other header field must stay, and signedAsBuilt checks the signed id against our own operations.
   const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
@@ -643,7 +646,7 @@ export function describeError(error, step) {
     return 'It was sent, but the node did not confirm it in time. Look the deal up in a minute before trying again.';
   }
   if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

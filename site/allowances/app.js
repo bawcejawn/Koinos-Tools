@@ -273,7 +273,7 @@ async function revoke(indexes) {
     const items = rows.map((r) => ({ token: r.token.address, spender: r.spender }));
     const signer = kondorSigner(view.owner, [...new Set(items.map((i) => i.token))]);
     const steps = {
-      estimate: 'Kondor opens for a free test run: the node only tries it, it is not put in a block. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: 'Kondor opens again: this is the real cancel. Check it says approve with value 0…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
