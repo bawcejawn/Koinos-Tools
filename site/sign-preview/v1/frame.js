@@ -36,9 +36,14 @@ function el(tag, props = {}, ...children) {
 /**
  * Which node to read. node = a URL from the app, null ("do not read the chain"), or undefined
  * (the official mainnet node for a mainnet transaction, else none). Throws on a bad URL.
+ * A mainnet transaction (or one that names no chain) is ALWAYS read from the official node: the app's own
+ * node could say an attacker's address is "verified code" or "an app" (audit AB-040). An app's node is
+ * only used for a test chain transaction, and only if it is on that same chain (see explain()).
  */
 export function pickNode(node, tx) {
   if (node === null) return null;
+  const chainId = tx?.header?.chain_id;
+  if (!chainId || chainId === MAINNET_CHAIN_ID) return MAINNET_NODE;
   if (typeof node === 'string' && node) {
     let url;
     try {
@@ -49,8 +54,7 @@ export function pickNode(node, tx) {
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The app gave a node address that is not https:// or http://.');
     return url.href;
   }
-  const chainId = tx?.header?.chain_id;
-  return !chainId || chainId === MAINNET_CHAIN_ID ? MAINNET_NODE : null;
+  return null;
 }
 
 let answered = false;
@@ -131,7 +135,10 @@ async function explain(tx, nodeOption) {
   if (url) {
     try {
       const nodeChain = await readChainId(url);
-      if (txChain && nodeChain !== txChain) {
+      if (url !== `${MAINNET_NODE}/` && url !== MAINNET_NODE && nodeChain === MAINNET_CHAIN_ID) {
+        extraNotes.push('The node the app named says it is Koinos mainnet, but it is not the official node, so it was not read.');
+        url = null;
+      } else if (txChain && nodeChain !== txChain) {
         extraNotes.push('The node the app named is on another network than this transaction, so it was not read.');
         url = null;
       } else {

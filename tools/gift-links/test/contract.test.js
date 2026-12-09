@@ -101,7 +101,7 @@ test('authorize: before set up only the contract\'s own key; after, only its own
 test('the gift pays only for one good claim of itself, signed by its own key alone, with a Mana limit it can cover', () => {
   const pays = src.slice(src.indexOf('  _paysFor(): bool {'), src.indexOf('  // ---------- authority ----------'));
   for (const rule of [
-    /if \(this\.lock\.get\(\)!\.value != 0\) return false;/,
+    /if \(tid == null \|\| tid!\.bytes_value\.length == 0 \|\| Arrays\.equal\(this\.lock\.get\(\)!\.transaction, tid!\.bytes_value\)\) return false;/,
     /if \(!Arrays\.equal\(h\.payer, this\.contractId\)\) return false;/,
     /if \(tx\.operations\.length != 1\) return false;/,
     /op\.upload_contract != null \|\| op\.set_system_call != null \|\| op\.set_system_contract != null\) return false;/,

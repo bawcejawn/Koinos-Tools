@@ -1,0 +1,21 @@
+[hidden] { display: none !important; }
+/* Pocket Signer: phone first. Shared look from assets/style.css (Koinos Tools). */
+#page main { max-width: 34rem; }
+.app-card label { display: block; margin: .7rem 0 .25rem; font-weight: 600; }
+.app-card label.check { font-weight: 400; display: flex; gap: .5rem; align-items: center; }
+.app-card input[type="text"], .app-card input[type="password"], .app-card select { width: 100%; box-sizing: border-box; font-size: 1rem; padding: .65rem .7rem; }
+.app-card button, .file-button { font-size: 1rem; padding: .65rem 1rem; min-height: 2.75rem; margin-top: .75rem; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.file-button { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; margin: .75rem 0 0; font-weight: 600; }
+.danger-button { background: #c0392b; border-color: #c0392b; color: #fff; }
+.where { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #b26a00; border-radius: 8px; padding: .6rem .8rem; }
+.status.good { color: #1f8a4c; font-weight: 600; }
+.status { margin: .6rem 0 0; word-break: break-word; }
+.hint { margin-left: 0; }
+.check-box { border-width: 2px; }
+.verdict { font-weight: 700; font-size: 1.05rem; }
+.verdict.danger { color: #c0392b; }
+.verdict.warning { color: #b26a00; }
+.verdict.ok, .verdict.info { color: #1f8a4c; }
+#check-ops li, #check-warnings li { margin: .35rem 0; word-break: break-word; }
+.framed { padding: 2rem; font-weight: 700; }

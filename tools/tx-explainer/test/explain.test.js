@@ -87,8 +87,7 @@ test('a call to a contract with no ABI is a warning, never "fine"', async () => 
 
 test('with the chain: an ABI published on chain is used, and marked as unchecked', async () => {
   const C = addr('game');
-  // A crafted type name, like the ones CVE-2026-41242 (protobufjs codegen) uses: it must never reach the decoder.
-  const abi = JSON.stringify({ methods: { play: { argument: 'x.y', return: '', entry_point: 0x11, read_only: false } }, koilib_types: { nested: { x: { nested: { 'y': { fields: { 'a;globalThis.pwned=1;//': { type: 'string', id: 1 } } } } } } } });
+  const abi = JSON.stringify({ methods: { play: { argument: 'x.y', return: '', entry_point: 0x11, read_only: false } }, koilib_types: { nested: { x: { nested: { 'y': { fields: { a: { type: 'string', id: 1 } } } } } } } });
   const chain = { contracts: { [C]: { codeSha256: hex('g'), flags: {} } }, tokens: {}, meta: { [C]: abi } };
   const t = tx(A, [{ call_contract: { contract_id: C, entry_point: 0x11, args: 'CgFh' } }]);
   const r = await explainTransaction({ transaction: t }, online(chain));
@@ -98,6 +97,18 @@ test('with the chain: an ABI published on chain is used, and marked as unchecked
   assert.equal(r.operations[0].args, undefined);
   assert.equal(globalThis.pwned, undefined);
   for (const c of chain.calls) assert.ok([...SCANNER_READS, ...ABI_READS, ...UPGRADE_READS].includes(c.method), c.method);
+});
+
+test('with the chain: an ABI with a crafted type name is refused whole (AB-043)', async () => {
+  const C = addr('game');
+  // A crafted type name, like the ones CVE-2026-41242 (protobufjs codegen) uses: it must never reach the decoder.
+  const abi = JSON.stringify({ methods: { play: { argument: 'x.y', return: '', entry_point: 0x11, read_only: false } }, koilib_types: { nested: { x: { nested: { 'y': { fields: { 'a;globalThis.pwned=1;//': { type: 'string', id: 1 } } } } } } } });
+  const chain = { contracts: { [C]: { codeSha256: hex('g'), flags: {} } }, tokens: {}, meta: { [C]: abi } };
+  const t = tx(A, [{ call_contract: { contract_id: C, entry_point: 0x11, args: 'CgFh' } }]);
+  const r = await explainTransaction({ transaction: t }, online(chain));
+  assert.equal(r.operations[0].method, undefined);
+  assert.equal(r.operations[0].args, undefined);
+  assert.equal(globalThis.pwned, undefined);
 });
 
 test('arguments that do not fit the ABI are a warning', async () => {

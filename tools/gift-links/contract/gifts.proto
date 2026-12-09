@@ -13,6 +13,10 @@ message uint64 {
   uint64 value = 1 [jstype = JS_STRING];
 }
 
+message busy_lock {
+  bytes transaction = 1;
+}
+
 message balance_of_args {
   bytes owner = 1 [(koinos.btype) = ADDRESS];
 }

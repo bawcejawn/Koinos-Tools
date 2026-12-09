@@ -88,6 +88,17 @@ function isSignedBy(address: Uint8Array): bool {
   return false;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class Multisig {
   contractId: Uint8Array = System.getContractId();
 
@@ -97,15 +108,23 @@ export class Multisig {
   proposals: Storage.Map<Uint8Array, multisig.proposal> = new Storage.Map(
     this.contractId, PROPOSALS_SPACE_ID, multisig.proposal.decode, multisig.proposal.encode, () => new multisig.proposal()
   );
-  guard: Storage.Obj<multisig.uint64> = new Storage.Obj(
-    this.contractId, GUARD_SPACE_ID, multisig.uint64.decode, multisig.uint64.encode, () => new multisig.uint64()
+  guard: Storage.Obj<multisig.busy_lock> = new Storage.Obj(
+    this.contractId, GUARD_SPACE_ID, multisig.busy_lock.decode, multisig.busy_lock.encode, () => new multisig.busy_lock()
   );
 
   // No re-entry: a contract called by a proposal can not call back into a method that changes anything.
-  // A failed call rolls the flag back with everything else.
+  // The lock is per transaction: see txId.
   enter(): void {
-    System.require(this.guard.get()!.value == 0, "the wallet is busy: a called contract tried to call back in");
-    this.guard.put(u64v(1));
+    const id = txId();
+    System.require(!Arrays.equal(this.guard.get()!.transaction, id), "the wallet is busy: a called contract tried to call back in");
+    const l = new multisig.busy_lock();
+    l.transaction = id;
+    this.guard.put(l);
+  }
+
+  // True while this transaction holds the lock (an approved proposal is running).
+  held(): bool {
+    return Arrays.equal(this.guard.get()!.transaction, txId());
   }
 
   leave(): void {
@@ -243,19 +262,23 @@ export class Multisig {
     this.emit("approved", p.id, args.owner);
 
     if (this.countApprovals(i, p) >= THRESHOLD) {
-      // Mark it done BEFORE the calls run, so it can never run twice.
-      p.status = DONE;
-      p.done_ms = this.now();
-      p.done_by = args.owner;
-      this.proposals.put(idKey(p.id), p);
+      // The calls run first and the proposal is marked done only once every one of them worked (audit AB-029): a
+      // failed call reverts the whole transaction, so a proposal is never left marked done but half run. It
+      // can't run twice: the lock refuses any call back into approve during this transaction.
       for (let k = 0; k < p.calls.length; k++) {
         const c = p.calls[k];
         const r = System.call(c.contract_id, c.entry_point, c.args);
         if (r.code != 0) {
           const why = r.res.error && r.res.error!.message.length > 0 ? r.res.error!.message : "unknown error";
-          System.fail(`call ${k + 1} of the proposal failed: ${why}`);
+          // revert, never fail: a co-owner that is a contract could ignore a failure and keep a half-run
+          // proposal marked done (audit AB-029)
+          System.revert(`call ${k + 1} of the proposal failed: ${why}`);
         }
       }
+      p.status = DONE;
+      p.done_ms = this.now();
+      p.done_by = args.owner;
+      this.proposals.put(idKey(p.id), p);
       this.emit("done", p.id, args.owner);
     } else {
       this.proposals.put(idKey(p.id), p);
@@ -301,7 +324,7 @@ export class Multisig {
   replace_owner(args: multisig.replace_owner_args): multisig.empty_object {
     const i = this.ready();
     const caller = System.getCaller();
-    System.require(Arrays.equal(caller.caller, this.contractId) && this.guard.get()!.value == 1,
+    System.require(Arrays.equal(caller.caller, this.contractId) && this.held(),
       "owners are swapped only by an approved proposal of this wallet");
     const at = indexOf(i.owners, args.old_owner);
     System.require(at >= 0, "the owner to replace is not an owner");
@@ -339,7 +362,7 @@ export class Multisig {
     }
     System.require(
       i.name.length == 0 && i.owners.length == 0 && i.proposal_count == 0 && i.setup_transaction.length == 0 &&
-      this.proposals.getNext(new Uint8Array(0)) == null && this.guard.get()!.value == 0,
+      this.proposals.getNext(new Uint8Array(0)) == null && this.guard.get()!.transaction.length == 0,
       "this address already holds data from other code: set up a wallet on a NEW, empty account"
     );
     const n = new multisig.wallet_info();
