@@ -16,7 +16,7 @@ const el = (tag, cls, text) => {
 };
 
 const WHERE = { computer: '💻 Computer', phone: '📱 Phone' };
-const BACKUP = { seed: '📜 Seed phrase or key file', passkey: '👆 Passkey (fingerprint or face)' };
+const BACKUP = { seed: '📜 Seed phrase or key file', passkey: '👆 Passkey (fingerprint or face)', file: '💾 A backup file you download' };
 
 function card(w) {
   const c = el('article', 'ww-card');
