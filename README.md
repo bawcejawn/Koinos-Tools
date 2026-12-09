@@ -136,7 +136,7 @@ already has, and link to it or build on it rather than copy it.
 | 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | planned |
 | 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
 | 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
-| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | planned |
+| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. [Page](https://bawcejawn.github.io/Koinos-Tools/weekly-challenge/), [code](tools/weekly-challenge/) | Play | tool | live |
 | 109 | 118 | Koinos Wrapped: a year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share. | Wallet | tool | planned |
 | 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. [Page](https://bawcejawn.github.io/Koinos-Tools/spot-the-fake/), [code](tools/spot-the-fake/) | Play | tool | live |
 | 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Free in the browser, each answer with why and where the fact comes from. [Page](https://bawcejawn.github.io/Koinos-Tools/trivia-daily/), [code](tools/trivia-daily/) | Play | tool | live |

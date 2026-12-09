@@ -323,7 +323,9 @@ npm run test:streak-garden # Streak garden in a browser with a fake clock: water
 npm run build:boss-raid-contract # build the boss raid contract (used by test:boss-raid)
 npm run test:boss-raid # boss raid end to end: set up, hits checked against their block, slaying and new bosses, the top 10, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:word-of-the-block # Word of the block in a browser with a fake clock and a pretend node: a miss, a win, the squares, the streak, the word still being locked (needs Playwright's Chromium)
-npm run test:scavenger-hunt # Chain scavenger hunt: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run test:scavenger-hunt # Chain scavenger hunt in a browser with a fake clock and a pretend node: ten clues found, the badge, a new week, a busy node, a missing list (needs Playwright's Chromium)
+npm run weekly-challenge # set or keep this week's shared goal from This week on Koinos's file into site/weekly-challenge/data/challenge.json (no network; the Pages build runs it every 30 minutes)
+npm run test:weekly-challenge # Weekly challenge in a browser with known files and a fake clock: goal, bar, help buttons, past weeks, a missing file, nothing read from a node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

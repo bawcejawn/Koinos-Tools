@@ -141,7 +141,9 @@
     "build:boss-raid-contract": "npm ci --prefix tools/boss-raid/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/boss-raid/contract",
     "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js",
     "test:word-of-the-block": "node --test tools/word-of-the-block/e2e/word-of-the-block.e2e.js",
-    "test:scavenger-hunt": "node --test tools/scavenger-hunt/e2e/scavenger-hunt.e2e.js"
+    "test:scavenger-hunt": "node --test tools/scavenger-hunt/e2e/scavenger-hunt.e2e.js",
+    "weekly-challenge": "node tools/weekly-challenge/src/cli.js",
+    "test:weekly-challenge": "node --test tools/weekly-challenge/e2e/weekly-challenge.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

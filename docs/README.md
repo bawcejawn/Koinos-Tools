@@ -65,6 +65,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
 - [Chain scavenger hunt](research/scavenger-hunt.md): ten weekly clues checked against real blocks and this site's lists (item 125).
+- [Weekly challenge](research/weekly-challenge.md): one shared weekly goal counted from This week on Koinos's data (item 117).
 
 ## Upstream proposals
 

@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/) and This week on Koinos (site/this-week/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/), This week on Koinos (site/this-week/) and the Weekly challenge (site/weekly-challenge/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -178,6 +178,26 @@ jobs:
       - name: This week on Koinos, no half-written file is published
         if: ${{ !cancelled() }}
         run: rm -f site/this-week/data/week.json.part
+      # Weekly challenge (site/weekly-challenge/): keep this week's goal as published, or set next week's once from
+      # This week on Koinos's counts. NO network beyond reading the file the site published last time.
+      - name: Weekly challenge, the published file (read only)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir -p site/weekly-challenge/data
+          code=$(curl -sS --max-time 30 --retry 3 -o "$RUNNER_TEMP/challenge.json" -w '%{http_code}' "$BASE/weekly-challenge/data/challenge.json" || echo 000)
+          echo "Published challenge file: HTTP $code"
+          # 404 = never published: start one. Any other failure: skip this run, so a passing outage never resets the
+          # week's target or the past results (the page says "did not load" until the next run).
+          if [ "$code" = "404" ]; then rm -f "$RUNNER_TEMP/challenge.json"; echo "CHALLENGE_GO=1" >> "$GITHUB_ENV";
+          elif [ "$code" = "200" ]; then echo "CHALLENGE_GO=1" >> "$GITHUB_ENV"; fi
+      - name: Weekly challenge (no network)
+        if: ${{ env.CHALLENGE_GO == '1' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: npm run weekly-challenge -- --previous "$RUNNER_TEMP/challenge.json" --out site/weekly-challenge/data
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

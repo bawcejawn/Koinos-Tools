@@ -100,6 +100,7 @@ export const TOOL_SOURCES = [
   'tools/boss-raid/src',
   'tools/word-of-the-block/src',
   'tools/scavenger-hunt/src',
+  'tools/weekly-challenge/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
