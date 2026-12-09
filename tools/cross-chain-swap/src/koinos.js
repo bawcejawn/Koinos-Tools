@@ -128,12 +128,13 @@ export function assertListedLockToken(chain, lock) {
  * touch locks of a listed token (KOIN): a lock someone made directly with another token is not handled here.
  * action: 'lock' { args } | 'claim' { id, secret } | 'refund' { id }.
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
+ * lockRules: { swaps, deployments } for tests only.
  */
-export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {} }) {
+export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {} }) {
   const network = chain?.network;
   if (action === 'lock') {
     // a new lock on a mainnet: the switch on, and only into the listed contract (AFP-O01)
-    assertCanLock(chain, { contract: htlc });
+    assertCanLock(chain, { ...lockRules, contract: htlc });
     if (network === 'mainnet' && !Object.values(chain.tokens ?? {}).includes(String(args?.token))) throw new Error('Only KOIN can be locked on Koinos mainnet for now. Nothing was sent.');
   }
   onStep('check');

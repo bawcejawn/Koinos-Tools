@@ -162,18 +162,45 @@ test('AFP-O01: on a mainnet only the listed swap contract, never another address
   assert.throws(() => assertListedContract(koinos, TAKER_KOINOS, { deployments }), /only the swap contract 1NsQ/);
   assert.throws(() => assertListedContract(koinos, KOIN_HTLC.toLowerCase(), { deployments }), /only the swap contract/, 'Koinos addresses are exact');
   assert.throws(() => assertListedContract(eth, undefined, { deployments }), /only the swap contract/);
+  // nothing is listed yet: this line changes in the reviewed PR that lists Carl's contracts
   assert.throws(() => assertListedContract(eth, EVM_HTLC), /No swap contract is listed/, 'nothing listed yet');
   for (const c of Object.values(CHAINS).filter((x) => x.network === 'test')) assert.doesNotThrow(() => assertListedContract(c, MAKER_EVM), 'test networks: the code check decides');
   // a new lock: switch on, the listed contract only
   assert.doesNotThrow(() => assertCanLock(eth, { swaps: true, deployments, contract: EVM_HTLC }));
   assert.throws(() => assertCanLock(eth, { swaps: true, deployments, contract: MAKER_EVM }), /only the swap contract/);
   assert.throws(() => assertCanLock(koinos, { swaps: true, deployments, contract: TAKER_KOINOS }), /only the swap contract/);
-  // the library passes the contract on every new lock: Koinos lock, EVM approval (its spender) and EVM lock
-  const { readFileSync } = await import('node:fs');
-  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  assert.match(src('koinos.js'), /if \(action === 'lock'\) \{[^}]*assertCanLock\(chain, \{ contract: htlc \}\)/);
-  assert.match(src('evm.js'), /=== SEL\.approve\) assertCanLock\(chain, \{ contract: `0x\$\{String\(tx\.data\)\.slice\(34, 74\)\}` \}\)/);
-  assert.match(src('evm.js'), /\[SEL\.lock, SEL\.lockFee\]\.includes\([^\n]*\) assertCanLock\(chain, \{ contract: tx\.to \}\)/);
+  const EVM_LIB = await import('../src/evm.js');
+  const KOINOS_LIB = await import('../src/koinos.js');
+  const [PIN_DEPLOYMENTS, PIN_EVM_CHAIN, PIN_KOINOS_CHAIN] = [deployments, eth, koinos];
+  const [PIN_OTHER_EVM, PIN_TOKEN, PIN_EVM_HTLC, PIN_OTHER_KOINOS, PIN_KOIN, PIN_KOINOS_HTLC] = [MAKER_EVM, USDC_ETH, EVM_HTLC, TAKER_KOINOS, KOIN, KOIN_HTLC];
+  // behaviour: the gates in the send functions (test-only lockRules turn the switch on with listed contracts)
+  const { buildEvmApprove: approveTx, buildEvmLock, sendEvmTx, sendWalletTx } = EVM_LIB;
+  const { sendKoinosAction } = KOINOS_LIB;
+  const rules = { swaps: true, deployments: PIN_DEPLOYMENTS };
+  const touched = [];
+  const wallet = { request: async ({ method }) => { touched.push(method); throw new Error('reached the wallet'); } };
+  const fetchStub = globalThis.fetch;
+  globalThis.fetch = async () => { touched.push('node'); throw new Error('reached the node'); };
+  try {
+    const send = (fn, tx) => fn({ wallet, url: 'http://x', chain: PIN_EVM_CHAIN, from: PIN_OTHER_EVM, tx, sleep: async () => {}, lockRules: rules });
+    const lock = (to) => buildEvmLock(to, { receiver: PIN_OTHER_EVM, token: PIN_TOKEN, amount: 5n, hashlock: '0x' + '11'.repeat(32), deadlineMs: Date.now() + 86400_000 });
+    await assert.rejects(send(sendEvmTx, approveTx(PIN_TOKEN, PIN_OTHER_EVM, 5n)), /only the swap contract/, 'approve to another spender');
+    await assert.rejects(send(sendWalletTx, lock(PIN_OTHER_EVM)), /only the swap contract/, 'lock into another contract');
+    const dirty = approveTx(PIN_TOKEN, PIN_EVM_HTLC, 5n);
+    await assert.rejects(send(sendEvmTx, { ...dirty, data: dirty.data.slice(0, 10) + 'ff' + dirty.data.slice(12) }), /only the swap contract/, 'a spender word with dirty upper bytes');
+    assert.deepEqual(touched, [], 'refused before the node or the wallet is asked');
+    await assert.rejects(send(sendEvmTx, approveTx(PIN_TOKEN, PIN_EVM_HTLC, 5n)), /reached|Could not reach the node/, 'the listed spender goes on');
+    await assert.rejects(send(sendWalletTx, lock(PIN_EVM_HTLC)), /reached|Could not reach the node/, 'the listed contract goes on');
+    touched.length = 0;
+    const provider = { getChainId: async () => { touched.push('koinos node'); throw new Error('reached the node'); } };
+    const signer = { getAddress: () => { touched.push('kondor'); return PIN_OTHER_KOINOS; } };
+    const klock = (htlc) => sendKoinosAction({ provider, nodeUrl: 'http://x', signer, htlc, action: 'lock', chain: PIN_KOINOS_CHAIN, lockRules: rules, args: { sender: PIN_OTHER_KOINOS, receiver: PIN_OTHER_KOINOS, token: PIN_KOIN, amount: 1n, hashlock: '11'.repeat(32), deadline: Date.now() + 86400_000 } });
+    await assert.rejects(klock(PIN_OTHER_KOINOS), /only the swap contract/);
+    assert.deepEqual(touched, []);
+    await assert.rejects(klock(PIN_KOINOS_HTLC), /reached|Could not reach the node/, 'the listed Koinos contract goes on');
+  } finally {
+    globalThis.fetch = fetchStub;
+  }
   // the approval's spender is read from the right place in the data
   const { buildEvmApprove } = await import('../src/evm.js');
   const data = buildEvmApprove(USDC_ETH, EVM_HTLC, 5n).data;

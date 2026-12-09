@@ -518,7 +518,8 @@ async function openSwap(text) {
   // Mainnet offers open only while the switch is on and "Real money" is picked; claims and refunds of locks made
   // before a switch-off still work from "Get coins back" (lock numbers), which never needs the switch.
   // A mainnet offer opens whatever the switch says, so its locks can always be claimed or refunded; only a NEW
-  // lock needs the switch (canLock below, and assertCanLock in the library).
+  // lock needs the switch (canLock below, and assertCanLock in the library). It opens only with the listed
+  // contracts, though: parseLink (checkOffer) and checkContract refuse any other address (AFP-O01).
   const mainnet = isMainnet(CHAINS[offer.give.chain]);
   if (mainnet && state.network !== 'mainnet') say('network-status', 'This is a MAINNET (real money) swap.', 'bad');
   const give = chainView(offer.give.chain);
