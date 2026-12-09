@@ -134,7 +134,8 @@
     "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js",
     "build:game-kit-contract": "npm ci --prefix tools/game-kit/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/game-kit/contract",
     "test:game-kit": "npm run build:game-kit-contract && node --test tools/game-kit/e2e/game-kit-chain.e2e.js tools/game-kit/e2e/game-kit.e2e.js",
-    "test:why-wont-it-send": "node --test tools/why-wont-it-send/e2e/why-wont-it-send.e2e.js"
+    "test:why-wont-it-send": "node --test tools/why-wont-it-send/e2e/why-wont-it-send.e2e.js",
+    "test:mana-budget": "node --test tools/mana-budget/e2e/mana-budget.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
