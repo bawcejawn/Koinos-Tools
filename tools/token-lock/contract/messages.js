@@ -16,6 +16,7 @@ export const TITLE = 'Koinos Tools token lock';
 export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
+  busy_lock: [[1, 'transaction', 'bytes']],
   initialize_args: [[1, 'name', 'string']],
   lock_info: [
     [1, 'template', 'string'], [2, 'name', 'string'], [3, 'lock_count', 'uint64'], [4, 'pool_count', 'uint64'],

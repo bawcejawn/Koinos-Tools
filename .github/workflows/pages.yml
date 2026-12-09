@@ -32,9 +32,34 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
+  gate:
+    # Audit AB-046: publish only code that reached main through a merged pull request. A direct push (or a
+    # stolen push credential) to main must not change what people are asked to sign, so if main's newest commit
+    # is not the merge of a pull request into main, nothing is built or published (scheduled runs too).
+    # Runs no code from the repo: one read of GitHub's own record.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: The commit came in through a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for try in 1 2 3 4; do
+            n=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "[.[] | select(.merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$SHA\")] | length" || echo 0)
+            if [ "$n" -ge 1 ]; then echo "OK: $SHA is the merge of a pull request into main."; exit 0; fi
+            sleep $((try * 15))
+          done
+          echo "::error::$SHA did not come in through a merged pull request into main. Nothing is published."
+          exit 1
+
   build:
-    needs: test
-    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: [gate, test]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
     # the data steps have their own limits (token grades 8, This week 2 + 5 minutes); this leaves room for the rest
     timeout-minutes: 22

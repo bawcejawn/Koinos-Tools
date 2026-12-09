@@ -455,5 +455,13 @@ export const TOOLS = [
   "icon": "🧩",
   "tagline": "Ready contracts for daily check-ins and boards",
   "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  }
 ];

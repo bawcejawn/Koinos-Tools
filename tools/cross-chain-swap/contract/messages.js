@@ -4,7 +4,7 @@
 // they are up to date.
 
 export const DIR = 'tools/cross-chain-swap/contract';
-export const TITLE = 'Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/1)';
+export const TITLE = 'Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/2)';
 export const PACKAGE = 'htlc';
 export const CLASS = 'Htlc';
 export const NAME = 'htlc';

@@ -1,4 +1,4 @@
-// Koinos Tools escrow (template "koinos-tools-escrow/1"). MIT licensed.
+// Koinos Tools escrow (template "koinos-tools-escrow/2"). MIT licensed.
 //
 // Two people swap tokens without trusting each other (OTC and P2P deals):
 //  - The MAKER puts tokens in (create) and says what they want for them, which wallet may take the deal
@@ -14,6 +14,15 @@
 //  - Tokens that charge a fee on transfers (so less arrives than was sent) are refused, so every deal is always
 //    fully backed.
 //
+// Version 2 (audit 2026-12-08): only deal numbers this contract handed out can be used (AB-101); on a take the
+// taker must receive exactly the maker's amount (AB-105); the maker can cancel to another wallet of theirs (AB-106);
+// a named taker is listed under their account only once they take the deal, so nobody can fill a stranger's deal
+// list (AB-111). Version 1 stays live for its existing deals; its source is at Koinos Tools commit 40696fb.
+//
+// Tokens are contracts: a deal's tokens run their own code inside the transaction of whoever takes or cancels it.
+// A token the maker picks could, for example, ask for the taker's other tokens. The page warns and needs a tick for
+// any token not on the verified list; anyone calling this contract directly must check the tokens themselves (AB-108).
+//
 // Safety patterns (reentrancy lock, authorize that allows only the contract's own calls, upload refused,
 // checked token calls) follow the A Few Pools pool and votes contracts by Carl (bawcejawn), released by him
 // under MIT for Koinos Tools.
@@ -21,7 +30,7 @@
 import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { escrow } from "./proto";
 
-export const TEMPLATE = "koinos-tools-escrow/1";
+export const TEMPLATE = "koinos-tools-escrow/2";
 
 const OPEN: u32 = 1;
 const DONE: u32 = 2;
@@ -37,7 +46,7 @@ const TRANSFER: u32 = 0x27f576ca;
 
 const DEALS_SPACE_ID = 0;   // id (8 bytes, big endian) -> deal
 const COUNT_SPACE_ID = 1;   // number of deals made
-const ACCOUNT_SPACE_ID = 2; // account (25 bytes) + id -> nothing (an index: deals an account made or is named in)
+const ACCOUNT_SPACE_ID = 2; // account (25 bytes) + id -> nothing (an index: deals an account made or took)
 const LOCK_SPACE_ID = 3;    // 1 while a deal is being changed (no reentry)
 
 function isAddress(a: Uint8Array): bool {
@@ -146,15 +155,26 @@ export class Escrow {
     System.require(after >= before && after - before == amount, "this token did not deliver the full amount (a fee or tax on transfers?): it can't be used here");
   }
 
-  // Tokens out: exactly `amount` must leave this contract (protects every other deal in the same token).
-  _push(token: Uint8Array, to: Uint8Array, amount: u64): void {
+  // Tokens out: exactly `amount` must leave this contract (protects every other deal in the same token). With
+  // `exact`, the receiver must also get exactly `amount` (a take: a token that taxes transfers out would short the
+  // taker). Giving a maker their own tokens back is not exact, so a deposit can never be stuck by such a token.
+  _push(token: Uint8Array, to: Uint8Array, amount: u64, exact: bool): void {
     const before = this._balance(token);
+    const toBefore = exact ? this._balanceOf(token, to) : 0;
     this._send(token, this.contractId, to, amount);
     const after = this._balance(token);
     System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
+    if (exact) {
+      const toAfter = this._balanceOf(token, to);
+      System.require(toAfter >= toBefore && toAfter - toBefore == amount, "the taker would not receive the full amount (a tax on transfers?): this token can't be used here");
+    }
   }
 
+  // Only deal numbers 1..count are ever read or changed (audit AB-101): a hidden record above the count, written by
+  // other code uploaded to the account before this code, is never used. Such code could also have written the count
+  // itself, so pages still check that this code was the FIRST upload (checkEscrowHistory) or use a pinned address.
   _get(id: u64): escrow.deal {
+    System.require(id >= 1 && id <= this.count.get()!.value, "no deal with that number");
     const d = this.deals.get(idKey(id))!;
     System.require(d.id != 0 && d.id == id, "no deal with that number");
     return d;
@@ -257,8 +277,7 @@ export class Escrow {
     d.state = OPEN;
     d.created_at = now;
     this.deals.put(idKey(id), d);
-    this._index(d.maker, id);
-    if (d.taker.length > 0) this._index(d.taker, id);
+    this._index(d.maker, id); // a named taker is listed only once they take it (AB-111)
 
     this._pull(d.give_token, d.maker, d.give_amount);
     this._exit();
@@ -281,7 +300,7 @@ export class Escrow {
     d.taken_by = args.taker;
     d.closed_at = this._now();
     this.deals.put(idKey(d.id), d);
-    if (d.taker.length == 0) this._index(args.taker, d.id);
+    this._index(args.taker, d.id);
 
     // the taker pays the maker directly (the maker must receive the full amount, and the escrow's own balance of
     // that token must not move); then the escrow releases the maker's tokens to the taker
@@ -291,7 +310,7 @@ export class Escrow {
     const makerAfter = this._balanceOf(d.get_token, d.maker);
     System.require(makerAfter >= makerBefore && makerAfter - makerBefore == d.get_amount, "the maker would not receive the full amount (a fee or tax on transfers?): this token can't be used here");
     System.require(this._balance(d.get_token) == held, "the token moved the escrow's balance: it can't be used here");
-    this._push(d.give_token, args.taker, d.give_amount);
+    this._push(d.give_token, args.taker, d.give_amount, true);
     this._exit();
     this._event("escrow.taken_event", d);
     return d;
@@ -307,7 +326,25 @@ export class Escrow {
     d.state = CANCELLED;
     d.closed_at = this._now();
     this.deals.put(idKey(d.id), d);
-    this._push(d.give_token, d.maker, d.give_amount);
+    this._push(d.give_token, d.maker, d.give_amount, false);
+    this._exit();
+    this._event("escrow.cancelled_event", d);
+    return d;
+  }
+
+  // The maker only (before or after the deadline): cancel and send the tokens to `to`, another wallet of theirs,
+  // for when the maker's own address can't receive the token any more (AB-106).
+  cancel_to(args: escrow.cancel_to_args): escrow.deal {
+    this._enter();
+    const d = this._get(args.id);
+    System.require(d.state == OPEN, "this deal is already closed");
+    System.require(isAddress(args.to) && !Arrays.equal(args.to, this.contractId), "send it to a Koinos address");
+    this._requireAuthority(d.maker, "maker");
+
+    d.state = CANCELLED;
+    d.closed_at = this._now();
+    this.deals.put(idKey(d.id), d);
+    this._push(d.give_token, args.to, d.give_amount, false);
     this._exit();
     this._event("escrow.cancelled_event", d);
     return d;

@@ -35,5 +35,10 @@ airdrop (`max_claims`) limits a token's total.
 | `src/sponsor.js` | Set up (`setupSponsor`), read and prove (`readSponsor`), `wouldSponsor`, `buildSponsoredClaim` + `verifySponsoredClaim`, `buildWithdraw`. |
 | `e2e/book-sponsor.e2e.js` | Everything on a real local chain next to BUN and FLOUR: `npm run test:book-sponsor` (needs Docker). |
 
+Only send it KOIN (audit AB-027). `withdraw` moves only the KOIN set at set up, so **any other token sent to the
+sponsor (BUN, FLOUR, anything) is stuck there forever**: no method can move it and the code can never change. The
+sponsor's own `authorize` says yes to a contract call only when the caller is the sponsor itself; the one call it makes
+that moves anything is `withdraw`'s KOIN transfer to the owner, so that rule gives no one else a way in.
+
 Setting it up on mainnet is Carl's job, with Kondor, from a NEW empty account (any KOIN sent there later is only
 for Mana, and only the owner can take it back out). The book's mainnet guide has the click-by-click steps.

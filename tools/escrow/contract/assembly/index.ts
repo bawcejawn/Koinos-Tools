@@ -37,6 +37,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.cancel(Protobuf.decode<escrow.deal_id_args>(call.args, escrow.deal_id_args.decode)), escrow.deal.encode);
     break;
   }
+  case 0x932aea2f: { // cancel_to
+    out = Protobuf.encode(contract.cancel_to(Protobuf.decode<escrow.cancel_to_args>(call.args, escrow.cancel_to_args.decode)), escrow.deal.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);
