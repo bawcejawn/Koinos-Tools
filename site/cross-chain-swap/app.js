@@ -7,7 +7,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError, formatAmount } from '../lib/tools/escrow/src/escrow.js';
-import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
+import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
 import {
   NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
   readEvmLock, readEvmToken, sameAddress, sendEvmTx,
@@ -121,6 +121,12 @@ function contractFor(key, side) {
 }
 
 async function checkContract(chain, address) {
+  // on a mainnet only the listed contract, never an address from a link, even with the same code (audit AFP-O01)
+  try {
+    assertListedContract(chain, address);
+  } catch (e) {
+    throw new Error(`${chain.label}: ${e.message}`);
+  }
   if (chain.kind === 'koinos') {
     const r = await readKoinosHtlc({ nodeUrl: chain.rpc, provider: kProvider(chain.rpc), address });
     if (!r.ok) throw new Error(`${chain.label}: ${r.reason}`);
@@ -236,7 +242,7 @@ async function lockOn(chain, contract, { sender, receiver, token, amount, hashlo
     if (!r.lock) throw new Error('Locked, but the lock could not be read back yet. Reload in a minute.');
     return r.lock;
   }
-  assertCanLock(chain);
+  assertCanLock(chain, { contract });
   if (!sameAddress(token, NATIVE)) {
     const allowed = await readEvmAllowance(chain.rpc, token, sender, contract);
     if (allowed < amount) await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: sender, tx: buildEvmApprove(token, contract, amount), onStep });

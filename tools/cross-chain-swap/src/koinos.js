@@ -132,7 +132,8 @@ export function assertListedLockToken(chain, lock) {
 export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {} }) {
   const network = chain?.network;
   if (action === 'lock') {
-    assertCanLock(chain);
+    // a new lock on a mainnet: the switch on, and only into the listed contract (AFP-O01)
+    assertCanLock(chain, { contract: htlc });
     if (network === 'mainnet' && !Object.values(chain.tokens ?? {}).includes(String(args?.token))) throw new Error('Only KOIN can be locked on Koinos mainnet for now. Nothing was sent.');
   }
   onStep('check');

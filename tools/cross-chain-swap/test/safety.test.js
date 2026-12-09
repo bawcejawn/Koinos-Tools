@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, chainsFor } from '../src/chains.js';
+import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor } from '../src/chains.js';
 import {
   BACKUP_PREFIX, CLAIM_SAFETY_HOURS, MARGIN_HOURS, MIN_TAKER_HOURS, TAKER_HOURS, backupFileName, checkOffer, decodeBackup, encodeBackup,
   planActions, sameTerms,
@@ -150,6 +150,34 @@ test('mainnet switch: on, a mainnet still needs its listed contract; turning it 
   if (MAINNET.swaps) {
     assert.ok(Object.keys(DEPLOYMENTS).some((k) => CHAINS[k]?.network === 'mainnet'), 'turn mainnet on only with Carl\'s contracts listed');
   }
+});
+
+test('AFP-O01: on a mainnet only the listed swap contract, never another address (page checks and every new lock)', async () => {
+  const deployments = { 'koinos-mainnet': KOIN_HTLC, 'evm-1': EVM_HTLC };
+  const eth = CHAINS['evm-1'];
+  const koinos = CHAINS['koinos-mainnet'];
+  assert.doesNotThrow(() => assertListedContract(eth, EVM_HTLC.toLowerCase(), { deployments }), 'EVM addresses in any letter case');
+  assert.doesNotThrow(() => assertListedContract(koinos, KOIN_HTLC, { deployments }));
+  assert.throws(() => assertListedContract(eth, MAKER_EVM, { deployments }), /only the swap contract 0xdbF0/);
+  assert.throws(() => assertListedContract(koinos, TAKER_KOINOS, { deployments }), /only the swap contract 1NsQ/);
+  assert.throws(() => assertListedContract(koinos, KOIN_HTLC.toLowerCase(), { deployments }), /only the swap contract/, 'Koinos addresses are exact');
+  assert.throws(() => assertListedContract(eth, undefined, { deployments }), /only the swap contract/);
+  assert.throws(() => assertListedContract(eth, EVM_HTLC), /No swap contract is listed/, 'nothing listed yet');
+  for (const c of Object.values(CHAINS).filter((x) => x.network === 'test')) assert.doesNotThrow(() => assertListedContract(c, MAKER_EVM), 'test networks: the code check decides');
+  // a new lock: switch on, the listed contract only
+  assert.doesNotThrow(() => assertCanLock(eth, { swaps: true, deployments, contract: EVM_HTLC }));
+  assert.throws(() => assertCanLock(eth, { swaps: true, deployments, contract: MAKER_EVM }), /only the swap contract/);
+  assert.throws(() => assertCanLock(koinos, { swaps: true, deployments, contract: TAKER_KOINOS }), /only the swap contract/);
+  // the library passes the contract on every new lock: Koinos lock, EVM approval (its spender) and EVM lock
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  assert.match(src('koinos.js'), /if \(action === 'lock'\) \{[^}]*assertCanLock\(chain, \{ contract: htlc \}\)/);
+  assert.match(src('evm.js'), /=== SEL\.approve\) assertCanLock\(chain, \{ contract: `0x\$\{String\(tx\.data\)\.slice\(34, 74\)\}` \}\)/);
+  assert.match(src('evm.js'), /\[SEL\.lock, SEL\.lockFee\]\.includes\([^\n]*\) assertCanLock\(chain, \{ contract: tx\.to \}\)/);
+  // the approval's spender is read from the right place in the data
+  const { buildEvmApprove } = await import('../src/evm.js');
+  const data = buildEvmApprove(USDC_ETH, EVM_HTLC, 5n).data;
+  assert.equal(`0x${data.slice(34, 74)}`, EVM_HTLC.toLowerCase());
 });
 
 test('mainnet offers: same network on both sides, the listed contracts only, and known tokens only', () => {

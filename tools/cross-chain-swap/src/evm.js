@@ -315,7 +315,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
   // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
-  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
+  // the spender of that approval must be the listed swap contract on a mainnet (AFP-O01)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain, { contract: `0x${String(tx.data).slice(34, 74)}` });
   return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
 }
 
@@ -325,7 +326,7 @@ export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000
  */
 export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
   // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
-  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain, { contract: tx.to });
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
