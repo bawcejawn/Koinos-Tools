@@ -109,6 +109,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .progress-box .big { font-size: 1.6rem; font-weight: 700; margin: 0 0 .5rem; }
 .progress-box progress { width: 100%; height: .9rem; accent-color: #1f8a4c; }
 .progress-box .counts, .progress-box .next { margin: .6rem 0 0; }
+.up-next { margin: 1rem 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .6rem 1.25rem; }
+.up-next summary { cursor: pointer; font-weight: 600; }
+.up-next ol { margin: .5rem 0 0; padding-left: 1.6rem; columns: 2 18rem; }
+.up-next li { break-inside: avoid; margin: .15rem 0; }
 .pill { display: inline-block; padding: .05rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; letter-spacing: .02em; text-transform: none; border: 1px solid var(--border); color: var(--muted); }
 .pill-live { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }
 .pill-building { background: #b26a00; border-color: #b26a00; color: #fff; }

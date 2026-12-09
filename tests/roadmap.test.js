@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, visibleIds } from '../site/assets/registry.js';
+import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -169,5 +169,50 @@ test('every item a research note plans is on the roadmap', () => {
     for (const [, n] of text.matchAll(/^#{2,3} Item (\d+)\b/gm)) {
       assert.ok(numbers.has(Number(n)), `docs/research/${file} plans item ${n}, which is missing from site/tools.json`);
     }
+  }
+});
+
+// ---- Build order (Carl, 2026-12-09) ----
+// Numbers never move, so what to build next is its own list: buildOrder in site/tools.json.
+
+test('buildOrder picks Next up and is shown on the roadmap, in its order, escaped', () => {
+  const r = { buildOrder: ['dddd', 'a', 'bb'], tools: [tool('a', 'live'), tool('bb', 'planned'), tool('ccc', 'building'), tool('dddd', 'planned', 'wallet', { name: '<b>x' })] };
+  assert.deepEqual(validateRegistry(r), []);
+  assert.deepEqual(upNext(r).map((t) => t.id), ['dddd', 'bb'], 'live items drop out of the list');
+  assert.equal(roadmapSummary(r).next.id, 'dddd', 'the build order wins over list order');
+  const html = renderRoadmap(r);
+  assert.match(html, /<summary>Build order: the next 2<\/summary>/);
+  assert.ok(html.indexOf('data-next="dddd"') < html.indexOf('data-next="bb"'));
+  assert.ok(!html.includes('<b>x') && html.includes('&lt;b&gt;x'));
+  assert.ok(!renderRoadmap({ tools: [tool('a', 'planned')] }).includes('up-next'), 'no list without a buildOrder');
+});
+
+test('buildOrder names only items on the list, once each, never removed ones', () => {
+  const tools = [tool('a', 'planned'), tool('bb', 'removed')];
+  assert.match(validateRegistry({ buildOrder: ['zz'], tools }).join(), /not on the list/);
+  assert.match(validateRegistry({ buildOrder: ['bb'], tools }).join(), /was removed/);
+  assert.match(validateRegistry({ buildOrder: ['a', 'a'], tools }).join(), /twice/);
+  assert.match(validateRegistry({ buildOrder: 'a', tools }).join(), /must be a list/);
+});
+
+test('every planned item is in the build order, and the README lists the same order', () => {
+  const order = registry.buildOrder;
+  assert.deepEqual(validateRegistry(registry), []);
+  for (const t of registry.tools.filter((x) => x.status === 'planned')) {
+    assert.ok(order.includes(t.id), `"${t.name}" is planned, so it needs a place in buildOrder`);
+  }
+  const section = read('README.md').split('### Build order')[1]?.split('\n## ')[0] ?? '';
+  const listed = [...section.matchAll(/^\d+\. .*?#(\d+)\b/gm)].map((m) => Number(m[1]));
+  assert.deepEqual(listed, order.map((id) => registry.tools.find((t) => t.id === id).number),
+    'README "Build order" lists the same items as buildOrder, in the same order');
+});
+
+test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
+  const order = registry.buildOrder;
+  const firstNew = order.indexOf('starter-app');
+  assert.deepEqual(order.slice(firstNew, firstNew + 3), ['starter-app', 'code-cookbook', 'installable-app']);
+  assert.ok(order.indexOf('report-scam') < order.indexOf('known-scam-code'));
+  for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
+    assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
   }
 });

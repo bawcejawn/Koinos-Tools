@@ -1,8 +1,63 @@
 {
-  "$comment": "The list of tools shown on the hub page. Order = build order. status is planned, building or live. category is one of the groups in site/assets/registry.js (CATEGORIES). page is a folder under site/ and is required when status is live. icon (one emoji) and tagline (one short plain line) are shown on the hub cards and at the top of each tool page. donate.koinos is the Koinos address for tips shown on the hub (null until Carl gives it).",
+  "$comment": "The list of tools shown on the hub page. Order = build order. status is planned, building or live. category is one of the groups in site/assets/registry.js (CATEGORIES). page is a folder under site/ and is required when status is live. icon (one emoji) and tagline (one short plain line) are shown on the hub cards and at the top of each tool page. donate.koinos is the Koinos address for tips shown on the hub (null until Carl gives it). buildOrder lists what to build next, in Carl's order (2026-12-09); numbers stay as they are.",
   "donate": {
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
+  "buildOrder": [
+    "weekly-challenge",
+    "streak-garden",
+    "boss-raid",
+    "word-of-the-block",
+    "scavenger-hunt",
+    "starter-app",
+    "code-cookbook",
+    "installable-app",
+    "got-hacked",
+    "report-scam",
+    "known-scam-code",
+    "wallet-trust",
+    "dead-or-alive",
+    "price-impact",
+    "price-history",
+    "old-koindx-shares",
+    "top-tokens",
+    "price-alerts",
+    "daily-summary",
+    "share-cards",
+    "producer-cards",
+    "tax-report",
+    "token-profile",
+    "mana-sponsor",
+    "easter-eggs",
+    "fairer-report-cards",
+    "token-logos",
+    "shop-checkout",
+    "receipts",
+    "morning-page",
+    "governance-alerts",
+    "koin-supply",
+    "treasury-view",
+    "holder-snapshot",
+    "event-decoder",
+    "token-compare",
+    "unlock-calendar",
+    "health-light",
+    "journeys",
+    "backup-wallet",
+    "big-holder-moves",
+    "recurring-payments",
+    "other-languages",
+    "producer-setup-check",
+    "spam-filter",
+    "lock-expiry-alerts",
+    "incident-banner",
+    "bug-bounty",
+    "job-board",
+    "merchant-directory",
+    "testnet-faucet",
+    "contract-playground",
+    "invoice-tracker"
+  ],
   "tools": [
     {
       "id": "local-chain",
@@ -791,7 +846,7 @@
       "kind": "upgrade",
       "category": "wallet",
       "status": "planned",
-      "summary": "The wallet scanner warns when a contract runs the same code as one already reported as a scam.",
+      "summary": "The wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first.",
       "page": null,
       "upgrades": "wallet-scanner"
     },
@@ -854,7 +909,7 @@
       "kind": "tool",
       "category": "wallet",
       "status": "planned",
-      "summary": "Every buy, sell, swap and payment of a wallet for one year, with the price at the time, as a spreadsheet to give an accountant (read only).",
+      "summary": "Every buy, sell, swap and payment of a Koinos wallet for one year, with the price at the time, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.",
       "page": null
     },
     {
@@ -877,8 +932,8 @@
       "tagline": "Turn leftover small tokens into KOIN on A Few Pools",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Shows the small leftover tokens in a wallet and opens A Few Pools swaps to turn them into KOIN (links to A Few Pools, no swap code of our own).",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Shows the small leftover tokens in a wallet and opens A Few Pools swaps to turn them into KOIN (links to A Few Pools, no swap code of our own).",
       "page": null
     },
     {
@@ -889,8 +944,8 @@
       "tagline": "Open Pay me links and addresses from the phone camera",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Pay me links open from the phone camera, so paying in person takes seconds.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Pay me links open from the phone camera, so paying in person takes seconds.",
       "page": null,
       "upgrades": "pay-links"
     },
@@ -903,7 +958,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "planned",
-      "summary": "A new alert recipe: an email when KOIN or a token crosses a price you pick, read from the pools.",
+      "summary": "A new alert recipe: an email when KOIN or a token crosses a price you pick. Only built with an honest price nobody has to run a server for: the price read straight from the pool on chain, by the person's own free GitHub Action (no price API of ours).",
       "page": null,
       "upgrades": "event-recipes"
     },
@@ -941,7 +996,7 @@
       "kind": "tool",
       "category": "network",
       "status": "planned",
-      "summary": "A project's page: logo, links, verified contract, holders and A Few Pools pools. The owner proves it with a signed message (Prove I own this wallet).",
+      "summary": "A project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet).",
       "page": null
     },
     {
@@ -978,8 +1033,8 @@
       "tagline": "See the NFTs a wallet holds, with pictures",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "See the NFTs any wallet holds, with pictures and collection names, read from the chain.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: See the NFTs any wallet holds, with pictures and collection names, read from the chain.",
       "page": null
     },
     {
@@ -1003,7 +1058,7 @@
       "kind": "tool",
       "category": "trading",
       "status": "planned",
-      "summary": "A price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button.",
+      "summary": "A price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own.",
       "page": null
     },
     {
@@ -1014,8 +1069,8 @@
       "tagline": "Depth and drain warnings for every pair",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
-      "summary": "The pool depth board covers every A Few Pools pair and all 664 KoinDX pairs, not only KOIN pools.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: The pool depth board covers every A Few Pools pair and all 664 KoinDX pairs, not only KOIN pools.",
       "page": null,
       "upgrades": "pool-depth"
     },
@@ -1028,7 +1083,7 @@
       "kind": "tool",
       "category": "trading",
       "status": "planned",
-      "summary": "This week's most traded tokens, most new holders and biggest movers, each with its grade and an A Few Pools button.",
+      "summary": "This week's most traded tokens, most new holders and biggest movers, each with its grade, an A Few Pools button and a KoinFlow chart link (no charts of our own).",
       "page": null
     },
     {
@@ -1065,8 +1120,8 @@
       "tagline": "A small live price box for any website",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
-      "summary": "One line to paste onto any website shows a token's live price, linking to A Few Pools.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: One line to paste onto any website shows a token's live price, linking to A Few Pools.",
       "page": null
     },
     {
@@ -1077,8 +1132,8 @@
       "tagline": "Compare the public burn pools side by side",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "Compare the public Koinos burn pools: share of rewards, fees, payouts and history, from the chain (read only).",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Compare the public Koinos burn pools: share of rewards, fees, payouts and history, from the chain (read only).",
       "page": null
     },
     {
@@ -1090,7 +1145,7 @@
       "kind": "upgrade",
       "category": "network",
       "status": "planned",
-      "summary": "The network health page gets a card per block producer: blocks made and missed, and uptime over time.",
+      "summary": "The network health page gets a card per block producer and burn pool: blocks made and missed, and uptime over time. Includes Knode Games and Fogata pools.",
       "page": null,
       "upgrades": "health-board"
     },
@@ -1128,7 +1183,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "planned",
-      "summary": "A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.",
+      "summary": "A small, tested app: connect Kondor, read, send with the sign preview, with a light UP token and A Few Pools example (never pushy). A new builder has a working app in minutes.",
       "page": null
     },
     {
@@ -1163,8 +1218,8 @@
       "tagline": "What each function of a contract costs in Mana",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "Runs each function of a contract on the local test chain and lists its Mana cost, so builders know what their app costs to use.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Runs each function of a contract on the local test chain and lists its Mana cost, so builders know what their app costs to use.",
       "page": null
     },
     {
@@ -1175,8 +1230,8 @@
       "tagline": "Read many balances and contracts in few calls",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
-      "summary": "The koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: The koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes.",
       "page": null,
       "upgrades": "koilib-fixes"
     },
@@ -1332,8 +1387,8 @@
       "tagline": "Your year on Koinos, as a card",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "A year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share.",
+      "status": "removed",
+      "summary": "Dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: A year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share.",
       "page": null
     },
     {
@@ -1443,6 +1498,275 @@
       "status": "live",
       "summary": "An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.",
       "page": "site-tour"
+    },
+    {
+      "id": "installable-app",
+      "number": 128,
+      "name": "Install the hub as an app",
+      "icon": "📱",
+      "tagline": "Keep Koinos Tools one tap away on your phone",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Koinos Tools can be added to a phone's home screen and opens like an app, so daily pages are one tap away. (Next-100 idea 94.)",
+      "page": null
+    },
+    {
+      "id": "mana-sponsor",
+      "number": 129,
+      "name": "Mana sponsor for any app",
+      "icon": "⛽",
+      "tagline": "Let your app pay the Mana for its newcomers",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)",
+      "page": null
+    },
+    {
+      "id": "easter-eggs",
+      "number": 130,
+      "name": "Easter egg finds",
+      "icon": "🥚",
+      "tagline": "Find hidden token eggs around the site",
+      "kind": "tool",
+      "category": "play",
+      "status": "planned",
+      "summary": "Hidden eggs on pages that give tokens when found. The owner fills each egg with any token (like UP) and refills it later; the reward per find is set, can shrink with each find like the airdrops, and the number of finds can be capped.",
+      "page": null
+    },
+    {
+      "id": "fairer-report-cards",
+      "number": 131,
+      "name": "Fairer report cards",
+      "icon": "📈",
+      "tagline": "See why a token got its grade and how to raise it fairly",
+      "kind": "upgrade",
+      "category": "trading",
+      "status": "planned",
+      "summary": "Report card grades get a second look so they feel fair, and every grade shows the fair steps a project can take to raise it, like verifying its source, locking liquidity or giving up owner powers.",
+      "page": null,
+      "upgrades": "token-report-card"
+    },
+    {
+      "id": "token-compare",
+      "number": 132,
+      "name": "Token compare",
+      "icon": "⚖️",
+      "tagline": "Put two tokens side by side",
+      "kind": "tool",
+      "category": "trading",
+      "status": "planned",
+      "summary": "Two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each.",
+      "page": null
+    },
+    {
+      "id": "unlock-calendar",
+      "number": 133,
+      "name": "Unlock calendar",
+      "icon": "🗓️",
+      "tagline": "See when locked tokens and pool shares unlock",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "A calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts.",
+      "page": null
+    },
+    {
+      "id": "health-light",
+      "number": 134,
+      "name": "Network health light",
+      "icon": "🚦",
+      "tagline": "A small light in every footer: is Koinos running fine?",
+      "kind": "upgrade",
+      "category": "network",
+      "status": "planned",
+      "summary": "A small green, yellow or red light in every page's footer shows if the network is healthy now, linking to the health board.",
+      "page": null,
+      "upgrades": "health-board"
+    },
+    {
+      "id": "journeys",
+      "number": 135,
+      "name": "Journeys",
+      "icon": "🧭",
+      "tagline": "Step 2 of 5: guided paths through several tools",
+      "kind": "upgrade",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Short guided paths across tools with \"Step 2 of 5\": stay safe, check a token, get paid, run a community, build an app.",
+      "page": null,
+      "upgrades": "site-tour"
+    },
+    {
+      "id": "backup-wallet",
+      "number": 136,
+      "name": "Backup wallet",
+      "icon": "🗝️",
+      "tagline": "A wallet a trusted person can open if you go quiet",
+      "kind": "tool",
+      "category": "create",
+      "status": "planned",
+      "summary": "A contract template: if the owner does nothing for a time they choose, a backup wallet they named can take over, for inheritance and lost keys. (Next-100 idea 18.)",
+      "page": null
+    },
+    {
+      "id": "big-holder-moves",
+      "number": 137,
+      "name": "Big holder moves",
+      "icon": "🐋",
+      "tagline": "See when big holders of a token move",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)",
+      "page": null
+    },
+    {
+      "id": "recurring-payments",
+      "number": 138,
+      "name": "Recurring payments",
+      "icon": "🔁",
+      "tagline": "Pay the same amount every week or month",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Set up a payment that repeats, like a subscription or allowance, that the payer can stop at any time. (Next-100 idea 31.)",
+      "page": null
+    },
+    {
+      "id": "other-languages",
+      "number": 139,
+      "name": "Other languages",
+      "icon": "🌍",
+      "tagline": "Use Koinos Tools in your own language",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "The site in other languages, starting with the most used tools and the safety words. (Next-100 idea 95.)",
+      "page": null
+    },
+    {
+      "id": "producer-setup-check",
+      "number": 140,
+      "name": "Producer setup checker",
+      "icon": "🛠️",
+      "tagline": "Check your block producer is set up right",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "Paste a producer address: is the producer key registered with the block production contract, is there enough VHP, and when was the last block made (read only).",
+      "page": null
+    },
+    {
+      "id": "spam-filter",
+      "number": 141,
+      "name": "Spam token filter",
+      "icon": "🧹",
+      "tagline": "Hide junk tokens airdropped to you",
+      "kind": "upgrade",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a \"show hidden\" switch.",
+      "page": null,
+      "upgrades": "portfolio"
+    },
+    {
+      "id": "lock-expiry-alerts",
+      "number": 142,
+      "name": "Liquidity lock expiry alerts",
+      "icon": "⏰",
+      "tagline": "A warning before a pool's locked shares unlock",
+      "kind": "upgrade",
+      "category": "developer",
+      "status": "planned",
+      "summary": "A new alert recipe that warns holders before a pool's locked shares unlock, the usual moment a project pulls its liquidity.",
+      "page": null,
+      "upgrades": "event-recipes"
+    },
+    {
+      "id": "incident-banner",
+      "number": 143,
+      "name": "Project incident banner",
+      "icon": "📢",
+      "tagline": "A warning on every tool when a project is hacked",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "When a project is hacked or paused, a warning shows on every tool that touches its contracts, from one checked list.",
+      "page": null
+    },
+    {
+      "id": "bug-bounty",
+      "number": 144,
+      "name": "Bug bounty board",
+      "icon": "🐞",
+      "tagline": "Rewards for people who find and fix bugs",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "Projects post rewards held in escrow; security researchers claim them for checked fixes.",
+      "page": null
+    },
+    {
+      "id": "job-board",
+      "number": 145,
+      "name": "Koinos job board",
+      "icon": "💼",
+      "tagline": "Small jobs and gigs paid in KOIN",
+      "kind": "tool",
+      "category": "network",
+      "status": "planned",
+      "summary": "People post tasks and gigs paid in KOIN, with escrow for the payment.",
+      "page": null
+    },
+    {
+      "id": "merchant-directory",
+      "number": 146,
+      "name": "Merchant directory",
+      "icon": "🏪",
+      "tagline": "Shops and sites that take KOIN",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "A list of shops and sites that take KOIN, each with a checked pay link or tip jar. Shops add themselves with a signed message.",
+      "page": null
+    },
+    {
+      "id": "testnet-faucet",
+      "number": 147,
+      "name": "Public testnet faucet",
+      "icon": "🚰",
+      "tagline": "Free test KOIN on the public testnet",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "Gives test KOIN on the public testnet, so builders can test there, not only on their own computer. Check first whether the community already runs one.",
+      "page": null
+    },
+    {
+      "id": "contract-playground",
+      "number": 148,
+      "name": "Contract playground",
+      "icon": "🧪",
+      "tagline": "Call any contract's read functions, no code",
+      "kind": "tool",
+      "category": "developer",
+      "status": "planned",
+      "summary": "A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.",
+      "page": null
+    },
+    {
+      "id": "invoice-tracker",
+      "number": 149,
+      "name": "Invoice tracker",
+      "icon": "🧾",
+      "tagline": "Track the Pay me links you sent: paid or not",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "For freelancers: the Pay me links you sent, with due dates, and paid or unpaid read from the chain.",
+      "page": null
     }
   ]
 }
