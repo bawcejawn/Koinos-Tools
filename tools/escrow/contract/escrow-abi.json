@@ -30,7 +30,7 @@
     "get_account_deals": {
       "argument": "escrow.account_list_args",
       "return": "escrow.deals",
-      "description": "Deals an account made or was named in (up to 50)",
+      "description": "Deals an account made or took (up to 50)",
       "entry_point": 1708006873,
       "read_only": true,
       "entry-point": "0x65ce1dd9",
@@ -61,6 +61,15 @@
       "entry_point": 594860311,
       "read_only": false,
       "entry-point": "0x2374d917",
+      "read-only": false
+    },
+    "cancel_to": {
+      "argument": "escrow.cancel_to_args",
+      "return": "escrow.deal",
+      "description": "Maker only: cancel and send the tokens to another wallet of yours (when your own address can not receive them)",
+      "entry_point": 2469063215,
+      "read_only": false,
+      "entry-point": "0x932aea2f",
       "read-only": false
     }
   },
@@ -315,6 +324,24 @@
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "cancel_to_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }

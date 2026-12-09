@@ -16,7 +16,7 @@
     "chain": "node tools/local-chain/src/cli.js start",
     "chain:fund": "node tools/local-chain/src/cli.js fund",
     "chain:stop": "node tools/local-chain/src/cli.js stop",
-    "test:chain": "node --test tools/local-chain/e2e/chain.e2e.js",
+    "test:chain": "npm run build:escrow-contract && node --test tools/local-chain/e2e/chain.e2e.js tools/local-chain/e2e/ignored-failure.e2e.js",
     "test:koilib-fixes": "node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js",
     "build:site": "node scripts/build-site.js",
     "test:allowances": "node --test tools/allowances/e2e/allowances.e2e.js",
@@ -132,6 +132,8 @@
     "test:official-links": "node --test tools/official-links/e2e/official-links.e2e.js",
     "test:predeploy-check": "node --test tools/predeploy-check/e2e/predeploy-check.e2e.js",
     "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js",
+    "build:game-kit-contract": "npm ci --prefix tools/game-kit/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/game-kit/contract",
+    "test:game-kit": "npm run build:game-kit-contract && node --test tools/game-kit/e2e/game-kit-chain.e2e.js tools/game-kit/e2e/game-kit.e2e.js",
     "test:connect-button-kit": "node --test tools/connect-button-kit/e2e/connect-button-kit.e2e.js"
   },
   "dependencies": {

@@ -1260,9 +1260,9 @@
       "tagline": "Ready contracts for daily check-ins and boards",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.",
-      "page": null
+      "page": "game-kit"
     },
     {
       "id": "why-wont-it-send",

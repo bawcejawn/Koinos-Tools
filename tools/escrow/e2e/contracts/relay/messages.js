@@ -14,5 +14,6 @@ export const MESSAGES = {
 };
 export const METHODS = [
   ['relay', 'relay_args', 'empty_object', false, 'Call target with args; fail if that call fails'],
+  ['try_relay', 'relay_args', 'empty_object', false, 'Call target with args and succeed even if that call fails (a caught failure)'],
 ];
 export const EVENTS = {};

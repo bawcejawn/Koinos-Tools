@@ -131,7 +131,7 @@ already has, and link to it or build on it rather than copy it.
 | 100 | 109 | Connect button kit: a drop-in connect button for apps: spots a missing Kondor, stops waiting after a few seconds and says what to do. [Page](https://bawcejawn.github.io/Koinos-Tools/connect-button-kit/), [code](tools/connect-button-kit/) | Developer | tool | live |
 | 101 | 110 | Mana budget helper: one function an app calls to tell a player how many actions their Mana allows now and when it refills. | Developer | tool | planned |
 | 102 | 111 | Fair game helpers: a small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged. | Developer | tool | planned |
-| 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. | Developer | tool | planned |
+| 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. [Page](https://bawcejawn.github.io/Koinos-Tools/game-kit/), [code](tools/game-kit/) | Developer | tool | live |
 | 104 | 113 | Why won't it send?: one page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana. | Wallet | tool | planned |
 | 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | planned |
 | 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
@@ -196,7 +196,7 @@ npm test              # run every test (also scans the repo for secrets)
 npm run check-secrets # only the secret scan
 npm run serve         # preview the website at http://localhost:8080
 npm run chain         # start the local test chain (see tools/local-chain/)
-npm run test:chain    # end-to-end test of the local chain (needs Docker)
+npm run test:chain    # end-to-end test of the local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:allowances # allowance checker end to end, with a browser test (needs Docker)
 npm run test:source-verification # source verification end to end, with a browser test (needs Docker)
 npm run verify-source -- rebuild-all # rebuild every verified contract from its source (needs Docker)

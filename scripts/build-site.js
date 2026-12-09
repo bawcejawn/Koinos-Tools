@@ -92,6 +92,7 @@ export const TOOL_SOURCES = [
   'tools/official-links/src',
   'tools/predeploy-check/src',
   'tools/glossary/src',
+  'tools/game-kit/src',
   'tools/connect-button-kit/src',
 ];
 

@@ -19,7 +19,10 @@ const NOW = Date.UTC(2026, 11, 8);
 
 test('the accepted build is exactly the published one', () => {
   const sha = readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim();
-  assert.deepEqual(ESCROW_RUNTIME, { [sha]: 'afp-escrow-fee/1' });
+  assert.deepEqual(ESCROW_RUNTIME, {
+    '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1', // live on Base: its deals stay usable
+    [sha]: 'afp-escrow-fee/2',
+  });
 });
 
 test('selectors and event topic match the contract', () => {
@@ -97,7 +100,7 @@ test('checkEvmEscrow: unknown code refused; the fee wallet must be the site\'s',
   if (!existsSync(file)) { t.skip('build the EVM contracts first (npm run build:htlc-evm; the e2e job does)'); return; }
   const built = JSON.parse(readFileSync(file, 'utf8'));
   const ok = await checkEvmEscrow('http://n', C, { feeTo: FEE.toLowerCase() }, opts({ code: built.runtime }));
-  assert.deepEqual([ok.ok, ok.template, ok.feeTo], [true, 'afp-escrow-fee/1', FEE]);
+  assert.deepEqual([ok.ok, ok.template, ok.feeTo], [true, 'afp-escrow-fee/2', FEE]);
   assert.match((await checkEvmEscrow('http://n', C, { feeTo: USDC }, opts({ code: built.runtime }))).reason, /different wallet/);
 });
 
@@ -159,4 +162,35 @@ test('checkEvmEscrow: the node must be on the picked chain and give a clear chai
   assert.equal(fresh.ok, true);
   assert.equal((await checkEvmEscrow('http://n', C, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).ok, false);
   assert.match((await checkEvmEscrowBuild('http://n', C, { feeTo: FEE }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).reason, /different wallet/);
+});
+
+// ---------- version 2 (audit 2026-12-08) ----------
+import { buildEvmCancelTo, checkEvmEscrowCreation } from '../src/evm-escrow.js';
+
+test('cancelTo: the selector, the id and the wallet; never the zero address or the escrow', () => {
+  const tx = buildEvmCancelTo(C, 7n, USDC);
+  assert.equal(tx.data, `${selector('cancelTo(uint256,address)')}${W(7)}${A(USDC)}`);
+  assert.throws(() => buildEvmCancelTo(C, 7n, C), /not the escrow/);
+  assert.throws(() => buildEvmCancelTo(C, 7n, '0x0000000000000000000000000000000000000000'), /zero address/);
+});
+
+test('AB-101: the creation check wants exactly the published creation code + fee wallet, in a transaction that made this address', async () => {
+  const BYTECODE = '0x6080aabb';
+  const HASH = `0x${'ab'.repeat(32)}`;
+  const want = `${BYTECODE}${A(FEE)}`;
+  const nodeOf = ({ tx, receipt }) => async (_url, init) => {
+    const { method } = JSON.parse(init.body);
+    const result = method === 'eth_getTransactionByHash' ? tx : receipt;
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }), { headers: { 'content-type': 'application/json' } });
+  };
+  const ok = { tx: { to: null, input: want }, receipt: { status: '0x1', contractAddress: C } };
+  const check = (o, extra = {}) => checkEvmEscrowCreation('http://n', C, HASH, { bytecode: BYTECODE, feeTo: FEE, ...extra }, { fetchFn: nodeOf(o) });
+  assert.deepEqual(await check(ok), { ok: true });
+  assert.match((await check({ ...ok, tx: { to: null, input: `${want}00` } })).reason, /not made with the published code/);
+  assert.match((await check(ok, { feeTo: USDC })).reason, /not made with the published code/);
+  assert.match((await check({ ...ok, tx: { to: USDC, input: want } })).reason, /did not create a contract by itself/);
+  assert.match((await check({ ...ok, receipt: { status: '0x1', contractAddress: USDC } })).reason, /did not create this address/);
+  assert.match((await check({ ...ok, receipt: { status: '0x0', contractAddress: C } })).reason, /did not create this address/);
+  assert.match((await check({ tx: null, receipt: null })).reason, /does not know that transaction/);
+  assert.match((await checkEvmEscrowCreation('http://n', C, 'nope', { bytecode: BYTECODE, feeTo: FEE })).reason, /not a transaction hash/);
 });
