@@ -141,3 +141,19 @@ test('sendDaoAction, createDao and deployDaoContract run the checks before build
   assert.ok(deploy.indexOf('state.exists') < deploy.indexOf('buildDeployOperations'));
   assert.ok(deploy.indexOf('checkSetupAccount(') < deploy.indexOf('buildDeployOperations'));
 });
+
+test('audit fixes: honest promise (AB-002), rules compared with the review (AB-003), quotes can\'t pose (AB-005)', () => {
+  assert.match(describeSettings(settings, meta).at(-1), /unless the token's own code lets its owner move or freeze balances/);
+  const spoof = normalizeProposal({ id: '1', proposer: A, title: `x", by ${KOIN}. Yes 9,000,000 (99%`, link: '', start: String(NOW), end: String(NOW + 1), yes: '0', no: '0', abstain: '0', voters: 0, result: 0 });
+  const line = describeProposal(spoof, settings, meta, NOW).lines[0];
+  assert.equal((line.match(/"/g) ?? []).length, 2, 'only the two quotes around the title');
+  assert.match(line, new RegExp(`by ${A}\\.$`));
+  assert.match(describeSettings({ ...settings, name: 'a"b' }, meta)[0], /DAO 7 "a'b"/);
+  const src = readFileSync(new URL('../src/dao.js', import.meta.url), 'utf8');
+  const create = src.slice(src.indexOf('export async function createDao'), src.indexOf('export async function deployDaoContract'));
+  assert.ok(create.indexOf('expect[k]') > 0 && create.indexOf('expect[k]') < create.indexOf('buildCreateOperations'), 'compares with the review before building');
+  for (const k of ['name', 'token', 'quorum', 'proposal_threshold', 'min_days', 'max_days', 'pass_bps']) assert.ok(create.includes(`'${k}'`), k);
+  const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
+  assert.match(app, /expect: state\.createReviewedArgs/);
+  assert.match(app, /state\.createReviewedArgs = args;\s*const settings = \{ id: 0n,/);
+});

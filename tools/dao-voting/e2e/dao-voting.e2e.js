@@ -21,6 +21,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 import { EVIL_TOKEN_ABI } from './contracts/evil-token/abi.js';
 import { DAO_VOTING_ABI } from '../src/abi.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
@@ -414,6 +415,32 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '1' });
     assert.equal((await readProposal({ provider, address: S, dao: D, id: 1n })).yes, before.yes + E8);
   });
+
+  // Audit AB-001: Koinos keeps a called contract's writes when it ends in a failure its caller ignores
+  // (tools/local-chain/e2e/ignored-failure.e2e.js). Both routes the audit named must leave every DAO usable.
+  for (const [how, name] of [[1, 'a voter contract whose authorize() fails'], [2, 'a voter contract whose authorize() calls vote itself']]) {
+    await t.test(`attack (AB-001): ${name}, called by a contract that ignores the failure, can't leave the DAOs busy`, async () => {
+      const X = await deployTest('ignore-fail', IGNORE_FAIL_ABI, { authorizes_call_contract: true });
+      await chain.fund(X, { koin: '10', token: '5' });
+      const x = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider });
+      const v = await op(S, 'vote', { dao: String(D), proposal: '1', voter: X, choice: 1, add: String(E8) });
+      const inner = how === 2 ? v.call_contract : { contract_id: S, entry_point: 0, args: '' };
+      assert.equal(await raw(carol, [(await x.functions.set_authorize({ how, target: S, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation]), 'ok');
+      const before = await readProposal({ provider, address: S, dao: D, id: 1n });
+      const ignoring = (await x.functions.call_ignore({ target: S, entry: v.call_contract.entry_point, args: v.call_contract.args }, { onlyOperation: true })).operation;
+      const result = await raw(carol, [ignoring]);
+      t.diagnostic(`AB-001 route ${how}: ${result === 'ok' ? 'the caller went on' : `whole transaction reverted: ${result.slice(0, 120)}`}`);
+      const after = await readProposal({ provider, address: S, dao: D, id: 1n });
+      // counted only what X really locked (its authorize said yes in route 2, so its own vote may stand)
+      const b = await readBallot({ provider, address: S, dao: D, id: 1n, voter: X });
+      assert.equal(after.yes - before.yes, b.weight);
+      assert.deepEqual([after.no, after.abstain, after.voters], [before.no, before.abstain, before.voters + (b.locked > 0n ? 1 : 0)]);
+      assert.ok(b.locked === 0n || b.locked === E8, `locked ${b.locked}`);
+      // the next transaction works: the lock was never stuck
+      await action(alice, { action: 'vote', id: 1n, choice: 'yes', amount: '1' });
+      assert.equal((await readProposal({ provider, address: S, dao: D, id: 1n })).yes, after.yes + E8);
+    });
+  }
 
   await t.test('attack: a token that keeps a fee on transfers can\'t back votes, and its DAO can\'t touch other DAOs\' tokens', async () => {
     const FEE = await deployTest('fee-token', FEE_TOKEN_ABI);

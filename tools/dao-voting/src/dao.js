@@ -23,7 +23,7 @@ export const TEMPLATE = 'koinos-tools-dao-voting/2';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
 // The one-contract-per-DAO build /1 never went to mainnet and was replaced by this shared one.
 export const TEMPLATE_CODE = Object.freeze({
-  '25151f24e039276ff181bcf7a81500871157fba5cfd7d67b458ef402632b677d': TEMPLATE,
+  '0f575740676f2da9fe999dc2fcba6a12c6623f81c5491b2069a59fcaa46f4712': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // The shared DAO contract on each network (Carl uploads it once on mainnet with Kondor).
@@ -32,7 +32,8 @@ export const DEPLOYMENTS = Object.freeze({ mainnet: null });
 export const CHOICES = Object.freeze({ 1: 'yes', 2: 'no', 3: 'abstain' });
 export const RESULTS = Object.freeze({ 0: 'not started', 1: 'voting', 2: 'passed', 3: 'rejected', 4: 'turnout too low' });
 const HOUR_MS = 3600 * 1000;
-const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
+// a " in a name or title could close the quotes around it and pose as another proposer or tally (audit AB-005)
+const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
 
 const daoContract = (address, provider) => new Contract({ id: address, abi: DAO_VOTING_ABI, provider });
 
@@ -130,7 +131,8 @@ export function describeSettings(s, meta) {
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
-    'Nobody can change these rules, and nobody can move the locked tokens except back to their owners.',
+    // audit AB-002: the contract can't stop a token whose own code lets its owner move or freeze balances
+    'Nobody can change these rules, and nobody can move the locked tokens except back to their owners, unless the token\'s own code lets its owner move or freeze balances.',
   ];
 }
 
@@ -341,7 +343,7 @@ export async function sendDaoAction({ provider, nodeUrl, signer, contract, dao, 
  * Makes a new DAO inside the shared contract, with its rules, signed and paid by the person (the creator). Costs a
  * little Mana, no upload. Returns { dao (its number), transactionId, blockNumber, rcUsed, settings }.
  */
-export async function createDao({ provider, nodeUrl, signer, contract, network, form, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function createDao({ provider, nodeUrl, signer, contract, network, form, verified = [], allowUnverified = false, expect = null, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -353,6 +355,10 @@ export async function createDao({ provider, nodeUrl, signer, contract, network, 
   const { args, problems } = readSetupForm(form ?? {}, meta);
   if (token === contract) problems.push('The token must be another contract, not the DAO contract.');
   if (problems.length) throw new Error(problems.join(' '));
+  // exactly the rules the person read (a token's decimals answer can change between the review and now: AB-003)
+  if (expect && ['name', 'token', 'quorum', 'proposal_threshold', 'min_days', 'max_days', 'pass_bps'].some((k) => String(expect[k]) !== String(args[k]))) {
+    throw new Error('These are not the rules you read (the token\'s answers changed?). Review them again. Nothing was sent.');
+  }
   const risky = unverifiedTokens([token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const operations = await buildCreateOperations(contract, { creator: me, ...args });

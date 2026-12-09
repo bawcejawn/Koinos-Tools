@@ -15,6 +15,7 @@ export const ABI_EXPORT = 'DAO_VOTING_ABI';
 export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
+  busy_lock: [[1, 'transaction', 'bytes']],
   balance_of_args: [[1, 'owner', 'address']],
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64'], [4, 'memo', 'string']],
 

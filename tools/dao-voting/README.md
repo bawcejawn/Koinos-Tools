@@ -17,6 +17,9 @@ https://bawcejawn.github.io/Koinos-Tools/dao-voting/
 - Every locked token is booked to one DAO, vote and voter, and only ever goes back to that voter. DAOs that use
   the same token share the contract's balance of it, but each transfer in and out is checked to the unit.
 - A vote records a decision; it does not move any money by itself.
+- Known limits (by design): tokens locked in the last block and taken back in the next keep their full weight;
+  the proposal threshold counts tokens held, not locked; DAO names aren't unique (share a DAO by its number or
+  link); tokens sent straight to the contract can never come out. See docs/mainnet-readiness.md.
 - **The DAO's token is trusted for every DAO that uses it.** A token with an owner who can pause, freeze,
   blacklist or tax transfers can lock or shrink the withdrawals of every DAO on that token, because they all
   share the contract's balance of it. That includes our own launch-token template if its owner marks the DAO

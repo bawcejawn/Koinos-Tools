@@ -12,7 +12,8 @@ import { kondorAccounts } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, createReviewed: null };
-const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
+// a " in a name or title could close the quotes around it and pose as other text (audit AB-005)
+const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -528,7 +529,8 @@ $('create').addEventListener('click', async () => {
     const key = JSON.stringify({ net: net.rpc, contract, me, form });
     if (state.createReviewed !== key) {
       state.createReviewed = key;
-      const settings = { name: args.name, token: args.token, proposalThreshold: BigInt(args.proposal_threshold), quorum: BigInt(args.quorum), minDays: args.min_days, maxDays: args.max_days, passBps: args.pass_bps };
+      state.createReviewedArgs = args;
+      const settings = { id: 0n, name: args.name, token: args.token, proposalThreshold: BigInt(args.proposal_threshold), quorum: BigInt(args.quorum), minDays: args.min_days, maxDays: args.max_days, passBps: args.pass_bps };
       const box = $('create-review');
       box.className = 'answer good';
       box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to make this DAO. Its rules can never change, not even by you:' })),
@@ -540,7 +542,7 @@ $('create').addEventListener('click', async () => {
     }
     const r = await createDao({
       provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, contract), contract, network: net.network, form,
-      verified: verifiedList(), allowUnverified: $('create-unverified-ok').checked,
+      verified: verifiedList(), allowUnverified: $('create-unverified-ok').checked, expect: state.createReviewedArgs,
       onStep: (s) => { step = s; say('create-status', { ...STEPS, check: 'Checking the network, the DAO contract and the token…', confirm: 'Finding your new DAO on the chain…' }[s] ?? s); },
     });
     unreviewCreate();

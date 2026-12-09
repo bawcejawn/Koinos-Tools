@@ -123,6 +123,14 @@
               }
             }
           },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
+          },
           "balance_of_args": {
             "fields": {
               "owner": {

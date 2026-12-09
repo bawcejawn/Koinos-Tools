@@ -191,7 +191,8 @@
         is not locked, so it limits who can start votes but not how many. It is uploaded with all three
         <code>authorizes_*</code> switches on, so the upload key can't move the locked tokens, send transactions as
         the contract or upload new code. Every locked token is booked to one DAO, vote and voter and only goes back to
-        that voter. Every change takes a reentrancy lock first.</p>
+        that voter. Every change takes a reentrancy lock first; the lock holds only for the transaction that took it, so a
+        failure some other contract ignores can never leave it stuck.</p>
       <p>Read a proposal from your own code (browser or Node.js; read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
 import { readProposal } from './tools/dao-voting/src/dao.js';

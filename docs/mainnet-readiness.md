@@ -187,9 +187,16 @@ note below). Carl's own audit bot also checks it before the upload.
 or tax transfers (including our launch-token template if the DAO contract is marked as a pool) can lock or
 shrink withdrawals for every DAO on it. The page warns on tokens off the verified list.
 
-No contract finding; double voting, flash votes and every edge time hold. Documented: a proposal
-threshold of 0 lets anyone start votes (spam), and the same tokens can start many proposals. Pick a real
-threshold for a real DAO.
+No contract finding; double voting and every edge time hold, and a vote can't be made and taken back in one
+transaction. Known limits (audit 2026-12-08, AB-008 and AB-011), by design:
+- Tokens locked in the last block before the end and taken back in the next block keep their full weight, so
+  borrowed or briefly held tokens can decide a close vote, and a block producer can order the last votes.
+- The proposal threshold checks the proposer's balance only (nothing is locked), so the same tokens can start
+  many proposals, and a threshold of 0 lets anyone start votes (spam). Pick a real threshold for a real DAO.
+- DAO names aren't unique (the newest is listed first), so share your DAO by its number or link.
+- Tokens sent straight to the DAO contract (not through vote) can never come out.
+- The busy lock is per transaction (AB-001): Koinos keeps a called contract's writes when it ends in a failure
+  its caller ignores (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag could have frozen every DAO.
 
 ### Community polls (no contract change, one note)
 
@@ -366,6 +373,10 @@ different from what is written here.
 4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull
    request, and the page then uses it.
+6. Before anyone uses it (audit AB-007): open the new account on an explorer and check it has exactly ONE
+   transaction, holding ONE upload_contract operation and nothing else (no approve, no transfer). A copy of our code
+   uploaded together with an approve would pass the page's code check. The pull request that adds the address
+   also pins it, so the page then refuses look-alike copies.
 
 **Per-person contracts** (launch token, token lock, multisig, polls) need no upload from you. The DAO
 voting contract is shared: one upload, then every DAO is made inside it. Anyone

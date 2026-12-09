@@ -37,6 +37,8 @@ test('entry points are the first 4 bytes of sha256(method name)', () => {
 test('the page offers exactly the build CI makes', () => {
   assert.equal(read('wasm.sha256').trim(), TEMPLATE_SHA256);
   assert.equal(TEMPLATE_CODE[TEMPLATE_SHA256], TEMPLATE);
+  // only one accepted build: an extra one could slip in with CI still green (audit AB-010)
+  assert.equal(Object.keys(TEMPLATE_CODE).length, 1);
   assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
 });
 
@@ -100,4 +102,15 @@ test('the page code refuses set-up accounts that sent anything, and deposits int
   const lib = readFileSync(new URL('../src/dao.js', import.meta.url), 'utf8');
   assert.match(lib, /await checkSetupAccount\(provider, /);
   assert.match(lib, /await assertNoAllowances\(provider, /);
+});
+
+test('the busy lock holds the transaction id, and nothing ends in a catchable failure (audit AB-001)', () => {
+  // Koinos keeps a called contract's writes when it ends in a failure its caller ignores
+  // (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag could freeze every DAO forever.
+  assert.match(src, /lock: Storage\.Obj<dao\.busy_lock>/);
+  assert.match(src, /function txId\(\): Uint8Array \{\s*const v = System\.getTransactionField\("id"\);/);
+  assert.match(src, /System\.require\(!Arrays\.equal\(this\.lock\.get\(\)!\.transaction, id\), "busy: try again"\)/);
+  assert.doesNotMatch(src, /this\.lock\.get\(\)!\.value/);
+  assert.doesNotMatch(src, /System\.fail\(/);
+  assert.match(read('messages.js'), /busy_lock: \[\[1, 'transaction', 'bytes'\]\]/);
 });
