@@ -1,0 +1,101 @@
+{
+  "$comment": "Koinos facts for AI helpers (item 66): hand-checked lessons this repo learned the hard way, each with the file in this repo that shows or tests it. Keep each fact one or two plain sentences. tests/ and tools/chain-memory/test/ai-facts.test.js check every source exists.",
+  "facts": [
+    {
+      "id": "live-koin-address",
+      "topic": "tokens",
+      "fact": "The live KOIN token on mainnet is 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK. 15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL is the OLD genesis KOIN that still answers with the same name: never use it. VHP also has old genesis copies; the live VHP is 12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq.",
+      "source": "site/token-list/mainnet.json"
+    },
+    {
+      "id": "decimals",
+      "topic": "tokens",
+      "fact": "KOIN and VHP have 8 decimals: 1 KOIN = 100,000,000 satoshi. Amounts on chain are whole numbers (uint64) and travel in JSON as strings. Always read a token's decimals() rather than assuming 8.",
+      "source": "tools/kit/src/chain-read.js"
+    },
+    {
+      "id": "base64-padding",
+      "topic": "json-rpc",
+      "fact": "Koinos JSON-RPC refuses unpadded base64 arguments whose length is not a multiple of 4 (\"Unable to translate request\"). Send base64url WITH '=' padding, as koilib does.",
+      "source": "tools/kit/README.md"
+    },
+    {
+      "id": "public-node-bursts",
+      "topic": "json-rpc",
+      "fact": "Public nodes such as api.koinos.io rate-limit bursts, and the refusal has no CORS header, so a browser sees only \"Failed to fetch\", never 429. Keep about 3 reads in flight, retry with growing jittered waits, and show a failed read as \"did not load\", never as a finding.",
+      "source": "tools/kit/src/chain-read.js"
+    },
+    {
+      "id": "read-compute-limit",
+      "topic": "json-rpc",
+      "fact": "A read_contract call that scans many storage entries (about 100) fails with \"compute bandwidth limit exceeded\", even though it is a read. Page through big lists in smaller pieces (about 50) and halve the page size on that error.",
+      "source": "tools/airdrop-claims/src/claims.js"
+    },
+    {
+      "id": "mana",
+      "topic": "mana",
+      "fact": "Mana is the KOIN in an account, used as fuel: spending it does not spend the KOIN, and it refills over about 5 days. A transaction's rc_limit is the most Mana it may use; if you leave it out, koilib 10 offers all the payer's Mana.",
+      "source": "tools/koilib-fixes/README.md"
+    },
+    {
+      "id": "mana-held-60-blocks",
+      "topic": "mana",
+      "fact": "The mempool holds a transaction's whole rc_limit for about 60 blocks, even after it is in a block, so a second send right after can fail for lack of Mana. Estimate first with a dry run (broadcast false) and set rc_limit a little above the estimate.",
+      "source": "docs/research/fast-back-to-back-transactions.md"
+    },
+    {
+      "id": "pending-nonce",
+      "topic": "transactions",
+      "fact": "For back-to-back sends, use mempool.get_pending_nonce, not the chain nonce: koilib 10's getNextNonce reads the chain nonce, so a second quick send is refused. A dry run only accepts the chain nonce + 1. At most 10 transactions can wait per account.",
+      "source": "docs/research/fast-back-to-back-transactions.md"
+    },
+    {
+      "id": "upload-cost",
+      "topic": "mana",
+      "fact": "Uploading contract code costs Mana by size: the 64,350-byte BUN token took 47.28 KOIN of Mana on mainnet on 2026-12-07. KOIN sent to an account whose code is then sealed can never be moved out again.",
+      "source": "docs/research/chain-memory.md"
+    },
+    {
+      "id": "signature-covers-every-call",
+      "topic": "contracts",
+      "fact": "A wallet's signature on a transaction satisfies require_authority in EVERY contract that transaction calls. For owner-only actions also check that the caller is empty (called directly) or is the owner.",
+      "source": "tools/multisig/contract/assembly/Multisig.ts"
+    },
+    {
+      "id": "allowances-survive-sealing",
+      "topic": "contracts",
+      "fact": "Token allowances an account's key gave BEFORE that account became a sealed contract still work afterwards, because tokens check the allowance, not the account's code. Check an account has no allowances before turning it into a contract.",
+      "source": "tools/allowances/README.md"
+    },
+    {
+      "id": "sdk-buffer",
+      "topic": "contracts",
+      "fact": "The AssemblyScript SDK's system call buffer is 1024 bytes by default, so bigger answers fail. Call System.setSystemBufferSize with a bigger size in contracts that pass large lists.",
+      "source": "tools/airdrop-claims/contract/assembly/index.ts"
+    },
+    {
+      "id": "untrusted-abi",
+      "topic": "security",
+      "fact": "koilib 10.0.0's browser bundle carries protobufjs older than 7.5.5 (CVE-2026-41242): crafted type names in an ABI can run code. In a browser never give koilib's Serializer or Contract an ABI read from the chain or typed by a person; use ABIs you ship yourself.",
+      "source": "docs/upstream/koilib-proposal.md"
+    },
+    {
+      "id": "uint64-long",
+      "topic": "security",
+      "fact": "koilib's browser bundle loses uint64 precision unless the 'long' library loads first (2^64-1 can encode as 0). Load long before koilib and check big amounts survive encoding.",
+      "source": "tools/allowances/README.md"
+    },
+    {
+      "id": "kondor-encoding",
+      "topic": "wallets",
+      "fact": "Kondor can return its own encoding of a transaction you asked it to sign. Check the signed transaction's operations, chain id, rc_limit and nonce against what you built before sending it.",
+      "source": "tools/token-lock/src/lock.js"
+    },
+    {
+      "id": "koincity-gone",
+      "topic": "apps",
+      "fact": "KoinCity no longer exists. Its staking and lock contracts are still on chain, so leftover stakes can still be viewed and withdrawn on chain (the Koinos Tools KoinCity stakes page does this), but never send anyone to the KoinCity site.",
+      "source": "tools/koincity-stakes/README.md"
+    }
+  ]
+}

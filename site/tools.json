@@ -689,9 +689,9 @@
       "tagline": "One file that teaches AI helpers the facts about Koinos",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Part of Chain memory.",
-      "page": null,
+      "page": "chain-memory",
       "upgrades": "chain-memory"
     },
     {
@@ -715,9 +715,9 @@
       "tagline": "Can someone mint, pause, block or change this contract?",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).",
-      "page": null
+      "page": "contract-safety"
     },
     {
       "id": "address-poisoning",
@@ -740,9 +740,9 @@
       "tagline": "Checked websites and contracts for every Koinos project",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "One checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins.",
-      "page": null
+      "status": "live",
+      "summary": "One checked list of each Koinos project's real websites and contracts, as an open file other tools use, plus paste any link to see if it is real or a look-alike. Fake sites are the top way people lose coins.",
+      "page": "official-links"
     },
     {
       "id": "report-scam",
@@ -803,9 +803,9 @@
       "tagline": "Get an email when your wallet gives a new approval",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
-      "page": null,
+      "page": "event-recipes",
       "upgrades": "event-recipes"
     },
     {
@@ -816,9 +816,9 @@
       "tagline": "Check a contract for known Koinos traps before uploading",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.",
-      "page": null
+      "page": "predeploy-check"
     },
     {
       "id": "shop-checkout",
