@@ -449,6 +449,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "starter-app",
+  "page": "starter-app",
+  "name": "Starter app",
+  "icon": "🚀",
+  "tagline": "A small ready Koinos app to build on",
+  "category": "developer"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",
