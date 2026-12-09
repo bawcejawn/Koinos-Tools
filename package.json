@@ -141,7 +141,8 @@
     "test:which-wallet": "node --test tools/which-wallet/e2e/which-wallet.e2e.js",
     "test:get-koin": "node --test tools/get-koin/e2e/get-koin.e2e.js",
     "test:connect-button-kit": "node --test tools/connect-button-kit/e2e/connect-button-kit.e2e.js",
-    "test:site-tour": "node --test tools/site-tour/e2e/site-tour.e2e.js"
+    "test:site-tour": "node --test tools/site-tour/e2e/site-tour.e2e.js",
+    "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
