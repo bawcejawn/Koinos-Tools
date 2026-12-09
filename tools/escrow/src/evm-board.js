@@ -16,7 +16,7 @@ import { checkEvmEscrow, readEvmDeal } from './evm-escrow.js';
 export const BOARD_RUNTIME = Object.freeze({
   // audit 2026-12-08 (AB-103, AB-104): the lists pages read hold only open entries; at most 3 messages per wallet on
   // one listing. Never deployed before this build.
-  '010fabd1ba9a661a417514ed54ce018dd86cfe6adeb391e8764cf1a5966b61cb': 'afp-board/1',
+  'ffe1702630c9f4a6a4e26682b73ee4735539c938495447fadf12977645f05751': 'afp-board/1',
 });
 export const BOARD_KIND = Object.freeze({ escrow: 1, crossChain: 2, message: 3 });
 export const BOARD_MAX_DAYS = 30;

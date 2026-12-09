@@ -189,6 +189,27 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     assert.equal(BigInt(await evm.raw('eth_call', [{ to: BOARD, data: `${BOARD_SEL.openReplyCount}${word(paid)}` }, 'latest'])), 30n, 'cancelled messages left the list');
   });
 
+  await t.test('expired messages leave their listing\'s list as new messages come (each message sweeps 3 earlier ones)', async () => {
+    await post(C, { kind: 2, note: 'answer me', days: 30 });
+    const target = await count();
+    const senders = evm.accounts.slice(5, 8).map((a) => a.toLowerCase());
+    for (let i = 0; i < 9; i++) await post(senders[i % 3], { kind: 3, refId: target, note: `old ${i}`, days: 1 });
+    const replyCount = async () => BigInt(await evm.raw('eth_call', [{ to: BOARD, data: `${BOARD_SEL.openReplyCount}${word(target)}` }, 'latest']));
+    assert.equal(await replyCount(), 9n);
+    await evm.later(2 * 86400);
+    // each new message checks 3 entries of the list (open ones are stepped over): within 6 new messages every expired
+    // one is gone, with nobody calling prune
+    const fresh = evm.accounts.slice(8, 14).map((a) => a.toLowerCase());
+    let sent = 0;
+    while (sent < 6 && await replyCount() !== BigInt(sent)) await post(fresh[sent], { kind: 3, refId: target, note: `new ${sent++}`, days: 2 });
+    assert.equal(await replyCount(), BigInt(sent), `the 9 expired messages were swept out by ${sent} new ones`);
+    assert.ok(sent >= 3 && sent <= 6);
+    const r = await readEvmReplies(evm.url, BOARD, target, { nowMs: await now(), details: true });
+    assert.equal(r.list.length, sent);
+    assert.ok(r.list.every((l) => l.note.startsWith('new')));
+    assert.equal(r.complete, true);
+  });
+
   await t.test('AB-103: cancelled or expired paid spam can never push open listings out of view', async () => {
     await post(C, { kind: 2, note: 'the real offer', fee: USD });
     const real = await count();

@@ -116,9 +116,10 @@ cross-chain pages, the twin of A Few Pools' Koinos offer board:
   each listing (`openReplyCount(id)`, `getOpenReplies(id, skip, limit)`) sit in separate lists, so free messages can
   never push paid listings out of view, and ended listings cannot bury new ones (AB-103, AB-104). A cancelled entry
   leaves its list at once. An expired one leaves when its lister next posts or cancels, through `prune(ids)` (anyone,
-  up to 50 ids; pages get the ids to prune from the reads), and for paid listings also when a post sweeps past it (3
-  per post). The library reads every page of a list at one block, so nothing moves between pages.
-- Messages are free, so many throwaway wallets can still flood one listing's messages (3 each). Pages read up to 200
+  up to 50 ids; pages get the ids to prune from the reads), and when a post sweeps past it: every post checks 3 paid
+  listings, and every message also checks 3 earlier messages on the same listing, so expired messages can't pile up.
+  The library reads every page of a list at one block, so nothing moves between pages.
+- Messages are free, so many throwaway wallets can still flood one listing with OPEN messages (3 each). Pages read up to 200
   messages and must say when there are more (`readEvmReplies(..., { details: true })` gives `complete`). Paid
   listings cost at least $1 each, and pages read up to 2000 of them.
 - Several wallets can list the same escrow deal, so pages show a kind 1 listing only after `checkEvmListing`: the

@@ -16,8 +16,9 @@ pragma solidity 0.8.28;
 ///    maker's). Only the lister can cancel; the fee is not returned.
 ///  - Only OPEN entries are kept in the lists pages read (audit 2026-12-08, AB-103/AB-104): open paid listings
 ///    (kinds 1 and 2, getOpenListings) and, per listing, its open messages (getOpenReplies). A cancelled entry leaves
-///    its list at once; an expired one leaves when its lister next posts or cancels, when anyone calls prune, or (paid
-///    listings only) when a post sweeps past it. So cancelled or expired spam can never push open listings out of the page's view, and free
+///    its list at once; an expired one leaves when its lister next posts or cancels, when anyone calls prune, or when a
+///    post sweeps past it (every post checks 3 paid listings; every message also checks 3 earlier messages on the same
+///    listing). So cancelled or expired spam can never push open listings out of the page's view, and free
 ///    messages never mix with paid listings. A wallet may have at most 3 open messages on one listing.
 ///  - feeTo, feeToken and minFee are set once when the contract is put on a chain and can never change. No owner, no
 ///    pause, no upgrade.
@@ -66,6 +67,7 @@ contract OfferBoard {
     // written through the storage reference _clean returns (Slither does not follow it)
     // slither-disable-next-line uninitialized-state
     mapping(address => uint256[]) private openOf; // may hold closed ids; cleaned on every post and cancel
+    mapping(uint256 => uint256) private replySweepAt; // listing or message id -> where its next message sweep starts
 
     event Listed(uint256 indexed id, address indexed lister, uint8 indexed kind, address refContract, uint256 refId, uint64 expires, uint256 paid);
     event Cancelled(uint256 indexed id, address indexed lister);
@@ -127,6 +129,20 @@ contract OfferBoard {
         sweepAt = i;
     }
 
+    // the same for the message list of `ref`: each new message checks SWEEP of its earlier ones, so expired messages
+    // from wallets that never come back still leave (free messages can't pile up on a listing)
+    function _sweepReplies(uint256 ref) private {
+        uint256[] storage list = openRepliesOf[ref];
+        uint256 i = replySweepAt[ref];
+        for (uint256 k = 0; k < SWEEP && list.length > 0; k++) {
+            if (i >= list.length) i = 0;
+            uint256 id = list[i];
+            if (_isOpen(listings[id])) i++;
+            else _drop(id);
+        }
+        replySweepAt[ref] = i;
+    }
+
     /// @notice Anyone: take closed (cancelled or expired) entries out of the open lists. Open ones are left alone.
     function prune(uint256[] calldata ids) external {
         require(ids.length <= MAX_READ, "at most 50 at a time");
@@ -161,6 +177,7 @@ contract OfferBoard {
         }
 
         _sweep();
+        if (kind == MESSAGE) _sweepReplies(refId);
         _checkMine(kind, refContract, refId);
 
         id = ++listingCount;
