@@ -315,6 +315,12 @@ export const CHAPTERS = [
         },
       },
       {
+        id: 'koinos-card',
+        text: 'Sam makes a Koinos card: @sam, a QR code, a Pay me button. Now Sam shares one short link instead of a long address.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['phonebig'], say: 'Scan me!' },
+        tools: ['koinos-card'],
+      },
+      {
         id: 'wallet-proof',
         text: "Sam won the cupcake contest and a Bake-off spot! The host asks: is that wallet really yours? Sam signs a note. No coins move, and the host sees a green tick.",
         scene: { bg: 'market', cast: ['sam:phone:happy', 'lee:cheer'], props: ['phonebig'], say: 'It is mine!' },
