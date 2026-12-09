@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Game kit · Koinos Tools</title>
+  <meta name="description" content="Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧩</span><h1>Game kit</h1></div>
+    <p class="tagline">Ready contracts for daily check-ins and boards.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Sealed: nobody can change it</li><li>Holds no tokens</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One small contract per game that remembers, for every wallet that plays: daily check-ins and streaks, badges, and top-10 scoreboards. Games here share it instead of each writing their own.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Streaks and boards kept on the chain can't be quietly edited by anyone. The contract is sealed for good and never touches tokens, so there is nothing in it to steal.</p>
+        <p class="example"><strong>Example:</strong> you play a daily game, check in five days in a row, and this page shows your 5-day streak and that two more days earn the 7-day badge.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste the game's address (the game shows it).</li>
+      <li>Press <strong>Connect wallet</strong>, or paste a player's address (optional).</li>
+      <li>Press <strong>Show</strong>: the game's top 10 for this week, and the player's streak and badges.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Game kit">
+      <div class="form">
+        <label for="game">Game address</label>
+        <input id="game" type="text" placeholder="1... (the game contract)" autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="address">Player (optional)</label>
+        <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="board">Board</label>
+        <input id="board" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="20">
+        <button id="check" type="button">Show</button>
+      </div>
+      <p class="hint">The board number is the game's choice: this week's number is filled in, the way the games here use it.</p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden></div>
+      <div id="board-box" hidden>
+        <h3 id="board-title">Top 10</h3>
+        <ol id="board-list" class="game-board"></ol>
+        <p id="board-rule" class="hint"></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Add check-ins and a scoreboard to your own game (Node.js 22 or a browser with koilib). The player signs in their own wallet.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { readBoard, weekBoard } from './tools/game-kit/src/game-kit.js';
+import { sendGameAction } from './tools/game-kit/src/send.js';
+
+const reader = createReader({ network: 'mainnet' });
+const game = '1...your game address';
+// provider: a koilib Provider; signer: the player's wallet (Kondor's signer in a browser)
+// check in once a day, then post this week's score (signer: the player's wallet)
+await sendGameAction({ provider, reader, signer, game, network: 'mainnet', action: 'check_in' });
+await sendGameAction({ provider, reader, signer, game, network: 'mainnet', action: 'post_score', args: { board: weekBoard(Date.now()), score: 420 } });
+console.log((await readBoard(reader, game, weekBoard(Date.now()))).entries);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>One contract per game (template koinos-tools-game-kit/1), put on the chain from a new, empty account with every "authorizes" switch on. Its authorize always says no, so nobody can upload new code or act as it. A new version is a new game.</li>
+        <li>Check-ins: once per UTC day, signed by the player. The very next day grows the streak, a gap restarts it. Streaks of 3, 7, 30 and 100 days earn badges 1 to 4 for good; the owner names badges 5 to 63.</li>
+        <li>Boards: any number the game picks. Each keeps every wallet's best and the top 10, best first; on a tie the earlier score stays ahead. Scores come from each player (just for fun) or only from the owner, fixed at set-up, with an optional highest score; the owner can take a cheat's score off.</li>
+        <li>The new game account pays its own set-up Mana and, once sealed, nothing can ever move out of it: give it only the KOIN the Mana needs.</li>
+        <li>This page only reads: the code fingerprint and seal, then the game's read functions, decoded with fixed code. It never signs anything.</li>
+        <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>No shared check-in or scoreboard contract was found for Koinos (see docs/research/game-kit.md); daily check-ins and leaderboards are common on other chains, and this code is our own.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/game-kit">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

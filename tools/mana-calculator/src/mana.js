@@ -29,8 +29,13 @@ function toRc(name, value) {
 
 // "1.5" -> 150000000n. Plain decimal numbers only (commas as thousands separators are allowed).
 // Throws a plain-words Error for anything else.
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 export function parseAmount(text) {
-  const clean = String(text ?? '').trim().replace(/,/g, '');
+  const typed = String(text ?? '').trim();
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new Error('Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).');
+  const clean = typed.replace(/,/g, '');
   if (!/^\d{1,12}(\.\d{0,8})?$/.test(clean) && !/^\.\d{1,8}$/.test(clean)) {
     throw new Error('Type a number, like 25 or 0.5 (at most 8 digits after the point).');
   }

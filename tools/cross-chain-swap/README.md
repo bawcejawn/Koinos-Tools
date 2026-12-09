@@ -30,10 +30,10 @@ a node chosen by someone else could show a lock that does not exist.
 
 | Path | What it is |
 |---|---|
-| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/1`). One shared contract per network; no owner, no fee, code can never change. |
+| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/2`). One shared contract per network; no owner, no fee, code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
-| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/2`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
+| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/3`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
 | `evm/build.js`, `evm/runtime.sha256` | Pinned solc build; fingerprint of the deployed code. Pages accept only contracts whose code matches. |
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
 | `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |
@@ -142,7 +142,10 @@ own service before you confirm.
 `MAINNET.swaps` in `src/chains.js` is `false`. While off: no new lock on any mainnet (the library refuses, the
 page's "Real money" choice is greyed out). Claims, refunds and `payOut` are never blocked, so turning it off again
 never traps coins. On mainnet only the listed contracts (`DEPLOYMENTS`) and known tokens (each chain's own coin,
-Circle's USDC, KOIN) are allowed. To go live (Carl's steps; Claude never deploys on mainnet):
+Circle's USDC, KOIN) are allowed: an offer link naming another contract is refused when it is read (`checkOffer`),
+when the page checks its contracts (`assertListedContract`), and again on every new lock and approval
+(`assertCanLock(chain, { contract })`), because a copy put on chain by other creation code can hold planted locks
+(audit AFP-O01). To go live (Carl's steps; Claude never deploys on mainnet):
 
 1. Deploy the contracts yourself from the page's "Put the swap contract on a network" section (pick a chain marked
    MAINNET and tick the real-money box), on Koinos and each EVM chain you want.

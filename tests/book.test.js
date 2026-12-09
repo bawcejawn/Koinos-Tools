@@ -297,3 +297,21 @@ test('book review fixes: practice coins say "practice", Coming soon is a few car
   assert.match(css, /\.ws-coin\.practice \{[^}]*dashed/);
   assert.match(css, /\.ws-copy, \.ws-fix, \.read-btn, \.contents > summary, \.book-top button, \.book-nav button \{ min-height: 44px; \}/);
 });
+
+// Carl, 2026-12-08: anything bad shows light red, never green. A warning (⚠️, ❌, 🚫) must not use the "good" class.
+test('warnings in the book never show in green', () => {
+  const src = readFileSync(new URL('site/book/actions.js', root), 'utf8');
+  for (const [i, line] of src.split('\n').entries()) {
+    if (/act-say good/.test(line) && !/act-say oops/.test(line)) assert.doesNotMatch(line, /⚠️|❌|🚫/u, `actions.js line ${i + 1}`);
+  }
+  const book = readFileSync(new URL('site/book/book.js', root), 'utf8');
+  assert.match(book, /\(⚠️\|❌\|🚫\)/u, 'flash messages that start with a warning use the oops (light red) style');
+  const css = readFileSync(new URL('site/book/book.css', root), 'utf8');
+  assert.match(css, /\.act-say\.oops[^{]*\{[^}]*#fde8e6/, 'oops is light red');
+});
+
+test('the story links to the real Knode Games', () => {
+  const p = pages.find((x) => x.id === 'game-time');
+  assert.ok(p, 'game-time page');
+  assert.equal(new URL(p.also[0].href).host, 'knodegames.com');
+});

@@ -71,7 +71,9 @@ test('mainnet: the page switch is off and disabled unless chains.js switches mai
   assert.match(page, /<input type="checkbox" id="mainnet-ok" disabled>/);
   assert.match(app, /return MAINNET\.swaps === true && chainsFor\('mainnet'\)\.length >= 2;/);
   assert.match(app, /if \(network === 'mainnet' && \(!mainnetReady\(\) \|\| !\$\('mainnet-ok'\)\.checked\)\) \{/);
-  assert.match(app, /assertCanLock\(chain\);\s*if \(!sameAddress\(token, NATIVE\)\)/);
+  assert.match(app, /assertCanLock\(chain, \{ contract \}\);\s*if \(!sameAddress\(token, NATIVE\)\)/);
+  // AFP-O01: an offer's contracts are checked against the listed ones on a mainnet before anything is read
+  assert.match(app, /async function checkContract\(chain, address\) \{\s*\/\/[^\n]*\n\s*try \{\s*assertListedContract\(chain, address\);/);
   assert.match(app, /if \(isMainnet\(chain\) && !\$\('deploy-mainnet-ok'\)\.checked\) throw/);
 });
 

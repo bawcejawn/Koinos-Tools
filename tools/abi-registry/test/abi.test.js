@@ -48,12 +48,24 @@ test('normalizeAbi keeps only what an ABI needs, and refuses broken or hostile A
     [JSON.parse('{"methods":{},"koilib_types":{"nested":{"a":{"__proto__":{"polluted":1}}}}}'), /forbidden key: __proto__/],
     [{ methods: {}, koilib_types: { nested: { a: { constructor: { prototype: {} } } } } }, /forbidden key/],
     [{ methods: {}, koilib_types: JSON.parse(`${'{"a":'.repeat(50)}1${'}'.repeat(50)}`) }, /too deeply/],
+    // AB-043: crafted type names (CVE-2026-41242) are refused anywhere in koilib_types.
+    [{ methods: {}, koilib_types: { nested: { 'a(){process.exit()}': { fields: {} } } } }, /not allowed/],
+    [{ methods: {}, koilib_types: { nested: { a: { fields: { 'x;alert(1)': { type: 'string', id: 1 } } } } } }, /not allowed/],
+    [{ methods: {}, koilib_types: { nested: { a: { fields: { x: { type: 'string){alert(1)}//', id: 1 } } } } } }, /not allowed/],
+    [{ methods: {}, koilib_types: { nested: { a: { fields: { x: { keyType: 'a b', type: 'string', id: 1 } } } } } }, /not allowed/],
+    [{ methods: {}, koilib_types: { nested: { a: { options: { go_package: 'x"+alert(1)+"' } } } } }, /not allowed/],
+    [{ methods: {}, koilib_types: { nested: { a: { options: { go_package: 'line\nbreak' } } } } }, /not allowed/],
     [{ methods: {}, events: { e: {} } }, /no type/],
     [{ methods: {}, events: [] }, /events/],
     ['x'.repeat(MAX_ABI_BYTES + 1), /too big/],
     [{ methods: Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`m${i}`, { entry_point: i }])) }, /more than 300/],
   ];
   for (const [input, message] of bad) assert.throws(() => normalizeAbi(input), message, JSON.stringify(input).slice(0, 80));
+});
+
+test('real koilib_types pass the type name guard (AB-043)', () => {
+  const abi = normalizeAbi({ methods: {}, koilib_types: { nested: { koinos: { options: { go_package: 'github.com/koinos/koinos-proto-golang/koinos/token' }, nested: { token: { nested: { balance: { fields: { value: { type: 'uint64', id: 1, options: { jstype: 'JS_STRING' } }, owner: { type: '.koinos.Address', id: 2, options: { '(btype)': 'ADDRESS' } } } } } } } } } } });
+  assert.ok(abi.koilib_types.nested.koinos);
 });
 
 test('long descriptions are cut, not refused', () => {
