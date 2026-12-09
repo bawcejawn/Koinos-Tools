@@ -251,7 +251,7 @@ npm run test:kit      # starter kit end to end: two new tools on a copy of the r
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
-npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
+npm run test:address-book # address book and address check end to end, plus its page in a browser, plus the poisoning alarm with a pretend node (needs Docker)
 npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
@@ -318,6 +318,7 @@ npm run build:game-kit-contract # build the game kit contract (used by test:game
 npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
 npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
+npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
 npm run test:which-wallet # Which wallet should I use? in a browser: wallet cards, the three-question picker, a shared pick link, no node read (needs Playwright's Chromium)
 ```
 

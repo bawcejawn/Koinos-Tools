@@ -39,6 +39,9 @@ test('local chain end to end', { timeout: 20 * 60_000 }, async (t) => {
   });
 
   await t.test('empty blocks keep coming when idle', async () => {
+    // The last block with transactions may still be waiting for the account history service (on a busy CI
+    // runner that can take many seconds); idle starts once that block is done.
+    await chain.queue;
     const before = Number((await chain.provider.getHeadInfo()).head_topology.height);
     await new Promise((r) => setTimeout(r, 7000));
     const after = Number((await chain.provider.getHeadInfo()).head_topology.height);

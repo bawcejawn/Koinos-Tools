@@ -91,7 +91,7 @@
     "ai-facts": "node tools/chain-memory/src/ai-facts.js",
     "test:chain-memory-refresh": "node --test tools/chain-memory/e2e/refresh.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
-    "test:address-book": "node --test tools/address-book/e2e/address-book.e2e.js",
+    "test:address-book": "node --test --test-concurrency=1 tools/address-book/e2e/address-book.e2e.js tools/address-book/e2e/poisoning.e2e.js",
     "test:wallet-connect": "node --test --test-concurrency=1 tests/e2e/wallet-connect.e2e.js tests/e2e/kondor-miss.e2e.js",
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
@@ -136,6 +136,7 @@
     "test:game-kit": "npm run build:game-kit-contract && node --test tools/game-kit/e2e/game-kit-chain.e2e.js tools/game-kit/e2e/game-kit.e2e.js",
     "test:why-wont-it-send": "node --test tools/why-wont-it-send/e2e/why-wont-it-send.e2e.js",
     "test:mana-budget": "node --test tools/mana-budget/e2e/mana-budget.e2e.js",
+    "test:fair-game-helpers": "node --test tools/fair-game-helpers/e2e/fair-game-helpers.e2e.js",
     "test:which-wallet": "node --test tools/which-wallet/e2e/which-wallet.e2e.js"
   },
   "dependencies": {

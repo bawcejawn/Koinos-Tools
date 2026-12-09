@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Contract, Provider } from 'koilib';
 import { readCodeInfo } from '../../source-verification/src/verify.js';
 import { KOINOS_ADDRESS, MAINNET_CHAIN_ID, readChainId, readTokenInfo } from './token-list.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 export const KOINDX_PAIRS = 'https://api.koindx.com/v2/pairs';
@@ -113,7 +114,7 @@ export async function discover({ nodes = NODES, log = console.log, fetchFn = glo
   let url;
   for (const candidate of nodes) {
     try {
-      if ((await readChainId(candidate, { fetchFn })) === MAINNET_CHAIN_ID) { url = candidate; break; }
+      if (isMainnetChainId(await readChainId(candidate, { fetchFn }))) { url = candidate; break; }
     } catch (e) {
       log(`${candidate}: ${e.message}`);
     }

@@ -13,7 +13,8 @@
 //    textContent, never as HTML.
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
-import { NodeError, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { NodeError, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // A uint64 allowance of 2^64 - 1 means "no limit": the spender can take everything.
 export const UNLIMITED = 2n ** 64n - 1n;
@@ -400,10 +401,10 @@ export async function assertNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || chainId === '') throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) {
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) {
     throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
   }
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) {
+  if (network === 'test' && isMainnetChainId(chainId)) {
     throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   }
   return chainId;
@@ -575,7 +576,7 @@ export async function verifyTransaction(tx, owner, items, expect = {}) {
   if (h.payer !== owner) refuse('another account pays for it');
   if (h.payee && h.payee !== owner) refuse('another account is its payee');
   if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
@@ -618,7 +619,7 @@ export function describeError(error, step) {
     return 'The cancel was sent, but the node did not confirm it in time. Click "Check allowances" again before cancelling again.';
   }
   if (error?.fromWallet && (step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

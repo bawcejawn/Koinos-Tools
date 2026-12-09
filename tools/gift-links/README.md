@@ -33,7 +33,8 @@ Page: https://bawcejawn.github.io/Koinos-Tools/gift-links/
   key as payee and only signer, its first transaction ever, a Mana limit from 0.1 KOIN up to the KOIN the giver
   added (at most 0.5), nothing padded, and a claim signature that will pass. A claim used about 6 million Mana
   (0.06 KOIN) on a local chain. KOIN spent as Mana can't move until it refills, so the giver's KOIN stays in the
-  contract once a paid claim used or tried it; otherwise (claimed from a wallet that pays its own Mana, or taken
+  contract once a paid claim used or tried it, even when that claim failed (a node may still put a failed claim
+  in a block), and the part the claim did not use stays too (audit AB-018); otherwise (claimed from a wallet that pays its own Mana, or taken
   back) it goes back to the giver. No helper and no one else funds anything. `contract/messages.js` is the one source for
   its messages; `node scripts/contract-codegen.js tools/gift-links/contract` writes the rest.
 - `contract/wasm.sha256`: the published build. The page refuses any other code.

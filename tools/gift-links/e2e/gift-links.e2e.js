@@ -23,7 +23,7 @@ import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey, giftsUploadKoin,
-  freeClaimRcLimit, giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
+  freeClaimRcLimit, giftLink, listGiverGifts, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
 } from '../src/gifts.js';
 import { Signer } from 'koilib';
 import { pageTests } from './page.js';
@@ -306,6 +306,30 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     }
     // the next transactions work: nothing was left busy
     assert.equal((await readGift({ provider, contract: G, id })).state, 'open');
+    const got = await claimGift({ ...base, signer: bob, link: linkOf(k), to: B });
+    assert.equal(got.gift.state, 'claimed');
+  });
+
+  await t.test('attack (AB-015): junk gifts claimed to a gift key\'s address or to the giver can\'t hide a gift', async () => {
+    const k = newGiftKey();
+    const made = await createGift({ ...base, signer: alice, contract: G, key: k.key, form: { token: KOIN, amount: '1', days: '1' } });
+    // Carol makes 6 tiny gifts and claims them to the real gift key's address, and 60 more to Alice.
+    const junkTo = async (to, count) => {
+      for (let j = 0; j < count; j += 1) {
+        const jk = newGiftKey();
+        const g = await createGift({ ...base, signer: carol, contract: G, key: jk.key, form: { token: KOIN, amount: '0.00000001', days: '1' } });
+        await claimGift({ ...base, signer: carol, link: linkOf(jk), to });
+        assert.equal((await readGift({ provider, contract: G, id: g.gift.id })).claimedBy, to);
+      }
+    };
+    await junkTo(k.address, 6);
+    const found = await findGiftByKey({ provider, contract: G, address: k.address });
+    assert.equal(found?.id, made.gift.id, 'the link still finds its gift');
+    assert.equal(await findGiftByKey({ provider, contract: G, address: newGiftKey().address }), null, 'a key with no gift finds nothing');
+    await junkTo(A, 55);
+    const mine = await listGiverGifts({ provider, contract: G, giver: A });
+    assert.ok(mine.gifts.some((g) => g.id === made.gift.id), 'the giver still sees the gift');
+    assert.ok(mine.gifts.every((g) => g.giver === A));
     const got = await claimGift({ ...base, signer: bob, link: linkOf(k), to: B });
     assert.equal(got.gift.state, 'claimed');
   });

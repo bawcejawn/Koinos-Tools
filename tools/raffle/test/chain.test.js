@@ -86,5 +86,5 @@ test('the raffle page never picks a node named in a link by itself, and refuses 
   const app = readFileSync(new URL('../../../site/raffle/app.js', import.meta.url), 'utf8');
   const link = app.slice(app.indexOf("const rpcParam = params.get('rpc');"));
   assert.doesNotMatch(link, /\$\('network'\)\.value = 'custom'/);
-  assert.match(app, /if \(net\.key === 'custom' && await readChainId\(net\.rpc\) === MAINNET_CHAIN_ID\) \{\s*throw new Error/);
+  assert.match(app, /if \(net\.key === 'custom' && isMainnetChainId\(await readChainId\(net\.rpc\)\)\) \{[^\n]*\n\s*throw new Error/);
 });

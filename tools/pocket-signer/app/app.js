@@ -2,7 +2,7 @@
 // tab's memory. This file never stores, logs or sends it. Every text that comes from the chain or the person
 // is set with textContent, never as HTML.
 
-import { KOIN_MAINNET, MAINNET_CHAIN_ID, IDLE_MS, ADDRESS, SaidHere, idleTimer, newKey, openKey, prepareSend, toRaw } from './lib/tools/pocket-signer/src/pocket.js';
+import { KOIN_MAINNET, isMainnetChainId, IDLE_MS, ADDRESS, SaidHere, idleTimer, newKey, openKey, prepareSend, toRaw } from './lib/tools/pocket-signer/src/pocket.js';
 import { TimeoutProvider, explainError } from './lib/tools/koilib-fixes/src/index.js';
 import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, makeContext } from './lib/tools/tx-explainer/src/explain.js';
 import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
@@ -72,9 +72,9 @@ async function readChain() {
     try {
       const chainId = await readChainId(url);
       if (!chainId) throw new SaidHere('The node did not say which network it is on.');
-      if (chainId !== MAINNET_CHAIN_ID && !TEST_ALLOWED) throw new SaidHere('This node is not on Koinos mainnet. Try again in a minute.');
+      if (!isMainnetChainId(chainId) && !TEST_ALLOWED) throw new SaidHere('This node is not on Koinos mainnet. Try again in a minute.');
       // A local test chain may have no name service: the tests say where its KOIN is in the link (?koin=).
-      const koin = chainId === MAINNET_CHAIN_ID ? KOIN_MAINNET : (TEST_KOIN || await readSystemAddress(url, 'koin'));
+      const koin = isMainnetChainId(chainId) ? KOIN_MAINNET : (TEST_KOIN || await readSystemAddress(url, 'koin'));
       if (!ADDRESS.test(koin ?? '')) throw new SaidHere('This test chain cannot say where its KOIN is.');
       return { url, chainId, koin };
     } catch (e) {
@@ -90,7 +90,7 @@ let tokenList = null;
 const goodDecimals = (d) => Number.isInteger(d) && d >= 0 && d <= 18;
 async function decimalsOf(c, token) {
   if (token === c.koin) return 8;
-  if (c.chainId === MAINNET_CHAIN_ID) {
+  if (isMainnetChainId(c.chainId)) {
     if (!tokenList) {
       // The list is this site's own copy, checked the same way the wallet scanner checks it; a list that
       // did not load is asked for again next time, never remembered as empty.
@@ -145,7 +145,7 @@ async function showBalance() {
     const c = await readChain();
     const [bal, mana] = await Promise.all([readBalance(c.url, c.koin, s.address), providerFor(c.url).getAccountRc(s.address)]);
     if (session !== s) return;
-    const net = c.chainId === MAINNET_CHAIN_ID ? '' : ' (test chain)';
+    const net = isMainnetChainId(c.chainId) ? '' : ' (test chain)';
     $('balance').textContent = `${formatAmount(BigInt(bal ?? 0), 8)} KOIN · ${formatAmount(BigInt(mana ?? 0), 8)} Mana${net}`;
   } catch (e) {
     if (session === s) $('balance').textContent = `Balance did not load: ${plain(e)} It will try again when you send.`;

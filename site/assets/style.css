@@ -703,6 +703,13 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Address poisoning alarm (item 69): the fake and the real address, matching ends bold, the differing middle marked */
+.poison-list { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.poison-row { border: 1px solid var(--border); border-left: 6px solid #b26a00; border-radius: 10px; padding: .6rem .9rem; background: var(--card); }
+.poison-row.sent { border-left-color: #c0392b; }
+.poison-row p { margin: .3rem 0; }
+.poison-addr { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+.poison-addr mark { background: #fde2a7; color: #1c1c22; padding: 0 .1rem; border-radius: 3px; }
 /* Allowance checker quick picks (item 72). */
 .pick-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 /* Plain-word glossary (item 106). */
@@ -739,6 +746,9 @@ body.shell > footer { max-width: 1200px; }
 .dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
 @media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
+/* Fair game helpers */
+.fair-box { border: 1px solid var(--line, #ddd); border-radius: .8rem; padding: .4rem 1rem 1rem; margin: 1rem 0; }
+.fair-box textarea { width: 100%; font-family: ui-monospace, monospace; }
 /* Pre-deploy checklist (item 76) */
 .predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
 .predeploy-part h3 { margin-top: 0; }

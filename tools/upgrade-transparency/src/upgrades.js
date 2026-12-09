@@ -1,3 +1,4 @@
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 // Upgrade transparency: read what code a Koinos contract runs now (its fingerprint) and who may
 // replace it (its permission flags), find the uploads in its history, compare them with what was
 // recorded or announced, and check notice and watch-list files.
@@ -467,7 +468,7 @@ function checkHeader(file, standard, errors) {
   if (file.standard !== standard) errors.push(`standard must be "${standard}"`);
   if (!['mainnet', 'local'].includes(file.network)) errors.push('network must be "mainnet" or "local"');
   if (typeof file.chainId !== 'string' || !file.chainId) errors.push('chainId is required');
-  if (file.network === 'mainnet' && file.chainId !== MAINNET_CHAIN_ID) errors.push('a mainnet file must have the mainnet chainId');
+  if (file.network === 'mainnet' && !isMainnetChainId(file.chainId)) errors.push('a mainnet file must have the mainnet chainId');
   if (!DATE.test(String(file.updated))) errors.push('updated must be a date like 2026-12-05');
   return true;
 }
