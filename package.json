@@ -137,7 +137,9 @@
     "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js",
     "test:trivia-daily": "node --test tools/trivia-daily/e2e/trivia-daily.e2e.js",
     "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js",
-    "test:streak-garden": "node --test tools/streak-garden/e2e/streak-garden.e2e.js"
+    "test:streak-garden": "node --test tools/streak-garden/e2e/streak-garden.e2e.js",
+    "build:boss-raid-contract": "npm ci --prefix tools/boss-raid/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/boss-raid/contract",
+    "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

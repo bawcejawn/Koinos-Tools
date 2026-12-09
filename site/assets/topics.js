@@ -34,7 +34,7 @@ export const TOPICS = {
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],
   play: [
-    { id: 'games', label: 'Quick games', ids: ['spot-the-fake', 'trivia-daily', 'koin-clicker', 'streak-garden'] },
+    { id: 'games', label: 'Quick games', ids: ['spot-the-fake', 'trivia-daily', 'koin-clicker', 'streak-garden', 'boss-raid'] },
   ],
 };
 

@@ -1,0 +1,141 @@
+// Boss raid: reading a raid with fixed decoding, the damage rule, plain words, and every check made before a wallet opens.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { base58Decode, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
+import {
+  TEMPLATE_SHA256, dayOf, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, healthShare, plain,
+  readDamage, readPlayer, readRaid, readRound, rollDamage,
+} from '../src/boss-raid.js';
+import { checkHit, readSetupForm, wholeNumber } from '../src/send.js';
+import { ENTRY } from '../src/abi.js';
+
+const R = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir'; // real address shapes, only as text
+const A = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const B = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+const ab = (a) => base58Decode(a);
+const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
+
+const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dragon'), str(2, 'koinos-tools-boss-raid/1'), uint64Field(3, o.health ?? 1000), uint64Field(4, o.maxHit ?? 100), uint64Field(5, o.players ?? 3));
+const bossBytes = (o = {}) => concatBytes(uint64Field(1, o.round ?? 2), uint64Field(2, o.health ?? 1000), uint64Field(3, o.left ?? 250), uint64Field(4, o.hits ?? 7), uint64Field(5, o.started ?? 1765000000000));
+const entryBytes = (player, damage) => concatBytes(bytesField(1, ab(player)), uint64Field(2, damage));
+
+function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {} } = {}, calls = []) {
+  return async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    calls.push({ method, params });
+    let result;
+    if (method === 'chain.invoke_system_call') {
+      if (!code) return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+      const hash = Uint8Array.from([0x12, 0x20, ...Buffer.from(code, 'hex')]);
+      const meta = concatBytes(bytesField(1, hash), ...switches.map((s, i) => uint64Field(3 + i, s)));
+      result = { value: bytesToBase64url(bytesField(1, meta)) };
+    } else if (method === 'chain.read_contract') {
+      const a = answers[params.entry_point];
+      result = { result: bytesToBase64url(typeof a === 'function' ? a(params) : a ?? new Uint8Array()) };
+    }
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
+  };
+}
+const reader = (opts, calls) => createReader({ fetch: fakeFetch(opts, calls), retries: 0 });
+const good = { answers: { [ENTRY.get_settings]: settingsBytes(), [ENTRY.get_boss]: bossBytes() } };
+
+test('decoding: settings, boss, player, round and hit event, field by field', async () => {
+  const r = await readRaid(reader(good), R);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 1000n, maxHit: 100n, players: 3n });
+  assert.deepEqual(r.boss, { round: 2n, health: 1000n, left: 250n, hits: 7n, started: 1765000000000 });
+  assert.deepEqual(decodeBoss(new Uint8Array()), { round: 0n, health: 0n, left: 0n, hits: 0n, started: 0 });
+  assert.deepEqual(decodePlayer(concatBytes(uint64Field(1, 4), uint64Field(2, 321), uint64Field(3, 20431), uint64Field(4, 1), uint64Field(5, 99))),
+    { hits: 4n, damage: 321n, lastDay: 20431, slain: 1, bestHit: 99n });
+  const round = decodeRound(concatBytes(uint64Field(1, 1), bytesField(2, ab(B)), uint64Field(3, 5), uint64Field(4, 9), bytesField(5, entryBytes(A, 600)), bytesField(5, entryBytes(B, 400))));
+  assert.deepEqual(round, { round: 1n, slayer: B, ended: 5, hits: 9n, top: [{ player: A, damage: 600n }, { player: B, damage: 400n }] });
+  assert.equal(decodeRound(new Uint8Array()).slayer, '');
+  const seed = Uint8Array.from([0x12, 0x20, ...Array(32).fill(7)]);
+  const ev = decodeHitEvent(concatBytes(bytesField(1, ab(A)), uint64Field(2, 3), uint64Field(3, 20431), uint64Field(4, 42), uint64Field(5, 8), uint64Field(6, 1), bytesField(7, seed)));
+  assert.deepEqual(ev, { player: A, round: 3n, day: 20431, damage: 42n, left: 8n, slain: true, seed: `1220${'07'.repeat(32)}` });
+  assert.throws(() => decodeRound(bytesField(2, new Uint8Array(5))), /cannot read/);
+});
+
+test('reads send the right arguments: player, round, round + player', async () => {
+  const calls = [];
+  const rd = reader({ answers: { [ENTRY.get_player]: concatBytes(uint64Field(1, 1)), [ENTRY.get_round]: concatBytes(uint64Field(4, 2)), [ENTRY.get_damage]: entryBytes(A, 9) } }, calls);
+  assert.equal((await readPlayer(rd, R, A)).hits, 1n);
+  assert.equal((await readRound(rd, R, 5n)).round, 5n);
+  assert.deepEqual(await readDamage(rd, R, 5n, A), { player: A, damage: 9n });
+  const reads = calls.filter((c) => c.method === 'chain.read_contract');
+  assert.deepEqual(reads.map((c) => c.params.entry_point), [ENTRY.get_player, ENTRY.get_round, ENTRY.get_damage]);
+  assert.ok(reads.every((c) => c.params.contract_id === R));
+  await assert.rejects(readPlayer(rd, R, '1nope'), /address/i);
+});
+
+test('readRaid refuses: no contract, other code, unsealed, never set up', async () => {
+  assert.match((await readRaid(reader({ code: null }), R)).reason, /No contract/);
+  assert.match((await readRaid(reader({ ...good, code: 'ab'.repeat(32) }), R)).reason, /not a boss raid build/);
+  assert.match((await readRaid(reader({ ...good, switches: [1, 0, 1] }), R)).reason, /sealed way/);
+  assert.match((await readRaid(reader({ answers: {} }), R)).reason, /never set up/);
+  await assert.rejects(readRaid(reader(good), 'nope'), /address/i);
+});
+
+test('the damage rule matches sha256(block id ++ wallet ++ day) in plain Node.js, and stays 1 to maxHit', async () => {
+  const seed = `1220${'ab'.repeat(32)}`;
+  const day = 20431;
+  const dayBytes = Buffer.alloc(8);
+  dayBytes.writeBigUInt64BE(BigInt(day));
+  const digest = createHash('sha256').update(Buffer.concat([Buffer.from(seed, 'hex'), Buffer.from(ab(A)), dayBytes])).digest();
+  const want = (digest.readBigUInt64BE(0) % 100n) + 1n;
+  assert.equal(await rollDamage(seed, A, day, 100n), want);
+  assert.equal(await rollDamage(`0x${seed}`, A, day, 100n), want);
+  assert.equal(await rollDamage(seed, A, day, 1n), 1n);
+  const seen = new Set();
+  for (let d = 0; d < 200; d += 1) {
+    const v = await rollDamage(seed, B, d, 6n);
+    assert.ok(v >= 1n && v <= 6n);
+    seen.add(v);
+  }
+  assert.equal(seen.size, 6, 'every value comes up');
+  assert.notEqual(await rollDamage(seed, A, day + 1, 1000000n), await rollDamage(seed, A, day, 1000000n));
+  await assert.rejects(rollDamage('xyz', A, day, 10n), /hex/);
+});
+
+test('plain words: health share, a player\'s day, a hit', () => {
+  assert.equal(healthShare({ health: 1000n, left: 250n }), 25);
+  assert.equal(healthShare({ health: 3n, left: 1n }), 33.3);
+  assert.equal(healthShare({ health: 0n, left: 0n }), 0);
+  const today = dayOf(Date.UTC(2026, 11, 9, 12));
+  assert.match(describePlayer({ hits: 0n, damage: 0n, lastDay: 0, slain: 0 }, today).says, /not hit this boss yet/);
+  const hitToday = describePlayer({ hits: 3n, damage: 90n, lastDay: today, slain: 2 }, today);
+  assert.equal(hitToday.canHit, false);
+  assert.match(hitToday.says, /come back tomorrow/i);
+  assert.match(hitToday.says, /2 bosses/);
+  const ready = describePlayer({ hits: 1n, damage: 9n, lastDay: today - 3, slain: 0 }, today);
+  assert.equal(ready.canHit, true);
+  assert.match(ready.says, /1 hit so far, 9 damage/);
+  assert.match(describeHit({ round: 2n, damage: 40n, left: 10n, slain: false }), /hit boss 2 for 40\. It has 10 health left/);
+  assert.equal(describeHit({ round: 2n, damage: 40n, left: null, slain: false }), 'You hit boss 2 for 40.');
+  assert.match(describeHit({ round: 2n, damage: 10n, left: 0n, slain: true }), /SLEW boss 2/);
+  assert.equal(plain('a‮b<img>', 5), 'a?b<i');
+});
+
+test('checks before the wallet opens', () => {
+  const raid = { address: R, boss: { left: 10n } };
+  const today = 20431;
+  assert.doesNotThrow(() => checkHit({ raid, me: A, player: { hits: 0n }, today }));
+  assert.doesNotThrow(() => checkHit({ raid, me: A, player: { hits: 2n, lastDay: today - 1 }, today }));
+  assert.throws(() => checkHit({ raid, me: A, player: { hits: 2n, lastDay: today }, today }), /already hit the boss today.*Nothing was sent/);
+  assert.throws(() => checkHit({ raid, me: '', player: null, today }), /Connect a wallet/);
+  assert.throws(() => checkHit({ raid, me: R, player: null, today }), /raid itself/);
+  assert.throws(() => checkHit({ raid: { address: R, boss: { left: 0n } }, me: A, player: null, today }), /no boss/);
+});
+
+test('the make-a-raid form', () => {
+  assert.deepEqual(readSetupForm({ name: ' Dragon ', health: '1000000', maxHit: '10000' }), { args: { name: 'Dragon', health: '1000000', max_hit: '10000' }, problems: [] });
+  assert.equal(readSetupForm({ name: '', health: '5', maxHit: '5' }).problems.length, 1);
+  assert.match(readSetupForm({ name: 'x', health: '0', maxHit: '1' }).problems.join(), /Health/);
+  assert.match(readSetupForm({ name: 'x', health: '1000000000001', maxHit: '1' }).problems.join(), /Health/);
+  assert.match(readSetupForm({ name: 'x', health: '5', maxHit: '6' }).problems.join(), /Biggest hit/);
+  assert.match(readSetupForm({ name: 'x', health: '5', maxHit: '0' }).problems.join(), /Biggest hit/);
+  assert.match(readSetupForm({ name: 'café', health: '5', maxHit: '1' }).problems.join(), /Name/);
+  assert.equal(wholeNumber('12'), 12n);
+  for (const bad of ['', '-1', '1.5', '1e3', '12345678901234', null]) assert.equal(wholeNumber(bad), null, String(bad));
+});

@@ -62,6 +62,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 - [Koin clicker daily](research/koin-clicker.md): a 30-second clicker that teaches Mana; no Koinos game like it existed (item 121).
 - [Streak garden](research/streak-garden.md): no Koinos habit game existed; a forgiving daily streak with the game kit's marks, kept in the browser (item 122).
+- [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 
 ## Upstream proposals
 

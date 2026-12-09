@@ -1,0 +1,129 @@
+// Boss raid: put a raid contract on a chain and send hits, each signed in the person's own wallet (Kondor in a
+// browser, a test key on a local chain). This file never sees a private key.
+//
+// Sending reuses the escrow's checked pipeline (tools/escrow/src/escrow.js signAndSend): right network, a free dry
+// run, what the wallet signed is compared with what was built, then sent. Every check that can be made before the
+// wallet opens is in checkHit / readSetupForm, which read nothing (easy to test).
+
+import { Contract, utils } from 'koilib';
+import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { BOSS_RAID_ABI } from './abi.js';
+import { MAX_HEALTH, TEMPLATE_CODE, dayOf, readPlayer, readRaid } from './boss-raid.js';
+
+const raidContract = (address, provider) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// ---------- forms ----------
+
+/** A whole number (up to 13 digits) -> BigInt, or null. */
+export function wholeNumber(v) {
+  const s = String(v ?? '').trim();
+  if (!/^\d{1,13}$/.test(s)) return null;
+  return BigInt(s);
+}
+
+/** The make-a-raid form { name, health, maxHit } -> { args, problems }. */
+export function readSetupForm(form = {}) {
+  const problems = [];
+  const name = String(form.name ?? '').trim();
+  if (!/^[\x20-\x7e]{1,40}$/.test(name)) problems.push('Name: 1 to 40 plain letters, numbers, spaces or signs.');
+  const health = wholeNumber(form.health);
+  const maxHit = wholeNumber(form.maxHit);
+  if (health === null || health < 1n || health > MAX_HEALTH) problems.push('Health: a whole number from 1 to 1,000,000,000,000.');
+  if (maxHit === null || maxHit < 1n || (health !== null && maxHit > health)) problems.push('Biggest hit: a whole number from 1 to the boss\'s health.');
+  return { args: { name, health: String(health ?? 0n), max_hit: String(maxHit ?? 0n) }, problems };
+}
+
+// ---------- building ----------
+
+/** The deploy: upload with every "authorizes" switch on (sealed for good), then initialize, in one transaction. */
+export async function buildDeployOperations(raid, bytecode, args) {
+  const upload = {
+    upload_contract: {
+      contract_id: raid,
+      bytecode: utils.encodeBase64url(bytecode),
+      abi: JSON.stringify(BOSS_RAID_ABI),
+      authorizes_call_contract: true,
+      authorizes_transaction_application: true,
+      authorizes_upload_contract: true,
+    },
+  };
+  const { operation } = await raidContract(raid).functions.initialize(args, { onlyOperation: true });
+  return clone([upload, operation]);
+}
+
+/** One hit, for the player. */
+export async function buildHitOperations(raid, player) {
+  const { operation } = await raidContract(raid).functions.hit({ player }, { onlyOperation: true });
+  return clone([operation]);
+}
+
+// ---------- checking ----------
+
+/**
+ * The checks before the wallet opens, with nothing read from the network. raid: { address, boss } as read now;
+ * me: the signing wallet; player: as read now; today: the chain's UTC day number.
+ * Throws a plain sentence ending "Nothing was sent.".
+ */
+export function checkHit({ raid, me, player, today }) {
+  const stop = (why) => { throw new Error(`${why} Nothing was sent.`); };
+  if (!ADDRESS.test(String(me ?? ''))) stop('Connect a wallet first.');
+  if (me === raid.address) stop('The raid itself can\'t hit.');
+  if (!raid.boss || raid.boss.left <= 0n) stop('There is no boss to hit right now.');
+  if (player && player.hits > 0n && today <= player.lastDay) stop('You already hit the boss today (UTC). Come back tomorrow.');
+}
+
+// ---------- sending ----------
+
+/**
+ * Checks and sends today's hit for the signing wallet. reader: createReader(...) from the kit (same chain as provider).
+ * Returns { transactionId, blockNumber, rcUsed, hit: { round, damage, slain, left }, player, raid }.
+ */
+export async function sendHit({ provider, reader, signer, raid, network, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const r = await readRaid(reader, raid);
+  if (!r.ok) throw new Error(`${r.reason} Nothing was sent.`);
+  const me = signer.getAddress();
+  const head = await provider.getHeadInfo();
+  const today = dayOf(head?.head_block_time ?? Date.now());
+  const before = await readPlayer(reader, raid, me);
+  checkHit({ raid: { address: raid, boss: r.boss }, me, player: before, today });
+  const operations = await buildHitOperations(raid, me);
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  onStep('confirm');
+  const player = await readPlayer(reader, raid, me);
+  const after = await readRaid(reader, raid);
+  // what this hit did, from the wallet's totals before and after (one hit a day, so nothing else changed them)
+  const hit = { round: r.boss.round, damage: player.damage - before.damage, slain: player.slain > before.slain };
+  hit.left = hit.slain ? 0n : (after.ok && after.boss.round === r.boss.round ? after.boss.left : null);
+  return { ...sent, hit, player, raid: after };
+}
+
+/**
+ * Puts a new raid on the chain from a NEW, empty account (its address becomes the raid's), sealed for good, in one
+ * transaction. That account pays the Mana, and once sealed nothing can ever move out of it: give it only the KOIN the
+ * Mana needs (whatever is left there is stuck for good). form: { name, health, maxHit }.
+ * Returns { raid, transactionId, blockNumber, rcUsed, settings }.
+ */
+export async function deployRaid({ provider, reader, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
+  if (!provider || !reader || !signer || !bytecode) throw new TypeError('provider, reader, signer and bytecode are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  if (network === 'mainnet') throw new Error('The boss raid is not cleared for mainnet yet: it waits for its audits. Use a local test chain. Nothing was sent.');
+  const sha = await sha256Hex(bytecode);
+  if (!TEMPLATE_CODE[sha]) throw new Error(`The raid code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
+  const raid = signer.getAddress();
+  const { args, problems } = readSetupForm(form);
+  if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
+  if ((await reader.contractCode(raid)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the raid. Nothing was sent.');
+  const operations = await buildDeployOperations(raid, bytecode, args);
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: raid, operations, waitMs, onStep });
+  onStep('confirm');
+  const r = await readRaid(reader, raid);
+  if (!r.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the raid does not read back as expected yet: ${r.reason}`);
+  return { raid, ...sent, settings: r.settings };
+}
+
+export { BOSS_RAID_ABI };

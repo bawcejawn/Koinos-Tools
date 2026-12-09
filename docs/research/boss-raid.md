@@ -1,0 +1,19 @@
+# Boss raid
+
+## Item 123: Boss raid
+
+**Real-world use.** A daily reason to come back and make one small, safe transaction: no tokens move, only a little
+Mana. Community bosses are a well-known game idea (world bosses in online games); here the shared health bar lives on
+chain, so everyone sees the same fight.
+
+**What exists (checked 2026-12-09).** No community boss or raid game on Koinos was found in the official repos,
+docs.koinos.io/resources, npm or the GitHub topic `koinos`. It reuses our own pieces: the game kit's sealed set-up signed
+by the contract key and its direct-call check (tools/game-kit), and the escrow's checked sending (tools/escrow). No code
+was copied from anywhere.
+
+**How it is built.** One sealed contract per raid with no owner, so nobody can change the rules after set-up. The damage
+comes from the id of the block the hit lands in, the wallet and the UTC day, so a player cannot pick it by changing their
+transaction, and anyone can recompute it from the hit event (`rollDamage`). The first plan gave the slayer a game kit
+badge; that would make the raid call another contract and need an owner, so the slayer is recorded in the raid itself
+(round record and the player's `slain` count) instead. Limits are stated on the page: many wallets per person, and block
+producers choosing blocks.

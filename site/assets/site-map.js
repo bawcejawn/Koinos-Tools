@@ -479,5 +479,13 @@ export const TOOLS = [
   "icon": "🌱",
   "tagline": "Water your plant every day and watch it grow",
   "category": "play"
+ },
+ {
+  "id": "boss-raid",
+  "page": "boss-raid",
+  "name": "Boss raid",
+  "icon": "🐉",
+  "tagline": "Everyone hits the giant monster once a day",
+  "category": "play"
  }
 ];

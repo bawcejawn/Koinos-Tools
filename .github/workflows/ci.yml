@@ -1422,3 +1422,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:streak-garden
+
+  boss-raid:
+    # Boss raid: the contract built with the pinned compiler (the build must match tools/boss-raid/contract/wasm.sha256),
+    # used on a real local chain in Docker (set up, hits with the damage checked against the block, slaying and new
+    # bosses, the top 10, a TEST ONLY 4-second day, the seal, a relay attack, every refusal), then its page in a real
+    # browser with a stand-in Kondor on the same chain. Linux only.
+    name: "Boss raid end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:boss-raid
