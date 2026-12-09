@@ -96,6 +96,7 @@ export const TOOL_SOURCES = [
   'tools/why-wont-it-send/src',
   'tools/mana-budget/src',
   'tools/fair-game-helpers/src',
+  'tools/koinos-card/src',
   'tools/get-koin/src',
 ];
 

@@ -99,7 +99,7 @@ already has, and link to it or build on it rather than copy it.
 | 68 | 77 | Shop checkout screen: a tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server. (Idea 28.) | Wallet | tool | planned |
 | 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) | Wallet | upgrade | planned |
 | 70 | 79 | Yearly tax report: every buy, sell, swap and payment of a wallet for one year, with the price at the time, as a spreadsheet to give an accountant (read only). (Idea 30.) | Wallet | tool | planned |
-| 71 | 80 | My Koinos card: a one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address. (Idea 33.) | Wallet | tool | planned |
+| 71 | 80 | My Koinos card: a one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address. (Idea 33.) [Page](https://bawcejawn.github.io/Koinos-Tools/koinos-card/), [code](tools/koinos-card/) | Wallet | tool | live |
 | 72 | 81 | Clean up tiny balances: shows the small leftover tokens in a wallet and opens A Few Pools swaps to turn them into KOIN (links to A Few Pools, no swap code of our own). (Idea 38.) | Wallet | tool | planned |
 | 73 | 82 | Scan a QR with the camera: pay me links open from the phone camera, so paying in person takes seconds. Upgrade to Pay me links. (Idea 39.) | Wallet | upgrade | planned |
 | 74 | 83 | Price alerts: a new alert recipe: an email when KOIN or a token crosses a price you pick, read from the pools. Upgrade to Event alert recipes. (Idea 40.) | Developer | upgrade | planned |
