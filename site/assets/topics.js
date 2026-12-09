@@ -6,7 +6,7 @@
 
 export const TOPICS = {
   wallet: [
-    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes'] },
+    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send'] },
     { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety'] },
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names'] },
     { id: 'learn', label: 'Learn Koinos', ids: ['glossary'] },
@@ -29,7 +29,7 @@ export const TOPICS = {
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [
-    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'fair-game-helpers'] },
+    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'mana-budget', 'fair-game-helpers'] },
     { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],

@@ -39,3 +39,18 @@ for (const [file, yml] of workflows) {
     assert.doesNotMatch(yml, /\$\{\{\s*github\.event\.(issue|pull_request|comment|head_commit|review)/);
   });
 }
+
+test('AB-046: the website is published only from a commit that came in through a merged pull request', () => {
+  const yml = readFileSync(new URL('.github/workflows/pages.yml', root), 'utf8');
+  const gate = yml.slice(yml.indexOf('\n  gate:\n'), yml.indexOf('\n  build:\n'));
+  assert.ok(gate.length > 100, 'pages.yml has a gate job');
+  assert.match(gate, /permissions:\n\s+contents: read\n\s+pull-requests: read\n/);
+  assert.match(gate, /gh api "repos\/\$REPO\/commits\/\$SHA\/pulls"/);
+  assert.match(gate, /select\(\.merged_at != null and \.base\.ref == \\"main\\" and \.merge_commit_sha == \\"\$SHA\\"\)/);
+  assert.match(gate, /exit 1/);
+  assert.doesNotMatch(gate, /actions\/checkout|npm /, 'runs no code from the repo');
+  const build = yml.slice(yml.indexOf('\n  build:\n'), yml.indexOf('\n  deploy:\n'));
+  assert.match(build, /needs: \[gate, test\]/);
+  assert.match(build, /needs\.gate\.result == 'success'/);
+  assert.match(yml.slice(yml.indexOf('\n  deploy:\n')), /needs: build/, 'deploy only after build');
+});

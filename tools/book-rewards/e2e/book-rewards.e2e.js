@@ -18,6 +18,11 @@ import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import {
   BOOK_TOKENS, ENTRY, REWARD_TOKEN_ABI, TEMPLATE, TEMPLATE_SHA256, buildClaim, buildSetupOperations, checkSettings, hasClaimed, readRewardToken, setupRewardToken,
 } from '../src/rewards.js';
+import {
+  TEMPLATE_SHA256 as DAO_SHA256, buildCreateOperations, buildDeployOperations as daoDeployOps, buildProposeOperations, buildVoteOperations,
+  buildWithdrawOperations, createDao, deployDaoContract, listDaos, listProposals, readBallot, readDao, readProposal, sendDaoAction,
+} from '../../dao-voting/src/dao.js';
+import { buildFastDao } from '../../dao-voting/e2e/build-test-contracts.js';
 
 const PROJECT = 'koinos-tools-book-rewards-test';
 const RPC_PORT = 8560;
@@ -25,6 +30,8 @@ const WASM = new URL('../contract/build/reward-token.wasm', import.meta.url);
 const PRELOAD = new URL('../contract/build/test-contracts/preload.wasm', import.meta.url);
 const PROXY = new URL('../contract/build/test-contracts/proxy.wasm', import.meta.url);
 const E8 = 10n ** 8n;
+const DAO_WASM = new URL('../../dao-voting/contract/build/dao-voting.wasm', import.meta.url);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   assert.ok(existsSync(WASM), 'build the contract first: npm run build:book-rewards-contract');
@@ -581,5 +588,81 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
         assert.deepEqual(walked, (descending ? [...sorted].reverse() : sorted).map((x) => x[0]), `paged allowances of ${o}`);
       }
     }
+  });
+  // Carl, 2026-12-08: a BUN DAO on mainnet in our shared DAO voting contract. Proven here first, with the real BUN build:
+  // votes lock BUN, change, come back before the end, results count at the end, and every locked BUN goes home.
+  await t.test('a BUN DAO: our shared DAO voting contract locks, counts and returns BUN', async () => {
+    assert.ok(existsSync(DAO_WASM), 'build the DAO contract first: npm run build:dao-contract');
+    const daoCode = readFileSync(DAO_WASM);
+    assert.equal(createHash('sha256').update(daoCode).digest('hex'), DAO_SHA256);
+    const voters = [await fresh(), await fresh(), await fresh()];
+    const [V1, V2, V3] = voters.map((s) => s.getAddress());
+    for (const v of voters) await claim(v, BUN, 'welcome');
+    for (const who of [V1, V2, V3]) assert.equal(await balance(BUN, who), 100n * E8);
+
+    // The real shared DAO contract, uploaded the way the DAO voting page does it, then a BUN DAO made in it.
+    const sharedKey = await fresh('500');
+    const S = sharedKey.getAddress();
+    const up = await deployDaoContract({ provider, nodeUrl, signer: sharedKey, bytecode: daoCode, network: 'test' });
+    t.diagnostic(`uploading the shared DAO contract used ${up.rcUsed} rc`);
+    const rules = { name: 'BUN DAO', token: BUN, threshold: '10', quorum: '30', minDays: '3', maxDays: '14', passPercent: '50' };
+    const made = await createDao({ provider, nodeUrl, signer: voters[0], contract: S, network: 'test', form: rules, allowUnverified: true });
+    t.diagnostic(`making the BUN DAO used ${made.rcUsed} rc`);
+    const D = made.dao;
+    const r = await readDao({ nodeUrl, provider, address: S, dao: D });
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(r.settings.token, BUN);
+    assert.equal(r.settings.proposalThreshold, 10n * E8);
+    assert.equal(r.settings.quorum, 30n * E8);
+
+    const act = (signer, args) => sendDaoAction({ provider, nodeUrl, signer, contract: S, dao: D, network: 'test', allowUnverified: true, ...args });
+    const nobody = await fresh();
+    await assert.rejects(act(nobody, { action: 'propose', form: { title: 'No BUN', days: '3' } }), /proposal threshold/);
+    await act(voters[0], { action: 'propose', form: { title: 'Bake a new kind of bun?', days: '3' } });
+    const id = (await listProposals({ provider, address: S, dao: D, limit: 1 }))[0].id;
+    assert.equal(await balance(BUN, V1), 100n * E8, 'starting a poll locks nothing');
+
+    await act(voters[0], { action: 'vote', id, choice: 'yes', amount: '40' });
+    await act(voters[1], { action: 'vote', id, choice: 'no', amount: '25' });
+    assert.equal(await balance(BUN, V1), 60n * E8);
+    assert.equal(await balance(BUN, S), 65n * E8, 'the DAO contract holds exactly the locked BUN');
+    await act(voters[1], { action: 'vote', id, choice: 'yes', amount: '5' });
+    assert.deepEqual(await readBallot({ provider, address: S, dao: D, id, voter: V2 }), { choice: 'yes', locked: 30n * E8, weight: 30n * E8 });
+    let p = await readProposal({ provider, address: S, dao: D, id });
+    assert.equal(p.yes, 70n * E8);
+    assert.equal(p.no, 0n);
+
+    // Taking BUN back before the end removes the vote and returns every BUN.
+    await act(voters[1], { action: 'withdraw', id });
+    assert.equal(await balance(BUN, V2), 100n * E8);
+    p = await readProposal({ provider, address: S, dao: D, id });
+    assert.equal(p.yes, 40n * E8);
+    // Locked BUN can't be spent twice: a voter can't lock more than they hold.
+    await assert.rejects(act(voters[2], { action: 'vote', id, choice: 'no', amount: '101' }), /balance|more than|enough|insufficient/i);
+    assert.equal(await balance(BUN, V3), 100n * E8);
+    await act(voters[0], { action: 'withdraw', id });
+    assert.equal(await balance(BUN, S), 0n);
+    assert.equal(await balance(BUN, V1), 100n * E8);
+
+    // The end of a vote, with the TEST ONLY fast-clock build (a day = 24 s): passed, and anyone returns the BUN.
+    const fastKey = await fresh('500');
+    const F = fastKey.getAddress();
+    await raw(fastKey, daoDeployOps(F, buildFastDao()));
+    const init = { creator: V3, name: 'Fast BUN', token: BUN, proposal_threshold: String(10n * E8), quorum: String(30n * E8), min_days: 1, max_days: 2, pass_bps: 5000 };
+    await raw(voters[2], await buildCreateOperations(F, init));
+    const FD = (await listDaos({ provider, address: F, limit: 1 }))[0].id;
+    await raw(voters[2], await buildProposeOperations(F, { dao: String(FD), proposer: V3, title: 'Fast', link: '', start_delay_hours: 0, days: 1 }));
+    const fid = (await listProposals({ provider, address: F, dao: FD, limit: 1 }))[0].id;
+    await raw(voters[0], await buildVoteOperations(F, { dao: FD, id: fid, voter: V1, choice: 1, add: 20n * E8, token: BUN, approve: true }));
+    await raw(voters[1], await buildVoteOperations(F, { dao: FD, id: fid, voter: V2, choice: 2, add: 15n * E8, token: BUN, approve: true }));
+    const end = (await readProposal({ provider, address: F, dao: FD, id: fid })).end;
+    while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
+    assert.equal((await readProposal({ provider, address: F, dao: FD, id: fid })).result, 'passed');
+    await raw(nobody, await buildWithdrawOperations(F, { dao: FD, id: fid, voter: V1 }));
+    await raw(nobody, await buildWithdrawOperations(F, { dao: FD, id: fid, voter: V2 }));
+    assert.equal(await balance(BUN, F), 0n, 'every locked BUN went back');
+    assert.equal(await balance(BUN, V1), 100n * E8);
+    assert.equal(await balance(BUN, V2), 100n * E8);
+    assert.equal(await balance(BUN, nobody.getAddress()), 0n);
   });
 });
