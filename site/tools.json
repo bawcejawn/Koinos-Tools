@@ -1920,9 +1920,9 @@
       "tagline": "Paste a text or link and see the warning signs",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto.",
-      "page": null,
+      "page": "official-links",
       "upgrades": "official-links"
     },
     {
