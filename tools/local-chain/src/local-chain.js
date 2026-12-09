@@ -34,7 +34,7 @@ export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA=
 export const TOKEN_DECIMALS = 8;
 
 // How long a block waits for the account history service to show its last transaction (see waitForHistory).
-export const HISTORY_WAIT_MS = 60_000;
+export const HISTORY_WAIT_MS = 20_000;
 
 // How much fund() gives unless asked otherwise (whole tokens).
 export const DEFAULT_GRANT = { koin: '1000', token: '1000' };
@@ -205,6 +205,10 @@ export class LocalChain {
     for (;;) {
       try {
         await this.provider.getHeadInfo();
+        // The account history service must answer before the first block: one that starts after the chain's
+        // first blocks never indexes any later block (seen on busy CI runners, 2026-12-09), so every history
+        // read in the tests would come back empty.
+        await this.provider.call('account_history.get_account_history', { address: this.genesis.getAddress(), limit: 1, ascending: false, irreversible: false });
         return;
       } catch (error) {
         if (!this.running) throw new Error('stopped');
@@ -256,11 +260,9 @@ export class LocalChain {
 
   // The node's account history service indexes a block a moment after the chain takes it; on a busy
   // machine (CI) that moment can be many seconds. Like a block explorer that is caught up, wait until
-  // the block's last transaction shows in its payer's history, so the next read sees it (at most 60 s;
+  // the block's last transaction shows in its payer's history, so the next read sees it (at most 20 s;
   // a node without the service is skipped). Seen in CI: allowances, portfolio and escrow e2e read an
-  // empty history right after their transaction's block. 20 s was not always enough on overloaded CI runners
-  // (2026-12-09: wallet history, address book, airdrop claims and event alert e2e read an empty history), so
-  // the wait is now up to 60 s; on a normal machine it ends within a second.
+  // empty history right after their transaction's block.
   async waitForHistory(transactions) {
     const last = transactions[transactions.length - 1];
     const payer = last?.header?.payer;

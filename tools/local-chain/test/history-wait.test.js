@@ -2,9 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalChain, HISTORY_WAIT_MS } from '../src/local-chain.js';
 
-// Busy CI runners (2026-12-09) needed more than 20 s for the account history service to index a block.
-test('a block waits up to a minute for the account history service', () => {
-  assert.ok(HISTORY_WAIT_MS >= 60_000, String(HISTORY_WAIT_MS));
+// An account history service that starts after the chain's first blocks never indexes a later one
+// (busy CI runners, 2026-12-09), so the node counts as started only once that service answers too.
+test('waitForNode waits until the account history service answers, not only the chain', async () => {
+  const chain = new LocalChain({ runDir: '.', log: () => {} });
+  chain.running = true;
+  chain.genesis = { getAddress: () => '1Genesis' };
+  let historyCalls = 0;
+  chain.provider = {
+    async getHeadInfo() { return { head_topology: { height: '0' } }; },
+    async call(method, params) {
+      assert.equal(method, 'account_history.get_account_history');
+      assert.equal(params.address, '1Genesis');
+      historyCalls += 1;
+      if (historyCalls < 3) throw new Error('connect ECONNREFUSED');
+      return {};
+    },
+  };
+  await chain.waitForNode();
+  assert.equal(historyCalls, 3);
+});
+
+test('a block waits at most 20 s for its history', () => {
+  assert.equal(HISTORY_WAIT_MS, 20_000);
 });
 
 test('waitForHistory returns as soon as the last transaction shows in its payer history', async () => {
