@@ -7,6 +7,7 @@ import {
 } from '../lib/tools/pool-depth/src/depth.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -124,9 +125,9 @@ async function checkNow() {
   try {
     say('Connecting to the node…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
-    const onMainnet = chainId === MAINNET_CHAIN_ID;
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    const onMainnet = isMainnetChainId(chainId);
     if (!setup) {
       const list = await getJson('../token-list/mainnet.json');
       const c = candidates(list);

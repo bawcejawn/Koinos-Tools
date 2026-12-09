@@ -93,6 +93,9 @@ export const TOOL_SOURCES = [
   'tools/predeploy-check/src',
   'tools/glossary/src',
   'tools/game-kit/src',
+  'tools/why-wont-it-send/src',
+  'tools/mana-budget/src',
+  'tools/fair-game-helpers/src',
   'tools/spot-the-fake/src',
 ];
 

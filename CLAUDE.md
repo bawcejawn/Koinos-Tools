@@ -198,7 +198,7 @@ npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain
 npm run chain:stop    # stop the local test chain
-npm run test:chain    # end-to-end test on a real local chain (needs Docker)
+npm run test:chain    # end-to-end test on a real local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
@@ -251,7 +251,7 @@ npm run test:kit      # starter kit end to end: two new tools on a copy of the r
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
-npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
+npm run test:address-book # address book and address check end to end, plus its page in a browser, plus the poisoning alarm with a pretend node (needs Docker)
 npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
@@ -316,6 +316,9 @@ npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings,
 npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
 npm run build:game-kit-contract # build the game kit contract (used by test:game-kit)
 npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
+npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
+npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
+npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
 npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
 ```
 

@@ -15,11 +15,12 @@ import { newProgress, readToken } from '../lib/tools/token-holders/src/holders.j
 import { readAllHolders } from '../lib/tools/airdrop/src/holders.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
-import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
+import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkTitle, findDrafts, planClaimTransactions, tokenHasApprove, transactionCount } from '../lib/tools/airdrop-claims/src/claims.js';
 import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -104,7 +105,7 @@ async function pickNode() {
   const provider = new TimeoutProvider(urls);
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id.');
-  const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
   return { provider, url: urls[0], network, chainId, custom: choice === 'custom' };
@@ -583,7 +584,7 @@ async function runAirdrop() {
       // does not fit in one transaction, try smaller batches (only before anything was sent).
       for (;;) {
         const first = p.batches.find((_, i) => toSend(p.saved.progress[i]));
-        say(`Kondor opens for a free test run of ${first.length} transfers: the node only tries it, it is not put in a block. Accept it to measure the Mana…`);
+        say(`Kondor opens for a free test run of ${first.length} transfers: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…`);
         try {
           const m = await measureBatch({ provider: node.provider, signer, network: node.network, token, sender: state.sender, batch: first });
           p.saved.rcPerTransfer = m.rcPerTransfer;
@@ -813,7 +814,9 @@ async function runClaimSetup() {
       }
       saved = { contract: claimsId, nextId: info.nextId.toString(), expires, title, progress: null };
     }
-    const plan = await planClaimTransactions({ contract: claimsId, token, creator: state.sender, rows: p.rows, nextId: BigInt(saved.nextId), expires: saved.expires, title: saved.title });
+    // the claims contract pulls the total itself (audit AB-012): tokens with allowances get an approve first
+    const approve = await tokenHasApprove(node.provider, token);
+    const plan = await planClaimTransactions({ contract: claimsId, token, creator: state.sender, rows: p.rows, nextId: BigInt(saved.nextId), expires: saved.expires, title: saved.title, approve });
     saved.progress ??= plan.transactions.map(() => null);
     saved.infos = describeTransactions(plan, p.rows.length);
     saveClaim(p.id, saved);

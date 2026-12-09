@@ -73,6 +73,6 @@ test('the ?koin= link for test chains only works when the page runs on this comp
   const app = readFileSync(new URL('../app/app.js', import.meta.url), 'utf8');
   assert.match(app, /const TEST_ALLOWED = \['127\.0\.0\.1', 'localhost'\]\.includes\(location\.hostname\);/);
   assert.match(app, /const TEST_KOIN = TEST_ALLOWED \? new URLSearchParams\(location\.search\)\.get\('koin'\) : null;/);
-  assert.match(app, /chainId === MAINNET_CHAIN_ID \? KOIN_MAINNET : \(TEST_KOIN \|\| /);
+  assert.match(app, /isMainnetChainId\(chainId\) \? KOIN_MAINNET : \(TEST_KOIN \|\| /);
   assert.equal(app.match(/TEST_KOIN/g).length, 2, 'used in one place only');
 });
