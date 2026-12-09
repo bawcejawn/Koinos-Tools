@@ -7,6 +7,7 @@ import { NETWORKS, MAINNET_CHAIN_ID, assertNetwork, parseNodeUrl } from '../lib/
 import {
   checkContract, isAddress, isWebLink, looksLikeWasm, registry, sha256Hex, sourceLinks, MAX_WASM_BYTES,
 } from '../lib/tools/source-verification/src/verify.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -79,7 +80,7 @@ async function pickNode() {
     const url = parseNodeUrl(el.customUrl.value);
     const provider = new TimeoutProvider([url]);
     const chainId = await provider.getChainId();
-    return { provider, network: chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test' };
+    return { provider, network: isMainnetChainId(chainId) ? 'mainnet' : 'test' };
   }
   const preset = NETWORKS[choice];
   if (!preset) throw new Error('pick a network');

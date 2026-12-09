@@ -4,6 +4,7 @@
 import { MAINNET, MAINNET_CHAIN_ID, describeSources, formatDollars, formatUsd, readChainId, readKoinUsd, testPools } from '../lib/tools/koin-usd-price/src/price.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -87,8 +88,8 @@ async function show() {
   try {
     say('Reading the pools…');
     const chainId = await readChainId(url);
-    if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+    if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const r = await readKoinUsd({ url, ...setup });
     render(r, choice);
     say(`Read ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');

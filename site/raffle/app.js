@@ -3,7 +3,8 @@
 // textContent, never as HTML.
 
 import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
-import { BLOCK_MS, MAINNET_CHAIN_ID, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { BLOCK_MS, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { busy: false, canonical: '', hash: '', timer: null };
@@ -230,7 +231,7 @@ async function tryDraw() {
   const { hashHex } = await hashEntries(ids);
   if (hashHex !== a.hash) throw new Error('This entry list does not match the fingerprint: it is not the list that was locked. Check you have the right list file.');
   // AB-045: a raffle host's own node could send made-up blocks. Another node is for test chains only.
-  if (net.key === 'custom' && await readChainId(net.rpc) === MAINNET_CHAIN_ID) {
+  if (net.key === 'custom' && isMainnetChainId(await readChainId(net.rpc))) { // bytes, so every spelling of mainnet's id counts (AB-009)
     throw new Error('This node says it is Koinos mainnet, but it is not the official node, so it could send made-up blocks. Pick Koinos mainnet to check a mainnet raffle.');
   }
   const blocks = await readDecidingBlocks(net.rpc, a.start);

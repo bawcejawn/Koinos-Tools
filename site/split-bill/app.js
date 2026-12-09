@@ -13,6 +13,7 @@ import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-bo
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { keepNodes } from '../assets/viewer.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const NETWORKS = Object.freeze({
@@ -84,7 +85,7 @@ $('token-pick').addEventListener('change', () => {
 
 // KOIN on the chain picked: the real KOIN on mainnet, the test chain's own KOIN elsewhere.
 async function koinOn(url, chainId) {
-  if (chainId === MAINNET_CHAIN_ID) return KOIN;
+  if (isMainnetChainId(chainId)) return KOIN;
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
   return local;
@@ -92,8 +93,8 @@ async function koinOn(url, chainId) {
 
 async function checkNode(url) {
   const chainId = await readChainId(url);
-  if (network() === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-  if (network() !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a test chain.');
+  if (network() === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+  if (network() !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a test chain.');
   return chainId;
 }
 
