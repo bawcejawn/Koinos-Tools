@@ -88,6 +88,8 @@ contract EscrowFee {
 
     // At most 0.15% of `amount`, rounded down, with no multiplication that could overflow.
     function _maxFee(uint256 amount) private pure returns (uint256) {
+        // split on purpose so amount * FEE_BPS can't overflow; the result is exact (floor of amount * 15 / 10000)
+        // slither-disable-next-line divide-before-multiply
         return (amount / 10000) * FEE_BPS + ((amount % 10000) * FEE_BPS) / 10000;
     }
 
