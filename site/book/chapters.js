@@ -238,6 +238,12 @@ export const CHAPTERS = [
         tools: ['contract-finder'],
       },
       {
+        id: 'report-scam',
+        text: 'The Copycat sends Kim a fake free gift. Kim reports it. Once checked, everyone who scans their wallet sees a red warning.',
+        scene: { bg: 'town', cast: ['kim:point', 'sam:think:wow'], props: ['shield'], say: 'Watch out!' },
+        tools: ['report-scam'],
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },
