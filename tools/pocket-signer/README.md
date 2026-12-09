@@ -6,6 +6,8 @@ no server.
 
 It lives on its own site (its own web address), so no other page can read it. The source and tests are here:
 
+- `src/lock.js`: the fingerprint lock (a passkey's WebAuthn `prf` secret encrypts the key, saved on this phone only)
+  and password-locked backup files (PBKDF2 + AES-GCM). Only locked copies leave the KeySession (`lockWith`).
 - `src/pocket.js`: the key (KeySession: open, new key, backup text, sign a checked send, a page's checked
   transaction or a wallet proof, disconnect wipes it), the idle timer, `prepareSend`.
 - `src/link.js`: the link with Koinos Tools pages (and A Few Pools, Knode Games): who may open Pocket Signer

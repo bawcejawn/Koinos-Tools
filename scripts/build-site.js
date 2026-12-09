@@ -105,6 +105,7 @@ export const TOOL_SOURCES = [
   'tools/trivia-daily/src',
   'tools/koin-clicker/src',
   'tools/streak-garden/src',
+  'tools/report-scam/src',
   'tools/code-cookbook/src',
 ];
 
