@@ -142,7 +142,10 @@ own service before you confirm.
 `MAINNET.swaps` in `src/chains.js` is `false`. While off: no new lock on any mainnet (the library refuses, the
 page's "Real money" choice is greyed out). Claims, refunds and `payOut` are never blocked, so turning it off again
 never traps coins. On mainnet only the listed contracts (`DEPLOYMENTS`) and known tokens (each chain's own coin,
-Circle's USDC, KOIN) are allowed. To go live (Carl's steps; Claude never deploys on mainnet):
+Circle's USDC, KOIN) are allowed: an offer link naming another contract is refused when it is read (`checkOffer`),
+when the page checks its contracts (`assertListedContract`), and again on every new lock and approval
+(`assertCanLock(chain, { contract })`), because a copy put on chain by other creation code can hold planted locks
+(audit AFP-O01). To go live (Carl's steps; Claude never deploys on mainnet):
 
 1. Deploy the contracts yourself from the page's "Put the swap contract on a network" section (pick a chain marked
    MAINNET and tick the real-money box), on Koinos and each EVM chain you want.

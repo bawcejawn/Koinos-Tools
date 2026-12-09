@@ -166,7 +166,7 @@ async function check() {
     const storage = bookStorage();
     const book = storage ? (await loadBook(storage)).book : { entries: [] };
     const known = book.entries.find((e) => e.address === p.address);
-    if (known) rows.push(['In your address book as', known.label]);
+    if (known) rows.push(['Saved in your address book on this browser as (a note, not proof)', known.label]);
   }
   $('details').replaceChildren(...rows.map(([k, v]) => el('li', {}, el('strong', { text: `${k}: ` }), v)));
 }

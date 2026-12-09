@@ -317,7 +317,14 @@ export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
+// the spender an approve call names (null when its address word has anything in the upper 12 bytes)
+const approveSpender = (data) => {
+  const d = String(data);
+  return /^0{24}$/.test(d.slice(10, 34)) ? `0x${d.slice(34, 74)}` : null;
+};
+
 /**
+ * lockRules: { swaps, deployments } for tests only (the mainnet switch and listed contracts of chains.js otherwise).
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
@@ -358,19 +365,20 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Has the wallet send tx from `from`, after checking it is on the right chain (and asking it to switch).
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
-export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
-  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
-  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
+  // the spender of that approval must be the listed swap contract on a mainnet (AFP-O01)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain, { ...lockRules, contract: approveSpender(tx.data) });
+  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep, lockRules });
 }
 
 /**
  * sendEvmTx without the approval gate, for other tools that keep their own mainnet switch (A Few Pools' EVM escrow
  * pages): the same chain, wallet and account checks, then the wallet sends tx. Swap locks still need the switch.
  */
-export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {}, lockRules = {} }) {
   // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
-  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain, { ...lockRules, contract: tx.to });
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
