@@ -730,6 +730,18 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['trivia-daily'],
       },
+      {
+        id: 'koin-clicker',
+        text: 'Sam taps the coin. Each tap uses Mana. Tap too fast and the bar runs dry, so Sam taps steadily.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['koin-clicker'],
+      },
+      {
+        id: 'streak-garden',
+        text: 'Sam waters a little plant every day. Miss one day and the rain helps. Seven days in a row, and it has leaves!',
+        scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
+        tools: ['streak-garden'],
+      },
     ],
   },
   {

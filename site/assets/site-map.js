@@ -529,6 +529,22 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "koin-clicker",
+  "page": "koin-clicker",
+  "name": "Koin clicker daily",
+  "icon": "🪙",
+  "tagline": "Tap the coin for 30 seconds, once a day",
+  "category": "play"
+ },
+ {
+  "id": "streak-garden",
+  "page": "streak-garden",
+  "name": "Streak garden",
+  "icon": "🌱",
+  "tagline": "Water your plant every day and watch it grow",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

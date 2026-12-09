@@ -1368,9 +1368,9 @@
       "tagline": "Tap the coin for 30 seconds, once a day",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
-      "summary": "Tap a big KOIN coin as fast as you can for 30 seconds in the browser. Once a day, save your best score on chain with one signature.",
-      "page": null
+      "status": "live",
+      "summary": "Tap a big KOIN coin for 30 seconds in the browser. Every tap uses Mana that refills, so a steady rhythm wins. Today's best stays on this device.",
+      "page": "koin-clicker"
     },
     {
       "id": "streak-garden",
@@ -1380,9 +1380,9 @@
       "tagline": "Water your plant every day and watch it grow",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day.",
-      "page": null
+      "page": "streak-garden"
     },
     {
       "id": "boss-raid",
