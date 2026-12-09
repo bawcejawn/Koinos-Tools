@@ -61,6 +61,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Why won't it send?](research/why-wont-it-send.md): wallets show only the error; this shows waiting sends, held Mana and when it is safe to send again (item 113).
 - [Mana budget helper](research/mana-budget.md): no ready "actions left" answer existed for apps; built on the Mana calculator's math (item 110).
 - [Fair game helpers](research/fair-game-helpers.md): commit-and-reveal moves and dice from future blocks, on the raffle's number stream (item 111).
+- [My Koinos card](research/koinos-card.md): @names and Kondor's QR existed separately; one card link that checks @names on chain and opens Pay me links (item 80).
 - [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
 
 ## Upstream proposals
