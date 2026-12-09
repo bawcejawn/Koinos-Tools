@@ -105,6 +105,7 @@ export const TOOL_SOURCES = [
   'tools/trivia-daily/src',
   'tools/koin-clicker/src',
   'tools/streak-garden/src',
+  'tools/report-scam/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

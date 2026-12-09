@@ -713,6 +713,12 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Report a scam (item 71): the checked reports list. */
+.scam-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; }
+.scam-row { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; padding: .6rem .8rem; border: 1px solid var(--border); border-left: 4px solid #c62828; border-radius: 8px; }
+.scam-kind { font-weight: 600; }
+.scam-target { overflow-wrap: anywhere; }
+.scam-why, .scam-row a { grid-column: 1 / -1; }
 /* Address poisoning alarm (item 69): the fake and the real address, matching ends bold, the differing middle marked */
 .poison-list { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .poison-row { border: 1px solid var(--border); border-left: 6px solid #b26a00; border-radius: 10px; padding: .6rem .9rem; background: var(--card); }
