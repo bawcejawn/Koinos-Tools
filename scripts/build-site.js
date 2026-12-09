@@ -97,6 +97,8 @@ export const TOOL_SOURCES = [
   'tools/mana-budget/src',
   'tools/fair-game-helpers/src',
   'tools/koinos-card/src',
+  'tools/which-wallet/src',
+  'tools/get-koin/src',
   'tools/connect-button-kit/src',
 ];
 

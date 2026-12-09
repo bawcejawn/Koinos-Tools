@@ -320,6 +320,8 @@ npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send 
 npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
 npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
 npm run test:koinos-card # My Koinos card in a browser: make a card, open it, faked @names never shown, Pay me link, with a pretend node (needs Playwright's Chromium)
+npm run test:which-wallet # Which wallet should I use? in a browser: wallet cards, the three-question picker, a shared pick link, no node read (needs Playwright's Chromium)
+npm run test:get-koin # Get KOIN safely in a browser: pick a way in, its links, the traps, the address check (real, old and look-alike KOIN, typos, Ethereum), no node read (needs Playwright's Chromium)
 npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
 ```
 
