@@ -511,5 +511,13 @@ export const TOOLS = [
   "icon": "🕵️",
   "tagline": "Can you tell the real token from the copy?",
   "category": "play"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
+  "category": "wallet"
  }
 ];

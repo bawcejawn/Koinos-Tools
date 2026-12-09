@@ -857,6 +857,23 @@ body.shell > footer { max-width: 1200px; }
 .ww-rules li { margin: .3rem 0; }
 .ww-checked { font-size: .85rem; color: var(--muted); }
 
+/* Guided tour (site-tour): one stop at a time */
+.tour-bar { width: 100%; height: .6rem; margin: .2rem 0 .6rem; accent-color: var(--accent, #3b6cf6); }
+.tour-dots { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.tour-dot { background: var(--soft, #f4f6fa); color: inherit; border: 2px solid var(--border, #ddd); border-radius: 999px; min-width: 2.6rem; padding: .3rem .5rem; font-size: 1.1rem; }
+.tour-dot[aria-current="step"] { border-color: var(--accent, #3b6cf6); background: #e8efff; }
+.tour-stop { border: 1px solid var(--border, #ddd); border-radius: .9rem; padding: 1rem 1.1rem; background: #fff; }
+.tour-stop h3 { margin: .2rem 0 .5rem; font-size: 1.35rem; }
+.tour-stop h3:focus { outline: none; }
+.tour-count { margin: 0; font-size: .85rem; color: var(--muted, #667); font-weight: 600; }
+.tour-says { font-size: 1.05rem; }
+.tour-look { background: var(--soft, #f4f6fa); border-radius: .6rem; padding: .5rem .7rem; }
+.tour-tries { list-style: none; padding: 0; margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.tour-connect { margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--border, #ddd); }
+.tour-connect[hidden] { display: none; }
+.tour-nav { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1rem; }
+.tour-all { margin-top: 1rem; }
+.tour-list { padding-left: 0; list-style: none; display: grid; gap: .7rem; }
 /* Tools that work together are one page with tabs (site/assets/families.js); each tab keeps its own address. */
 .family-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 0; }
 .family-tab { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .6rem 1rem; border-radius: 999px;

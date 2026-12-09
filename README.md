@@ -146,6 +146,7 @@ already has, and link to it or build on it rather than copy it.
 | 115 | 124 | Word of the block: a daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak. | Play | tool | planned |
 | 116 | 125 | Chain scavenger hunt: ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge. | Play | tool | planned |
 | 117 | 126 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
+| 118 | 127 | Guided tour: an optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab. [Page](https://bawcejawn.github.io/Koinos-Tools/site-tour/), [code](tools/site-tour/) | Wallet | guide | live |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
