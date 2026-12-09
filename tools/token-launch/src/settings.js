@@ -30,6 +30,9 @@ export const TEMPLATE_CODE = Object.freeze({
   // Template /2 (more options, each one-way): capped minting until a date, team share with vesting,
   // wallet and trade limits, trading start, tax burn share, logo/website/description.
   '9e30f8a74438ac6bad641e759714b484c752b7fb2b065260b8095da2752a9f6d': TEMPLATE,
+  // Same template, audits AB-031 and AB-033: on mainnet only the A Few Pools pool contract or a KoinDX pair can be marked as a
+  // pool, and a transfer checks the balance before spending an allowance, reverting (never failing) when short.
+  '7d6b3210a8b7e9866781dd1c4e6b560cc95389937e86746757f6526ec5b6edea': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
