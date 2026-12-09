@@ -6,7 +6,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
-  readLock, readPool, readStake, readToken, readTokenLock, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
+  readLock, readPool, readStake, readToken, readTokenLock, depositStyle, tokenHasApprove, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
@@ -166,6 +166,7 @@ async function openLocker() {
     const read = await readTokenLock({ provider, nodeUrl }, address);
     if (!read.exists || !read.isTokenLock || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.locker = address;
+    state.template = read.info.template;
     say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
     if (read.oldBuild) $('lock-safety').append(el('li', { class: 'finding level-warning', 'data-keep': 'yes', text: OLD_BUILD_WARNING }));
     await Promise.all([showLocks('all'), showPools(), showAllowances(address, read.info)]);
@@ -439,7 +440,8 @@ async function review() {
     if (state.pending.params) Object.assign(params, state.pending.params);
     const token = state.pending.token ?? tokenOf(kind, ctx);
     const info = token ? await tokenInfo(token) : null;
-    const built = await buildAction(kind, params, { ...ctx, locker: state.locker, wallet, nowMs: Date.now(), token: info });
+    const depositStyleNow = token ? await depositStyle(state.template, token, (t) => tokenHasApprove(conn().provider, t)) : undefined;
+    const built = await buildAction(kind, params, { ...ctx, locker: state.locker, wallet, nowMs: Date.now(), token: info, depositStyle: depositStyleNow });
     if (token) {
       try {
         const lt = await readLaunchToken(conn().nodeUrl, token);
@@ -525,7 +527,7 @@ $('send').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the token lock…',
-      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it…',
       sign: 'Kondor opens again: this is the real one. Check it, and accept…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',

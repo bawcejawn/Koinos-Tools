@@ -3,7 +3,7 @@
 // and tools/escrow/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/escrow/contract';
-export const TITLE = 'Koinos Tools escrow (koinos-tools-escrow/1)';
+export const TITLE = 'Koinos Tools escrow (koinos-tools-escrow/2)';
 export const PACKAGE = 'escrow';
 export const CLASS = 'Escrow';
 export const NAME = 'escrow';
@@ -34,6 +34,7 @@ export const MESSAGES = {
   ],
   take_args: [[1, 'id', 'uint64'], [2, 'taker', 'address']],
   deal_id_args: [[1, 'id', 'uint64']],
+  cancel_to_args: [[1, 'id', 'uint64'], [2, 'to', 'address']],
   list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32'], [3, 'descending', 'bool']],
   account_list_args: [[1, 'account', 'address'], [2, 'start', 'uint64'], [3, 'limit', 'uint32'], [4, 'descending', 'bool']],
   deals: [[1, 'deals', 'list:deal']],
@@ -45,10 +46,11 @@ export const METHODS = [
   ['get_info', 'empty_object', 'info', true, 'Template name and number of deals so far'],
   ['get_deal', 'deal_id_args', 'deal', true, 'One deal by its number'],
   ['get_deals', 'list_args', 'deals', true, 'Deals by number (up to 50); start 0 = from the first or the newest'],
-  ['get_account_deals', 'account_list_args', 'deals', true, 'Deals an account made or was named in (up to 50)'],
+  ['get_account_deals', 'account_list_args', 'deals', true, 'Deals an account made or took (up to 50)'],
   ['create', 'create_args', 'deal', false, 'Maker: put tokens in and say what you want for them, who may take it and until when'],
   ['take', 'take_args', 'deal', false, 'Taker: pay what the maker asked; both sides get their tokens at once'],
   ['cancel', 'deal_id_args', 'deal', false, 'Give the maker back their tokens: the maker any time, anyone after the deadline'],
+  ['cancel_to', 'cancel_to_args', 'deal', false, 'Maker only: cancel and send the tokens to another wallet of yours (when your own address can not receive them)'],
 ];
 
 export const EVENTS = {

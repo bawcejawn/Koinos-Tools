@@ -18,6 +18,9 @@ import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 import { checkRequestedTransaction } from './link.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+
+export { isMainnetChainId };
 
 /** An error whose words were written here (shown as they are). Anything else may carry a node's text. */
 export class SaidHere extends Error {
@@ -245,7 +248,7 @@ export function idleTimer({ ms = IDLE_MS, onIdle, setTimer = setTimeout, clearTi
 /** Which network a node is on, from its chain id. */
 export function networkOf(chainId) {
   if (typeof chainId !== 'string' || !chainId) throw new SaidHere('The node did not say which network it is on. Nothing was sent.');
-  return chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  return isMainnetChainId(chainId) ? 'mainnet' : 'test'; // bytes, not text: every spelling of mainnet's id (AB-009)
 }
 
 /**
@@ -267,7 +270,7 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   const chainId = await provider.getChainId();
   const network = networkOf(chainId);
   // The page picked the token (and KOIN's address) for one network: a node that now says another one is refused.
-  if (expectChainId !== undefined && chainId !== expectChainId) throw new SaidHere('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
+  if (expectChainId !== undefined && !sameChainId(chainId, expectChainId)) throw new SaidHere('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
   const target = { token, from, to, raw: BigInt(raw), memo };
   const operation = await here(buildPayOperation(target));
   const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };

@@ -36,7 +36,7 @@ test('only scripts from this site; the CSP allows nothing else, and records come
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'self' 'unsafe-eval' 'sha256-[^']+'(;|$)/);
-  assert.match(csp, /connect-src 'self' https: /);
+  assert.match(csp, /connect-src 'self' https:\/\/api\.koinos\.io https:\/\/api\.koinosblocks\.com /, 'known nodes only (AB-042)');
   assert.match(csp, /base-uri 'none'/);
   assert.match(csp, /form-action 'none'/);
   const inline = [...page.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);

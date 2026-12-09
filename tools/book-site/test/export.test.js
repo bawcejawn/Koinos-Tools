@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { BOOK_ORIGIN, FORWARD_HTML, TOOLS_SITE, exportBook, forwardBook } from '../src/export.js';
+import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, exportBook, forwardBook } from '../src/export.js';
 import { BOOK_URL } from '../../../site/book/where.js';
 
 const parseCsp = (text) => new Map(text.split(';').map((p) => p.trim().split(/\s+/)).filter(([n]) => n).map(([n, ...v]) => [n, v]));
@@ -59,12 +59,20 @@ test('the old address forwards to the book\'s own site', (t) => {
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   const dir = join(tmp, 'book');
   forwardBook(dir);
-  assert.deepEqual(readdirSync(dir), ['index.html']);
+  assert.deepEqual(readdirSync(dir).sort(), ['forget.js', 'index.html']);
   assert.equal(readFileSync(join(dir, 'index.html'), 'utf8'), FORWARD_HTML);
+  assert.equal(readFileSync(join(dir, 'forget.js'), 'utf8'), FORGET_JS);
   assert.match(FORWARD_HTML, new RegExp(`<meta http-equiv="refresh" content="0; url=${BOOK_ORIGIN}">`));
   const csp = parseCsp(FORWARD_HTML.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1]);
-  assert.equal(csp.get('script-src'), undefined, 'no scripts at all');
-  assert.doesNotMatch(FORWARD_HTML, /<script/);
+  assert.deepEqual(csp.get('script-src'), ["'self'"], 'only its own one-line script');
+  // AB-038: the only script removes a guest key the old book left on this site, before the page forwards, and never reads it
+  assert.ok(FORWARD_HTML.indexOf('<script src="forget.js"></script>') < FORWARD_HTML.indexOf('http-equiv="refresh"'));
+  assert.equal((FORWARD_HTML.match(/<script/g) ?? []).length, 1);
+  assert.match(FORGET_JS, /localStorage\.removeItem\('koinos-tools\.book\.guest\.v1'\)/);
+  assert.doesNotMatch(FORGET_JS, /getItem|fetch|XMLHttpRequest|sendBeacon|document\./);
+  const store = new Map([['koinos-tools.book.guest.v1', 'old key'], ['other', 'kept']]);
+  new Function('localStorage', FORGET_JS)({ removeItem: (k) => store.delete(k) });
+  assert.deepEqual([...store.keys()], ['other']);
 });
 
 test('the Pages build forwards the old book address after the tests and the site build', () => {

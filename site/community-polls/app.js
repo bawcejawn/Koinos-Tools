@@ -197,7 +197,7 @@ function wallet() {
 
 const STEPS = {
   check: 'Checking the network, the poll and the question…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',

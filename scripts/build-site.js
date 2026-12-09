@@ -92,6 +92,12 @@ export const TOOL_SOURCES = [
   'tools/official-links/src',
   'tools/predeploy-check/src',
   'tools/glossary/src',
+  'tools/game-kit/src',
+  'tools/why-wont-it-send/src',
+  'tools/mana-budget/src',
+  'tools/fair-game-helpers/src',
+  'tools/koinos-card/src',
+  'tools/which-wallet/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

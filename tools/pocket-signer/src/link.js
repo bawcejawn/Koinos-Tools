@@ -8,6 +8,7 @@
 import { Transaction } from 'koilib';
 import { checkIntegrity } from '../../tx-explainer/src/explain.js';
 import { ADDRESS, SaidHere } from './pocket.js';
+import { sameChainId } from '../../kit/src/chain-id.js';
 
 /** Every message carries this, so other messages a window gets are ignored. */
 export const PROTOCOL = 'pocket-signer/1';
@@ -101,7 +102,7 @@ export async function checkRequestedTransaction(transaction, { address, chainIds
     if (keys.length !== 1 || !ACTION_KINDS.includes(keys[0]) || !isObject(op[keys[0]])) throw new SaidHere('The page sent an action Pocket Signer does not sign. Nothing was signed.');
   }
   const h = tx.header;
-  if (!Array.isArray(chainIds) || !chainIds.includes(h.chain_id)) throw new SaidHere('This transaction is for another network. Pocket Signer signs only on Koinos mainnet. Nothing was signed.');
+  if (!Array.isArray(chainIds) || !chainIds.some((c) => sameChainId(c, h.chain_id))) throw new SaidHere('This transaction is for another network. Pocket Signer signs only on Koinos mainnet. Nothing was signed.');
   if (!ADDRESS.test(String(h.payer ?? ''))) throw new SaidHere('The transaction does not say who pays its Mana. Nothing was signed.');
   if (h.payee !== undefined && h.payee !== '' && !ADDRESS.test(String(h.payee))) throw new SaidHere('The transaction names an odd account. Nothing was signed.');
   const account = h.payee || h.payer;

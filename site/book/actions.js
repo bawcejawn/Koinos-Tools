@@ -2,7 +2,7 @@
 // Every step that would be a transaction first shows what it will do in plain words, with Continue
 // and Cancel (the same idea as the "Preview before signing" add-on), and says who pays the Mana.
 import * as Ledger from './ledger.js';
-import { backupText, createGuest } from './guest-wallet.js';
+import { backupText, createGuest, forgetKey, hasKey } from './guest-wallet.js';
 import { realClaim, realDrop } from './real.js';
 
 const { fmt, units, parseAmount, AIRDROPS, FRIENDS } = Ledger;
@@ -66,7 +66,13 @@ async function copyText(text, said, okText) {
 function keyReveal(anchor, ctx, done) {
   anchor.parentNode.querySelectorAll('.key-check, .key-box').forEach((n) => n.remove());
   const gate = make('div', 'key-check');
+  if (!hasKey(ctx.wallet())) {
+    gate.append(make('p', 'act-say', 'This browser forgot your key, as you asked. It is in Kondor (and in your backup file, if you made one).'));
+    anchor.after(gate);
+    return;
+  }
   gate.append(make('p', 'act-say oops', '🔐 Your key is the one thing that controls your coins. Anyone who sees it can take them.'));
+  gate.append(make('p', 'act-say oops', 'This guest wallet is for small, learning amounts only. Keep real savings in a wallet you set up yourself.'));
   const c1 = check('Nobody can see my screen right now.');
   const c2 = check('I will never type it into a website or send it to anyone, not even "support".');
   const reveal = btn('👁️ I am ready: show it', () => {
@@ -169,6 +175,10 @@ function realBox(ctx, a) {
   const w = ctx.wallet();
   if (!d || !w || !globalThis.Transaction) return null;
   const box = make('div', 'real');
+  if (!hasKey(w)) {
+    box.append(make('p', 'act-hint', `Real ${a.token} claims in the book are signed with the guest key, and this browser forgot it. Your wallet and coins are safe in Kondor.`));
+    return box;
+  }
   const said = make('p', 'act-say');
   said.setAttribute('aria-live', 'polite');
   const go = btn(`⛓️ Get the real ${a.token} on Koinos`, () => {
@@ -323,7 +333,8 @@ export const ACTIONS = {
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const w = ctx.wallet();
-      root.append(make('p', 'act-hint', 'Download a backup file and keep it private. Anyone who has the key can take your coins.'));
+      if (!hasKey(w)) return root.append(make('p', 'act-say good', '✓ Your key is in Kondor, and this browser no longer keeps it.'));
+      root.append(make('p', 'act-hint', 'Download a backup file and keep it private. Anyone who has the key can take your coins. This wallet is for small, learning amounts only.'));
       const row = make('div', 'act-row');
       const download = btn('⬇️ Download backup', () => {
         const blob = new Blob([backupText(w)], { type: 'text/plain' });
@@ -593,7 +604,27 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const w = ctx.wallet();
       const said = make('p', 'act-say');
-      if (w.kondor === w.address) return root.append(make('p', 'act-say good', `✓ Kondor is connected with your guest wallet ${ctx.short(w.address)}. The warning is gone.`));
+      if (w.kondor === w.address) {
+        root.append(make('p', 'act-say good', `✓ Kondor is connected with your guest wallet ${ctx.short(w.address)}. The warning is gone.`));
+        if (!hasKey(w)) return root.append(make('p', 'act-say good', '✓ This browser no longer keeps your key. Kondor holds it.'));
+        // AB-038: now that Kondor holds the key, the reader can take it out of this browser
+        const forget = make('div', 'key-check');
+        forget.append(make('p', 'act-hint', 'Your key is still saved in this browser too. Since Kondor holds it now, you can make the book forget it here. The book then can\'t sign real claims for you, but Kondor can.'));
+        const sure = check('My key is in Kondor (and my backup file).');
+        const go = btn('🧹 Forget my key in this browser', () => {
+          try {
+            ctx.setWallet(forgetKey(ctx.wallet()));
+            ctx.flash('Done: this browser no longer keeps your key.');
+            ctx.rerender();
+          } catch (e) {
+            forget.append(make('p', 'act-say oops', err(e)));
+          }
+        }, 'act-btn secondary');
+        go.disabled = true;
+        sure.box.addEventListener('change', () => { go.disabled = !sure.box.checked; });
+        forget.append(sure.label, go);
+        return root.append(forget);
+      }
       if (w.kondor) root.append(make('p', 'act-say oops', `Kondor is connected, but with another account (${ctx.short(w.kondor)}). Your book coins are in ${ctx.short(w.address)}. Do step 2 to bring that account into Kondor, then connect again.`));
       const steps = make('ol', 'act-steps');
       const s1 = make('li', null, 'Get Kondor for Chrome (or Koin Vault on your phone): ');
@@ -616,7 +647,10 @@ export const ACTIONS = {
         }
       }));
       steps.append(s1, s2, s3);
-      root.append(steps, said, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until Kondor holds your guest wallet, or your key is backed up.'));
+      // AB-025: BUN and FLOUR follow KCS-4 like KOIN: an app you sign for can move them.
+      const trust = make('p', 'act-say oops', '⚠️ Once your key is in Kondor, sign only for apps you trust. An app you sign for can move your BUN and FLOUR, just like your KOIN.');
+      trust.dataset.signWarning = 'kcs4';
+      root.append(steps, said, trust, make('p', 'act-hint', 'You can skip this and keep going as a guest. The warning stays until Kondor holds your guest wallet, or your key is backed up.'));
     },
   },
 

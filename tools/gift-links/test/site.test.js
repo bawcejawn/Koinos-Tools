@@ -91,9 +91,27 @@ test('claiming and making: exactly the gift shown, and on mainnet unverified tok
   assert.ok(create.indexOf('unverifiedTokens([args.token], network, verified)') < create.indexOf('signAndSend('));
   assert.match(lib, /me !== gift\.giver && unverifiedTokens\(\[gift\.token\], network, verified\)\.length/);
   assert.match(app, /expect: state\.gift, verified: await verifiedList\(\), allowUnverified: \$\('risk-ok'\)\.checked/);
+  // contract audit 2026-12-08: a fake token runs inside the claimer's own signed transaction and could take the
+  // wallet's KOIN, so on mainnet an unverified token is never claimed with the wallet, risk box or not
+  const walletClaim = lib.slice(lib.indexOf('export async function claimGift('), lib.indexOf('export async function claimGiftFree'));
+  assert.doesNotMatch(walletClaim, /allowUnverified/, 'the wallet-signed claim has no way to accept an unverified token');
+  assert.match(walletClaim, /if \(risky\.length\) throw new Error/);
+  assert.match(create, /if \(risky\.length && BigInt\(args\.mana_koin\) <= 0n\) throw new Error/, 'an unverified gift must be free to claim');
+  assert.match(app, /\$\('use-kondor'\)\.hidden = !\(words\?\.free && state\.free\.ok && !state\.useKondor && !state\.risky\)/);
+  assert.match(app, /\(free \|\| \(state\.connected && !state\.risky\)\)/, 'no Kondor claim button for an unverified token');
   assert.match(app, /free \? await claimGiftFree\(common\) : await claimGift\(\{ \.\.\.common, signer: kondorSigner\(state\.connected\) \}\)/);
   assert.match(page, /id="pay-mana" type="checkbox" checked/, 'free to claim is on by default (Carl: the sender pays)');
   assert.match(app, /fetch\('\.\.\/token-list\/mainnet\.json'\)/);
   assert.match(app, /Token: \$\{gift\.token\}/, 'the token address is always shown');
   assert.match(app, /history\.replaceState\(null, '', `\$\{location\.pathname\}\$\{location\.search\}`\)/, 'the key leaves the address bar once claimed');
+});
+
+test('"Gifts I got": sender and note shown as claims, tokens warned on every network, tiny amounts with notes flagged (AB-044)', () => {
+  const got = app.slice(app.indexOf('async function showGot('), app.indexOf("$('got-show').addEventListener"));
+  assert.match(got, /const unverified = mainnet \? !verified\.has\(g\.token\) : true;/);
+  assert.match(got, /` sent by \$\{g\.from\}`/);
+  assert.match(got, /Note written by the sender \(anyone can write anything\)/);
+  assert.match(got, /const dust = !unverified && m && g\.note && g\.arrived \* 100n < 10n \*\* BigInt\(m\.decimals\);/);
+  assert.match(got, /A tiny amount with a note: a common trick/);
+  assert.doesNotMatch(got, /innerHTML/);
 });

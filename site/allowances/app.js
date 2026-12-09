@@ -4,19 +4,21 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, describeError, formatAmount, isAddress,
-  parseAddressList, parseNodeUrl, revokeAllowances, MAINNET_CHAIN_ID,
+  MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, describeError, formatAmount, isAddress,
+  parseAddressList, parseNodeUrl, revokeInBatches, MAINNET_CHAIN_ID,
 } from '../lib/tools/allowances/src/allowances.js';
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
 import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'),
   connect: $('connect'), tokens: $('tokens'), check: $('check'), status: $('status'), results: $('results'),
   summary: $('summary'), rows: $('rows'), revokeSelected: $('revoke-selected'), notes: $('notes'),
+  pickAll: $('pick-all'), pickUnlimited: $('pick-unlimited'), pickNone: $('pick-none'),
 };
 
 const state = {
@@ -41,6 +43,7 @@ function setBusy(busy) {
   state.busy = busy;
   for (const b of [el.check, el.connect]) b.disabled = busy;
   for (const b of el.rows.querySelectorAll('button')) b.disabled = busy || !canRevoke();
+  for (const box of el.rows.querySelectorAll('input.pick')) box.disabled = busy || !canRevoke() || box.dataset.done === '1';
   updateSelected();
 }
 
@@ -51,7 +54,7 @@ async function pickNode() {
     const url = parseNodeUrl(el.customUrl.value);
     const provider = new TimeoutProvider([url]);
     const chainId = await provider.getChainId();
-    const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+    const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
     return { provider, network, knownTokens: network === 'mainnet' ? [...NETWORKS.mainnet.knownTokens] : [], label: url, custom: true };
   }
   const preset = NETWORKS[choice];
@@ -174,7 +177,7 @@ function render(view) {
       : `${open.length === 1 ? 'One app or wallet' : `${open.length} apps or wallets`} can spend tokens from this wallet without asking again${unlimited ? `, ${unlimited} of them with no limit` : ''}. Cancel the ones you no longer use: it costs only a little Mana.`,
     mood: unlimited ? 'bad' : open.length ? 'warn' : 'good',
     next: !open.length ? [] : canRevoke()
-      ? [{ label: `Cancel ${Math.min(open.length, MAX_REVOKES_PER_TX) === open.length ? (open.length === 1 ? 'it' : `all ${open.length}`) : `the first ${MAX_REVOKES_PER_TX}`} now`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_PER_TX).map(([, i]) => i)) }]
+      ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
   });
   if (reportBox && state.busy) reportBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -185,7 +188,7 @@ function render(view) {
     pick.type = 'checkbox';
     pick.className = 'pick';
     pick.setAttribute('aria-label', `Pick ${row.token.symbol ?? row.token.address} for ${row.spender}`);
-    pick.disabled = !canRevoke();
+    pick.disabled = state.busy || !canRevoke();
     pick.addEventListener('change', updateSelected);
     const amount = document.createElement('span');
     amount.textContent = formatAmount(row.value, row.token.decimals ?? 0) + (row.token.decimals === null && !row.unlimited ? ' (raw units)' : '');
@@ -193,7 +196,7 @@ function render(view) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Cancel';
-    button.disabled = !canRevoke();
+    button.disabled = state.busy || !canRevoke();
     button.addEventListener('click', () => revoke([i]));
     const cells = [pick, tokenLabel(row.token), code(row.spender), amount, button];
     for (const c of cells) {
@@ -201,9 +204,11 @@ function render(view) {
       td.append(c);
       tr.append(td);
     }
+    if (row.unlimited) tr.dataset.unlimited = '1';
     if (row.done) {
       button.replaceWith(Object.assign(document.createElement('span'), { className: 'ok', textContent: 'Cancelled' }));
       pick.disabled = true;
+      pick.dataset.done = '1';
     }
     el.rows.append(tr);
   }
@@ -226,13 +231,32 @@ function selected() {
   return [...el.rows.querySelectorAll('input.pick:checked')].map((box) => Number(box.closest('tr').dataset.index));
 }
 
+// " in 3 transactions" when more than one transaction is needed (item 72).
+function batchWords(n) {
+  const k = Math.ceil(n / MAX_REVOKES_PER_TX);
+  return k > 1 ? `, in ${k} transactions` : '';
+}
+
 function updateSelected() {
   const n = selected().length;
-  el.revokeSelected.disabled = state.busy || !canRevoke() || n === 0 || n > MAX_REVOKES_PER_TX;
-  el.revokeSelected.textContent = n > MAX_REVOKES_PER_TX ? `Pick at most ${MAX_REVOKES_PER_TX}` : `Cancel the ones ticked (${n})`;
+  el.revokeSelected.disabled = state.busy || !canRevoke() || n === 0 || n > MAX_REVOKES_IN_ONE_GO;
+  el.revokeSelected.textContent = n > MAX_REVOKES_IN_ONE_GO ? `Pick at most ${MAX_REVOKES_IN_ONE_GO}` : `Cancel the ones ticked (${n})${batchWords(n)}`;
+  for (const b of [el.pickAll, el.pickUnlimited, el.pickNone]) b.disabled = state.busy || !canRevoke();
+}
+
+// Quick picks (item 72): tick every open line, every unlimited one, or none.
+function tick(which) {
+  for (const box of el.rows.querySelectorAll('input.pick')) {
+    if (box.disabled) continue;
+    box.checked = which === 'all' || (which === 'unlimited' && box.closest('tr').dataset.unlimited === '1');
+  }
+  updateSelected();
 }
 
 el.revokeSelected.addEventListener('click', () => revoke(selected()));
+el.pickAll.addEventListener('click', () => tick('all'));
+el.pickUnlimited.addEventListener('click', () => tick('unlimited'));
+el.pickNone.addEventListener('click', () => tick('none'));
 
 // Kondor's signer, wrapped so koilib's transaction is handed over as plain data (the extension
 // cannot receive class instances) with the token ABI, so Kondor shows "approve" in words.
@@ -266,32 +290,54 @@ async function revoke(indexes) {
   const view = state.view;
   if (!canRevoke() || state.busy || indexes.length === 0) return;
   const rows = indexes.map((i) => view.rows[i]).filter((r) => r && !r.done);
-  if (rows.length === 0 || rows.length > MAX_REVOKES_PER_TX) return;
+  if (rows.length === 0 || rows.length > MAX_REVOKES_IN_ONE_GO) return;
   setBusy(true);
   let step = 'start';
+  let where = { batch: 1, of: 1 };
+  let cancelled = 0;
   try {
     const items = rows.map((r) => ({ token: r.token.address, spender: r.spender }));
     const signer = kondorSigner(view.owner, [...new Set(items.map((i) => i.token))]);
     const steps = {
-      estimate: 'Kondor opens for a free test run: the node only tries it, it is not put in a block. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: 'Kondor opens again: this is the real cancel. Check it says approve with value 0…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the allowance back from the chain…',
     };
-    const result = await revokeAllowances({
+    const prefix = () => `${view.custom ? 'Using your own node. ' : ''}${where.of > 1 ? `Batch ${where.batch} of ${where.of}: ` : ''}`;
+    const blocks = [];
+    const left = [];
+    // Each batch is its own transaction: the rows it cancelled are marked as soon as it is in a block,
+    // so stopping half way (a "no" in Kondor, a busy node) never hides what was already done.
+    const markDone = (result) => {
+      const still = result.confirmed.filter((c) => c.value !== 0n);
+      left.push(...still);
+      for (const c of result.confirmed) {
+        const r = rows.find((x) => x.token.address === c.token && x.spender === c.spender);
+        if (r && c.value === 0n) { r.done = true; cancelled += 1; }
+      }
+      blocks.push(result);
+      render(view);
+    };
+    await revokeInBatches({
       provider: view.provider, signer, owner: view.owner, items, network: view.network,
-      onStep: (s) => { step = s; say((view.custom ? 'Using your own node. ' : '') + (steps[s] ?? s)); },
+      onBatch: (w) => { where = w; step = 'start'; },
+      onDone: markDone,
+      onStep: (s) => { step = s; say(prefix() + (steps[s] ?? s)); },
     });
-    const left = result.confirmed.filter((c) => c.value !== 0n);
-    for (const r of rows) {
-      if (!left.some((c) => c.token === r.token.address && c.spender === r.spender)) r.done = true;
-    }
-    render(view);
-    if (left.length) say(`Sent (transaction ${result.transactionId}), but ${left.length} allowance(s) still show. Check again in a minute.`, 'bad');
-    else say(`Cancelled ${rows.length} allowance(s) in block ${result.blockNumber}. Transaction ${result.transactionId}.`, 'ok');
+    const last = blocks[blocks.length - 1];
+    if (left.length) say(`Cancelled ${cancelled}, but ${left.length} allowance(s) still show (last transaction ${last.transactionId}). Check again in a minute.`, 'bad');
+    else if (blocks.length > 1) say(`Cancelled ${cancelled} allowance(s) in ${blocks.length} transactions. Last one in block ${last.blockNumber}: ${last.transactionId}.`, 'ok');
+    else say(`Cancelled ${cancelled} allowance(s) in block ${last.blockNumber}. Transaction ${last.transactionId}.`, 'ok');
   } catch (error) {
-    say(plain(error, step), 'bad');
+    // A batch that failed while waiting for its block may still land: never say it was not sent.
+    const maybeSent = step === 'wait' || step === 'confirm';
+    const earlier = cancelled ? ` ${cancelled} were already cancelled in earlier batches.` : '';
+    const done = where.of > 1
+      ? `${earlier}${maybeSent ? ` Batch ${where.batch} was sent but not confirmed; later batches were not sent. Click Check allowances again.` : cancelled ? ' The rest were not sent.' : ''}`
+      : '';
+    say(`${where.of > 1 ? `Batch ${where.batch} of ${where.of}: ` : ''}${plain(error, step)}${done}`, 'bad');
   } finally {
     setBusy(false);
   }

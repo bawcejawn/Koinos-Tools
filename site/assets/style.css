@@ -703,6 +703,15 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Address poisoning alarm (item 69): the fake and the real address, matching ends bold, the differing middle marked */
+.poison-list { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.poison-row { border: 1px solid var(--border); border-left: 6px solid #b26a00; border-radius: 10px; padding: .6rem .9rem; background: var(--card); }
+.poison-row.sent { border-left-color: #c0392b; }
+.poison-row p { margin: .3rem 0; }
+.poison-addr { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+.poison-addr mark { background: #fde2a7; color: #1c1c22; padding: 0 .1rem; border-radius: 3px; }
+/* Allowance checker quick picks (item 72). */
+.pick-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 /* Plain-word glossary (item 106). */
 .glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
 .glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
@@ -731,7 +740,31 @@ body.shell > footer { max-width: 1200px; }
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 .facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }
+/* DAO voting: the list of DAOs in the shared contract (unverified tokens in light red) */
+.dao-list { list-style: none; padding: 0; margin: .5rem 0; }
+.dao-row { padding: .5rem .75rem; margin: .4rem 0; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
+@media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
+/* My Koinos card (item 80) */
+.kcard { --kc: #5b3cc4; max-width: 26rem; margin: 1rem auto; padding: 1.4rem 1.2rem; border-radius: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--border); border-top: 10px solid var(--kc); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
+.kcard-blue { --kc: #1f6fd1; } .kcard-green { --kc: #1f8a4c; } .kcard-orange { --kc: #d9730d; } .kcard-pink { --kc: #c2367a; } .kcard-gray { --kc: #5c5c6a; }
+.kcard-name { margin: .2rem 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.kcard-nick { margin: 0; color: var(--kc); font-weight: 600; overflow-wrap: anywhere; }
+.kcard-bio { margin: .6rem 0; overflow-wrap: anywhere; }
+.kcard-qr { display: block; margin: .8rem auto; width: 220px; max-width: 100%; height: auto; border-radius: 8px; }
+.kcard-address code { font-size: .95rem; word-spacing: .15rem; overflow-wrap: anywhere; }
+.kcard-links { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .4rem; }
+.kcard-links[hidden] { display: none; }
+.kcard-links a { display: block; padding: .5rem .8rem; border-radius: 999px; border: 1px solid var(--kc); color: var(--kc); text-decoration: none; overflow-wrap: anywhere; }
+.kcard-pay { margin-top: 1rem; text-align: left; }
+.kcard-pay button { background: var(--kc); border-color: var(--kc); }
+.kcard-link-inputs { border: 1px solid var(--border); border-radius: 8px; display: grid; gap: .4rem; }
+.kcard-made canvas { display: block; margin: .6rem 0; max-width: 100%; height: auto; }
+/* Fair game helpers */
+.fair-box { border: 1px solid var(--line, #ddd); border-radius: .8rem; padding: .4rem 1rem 1rem; margin: 1rem 0; }
+.fair-box textarea { width: 100%; font-family: ui-monospace, monospace; }
 /* Pre-deploy checklist (item 76) */
 .predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
 .predeploy-part h3 { margin-top: 0; }
@@ -754,3 +787,33 @@ body.shell > footer { max-width: 1200px; }
 
 /* Pocket Signer link: the bar shown while Pocket Signer has a request open (site/assets/pocket-link.js) */
 .pocket-wait { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; max-width: calc(100% - 2rem); padding: .6rem .9rem; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, #ccd); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+
+/* Game kit: a game's top 10 */
+.game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }
+.game-board li { padding: 0.3rem 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.game-board li.me { font-weight: 600; }
+.game-board li.empty { list-style: none; color: var(--muted, #666); }
+.game-board .who { display: inline-block; min-width: 10rem; font-family: ui-monospace, monospace; }
+.game-board .when { margin-left: 0.75rem; color: var(--muted, #666); font-size: 0.85em; }
+
+/* Which wallet should I use? (item 85) */
+.ww-questions { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.ww-question { border: 1px solid var(--border, #ddd); border-radius: .8rem; padding: .6rem .9rem; margin: 0; }
+.ww-question legend { font-weight: 700; padding: 0 .3rem; }
+.ww-answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ww-answer { background: var(--soft, #f4f6fa); color: inherit; border: 2px solid var(--border, #ddd); border-radius: 999px; font-weight: 600; }
+.ww-answer[aria-pressed="true"] { border-color: #3b82f6; background: #eef4ff; }
+.ww-pick { border: 2px solid #22c55e; border-radius: 1rem; padding: .8rem 1rem; margin-bottom: 1.2rem; background: #f3fbf5; }
+.ww-pick-label, .ww-also-label { font-weight: 700; margin: 0 0 .4rem; }
+.ww-also-label { margin-top: .8rem; }
+.ww-why { font-weight: 600; }
+.ww-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; }
+.ww-card { border: 1px solid var(--border, #ddd); border-radius: .8rem; padding: .8rem 1rem; background: #fff; }
+.ww-card h3 { margin: 0; }
+.ww-kind { color: var(--muted); margin: .1rem 0 .4rem; }
+.ww-tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .5rem; }
+.ww-tags li { background: var(--soft, #f4f6fa); border-radius: 999px; padding: .1rem .6rem; font-size: .85rem; }
+.ww-good, .ww-how, .ww-catch { margin: .3rem 0; }
+.ww-catch { color: #8a5a00; }
+.ww-rules li { margin: .3rem 0; }
+.ww-checked { font-size: .85rem; color: var(--muted); }

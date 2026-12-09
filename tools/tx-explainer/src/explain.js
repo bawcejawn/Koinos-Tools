@@ -23,6 +23,7 @@ import {
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
 
@@ -453,9 +454,9 @@ export async function explainTransaction(input, ctx) {
   const findings = [];
 
   if (header.chain_id) {
-    const mainnet = header.chain_id === MAINNET_CHAIN_ID;
+    const mainnet = isMainnetChainId(header.chain_id);
     rows.push({ label: 'Network', value: mainnet ? 'Koinos mainnet' : 'Not Koinos mainnet (a test chain or another network)' });
-    if (ctx.chainId === MAINNET_CHAIN_ID && !mainnet) findings.push({ level: 'warning', text: 'This transaction is not for Koinos mainnet, so it will not work there.', where: 'header' });
+    if (isMainnetChainId(ctx.chainId) && !mainnet) findings.push({ level: 'warning', text: 'This transaction is not for Koinos mainnet, so it will not work there.', where: 'header' });
   }
   if (payer) rows.push({ label: 'Paid by (Mana)', value: payer });
   if (header.payee && header.payee !== payer) rows.push({ label: 'For account', value: String(header.payee) });

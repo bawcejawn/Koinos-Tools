@@ -404,6 +404,8 @@ $('check').addEventListener('click', async () => {
       let taxLine = '';
       if (token.codeSha256 === FLOUR_SHA256) {
         const f = await readFlour({ provider, nodeUrl }, address);
+        // AB-026: a BUN allowance given by the FLOUR address (to anyone but its pool) is a red flag.
+        if (f.allowanceProblem) throw new Error(f.reason);
         const x = f.tax;
         if (x) {
           taxLine = ` Tax: ${x.buyTaxBps / 100}% buy, ${x.sellTaxBps / 100}% sell, on ${x.marked.length} pool contract(s). Waiting for the next run: ${formatAmount(x.waiting, i.decimals)}. Runs so far: ${x.runs}, pool shares locked in the token: ${x.lpShares}. Owner: ${x.owner || 'nobody'}.`;

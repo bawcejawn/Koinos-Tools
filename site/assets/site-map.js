@@ -425,6 +425,22 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
+  "id": "which-wallet",
+  "page": "which-wallet",
+  "name": "Which wallet should I use?",
+  "icon": "👛",
+  "tagline": "Koinos wallets compared in plain words",
+  "category": "wallet"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",
@@ -439,5 +455,37 @@ export const TOOLS = [
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
+  "id": "fair-game-helpers",
+  "page": "fair-game-helpers",
+  "name": "Fair game helpers",
+  "icon": "🎲",
+  "tagline": "Fair picks and secret moves for games",
+  "category": "developer"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  }
 ];

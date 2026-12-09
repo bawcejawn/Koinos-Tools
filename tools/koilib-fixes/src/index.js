@@ -13,6 +13,7 @@ export {
 export {
   getMana,
   estimateMana,
+  TEST_COPY_NOTE,
   sendWithManaEstimate,
   suggestRcLimit,
   formatMana,

@@ -266,7 +266,7 @@ $('create').addEventListener('click', async () => {
     const net = pickNetwork();
     const steps = {
       check: 'Checking the name and the network…',
-      estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: `Kondor opens again: this is the real one. Check it says mint, to your address, and accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',

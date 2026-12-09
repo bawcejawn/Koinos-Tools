@@ -130,7 +130,8 @@ export const FORWARD_HTML = `<!DOCTYPE html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <script src="forget.js"></script>
   <meta http-equiv="refresh" content="0; url=${BOOK_ORIGIN}">
   <title>The picture book moved · Koinos Tools</title>
   <link rel="stylesheet" href="../assets/style.css">
@@ -148,11 +149,20 @@ export const FORWARD_HTML = `<!DOCTYPE html>
 </html>
 `;
 
+// Before the book had its own site (6 Dec 2026, about 00:34 to 03:30 UTC) its guest wallet was kept on this
+// site's origin. Those keys only ever held practice coins (real claims came later, on the book's own site).
+// The forwarding page removes any such key, so no Koinos Tools page can ever read it (audit AB-038).
+// It only removes: it never reads the key.
+export const FORGET_JS = `// Removes a guest wallet key left on this site by the old picture book (it lives on its own site now).
+try { localStorage.removeItem('koinos-tools.book.guest.v1'); } catch (e) { /* storage blocked: nothing kept */ }
+`;
+
 // Replaces the book folder of a built Koinos Tools site with the forwarding page.
 export function forwardBook(dir) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), FORWARD_HTML);
+  writeFileSync(join(dir, 'forget.js'), FORGET_JS);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -20,12 +20,13 @@
 // wallet opens once per batch, not twice.
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
-import { ManaError, SubmitUnknownError, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { ManaError, SubmitUnknownError, TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { CODES, PENDING_LIMIT, encodeNonce, errorCode, getNonces } from '../../fast-tx-research/src/back-to-back.js';
 import { MAINNET_CHAIN_ID, assertExact64, assertNetwork } from '../../allowances/src/allowances.js';
 import { base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { assertSameCode } from './audit.js';
 import { LIMITS } from './plan.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Only the token ABI built into koilib is used to build and read transfers (never one from the chain:
 // see tests/browser-abi-safety.test.js).
@@ -82,8 +83,8 @@ export async function verifyBatchTransaction(tx, { token, sender, batch }, expec
   if (h.payer !== sender) refuse('another account pays for it');
   if (h.payee && h.payee !== sender) refuse('another account is its payee');
   if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
@@ -526,7 +527,9 @@ export function describeSendError(error) {
       : `Not enough Mana for the next batch. ${error.message}`;
   }
   if (error?.fromWallet && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(String(error?.message ?? ''))) {
-    return 'You said no in the wallet. Nothing more was sent. Batches already sent stay sent.';
+    return error?.afterTestRun
+      ? `You said no in the wallet. Batches already sent stay sent. ${TEST_COPY_NOTE}`
+      : 'You said no in the wallet. Nothing more was sent. Batches already sent stay sent.';
   }
   return explainError(error)?.message ?? String(error?.message ?? error);
 }

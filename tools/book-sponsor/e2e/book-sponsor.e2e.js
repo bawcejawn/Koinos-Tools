@@ -191,6 +191,38 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(await bal(FLOUR, R), 20n * E8);
   });
 
+  // Contract audit 2026-12-08: a sponsor whose max_rc is below what a claim really costs (the first mainnet
+  // sponsor: 1 KOIN cap, a claim needs about 1.6). Anyone can send a claim whose Mana limit is inside the
+  // sponsor's range but too small: what does the chain do with it, and who pays?
+  await t.test('a sponsor whose Mana cap is below a claim\'s real cost: an in-range claim runs out of Mana', async () => {
+    const tKey = await funded('500');
+    const TIGHT = tKey.getAddress();
+    const tightMax = 1_500_000n; // a local BUN claim uses about 2.5 million (measured above)
+    const init = (await new Contract({ id: TIGHT, abi: BOOK_SPONSOR_ABI }).functions.initialize({ koin: KOIN, owner: OWNER, tokens: [BUN], min_rc: '1000000', max_rc: String(tightMax) }, { onlyOperation: true })).operation;
+    await raw(tKey, [upload(TIGHT, bytecode), init]);
+    await raw(owner, [(await chain.koin.functions.transfer({ from: OWNER, to: TIGHT, value: String(20n * E8) }, { onlyOperation: true })).operation]);
+    const r = reader();
+    const R = r.getAddress();
+    const before = await rcOf(TIGHT);
+    const tx = await buildSponsoredClaim({ provider, sponsor: TIGHT, token: BUN, account: R, drop: 'welcome', rcLimit: tightMax, signer: r });
+    let outcome;
+    try {
+      const receipt = await tx.send();
+      outcome = receipt?.reverted ? `reverted, rc_used ${receipt.rc_used}` : `ok, rc_used ${receipt?.rc_used}`;
+      await tx.wait('byBlock', 60_000).catch(() => {});
+    } catch (e) {
+      outcome = `refused: ${e.message}`;
+    }
+    const after = await rcOf(TIGHT);
+    const claimed = await hasClaimed(provider, BUN, R, 'welcome').catch(() => 'unknown');
+    t.diagnostic(`out-of-Mana claim: ${outcome}; sponsor rc ${before} -> ${after} (paid ${before - after}); claimed: ${claimed}`);
+    // The node turns it away before any block ("insufficient rc"): it never lands as "reverted", so the sponsor
+    // pays nothing and the claim is not made. A too-small cap only means the sponsor can't pay for real claims.
+    assert.match(outcome, /^refused: .*insufficient rc/i);
+    assert.equal(after, before, 'the sponsor paid nothing');
+    assert.equal(claimed, false);
+  });
+
   await t.test('never pays for a claim that would fail', async () => {
     const r = reader();
     const R = r.getAddress();

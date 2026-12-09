@@ -113,7 +113,9 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
       await new Promise((r) => setTimeout(r, 1000));
       await bobPage.page.click('#got-show');
     }
-    assert.match(await bobPage.page.textContent('#got-list'), /🎁 1\.25 \S+ from .*Hi <b>Bob<\/b>, enjoy/s, `status: ${await bobPage.page.textContent('#got-status')} problems: ${bobPage.problems.join('; ')}`);
+    assert.match(await bobPage.page.textContent('#got-list'), /🎁 1\.25 \S+ sent by .*Note written by the sender \(anyone can write anything\): “Hi <b>Bob<\/b>, enjoy/s, `status: ${await bobPage.page.textContent('#got-status')} problems: ${bobPage.problems.join('; ')}`);
+    // AB-044: on a test network the token is not checked against any list, and the page says so
+    assert.match(await bobPage.page.textContent('#got-list'), /Test network: this token \(\S+\) is not checked against any list/);
     assert.equal(await bobPage.page.locator('#got-list b').count(), 0, 'the note is text');
     assert.deepEqual(bobPage.problems, []);
     await bobPage.context.close();
