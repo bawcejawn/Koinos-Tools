@@ -730,6 +730,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['koin-clicker'],
       },
+      {
+        id: 'egg-hunt',
+        text: 'TODO(new-tool): what egg-hunt does for Sam, in easy words.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['egg-hunt'],
+      },
     ],
   },
   {

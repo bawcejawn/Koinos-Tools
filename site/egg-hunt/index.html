@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Easter egg hunt · Koinos Tools</title>
+  <meta name="description" content="Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🥚</span><h1>Easter egg hunt</h1></div>
+    <p class="tagline">Find hidden eggs, win real tokens.</p>
+    <ul class="facts" aria-label="At a glance"><li>Signed in your own wallet</li><li>TODO(new-tool): a fact</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>TODO(new-tool): why a beginner wants this, in two or three short sentences.</p>
+        <p class="example"><strong>Example:</strong> TODO(new-tool): you ... (one or two plain sentences about a real person using it).</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect Kondor</strong>.</li>
+      <li>TODO(new-tool): fill in what the tool needs.</li>
+      <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in Kondor.</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about TODO(new-tool): N KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
+
+    <section class="app-card steps-app" aria-label="The tool">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. TODO(new-tool): say what to do if the contract is not on mainnet yet.</p>
+      <section class="step-card">
+        <h2>1. Connect your wallet</h2>
+        <p class="actions"><button id="connect" type="button">Connect Kondor</button></p>
+        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+          </select>
+        </details>
+      </section>
+      <section class="step-card">
+        <h2>2. TODO(new-tool): name this step</h2>
+        <div class="form">
+          <label for="amount">Amount</label>
+          <input id="amount" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="30">
+          <button id="review" type="button">Check before you sign</button>
+        </div>
+      </section>
+      <section class="step-card">
+        <h2>3. Check and sign</h2>
+        <div id="review-box" class="answer" data-wizard-go hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="review-lines"></ul>
+          <button id="sign" type="button" disabled>Sign</button>
+        </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>TODO(new-tool): how it works, for developers (what it reads, from where, and what it never does).</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>TODO(new-tool): what the Koinos community already has (see docs/research/egg-hunt.md).
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/egg-hunt">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

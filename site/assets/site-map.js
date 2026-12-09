@@ -535,5 +535,13 @@ export const TOOLS = [
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "egg-hunt",
+  "page": "egg-hunt",
+  "name": "Easter egg hunt",
+  "icon": "🥚",
+  "tagline": "Find hidden eggs, win real tokens",
+  "category": "play"
  }
 ];
