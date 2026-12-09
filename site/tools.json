@@ -715,9 +715,9 @@
       "tagline": "Can someone mint, pause, block or change this contract?",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).",
-      "page": null
+      "page": "contract-safety"
     },
     {
       "id": "address-poisoning",
@@ -803,9 +803,9 @@
       "tagline": "Get an email when your wallet gives a new approval",
       "kind": "upgrade",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
-      "page": null,
+      "page": "event-recipes",
       "upgrades": "event-recipes"
     },
     {

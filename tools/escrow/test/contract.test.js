@@ -60,8 +60,9 @@ test('every change takes the reentrancy lock before calling a token', () => {
   }
 });
 
-test('no mainnet escrow is pinned until Carl deploys one', () => {
-  assert.ok(DEPLOYMENTS.mainnet === null || /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(DEPLOYMENTS.mainnet));
+test('the live mainnet escrow is pinned (uploaded by Carl 2026-12-06, code 00792685...8ad3)', () => {
+  assert.equal(DEPLOYMENTS.mainnet, '1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ');
+  assert.ok(TEMPLATE_CODE['00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3']);
 });
 
 test('the TEST-ONLY attack contracts are generated from their messages.js and never shipped', async () => {

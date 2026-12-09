@@ -170,6 +170,12 @@ export const CHAPTERS = [
         action: 'revoke',
       },
       {
+        id: 'contract-safety',
+        text: 'A new app asks Sam to deposit FLOUR. First Sam asks five questions. Can its owner freeze it? Make more coins? Change its code?',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier', 'lock'], say: 'Who is the boss?' },
+        tools: ['contract-safety'],
+      },
+      {
         id: 'look-alikes',
         text: 'Look! A million K0IN just arrived. That is a zero, not an O. It is a copy. The token list knows.',
         scene: { bg: 'market', cast: ['sam:think:wow'], props: ['magnifier', 'coins'] },

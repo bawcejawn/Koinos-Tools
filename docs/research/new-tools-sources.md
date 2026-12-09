@@ -199,3 +199,19 @@ Knode Games.
   `sendTransaction` first open a box with the explanation and Continue / Cancel. Cancel throws before
   the wallet is asked. The explanation runs in a sandboxed frame from this site, so nothing it loads
   runs in the app's page. Tested with real transactions on the local chain.
+
+## Item 75: Approval alerts
+
+**Real-world use.** A wallet signs an approval on a fake site without noticing. An email within the hour lets the
+owner cancel it in the allowance checker before the spender drains it.
+
+**What exists (checked 2026-12-08).** No Koinos wallet or explorer sends approval alerts. On other chains, wallet
+monitors (for example Revoke.cash and Forta-style bots) alert on new approvals; we build the same idea as one more
+read-only recipe in our existing GitHub Action, with no code copied.
+
+**How it is built.** A new `approvals` recipe in `tools/event-recipes/src/recipes.js`: it reads the wallet's recent
+history (read only), decodes each KCS-4 `approve_event` with fixed code (`decodeApprove`), and reports only approvals
+the wallet itself GAVE with a value above 0 (not cancels, not approvals others gave it, not reverted transactions).
+Each finding names the spender, the amount ("all of your KOIN (no limit)" for an unlimited one) and links to the
+allowance checker for that wallet. The allowance checker links back with `?recipe=approvals&address=...`, which the
+alert page now reads.
