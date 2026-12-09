@@ -46,6 +46,17 @@ export const TEMPLATE_OPTIONS = Object.freeze({
       'Pool limits (minimum stake, most per wallet, most in all) that the admin can only loosen.',
     ],
   },
+  'koinos-tools-token-lock/3': {
+    name: 'Koinos Tools token lock, template /3',
+    options: [
+      'No owner, sealed at set-up: nobody can change its code or move what it holds.',
+      'Locks and vesting that can not be cancelled or shortened.',
+      'Staking pools with an even reward payout; the admin can add rewards but never take rewards or stakes back.',
+      'Pool options fixed at creation: start date, even or decaying payout, a lock time per stake (up to 1 year), early exit that gives unclaimed rewards to the others, a bonus reward token.',
+      'Deposits are taken by the contract itself and only what arrives counts: tokens already there (the upload\'s spare KOIN, tokens sent by mistake) are owed to nobody.',
+      'Pool limits (minimum stake, most per wallet, most in all) that the admin can only loosen.',
+    ],
+  },
 });
 
 /** { template, name, build, latest, options } for a Koinos Tools template build, or null. */

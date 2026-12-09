@@ -98,7 +98,7 @@
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
     "test:token-launch": "npm run build:token-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
     "build:claims-contract": "npm ci --prefix tools/airdrop-claims/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/airdrop-claims/contract",
-    "test:airdrop-claims": "npm run build:claims-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
+    "test:airdrop-claims": "npm run build:claims-contract && npm run build:escrow-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",
     "test:token-lock": "npm run build:token-lock-contract && npm run build:token-contract && npm run build:test --prefix tools/token-lock/contract && node --test tools/token-lock/e2e/token-lock.e2e.js",
     "test:wallet-history": "node --test --test-concurrency=1 tools/wallet-history/e2e/wallet-history.e2e.js tools/wallet-history/e2e/page-text.e2e.js",
@@ -134,6 +134,7 @@
     "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js",
     "build:game-kit-contract": "npm ci --prefix tools/game-kit/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/game-kit/contract",
     "test:game-kit": "npm run build:game-kit-contract && node --test tools/game-kit/e2e/game-kit-chain.e2e.js tools/game-kit/e2e/game-kit.e2e.js",
+    "test:why-wont-it-send": "node --test tools/why-wont-it-send/e2e/why-wont-it-send.e2e.js",
     "test:koinos-card": "node --test tools/koinos-card/e2e/koinos-card.e2e.js"
   },
   "dependencies": {
