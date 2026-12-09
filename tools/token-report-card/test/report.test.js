@@ -1,7 +1,7 @@
 // Token report card: every reason, the grade math, and whole report cards against a pretend node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADING, KOIN as LIB_KOIN, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
+import { GRADING, IMPROVE, KOIN as LIB_KOIN, improvements, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
 import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
 import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
 
@@ -12,22 +12,38 @@ const byId = (card, id) => card.reasons.find((r) => r.id === id);
 
 test('grade: points per level, letters, and a forced F', () => {
   assert.equal(LIB_KOIN, KOIN);
-  assert.deepEqual(grade([{ level: 'good' }, { level: 'ok' }]), { letter: 'A', score: 100, words: 'Looks solid on every check we can make.' });
-  assert.equal(grade([{ level: 'warn' }]).letter, 'B'); // 85
-  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }]).letter, 'C'); // 70
-  assert.equal(grade([{ level: 'bad' }]).letter, 'C'); // 65
+  assert.deepEqual(grade([{ level: 'good' }, { level: 'ok' }]), { letter: 'A', score: 100, words: 'Looks solid on every check we can make.', unchecked: 0 });
+  assert.equal(grade([{ level: 'warn' }]).letter, 'A'); // 90
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }]).letter, 'B'); // 80
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'warn' }]).letter, 'C'); // 70
+  assert.equal(grade([{ level: 'bad' }]).letter, 'C'); // 70
+  assert.equal(grade([{ level: 'bad' }, { level: 'bad' }]).letter, 'D'); // 40
+});
+
+test('fair grading: a check we could not make costs nothing, but too many keep a token from an A', () => {
+  assert.equal(GRADING.points.unknown, 0);
+  const one = grade([{ level: 'good' }, { level: 'unknown' }]);
+  assert.equal(one.score, 100);
+  assert.equal(one.letter, 'A');
+  assert.equal(one.unchecked, 1);
+  assert.match(one.words, /1 check could not be made here, and costs nothing\.$/);
+  const two = grade([{ level: 'good' }, { level: 'unknown' }, { level: 'unknown' }]);
+  assert.equal(two.score, 100);
+  assert.equal(two.letter, 'B', 'too little known to call it solid');
+  assert.match(two.words, /2 checks could not be made here/);
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'B', 'the cap only lowers an A');
 });
 
 test('grade boundaries follow GRADING exactly', () => {
-  const at = (score) => grade(Array.from({ length: (100 - score) / 5 }, () => ({ level: 'info' })));
+  const at = (score) => grade(Array.from({ length: (100 - score) / 2 }, () => ({ level: 'info' })));
   assert.equal(at(90).letter, 'A');
-  assert.equal(at(85).letter, 'B');
-  assert.equal(at(75).letter, 'B');
-  assert.equal(at(70).letter, 'C');
+  assert.equal(at(88).letter, 'B');
+  assert.equal(at(76).letter, 'B');
+  assert.equal(at(74).letter, 'C');
   assert.equal(at(60).letter, 'C');
-  assert.equal(at(55).letter, 'D');
+  assert.equal(at(58).letter, 'D');
   assert.equal(at(40).letter, 'D');
-  assert.equal(at(35).letter, 'F');
+  assert.equal(at(38).letter, 'F');
   assert.equal(grade(Array.from({ length: 30 }, () => ({ level: 'bad' }))).score, 0, 'never below 0');
   assert.equal(grade([{ level: 'good', fail: true }]).letter, 'F', 'fail always gives F');
   for (const level of ['good', 'ok', 'info', 'unknown', 'warn', 'bad']) assert.equal(typeof GRADING.points[level], 'number');
@@ -165,7 +181,7 @@ test('typed addresses are checked before any read', async () => {
   assert.equal(await checkTokenAddress(`  ${UP} `), UP);
 });
 
-test('report card: a verified token with deep pools and a lock: each reason, and C for code nobody checked that one key can change', async () => {
+test('report card: a verified token with deep pools and a lock: each reason, and B for code nobody checked that one key can change', async () => {
   const state = await mainnetState();
   const card = await run(UP, state);
   assert.equal(card.info.symbol, 'UP');
@@ -179,7 +195,11 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(byId(card, 'pools').level, 'good');
   assert.match(byId(card, 'pools').detail, /^A Few Pools: about 60,000 KOIN on the other side\. KoinDX: about 5,000 KOIN/);
   assert.deepEqual(card.pools.map((p) => p.venue), ['afp', 'koindx'], 'A Few Pools first');
-  assert.equal(card.grade.letter, 'C'); // 100 - 15 - 15 - 5 = 65
+  assert.equal(card.grade.letter, 'B'); // 100 - 10 - 10 = 80; taxes we can't read cost nothing
+  // Fair ways up: verify the source, take away the single key. Nothing for the taxes we could not read.
+  assert.deepEqual(card.improve.map((x) => x.id), ['code', 'changes']);
+  assert.match(card.improve[0].href, /\/source-verification\/$/);
+  assert.match(card.improve[1].href, /\/multisig\/$/);
   assert.equal(card.swap, `https://afewpools.com/?from=${KOIN}&to=${UP}#trade`);
   const kinds = Object.fromEntries(card.holders.map((h) => [h.address, h.kind]));
   assert.equal(kinds[AFP], 'pool');
@@ -193,7 +213,9 @@ test('report card: one wallet holding 90%, unknown code and no pools is an F', a
   assert.equal(byId(card, 'holders').level, 'bad');
   assert.match(byId(card, 'holders').detail, new RegExp(WALLETS[0]));
   assert.equal(byId(card, 'pools').level, 'bad');
-  assert.equal(card.grade.letter, 'F'); // 100 - 5 - 15 - 15 - 5 - 35 - 35 < 40
+  assert.equal(card.grade.letter, 'F'); // 100 - 2 - 10 - 10 - 30 - 30 < 40
+  assert.ok(card.improve.some((x) => x.id === 'holders' && /token-lock/.test(x.href)), 'lock the big share');
+  assert.ok(card.improve.some((x) => x.id === 'pools' && /koindx\.com/.test(x.href)), 'add a pool');
   assert.equal(card.swap, null, 'no swap button for an F');
 });
 
@@ -267,4 +289,29 @@ test('fixtures make valid, distinct addresses', () => {
   const all = new Set([...WALLETS, NEW_TOKEN, FAKE_KOIN, LOCKER, KOINDX_UP, addressFrom('x')]);
   assert.equal(all.size, WALLETS.length + 5);
   assert.equal(MAINNET_CHAIN_ID, 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==');
+});
+
+test('fair ways to raise a grade: one per reason that is not green, real links only, none for a copy', () => {
+  const reasons = [
+    { id: 'name', level: 'info' }, { id: 'code', level: 'warn' }, { id: 'changes', level: 'warn' }, { id: 'powers', level: 'unknown' },
+    { id: 'taxes', level: 'unknown' }, { id: 'holders', level: 'warn' }, { id: 'locks', level: 'ok' }, { id: 'pools', level: 'warn' },
+  ];
+  assert.deepEqual(improvements(reasons).map((x) => x.id), ['name', 'code', 'changes', 'holders', 'locks', 'pools']);
+  assert.deepEqual(improvements([{ id: 'name', level: 'bad', fail: true }, { id: 'code', level: 'bad', fail: true }]), [], 'a copy or a non-token has no way up');
+  assert.deepEqual(improvements([{ id: 'code', level: 'good' }, { id: 'pools', level: 'good' }]), []);
+  for (const [id, byLevel] of Object.entries(IMPROVE)) {
+    for (const [level, tip] of Object.entries(byLevel)) {
+      assert.ok(['info', 'ok', 'warn', 'bad'].includes(level), `${id}.${level}`);
+      assert.match(tip.href, /^https:\/\/(bawcejawn\.github\.io\/Koinos-Tools\/|github\.com\/bawcejawn\/Koinos-Tools\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
+      assert.ok(tip.text.length < 200 && tip.label, `${id}.${level}`);
+      assert.doesNotMatch(tip.text, /\b(pay|buy a|fee|boost|sponsor)\b/i, 'no paid way up');
+    }
+  }
+});
+
+test('fair holders: a contract holding most of the supply is a warning to look, not a fail', () => {
+  const summary = { complete: true, totalSupply: '1000', holderCount: 50, holders: [{ address: '1Big', balance: '700' }, { address: '1Small', balance: '10' }] };
+  assert.equal(holderReasons(summary, { '1Big': 'contract' }, { decimals: 0, symbol: 'T' })[0].level, 'warn');
+  assert.match(holderReasons(summary, { '1Big': 'contract' }, { decimals: 0, symbol: 'T' })[0].title, /one contract holds 70%/);
+  assert.equal(holderReasons(summary, { '1Big': 'wallet' }, { decimals: 0, symbol: 'T' })[0].level, 'bad');
 });
