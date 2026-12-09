@@ -37,7 +37,7 @@ test('manifest: name, start and scope at the site root, icons that exist at the 
 
 test('offline copy: only this site\'s own GET requests, never the preview add-on, the book, nodes or wallets', () => {
   const { handles, listeners } = loadSw();
-  const get = (url, method = 'GET') => handles({ url, method });
+  const get = (url, method = 'GET', mode = 'navigate') => handles({ url, method, mode });
   assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/'), true);
   assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/allowances/app.js'), true);
   assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js'), false);
@@ -47,9 +47,20 @@ test('offline copy: only this site\'s own GET requests, never the preview add-on
   assert.equal(get('https://bawcejawn.github.io/OtherRepo/'), false, 'other sites on the same origin');
   assert.equal(get('https://api.koinos.io/'), false);
   assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/', 'POST'), false);
+  // Data is never kept; files with a ?query are not kept; pages are, by path.
+  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json', 'GET', 'cors'), false);
+  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/koinos-facts.json', 'GET', 'cors'), false);
+  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/assets/style.css?v=2', 'GET', 'no-cors'), false);
+  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=1abc&amount=5', 'GET', 'navigate'), true);
+  const { keyOf } = loadSw();
+  assert.equal(keyOf({ url: 'https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=1abc&amount=5#k' }), 'https://bawcejawn.github.io/Koinos-Tools/pay-links/');
   for (const t of ['install', 'activate', 'fetch']) assert.equal(typeof listeners[t], 'function', t);
-  // Network first: the cache is used only when the fetch fails.
-  assert.match(read('site/sw.js'), /event\.respondWith\(fetch\(request\)\.then/);
+  // Network first; the copy only when offline, and only from our own cache (the origin is shared).
+  const sw = read('site/sw.js');
+  assert.match(sw, /event\.respondWith\(fetch\(request\)\.then/);
+  assert.match(sw, /if \(self\.navigator\.onLine !== false\) throw error;/);
+  assert.doesNotMatch(code(sw), /caches\.match\(/, 'never search every cache on the origin');
+  assert.match(sw, /response\.status === 200 && response\.type === 'basic'/);
 });
 
 test('every page of the hub allows its manifest and the offline copy in its CSP; frozen and book pages untouched', () => {

@@ -50,6 +50,7 @@ export function startApp() {
   started = true;
   addLink('manifest', MANIFEST);
   addLink('apple-touch-icon', new URL('apple-touch-icon.png', import.meta.url).href);
+  offlineNote();
   addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferred = event;
@@ -62,6 +63,24 @@ export function startApp() {
   if ('serviceWorker' in navigator && safeOrigin && !automated) {
     navigator.serviceWorker.register(SW, { scope: SCOPE }).catch(() => { /* the site still works online */ });
   }
+}
+
+// Offline, pages come from the saved copy: say so, plainly, at the top of the page.
+function offlineNote() {
+  const show = () => {
+    let note = document.getElementById('offline-note');
+    if (navigator.onLine) return note?.remove();
+    if (note) return;
+    note = document.createElement('p');
+    note.id = 'offline-note';
+    note.className = 'notice';
+    note.setAttribute('role', 'status');
+    note.textContent = '📶 No internet: this is the saved copy of this page. Tools that read the chain or send need internet.';
+    document.body.prepend(note);
+  };
+  addEventListener('online', show);
+  addEventListener('offline', show);
+  show();
 }
 
 /** How many saved files the offline copy holds (0 when none). */
