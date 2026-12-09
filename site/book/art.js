@@ -208,6 +208,16 @@ export const PROPS = {
   wrench: () => g({ transform: 'rotate(-35)' }, rect(-4, -6, 8, 40, '#8a8fa8', { rx: 3 }), path('M-14 -20 A14 14 0 1 0 14 -20 L6 -20 L6 -10 L-6 -10 L-6 -20 Z', '#8a8fa8')),
   phonebig: () => g({ class: 'float f1' }, rect(-24, -42, 48, 84, '#2a2a35', { rx: 8 }), rect(-19, -34, 38, 62, '#9fe3ff', { rx: 3 }), circle(0, 36, 3, '#535a82'),
     text(0, -4, '👛', { 'font-size': 22 }), rect(-12, 8, 24, 6, '#ffffff', { rx: 3 })),
+  // the mystery (Carl, 2026-12-08): the Copycat's paw prints, Grandma's golden recipe, and the Copycat itself
+  paws: () => g({}, ...[[-26, 14, -20], [0, -4, 10], [26, 14, -10]].map(([x, y, r]) => g({ transform: `translate(${x} ${y}) rotate(${r})` },
+    circle(0, 4, 7, '#8a6d5a'), circle(-7, -5, 3, '#8a6d5a'), circle(0, -8, 3, '#8a6d5a'), circle(7, -5, 3, '#8a6d5a')))),
+  recipe: () => g({ class: 'float f1' }, rect(-26, -32, 52, 64, '#ffe27a', { rx: 5, stroke: '#d9a400', 'stroke-width': 3 }),
+    path('M0 -24 L4 -15 L13 -14 L6 -8 L8 1 L0 -4 L-8 1 L-6 -8 L-13 -14 L-4 -15 Z', '#ffb000'),
+    line(-16, 10, 16, 10, '#d9a400', 3), line(-16, 18, 10, 18, '#d9a400', 3)),
+  copycat: () => g({}, path('M-26 -8 L-22 -36 L-6 -20 Z', '#9aa0b4'), path('M26 -8 L22 -36 L6 -20 Z', '#9aa0b4'),
+    circle(0, 0, 28, '#9aa0b4'), rect(-26, -12, 52, 14, '#2a2a35', { rx: 7 }), circle(-11, -5, 4, '#7cfc8a'), circle(11, -5, 4, '#7cfc8a'),
+    path('M-4 8 L4 8 L0 13 Z', '#ff8fb1'), line(-30, 10, -12, 12, '#3b3f5c', 1.5), line(30, 10, 12, 12, '#3b3f5c', 1.5),
+    line(-30, 16, -12, 15, '#3b3f5c', 1.5), line(30, 16, 12, 15, '#3b3f5c', 1.5)),
   check: () => g({ class: 'pulse' }, circle(0, 0, 22, '#3fbf78'), path('M-10 0 L-2 9 L12 -8', 'none', { stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
 };
 

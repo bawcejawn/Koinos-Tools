@@ -21,7 +21,7 @@ import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { FREEZE_TOKEN_ABI } from '../../escrow/e2e/contracts/freeze-token/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
-  GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey,
+  GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey, giftsUploadKoin,
   freeClaimRcLimit, giftLink, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
 } from '../src/gifts.js';
 import { Signer } from 'koilib';
@@ -100,6 +100,10 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, koin: A }), /no contract at that KOIN address/);
     const d = await deployGifts({ ...base, signer: deployer, bytecode, koin: KOIN });
     assert.equal(d.contract, G);
+    // the KOIN the page asks the new account for covers what the upload really used, without much to spare
+    const need = await giftsUploadKoin(nodeUrl, bytecode);
+    assert.ok(need >= BigInt(d.rcUsed), `asks ${need}, the upload used ${d.rcUsed}`);
+    assert.ok(need <= (BigInt(d.rcUsed) * 110n) / 100n + 10_000_000n, `asks ${need}, far above ${d.rcUsed}`);
     const c = await readGiftContract({ nodeUrl, provider, address: G });
     assert.equal(c.ok, true, c.reason);
     assert.equal(c.info.template, 'koinos-tools-gifts/1');
