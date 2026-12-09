@@ -80,8 +80,11 @@ Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The h
 rate-limit bursts with no CORS header, so a browser read sees only "Failed to fetch": retry those with
 growing waits, and show a failed read as "did not load, scan again", never as a finding.
 `tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
-website with the tool"): a top bar with a menu per group, a search box and the wallet button; "Home › Group ›
-Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+website with the tool"): a slim top bar with ONE "All tools" menu (every group in columns, its sections, every page or family of tabs,
+plus Table of contents, Pocket Signer, Picture book and Roadmap: every page two clicks from anywhere, Carl 2026-12-09),
+a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
+(`contents/?group=<id>`: that group's sections as cards); Home shows "What do you want to do?" tiles, Picture book and
+Pocket Signer banners and one card per group, with every tool's card folded under the search; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, NEXT_STEPS, currentTool, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { GROUPS, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const registry = JSON.parse(read('site/tools.json'));
@@ -92,4 +93,26 @@ test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons
   const shell = read('site/assets/shell.js');
   assert.match(shell, /SWIPE_HINT/);
   assert.match(shell, /for \(const d of bar\.querySelectorAll\('details\.site-menu'\)\) d\.open = open;/);
+});
+
+test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks (a family lists its other tabs)', () => {
+  const menu = menuOf();
+  const reached = new Set(menu.flatMap((g) => g.sections.flatMap((s) => s.tools.flatMap((t) => [t.page, ...t.tabs.map((x) => x.page)]))));
+  for (const t of TOOLS) assert.ok(reached.has(t.page), `${t.id} is in the All tools menu`);
+  for (const g of menu) assert.equal(g.count, TOOLS.filter((t) => t.category === g.id).length, g.id);
+  const shell = read('site/assets/shell.js');
+  assert.doesNotMatch(shell, /for \(const g of GROUPS\) \{\s*const tools = .*\s*.*make\('details'/, 'no menu per group in the top bar');
+});
+
+test('Pocket Signer and the picture book are one click away: the menu, Home, the footer and the contents', () => {
+  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://pocket-signer.github.io/', 'https://sams-koinos-book.github.io/']);
+  assert.match(read('site/index.html'), /class="book-banner pocket-banner" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+  assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
+});
+
+test('a group page is the contents with ?group=<id>; anything else shows the whole table', () => {
+  assert.equal(pickedGroup('?group=wallet')?.id, 'wallet');
+  assert.equal(pickedGroup('?group=nope'), null);
+  assert.equal(pickedGroup(''), null);
+  for (const g of GROUPS) assert.ok(g.blurb, `${g.id} has a one-line blurb for its page`);
 });

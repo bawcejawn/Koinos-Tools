@@ -101,6 +101,11 @@ test('hub: every tool once, search hides what does not match, jump links go to t
   try {
     await page.goto(base);
     await page.waitForSelector('#hub-search');
+    // Carl, 2026-12-09: the home page shows group cards; every tool's card waits folded until a search
+    assert.equal(await page.locator('#all-tools-fold[open]').count(), 0);
+    assert.equal(await page.locator('.tool-card:visible').count(), 0);
+    assert.ok(await page.locator('.group-card').count() >= 5);
+    assert.equal(await page.locator('a.pocket-banner[href="https://pocket-signer.github.io/"]').count(), 1);
     const ids = await page.$$eval('.tool-card', (cards) => cards.map((c) => c.dataset.id));
     assert.equal(ids.length, tools.length);
     assert.equal(new Set(ids).size, tools.length);
@@ -128,6 +133,7 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     // the "What do you want to do?" tiles each go to a live page or a group
     for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
       if (href.startsWith('#')) assert.ok(await page.locator(href).count(), href);
+      else if (href.startsWith('contents/?group=')) assert.ok(await page.locator(`.group-card[data-group="${href.split('=')[1]}"]`).count(), href);
       else assert.ok(live.some((t) => href === `./${t.page}/`), href);
     }
     // a search can come in the link
@@ -415,11 +421,22 @@ test('table of contents: parts and numbered sections, filter, links from the top
     assert.equal(await page.locator('.site-menu-link[href$="contents/"]').count(), 1);
     await page.click('.site-menu >> nth=0 >> summary');
     assert.ok(await page.locator('.site-menu[open] .site-menu-head', { hasText: 'Stay safe' }).isVisible());
-    await page.click('.site-menu[open] .site-menu-all');
-    await page.waitForURL(/contents\/#part-wallet$/);
+    // one All tools menu: every live tool (or its family's tabs) is in it, so every page is two clicks away
+    const inMenu = await page.$$eval('.site-menu[open] a', (links) => links.map((a) => new URL(a.href).pathname));
+    for (const t of JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((x) => x.status === 'live' && x.page)) {
+      assert.ok(inMenu.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is in the All tools menu`);
+    }
+    assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.github.io/"]').count(), 1);
+    await page.click('.site-menu[open] .mega-group >> nth=0');
+    await page.waitForURL(/contents\/\?group=wallet$/);
+    // a group's own page: only that group, its name as the title
+    await page.waitForSelector('.toc-part');
+    assert.match(await page.textContent('h1'), /Wallet/);
+    assert.equal(await page.locator('.toc-part:visible:not(#part-more)').count(), 1);
+    assert.equal(await page.locator('#part-wallet').isVisible(), true);
     // the hub: section headings, and a search hides a section with no match
     await page.goto(base);
-    await page.waitForSelector('.hub-topic');
+    await page.waitForSelector('.hub-topic', { state: 'attached' });
     await page.fill('#hub-search', 'portfolio');
     await page.waitForFunction(() => document.querySelector('.hub-topic-block[data-topic="safe"]').hidden);
     assert.equal(await page.locator('.hub-topic-block[data-topic="see"]').isVisible(), true);

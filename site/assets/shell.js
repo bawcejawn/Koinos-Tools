@@ -17,12 +17,12 @@ import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
 const LISTED = oneEntryPerFamily(TOOLS);
 
 export const GROUPS = [
-  { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet' },
-  { id: 'trading', label: 'Trade', icon: '📈', more: 'More for trading' },
-  { id: 'play', label: 'Play', icon: '🎮', more: 'More games' },
-  { id: 'create', label: 'Make your own', icon: '🛠️', more: 'More things you can make' },
-  { id: 'network', label: 'Network', icon: '🌐', more: 'More about the network' },
-  { id: 'developer', label: 'Developers', icon: '💻', more: 'More developer tools' },
+  { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet', blurb: 'See what a wallet holds, keep it safe, and pay or get paid.' },
+  { id: 'trading', label: 'Trade', icon: '📈', more: 'More for trading', blurb: 'Check a token before you buy, see prices, and find the deepest pools.' },
+  { id: 'play', label: 'Play', icon: '🎮', more: 'More games', blurb: 'Small daily games that teach Koinos.' },
+  { id: 'create', label: 'Make your own', icon: '🛠️', more: 'More things you can make', blurb: 'Launch and lock a token, make deals, shared wallets, polls and raffles.' },
+  { id: 'network', label: 'Network', icon: '🌐', more: 'More about the network', blurb: 'Airdrops, official links, and how healthy Koinos is right now.' },
+  { id: 'developer', label: 'Developers', icon: '💻', more: 'More developer tools', blurb: 'Build, test and check Koinos apps and contracts.' },
 ];
 
 const ROOT = new URL('../', import.meta.url); // the site's root folder (site/)
@@ -130,30 +130,68 @@ function searchBox() {
   return box;
 }
 
-function topBar(tool) {
-  const menus = make('ul', { class: 'site-menus' });
-  for (const g of GROUPS) {
-    const tools = LISTED.filter((t) => t.category === g.id);
-    if (!tools.length) continue;
-    const d = make('details', { class: `site-menu${tool?.category === g.id ? ' current' : ''}` },
-      make('summary', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
-      make('div', { class: 'site-menu-panel' },
-        ...sectionsOf(g.id, tools).flatMap((sec) => [
-          make('p', { class: 'site-menu-head', text: sec.label }),
-          ...sec.tools.map((t) => toolLink(t, 'site-menu-item'))]),
-        make('a', { class: 'site-menu-all', href: href(`contents/#part-${g.id}`), text: `📑 All of ${g.label}, and what's coming →` })));
-    // On a phone the open menu lists every tool at once (UX fix 25), so opening one group keeps the others open.
-    d.addEventListener('toggle', () => { if (d.open && !d.closest('.site-bar.open')) closeMenus(d); });
-    menus.append(make('li', {}, d));
+// Pages that live on their own sites (Carl, 2026-12-09: "where is the Pocket wallet?"). Shown in the All tools menu,
+// the hub and the footer, so they are never more than one click away.
+export const OWN_SITES = Object.freeze([
+  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
+  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.github.io/' },
+]);
+
+/** Where a group's own page is: the table of contents, showing only that group (site/contents/?group=<id>). */
+export const groupHref = (id) => href(`contents/?group=${encodeURIComponent(id)}`);
+
+/**
+ * The All tools menu as plain data: one column per group, its sections, and one entry per tool or family of tabs
+ * (a family lists its other tabs under it, so every page is two clicks from anywhere: All tools, then the page).
+ */
+export function menuOf(tools = TOOLS) {
+  const listed = oneEntryPerFamily(tools);
+  return GROUPS.map((g) => {
+    const inGroup = listed.filter((t) => t.category === g.id);
+    if (!inGroup.length) return null;
+    return {
+      ...g,
+      count: tools.filter((t) => t.category === g.id).length, // pages, as the group's own page counts them
+      sections: sectionsOf(g.id, inGroup).map((sec) => ({
+        ...sec,
+        tools: sec.tools.map((t) => ({ ...t, tabs: tabsOf(t.id, tools).filter((x) => !x.current) })),
+      })),
+    };
+  }).filter(Boolean);
+}
+
+function menuEntry(t) {
+  const item = make('li', { class: 'mega-item' },
+    make('a', { href: pageHref(t), class: 'site-menu-item', title: t.tagline },
+      make('span', { class: 'site-icon', 'aria-hidden': 'true', text: t.icon }), make('span', { text: t.name })));
+  if (t.tabs?.length) {
+    item.append(make('span', { class: 'mega-tabs' }, ...t.tabs.map((x) => make('a', { href: href(`${x.page}/`), text: x.label }))));
   }
-  menus.append(make('li', {}, make('a', { class: 'site-menu-link', href: href('contents/') },
-    make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Contents')));
+  return item;
+}
+
+function topBar(tool) {
+  const columns = menuOf().map((g) => make('div', { class: `mega-col${tool?.category === g.id ? ' current' : ''}` },
+    make('a', { class: 'mega-group', href: groupHref(g.id) },
+      make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label, make('span', { class: 'n', text: String(g.count) })),
+    ...g.sections.flatMap((sec) => [
+      make('p', { class: 'site-menu-head', text: sec.label }),
+      make('ul', { class: 'mega-list' }, ...sec.tools.map(menuEntry))])));
+  const start = make('div', { class: 'mega-start' },
+    make('a', { class: 'site-menu-link', href: href('contents/') }, make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Table of contents'),
+    ...OWN_SITES.map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
+      make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)),
+    make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'));
+  // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
+  const menu = make('details', { class: 'site-menu mega' },
+    make('summary', {}, make('span', { 'aria-hidden': 'true', text: '🧭 ' }), 'All tools'),
+    make('div', { class: 'site-menu-panel mega-panel' }, start, make('div', { class: 'mega-cols' }, ...columns)));
   const toggle = make('button', { type: 'button', class: 'site-menu-toggle', 'aria-expanded': 'false', 'aria-label': 'Menu' }, '☰ Menu');
   const bar = make('nav', { class: 'site-bar', 'aria-label': 'Site' },
     make('div', { class: 'site-bar-inner' },
       make('a', { class: 'site-brand', href: href('./') }, make('span', { 'aria-hidden': 'true', text: '🧰' }), ' Koinos Tools'),
       toggle,
-      make('div', { class: 'site-bar-main' }, menus, searchBox()),
+      make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu), searchBox()),
       make('div', { class: 'site-wallet', id: 'site-wallet' })));
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');
@@ -172,7 +210,7 @@ function breadcrumb(tool) {
   const g = GROUPS.find((x) => x.id === category);
   return make('nav', { class: 'crumbs', 'aria-label': 'You are here' },
     make('a', { href: href('./') }, 'Home'), ' › ',
-    make('a', { href: href(`./#group-${category}`) }, g?.label ?? 'Tools'), ' › ',
+    make('a', { href: groupHref(category) }, g?.label ?? 'Tools'), ' › ',
     ...(family && family.name !== tool.name ? [make('span', { text: family.name }), ' › '] : []),
     make('span', { 'aria-current': 'page', text: tool.name }));
 }
@@ -196,7 +234,7 @@ function toolFirst(main) {
   if (how) {
     side.push(how);
     let n = how.nextElementSibling;
-    while (n && (n.matches('ol.steps, p.notice.safe, div.afp-cta'))) { side.push(n); n = n.nextElementSibling; }
+    while (n && (n.matches('ol.steps, p.notice.safe, p.mana-line, div.afp-cta'))) { side.push(n); n = n.nextElementSibling; }
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
   const about = make('details', { class: 'about-box', open: true },
@@ -219,7 +257,7 @@ function moreTools(tool) {
   return make('section', { class: 'more-tools', 'aria-label': 'More tools like this' },
     make('h2', { text: g?.more ?? 'More tools' }),
     make('div', { class: 'more-grid' }, ...more.map((t) => toolLink(t, 'more-card'))),
-    make('p', {}, make('a', { href: href('./'), text: 'See all tools →' })));
+    make('p', {}, make('a', { href: groupHref(tool.category), text: `See everything in ${g?.label ?? 'this group'} →` })));
 }
 
 function siteFooter() {
@@ -229,7 +267,7 @@ function siteFooter() {
     return make('div', { class: 'site-foot-col' },
       make('h3', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
       make('ul', {}, ...tools.slice(0, 7).map((t) => make('li', {}, make('a', { href: pageHref(t), text: t.name })))),
-      tools.length > 7 ? make('a', { class: 'hint', href: href(`contents/#part-${g.id}`), text: `All ${tools.length} →` }) : null);
+      tools.length > 7 ? make('a', { class: 'hint', href: groupHref(g.id), text: `All ${tools.length} →` }) : null);
   });
   cols.push(make('div', { class: 'site-foot-col' },
     make('h3', { text: '🧰 Koinos Tools' }),
@@ -237,7 +275,7 @@ function siteFooter() {
       make('li', {}, make('a', { href: href('./'), text: 'Home' })),
       make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
       make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
-      make('li', {}, make('a', { href: 'https://sams-koinos-book.github.io/', text: 'Picture book', target: '_blank', rel: 'noopener' })),
+      ...OWN_SITES.map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
       make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
     make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
