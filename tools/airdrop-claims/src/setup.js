@@ -21,6 +21,7 @@ import { assertSameCode } from '../../airdrop/src/audit.js';
 import { findInBlocks, resolveUnknown } from '../../airdrop/src/send.js';
 import { ENTRY } from './abi.js';
 import { LIMITS, SETUP_MS_PER_TRANSACTION, readCampaign } from './claims.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Mana per transaction: measured on the local chain (tools/airdrop-claims/e2e): about 72,300 per address
 // added, about 3 million for the token transfer and create. Limits get a margin; unused Mana is not charged.
@@ -79,8 +80,8 @@ export function verifySetupTransaction(tx, plannedOps, { creator, chainId, netwo
   if (h.payer !== creator) refuse('another account pays for it');
   if (h.payee && h.payee !== creator) refuse('another account is its payee');
   if (chainId !== undefined && h.chain_id !== chainId) refuse('it is for another chain');
-  if (network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (header) {
     for (const k of ['chain_id', 'rc_limit', 'nonce', 'payer', 'operation_merkle_root']) {
       if (h[k] !== header[k]) refuse(`its ${k} changed`);
@@ -261,11 +262,11 @@ export async function setupClaims({
 }
 
 // Mana a claim uses (measured on the local chain), and the limit for a transaction of n claims.
-export const RC_PER_CLAIM = 1_600_000n;
-// A first-come airdrop: send + create + open in one transaction (measured in the e2e test), and one claim with
+export const RC_PER_CLAIM = 5_000_000n; // build 3: about 4.5 million (each payout is measured: two balance reads)
+// A first-come airdrop: approve (or send) + create + open in one transaction (measured in the e2e test), and one claim with
 // the holders' check (it also reads the holders' token).
-export const RC_FIRST_COME_CREATE = 9_000_000n; // measured 4.4 million
-export const RC_FIRST_COME_CLAIM = 5_000_000n;
+export const RC_FIRST_COME_CREATE = 18_000_000n; // measured 8.1 million (build 3 measures every token move)
+export const RC_FIRST_COME_CLAIM = 8_000_000n; // build 3: about 3.3 million with the holders' check
 export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
 
 /**

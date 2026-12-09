@@ -59,6 +59,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Plain-word glossary](research/glossary.md): about 50 Koinos words, one plain sentence each, linked to tools (item 106).
 - [Game kit](research/game-kit.md): no shared game contracts exist on Koinos yet; ours is sealed, holds no tokens, and keeps check-ins, streaks, badges and top-10 boards (item 112).
 - [Why won't it send?](research/why-wont-it-send.md): wallets show only the error; this shows waiting sends, held Mana and when it is safe to send again (item 113).
+- [Mana budget helper](research/mana-budget.md): no ready "actions left" answer existed for apps; built on the Mana calculator's math (item 110).
+- [Fair game helpers](research/fair-game-helpers.md): commit-and-reveal moves and dice from future blocks, on the raffle's number stream (item 111).
 - [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
 
 ## Upstream proposals

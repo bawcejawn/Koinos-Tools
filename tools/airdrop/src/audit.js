@@ -20,6 +20,7 @@ import {
 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, upgradeRule } from '../../upgrade-transparency/src/upgrades.js';
 import { checkToken, hasHiddenLetters, tierOf } from '../../token-list/src/token-list.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
 
@@ -47,7 +48,7 @@ export function judgeToken(facts, files = {}) {
   const checks = [];
   const add = (id, level, title, detail = '', action) => checks.push({ id, level, title, detail, ...(action && { action }) });
   const { address, chainId, info, state } = facts;
-  const onMainnet = chainId === MAINNET_CHAIN_ID;
+  const onMainnet = isMainnetChainId(chainId);
   // With the same-names file, a token named after a famous coin or sharing a name is checked too (item 63).
   const tokenList = files.tokenList && files.sameNames?.chainId === files.tokenList.chainId ? { ...files.tokenList, sameNames: files.sameNames } : files.tokenList ?? null;
   const sourceIndex = files.sourceIndex ?? null;
@@ -135,8 +136,8 @@ export async function auditToken({ url, token, files = {}, network, ...options }
   await addressBytes(token); // a typo fails the checksum here
   const chainId = await readChainId(url, options);
   if (!chainId) throw new Error('The node did not give its chain id.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
   const checked = checkFiles(files);
   const facts = { address: token, chainId, info: null, state: null };
   try {

@@ -179,7 +179,7 @@
     <details class="advanced" id="setup-box">
       <summary>Set up the claims contract (once per network)</summary>
       <p class="hint">Needed only once for everyone on a network. Make a NEW, empty account in Kondor: its address becomes the
-        claims contract. The KOIN it holds pays the upload's Mana and stays there for good, so send it only the amount below.</p>
+        claims contract. The KOIN it holds pays the upload's Mana; what is left stays there (nobody can take it, nobody can use it), so send it only the amount below.</p>
       <p id="setup-cost" class="mana-line" aria-live="polite">⚡ <strong>Mana:</strong> open this on the network you picked above to see the KOIN the upload needs.</p>
       <label for="setup-account">New account (becomes the claims contract)</label>
       <div class="row">
@@ -206,8 +206,9 @@
           could change the token itself. The page shows this next to each claim.</li>
         <li>A claim runs the token's own code in a transaction you sign, so the page only claims tokens that pass our
           checks. To be extra careful, claim with a wallet that holds little KOIN.</li>
-        <li>Tokens sent to the claims contract without setting up an airdrop are owed to nobody, and the next airdrop of
-          that token can use them. Always use the airdrop tool, which sends and sets up in one transaction.</li>
+        <li>Tokens sent straight to the claims contract (not through an airdrop) are owed to nobody and stay there for good:
+          setting up an airdrop takes the tokens itself and counts only what arrives. Every payout is checked to the unit,
+          so a token that takes a fee can't pay one airdrop out of another's tokens.</li>
         <li><strong>First-come airdrops.</strong> No list: any wallet claims once, for itself (it signs, and no other
           contract can claim for it). Fixed number of claims: the first gets the amount you set, every next claim gets
           the same or a little less, and all of them add up to exactly the total. A share of what is left: each claim

@@ -52,7 +52,7 @@ test('the build is pinned: wasm.sha256 is the newest published template', () => 
 test('the code keeps the promises the page makes', () => {
   // Sealed: authorize allows only the wallet's own calls once set up.
   assert.match(src, /if \(i\.template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\);/);
-  assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\)\);\n\s+\}\n\s+return new authority\.authorize_result\(false\);/);
+  assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\) && this\.held\(\)\);\n\s+\}\n\s+return new authority\.authorize_result\(false\);/);
   assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
   // 2 of 3, fixed.
   assert.match(src, /export const OWNERS: i32 = 3;/);
@@ -93,4 +93,29 @@ test('the code keeps the promises the page makes', () => {
   assert.match(body('propose'), /total <= MAX_TOTAL_ARGS_BYTES/);
   // The wallet's own history shows its proposals.
   assert.match(src, /\[owner, this\.contractId\]/);
+});
+
+test('AB-032: a proposal can never move an owner\'s own coins; AB-036: authorize only while a proposal runs', async () => {
+  const { createHash } = await import('node:crypto');
+  const entry = (n) => Number.parseInt(createHash('sha256').update(n).digest('hex').slice(0, 8), 16);
+  for (const [name, c] of [['transfer', 'TRANSFER_ENTRY'], ['approve', 'APPROVE_ENTRY'], ['burn', 'BURN_ENTRY'], ['transfer_from', 'TRANSFER_FROM_ENTRY'], ['set_approval_for_all', 'APPROVAL_FOR_ALL_ENTRY']]) {
+    const m = src.match(new RegExp(`const ${c}: u32 = (0x[0-9a-f]{8});`));
+    assert.ok(m, c);
+    assert.equal(Number(m[1]), entry(name), name);
+  }
+  const check = src.slice(src.indexOf('function checkCall('), src.indexOf('\n}\n', src.indexOf('function checkCall(')));
+  assert.match(check, /System\.require\(fromIsSelfOnly\(c\.args, self\)/, 'token calls name this wallet as from/owner');
+  // Every field is read: a repeated field 1 (a decoder keeps the LAST copy) or a padded tag is refused (review of AB-032).
+  const only = src.slice(src.indexOf('function fromIsSelfOnly('), src.indexOf('\n}\n', src.indexOf('function fromIsSelfOnly(')));
+  assert.match(only, /seen\.has\(field\)\) return false/);
+  assert.match(only, /len != 25 \|\| !Arrays\.equal\(args\.slice\(start, start \+ 25\), self\)/);
+  assert.match(only, /return from;/);
+  const varint = src.slice(src.indexOf('function readVarint('), src.indexOf('\n}\n', src.indexOf('function readVarint(')));
+  assert.match(varint, /x == 0 && p - start > 1\) return false/, 'shortest form only');
+  assert.match(check, /!containsBytes\(c\.args, owners\[k\]\)/, 'other calls name no owner');
+  const propose = src.slice(src.indexOf('  propose(args'), src.indexOf('\n  }\n', src.indexOf('  propose(args')));
+  assert.match(propose, /checkCall\(this\.contractId, i\.owners, c\);/);
+  const approve = src.slice(src.indexOf('  approve(args'), src.indexOf('\n  }\n', src.indexOf('  approve(args')));
+  assert.ok(approve.indexOf('checkCall(this.contractId, i.owners, c);') > 0);
+  assert.ok(approve.indexOf('checkCall(this.contractId, i.owners, c);') < approve.indexOf('System.call('), 'checked again right before each call runs');
 });

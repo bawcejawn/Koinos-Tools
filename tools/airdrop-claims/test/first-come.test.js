@@ -160,15 +160,13 @@ test('nextAmount follows a campaign as it is claimed', () => {
   assert.equal(campaignFrom({ id: '4', status: 1 }).mode, 'list');
 });
 
-test('a first-come airdrop is one transaction: send, create with its rules, open', async () => {
-  const p = await planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 9n, title: 'BUN drop', mode: 'shrinking', total: 1_000_000n, firstAmount: 100n, maxClaims: 15_000, eligibleToken: TOKEN, minHolding: 1n });
+test('a first-come airdrop is one transaction: approve, create with its rules (it pulls the total), open', async () => {
+  const p = await planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 9n, title: 'BUN drop', mode: 'shrinking', total: 1_000_000n, firstAmount: 100n, maxClaims: 15_000, eligibleToken: TOKEN, minHolding: 1n, approve: true });
   assert.equal(p.transactions.length, 1);
-  const [send, create, open] = p.transactions[0];
-  assert.equal(send.call_contract.contract_id, TOKEN);
-  assert.equal(send.call_contract.entry_point, 0x27f576ca);
+  const [approve, create, open] = p.transactions[0];
+  assert.equal(approve.call_contract.contract_id, TOKEN);
+  assert.equal(approve.call_contract.entry_point, 0x74e21680);
   const ser = new Serializer(CLAIMS_ABI.koilib_types);
-  const sent = await new Serializer(CLAIMS_ABI.koilib_types).deserialize(send.call_contract.args, 'claims.transfer_args');
-  assert.deepEqual([sent.from, sent.to, sent.value], [ME, CLAIMS, '1000000']);
   assert.equal(create.call_contract.entry_point, ENTRY.create);
   const a = await ser.deserialize(create.call_contract.args, 'claims.create_args');
   assert.equal(a.mode, 1);
@@ -179,7 +177,8 @@ test('a first-come airdrop is one transaction: send, create with its rules, open
   assert.equal(a.min_holding, '1');
   assert.equal(open.call_contract.entry_point, ENTRY.open);
   const share = await planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 1n, mode: 'share', total: 10n ** 14n, ratePpm: 10 });
-  const b = await ser.deserialize(share.transactions[0][1].call_contract.args, 'claims.create_args');
+  assert.equal(share.transactions[0].length, 2, 'no approve asked: create and open only');
+  const b = await ser.deserialize(share.transactions[0][0].call_contract.args, 'claims.create_args');
   assert.equal(b.mode, 2);
   assert.equal(b.rate_ppm, 10);
   assert.equal(b.eligible_token ?? '', '');
@@ -197,11 +196,12 @@ test('a first-come claim carries the least amount the person accepted', async ()
   assert.equal(list.min_amount ?? '0', '0');
 });
 
-test('builds: the current one, the list-only build 1 still usable, the early one refused', () => {
-  assert.equal(buildOf(CLAIMS_SHA256).build, 2);
+test('builds: the current one; builds 0 to 2 (they counted tokens already there as a deposit, AB-012) refused', () => {
+  assert.equal(buildOf(CLAIMS_SHA256).build, 3);
   assert.equal(buildOf(CLAIMS_SHA256).firstCome, true);
+  assert.equal(buildOf('e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d').usable, false);
   const one = buildOf('cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90');
-  assert.equal(one.usable, true);
+  assert.equal(one.usable, false);
   assert.equal(one.firstCome, false);
   assert.equal(buildOf('60e2eea02823fc7d8441adef08108901013652e43ad599c0d57608c82e49494e').usable, false);
   assert.equal(buildOf('00'.repeat(32)), null);
