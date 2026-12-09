@@ -174,3 +174,18 @@ escrow's checked Koinos send (network check, dry run for Mana, what the wallet s
 - Tested on a local Koinos chain and a local EVM chain (npm hardhat node; its development accounts are unlocked,
   so no keys are handled), including reentrancy and fee-token attack contracts on both sides.
 
+
+## Item 157: Giveaway picker, no wallet needed
+
+**Real-world use.** Carl (2026-12-09) wants reach outside crypto: streamers, teachers and clubs pick winners from a
+list of names and want nobody to doubt it. The raffle already needed no wallet; the step that put people off was
+loading a list file to check a draw.
+
+**What exists (checked 2026-12-09).** Online name pickers (wheel spinners, random.org lists) pick on their own server,
+so nobody can check them afterwards. random.org's paid third-party draws are checkable but paid and sign-up only.
+
+**What we built.** The check link carries the sorted entry list, deflated and base64url, after `#` (browsers never
+send that part to a server), when the link stays under 7,000 characters (about 500 short names). Opening it fills the
+list; one press of Draw gives the same winners. The fingerprint posted before the start block is still what proves
+the list was not changed (`tools/raffle/src/share.js`). Opened links unpack to at most 5 MB and must be UTF-8, so a
+crafted link cannot hang the page.

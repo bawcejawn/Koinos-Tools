@@ -5,6 +5,7 @@
 import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
 import { BLOCK_MS, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { linkWithList, listFromHash, unpackList } from '../lib/tools/raffle/src/share.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { busy: false, canonical: '', hash: '', timer: null };
@@ -178,8 +179,14 @@ $('lock').addEventListener('click', async () => {
     const startTime = head.time + (start - head.height) * BLOCK_MS;
     state.canonical = canonical;
     state.hash = hashHex;
-    $('announce').textContent = announcementText({ hash: hashHex, start, winners: n, entries: ids.length, networkLabel: net.label, link: shareLink(net, hashHex, start, n), startTime, rules });
+    // Item 157: the list rides in the check link (after "#"), so checkers need no file, when it fits a chat message.
+    const plain = shareLink(net, hashHex, start, n);
+    const withList = await linkWithList(plain, canonical);
+    $('announce').textContent = announcementText({ hash: hashHex, start, winners: n, entries: ids.length, networkLabel: net.label, link: withList ?? plain, startTime, rules });
     $('announce-box').hidden = false;
+    $('link-note').textContent = withList
+      ? 'The link has the list inside: anyone who opens it can press Draw and see the same winners. The list file is a backup.'
+      : 'The list is too long to fit in a link: post the list file with the text, so people can check.';
     $('hash').value = hashHex;
     $('start').value = String(start);
     say('lock-status', `Locked: ${ids.length} entries. Post the text below now, before block ${start} (about ${new Date(startTime).toLocaleTimeString()}). Don't change the list after this: its fingerprint would change.`, 'ok');
@@ -278,9 +285,20 @@ if (params.get('network') === 'local') $('network').value = 'local';
 const rpcParam = params.get('rpc');
 const linkNode = Boolean(rpcParam && /^https?:\/\/[^\s@]{1,190}$/.test(rpcParam));
 if (linkNode) $('custom-url').value = rpcParam;
+const packed = listFromHash(window.location.hash);
 if (params.get('hash')) {
-  const load = 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.';
+  const load = packed
+    ? 'This link has the entry list inside. Press Draw to see the winners. Check the fingerprint matches the one the host posted before the start block.'
+    : 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.';
   say('draw-status', linkNode
     ? `⚠️ This link names its own node (${rpcParam.slice(0, 80)}). A host's own node could send made-up blocks and "prove" a rigged draw, so this page checks with the official Koinos mainnet node. Pick "Another node" only for a test chain raffle. ${load}`
     : load, linkNode ? 'bad' : '');
+}
+
+// Item 157: a check link with the list inside fills the entries (shown as text in the box, like a pasted list).
+if (packed) {
+  unpackList(packed).then((text) => {
+    $('entries').value = text;
+    showCount();
+  }).catch((e) => say('draw-status', e.message, 'bad'));
 }

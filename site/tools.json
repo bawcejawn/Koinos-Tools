@@ -1881,9 +1881,9 @@
       "tagline": "Paste names, pick fair winners anyone can check",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
