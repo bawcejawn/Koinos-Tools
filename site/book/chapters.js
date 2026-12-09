@@ -718,6 +718,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think:happy'], props: ['blocks'], say: 'Busy week!' },
         tools: ['this-week'],
       },
+      {
+        id: 'trivia-daily',
+        text: 'Five quick questions a day. Sam learns why Mana comes back and how to spot a fake coin.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['trivia-daily'],
+      },
     ],
   },
   {

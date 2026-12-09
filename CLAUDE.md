@@ -331,6 +331,7 @@ npm run test:get-koin # Get KOIN safely in a browser: pick a way in, its links, 
 npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
 npm run test:site-tour # Guided tour in a browser: every stop, Back / Next, links to live tools only, the Connect stop opens the wallet menu, nothing read or saved (needs Playwright's Chromium)
 npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
+npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
