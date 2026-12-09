@@ -425,11 +425,35 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
+  "id": "which-wallet",
+  "page": "which-wallet",
+  "name": "Which wallet should I use?",
+  "icon": "👛",
+  "tagline": "Koinos wallets compared in plain words",
+  "category": "wallet"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",
   "icon": "🔤",
   "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
+  "id": "get-koin",
+  "page": "get-koin",
+  "name": "Get KOIN safely",
+  "icon": "🧭",
+  "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
   "category": "wallet"
  },
  {

@@ -865,9 +865,9 @@
       "tagline": "One page with your @name, address, QR code and links",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.",
-      "page": null
+      "page": "koinos-card"
     },
     {
       "id": "tidy-balances",
@@ -928,9 +928,9 @@
       "tagline": "Koinos wallets compared in plain words",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe.",
-      "page": null
+      "page": "which-wallet"
     },
     {
       "id": "token-profile",
@@ -1200,9 +1200,9 @@
       "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.",
-      "page": null
+      "page": "get-koin"
     },
     {
       "id": "this-week",
