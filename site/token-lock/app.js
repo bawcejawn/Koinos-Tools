@@ -10,7 +10,7 @@ import {
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null, verified: null };
@@ -84,7 +84,7 @@ async function show(amount, token) {
 // ---------- Kondor ----------
 
 function kondorSigner(address) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = state.locker ? { [state.locker]: JSON.parse(JSON.stringify(TOKEN_LOCK_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -125,7 +125,7 @@ function setBusy(busy) {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('lock-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -521,7 +521,7 @@ $('send').addEventListener('click', async () => {
   let step = 'start';
   setBusy(true);
   try {
-    if (!window.kondor || !state.accounts.some((a) => a.address === built.wallet)) throw new Error('Press Connect Kondor and share your wallet first.');
+    if (!walletReady() || !state.accounts.some((a) => a.address === built.wallet)) throw new Error('Press Connect Kondor and share your wallet first.');
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the token lock…',

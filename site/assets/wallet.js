@@ -19,13 +19,14 @@
 
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
 import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
+import { POCKET_URL, openPocket, pocketAccounts, pocketSigner } from './pocket-link.js';
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 export const EVM_CHAINS = ['Ethereum', 'Base', 'BNB Chain', 'Arbitrum', 'OP', 'Polygon', 'Avalanche'];
 export const KONDOR_URL = 'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl';
 export const METAMASK_URL = 'https://metamask.io/download/';
-export const STORE_KEY = Object.freeze({ koinos: 'koinos-tools.wallet.koinos', evm: 'koinos-tools.wallet.evm', name: 'koinos-tools.wallet.name' });
+export const STORE_KEY = Object.freeze({ koinos: 'koinos-tools.wallet.koinos', evm: 'koinos-tools.wallet.evm', name: 'koinos-tools.wallet.name', via: 'koinos-tools.wallet.koinos-via' });
 const PATTERN = { koinos: KOINOS_ADDRESS, evm: EVM_ADDRESS };
 const MAX_ACCOUNTS = 20;
 const WAIT_MS = 120_000;
@@ -73,13 +74,44 @@ export function remember(chain, addresses, store = storage()) {
   return list;
 }
 
-/** Disconnect: forget the addresses (and the @name) of a chain. */
+/** Disconnect: forget the addresses (and the @name, and which wallet) of a chain. */
 export function forget(chain, store = storage()) {
   try {
     store?.removeItem(STORE_KEY[chain]);
-    if (chain === 'koinos') store?.removeItem(STORE_KEY.name);
+    if (chain === 'koinos') {
+      store?.removeItem(STORE_KEY.name);
+      store?.removeItem(STORE_KEY.via);
+    }
   } catch { /* nothing kept */ }
 }
+
+// ---- Which Koinos wallet: Kondor (the default) or Pocket Signer (Carl, 2026-12-08) ----
+// Pocket Signer runs on its own site, in its own tab (site/assets/pocket-link.js): the key never comes to this site.
+
+/** True when the person chose Pocket Signer as their Koinos wallet on this device. */
+export function usingPocket(store = storage()) {
+  try { return store?.getItem(STORE_KEY.via) === 'pocket'; } catch { return false; }
+}
+
+function useWallet(via, store = storage()) {
+  try {
+    if (via === 'pocket') store?.setItem(STORE_KEY.via, 'pocket');
+    else store?.removeItem(STORE_KEY.via);
+  } catch { /* this page only */ }
+}
+
+/**
+ * The signer every page uses for the connected Koinos address: Kondor's, or Pocket Signer's. Both are asked the
+ * same way, with the page's ABIs; Pocket Signer explains the transaction itself and ignores them.
+ */
+export function walletSigner(address) {
+  if (usingPocket()) return pocketSigner(address);
+  if (!window.kondor?.getSigner) throw new Error('Kondor was not found. Install the Kondor extension, or use Pocket Signer (Connect wallet at the top), then reload this page.');
+  return window.kondor.getSigner(address);
+}
+
+/** True when a Koinos wallet can sign on this page: Pocket Signer chosen, or Kondor's script here. */
+export const walletReady = () => usingPocket() || Boolean(window.kondor);
 
 const withTimeout = (p, message) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(message)), WAIT_MS))]);
 
@@ -194,7 +226,7 @@ function askKondor(kondor) {
 // (one action at a time) is never overridden, or a press could silently do nothing.
 function watchConnectClicks() {
   document.addEventListener('click', (event) => {
-    if (event.walletRestore) return;
+    if (event.walletRestore || usingPocket()) return;
     const button = event.target.closest?.('#connect, #connect-kondor, .wallet-row button.connect');
     if (!(button instanceof HTMLButtonElement)) return;
     showKondorWait(button);
@@ -210,6 +242,12 @@ export async function kondorAccounts() {
       fromMemory = !fresh.koinos;
       return known.map((address) => ({ address, name: '' }));
     }
+  }
+  if (usingPocket()) {
+    hideKondorWait();
+    const list = remember('koinos', await pocketAccounts());
+    if (list.length) connected('koinos', list[0]);
+    return list.map((address) => ({ address, name: '' }));
   }
   const kondor = await loadKondor();
   const accounts = await askKondor(kondor);
@@ -233,6 +271,11 @@ export async function evmAccounts() {
 }
 
 export async function connectKoinos() {
+  if (usingPocket()) {
+    const address = (await kondorAccounts())?.[0]?.address;
+    if (!address) throw new Error('Pocket Signer shared no address.');
+    return address;
+  }
   const accounts = await withTimeout(kondorAccounts(), 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
   const address = accounts?.find((a) => KOINOS_ADDRESS.test(a?.address ?? ''))?.address;
   if (!address) throw new Error('Kondor shared no account. Open Kondor, add or unlock an account, then try again.');
@@ -435,17 +478,26 @@ function row(chain, title, who, use, getUrl, getText) {
   const off = make('button', { type: 'button', class: 'secondary small disconnect' }, 'Disconnect');
   // Switch between accounts the wallet already shared, with no new pop-up (Carl, 2026-12-06).
   const pick = make('select', { class: 'account-pick', 'aria-label': 'Use this account' });
+  // Koinos only: Pocket Signer, the extra way in for phones or when Kondor is not working.
+  const pocket = make('button', { type: 'button', class: 'secondary pocket-connect', title: 'Open your own key on Pocket Signer\'s own site, in its own tab' }, 'Use Pocket Signer');
+  const reopen = make('button', { type: 'button', class: 'secondary small pocket-open' }, 'Open Pocket Signer');
+  const pocketNote = make('p', { class: 'hint pocket-note', hidden: '' }, 'Pocket Signer opens in its own tab, on its own site. Open your key there and share your address. This site never sees your key. ', make('a', { href: POCKET_URL, rel: 'noopener noreferrer', target: '_blank' }, 'About Pocket Signer'));
   const when = make('span', { class: 'row when-connected' }, pick, copy, change, off);
+  if (chain === 'koinos') when.prepend(reopen);
   const box = make('div', { class: 'wallet-row', 'data-chain': chain },
     make('p', {}, make('strong', { text: title }), ` · ${who}`),
     make('p', { class: 'hint', text: use }),
-    make('div', { class: 'row' }, button, state, when, get));
+    make('div', { class: 'row' }, button, ...(chain === 'koinos' ? [pocket] : []), state, when, get),
+    ...(chain === 'koinos' ? [pocketNote] : []));
   const show = (address) => {
     current = address;
     box.classList.add('connected');
     state.className = 'wallet-address ok';
     const name = chain === 'koinos' ? cachedName(address) : '';
-    state.textContent = `Connected: ${name ? `@${name} · ` : ''}${short(address)}`;
+    const via = chain === 'koinos' && usingPocket();
+    state.textContent = `Connected${via ? ' with Pocket Signer' : ''}: ${name ? `@${name} · ` : ''}${short(address)}`;
+    reopen.hidden = !via;
+    change.hidden = via;
     state.title = address;
     const list = rememberedList(chain);
     pick.replaceChildren(...list.map((a) => {
@@ -455,6 +507,7 @@ function row(chain, title, who, use, getUrl, getText) {
     }));
     pick.hidden = list.length < 2;
     button.hidden = true;
+    pocket.hidden = true;
     when.hidden = false;
     get.hidden = true;
   };
@@ -465,6 +518,7 @@ function row(chain, title, who, use, getUrl, getText) {
     state.textContent = 'Not connected.';
     state.title = '';
     button.hidden = false;
+    pocket.hidden = false;
     when.hidden = true;
     get.hidden = false;
   };
@@ -475,6 +529,7 @@ function row(chain, title, who, use, getUrl, getText) {
 
   const connect = async () => {
     button.disabled = true;
+    pocket.disabled = true;
     change.disabled = true;
     state.className = 'wallet-address';
     state.textContent = 'Check your wallet…';
@@ -499,6 +554,7 @@ function row(chain, title, who, use, getUrl, getText) {
       document.dispatchEvent(new CustomEvent('koinos-tools:wallet-error', { detail: { chain, message: state.textContent } }));
     } finally {
       button.disabled = false;
+      pocket.disabled = false;
       change.disabled = false;
     }
   };
@@ -508,7 +564,18 @@ function row(chain, title, who, use, getUrl, getText) {
     if (!list.includes(chosen)) return;
     switchTo(chain, chosen);
   });
-  button.addEventListener('click', connect);
+  button.addEventListener('click', () => {
+    if (chain === 'koinos') useWallet('kondor');
+    connect();
+  });
+  pocket.addEventListener('click', () => {
+    useWallet('pocket');
+    pocketNote.hidden = false;
+    connect(); // opens the Pocket Signer tab straight from this click
+  });
+  reopen.addEventListener('click', () => {
+    if (!openPocket()) state.textContent = 'Your browser blocked the Pocket Signer tab. Allow pop-ups for this site.';
+  });
   change.addEventListener('click', connect);
   off.addEventListener('click', () => {
     forget(chain);
@@ -532,7 +599,7 @@ export function startWalletBar() {
     make('summary', {}, summaryLabel),
     make('div', { class: 'wallet-panel' },
       make('p', { class: 'hint', text: 'Your wallet signs everything. This site never sees your key or seed phrase. It remembers only your public address, on this device, until you press Disconnect.' }),
-      row('koinos', 'Koinos', 'Kondor wallet', 'For every Koinos tool: tokens, escrow, airdrops, voting, names.', KONDOR_URL, 'Get Kondor'),
+      row('koinos', 'Koinos', 'Kondor wallet, or Pocket Signer', 'For every Koinos tool: tokens, escrow, airdrops, voting, names. No Kondor, or on a phone? Use Pocket Signer.', KONDOR_URL, 'Get Kondor'),
       row('evm', `${EVM_CHAINS.join(', ')}`, 'MetaMask or a similar wallet', 'Only for cross-chain swaps (test networks for now).', METAMASK_URL, 'Get MetaMask')));
   (document.getElementById('site-wallet') ?? header).append(bar);
   updateSummary();
@@ -552,7 +619,7 @@ export function startWalletBar() {
   else setTimeout(restore, 0);
   // Another tab connected or disconnected: follow it.
   window.addEventListener('storage', (e) => {
-    if (e.key !== STORE_KEY.koinos && e.key !== STORE_KEY.evm && e.key !== STORE_KEY.name) return;
+    if (e.key !== STORE_KEY.koinos && e.key !== STORE_KEY.evm && e.key !== STORE_KEY.name && e.key !== STORE_KEY.via) return;
     for (const chain of ['koinos', 'evm']) {
       const a = remembered(chain);
       if (a) views[chain]?.show(a);

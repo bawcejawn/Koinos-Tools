@@ -8,7 +8,7 @@ import {
   UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, escrows: {}, createReviewed: null, reviewedArgs: null, armed: null };
@@ -201,7 +201,7 @@ async function showToken(inputId, noteId) {
 // ---------- Kondor ----------
 
 function kondorSigner(address, escrow) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = escrow ? { [escrow]: JSON.parse(JSON.stringify(ESCROW_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -231,7 +231,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -255,7 +255,7 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
   return w;
 }
 

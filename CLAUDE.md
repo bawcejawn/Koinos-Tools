@@ -127,6 +127,16 @@ sign" box, not even a Mana dry run; a session signs only sends it built and chec
 hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
 the independent review.
 
+Pocket Signer is also in every page's Connect wallet menu ("Use Pocket Signer", Carl 2026-12-08: "use it with every
+tool"). `site/assets/pocket-link.js` opens it in its own tab from a click and talks to it only with postMessage
+(protocol in `tools/pocket-signer/src/link.js`): the page gets the address the person shares, and transactions the
+person checked in Pocket Signer's own box and signed there; the key never comes to this site. Pocket Signer answers
+only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), refuses any other opener, and signs a
+page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
+Pages that sign never call `window.kondor.getSigner` themselves: they use `walletSigner(address)` and
+`walletReady()` from `site/assets/wallet.js` (Kondor or Pocket Signer, whichever the person connected;
+`tests/wallet-bar.test.js` checks every page).
+
 ## Starting a new tool: the starter kit (`tools/kit/`)
 
 Every new tool starts from the kit, so it follows the rules above from its first commit (Carl, 2026-12-06):
@@ -303,8 +313,8 @@ npm run token-grades  # grade the next tokens for the Every token, graded list (
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
 npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every 30 minutes)
 npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer/out/
-npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames (needs Playwright's Chromium)
-npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, then its page sending there (needs Docker)
+npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; plus "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect (needs Playwright's Chromium)
+npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)

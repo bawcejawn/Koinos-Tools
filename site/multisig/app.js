@@ -9,7 +9,7 @@ import {
   describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null, verified: null, allowances: [] };
@@ -110,7 +110,7 @@ async function tokensOf(calls) {
 // ---------- Kondor ----------
 
 function kondorSigner(address) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = state.wallet ? { [state.wallet]: JSON.parse(JSON.stringify(MULTISIG_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -154,7 +154,7 @@ function setBusy(busy) {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('ms-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -380,7 +380,7 @@ $('confirm-send').addEventListener('click', async () => {
   let step = 'start';
   setBusy(true);
   try {
-    if (!window.kondor || !state.accounts.some((a) => a.address === built.me)) throw new Error('Press Connect Kondor and share your wallet first.');
+    if (!walletReady() || !state.accounts.some((a) => a.address === built.me)) throw new Error('Press Connect Kondor and share your wallet first.');
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the multisig…',

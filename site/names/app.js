@@ -6,7 +6,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ADDRESS, DEFAULT_NODES, checkAvailable, cleanName, lookupEverywhere, nameProblem, nameWarnings, namesOf } from '../lib/tools/names/src/names.js';
 import { NETWORKS, createName, describeError } from '../lib/tools/names/src/create.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (a) => `https://koinosscan.com/address/${encodeURIComponent(a)}`;
@@ -180,7 +180,7 @@ function withTimeout(promise, ms, message) {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('create-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -239,7 +239,7 @@ $('check-name').addEventListener('click', async () => {
 // Kondor's signer, handed plain data (the extension cannot receive class instances) and the
 // contract's ABI, so Kondor shows "mint" with its details in words.
 function kondorSigner(address, contract) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = state.abi ? { [contract]: JSON.parse(JSON.stringify(state.abi)) } : {};
   return {
     getAddress: () => address,

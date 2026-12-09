@@ -1,0 +1,216 @@
+// Pocket Signer link from Koinos Tools (github.com/bawcejawn/Koinos-Tools), MIT License. Other sites may copy this file as is.
+// Koinos Tools' side of the Pocket Signer link (Carl, 2026-12-08: Pocket Signer must work with every tool, so a
+// Kondor outage never holds anyone up). Pocket Signer runs on its own site, https://pocket-signer.github.io/, in its
+// own tab: the key is opened there and never comes here. This file opens that tab from a click, and asks it, with
+// postMessage only, for the address the person shares and for signatures the person checks and signs there.
+//
+// Pocket Signer's rules for these messages are in tools/pocket-signer/src/link.js (a test keeps PROTOCOL the same).
+
+export const PROTOCOL = 'pocket-signer/1';
+export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
+export const POCKET_URL = `${POCKET_ORIGIN}/`;
+const WINDOW_NAME = 'koinos-pocket-signer';
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/;
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+/** How long a request waits for the person in the Pocket Signer tab. */
+export const ASK_WAIT_MS = 10 * 60_000;
+/** How long a page waits for an open Pocket Signer tab to say hello. */
+export const LINK_WAIT_MS = 4_000;
+
+/**
+ * Where Pocket Signer is. Always its own site; only a page running on this computer (the tests) may name another
+ * Pocket Signer on this computer with ?pocket=.
+ */
+export function pocketOrigin(loc = globalThis.location) {
+  const asked = new URLSearchParams(loc?.search ?? '').get('pocket');
+  if (asked && LOCAL_HOST.test(loc?.hostname ?? '') && LOCAL_ORIGIN.test(asked)) return asked;
+  return POCKET_ORIGIN;
+}
+
+const link = { win: null, address: '', hellosSeen: false, hellos: [], waits: new Map() };
+
+const newId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+function onMessage(event) {
+  if (event.origin !== pocketOrigin()) return;
+  const m = event.data;
+  if (!m || typeof m !== 'object' || m.protocol !== PROTOCOL || typeof m.type !== 'string') return;
+  if (link.win && event.source !== link.win && m.type !== 'hello') return;
+  if (m.type === 'hello') {
+    const isNew = link.win !== event.source;
+    link.win = event.source;
+    link.hellosSeen = true;
+    link.address = ADDRESS.test(String(m.address ?? '')) ? m.address : '';
+    // Answered once per Pocket Signer tab (it says hello every 2 seconds).
+    if (isNew) post({ type: 'app-hello' });
+    for (const done of link.hellos.splice(0)) done();
+    return;
+  }
+  if (m.type === 'disconnected') {
+    link.address = '';
+    for (const [id, w] of link.waits) w.fail(new Error('Pocket Signer was disconnected. Nothing was signed.'), id);
+    document.dispatchEvent(new CustomEvent('koinos-tools:pocket-disconnected'));
+    return;
+  }
+  const w = link.waits.get(String(m.id));
+  if (!w) return;
+  if (m.type === 'refused') w.fail(new Error(String(m.message ?? 'Pocket Signer said no. Nothing was signed.').slice(0, 300)));
+  else if (m.type === w.answer) w.done(m);
+}
+
+let listening = false;
+function listen() {
+  if (listening || typeof window === 'undefined') return;
+  listening = true;
+  window.addEventListener('message', onMessage);
+}
+listen();
+
+function post(message) {
+  if (!link.win || link.win.closed) return false;
+  link.win.postMessage({ protocol: PROTOCOL, ...message }, pocketOrigin());
+  return true;
+}
+
+/** True when a Pocket Signer tab opened from this tab is there and has said hello. */
+export const pocketOpen = () => Boolean(link.win && !link.win.closed);
+
+/**
+ * Opens the Pocket Signer tab, or brings it forward. Call it straight from a click (browsers block a tab opened
+ * any other way). Returns false when the browser blocked it.
+ */
+export function openPocket() {
+  if (pocketOpen()) {
+    try { link.win.focus(); } catch { /* the browser decides */ }
+    return true;
+  }
+  const origin = pocketOrigin();
+  const url = origin === POCKET_ORIGIN ? POCKET_URL : `${origin}/?app=${encodeURIComponent(location.origin)}`;
+  // Not "noopener": Pocket Signer needs to know this tab opened it, and answers only Koinos Tools.
+  const win = window.open(url, WINDOW_NAME);
+  if (!win) return false;
+  link.win = win;
+  link.hellosSeen = false;
+  return true;
+}
+
+function waitForLink(ms = LINK_WAIT_MS) {
+  if (pocketOpen() && link.hellosSeen) return Promise.resolve();
+  return new Promise((yes, no) => {
+    const timer = setTimeout(() => {
+      link.hellos = link.hellos.filter((f) => f !== done);
+      no(new Error('Pocket Signer is not open. Use Connect wallet, then "Open Pocket Signer", open your key there, then try again. Nothing was signed.'));
+    }, ms);
+    const done = () => {
+      clearTimeout(timer);
+      yes();
+    };
+    link.hellos.push(done);
+  });
+}
+
+function ask(type, answer, payload = {}, { onWait } = {}) {
+  const id = newId();
+  return new Promise((yes, no) => {
+    const timer = setTimeout(() => w.fail(new Error('Pocket Signer did not answer in time. Nothing was signed.')), ASK_WAIT_MS);
+    const finish = () => {
+      clearTimeout(timer);
+      link.waits.delete(id);
+      onWait?.(null);
+    };
+    const w = {
+      answer,
+      done: (m) => { finish(); yes(m); },
+      fail: (e) => { finish(); post({ type: 'cancel', id }); no(e); },
+    };
+    link.waits.set(id, w);
+    if (!post({ type, id, ...payload })) {
+      w.fail(new Error('Pocket Signer is not open. Use Connect wallet, then "Open Pocket Signer", then try again. Nothing was signed.'));
+      return;
+    }
+    onWait?.({ cancel: () => w.fail(new Error('Cancelled. Nothing was signed.')), focus: () => { try { link.win?.focus(); } catch { /* */ } } });
+  });
+}
+
+// A small bar while Pocket Signer has a request: go to its tab, or cancel.
+function waitBar(what) {
+  return (state) => {
+    document.getElementById('pocket-wait')?.remove();
+    if (!state) return;
+    const bar = document.createElement('div');
+    bar.id = 'pocket-wait';
+    bar.className = 'pocket-wait';
+    bar.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.textContent = `${what} Pocket Signer… `;
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.textContent = 'Go to Pocket Signer';
+    go.addEventListener('click', () => state.focus());
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'secondary';
+    stop.textContent = 'Cancel';
+    stop.addEventListener('click', () => state.cancel());
+    bar.append(text, go, ' ', stop);
+    document.body.append(bar);
+  };
+}
+
+/**
+ * The address the person shares from Pocket Signer, as [address]. Opens the Pocket Signer tab when it is not open,
+ * so call it from a click.
+ */
+export async function pocketAccounts() {
+  if (!pocketOpen() && !openPocket()) {
+    throw new Error('Your browser blocked the Pocket Signer tab. Allow pop-ups for this site, then press Connect again.');
+  }
+  await waitForLink(30_000);
+  const m = await ask('accounts', 'accounts', {}, { onWait: waitBar('Share your address in') });
+  const list = Array.isArray(m.accounts) ? m.accounts.filter((a) => ADDRESS.test(String(a))).slice(0, 1) : [];
+  if (!list.length) throw new Error('Pocket Signer shared no address.');
+  link.address = list[0];
+  return list;
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A signer for koilib-style code, like Kondor's: getAddress and signTransaction. The person checks each
+ * transaction in Pocket Signer's own box and presses Sign there. The answer must be the same transaction with one
+ * more signature, or it is refused.
+ */
+export function pocketSigner(address) {
+  return {
+    getAddress: () => address,
+    async signTransaction(transaction) {
+      const sent = JSON.parse(JSON.stringify(transaction));
+      await waitForLink();
+      // A Pocket Signer tab opened again: the person shares the address there again before anything is signed.
+      if (!link.address) {
+        const shared = await ask('accounts', 'accounts', {}, { onWait: waitBar('Share your address in') });
+        link.address = Array.isArray(shared.accounts) && ADDRESS.test(String(shared.accounts[0])) ? shared.accounts[0] : '';
+      }
+      if (link.address !== address) throw new Error(`Pocket Signer has another wallet open (${link.address || 'none'}). Open ${address} there, or connect that wallet here. Nothing was signed.`);
+      const m = await ask('sign', 'signed', { transaction: sent }, { onWait: waitBar('Check and sign in') });
+      const got = m.transaction;
+      const before = Array.isArray(sent.signatures) ? sent.signatures : [];
+      const ok = got && typeof got === 'object' && got.id === sent.id && same(got.header, sent.header) && same(got.operations, sent.operations)
+        && Array.isArray(got.signatures) && got.signatures.length === before.length + 1 && same(got.signatures.slice(0, before.length), before)
+        && typeof got.signatures[before.length] === 'string';
+      if (!ok) throw new Error('Pocket Signer answered with a different transaction. It was not used.');
+      return JSON.parse(JSON.stringify(got));
+    },
+    async sendTransaction() {
+      throw new Error('not used: the page sends the signed transaction itself');
+    },
+  };
+}
+
+/** For the tests: forget the Pocket Signer tab. */
+export function resetPocketLink() {
+  link.win = null;
+  link.address = '';
+  link.hellosSeen = false;
+}

@@ -19,7 +19,7 @@ import { CLAIMS_CONTRACTS, ClaimsError, checkClaimsContract, checkExpiry, checkT
 import { SetupError, describeTransactions, manaEstimate, setupClaims } from '../lib/tools/airdrop-claims/src/setup.js';
 import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -169,7 +169,7 @@ function withTimeout(promise, ms, message) {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -200,7 +200,7 @@ $('connect').addEventListener('click', async () => {
 // Kondor's signer, wrapped so koilib's transaction is handed over as plain data (the extension
 // cannot receive class instances) with the token ABI built into koilib, so Kondor shows "transfer".
 function kondorSigner(address, token, more = {}) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = { [token]: JSON.parse(JSON.stringify(utils.tokenAbi)), ...JSON.parse(JSON.stringify(more)) };
   return {
     getAddress: () => address,

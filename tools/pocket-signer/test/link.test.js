@@ -1,0 +1,101 @@
+// Pocket Signer's link with Koinos Tools pages: who may use it, and what it will sign for them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Provider, Signer, Transaction, utils } from 'koilib';
+import { MAINNET_CHAIN_ID, KOIN_MAINNET, newKey } from '../src/pocket.js';
+import { APP_ORIGINS, MAX_REQUEST_BYTES, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage } from '../src/link.js';
+
+const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==';
+
+// A finished, unsigned KOIN transfer from `from`, built offline the way a Koinos Tools page builds one.
+async function transferFrom(from, { chainId = MAINNET_CHAIN_ID, payee, to = newKey().address } = {}) {
+  const koin = new (await import('koilib')).Contract({ id: KOIN_MAINNET, abi: utils.tokenAbi });
+  const { operation } = await koin.functions.transfer({ from, to, value: '100000000' }, { onlyOperation: true });
+  const tx = new Transaction({ options: { chainId, payer: from, payee, nonce: utils.encodeBase64url(new Uint8Array([0x08, 0x01])), rcLimit: '10000000' } });
+  await tx.pushOperation(operation);
+  await tx.prepare();
+  return JSON.parse(JSON.stringify(tx.transaction));
+}
+
+test('only Koinos Tools may use Pocket Signer from another tab; pages on this computer only in tests', () => {
+  assert.deepEqual(APP_ORIGINS, ['https://bawcejawn.github.io', 'https://afewpools.com', 'https://www.afewpools.com', 'https://knodegames.com', 'https://www.knodegames.com']);
+  for (const o of APP_ORIGINS) assert.equal(appAllowed(o), true, o);
+  for (const o of ['http://afewpools.com', 'https://app.afewpools.com', 'https://afewpools.com.evil.example', 'https://knodegames.co', 'https://evil.example', 'https://bawcejawn.github.io.evil.example', 'http://bawcejawn.github.io', 'null', '', undefined, 'https://pocket-signer.github.io']) {
+    assert.equal(appAllowed(o), false, String(o));
+  }
+  assert.equal(appAllowed('http://127.0.0.1:8123'), false, 'the real site never answers a local page');
+  assert.equal(appAllowed('http://127.0.0.1:8123', { testAllowed: true }), true);
+  assert.equal(appAllowed('http://localhost:9000', { testAllowed: true }), true);
+  assert.equal(isLocalOrigin('http://127.0.0.1.evil.example'), false);
+  assert.equal(isLocalOrigin('https://localhost:1'), false);
+});
+
+test('readMessage takes only our own messages, of the types asked for', () => {
+  assert.deepEqual(readMessage({ protocol: PROTOCOL, type: 'sign', id: 'a1' }, ['sign']), { protocol: PROTOCOL, type: 'sign', id: 'a1' });
+  assert.equal(readMessage({ protocol: PROTOCOL, type: 'sign', id: 'a1' }, ['accounts']), null);
+  assert.equal(readMessage({ protocol: 'other', type: 'sign' }, ['sign']), null);
+  assert.equal(readMessage({ protocol: PROTOCOL, type: 'sign', id: '<img>' }, ['sign']), null);
+  assert.equal(readMessage('hello', ['sign']), null);
+  assert.equal(readMessage(null, ['sign']), null);
+});
+
+test('a page\'s transaction is signed only when it is this key\'s, on mainnet, and its id and actions match', async () => {
+  const s = newKey();
+  const tx = await transferFrom(s.address);
+  const ok = await checkRequestedTransaction(tx, { address: s.address, chainIds: [MAINNET_CHAIN_ID] });
+  assert.equal(ok.id, tx.id);
+
+  const signed = await s.signRequested(tx, { chainIds: [MAINNET_CHAIN_ID] });
+  assert.equal(signed.signatures.length, 1);
+  const recovered = Signer.recoverAddress(utils.toUint8Array(signed.id.slice(6)), utils.decodeBase64url(signed.signatures[0]));
+  assert.equal(recovered, s.address, 'the signature is by this key, over this id');
+  assert.deepEqual(signed.operations, tx.operations);
+
+  const refuse = (t, re, chainIds = [MAINNET_CHAIN_ID]) => assert.rejects(s.signRequested(t, { chainIds }), re);
+  await refuse(await transferFrom(newKey().address), /another wallet/);
+  await refuse(await transferFrom(s.address, { chainId: TEST_CHAIN }), /another network/);
+  await refuse(tx, /another network/, []);
+  // another account's nonce: the payee is someone else, even though this key pays the Mana
+  await refuse(await transferFrom(s.address, { payee: newKey().address }), /another wallet/);
+
+  // The box would show one thing while the key signed another:
+  const swapped = structuredClone(tx);
+  swapped.operations[0].call_contract.args = (await transferFrom(s.address)).operations[0].call_contract.args;
+  await refuse(swapped, /do not match/);
+  const otherId = structuredClone(tx);
+  otherId.id = (await transferFrom(s.address)).id;
+  await refuse(otherId, /id does not match/);
+  const rc = structuredClone(tx);
+  rc.header.rc_limit = '99999999999';
+  await refuse(rc, /id does not match/);
+  const noRoot = structuredClone(tx);
+  delete noRoot.header.operation_merkle_root;
+  noRoot.id = Transaction.computeTransactionId(noRoot.header);
+  await refuse(noRoot, /fingerprint/);
+
+  // Not plain or not finished:
+  await refuse({ header: tx.header, operations: tx.operations }, /not a finished transaction/);
+  await refuse({ ...tx, operations: [] }, /1 to 20 actions/);
+  await refuse({ ...tx, operations: Array(21).fill(tx.operations[0]) }, /1 to 20 actions/);
+  await refuse({ ...tx, signatures: [1] }, /odd signatures/);
+  await refuse({ ...tx, padding: 'x'.repeat(MAX_REQUEST_BYTES) }, /too big/);
+  const loop = { ...tx };
+  loop.self = loop;
+  await refuse(loop, /not plain data/);
+
+  s.disconnect();
+  await assert.rejects(s.signRequested(tx, { chainIds: [MAINNET_CHAIN_ID] }), /Disconnected/);
+});
+
+test('signing a page\'s transaction never touches the network', async () => {
+  const s = newKey();
+  const tx = await transferFrom(s.address);
+  const original = Provider.prototype.call;
+  Provider.prototype.call = () => { throw new Error('no network here'); };
+  try {
+    const signed = await s.signRequested(tx, { chainIds: [MAINNET_CHAIN_ID] });
+    assert.equal(signed.signatures.length, 1);
+  } finally {
+    Provider.prototype.call = original;
+  }
+});

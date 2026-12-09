@@ -8,7 +8,7 @@ import {
   formatAmount, listProposals, parseAmount, readBallot, readDao, readProposal, readProposeForm, readSetupForm, readTokenMeta, sendDaoAction,
   sha256Hex, unverifiedTokens,
 } from '../lib/tools/dao-voting/src/dao.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, deployReviewed: null };
@@ -137,7 +137,7 @@ async function loadTokenList() {
 // ---------- Kondor ----------
 
 function kondorSigner(address, dao) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = dao ? { [dao]: JSON.parse(JSON.stringify(DAO_VOTING_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -167,7 +167,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -191,7 +191,7 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (section 1).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (section 1).');
   return w;
 }
 

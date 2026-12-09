@@ -8,6 +8,7 @@ import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, 
 import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
+import { APP_ORIGINS, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const ENABLE_MS = 800; // Sign waits a moment after the box fills: no accidental double tap
@@ -22,13 +23,12 @@ if (window.top !== window.self) {
   $('framed').hidden = false;
   throw new Error('Pocket Signer refuses to run in a frame.');
 }
-// Opened by another site's window.open: that site can later swap this tab for a look-alike key box.
-if (window.opener) {
-  $('framed').textContent = 'For your safety, open Pocket Signer from your bookmark or home screen, not from another site.';
-  $('framed').hidden = false;
-  throw new Error('Pocket Signer refuses to run when another page opened it.');
-}
-$('page').hidden = false;
+// Opened by another page's window.open: only the sites in APP_ORIGINS (src/link.js) may do that. The page stays
+// hidden until that page answers from a Koinos Tools address (see "Link" at the end); any other opener could
+// later swap this tab for a look-alike key box, so it gets only the refusal.
+const opener = window.opener;
+const LINKED = Boolean(opener);
+if (!LINKED) $('page').hidden = false;
 
 $('origin-name').textContent = location.origin;
 
@@ -66,6 +66,22 @@ const TEST_KOIN = TEST_ALLOWED ? new URLSearchParams(location.search).get('koin'
 
 // The first node that answers, read afresh for every action (never cached). On mainnet KOIN is always the
 // fixed mainnet address; only a test chain is asked where its KOIN is.
+// The first node that answers, and its network: mainnet only on the real site.
+async function readNetwork() {
+  let lastError;
+  for (const url of NODES) {
+    try {
+      const chainId = await readChainId(url);
+      if (!chainId) throw new SaidHere('The node did not say which network it is on.');
+      if (chainId !== MAINNET_CHAIN_ID && !TEST_ALLOWED) throw new SaidHere('This node is not on Koinos mainnet. Try again in a minute.');
+      return { url, chainId };
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
+
 async function readChain() {
   let lastError;
   for (const url of NODES) {
@@ -122,6 +138,7 @@ function disconnect(why = '') {
   generation += 1;
   session?.disconnect();
   session = null;
+  if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'Pocket Signer was disconnected. Nothing was signed.' });
   pending = null;
   idle?.stop();
   idle = null;
@@ -137,6 +154,11 @@ function disconnect(why = '') {
   $('save-backup').disabled = true;
   show(false);
   say('open-status', why);
+  if (LINK.shared) {
+    LINK.shared = false;
+    post({ type: 'disconnected' });
+  }
+  showShare();
 }
 
 async function showBalance() {
@@ -163,6 +185,7 @@ function connect(newSession, note = '') {
   idle = idleTimer({ ms: IDLE_MS, onIdle: () => disconnect('Disconnected after 5 quiet minutes. Your key is no longer in this tab.') });
   if (note) say('send-status', note);
   showBalance();
+  showShare();
 }
 
 // Each Disconnect starts a new "generation": a key still being opened when the page was left is dropped.
@@ -221,14 +244,16 @@ $('save-backup').addEventListener('click', () => {
 // Leaving the page wipes the key too. Phones pause timers in background tabs, so the quiet time is also
 // checked by the clock whenever the tab comes back, and before every signature.
 window.addEventListener('pagehide', () => disconnect());
+// Linked to Koinos Tools, the person goes back to its tab after each signature: the 5 quiet minutes still count.
+const hiddenLimit = () => (LINKED ? IDLE_MS : HIDDEN_MS);
 function tooQuiet() {
   const now = Date.now();
   if (!session) {
     // A key typed in but never opened is cleared after the quiet time too.
-    if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > HIDDEN_MS)) $('key-input').value = '';
+    if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > hiddenLimit())) $('key-input').value = '';
     return false;
   }
-  if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > HIDDEN_MS)) {
+  if (now - lastActivity > IDLE_MS || (hiddenAt !== null && now - hiddenAt > hiddenLimit())) {
     disconnect('Disconnected after a quiet while. Your key is no longer in this tab.');
     return true;
   }
@@ -315,11 +340,11 @@ async function showCheck(prepared, url) {
   $('verdict').textContent = 'Reading the transaction…';
   $('check-ops').replaceChildren();
   $('check-warnings').replaceChildren();
-  // Said in our own words, from what was built: amount, where it goes, and the public note.
-  $('check-summary').replaceChildren(
-    li(`You send ${prepared.shown.amount} ${prepared.shown.coin} to ${prepared.shown.to}.`),
-    li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.'),
-  );
+  // Said in our own words: for a send built here, the amount, where it goes and the public note; for a page's
+  // request, who asks. The explainer below says what the transaction does.
+  $('check-summary').replaceChildren(...(prepared.summary
+    ? prepared.summary.map((t) => li(t))
+    : [li(`You send ${prepared.shown.amount} ${prepared.shown.coin} to ${prepared.shown.to}.`), li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.')]));
   $('check-mana').textContent = `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`;
   $('check-card').hidden = false;
   $('check-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -349,7 +374,7 @@ async function showCheck(prepared, url) {
     say('check-status', 'What would be signed does not match what is shown, or it could not be checked. Nothing was signed.', 'bad');
     return;
   }
-  $('sign').textContent = 'Sign and send';
+  $('sign').textContent = prepared.kind === 'app' ? 'Sign' : 'Sign and send';
   // A "Do not sign" warning on the send itself (a look-alike token, say): Sign waits for an extra tick.
   $('risk-box').hidden = !opDanger;
   setTimeout(() => {
@@ -368,8 +393,14 @@ $('risk-ok').addEventListener('change', () => {
 });
 
 $('cancel').addEventListener('click', () => {
+  const p = pending;
   pending = null;
   $('check-card').hidden = true;
+  if (p?.kind === 'app') {
+    reply(p.id, 'refused', { message: 'You pressed Cancel in Pocket Signer. Nothing was signed.' });
+    say('link-status', `Cancelled. Nothing was signed. Go back to the ${LINK.name} tab.`);
+    return;
+  }
   say('send-status', 'Cancelled. Nothing was signed or sent.');
 });
 
@@ -379,6 +410,11 @@ $('sign').addEventListener('click', async () => {
   pending = null;
   $('sign').disabled = true;
   $('cancel').disabled = true;
+  if (p.kind === 'app') {
+    await signForApp(p);
+    $('cancel').disabled = false;
+    return;
+  }
   setBusy(true); // no second send while this one is out (it would reuse the same nonce)
   say('check-status', 'Signing and sending…');
   try {
@@ -409,3 +445,176 @@ $('prove').addEventListener('click', async () => {
   }
 });
 $('copy-proof').addEventListener('click', () => navigator.clipboard?.writeText($('proof-link').textContent));
+
+// ---- Link: a page of Koinos Tools (or another site in APP_ORIGINS) opened this tab from its Connect wallet menu ----
+// Messages go only to the opener, and only to the Koinos Tools address it proved it has (postMessage's target
+// origin); messages are taken only from that window at that address. The page gets the address the person chose
+// to share, and signed transactions the person checked and signed here. The key never leaves this tab.
+
+const LINK = { origin: null, name: '', shared: false, asks: [], timer: null };
+
+function post(message) {
+  if (!LINK.origin || !opener || opener.closed) return;
+  try {
+    opener.postMessage({ protocol: PROTOCOL, ...message }, LINK.origin);
+  } catch { /* the Koinos Tools tab is gone */ }
+}
+
+function reply(id, type, more = {}) {
+  post({ type, id, ...more });
+}
+
+function showShare() {
+  const asking = LINK.asks.length > 0;
+  $('share-card').hidden = !asking;
+  $('share-yes').disabled = !session;
+  $('share-needs-key').hidden = Boolean(session);
+}
+
+function hello() {
+  const targets = LINK.origin ? [LINK.origin] : candidates();
+  for (const origin of targets) {
+    try {
+      opener.postMessage({ protocol: PROTOCOL, type: 'hello', address: LINK.shared && session ? session.address : '' }, origin);
+    } catch { /* not that address */ }
+  }
+}
+
+// Koinos Tools, and in the tests a page on this computer named in the link (?app=), only when Pocket Signer
+// itself runs on this computer.
+function candidates() {
+  const list = [...APP_ORIGINS];
+  const app = new URLSearchParams(location.search).get('app');
+  if (TEST_ALLOWED && app && isLocalOrigin(app)) list.push(app);
+  return list;
+}
+
+function linkUp(origin) {
+  LINK.origin = origin;
+  LINK.name = siteName(origin);
+  $('link-name').textContent = LINK.name;
+  $('link-origin').textContent = origin;
+  $('link-card').hidden = false;
+  $('page').hidden = false;
+  say('link-status', `Open your key below, then go back to the ${LINK.name} tab.`);
+}
+
+async function signForApp(p) {
+  say('check-status', 'Signing…');
+  try {
+    if (!session) throw new SaidHere('Disconnected. Nothing was signed.');
+    const signed = await session.signRequested(p.transaction, { chainIds: p.chainIds });
+    $('check-card').hidden = true;
+    reply(p.id, 'signed', { transaction: signed });
+    say('check-status', '');
+    say('link-status', `Signed. Go back to the ${LINK.name} tab: it sends it from there.`, 'good');
+  } catch (e) {
+    say('check-status', plain(e), 'bad');
+    reply(p.id, 'refused', { message: plain(e) });
+  }
+}
+
+async function showRequest(m) {
+  const s = session;
+  const item = { kind: 'app', id: m.id, transaction: null };
+  pending = item;
+  $('check-card').hidden = true;
+  say('link-status', `${LINK.name} asks you to sign. Checking it…`);
+  try {
+    const c = await readNetwork(); // a page's request needs only the network, not where KOIN is
+    const chainIds = [c.chainId];
+    const tx = await checkRequestedTransaction(m.transaction, { address: s.address, chainIds });
+    if (pending !== item || session !== s) return;
+    Object.assign(item, {
+      transaction: tx,
+      chainIds,
+      network: c.chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test',
+      rcLimit: BigInt(tx.header.rc_limit),
+      summary: [
+        `${LINK.name} (${LINK.origin}) asks you to sign this.`,
+        'Signing lets it send this right away. Some pages ask twice: first a free test run, then the real one. Each one is a signature.',
+      ],
+    });
+    await showCheck(item, c.url);
+    if (pending === item) say('link-status', 'Check the box below, then press Sign or Cancel.');
+  } catch (e) {
+    if (pending === item) pending = null;
+    say('link-status', plain(e), 'bad');
+    reply(m.id, 'refused', { message: plain(e) });
+  }
+}
+
+function onLinkMessage(event) {
+  if (event.source !== opener) return;
+  if (!appAllowed(event.origin, { testAllowed: TEST_ALLOWED })) return;
+  if (LINK.origin && event.origin !== LINK.origin) return;
+  const m = readMessage(event.data, ['app-hello', 'accounts', 'sign', 'cancel']);
+  if (!m) return;
+  if (!LINK.origin) linkUp(event.origin);
+  if (m.type === 'app-hello') {
+    hello();
+    return;
+  }
+  if (m.type === 'accounts') {
+    if (session && LINK.shared) {
+      reply(m.id, 'accounts', { accounts: [session.address] });
+      return;
+    }
+    if (LINK.asks.length < 5) LINK.asks.push(m.id);
+    showShare();
+    say('link-status', `${LINK.name} asks for your address.`);
+    return;
+  }
+  if (m.type === 'cancel') {
+    if (pending?.kind === 'app' && pending.id === m.id) {
+      pending = null;
+      $('check-card').hidden = true;
+      say('link-status', `${LINK.name} stopped asking. Nothing was signed.`);
+    }
+    LINK.asks = LINK.asks.filter((id) => id !== m.id);
+    showShare();
+    return;
+  }
+  // sign
+  if (!session) return reply(m.id, 'refused', { message: 'Pocket Signer has no key open. Open your key in the Pocket Signer tab, then try again. Nothing was signed.' });
+  if (!LINK.shared) return reply(m.id, 'refused', { message: 'Share your address in Pocket Signer first. Nothing was signed.' });
+  if (pending) return reply(m.id, 'refused', { message: 'Pocket Signer is busy with another request. Finish or cancel it there first. Nothing was signed.' });
+  showRequest(m);
+}
+
+$('share-yes').addEventListener('click', () => {
+  if (!session || !LINK.origin) return;
+  LINK.shared = true;
+  for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });
+  LINK.asks = [];
+  showShare();
+  hello();
+  say('link-status', `Address shared. Go back to the ${LINK.name} tab.`, 'good');
+});
+$('share-no').addEventListener('click', () => {
+  for (const id of LINK.asks) reply(id, 'refused', { message: 'You chose not to share your address. Nothing was shared.' });
+  LINK.asks = [];
+  showShare();
+  say('link-status', 'Not shared.');
+});
+
+if (LINKED) {
+  window.addEventListener('message', onLinkMessage);
+  hello();
+  // Said again every 2 seconds: when the Koinos Tools tab moves to another of its pages, that page hears it.
+  LINK.timer = setInterval(() => {
+    if (opener.closed) {
+      clearInterval(LINK.timer);
+      if (LINK.origin) say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
+      return;
+    }
+    hello();
+  }, 2000);
+  setTimeout(() => {
+    if (LINK.origin) return;
+    clearInterval(LINK.timer);
+    window.removeEventListener('message', onLinkMessage);
+    $('framed').textContent = 'For your safety, open Pocket Signer from your bookmark or home screen, or from the Connect wallet menu of Koinos Tools, A Few Pools or Knode Games.';
+    $('framed').hidden = false;
+  }, 5000);
+}

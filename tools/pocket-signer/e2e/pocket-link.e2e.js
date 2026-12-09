@@ -1,0 +1,188 @@
+// Pocket Signer from a Koinos Tools page, in a real browser (Chromium): two sites on two addresses, like the real
+// ones (Koinos Tools on localhost, Pocket Signer on 127.0.0.1), talking only with postMessage. A pretend node
+// answers; every other request is blocked, so nothing can reach mainnet. Keys are made at run time.
+// Checks: "Use Pocket Signer" in the Connect wallet menu opens Pocket Signer; the address is shared only after
+// "Share my address"; a page's transaction is signed only after Sign in Pocket Signer's own box, and comes back
+// signed by that key; Cancel signs nothing; a transaction for another wallet is refused; the next page in the
+// same tab links up again by itself; Disconnect in Pocket Signer is heard; neither site stores the key.
+// Run it with:  npm run test:pocket-signer  (needs Playwright's Chromium)
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Contract, Signer, Transaction, utils } from 'koilib';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { pretendNode } from '../../kit/testing/pretend-node.js';
+import { exportSite } from '../src/export.js';
+import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
+
+const SITE_DIR = fileURLToPath(new URL('../../../site/', import.meta.url));
+
+function uint64Message(value) {
+  const bytes = [0x08];
+  let v = BigInt(value);
+  do {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v) b |= 0x80;
+    bytes.push(b);
+  } while (v);
+  return utils.encodeBase64(new Uint8Array(bytes));
+}
+
+// A finished KOIN transfer from `from`, as a Koinos Tools page builds it (unsigned).
+async function transfer(from, to, value = '100000000') {
+  const koin = new Contract({ id: KOIN_MAINNET, abi: utils.tokenAbi });
+  const { operation } = await koin.functions.transfer({ from, to, value }, { onlyOperation: true });
+  const tx = new Transaction({ options: { chainId: MAINNET_CHAIN_ID, payer: from, nonce: utils.encodeBase64url(new Uint8Array([0x08, 0x01])), rcLimit: '10000000' } });
+  await tx.pushOperation(operation);
+  await tx.prepare();
+  return JSON.parse(JSON.stringify(tx.transaction));
+}
+
+test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const out = mkdtempSync(join(tmpdir(), 'pocket-signer-site-'));
+  exportSite({ out });
+  const pocketServer = createSiteServer(out);
+  const toolsServer = createSiteServer(SITE_DIR);
+  await new Promise((r) => pocketServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => toolsServer.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    pocketServer.close();
+    toolsServer.close();
+    rmSync(out, { recursive: true, force: true });
+  });
+  const pocket = `http://127.0.0.1:${pocketServer.address().port}`;
+  const tools = `http://localhost:${toolsServer.address().port}`;
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const problems = [];
+  context.on('page', (p) => {
+    p.on('pageerror', (e) => problems.push(`pageerror ${p.url()}: ${e.message}`));
+    p.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+  });
+  // Both test sites load; everything else is blocked; the public nodes are answered by the pretend node.
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    return url.startsWith(pocket) || url.startsWith(tools) ? route.continue() : route.abort('internetdisconnected');
+  });
+  await pretendNode(context, {
+    site: pocket,
+    answers: {
+      'chain.get_chain_id': { chain_id: MAINNET_CHAIN_ID },
+      'chain.get_account_rc': { rc: '300000000' },
+      'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
+        if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) };
+        throw new Error('pretend node: unknown read');
+      },
+    },
+  });
+  // pretendNode's own catch-all only lets the Pocket Signer site through: let Koinos Tools through too.
+  await context.route(`${tools}/**`, (route) => route.continue());
+
+  const me = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) });
+  const other = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+  const page = await context.newPage();
+  const toolsUrl = (path) => `${tools}/${path}?pocket=${encodeURIComponent(pocket)}`;
+  await page.goto(toolsUrl('token-holders/'));
+  let popup;
+
+  await t.test('"Use Pocket Signer" opens Pocket Signer, which shares the address only after Share', async () => {
+    await page.click('details.wallet-bar > summary');
+    const [p] = await Promise.all([context.waitForEvent('page'), page.click('.wallet-row[data-chain="koinos"] button.pocket-connect')]);
+    popup = p;
+    await popup.waitForSelector('#link-card:not([hidden])');
+    assert.equal(await popup.textContent('#link-origin'), tools);
+    assert.equal(await popup.textContent('#link-name'), 'A test page on this computer');
+    await popup.waitForSelector('#share-card:not([hidden])');
+    assert.equal(await popup.isDisabled('#share-yes'), true, 'no key open yet');
+    await popup.fill('#key-input', me.getPrivateKey('wif'));
+    await popup.click('#open-key');
+    await popup.waitForSelector('#share-yes:not([disabled])');
+    // not shared yet: the Koinos Tools page still waits
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos')), null);
+    await popup.click('#share-yes');
+    await page.waitForFunction(() => /Connected with Pocket Signer/.test(document.querySelector('.wallet-row[data-chain="koinos"] .wallet-address')?.textContent ?? ''));
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), 'pocket');
+    assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos'))), [me.getAddress()]);
+  });
+
+  const ask = (tx) => page.evaluate(async ({ tx: t1, address }) => {
+    const { walletSigner } = await import('/assets/wallet.js');
+    window.answer = walletSigner(address).signTransaction(t1, {}).then((s) => ({ ok: s }), (e) => ({ error: e.message }));
+    return true;
+  }, { tx, address: me.getAddress() });
+  const answer = () => page.evaluate(() => window.answer);
+
+  await t.test('a page\'s transaction is signed only after Sign in Pocket Signer\'s own box', async () => {
+    const tx = await transfer(me.getAddress(), other);
+    await ask(tx);
+    await popup.waitForSelector('#check-card:not([hidden])');
+    await popup.waitForFunction(() => document.querySelector('#verdict').textContent.length > 0 && !/Reading/.test(document.querySelector('#verdict').textContent));
+    assert.match(await popup.textContent('#check-summary'), /asks you to sign this/);
+    assert.match(await popup.textContent('#check-ops'), /1 KOIN/);
+    assert.equal(await popup.textContent('#sign'), 'Sign');
+    // nothing came back yet
+    const pending = await page.evaluate(() => Promise.race([window.answer, new Promise((r) => setTimeout(() => r('waiting'), 300))]));
+    assert.equal(pending, 'waiting');
+    await popup.waitForSelector('#sign:not([disabled])');
+    await popup.click('#sign');
+    const r = await answer();
+    assert.ok(r.ok, r.error);
+    assert.equal(r.ok.id, tx.id);
+    assert.deepEqual(r.ok.operations, tx.operations);
+    const recovered = Signer.recoverAddress(utils.toUint8Array(r.ok.id.slice(6)), utils.decodeBase64url(r.ok.signatures[0]));
+    assert.equal(recovered, me.getAddress());
+    await popup.waitForSelector('#check-card', { state: 'hidden' });
+  });
+
+  await t.test('Cancel in Pocket Signer signs nothing', async () => {
+    await ask(await transfer(me.getAddress(), other, '5'));
+    await popup.waitForSelector('#check-card:not([hidden])');
+    await popup.click('#cancel');
+    const r = await answer();
+    assert.match(r.error, /Cancel/);
+  });
+
+  await t.test('a transaction for another wallet is refused before any box', async () => {
+    await ask(await transfer(other, me.getAddress()));
+    const r = await answer();
+    assert.match(r.error, /another wallet|Nothing was signed/);
+  });
+
+  await t.test('the next Koinos Tools page in the same tab links up again by itself', async () => {
+    await page.goto(toolsUrl('portfolio/'));
+    await page.waitForFunction(async () => (await import('/assets/pocket-link.js')).pocketOpen(), null, { timeout: 10_000 });
+    const tx = await transfer(me.getAddress(), other, '7');
+    await ask(tx);
+    await popup.waitForSelector('#sign:not([disabled])');
+    await popup.click('#sign');
+    const r = await answer();
+    assert.equal(r.ok?.id, tx.id, r.error);
+  });
+
+  await t.test('Disconnect in Pocket Signer is heard, and nothing is kept on either site', async () => {
+    await popup.click('#disconnect');
+    await ask(await transfer(me.getAddress(), other, '9'));
+    // the address must be shared again (no key is open): the share card asks, the page waits
+    await popup.waitForSelector('#share-card:not([hidden])');
+    assert.equal(await popup.isDisabled('#share-yes'), true);
+    await popup.click('#share-no');
+    const r = await answer();
+    assert.match(r.error, /not to share/);
+    const wif = me.getPrivateKey('wif');
+    for (const p of [page, popup]) {
+      const kept = await p.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
+      assert.ok(!kept.includes(wif), 'the key is never stored');
+    }
+    assert.deepEqual(problems, []);
+  });
+});

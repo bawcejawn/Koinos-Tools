@@ -10,7 +10,7 @@ import {
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -66,7 +66,7 @@ el.network.addEventListener('change', () => {
 });
 
 el.connect.addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -131,7 +131,7 @@ async function check() {
 }
 
 function canRevoke() {
-  return Boolean(state.view && state.connected && state.connected === state.view.owner && window.kondor);
+  return Boolean(state.view && state.connected && state.connected === state.view.owner && walletReady());
 }
 
 function tokenLabel(token) {
@@ -237,7 +237,7 @@ el.revokeSelected.addEventListener('click', () => revoke(selected()));
 // Kondor's signer, wrapped so koilib's transaction is handed over as plain data (the extension
 // cannot receive class instances) with the token ABI, so Kondor shows "approve" in words.
 function kondorSigner(address, tokens) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = Object.fromEntries(tokens.map((t) => [t, JSON.parse(JSON.stringify(utils.tokenAbi))]));
   return {
     getAddress: () => address,
