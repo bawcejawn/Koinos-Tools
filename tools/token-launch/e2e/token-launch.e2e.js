@@ -504,8 +504,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
           const y = rng.pick([x, x + 1n, x > 0n ? x - 1n : 0n, 0n]);
           const to = rng.pick([W3, from === W1 ? W2 : W1]);
           let want = expectTransfer(from, to, y);
-          // The relay can't use the wallet's signature: zero always fails, more than the allowance fails.
-          if (y === 0n || y > x) want = 'not authorized';
+          // The relay can't use the wallet's signature: zero always fails, more than the allowance fails. Build 5
+          // checks the balance before the allowance (AB-033), so a transfer that fails anyway says why first.
+          if (typeof want !== 'string' && (y === 0n || y > x)) want = 'not authorized';
           const run = sendOps(relayKey, [await viaRelay('transfer', { from, to, value: y.toString() })]);
           if (typeof want === 'string') await assert.rejects(run, WHY[want], `${label}: pull ${y} of ${x}`);
           else { await run; applyTransfer(from, to, want); m.allow.set(`${from}>${RP}`, x - y); }
