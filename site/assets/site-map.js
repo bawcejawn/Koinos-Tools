@@ -449,11 +449,27 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
   "id": "game-kit",
   "page": "game-kit",
   "name": "Game kit",
   "icon": "🧩",
   "tagline": "Ready contracts for daily check-ins and boards",
   "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  }
 ];

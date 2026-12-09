@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Transaction explainer · Koinos Tools</title>
   <meta name="description" content="Paste a Koinos transaction and read, in plain words, what it will do before you sign it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -63,7 +63,7 @@
         </select>
         <div id="custom-row" hidden>
           <label for="custom-url">Node address</label>
-          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+          <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
         </div>
       </details>
       <button id="explain" type="button">Explain</button>

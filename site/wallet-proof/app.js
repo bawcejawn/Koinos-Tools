@@ -106,6 +106,7 @@ $('sign').addEventListener('click', async () => {
   if (state.busy || !state.connected) return;
   state.busy = true;
   $('sign').disabled = true;
+  let signed = false;
   try {
     const message = draft();
     $('message').textContent = message;
@@ -119,12 +120,17 @@ $('sign').addEventListener('click', async () => {
     $('proof-open').href = link;
     $('proved').hidden = false;
     say('prove-status', 'Signed. Nothing was sent and no Mana was spent.', 'ok');
+    signed = true;
   } catch (e) {
     say('prove-status', /reject|denied|cancel/i.test(String(e?.message ?? e)) ? 'You said no in Kondor. Nothing was signed.' : String(e?.message ?? e).slice(0, 200), 'bad');
   } finally {
     state.busy = false;
-    preview();
-    $('proved').hidden = !$('proof-link').textContent;
+    if (signed) {
+      $('sign').disabled = false; // keep showing the exact message Kondor signed (a new preview would put a newer time in it)
+    } else {
+      preview();
+      $('proved').hidden = !$('proof-link').textContent;
+    }
   }
 });
 
