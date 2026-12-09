@@ -1,6 +1,8 @@
-// Koinos Tools DAO voting (template "koinos-tools-dao-voting/1"). MIT licensed.
+// Koinos Tools shared DAO voting (template "koinos-tools-dao-voting/2"). MIT licensed.
 //
-// One contract per DAO, with fixed rules set once when it is put on the chain:
+// ONE contract holds every DAO (Carl, 2026-12-08): it is uploaded once, then anyone makes a DAO in it with one
+// cheap call (create_dao), instead of paying to upload a contract per DAO. Each DAO has its own number, token and
+// rules, fixed when it is made. Its creator gets no special powers.
 //  - Holders of the DAO's token who hold at least `proposal_threshold` can start a yes/no vote (a proposal),
 //    with a title, an optional link, a start (now, or up to 7 days later) and an end (min_days to max_days).
 //  - To vote, a holder LOCKS tokens in the proposal: the vote counts exactly the tokens locked. Locked tokens
@@ -10,18 +12,21 @@
 //    counted in the final result.
 //  - Result after the end: "turnout too low" unless yes + no + abstain reach `quorum`; otherwise "passed" when
 //    yes is more than `pass_bps` / 10000 of yes + no (5000 = a simple majority), else "rejected".
+//  - Every locked token is booked to one DAO, proposal and voter, and only ever goes back to that voter. DAOs
+//    that use the same token share the contract's balance of it, but each transfer in and out is checked to the
+//    unit, so one DAO's token can never pay out another's.
 //  - No owner, no fee, and the rules and code can never change: authorize() refuses every upload and every
 //    transaction signed with the contract key, and only this contract's own code moves the tokens it holds.
 //  - Tokens that charge a fee on transfers are refused, so every vote is fully backed.
 //
 // Voting choices, tallies and events follow the A Few Pools roadmap votes contract by Carl (bawcejawn); the
-// one-time initialize signed by the contract key, the reentrancy lock and authorize() follow the A Few Pools
-// votes and pool contracts. Carl released those parts under MIT for Koinos Tools (2026-12-05).
+// reentrancy lock and authorize() follow the A Few Pools votes and pool contracts. Carl released those parts
+// under MIT for Koinos Tools (2026-12-05).
 
-import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { dao } from "./proto";
 
-export const TEMPLATE = "koinos-tools-dao-voting/1";
+export const TEMPLATE = "koinos-tools-dao-voting/2";
 
 const YES: u32 = 1;
 const NO: u32 = 2;
@@ -41,10 +46,11 @@ const MAX_LIST: u32 = 50;
 const BALANCE_OF: u32 = 0x5c721497;
 const TRANSFER: u32 = 0x27f576ca;
 
-const SETTINGS_SPACE_ID = 0;
-const PROPOSALS_SPACE_ID = 1; // id (8 bytes, big endian) -> proposal
-const BALLOTS_SPACE_ID = 2;   // id + voter -> ballot
-const LOCK_SPACE_ID = 3;
+const INFO_SPACE_ID = 0;      // dao_count
+const DAOS_SPACE_ID = 1;      // dao (8 bytes, big endian) -> dao
+const PROPOSALS_SPACE_ID = 2; // dao + id -> proposal
+const BALLOTS_SPACE_ID = 3;   // dao + id + voter -> ballot
+const LOCK_SPACE_ID = 4;
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -56,10 +62,18 @@ function idKey(id: u64): Uint8Array {
   return k;
 }
 
-function ballotKey(id: u64, voter: Uint8Array): Uint8Array {
-  const k = new Uint8Array(33);
-  k.set(idKey(id), 0);
-  k.set(voter, 8);
+function proposalKey(dao: u64, id: u64): Uint8Array {
+  const k = new Uint8Array(16);
+  k.set(idKey(dao), 0);
+  k.set(idKey(id), 8);
+  return k;
+}
+
+function ballotKey(dao: u64, id: u64, voter: Uint8Array): Uint8Array {
+  const k = new Uint8Array(41);
+  k.set(idKey(dao), 0);
+  k.set(idKey(id), 8);
+  k.set(voter, 16);
   return k;
 }
 
@@ -72,11 +86,25 @@ function plainText(t: string, min: i32, max: i32): bool {
   return true;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class DaoVoting {
   contractId: Uint8Array = System.getContractId();
 
-  settings: Storage.Obj<dao.settings> = new Storage.Obj(
-    this.contractId, SETTINGS_SPACE_ID, dao.settings.decode, dao.settings.encode, () => new dao.settings()
+  info: Storage.Obj<dao.info> = new Storage.Obj(
+    this.contractId, INFO_SPACE_ID, dao.info.decode, dao.info.encode, () => new dao.info()
+  );
+  daos: Storage.Map<Uint8Array, dao.dao_record> = new Storage.Map(
+    this.contractId, DAOS_SPACE_ID, dao.dao_record.decode, dao.dao_record.encode, () => new dao.dao_record()
   );
   proposals: Storage.Map<Uint8Array, dao.proposal> = new Storage.Map(
     this.contractId, PROPOSALS_SPACE_ID, dao.proposal.decode, dao.proposal.encode, () => new dao.proposal()
@@ -84,8 +112,8 @@ export class DaoVoting {
   ballots: Storage.Map<Uint8Array, dao.ballot> = new Storage.Map(
     this.contractId, BALLOTS_SPACE_ID, dao.ballot.decode, dao.ballot.encode, () => new dao.ballot()
   );
-  lock: Storage.Obj<dao.uint64> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, dao.uint64.decode, dao.uint64.encode, () => new dao.uint64()
+  lock: Storage.Obj<dao.busy_lock> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, dao.busy_lock.decode, dao.busy_lock.encode, () => new dao.busy_lock()
   );
 
   // ---------- helpers ----------
@@ -95,20 +123,21 @@ export class DaoVoting {
   }
 
   _enter(): void {
-    System.require(this.lock.get()!.value == 0, "busy: try again");
-    const one = new dao.uint64();
-    one.value = 1;
-    this.lock.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
+    const l = new dao.busy_lock();
+    l.transaction = id;
+    this.lock.put(l);
   }
 
   _exit(): void {
-    this.lock.put(new dao.uint64());
+    this.lock.remove();
   }
 
-  _ready(): dao.settings {
-    const s = this.settings.get()!;
-    System.require(s.token.length > 0, "this DAO is not set up yet");
-    return s;
+  _dao(id: u64): dao.dao_record {
+    const d = this.daos.get(idKey(id))!;
+    System.require(d.id != 0 && d.id == id, "no DAO with that number");
+    return d;
   }
 
   // The chain's authority check passes for ANY contract running inside a transaction the account signed, so a
@@ -156,14 +185,14 @@ export class DaoVoting {
     System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
   }
 
-  _get(id: u64): dao.proposal {
-    const p = this.proposals.get(idKey(id))!;
-    System.require(p.id != 0 && p.id == id, "no proposal with that number");
+  _get(d: u64, id: u64): dao.proposal {
+    const p = this.proposals.get(proposalKey(d, id))!;
+    System.require(p.id != 0 && p.id == id && p.dao == d, "no proposal with that number in this DAO");
     return p;
   }
 
   // the result as of now (stored proposals keep result 0; it is always worked out on reading)
-  _withResult(p: dao.proposal, s: dao.settings, now: u64): dao.proposal {
+  _withResult(p: dao.proposal, s: dao.dao_record, now: u64): dao.proposal {
     if (now < p.start) p.result = NOT_STARTED;
     else if (now < p.end) p.result = VOTING;
     else {
@@ -198,16 +227,37 @@ export class DaoVoting {
 
   // ---------- reads ----------
 
-  get_settings(): dao.settings {
-    return this.settings.get()!;
+  get_info(): dao.info {
+    const i = this.info.get()!;
+    i.template = TEMPLATE;
+    return i;
   }
 
-  get_proposal(args: dao.id_args): dao.proposal {
-    return this._withResult(this._get(args.id), this._ready(), this._now());
+  get_dao(args: dao.dao_args): dao.dao_record {
+    return this._dao(args.dao);
+  }
+
+  get_daos(args: dao.dao_list_args): dao.daos {
+    const out = new dao.daos();
+    const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
+    const count = this.info.get()!.dao_count;
+    if (count == 0) return out;
+    let id: u64 = args.start;
+    if (id == 0) id = args.descending ? count : 1;
+    if (args.descending && id > count) id = count;
+    while (id >= 1 && id <= count && u32(out.daos.length) < limit) {
+      out.daos.push(this.daos.get(idKey(id))!);
+      if (args.descending) id -= 1; else id += 1;
+    }
+    return out;
+  }
+
+  get_proposal(args: dao.proposal_args): dao.proposal {
+    return this._withResult(this._get(args.dao, args.id), this._dao(args.dao), this._now());
   }
 
   get_proposals(args: dao.list_args): dao.proposals {
-    const s = this.settings.get()!;
+    const s = this._dao(args.dao);
     const out = new dao.proposals();
     const limit = args.limit == 0 || args.limit > MAX_LIST ? MAX_LIST : args.limit;
     const count = s.proposal_count;
@@ -217,7 +267,7 @@ export class DaoVoting {
     if (id == 0) id = args.descending ? count : 1;
     if (args.descending && id > count) id = count;
     while (id >= 1 && id <= count && u32(out.proposals.length) < limit) {
-      out.proposals.push(this._withResult(this.proposals.get(idKey(id))!, s, now));
+      out.proposals.push(this._withResult(this.proposals.get(proposalKey(s.id, id))!, s, now));
       if (args.descending) id -= 1; else id += 1;
     }
     return out;
@@ -225,24 +275,26 @@ export class DaoVoting {
 
   get_ballot(args: dao.voter_args): dao.ballot {
     System.require(isAddress(args.voter), "voter must be a Koinos address");
-    return this.ballots.get(ballotKey(args.proposal, args.voter))!;
+    return this.ballots.get(ballotKey(args.dao, args.proposal, args.voter))!;
   }
 
-  // ---------- set up ----------
+  // ---------- making a DAO ----------
 
-  initialize(args: dao.initialize_args): dao.empty_object {
+  create_dao(args: dao.create_args): dao.dao_record {
     this._enter();
-    const s = this.settings.get()!;
-    System.require(s.token.length == 0, "already set up");
-    System.require(this._signedByContractKey(), "set up needs the DAO address's own signature (the deploy transaction)");
+    System.require(isAddress(args.creator), "creator must be a Koinos address");
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
     System.require(isAddress(args.token) && !Arrays.equal(args.token, this.contractId), "token must be a token contract address");
     System.require(args.quorum > 0, "quorum must be more than 0");
     System.require(args.min_days >= 1 && args.min_days <= args.max_days && args.max_days <= 90, "voting days: at least 1, at most 90");
     System.require(args.pass_bps >= 5000 && args.pass_bps <= 10000, "pass_bps: 5000 (more than half) to 10000 (everyone)");
+    this._requireAuthority(args.creator, "creator");
     // the token must answer balance_of, so a typo is caught now
     this._balanceOf(args.token, this.contractId);
-    const n = new dao.settings();
+    const i = this.info.get()!;
+    System.require(i.dao_count < u64.MAX_VALUE, "too many DAOs");
+    const n = new dao.dao_record();
+    n.id = i.dao_count + 1;
     n.name = args.name;
     n.token = args.token;
     n.proposal_threshold = args.proposal_threshold;
@@ -250,17 +302,21 @@ export class DaoVoting {
     n.min_days = args.min_days;
     n.max_days = args.max_days;
     n.pass_bps = args.pass_bps;
-    n.template = TEMPLATE;
-    this.settings.put(n);
+    n.creator = args.creator;
+    n.created_at = this._now();
+    i.dao_count = n.id;
+    this.info.put(i);
+    this.daos.put(idKey(n.id), n);
     this._exit();
-    return new dao.empty_object();
+    System.event("dao.dao_event", Protobuf.encode(n, dao.dao_record.encode), [args.creator]);
+    return n;
   }
 
   // ---------- proposals and votes ----------
 
   propose(args: dao.propose_args): dao.proposal {
     this._enter();
-    const s = this._ready();
+    const s = this._dao(args.dao);
     System.require(isAddress(args.proposer), "proposer must be a Koinos address");
     System.require(plainText(args.title, 1, 100), "title: 1 to 100 plain characters");
     System.require(plainText(args.link, 0, 200), "link: at most 200 plain characters");
@@ -274,6 +330,7 @@ export class DaoVoting {
     const now = this._now();
     const p = new dao.proposal();
     p.id = s.proposal_count + 1;
+    p.dao = s.id;
     p.proposer = args.proposer;
     p.title = args.title;
     p.link = args.link;
@@ -281,8 +338,8 @@ export class DaoVoting {
     p.end = p.start + u64(args.days) * DAY_MS;
     p.created_at = now;
     s.proposal_count = p.id;
-    this.settings.put(s);
-    this.proposals.put(idKey(p.id), p);
+    this.daos.put(idKey(s.id), s);
+    this.proposals.put(proposalKey(s.id, p.id), p);
     this._exit();
     this._event(p);
     return this._withResult(p, s, now);
@@ -290,8 +347,8 @@ export class DaoVoting {
 
   vote(args: dao.vote_args): dao.ballot {
     this._enter();
-    const s = this._ready();
-    const p = this._get(args.proposal);
+    const s = this._dao(args.dao);
+    const p = this._get(s.id, args.proposal);
     const now = this._now();
     System.require(now >= p.start, "voting has not started yet");
     System.require(now < p.end, "voting has ended");
@@ -299,7 +356,7 @@ export class DaoVoting {
     System.require(args.choice >= YES && args.choice <= ABSTAIN, "choice must be 1 (yes), 2 (no) or 3 (abstain)");
     this._requireAuthority(args.voter, "voter");
 
-    const key = ballotKey(p.id, args.voter);
+    const key = ballotKey(s.id, p.id, args.voter);
     const b = this.ballots.get(key)!;
     System.require(b.locked + args.add >= b.locked, "too many tokens");
     System.require(b.locked + args.add > 0, "lock some tokens to vote");
@@ -307,24 +364,24 @@ export class DaoVoting {
     if (args.add > 0) this._pull(s.token, args.voter, args.add);
     // take the old vote out of the totals, then put the new one in
     this._untally(p, b.choice, b.weight);
-    if (b.weight == 0) p.voters += 1;
+    if (b.weight == 0) { System.require(p.voters < u32.MAX_VALUE, "too many voters"); p.voters += 1; }
     b.choice = args.choice;
     b.locked += args.add;
     b.weight = b.locked;
     this._tally(p, b.choice, b.weight);
-    this.proposals.put(idKey(p.id), p);
+    this.proposals.put(proposalKey(s.id, p.id), p);
     this.ballots.put(key, b);
     this._exit();
-    this._voteEvent(p.id, args.voter, b);
+    this._voteEvent(s.id, p.id, args.voter, b);
     return b;
   }
 
   withdraw(args: dao.voter_args): dao.ballot {
     this._enter();
-    const s = this._ready();
-    const p = this._get(args.proposal);
+    const s = this._dao(args.dao);
+    const p = this._get(s.id, args.proposal);
     System.require(isAddress(args.voter), "voter must be a Koinos address");
-    const key = ballotKey(p.id, args.voter);
+    const key = ballotKey(s.id, p.id, args.voter);
     const b = this.ballots.get(key)!;
     System.require(b.locked > 0, "nothing locked on this proposal");
     const now = this._now();
@@ -336,14 +393,14 @@ export class DaoVoting {
       if (b.weight > 0) p.voters -= 1;
       b.choice = 0;
       b.weight = 0;
-      this.proposals.put(idKey(p.id), p);
+      this.proposals.put(proposalKey(s.id, p.id), p);
     }
     // after the end anyone may send a voter's tokens back to that voter; the vote stays counted
     b.locked = 0;
     this.ballots.put(key, b);
     this._push(s.token, args.voter, amount);
     this._exit();
-    this._voteEvent(p.id, args.voter, b);
+    this._voteEvent(s.id, p.id, args.voter, b);
     return b;
   }
 
@@ -362,8 +419,9 @@ export class DaoVoting {
     else if (choice == ABSTAIN) { System.require(p.abstain >= w, "totals out of step"); p.abstain -= w; }
   }
 
-  _voteEvent(id: u64, voter: Uint8Array, b: dao.ballot): void {
+  _voteEvent(d: u64, id: u64, voter: Uint8Array, b: dao.ballot): void {
     const e = new dao.vote_event();
+    e.dao = d;
     e.proposal = id;
     e.voter = voter;
     e.choice = b.choice;
@@ -381,22 +439,5 @@ export class DaoVoting {
       return new authority.authorize_result(ok);
     }
     return new authority.authorize_result(false);
-  }
-
-  // true if the transaction carries a signature by this contract's own key (A Few Pools votes, MIT for Koinos Tools)
-  _signedByContractKey(): bool {
-    const idField = System.getTransactionField("id");
-    if (!idField || idField.bytes_value.length == 0) return false;
-    const id = idField.bytes_value;
-    const sigField = System.getTransactionField("signatures");
-    if (!sigField || !sigField.message_value || !sigField.message_value!.value) return false;
-    const sigs = Protobuf.decode<value.list_type>(sigField.message_value!.value!, value.list_type.decode);
-    for (let i = 0; i < sigs.values.length; i++) {
-      const sig = sigs.values[i].bytes_value;
-      if (sig.length == 0) continue;
-      const pub = System.recoverPublicKey(sig, id);
-      if (pub && Arrays.equal(Crypto.addressFromPublicKey(pub), this.contractId)) return true;
-    }
-    return false;
   }
 }

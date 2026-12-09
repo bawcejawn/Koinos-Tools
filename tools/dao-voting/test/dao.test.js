@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
-  ENTRY, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations, checkDaoAction,
+  ENTRY, buildCreateOperations, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations, checkDaoAction,
   describeProposal, describeSettings, normalizeProposal, normalizeSettings, percentToBps, readProposeForm, readSetupForm,
 } from '../src/dao.js';
 
@@ -14,7 +14,7 @@ const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const DAO = '1AtomicxFzn5XbFpSbsW2D1xj4Vo291vE2';
 const meta = { address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, approve: true };
 const NOW = 1_800_000_000_000;
-const settings = normalizeSettings({ name: 'Club', token: TKN, proposal_threshold: '100000000', quorum: '1000000000', min_days: 1, max_days: 14, pass_bps: 5000, template: 'koinos-tools-dao-voting/1', proposal_count: '1' });
+const settings = normalizeSettings({ id: '7', name: 'Club', token: TKN, proposal_threshold: '100000000', quorum: '1000000000', min_days: 1, max_days: 14, pass_bps: 5000, template: 'koinos-tools-dao-voting/1', proposal_count: '1' });
 
 test('passing share: percent to basis points, 50 to 100 only', () => {
   assert.equal(percentToBps('50'), 5000);
@@ -45,7 +45,7 @@ test('set-up form: every mistake is named before the wallet opens', () => {
 test('propose form: title, link, days within the DAO rules, start delay', () => {
   const ok = readProposeForm({ proposer: A, title: 'Fund the website', link: 'https://example.org/plan', days: '7', startDelayHours: '' }, settings);
   assert.deepEqual(ok.problems, []);
-  assert.deepEqual(ok.args, { proposer: A, title: 'Fund the website', link: 'https://example.org/plan', start_delay_hours: 0, days: 7 });
+  assert.deepEqual(ok.args, { dao: '7', proposer: A, title: 'Fund the website', link: 'https://example.org/plan', start_delay_hours: 0, days: 7 });
   const bad = readProposeForm({ title: '', link: 'http://x', days: '30', startDelayHours: '169' }, settings).problems.join(' ');
   for (const w of ['Title', 'Link', '1 to 14', 'Starts in']) assert.match(bad, new RegExp(w));
   assert.match(readProposeForm({ title: 'x', link: 'https://a b', days: '1' }, settings).problems.join(' '), /Link/);
@@ -54,7 +54,7 @@ test('propose form: title, link, days within the DAO rules, start delay', () => 
 
 test('plain words: rules and a proposal at each stage', () => {
   const rules = describeSettings(settings, meta).join(' ');
-  assert.match(rules, /Club: votes count TKN tokens, locked while voting/);
+  assert.match(rules, /DAO 7 "Club": votes count TKN tokens, locked while voting/);
   assert.match(rules, /at least 1 TKN/);
   assert.match(rules, /1 to 14 days/);
   assert.match(rules, /at least 10 TKN vote/);
@@ -70,27 +70,29 @@ test('plain words: rules and a proposal at each stage', () => {
   assert.match(describeProposal({ ...p, result: 'turnout too low' }, settings, meta, NOW + 100_000_000).status, /not enough tokens/);
 });
 
-test('building: deploy is upload with every switch on, then initialize, in one transaction', async () => {
-  const { args } = readSetupForm({ name: 'Club', token: TKN, quorum: '10', minDays: '1', maxDays: '14' }, meta);
-  const ops = await buildDeployOperations(DAO, new Uint8Array([0, 97, 115, 109]), args);
-  assert.equal(ops.length, 2);
+test('building: the shared contract is one upload with every switch on; a DAO is one create_dao call', async () => {
+  const ops = buildDeployOperations(DAO, new Uint8Array([0, 97, 115, 109]));
+  assert.equal(ops.length, 1);
   const up = ops[0].upload_contract;
   assert.equal(up.contract_id, DAO);
   assert.ok(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract);
-  assert.equal(ops[1].call_contract.contract_id, DAO);
-  assert.equal(ops[1].call_contract.entry_point, ENTRY.initialize);
+  const { args } = readSetupForm({ name: 'Club', token: TKN, quorum: '10', minDays: '1', maxDays: '14' }, meta);
+  const create = await buildCreateOperations(DAO, { creator: A, ...args });
+  assert.equal(create.length, 1);
+  assert.equal(create[0].call_contract.contract_id, DAO);
+  assert.equal(create[0].call_contract.entry_point, ENTRY.create_dao);
 });
 
 test('building: vote adds approve only when the token has it and tokens are added', async () => {
-  const two = await buildVoteOperations(DAO, { id: 1n, voter: A, choice: 1, add: 5n, token: TKN, approve: true });
+  const two = await buildVoteOperations(DAO, { dao: 7n, id: 1n, voter: A, choice: 1, add: 5n, token: TKN, approve: true });
   assert.equal(two.length, 2);
   assert.equal(two[0].call_contract.contract_id, TKN);
   assert.equal(two[0].call_contract.entry_point, TOKEN_APPROVE_ABI.methods.approve.entry_point);
   assert.equal(two[1].call_contract.entry_point, ENTRY.vote);
-  assert.equal((await buildVoteOperations(DAO, { id: 1n, voter: A, choice: 2, add: 0n, token: TKN, approve: true })).length, 1);
-  assert.equal((await buildVoteOperations(DAO, { id: 1n, voter: A, choice: 2, add: 5n, token: KOIN, approve: false })).length, 1);
+  assert.equal((await buildVoteOperations(DAO, { dao: 7n, id: 1n, voter: A, choice: 2, add: 0n, token: TKN, approve: true })).length, 1);
+  assert.equal((await buildVoteOperations(DAO, { dao: 7n, id: 1n, voter: A, choice: 2, add: 5n, token: KOIN, approve: false })).length, 1);
   assert.equal((await buildWithdrawOperations(DAO, { id: 1n, voter: A }))[0].call_contract.entry_point, ENTRY.withdraw);
-  assert.equal((await buildProposeOperations(DAO, { proposer: A, title: 't', link: '', start_delay_hours: 0, days: 1 }))[0].call_contract.entry_point, ENTRY.propose);
+  assert.equal((await buildProposeOperations(DAO, { dao: '7', proposer: A, title: 't', link: '', start_delay_hours: 0, days: 1 }))[0].call_contract.entry_point, ENTRY.propose);
 });
 
 test('before the wallet opens: the right DAO and proposal, open voting, a choice, tokens, verified token on mainnet', () => {
@@ -109,9 +111,8 @@ test('before the wallet opens: the right DAO and proposal, open voting, a choice
   assert.throws(() => checkDaoAction({ ...base, action: 'vote', proposal: normalizeProposal({}) , choice: 'yes', add: 1n }), /No proposal/);
   assert.throws(() => checkDaoAction({ ...base, action: 'nope' }), /Unknown/);
   // the DAO and the amount the person was shown
-  const at = { ...base, settings: { ...settings, address: 'X' } };
-  assert.throws(() => checkDaoAction({ ...at, action: 'propose', expect: { dao: 'Y' } }), /DAO is not the one/);
-  assert.equal(checkDaoAction({ ...at, action: 'propose', expect: { dao: 'X' } }), 0);
+  assert.throws(() => checkDaoAction({ ...base, action: 'propose', expect: { dao: 8n } }), /DAO is not the one/);
+  assert.equal(checkDaoAction({ ...base, action: 'propose', expect: { dao: 7n } }), 0);
   assert.throws(() => checkDaoAction({ ...base, action: 'vote', choice: 'yes', add: 5n, expect: { add: 50n } }), /amount to lock is not the one/);
   assert.equal(checkDaoAction({ ...base, action: 'vote', choice: 'yes', add: 5n, expect: { add: 5n } }), 1);
   // mainnet: a token off the verified list needs the ticked box; no list = nothing verified
@@ -120,9 +121,9 @@ test('before the wallet opens: the right DAO and proposal, open voting, a choice
   assert.equal(checkDaoAction({ ...base, network: 'mainnet', action: 'propose', allowUnverified: true }), 0);
 });
 
-test('sendDaoAction and deployDao run the checks before building or signing', () => {
+test('sendDaoAction, createDao and deployDaoContract run the checks before building or signing', () => {
   const src = readFileSync(new URL('../src/dao.js', import.meta.url), 'utf8');
-  const send = src.slice(src.indexOf('export async function sendDaoAction'), src.indexOf('export async function deployDao'));
+  const send = src.slice(src.indexOf('export async function sendDaoAction'), src.indexOf('export async function createDao'));
   const sign = send.indexOf('await signAndSend(');
   for (const build of ['buildProposeOperations', 'buildWithdrawOperations', 'buildVoteOperations']) {
     const at = send.indexOf(build);
@@ -131,8 +132,28 @@ test('sendDaoAction and deployDao run the checks before building or signing', ()
   }
   assert.ok(send.indexOf('checkNetwork(') < send.indexOf('readDao('));
   assert.match(send, /verified = \[\]/, 'fail closed');
-  const deploy = src.slice(src.indexOf('export async function deployDao'));
+  const create = src.slice(src.indexOf('export async function createDao'), src.indexOf('export async function deployDaoContract'));
+  assert.ok(create.indexOf('readDaoContract(') < create.indexOf('buildCreateOperations'));
+  assert.ok(create.indexOf('unverifiedTokens(') < create.indexOf('buildCreateOperations'));
+  assert.match(create, /payer: me/);
+  const deploy = src.slice(src.indexOf('export async function deployDaoContract'));
   assert.ok(deploy.indexOf('TEMPLATE_CODE[sha]') < deploy.indexOf('buildDeployOperations'));
   assert.ok(deploy.indexOf('state.exists') < deploy.indexOf('buildDeployOperations'));
-  assert.ok(deploy.indexOf('unverifiedTokens(') < deploy.indexOf('buildDeployOperations'));
+  assert.ok(deploy.indexOf('checkSetupAccount(') < deploy.indexOf('buildDeployOperations'));
+});
+
+test('audit fixes: honest promise (AB-002), rules compared with the review (AB-003), quotes can\'t pose (AB-005)', () => {
+  assert.match(describeSettings(settings, meta).at(-1), /unless the token's own code lets its owner move or freeze balances/);
+  const spoof = normalizeProposal({ id: '1', proposer: A, title: `x", by ${KOIN}. Yes 9,000,000 (99%`, link: '', start: String(NOW), end: String(NOW + 1), yes: '0', no: '0', abstain: '0', voters: 0, result: 0 });
+  const line = describeProposal(spoof, settings, meta, NOW).lines[0];
+  assert.equal((line.match(/"/g) ?? []).length, 2, 'only the two quotes around the title');
+  assert.match(line, new RegExp(`by ${A}\\.$`));
+  assert.match(describeSettings({ ...settings, name: 'a"b' }, meta)[0], /DAO 7 "a'b"/);
+  const src = readFileSync(new URL('../src/dao.js', import.meta.url), 'utf8');
+  const create = src.slice(src.indexOf('export async function createDao'), src.indexOf('export async function deployDaoContract'));
+  assert.ok(create.indexOf('expect[k]') > 0 && create.indexOf('expect[k]') < create.indexOf('buildCreateOperations'), 'compares with the review before building');
+  for (const k of ['name', 'token', 'quorum', 'proposal_threshold', 'min_days', 'max_days', 'pass_bps']) assert.ok(create.includes(`'${k}'`), k);
+  const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
+  assert.match(app, /expect: state\.createReviewedArgs/);
+  assert.match(app, /state\.createReviewedArgs = args;\s*const settings = \{ id: 0n,/);
 });

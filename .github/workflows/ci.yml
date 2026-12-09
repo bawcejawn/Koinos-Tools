@@ -442,7 +442,8 @@ jobs:
   book-rewards:
     # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
     # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
-    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key.
+    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key,
+    # and a BUN DAO made with our DAO voting template (votes lock, count and return BUN).
     # Linux only.
     name: Book reward token end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest

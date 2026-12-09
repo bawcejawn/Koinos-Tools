@@ -19,7 +19,7 @@ before anything went to mainnet.
 | Token lock and staking (`tools/token-lock`) | **Pass** | nothing |
 | 2-of-3 multisig (`tools/multisig`) | **Pass** (after this PR's fix) | nothing |
 | Escrow (`tools/escrow`) | **Pass** | Carl's upload (and A Few Pools' page, if it uses this contract) |
-| DAO voting (`tools/dao-voting`) | **Pass** | nothing |
+| DAO voting (`tools/dao-voting`) | **Pass** (shared contract `/2`, 2026-12-08: retested and reviewed) | Carl's upload (one shared contract for every DAO) |
 | Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
 | Airdrop claims (`tools/airdrop-claims`) | **Pass** (PR 64's fixes merged inside PR 84) | Carl's upload |
 | Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
@@ -169,11 +169,34 @@ and take and cancel-by-anyone can never both work at the same moment. **Risk tha
 chosen by the other side runs code inside your transaction. On mainnet the page refuses tokens that are
 not on the verified list unless you tick a risk box, and third parties never cancel such deals.
 
-### DAO voting (no contract change)
+### DAO voting (shared contract, 2026-12-08)
 
-No contract finding; double voting, flash votes and every edge time hold. Documented: a proposal
-threshold of 0 lets anyone start votes (spam), and the same tokens can start many proposals. Pick a real
-threshold for a real DAO.
+Carl chose one shared DAO contract (template `koinos-tools-dao-voting/2`) instead of one upload per DAO: it is
+uploaded once, then anyone makes a DAO in it for about 1 KOIN of Mana. Same voting rules as `/1` (which never
+went to mainnet), with every proposal and ballot keyed by its DAO number. Retested end to end (two DAOs on one
+token kept apart, an evil-token DAO that tries to move other DAOs' tokens or call back in, a DAO on real KOIN,
+the earlier attacks, the stress run).
+
+Reviews: an independent review while building (no high or medium contract finding; its test gap and low
+items fixed in PR 190), then the extra audit Carl asked for before any more uploads (thread "Audit every
+contract before mainnet upload", commit 978eb98): no critical or high finding, no contract change; its asks are
+in PR 190 (the KOIN test, the DAO list showing token, creator and an unverified warning, and the token-trust
+note below). Carl's own audit bot also checks it before the upload.
+
+**Risk that stays:** every DAO on a token trusts that token. A token whose owner can pause, freeze, blacklist
+or tax transfers (including our launch-token template if the DAO contract is marked as a pool) can lock or
+shrink withdrawals for every DAO on it. The page warns on tokens off the verified list.
+
+No contract finding; double voting and every edge time hold, and a vote can't be made and taken back in one
+transaction. Known limits (audit 2026-12-08, AB-008 and AB-011), by design:
+- Tokens locked in the last block before the end and taken back in the next block keep their full weight, so
+  borrowed or briefly held tokens can decide a close vote, and a block producer can order the last votes.
+- The proposal threshold checks the proposer's balance only (nothing is locked), so the same tokens can start
+  many proposals, and a threshold of 0 lets anyone start votes (spam). Pick a real threshold for a real DAO.
+- DAO names aren't unique (the newest is listed first), so share your DAO by its number or link.
+- Tokens sent straight to the DAO contract (not through vote) can never come out.
+- The busy lock is per transaction (AB-001): Koinos keeps a called contract's writes when it ends in a failure
+  its caller ignores (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag could have frozen every DAO.
 
 ### Community polls (no contract change, one note)
 
@@ -354,8 +377,13 @@ different from what is written here.
 4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull
    request, and the page then uses it.
+6. Before anyone uses it (audit AB-007): open the new account on an explorer and check it has exactly ONE
+   transaction, holding ONE upload_contract operation and nothing else (no approve, no transfer). A copy of our code
+   uploaded together with an approve would pass the page's code check. The pull request that adds the address
+   also pins it, so the page then refuses look-alike copies.
 
-**Per-person contracts** (launch token, token lock, multisig, DAO, polls) need no upload from you. Anyone
+**Per-person contracts** (launch token, token lock, multisig, polls) need no upload from you. The DAO
+voting contract is shared: one upload, then every DAO is made inside it. Anyone
 uses them from the page. For your first real one, start small: launch a test token with a tiny supply,
 or put a small amount in a token lock, and check the result on the page before doing anything big.
 
