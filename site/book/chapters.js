@@ -524,6 +524,13 @@ export const CHAPTERS = [
         tools: ['raffle'],
         toy: 'raffle',
       },
+      {
+        id: 'game-time',
+        text: 'Break time! Kim and Lee play a real game on Koinos at Knode Games. Tap the button to play too.',
+        scene: { bg: 'town', cast: ['kim:cheer', 'lee:happy'], props: ['phonebig', 'cake'] },
+        tools: [],
+        also: [{ href: 'https://knodegames.com/', label: '🎮 Play Knode Games' }],
+      },
     ],
   },
   {
@@ -762,6 +769,12 @@ export const CHAPTERS = [
         text: 'Jo adds one line to the app. Now every user sees plain words and Continue or Cancel before signing.',
         scene: { bg: 'lab', cast: ['jo:point', 'sam:happy'], props: ['laptop', 'shield'] },
         tools: ['sign-preview'],
+      },
+      {
+        id: 'predeploy-check',
+        text: 'Before Jo uploads a contract, a checklist looks for old traps: the wrong KOIN, a missing owner check. Jo fixes them first.',
+        scene: { bg: 'lab', cast: ['jo:think'], props: ['laptop', 'check'], say: 'All clear?' },
+        tools: ['predeploy-check'],
       },
     ],
   },

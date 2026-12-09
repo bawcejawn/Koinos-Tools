@@ -76,7 +76,7 @@ async function open(width, height, hash = '', { unlocked = false } = {}) {
 }
 
 const B = (page, text) => page.click(`.action button:has-text("${text}")`);
-const sign = async (page, mana = /Mana: paid by the book sponsor/) => {
+const sign = async (page, mana = /PRACTICE: only in this book/) => {
   await page.waitForSelector('.preview');
   assert.match(await page.textContent('.preview'), mana);
   await page.click('.preview .go');
@@ -153,7 +153,16 @@ const DO = {
     assert.match(await p.textContent('.action'), /One wallet, one vote/);
   },
   swap: async (p) => { await B(p, 'Swap'); await sign(p); },
-  'add-liquidity': async (p) => { await B(p, 'Add to the pool'); await sign(p); },
+  'add-liquidity': async (p) => {
+    // the pool holds about 10 FLOUR per BUN: 20 FLOUR goes with about 2 BUN, never 200 (Carl, 2026-12-08)
+    const want = await p.textContent('.action .act-big');
+    const m = want.match(/about ([\d.,]+) BUN \(the pool keeps ([\d.]+) FLOUR for each BUN\)/);
+    assert.ok(m, want);
+    assert.ok(Number(m[1].replace(/,/g, '')) < 5 && Number(m[2]) > 5, want);
+    await B(p, 'Add to the pool');
+    assert.match(await p.textContent('.preview'), /Put 20 FLOUR and about [12]\.\d+ BUN/);
+    await sign(p);
+  },
   'remove-liquidity': async (p) => { await B(p, 'Take out 50%'); await sign(p); },
   kondor: async (p) => p.click('.act-skip'),
   'claim-holders': async (p) => { await B(p, 'Claim it'); await sign(p); },

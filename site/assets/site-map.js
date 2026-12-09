@@ -417,6 +417,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "predeploy-check",
+  "page": "predeploy-check",
+  "name": "Pre-deploy checklist",
+  "icon": "✅",
+  "tagline": "Check a contract for known Koinos traps before uploading",
+  "category": "developer"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
