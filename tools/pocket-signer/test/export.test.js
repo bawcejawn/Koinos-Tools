@@ -101,6 +101,12 @@ test('the page source never writes to storage, logs, or builds HTML from text', 
     assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, `${name}: no HTML from text`);
   }
   assert.doesNotMatch(core, /signHash|fetch\(/, 'the key code signs no raw hash and calls no network itself');
+  // The fingerprint lock (src/lock.js) is the one place that stores anything: one locked copy, under one name.
+  const lock = readFileSync(join(ROOT, 'tools/pocket-signer/src/lock.js'), 'utf8');
+  assert.doesNotMatch(lock, /sessionStorage|indexedDB|document\.cookie|fetch\(|XMLHttpRequest|console\.|innerHTML/);
+  assert.deepEqual([...lock.matchAll(/\.setItem\(([^,]+),/g)].map((m) => m[1]), ['STORE_KEY']);
+  assert.match(lock, /setItem\(STORE_KEY, JSON\.stringify\(\{ v: 1, address, id: b64\(id\), salt: b64\(salt\), iv: b64\(iv\), locked: b64\(locked\), made: [^}]+\}\)\)/);
+  assert.doesNotMatch(lock, /getPrivateKey|backupText|privateKey/, 'lock.js never reads the key itself: KeySession.lockWith encrypts it');
 });
 
 test('the ?koin= link for test chains only works when the page runs on this computer, never on mainnet', () => {

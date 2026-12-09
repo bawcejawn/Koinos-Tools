@@ -128,7 +128,11 @@ from Koin Vault, not its code, design or name). A person opens THEIR OWN key on 
 disconnects. Carl never runs or holds anyone's keys: there is no server, and Claude never sees a key (tests make
 keys at run time). It is the only place with a key box, and it lives alone on its own site (like the book), never
 on bawcejawn.github.io: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
-Its rules, checked by its tests: the key stays in a KeySession's private field, never stored, logged or sent;
+Its rules, checked by its tests: the key stays in a KeySession's private field, never stored in the clear, logged or sent;
+the only copies that leave it are locked ones (`src/lock.js`, Carl 2026-12-09: "the finger print just make easy connect"):
+one copy saved on the person's own phone, encrypted with a secret only their passkey gives back (WebAuthn `prf`,
+fingerprint, face or phone PIN), and the backup file, locked with a password by default (PBKDF2 600,000 rounds +
+AES-GCM; the plain file only under Advanced). Both are bound to the address and checked before anything is replaced;
 Disconnect, leaving the page or 5 quiet minutes zero it; nothing is signed before Sign in its own "Check before you
 sign" box, not even a Mana dry run; a session signs only sends it built and checked, transactions a linked page asked
 for (below), and wallet proofs, never a raw hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
@@ -329,7 +333,7 @@ npm run token-grades  # grade the next tokens for the Every token, graded list (
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
 npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every 30 minutes)
 npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer/out/
-npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; plus "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect (needs Playwright's Chromium)
+npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect; the fingerprint lock with a virtual fingerprint reader and the password-locked backup (needs Playwright's Chromium)
 npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)

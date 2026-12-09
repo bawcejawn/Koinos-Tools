@@ -4,6 +4,7 @@
 // Safety rules this file keeps:
 //  - The key is only ever held inside a KeySession, in a private field. Nothing here writes it to storage,
 //    sends it over the network, or logs it. disconnect() overwrites the key's bytes with zeros and drops it.
+//    lockWith() hands out only an encrypted copy (src/lock.js: the fingerprint lock and password backups).
 //  - A session can sign only three things: a send built here (the caller shows "Check before you sign" first and
 //    must pass the same transaction it showed), a transaction a Koinos Tools page asked for (src/link.js checks
 //    its id, its actions and that it is for this key, and the page shows it in the same box first), and a
@@ -114,11 +115,23 @@ function inRange(bytes) {
 /** Opens a key from what the person pasted or opened. Returns a KeySession. */
 export async function openKey(text) {
   const key = findKey(text);
-  const bytes = key.kind === 'hex' ? hexToBytes(key.value) : await wifToBytes(key.value);
-  if (!inRange(bytes)) throw new SaidHere(DAMAGED);
+  return openKeyBytes(key.kind === 'hex' ? hexToBytes(key.value) : await wifToBytes(key.value));
+}
+
+/**
+ * Opens a key from its 32 bytes (a key unlocked by fingerprint or from a password-locked backup, src/lock.js).
+ * When `address` is given, the key must be that wallet's, or nothing opens. The session keeps these bytes and
+ * wipes them on disconnect.
+ */
+export function openKeyBytes(bytes, { address } = {}) {
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 32 || !inRange(bytes)) throw new SaidHere(DAMAGED);
   // Made from bytes, so disconnect() can overwrite them (koilib keeps a WIF-made key as a string).
   const signer = new Signer({ privateKey: bytes });
   if (!ADDRESS.test(signer.getAddress())) throw new SaidHere(DAMAGED);
+  if (address !== undefined && signer.getAddress() !== address) {
+    bytes.fill(0);
+    throw new SaidHere('The unlocked key is not the saved wallet\'s key. Nothing was opened.');
+  }
   return new KeySession(signer);
 }
 
@@ -186,6 +199,19 @@ export class KeySession {
     }
     const signature = await signProof({ signMessage: (m) => this.#live().signMessage(m) }, message);
     return { message, signature };
+  }
+
+  /**
+   * Encrypts this key with `aesKey` (AES-GCM, a CryptoKey made by src/lock.js from the person's fingerprint or
+   * password), bound to this address. The key's bytes never leave this object; only the locked copy does.
+   */
+  async lockWith(aesKey, random = (a) => globalThis.crypto.getRandomValues(a)) {
+    const signer = this.#live();
+    if (!(signer.privateKey instanceof Uint8Array) || signer.privateKey.length !== 32) throw new SaidHere('This key cannot be locked. Open it again and retry.');
+    const iv = random(new Uint8Array(12));
+    const additionalData = new TextEncoder().encode(this.address);
+    const locked = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, aesKey, signer.privateKey));
+    return { iv, locked };
   }
 
   /** The backup file's text: shown or saved only when the person asks for it. */

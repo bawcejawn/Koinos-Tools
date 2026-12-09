@@ -8,6 +8,7 @@ import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, 
 import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
+import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
 import { APP_ORIGINS, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
@@ -154,6 +155,12 @@ function disconnect(why = '') {
   $('copy-proof').hidden = true;
   $('backup-ok').checked = false;
   $('save-backup').disabled = true;
+  $('backup-password').value = '';
+  $('backup-password2').value = '';
+  say('backup-status', '');
+  say('fingerprint-status', '');
+  closeUnlock();
+  showSaved();
   show(false);
   say('open-status', why);
   if (LINK.shared) {
@@ -193,9 +200,23 @@ function connect(newSession, note = '') {
 // Each Disconnect starts a new "generation": a key still being opened when the page was left is dropped.
 let generation = 0;
 async function tryOpen(text) {
+  // A password-locked backup file: ask for its password first.
+  if (readLockedBackup(text)) {
+    lockedText = text;
+    $('unlock-box').hidden = false;
+    $('unlock-password').focus();
+    say('open-status', '');
+    $('key-input').value = '';
+    $('key-file').value = '';
+    return;
+  }
+  await opening(() => openKey(text));
+}
+
+async function opening(open) {
   const mine = generation;
   try {
-    const opened = await openKey(text);
+    const opened = await open();
     if (generation !== mine) {
       opened.disconnect();
       return;
@@ -207,6 +228,120 @@ async function tryOpen(text) {
     $('key-input').value = '';
     $('key-file').value = '';
   }
+}
+
+// ---- Password-locked backup files (src/lock.js) ----
+let lockedText = '';
+function closeUnlock() {
+  lockedText = '';
+  $('unlock-password').value = '';
+  $('unlock-box').hidden = true;
+}
+$('unlock-open').addEventListener('click', async () => {
+  const text = lockedText;
+  const password = $('unlock-password').value;
+  $('unlock-password').value = '';
+  if (!text) return;
+  say('open-status', 'Opening…');
+  $('unlock-open').disabled = true;
+  try {
+    await opening(async () => {
+      const s = await openLockedBackup(text, password);
+      closeUnlock();
+      return s;
+    });
+  } finally {
+    $('unlock-open').disabled = false;
+  }
+});
+$('unlock-password').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('unlock-open').click();
+});
+$('unlock-cancel').addEventListener('click', () => {
+  closeUnlock();
+  say('open-status', '');
+});
+
+// ---- Fingerprint: the key saved on this phone, locked by a passkey (src/lock.js) ----
+function showSaved() {
+  const saved = savedKey();
+  $('saved-box').hidden = !saved;
+  $('saved-address').textContent = saved?.address ?? '';
+  $('save-fingerprint').disabled = !fingerprintPossible();
+}
+showSaved();
+$('open-fingerprint').addEventListener('click', async () => {
+  say('open-status', 'Touch the fingerprint reader…');
+  $('open-fingerprint').disabled = true;
+  try {
+    await opening(() => openWithFingerprint());
+  } finally {
+    $('open-fingerprint').disabled = false;
+  }
+});
+$('forget-saved').addEventListener('click', () => {
+  forgetSavedKey();
+  showSaved();
+  say('open-status', 'The saved key is forgotten on this phone. Open your key from its backup next time.');
+});
+$('save-fingerprint').addEventListener('click', async () => {
+  const s = session;
+  if (!s) return;
+  const before = savedKey();
+  if (before && before.address !== s.address) {
+    say('fingerprint-status', `This replaces the key saved before (${before.address}). Press again to replace it.`, 'bad');
+    if (!$('save-fingerprint').dataset.replace) {
+      $('save-fingerprint').dataset.replace = before.address;
+      return;
+    }
+  }
+  delete $('save-fingerprint').dataset.replace;
+  $('save-fingerprint').disabled = true;
+  say('fingerprint-status', 'Follow your phone: touch the fingerprint reader…');
+  try {
+    await saveWithFingerprint(s);
+    if (session === s) say('fingerprint-status', 'Saved. Next time, press "Open with fingerprint".', 'ok');
+  } catch (e) {
+    if (session === s) say('fingerprint-status', plain(e), 'bad');
+  } finally {
+    $('save-fingerprint').disabled = !fingerprintPossible();
+  }
+});
+
+// ---- Password-locked backup file ----
+$('save-locked-backup').addEventListener('click', async () => {
+  const s = session;
+  if (!s) return;
+  const p1 = $('backup-password').value;
+  const p2 = $('backup-password2').value;
+  const problem = passwordProblem(p1) || (p1 !== p2 ? 'The two passwords are not the same.' : '');
+  if (problem) {
+    say('backup-status', problem, 'bad');
+    return;
+  }
+  $('save-locked-backup').disabled = true;
+  say('backup-status', 'Locking…');
+  try {
+    const text = await lockedBackupText(s, p1);
+    if (session !== s) return;
+    download(text, `koinos-key-${s.address.slice(0, 8)}-locked.txt`);
+    $('backup-password').value = '';
+    $('backup-password2').value = '';
+    say('backup-status', 'Saved. Keep the password somewhere safe: without it the file cannot be opened.', 'ok');
+  } catch (e) {
+    if (session === s) say('backup-status', plain(e), 'bad');
+  } finally {
+    $('save-locked-backup').disabled = false;
+  }
+});
+
+function download(text, name) {
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 $('open-key').addEventListener('click', () => tryOpen($('key-input').value));
@@ -224,7 +359,7 @@ $('key-file').addEventListener('change', async () => {
   tryOpen(await file.text());
 });
 $('new-key').addEventListener('click', () => {
-  connect(newKey(), 'New key made. Save its backup file now (under "Save a backup of this key").');
+  connect(newKey(), 'New key made. Save its backup file now (under "Save a backup of this key"), then save it with your fingerprint for one-touch opening.');
   $('backup-box').open = true;
 });
 $('disconnect').addEventListener('click', () => disconnect('Disconnected. Your key is no longer in this tab.'));
@@ -234,12 +369,7 @@ $('backup-ok').addEventListener('change', () => {
 });
 $('save-backup').addEventListener('click', () => {
   if (!session || !$('backup-ok').checked) return;
-  const blob = new Blob([session.backupText()], { type: 'text/plain' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `koinos-key-${session.address.slice(0, 8)}.txt`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  download(session.backupText(), `koinos-key-${session.address.slice(0, 8)}.txt`);
   $('backup-ok').checked = false;
   $('save-backup').disabled = true;
 });
