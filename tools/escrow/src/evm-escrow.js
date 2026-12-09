@@ -1,4 +1,4 @@
-// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, template afp-escrow-fee/1.
+// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, templates afp-escrow-fee/1 (live on Base) and /2.
 // Reads (plain JSON-RPC, read methods only) and the transactions the person's own wallet (MetaMask or any EIP-1193
 // wallet) signs. This file never sees a private key. No dependencies: Node 22+ and the browser.
 //
@@ -14,7 +14,11 @@ import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
+  // version 1: the live Base escrow (ESCROW_DEPLOYMENTS[8453]), kept so its deals can still be taken and closed
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
+  // version 2 (audit 2026-12-08): deal numbers bounded (AB-101), receivers get exactly their amount on a take
+  // (AB-105), cancelTo (AB-106), amounts capped (AB-107)
+  'd01f65cb89fda434a213bdc899e03f6dcbd711c732e8585d44b0b7a96791324b': 'afp-escrow-fee/2',
 });
 // The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
 // ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
@@ -32,6 +36,7 @@ export const ESCROW_SEL = Object.freeze({
   make: selector('make(address,uint256,address,uint256,address,uint64)'),
   take: selector('take(uint256,uint256,uint256)'),
   cancel: selector('cancel(uint256)'),
+  cancelTo: selector('cancelTo(uint256,address)'), // version 2 only
   returnExpired: selector('returnExpired(uint256)'),
   getDeal: selector('getDeal(uint256)'),
   dealCount: selector('dealCount()'),
@@ -40,7 +45,7 @@ export const ESCROW_SEL = Object.freeze({
 export const MADE_TOPIC = topic('Made(uint256,address,address,address,uint256,address,uint256,uint64)');
 // Each call carries its own gas limit (a token proxy like USDC plus up to four payments), so the wallet need not
 // estimate; unused gas is not paid. e2e/evm-escrow.e2e.js sends every action with these limits.
-export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0' }); // 400k, 600k, 300k, 300k
+export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0', cancelTo: '0x493e0' }); // 400k, 600k, 300k, 300k, 300k
 
 const U256 = 2n ** 256n - 1n;
 const word = (n) => {
@@ -202,6 +207,12 @@ export function buildEvmTake(contract, deal, { payFee, getFee, nowMs = Date.now(
 }
 
 export const buildEvmCancel = (contract, id) => ({ to: contract, data: `${ESCROW_SEL.cancel}${word(id)}`, value: '0x0', gas: ESCROW_GAS.cancel });
+/** Version 2 only: the maker cancels and the tokens go to `to`, another wallet of theirs (e.g. a token froze the maker). */
+export function buildEvmCancelTo(contract, id, to) {
+  const a = checkEvmAddress(to, 'wallet to send the tokens to');
+  if (sameAddress(a, NATIVE) || sameAddress(a, contract)) throw new Error('Send them to a wallet address (not the escrow). Nothing was sent.');
+  return { to: contract, data: `${ESCROW_SEL.cancelTo}${word(id)}${addrWord(a)}`, value: '0x0', gas: ESCROW_GAS.cancelTo };
+}
 export const buildEvmReturn = (contract, id) => ({ to: contract, data: `${ESCROW_SEL.returnExpired}${word(id)}`, value: '0x0', gas: ESCROW_GAS.returnExpired });
 
 /** What a take pays and gets, for the "Check before you sign" box. */
@@ -223,6 +234,32 @@ export function dealIdFromReceipt(receipt, contract) {
 }
 
 /** The creation code for a new escrow paying its fees to feeTo (bytecode: evm/build/EscrowFee.json). */
+/**
+ * For an escrow that is NOT pinned (a test network, someone else's copy): was it made the honest way? Different
+ * creation code can write deals into the contract's storage and then put the published runtime code there, which
+ * the code check alone can't see (AB-101). This checks that transaction `txHash` created exactly `address` and that
+ * its input is exactly escrowDeployData(bytecode, feeTo): the published creation code and nothing else.
+ * Returns { ok, reason? }.
+ */
+export async function checkEvmEscrowCreation(url, address, txHash, { bytecode, feeTo }, opts) {
+  try {
+    const a = checkEvmAddress(address, 'escrow address');
+    if (!/^0x[0-9a-fA-F]{64}$/.test(String(txHash))) return { ok: false, reason: 'That is not a transaction hash.' };
+    const expected = escrowDeployData(bytecode, feeTo).toLowerCase();
+    const tx = await rpc(url, 'eth_getTransactionByHash', [txHash], opts);
+    if (!tx || typeof tx !== 'object') return { ok: false, reason: 'The node does not know that transaction.' };
+    if (tx.to !== null && tx.to !== undefined) return { ok: false, reason: 'That transaction did not create a contract by itself (it called another contract).' };
+    if (typeof tx.input !== 'string' || tx.input.toLowerCase() !== expected) return { ok: false, reason: 'This escrow was not made with the published code and this fee wallet: don\'t use it.' };
+    const r = await rpc(url, 'eth_getTransactionReceipt', [txHash], opts);
+    if (!r || r.status !== '0x1' || typeof r.contractAddress !== 'string' || !sameAddress(r.contractAddress, a)) {
+      return { ok: false, reason: 'That transaction did not create this address.' };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+}
+
 export function escrowDeployData(bytecode, feeTo) {
   if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
   const to = checkEvmAddress(feeTo, 'fee wallet');

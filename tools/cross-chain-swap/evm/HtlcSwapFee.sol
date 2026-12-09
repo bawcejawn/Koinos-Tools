@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title A Few Pools hash time lock with a swap fee (afp-htlc-fee/1), EVM side
-/// @notice HtlcSwap (koinos-tools-htlc/2) with one change: a swap that goes through pays a small fee to a fee wallet.
+/// @title A Few Pools hash time lock with a swap fee (afp-htlc-fee/2), EVM side
+/// @notice HtlcSwap (koinos-tools-htlc/3) with one change: a swap that goes through pays a small fee to a fee wallet.
 ///  - The sender sets the lock's fee when locking: at most 0.15% of the amount (FEE_BPS). The page sets it (A Few
 ///    Pools: 0.15%, less when the $ cap applies). The fee is part of the amount, so the sender locks exactly `amount`.
 ///  - A claim pays the receiver `amount - fee` and pays `fee` to feeTo, in the same transaction. A refund returns the
@@ -19,7 +19,7 @@ interface IERC20 {
 }
 
 contract HtlcSwapFee {
-    string public constant TEMPLATE = "afp-htlc-fee/1";
+    string public constant TEMPLATE = "afp-htlc-fee/2";
     uint256 public constant FEE_BPS = 15; // at most 0.15% of a lock's amount
     // the fee wallet: set once by the constructor, never changed (a plain variable, not immutable, so the deployed code
     // is the same on every chain and every deployment, and the page checks the code and this value separately)
@@ -77,8 +77,14 @@ contract HtlcSwapFee {
     }
 
     function getLock(uint256 id) external view returns (Lock memory) {
+        return locks[_id(id)];
+    }
+
+    // Only a lock number this contract handed out (1..lockCount) is ever read or changed: a record written any other
+    // way (for example by different code before this code was put at the address) can never be used (audit AB-101).
+    function _id(uint256 id) private view returns (uint256) {
         require(id != 0 && id <= lockCount, "no lock with that number");
-        return locks[id];
+        return id;
     }
 
     /// @notice Lock `amount` of `token` (address(0) for the chain's own coin, sent as the value) for `receiver`. On a
@@ -109,7 +115,7 @@ contract HtlcSwapFee {
     /// refuses the payment right now (a frozen address, paused transfers), the claim still counts and the payment
     /// waits for payOut.
     function claim(uint256 id, bytes32 secret) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == LOCKED, "no open lock with that number");
         require(block.timestamp < l.deadline, "the deadline has passed: this lock can only be refunded now");
         require(sha256(abi.encodePacked(secret)) == l.hashlock, "wrong secret");
@@ -138,7 +144,7 @@ contract HtlcSwapFee {
 
     /// @notice Anyone: retry a claimed lock's waiting payment. It can only go to the lock's receiver.
     function payOut(uint256 id) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == CLAIMED && l.payout == WAITING, "no waiting payment for that lock");
         l.payout = PAID;
         emit PaidOut(id);
@@ -147,7 +153,7 @@ contract HtlcSwapFee {
 
     /// @notice Anyone: retry a claimed lock's waiting fee payment. It can only go to feeTo.
     function payOutFee(uint256 id) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == CLAIMED && l.feePayout == WAITING, "no waiting fee for that lock");
         l.feePayout = PAID;
         emit FeePaidOut(id);
@@ -156,7 +162,7 @@ contract HtlcSwapFee {
 
     /// @notice Anyone, from the deadline on: the sender gets the coins back.
     function refund(uint256 id) external once {
-        Lock storage l = locks[id];
+        Lock storage l = locks[_id(id)];
         require(l.state == LOCKED, "no open lock with that number");
         require(block.timestamp >= l.deadline, "not yet: refunds open at the deadline");
         l.state = REFUNDED;

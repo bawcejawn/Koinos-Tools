@@ -30,10 +30,10 @@ a node chosen by someone else could show a lock that does not exist.
 
 | Path | What it is |
 |---|---|
-| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/1`). One shared contract per network; no owner, no fee, code can never change. |
+| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/2`). One shared contract per network; no owner, no fee, code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
-| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/2`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
+| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/3`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
 | `evm/build.js`, `evm/runtime.sha256` | Pinned solc build; fingerprint of the deployed code. Pages accept only contracts whose code matches. |
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
 | `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |

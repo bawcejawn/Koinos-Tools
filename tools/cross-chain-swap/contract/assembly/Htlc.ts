@@ -1,4 +1,4 @@
-// Koinos Tools hash time lock for cross-chain swaps (template "koinos-tools-htlc/1"). MIT licensed.
+// Koinos Tools hash time lock for cross-chain swaps (template "koinos-tools-htlc/2"). MIT licensed.
 //
 // The Koinos half of a swap between Koinos and another chain (an "atomic swap"):
 //  - The SENDER locks tokens (lock) for one RECEIVER, with a hashlock: the SHA-256 of a 32-byte secret that only
@@ -17,7 +17,7 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority } from "@koinos/sdk-as";
 import { htlc } from "./proto";
 
-export const TEMPLATE = "koinos-tools-htlc/1";
+export const TEMPLATE = "koinos-tools-htlc/2";
 
 const LOCKED: u32 = 1;
 const CLAIMED: u32 = 2;
@@ -111,7 +111,10 @@ export class Htlc {
     System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
   }
 
+  // Only a lock number this contract handed out (1..count) is ever read or changed: a record written any other way
+  // (for example by different code uploaded to the account before this code) can never be used (audit AB-101).
   _get(id: u64): htlc.lock {
+    System.require(id >= 1 && id <= this.count.get()!.value, "no lock with that number");
     const l = this.locks.get(idKey(id))!;
     System.require(l.id != 0 && l.id == id, "no lock with that number");
     return l;

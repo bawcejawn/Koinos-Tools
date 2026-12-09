@@ -272,3 +272,73 @@ test('a test pick on a node that is really mainnet: the mainnet pin applies to r
   assert.match(r.reason, /This node is Koinos mainnet\. On Koinos mainnet only the shared escrow/);
   assert.match((await readEscrow({ nodeUrl: 'http://n', provider: on(''), address: ESC, network: 'test' })).reason, /did not give its chain id/);
 });
+
+// ---------- version 2 (audit 2026-12-08) ----------
+import { checkEscrowHistory, listMyDeals, buildCancelToOperations, checkBeforeSigning, ACTIONS, TEMPLATE_CODE as CODES } from '../src/escrow.js';
+
+test('both escrow versions are known: v1 (live, pinned) and v2', () => {
+  assert.equal(CODES['00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3'], 'koinos-tools-escrow/1');
+  assert.equal(Object.values(CODES).at(-1), 'koinos-tools-escrow/2');
+  assert.equal(ACTIONS.cancel_to, 'Cancel a deal to another wallet');
+});
+
+test('AB-111: "my deals" reads further back and puts my own deals first, deals that only name me after', async () => {
+  const deal = (id, maker, extra = {}) => ({ id: BigInt(id), maker, taker: '', takenBy: '', state: 'open', ...extra });
+  // 120 spam deals naming A, then A's own deals at the bottom (oldest)
+  const all = [];
+  for (let id = 130; id > 10; id--) all.push(deal(id, B, { taker: A }));
+  for (let id = 10; id >= 1; id--) all.push(deal(id, A));
+  all.push(); // newest first
+  const calls = [];
+  const list = async ({ start, limit }) => {
+    calls.push(start);
+    const from = start === 0n ? 0 : all.findIndex((d) => d.id <= start);
+    return from < 0 ? [] : all.slice(from, from + limit);
+  };
+  const { own, named } = await listMyDeals({ account: A, want: 5, list });
+  assert.deepEqual(own.map((d) => d.id), [10n, 9n, 8n, 7n, 6n]);
+  assert.equal(named.length, 5);
+  assert.ok(named.every((d) => d.maker === B && d.taker === A));
+  assert.deepEqual(calls, [0n, 80n, 30n]);
+  // a node that answers the same page again is not followed in circles
+  let n = 0;
+  const loop = async () => { n++; return Array.from({ length: 50 }, (_, i) => deal(200 - i, B)); };
+  await listMyDeals({ account: A, list: loop });
+  assert.ok(n <= 2);
+});
+
+test('AB-101: an escrow is accepted only if the FIRST code ever uploaded to its account is a sealed published build', async () => {
+  const v2 = Buffer.from('fake escrow code');
+  const sha = (await import('node:crypto')).createHash('sha256').update(v2).digest('hex');
+  // pretend this is a published build: checkEscrowHistory looks it up in TEMPLATE_CODE, which is frozen, so test the
+  // refusals with codes that are NOT published, and the accept path through a real published hash below
+  assert.equal(CODES[sha], undefined);
+  const up = (bytes, sealed = true) => ({ upload_contract: { contract_id: ESC, bytecode: Buffer.from(bytes).toString('base64url'), authorizes_call_contract: sealed, authorizes_transaction_application: sealed, authorizes_upload_contract: sealed } });
+  const entry = (seq, ops, reverted = false) => ({ seq_num: String(seq), trx: { transaction: { operations: ops }, receipt: { reverted } } });
+  const provider = (values) => ({ call: async (method, params) => { assert.equal(method, 'account_history.get_account_history'); assert.equal(params.ascending, true); return { values }; } });
+  assert.match((await checkEscrowHistory(provider([entry(0, [up(v2)])]), ESC)).reason, /Other code was put at this address/);
+  assert.match((await checkEscrowHistory(provider([]), ESC)).reason, /was not found in its history/);
+  assert.match((await checkEscrowHistory({ call: async () => { throw new Error('no history service'); } }, ESC)).reason, /Could not read/);
+  // a reverted upload and someone else's upload are skipped; a transfer is not an upload
+  const other = { upload_contract: { contract_id: A, bytecode: '' } };
+  assert.match((await checkEscrowHistory(provider([entry(0, [{ call_contract: {} }]), entry(1, [other]), entry(2, [up(v2)], true)]), ESC)).reason, /was not found/);
+});
+
+test('cancel_to: built for version 2 with the id and the wallet; only the maker may, and the tokens never go to the escrow', async () => {
+  const [op] = await buildCancelToOperations(ESC, { id: 7n }, C);
+  assert.equal(op.call_contract.contract_id, ESC);
+  const deal = { maker: A, taker: '', giveToken: TKN, getToken: KOIN, giveAmount: 1n, getAmount: 1n };
+  assert.throws(() => checkBeforeSigning({ action: 'cancel_to', me: B, network: 'mainnet', verified: [KOIN], deal }), /Only its maker should cancel/);
+  assert.doesNotThrow(() => checkBeforeSigning({ action: 'cancel_to', me: A, network: 'mainnet', verified: [KOIN], deal, allowUnverified: true }));
+});
+
+test('AB-101: a sealed published build as the first upload is accepted (needs the built contract)', async (t) => {
+  const { existsSync, readFileSync: read } = await import('node:fs');
+  const file = new URL('../contract/build/escrow.wasm', import.meta.url);
+  if (!existsSync(file)) { t.skip('build the contract first (npm run build:escrow-contract)'); return; }
+  const code = read(file);
+  const up = (sealed) => ({ upload_contract: { contract_id: ESC, bytecode: code.toString('base64'), authorizes_call_contract: sealed, authorizes_transaction_application: sealed, authorizes_upload_contract: sealed } });
+  const provider = (ops) => ({ call: async () => ({ values: [{ seq_num: '0', trx: { transaction: { operations: ops }, receipt: {} } }] }) });
+  assert.deepEqual(await checkEscrowHistory(provider([up(true)]), ESC), { ok: true });
+  assert.match((await checkEscrowHistory(provider([up(false)]), ESC)).reason, /without being sealed/, 'an unsealed first upload: the key could upload again');
+});

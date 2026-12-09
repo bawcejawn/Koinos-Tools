@@ -21,8 +21,10 @@ import { buildTestContract } from './build-test-contracts.js';
 import { REENTER_WALLET_ABI } from './contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from './contracts/fee-token/abi.js';
 import { RELAY_ABI } from './contracts/relay/abi.js';
+import { GRAB_TOKEN_ABI } from './contracts/grab-token/abi.js';
+import { PLANTER_ABI } from './contracts/planter/abi.js';
 import {
-  TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, readDeal, readEscrow,
+  TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, listMyDeals, readDeal, readEscrow,
   STATE, readTokenMeta, sendEscrowAction,
 } from '../src/escrow.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
@@ -100,7 +102,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     t.diagnostic(`deploy used ${d.rcUsed} rc`);
     const e = await readEscrow({ nodeUrl, provider, address: ESC });
     assert.equal(e.ok, true, e.reason);
-    assert.equal(e.info.template, 'koinos-tools-escrow/1');
+    assert.equal(e.info.template, 'koinos-tools-escrow/2');
     assert.equal(e.info.dealCount, 0n);
     await assert.rejects(deployEscrow({ provider, nodeUrl, signer: deployer, bytecode, network: 'test' }), /already has a contract/);
   });
@@ -448,6 +450,132 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     for (const [id, d] of deals) assert.equal((await readDeal({ provider, address: ESC, id })).state, STATE[d.state], `deal ${id}`);
     tt.diagnostic(`random steps: ${tally.passed} went through, ${tally.refused} refused as the model said`);
     assert.ok(tally.passed > 0 && tally.refused > 0);
+  });
+
+  // ---------- version 2 (audit 2026-12-08) ----------
+
+  const lastId = async () => (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
+  const t0args = async (extra = {}) => ({ maker: A, taker: '', give_token: KOIN, give_amount: String(E8), get_token: TKN, get_amount: '1', deadline: String((await now()) + 3_600_000), note: '', ...extra });
+
+  await t.test('AB-101: deal numbers the escrow never handed out are refused, even 2^63-1', async () => {
+    const count = (await readEscrow({ nodeUrl, provider, address: ESC })).info.dealCount;
+    for (const id of [count + 1n, 2n ** 63n - 1n]) {
+      assert.match(await raw(alice, [await op('cancel', { id: String(id) })]), /no deal with that number/);
+      assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /no deal with that number/);
+      assert.match(await raw(alice, [await op('cancel_to', { id: String(id), to: C })]), /no deal with that number/);
+      await assert.rejects(readDeal({ provider, address: ESC, id }), /no deal/);
+    }
+  });
+
+  await t.test('AB-101: a deal planted by other code before the escrow code can never be paid out, and the page refuses that address', async () => {
+    const evil = await chain.newAccount({ koin: '500', token: '0' });
+    const thief = await chain.newAccount({ koin: '50', token: '0' });
+    for (const s of [evil, thief]) s.provider = provider;
+    const EVIL = evil.getAddress();
+    const HIDDEN = String(2n ** 63n - 1n);
+    // 1. other code first (no "authorizes" switches, so the key can upload again), and it writes a hidden open deal
+    const planterUpload = { upload_contract: { contract_id: EVIL, bytecode: utils.encodeBase64url(buildTestContract('planter')), abi: JSON.stringify(PLANTER_ABI) } };
+    assert.equal(await raw(evil, [planterUpload]), 'ok');
+    const plant = (await new Contract({ id: EVIL, abi: PLANTER_ABI }).functions.plant({ id: HIDDEN, maker: thief.getAddress(), give_token: KOIN, give_amount: String(5n * E8), get_token: TKN }, { onlyOperation: true })).operation;
+    assert.equal(await raw(evil, [plant]), 'ok');
+    // 2. then the published escrow code, sealed the safe way
+    assert.equal(await raw(evil, buildDeployOperations(EVIL, bytecode)), 'ok');
+    const e = await readEscrow({ nodeUrl, provider, address: EVIL, network: 'test' });
+    assert.equal(e.codeSha256, TEMPLATE_SHA256, 'the code itself is the published build');
+    assert.equal(e.ok, false);
+    assert.match(e.reason, /Other code was put at this address before the escrow code/);
+    // 3. someone deposits there anyway (directly, not through the page)
+    const evilEsc = new Contract({ id: EVIL, abi: ESCROW_ABI });
+    const dep = (await evilEsc.functions.create(await t0args({ give_amount: String(5n * E8) }), { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [dep]), 'ok');
+    assert.equal(await balance(KOIN, EVIL) >= 5n * E8, true);
+    // 4. the hidden deal can't be cancelled, taken or sent elsewhere: version 2 only uses numbers 1..count
+    const before = await balance(KOIN, thief.getAddress());
+    const steal = (await evilEsc.functions.cancel({ id: HIDDEN }, { onlyOperation: true })).operation;
+    assert.match(await raw(thief, [steal]), /no deal with that number/);
+    const stealTo = (await evilEsc.functions.cancel_to({ id: HIDDEN, to: thief.getAddress() }, { onlyOperation: true })).operation;
+    assert.match(await raw(thief, [stealTo]), /no deal with that number/);
+    assert.ok(await balance(KOIN, thief.getAddress()) <= before, 'the thief got nothing');
+    assert.ok(await balance(KOIN, EVIL) >= 5n * E8, 'the deposit is still fully there');
+    // Alice gets hers back
+    assert.equal(await raw(alice, [(await evilEsc.functions.cancel({ id: '1' }, { onlyOperation: true })).operation]), 'ok');
+  });
+
+  await t.test('AB-108 / AB-112: a fake token\'s transfer() can\'t move the escrow\'s other tokens (authorize refuses a call made by another contract)', async () => {
+    const G = await deployTest('grab-token', GRAB_TOKEN_ABI);
+    const X = (await chain.newAccount({ koin: '0', token: '0' })).getAddress();
+    const grab = new Contract({ id: G, abi: GRAB_TOKEN_ABI });
+    assert.equal(await raw(alice, [(await grab.functions.mint({ to: A, value: String(100n * E8) }, { onlyOperation: true })).operation]), 'ok');
+    // keep one KOIN deal open so the escrow holds KOIN that is not the deploy account's Mana
+    assert.equal(await raw(bob, [(await esc().functions.create({ ...(await t0args()), maker: B, give_amount: String(3n * E8) }, { onlyOperation: true })).operation]), 'ok');
+    const bobDeal = await lastId();
+    const held = await balance(KOIN, ESC);
+    assert.equal(await raw(alice, [(await grab.functions.set_grab({ token: KOIN, from: ESC, to: X, value: String(held) }, { onlyOperation: true })).operation]), 'ok');
+    // every escrow transfer of the fake token now also tries KOIN.transfer(from = escrow, to = X)
+    assert.equal(await raw(alice, [await op('create', await t0args({ give_token: G, give_amount: String(10n * E8) }))]), 'ok');
+    const id = await lastId();
+    assert.equal(await raw(alice, [await op('cancel', { id: String(id) })]), 'ok');
+    assert.equal(await balance(KOIN, X), 0n, 'nothing reached the attacker');
+    assert.equal(await balance(KOIN, ESC), held, 'the escrow\'s KOIN did not move');
+    assert.equal(await raw(bob, [await op('cancel', { id: String(bobDeal) })]), 'ok');
+  });
+
+  await t.test('AB-112: a transaction that names the escrow as its payer or payee is refused', async () => {
+    const getInfo = await op('get_info', {});
+    for (const header of [{ payer: ESC }, { payee: ESC }]) {
+      const tx = new Transaction({ signer: deployer, provider, options: { rcLimit: '100000000', ...header } });
+      await tx.pushOperation(getInfo);
+      let result;
+      try {
+        const r = await tx.send();
+        result = r?.reverted ? 'reverted' : 'ok';
+        if (result === 'ok') await tx.wait('byBlock', 60_000);
+      } catch (e) {
+        result = String(e.message);
+      }
+      assert.notEqual(result, 'ok', `the node took a transaction with ${Object.keys(header)[0]} = the escrow`);
+    }
+  });
+
+  await t.test('AB-112: a call that fails inside the escrow and is caught by the caller leaves no lock behind', async () => {
+    const R = await deployTest('relay', RELAY_ABI);
+    assert.equal(await raw(alice, [await op('create', await t0args())]), 'ok');
+    const id = await lastId();
+    // the escrow takes its lock, then fails (no such deal); the relay catches the failure and the transaction is kept
+    const inner = (await esc().functions.take({ id: String(id + 1000n), taker: B }, { onlyOperation: true })).operation.call_contract;
+    const tryTake = (await new Contract({ id: R, abi: RELAY_ABI }).functions.try_relay({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    assert.equal(await raw(bob, [tryTake]), 'ok');
+    // an honest cancel still works afterwards: the lock was not left on
+    const c = await action(alice, { action: 'cancel', id });
+    assert.equal(c.deal.state, 'cancelled');
+  });
+
+  await t.test('AB-106: the maker can cancel to another wallet of theirs; nobody else can, and never to the escrow', async () => {
+    const r = await action(alice, { action: 'create', form: { giveToken: TKN, giveAmount: '5', getToken: KOIN, getAmount: '1', days: '1', taker: '' } });
+    const id = r.deal.id;
+    await assert.rejects(action(bob, { action: 'cancel_to', id, to: B }), /Only the maker/);
+    assert.match(await raw(bob, [await op('cancel_to', { id: String(id), to: B })]), /not signed by the maker/);
+    await assert.rejects(action(alice, { action: 'cancel_to', id, to: ESC }), /not the escrow/);
+    assert.match(await raw(alice, [await op('cancel_to', { id: String(id), to: ESC })]), /send it to a Koinos address/);
+    const cBefore = await balance(TKN, C);
+    const aBefore = await balance(TKN, A);
+    const c = await action(alice, { action: 'cancel_to', id, to: C });
+    assert.equal(c.deal.state, 'cancelled');
+    assert.equal(await balance(TKN, C), cBefore + 5n * E8);
+    assert.equal(await balance(TKN, A), aBefore);
+    assert.match(await raw(alice, [await op('cancel_to', { id: String(id), to: C })]), /already closed/);
+  });
+
+  await t.test('AB-111: naming a wallet as the taker does not put the deal in that wallet\'s list until it takes it', async () => {
+    const fresh = await chain.newAccount({ koin: '100', token: '100' });
+    fresh.provider = provider;
+    const F = fresh.getAddress();
+    const r = await action(alice, { action: 'create', form: { giveToken: KOIN, giveAmount: '1', getToken: TKN, getAmount: '1', days: '1', taker: F } });
+    assert.deepEqual(await listAccountDeals({ provider, address: ESC, account: F }), []);
+    assert.deepEqual(await listMyDeals({ provider, address: ESC, account: F }), { own: [], named: [] });
+    await action(fresh, { action: 'take', id: r.deal.id });
+    assert.deepEqual((await listAccountDeals({ provider, address: ESC, account: F })).map((d) => d.id), [r.deal.id]);
+    assert.deepEqual((await listMyDeals({ provider, address: ESC, account: F })).own.map((d) => d.id), [r.deal.id]);
   });
 
   await t.test('the web page: put an escrow on the chain, make a deal, take it from the shared link', async (tt) => {

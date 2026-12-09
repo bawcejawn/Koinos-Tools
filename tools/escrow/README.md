@@ -16,7 +16,7 @@ https://bawcejawn.github.io/Koinos-Tools/escrow/
 
 | Path | What it is |
 |---|---|
-| `contract/assembly/Escrow.ts` | The contract (AssemblyScript, template `koinos-tools-escrow/1`). |
+| `contract/assembly/Escrow.ts` | The contract (AssemblyScript, template `koinos-tools-escrow/2`; the live mainnet escrow runs version 1, see "Versions" below). |
 | `contract/messages.js` | Its messages and methods, the single source. `node scripts/contract-codegen.js tools/escrow/contract` writes `assembly/index.ts`, `assembly/proto.ts`, `escrow.proto`, `escrow-abi.json` and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the build. CI rebuilds the contract and checks it. |
 | `src/escrow.js` | Read deals, put them in plain words, build, check and send actions (browser and Node.js). |
@@ -50,7 +50,7 @@ another contract running in a transaction the person signed.
 
 ## On EVM chains (Base, Ethereum, ...): A Few Pools' escrow with a fee
 
-`evm/EscrowFee.sol` (template `afp-escrow-fee/1`) is the same deal for EVM chains, built for A Few Pools
+`evm/EscrowFee.sol` (template `afp-escrow-fee/2`; the live Base escrow runs version 1) is the same deal for EVM chains, built for A Few Pools
 (afewpools.com/escrow.html), which charges a fee:
 
 - The maker puts a token or the chain's own coin in; the taker pays and gets it in one transaction, or nothing happens.
@@ -58,14 +58,40 @@ another contract running in a transaction the person signed.
   get (taken out of it), both to the fee wallet set when the contract is put on a chain (`feeTo`, never changes). The
   maker always gets exactly the price they asked. No fee unless the deal is taken.
 - No owner, no pause, no upgrade. Cancel (maker, until taken) and return after the deadline (anyone) always give the
-  maker's tokens back. Fee-on-transfer tokens are refused. With no owner there is no rescue: if a token freezes a
-  maker's address (USDC and USDT can), that maker's deposit stays until the token unfreezes them. One contract per chain; the same code on every chain.
+  maker's tokens back. Fee-on-transfer tokens are refused, and on a take every receiver must get exactly its amount.
+  With no owner there is no rescue, but in version 2 a maker whose address a token froze (USDC and USDT can) can
+  cancel with `cancelTo` and have the deposit sent to another wallet of theirs. One contract per chain; the same code on every chain.
 - Pages must check the code fingerprint (`evm/runtime-fee.sha256`) and `feeTo` separately, read deals from the chain,
   offer only known tokens (no rebasing tokens), and approve exactly what the next step pulls. `src/evm-escrow.js` does
   the reads, the checks and the transactions; the person's own wallet signs.
 - Built with the cross-chain swap's pinned Solidity compiler (`npm run build:htlc-evm` builds it too). Tests:
   `test/evm-escrow.test.js` (fast) and `e2e/evm-escrow.e2e.js` (every rule, the attacks and a random run on a local
   Hardhat chain; part of `npm run test:evm-fuzz`). Slither scan: `npm run scan:evm`. No professional audit.
+
+## Versions
+
+| Version | Where it runs | What changed |
+| --- | --- | --- |
+| `koinos-tools-escrow/1` (code `00792685…8ad3`) | Koinos mainnet, `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (pinned) | first version |
+| `koinos-tools-escrow/2` (code in `contract/wasm.sha256`) | not deployed yet | only deal numbers it handed out (1..count) are ever used (AB-101); on a take the taker must receive exactly the amount (AB-105); `cancel_to` lets the maker send a cancelled deal to another wallet of theirs (AB-106); a wallet named as taker is listed under that wallet only once it takes the deal (AB-111) |
+| `afp-escrow-fee/1` (runtime `4c4e8066…592d`) | Base, `0xeE974e00E1bc9cF38bB6315c801076a9183e08a7` (pinned) | first version |
+| `afp-escrow-fee/2` (runtime in `evm/runtime-fee.sha256`) | not deployed yet | deal numbers bounded (AB-101); every receiver of a take gets exactly its amount (AB-105); `cancelTo` (AB-106); amounts capped at 2^200 so the fee math can't overflow (AB-107) |
+
+Version 1 escrows stay usable for their deals (take, cancel, return after the deadline); the pages read both versions.
+A new version goes live only when its address is pinned in a reviewed pull request.
+
+An escrow that is not pinned (a test network, someone else's copy) is checked for how it was made: on Koinos the
+FIRST code ever uploaded to its account must be a published escrow build, sealed (`checkEscrowHistory`); on EVM chains
+the transaction that created it must carry exactly the published creation code and fee wallet
+(`checkEvmEscrowCreation`). Other code that ran first could have written a deal into its storage.
+
+## Calling the escrow directly: tokens run their own code (AB-108)
+
+There is no token allow-list in the contract. A deal's tokens are contracts, and they run inside the transaction of
+whoever takes or cancels the deal. A fake token a maker picks can do anything that transaction's signer allows,
+for example ask for the taker's other tokens. The escrow itself is protected (its `authorize` refuses calls made by
+any other contract, tested in `e2e/escrow.e2e.js`), but the person signing is not. The page warns and needs a tick
+for any token not on the verified token list; if you call the contract from your own code, check both tokens first.
 
 ## Read a deal from your own code
 
