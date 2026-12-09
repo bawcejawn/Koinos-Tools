@@ -401,6 +401,22 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "contract-safety",
+  "page": "contract-safety",
+  "name": "Contract safety check",
+  "icon": "🛡️",
+  "tagline": "Can someone mint, pause, block or change this contract?",
+  "category": "wallet"
+ },
+ {
+  "id": "official-links",
+  "page": "official-links",
+  "name": "Official links",
+  "icon": "🔗",
+  "tagline": "Checked websites and contracts for every Koinos project",
+  "category": "network"
+ },
+ {
   "id": "report-scam",
   "page": "report-scam",
   "name": "Report a scam",

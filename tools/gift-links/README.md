@@ -56,7 +56,11 @@ One gift contract serves everyone on a network. The page's Advanced section, "Se
 uploads the published build from a NEW Kondor account (its address becomes the gift contract; the KOIN
 it holds for Mana stays there) and, in the same transaction, sets it up with the network's KOIN address
 (`initialize`; on mainnet the page uses the real KOIN, 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK). On mainnet Carl does this himself; then its address goes in
-`DEPLOYMENTS.mainnet` in `src/gifts.js`.
+`DEPLOYMENTS.mainnet` in `src/gifts.js`. Opening that section shows, from the chain's live prices, the KOIN the
+upload needs (`giftsUploadKoin()`, the same rule as the claims contract's `uploadCost()`; about 57.4 KOIN at
+Dec 8 2026 prices): send the new account exactly that, since whatever is left stays there for good. The steps
+are the same as the claims contract's (see `tools/airdrop-claims/README.md`, "Uploading it on mainnet"), on
+https://bawcejawn.github.io/Koinos-Tools/gift-links/, with Kondor opening twice (a free test run, then the upload).
 
 ## Use it in code
 
