@@ -64,6 +64,17 @@ function plainText(t: string, min: i32, max: i32): bool {
   return true;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class Polls {
   contractId: Uint8Array = System.getContractId();
 
@@ -79,8 +90,8 @@ export class Polls {
   upgrade: Storage.Obj<polls.uint64> = new Storage.Obj(
     this.contractId, UPGRADE_SPACE_ID, polls.uint64.decode, polls.uint64.encode, () => new polls.uint64()
   );
-  lock: Storage.Obj<polls.uint64> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, polls.uint64.decode, polls.uint64.encode, () => new polls.uint64()
+  lock: Storage.Obj<polls.busy_lock> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, polls.busy_lock.decode, polls.busy_lock.encode, () => new polls.busy_lock()
   );
 
   // ---------- helpers ----------
@@ -90,14 +101,15 @@ export class Polls {
   }
 
   _enter(): void {
-    System.require(this.lock.get()!.value == 0, "busy: try again");
-    const one = new polls.uint64();
-    one.value = 1;
-    this.lock.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
+    const l = new polls.busy_lock();
+    l.transaction = id;
+    this.lock.put(l);
   }
 
   _exit(): void {
-    this.lock.put(new polls.uint64());
+    this.lock.remove();
   }
 
   _ready(): polls.settings {

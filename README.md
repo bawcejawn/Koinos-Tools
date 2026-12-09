@@ -196,7 +196,7 @@ npm test              # run every test (also scans the repo for secrets)
 npm run check-secrets # only the secret scan
 npm run serve         # preview the website at http://localhost:8080
 npm run chain         # start the local test chain (see tools/local-chain/)
-npm run test:chain    # end-to-end test of the local chain (needs Docker)
+npm run test:chain    # end-to-end test of the local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:allowances # allowance checker end to end, with a browser test (needs Docker)
 npm run test:source-verification # source verification end to end, with a browser test (needs Docker)
 npm run verify-source -- rebuild-all # rebuild every verified contract from its source (needs Docker)
