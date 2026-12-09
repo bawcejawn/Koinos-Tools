@@ -703,6 +703,13 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Address poisoning alarm (item 69): the fake and the real address, matching ends bold, the differing middle marked */
+.poison-list { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.poison-row { border: 1px solid var(--border); border-left: 6px solid #b26a00; border-radius: 10px; padding: .6rem .9rem; background: var(--card); }
+.poison-row.sent { border-left-color: #c0392b; }
+.poison-row p { margin: .3rem 0; }
+.poison-addr { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+.poison-addr mark { background: #fde2a7; color: #1c1c22; padding: 0 .1rem; border-radius: 3px; }
 /* Allowance checker quick picks (item 72). */
 .pick-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 /* Plain-word glossary (item 106). */
