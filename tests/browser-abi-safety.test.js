@@ -47,7 +47,7 @@ const CHAIN_ABI_GUARDED = new Set(['tools/tx-explainer/src/explain.js']);
 
 // Also catches koilib.Serializer / koilib.Contract and a space before the bracket.
 const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(/;
-const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store/;
+const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store|fetchAbi|invokeGetContractMetadata/;
 
 function shippedFiles() {
   const files = [];
