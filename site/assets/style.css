@@ -410,6 +410,9 @@ fieldset.network-switch label { font-weight: 400; }
 /* Token report card (site/token-report-card/): the big grade and its reasons */
 .report-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .grade-letter { font-size: 3.2rem; font-weight: 800; line-height: 1; width: 4.5rem; height: 4.5rem; border-radius: 14px; display: grid; place-items: center; color: #fff; background: var(--muted); }
+/* Token report card: fair ways a team can raise its grade */
+.improve-list { padding-left: 1.2rem; }
+.improve-list li { margin: .35rem 0; }
 .grade-A, .grade-B { background: #1f8a4c; }
 .grade-C { background: #b26a00; }
 .grade-D, .grade-F { background: #c0392b; }

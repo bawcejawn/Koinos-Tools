@@ -58,7 +58,14 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     const state = await mainnetState({ evil: true });
     const { page, errors, dialogs } = await open(`?token=${UP}`, state);
     await page.waitForSelector('#results:not([hidden])');
-    assert.equal(await page.textContent('.grade-letter'), 'C');
+    assert.equal(await page.textContent('.grade-letter'), 'B'); // fair grading: taxes we can't read cost nothing
+    // Fair ways up, with links that stay on this site
+    assert.equal(await page.isVisible('#improve'), true);
+    assert.match(await page.textContent('#improve-promise'), /No one can pay for a better grade/);
+    const tips = await page.locator('#improve-list li').allTextContents();
+    assert.deepEqual(tips.map((x) => x.split(':')[0]), ['Code', 'Changes', 'Powers']);
+    assert.match(tips[0], /^Code: .*Source verification →$/);
+    assert.equal(await page.getAttribute('#improve-list li:first-child a', 'href'), '../source-verification/');
     const head = await page.textContent('#head');
     assert.match(head, /<img src=x onerror=alert\(1\)> \(UP\)/, 'the name from the chain is shown as text');
     assert.equal(await page.locator('#head img, #reasons img').count(), 0);
@@ -129,6 +136,7 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results:not([hidden])');
     assert.equal(await page.textContent('.grade-letter'), 'F');
     assert.equal(await page.locator('#reasons li.level-bad').count(), 2);
+    assert.ok((await page.locator('#improve-list a[href="../token-lock/"]').count()) >= 1, 'lock the big share');
     assert.equal(await page.isVisible('#swap-row'), false);
     assert.deepEqual(errors, []);
     await page.close();
