@@ -71,6 +71,10 @@ test('tokens leave only in find and withdraw, and withdraw only what no egg hold
   assert.match(body('withdraw'), /args\.amount <= before - owed/);
   assert.match(body('withdraw'), /this\._checkBooks\(args\.token\)/);
   assert.match(body('fund'), /args\.amount <= balance - owed/);
+  // exactly the amount leaves the basket: a token that takes extra never eats free tokens or another egg's
+  assert.match(body('withdraw'), /after == before - args\.amount/);
+  assert.match(body('find'), /after == before - r/);
+  assert.match(body('withdraw'), /meta!\.hash\.length > 0/);
 });
 
 test('initialize runs once and needs the basket address\'s own signature', () => {

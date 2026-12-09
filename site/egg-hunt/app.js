@@ -79,6 +79,7 @@ function basketAddress(net) {
   const typed = $('basket').value.trim();
   if (typed) {
     if (!ADDRESS.test(typed)) throw new Error('The basket address is not a Koinos address.');
+    if (net.key === 'mainnet' && typed !== BASKETS.mainnet) throw new Error('On mainnet this page uses only this site\'s own egg basket, once its audits are done. Another basket: try it on a local test chain (Advanced).');
     return typed;
   }
   const own = net.key === 'mainnet' ? BASKETS.mainnet : null;

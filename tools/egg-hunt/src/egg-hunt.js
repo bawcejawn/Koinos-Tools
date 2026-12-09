@@ -11,7 +11,7 @@ import { ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-egg-hunt/1';
 // SHA-256 of every egg hunt build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '56fdd9dcbd7ed60cdb74274c8a53457837c99b29bff0ae0d7a3830fa56ab7d9a': TEMPLATE,
+  '93274de46dafcbdb95ddded81ae5d1dbf7393996b41a9a6e93479491d6c75184': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -112,6 +112,7 @@ export function whyNot(egg, now) {
   if (egg.paused) return 'This egg is paused.';
   if (egg.ends !== 0 && now >= egg.ends) return 'This egg\'s hunt has ended.';
   if (egg.maxFinds !== 0 && egg.finds >= egg.maxFinds) return 'Every find of this egg has been made.';
+  if (egg.mode === MODES.shrinking && egg.floor === 0n && egg.step * BigInt(egg.finds) >= egg.amount) return 'This egg\'s rewards have run out (each find got less, down to nothing).';
   if (nextReward(egg, now) === 0n) return 'This egg is empty for now: it is waiting for a refill.';
   return '';
 }

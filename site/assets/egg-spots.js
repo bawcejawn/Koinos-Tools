@@ -37,7 +37,8 @@ function spotFor(main, id) {
 export async function placeEggs() {
   if (document.body.classList.contains('book') || document.body.classList.contains('book-page')) return;
   const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? '';
-  if (/connect-src 'none'/.test(csp)) return;
+  const connect = /connect-src ([^;]*)/.exec(csp);
+  if (csp && !(connect ? /'self'/.test(connect[1]) : /default-src [^;]*'self'/.test(csp))) return; // this page may read nothing from its own site
   const main = document.querySelector('body > main');
   if (!main) return;
   let eggs;

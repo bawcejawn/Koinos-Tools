@@ -301,6 +301,14 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
       shares.push(expect);
     }
     assert.deepEqual(shares, [1n * E8, 9n * E8 / 10n, 81n * E8 / 100n]);
+    // shrinking with no floor: once the reward has stepped down to nothing, the egg says so (a refill would not help)
+    r = await act(owner, 'add_egg', { form: fixedForm({ title: 'Runs out', mode: 'shrinking', amount: '2', step: '1', floor: '' }) });
+    const Z = r.result.id;
+    await act(owner, 'refill', { id: Z, amount: 10n * E8 });
+    await act(finders[4], 'find', { id: Z });
+    await act(finders[5], 'find', { id: Z });
+    assert.match(await raw(finders[6], await buildFindOperations(K, { id: Z, finder: finders[6].getAddress(), word: '', minAmount: 0n })), /rewards have run out/);
+    await act(owner, 'unfund', { id: Z, amount: 7n * E8 });
     await checkBooks(TKN, 'shrinking and share');
   });
 
@@ -386,9 +394,17 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     r = await act(owner, 'add_egg', { form: fixedForm({ token: STT, title: 'Tax token', amount: '10' }) });
     const X = r.result.id;
     await act(owner, 'fund', { id: X, amount: 100n * E8 });
-    assert.match(await raw(bob, await buildFindOperations(K, { id: X, finder: B, word: '', minAmount: 0n })), /books do not add up|full reward/);
+    assert.match(await raw(bob, await buildFindOperations(K, { id: X, finder: B, word: '', minAmount: 0n })), /took more or less than the reward/);
+    // still refused when free tokens could cover the extra: the owner's free tokens are never eaten quietly
+    await mint(STT, SENDER_TAX_TOKEN_ABI, K, 50n * E8);
+    assert.equal((await readTokenInfo(reader, K, STT)).free, 50n * E8);
+    assert.match(await raw(bob, await buildFindOperations(K, { id: X, finder: B, word: '', minAmount: 0n })), /took more or less than the reward/);
+    assert.match(await raw(owner, await buildWithdrawOperations(K, STT, 10n * E8)), /took more or less than the amount/);
     assert.equal(await balance(STT, B, SENDER_TAX_TOKEN_ABI), 0n);
     assert.equal((await readEgg(reader, K, X)).budget, 100n * E8, 'nothing changed');
+    assert.equal((await readTokenInfo(reader, K, STT)).free, 50n * E8, 'nothing changed');
+    // withdraw names only token contracts
+    assert.match(await raw(owner, await buildWithdrawOperations(K, B, 1n)), /token must be a token contract/);
 
     // grab token: its transfer also tries to move the basket's KOIN away; the basket's authorize refuses
     const G = await deployTest('grab-token', GRAB_TOKEN_ABI);

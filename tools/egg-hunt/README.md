@@ -20,6 +20,11 @@ Page: https://bawcejawn.github.io/Koinos-Tools/egg-hunt/
     the token.
   - `find`: once per wallet per egg; the wallet signs, pays the transaction and calls directly; `min_amount` refuses a
     reward that dropped; an egg holding less than one reward is "empty, waiting for a refill" (never a part payment).
+  - The page an egg hides on and its magic word are a game, not access control: eggs are public on the chain (anyone
+    can open `egg-hunt/?egg=N`), and a magic word is public once the first find sends it. Each wallet paying its own
+    Mana, `max_finds` and a small budget are what limit farming.
+  - Every transfer out must take exactly the amount from the basket (`after == before - amount`): a token that taxes
+    the sender is refused, so it can never eat free tokens or another egg's.
 - `src/egg-hunt.js`: reads a basket with the starter kit's read-only client, decodes with fixed code, the reward math
   (`nextReward`, the same as the contract), the owner form, plain-words lines, and `BASKETS` (this site's basket per
   network: none on mainnet yet).

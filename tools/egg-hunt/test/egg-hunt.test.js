@@ -115,6 +115,15 @@ test('checks before the wallet opens: owner only, real eggs, amounts within the 
   assert.throws(() => checkEggAction({ ...base, action: 'nope' }), /Unknown action/);
 });
 
+test('mainnet: no action is sent while the audits are open, and never to another basket', async () => {
+  const { sendEggAction } = await import('../src/send.js');
+  const fake = { getHeadInfo: async () => { throw new Error('read'); } };
+  for (const basket of [K, null]) {
+    await assert.rejects(sendEggAction({ provider: fake, reader: {}, signer: { getAddress: () => A }, basket, network: 'mainnet', action: 'find', args: { id: 1 } }), /not cleared for mainnet/);
+  }
+  assert.match(whyNot(egg({ mode: MODES.shrinking, amount: 2n, step: 1n, floor: 0n, finds: 2 }), 1), /run out/);
+});
+
 test('plain words: the rule, a find and owner actions say what will happen', () => {
   assert.match(describeRule(egg(), META), /Every find gets 2 UP\. Once per wallet\. 0 finds so far\./);
   assert.match(describeRule(egg({ mode: MODES.shrinking, amount: 5n * E8, step: E8, floor: E8, maxFinds: 9, finds: 2, codeHash: 'x' }), META), /first find gets 5 UP, each next one 1 UP less, never below 1 UP.*2 of 9 finds made, needs a magic word/);

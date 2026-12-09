@@ -22,7 +22,8 @@
 // Books: owed[token] = every egg's budget added up. Every write checks who signed FIRST (a smart wallet's authorize may
 // run other calls), reads state after that, writes state before calling a token, and after every token call checks
 // the basket still holds at least what its eggs are owed. So a token that calls back in, or takes a fee, can never
-// pay one egg out of another egg's tokens. A token whose transfers take more than asked just fails.
+// pay one egg out of another egg's tokens. Every transfer out must take exactly the amount from the basket: a token
+// whose transfers take more (a tax on the sender) just fails, even when free tokens could cover it.
 //
 // SEALED: uploaded with all three authorizes_* switches on. authorize() says no to new code and to transactions as
 // the basket, and yes to a call only when this contract's own code is the caller (its token transfers in find and
@@ -100,7 +101,11 @@ function sha256(data: Uint8Array): Uint8Array {
   const h = System.hash(Crypto.multicodec.sha2_256, data);
   System.require(h != null, "could not hash the magic word");
   // The chain answers a multihash (0x12, 0x20, then the 32 bytes); keep the 32 bytes.
-  const d = h!.length == 34 ? h!.subarray(2) : h!;
+  let d = h!;
+  if (h!.length == 34) {
+    System.require(h![0] == 0x12 && h![1] == 0x20, "could not hash the magic word");
+    d = h!.subarray(2);
+  }
   System.require(d.length == 32, "could not hash the magic word");
   return d;
 }
@@ -113,6 +118,12 @@ function now(): u64 {
 
 function ended(e: egghunt.egg, t: u64): bool {
   return e.ends != 0 && t >= e.ends;
+}
+
+// A shrinking egg with no floor whose reward has stepped down to nothing: a refill would not help.
+function ranOut(e: egghunt.egg): bool {
+  if (e.mode != SHRINKING || e.floor != 0) return false;
+  return u128.fromU64(e.step) * u128.fromU64(<u64>e.finds) >= u128.fromU64(e.amount);
 }
 
 // What the next find of an egg would pay now, or 0 (paused, ended, every find made, or the egg holds too little).
@@ -408,6 +419,8 @@ export class EggHunt {
   withdraw(args: egghunt.withdraw_args): egghunt.token_info {
     const s = this._requireOwner();
     System.require(isAddress(args.token) && !Arrays.equal(args.token, this.contractId), "token must be a token contract");
+    const meta = System.getContractMetadata(args.token);
+    System.require(meta != null && meta!.hash.length > 0, "token must be a token contract");
     System.require(args.amount > 0, "amount must be more than 0");
     const owed = this._owed(args.token);
     const before = balanceOf(args.token, this.contractId);
@@ -415,7 +428,7 @@ export class EggHunt {
     System.require(before >= owed && args.amount <= before - owed, "that is more than the basket's free tokens (tokens in eggs can't be withdrawn: unfund them first)");
     transfer(args.token, this.contractId, s.owner, args.amount);
     const after = balanceOf(args.token, this.contractId);
-    System.require(after <= before - args.amount, "the token did not send the full amount");
+    System.require(after == before - args.amount, "the token took more or less than the amount from the basket (a fee or tax on transfers?): nothing was changed");
     this._checkBooks(args.token);
     const ev = new egghunt.withdraw_event();
     ev.token = args.token;
@@ -452,6 +465,8 @@ export class EggHunt {
     System.require(!e.paused, "this egg is paused");
     System.require(!ended(e, t), "this egg's hunt has ended");
     System.require(e.max_finds == 0 || e.finds < e.max_finds, "every find of this egg has been made");
+    System.require(!ranOut(e), "this egg's rewards have run out (each find got less, down to nothing)");
+    System.require(e.finds < u32.MAX_VALUE && e.paid <= u64.MAX_VALUE - e.budget, "this egg can take no more finds");
     const r = nextReward(e, t);
     System.require(r > 0, "this egg is empty for now: it is waiting for a refill");
     System.require(r >= args.min_amount, "the reward dropped (someone found it first, or it changed): look again and try again");
@@ -469,7 +484,7 @@ export class EggHunt {
     const before = balanceOf(e.token, this.contractId);
     transfer(e.token, this.contractId, args.finder, r);
     const after = balanceOf(e.token, this.contractId);
-    System.require(before >= r && after <= before - r, "the token did not send the full reward");
+    System.require(before >= r && after == before - r, "the token took more or less than the reward from the basket (a fee or tax on transfers?): nothing was changed");
     this._checkBooks(e.token);
     const ev = new egghunt.found_event();
     ev.id = e.id;

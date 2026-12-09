@@ -10,7 +10,7 @@ import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
 import {
-  TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
+  BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
 
 // The egg hunt waits for its two contract audits before any mainnet basket (CLAUDE.md, Carl 2026-12-08).
@@ -128,6 +128,9 @@ export function checkEggAction({ action, basket, me, now, egg, find, tokenInfo, 
 export async function sendEggAction({ provider, reader, signer, basket, network, action, args = {}, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action. Nothing was sent.');
+  if (network === 'mainnet' && (!MAINNET_READY || basket !== BASKETS.mainnet)) {
+    throw new Error('The egg hunt is not cleared for mainnet yet: it waits for its audits, and then only this site\'s own basket is used on mainnet. Use a local test chain. Nothing was sent.');
+  }
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const b = await readBasket(reader, basket);
