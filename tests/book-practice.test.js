@@ -475,3 +475,15 @@ test('the book: key reveal says small amounts only; forget button; footer tells 
   assert.doesNotMatch(html, /nothing is sent to Koinos/i);
   assert.match(html, /sends one real Koinos claim, signed with your guest wallet's key in this browser/);
 });
+
+test('audit AB-025/022/047: the risks of BUN and FLOUR are said where it counts', () => {
+  const actions = readFileSync(new URL('../site/book/actions.js', import.meta.url), 'utf8');
+  const kondor = actions.slice(actions.indexOf('  kondor: {'), actions.indexOf("  'create-token': {"));
+  assert.match(kondor, /act-say oops', '⚠️ Once your key is in Kondor, sign only for apps you trust\. An app you sign for can move your BUN and FLOUR/);
+  const setup = readFileSync(new URL('../site/book-setup/index.html', import.meta.url), 'utf8');
+  const box = setup.slice(setup.indexOf('id="flour-good-to-know"'), setup.indexOf('</ul>', setup.indexOf('id="flour-good-to-know"')));
+  assert.match(box, /only as safe as the A Few Pools pool contract/);
+  assert.match(box, /sign only for apps they trust/);
+  assert.match(box, /claim each airdrop once per wallet, paid by the sponsor/);
+  assert.match(box, /never pair BUN or FLOUR with KOIN/);
+});

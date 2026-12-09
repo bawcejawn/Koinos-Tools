@@ -11,6 +11,7 @@ import {
   MAINNET, MAINNET_CHAIN_ID, appendHistory, candidates, describeDrop, emptyHistory, findDrops, formatKoin,
   historyEntry, latestFile, parseHistory, poolName, readChainId, readDepth, VENUE,
 } from './depth.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const DEFAULT_TOKEN_LIST = join(ROOT, 'site', 'token-list', 'mainnet.json');
@@ -44,7 +45,7 @@ export async function runCheck({ tokenList, previous, nodes = NODES, now = Date.
   let lastError = null;
   for (const url of nodes) {
     try {
-      if ((await readChainId(url, { fetchFn })) !== MAINNET_CHAIN_ID) throw new Error('not Koinos mainnet');
+      if (!isMainnetChainId(await readChainId(url, { fetchFn }))) throw new Error('not Koinos mainnet');
       const { pools, problems } = await readDepth({ url, afpTokens: c.afpTokens, koindxPairs: c.koindxPairs, fetchFn });
       if (pools.length === 0) throw new Error(`no pool could be read (${problems.length} problems)`);
       const t = now();

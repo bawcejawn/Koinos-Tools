@@ -727,9 +727,9 @@
       "tagline": "Spot fake look-alike addresses in your history",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {
@@ -764,9 +764,9 @@
       "tagline": "Cancel several risky approvals with one signature",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
-      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet.",
-      "page": null,
+      "status": "live",
+      "summary": "The allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time.",
+      "page": "allowances",
       "upgrades": "allowances"
     },
     {
@@ -1236,9 +1236,9 @@
       "tagline": "How many plays are left, and when more come",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "One function an app calls to tell a player how many actions their Mana allows now and when it refills.",
-      "page": null
+      "page": "mana-budget"
     },
     {
       "id": "fair-game-helpers",
@@ -1248,9 +1248,9 @@
       "tagline": "Fair picks and secret moves for games",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.",
-      "page": null
+      "page": "fair-game-helpers"
     },
     {
       "id": "game-kit",
@@ -1272,9 +1272,9 @@
       "tagline": "Find out why a send fails, in plain words",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.",
-      "page": null
+      "page": "why-wont-it-send"
     },
     {
       "id": "got-hacked",

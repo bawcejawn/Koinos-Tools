@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { formatAmount, formatWait, parseAmount } from '../../mana-calculator/src/mana.js';
 import { DEFAULT_NODES, MAINNET_CHAIN_ID, readNetwork } from './chain.js';
 import { checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, networkNumbers } from './rewards.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export function parseArgs(argv) {
   const out = { nodes: DEFAULT_NODES, vhp: 0n, check: false, blocks: 600 };
@@ -66,7 +67,7 @@ export async function main(argv = process.argv.slice(2), log = console.log) {
     }
   }
   if (!data) throw lastError;
-  const mainnet = data.chainId === MAINNET_CHAIN_ID;
+  const mainnet = isMainnetChainId(data.chainId);
   if (args.check && !mainnet) throw new Error('--check is for mainnet: the node is not Koinos mainnet');
   const { ok, lines } = report(data, { vhp: args.vhp, mainnet });
   for (const l of lines) log(l);

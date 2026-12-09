@@ -16,6 +16,7 @@ import { MAINNET_CHAIN_ID, readChainId, readTokenInfo } from '../../wallet-scann
 import { decodeTokenEvent, readHistoryPage } from '../../wallet-history/src/history.js';
 import { addressBytes, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { NICKNAMES_MAINNET, cleanName, lookupName, nameProblem } from '../../names/src/names.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
 
@@ -145,7 +146,7 @@ export async function readRequestLink(search) {
  */
 export async function checkPayee(url, req, { chainId = MAINNET_CHAIN_ID, fetchFn = globalThis.fetch, timeoutMs = 15_000 } = {}) {
   const out = { address: req.to, name: req.name || null, nameNow: null, nameMoved: false };
-  if (!req.name || chainId !== MAINNET_CHAIN_ID) return out;
+  if (!req.name || !isMainnetChainId(chainId)) return out;
   const found = await lookupName(url, req.name, { contract: NICKNAMES_MAINNET, fetchImpl: fetchFn, timeoutMs });
   out.nameNow = found.address ?? null;
   out.nameMoved = found.address !== req.to;

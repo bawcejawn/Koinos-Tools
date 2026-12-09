@@ -38,6 +38,7 @@
       <li><strong>Red</strong> means stop, <strong>amber</strong> means look closer.</li>
       <li>To keep it, type a name under <strong>Save to my address book</strong> and click <strong>Save</strong>.</li>
       <li>Click <strong>Save book to a file</strong> now and then: the book lives only in this browser.</li>
+      <li>Press <strong>Scan my history</strong> to find fake look-alikes of the people you pay.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
     <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
@@ -70,6 +71,19 @@
       <ul id="findings" class="findings"></ul>
       <p id="result-links" class="links"></p>
     </section>
+
+    <h2 id="poisoning">Scan my history for fake look-alikes</h2>
+    <p class="hint">Scammers send you a tiny transfer from an address that starts and ends like one you really use, so you
+      copy theirs next time. Paste your own address: we compare everyone in your recent history with the people you send to.</p>
+    <div class="form">
+      <label for="poison-owner">My address</label>
+      <div class="row">
+        <input id="poison-owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="poison-scan" type="button">Scan my history</button>
+      </div>
+    </div>
+    <p id="poison-status" class="result" role="status" aria-live="polite"></p>
+    <ul id="poison-found" class="poison-list" hidden></ul>
 
     <h2>Save to my address book</h2>
     <div class="form">
