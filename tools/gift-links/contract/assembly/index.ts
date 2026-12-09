@@ -17,6 +17,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_gift(Protobuf.decode<gifts.gift_id_args>(call.args, gifts.gift_id_args.decode)), gifts.gift.encode);
     break;
   }
+  case 0x7a7634e2: { // get_gift_by_key
+    out = Protobuf.encode(contract.get_gift_by_key(Protobuf.decode<gifts.key_args>(call.args, gifts.key_args.decode)), gifts.gift.encode);
+    break;
+  }
   case 0x9705f440: { // get_gifts
     out = Protobuf.encode(contract.get_gifts(Protobuf.decode<gifts.list_args>(call.args, gifts.list_args.decode)), gifts.gifts.encode);
     break;

@@ -32,7 +32,7 @@ export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'd762a74627d7bd2839bad0238f1f7c965fe2fea1057426ea03e8bf83f29ad35d': TEMPLATE,
+  'c3f6b7e9c06cc438466a3b3a8c3a4a48220722574a8927c5a829934b9946aa9f': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -236,10 +236,36 @@ export async function listAccountGifts({ provider, contract, account, limit = 50
   return (result?.gifts ?? []).map(normalizeGift);
 }
 
-/** The gift a link's key opens (the newest gift locked to that key), or null. */
+/**
+ * Gifts a wallet gave, newest first: pages through its whole list (gifts others claimed TO this wallet sit in the
+ * same list, so junk can't push the wallet's own gifts out of view: AB-015's sibling). Stops at `want` gifts or
+ * after `maxReads` reads; `more` says older entries were not read.
+ */
+export async function listGiverGifts({ provider, contract, giver, want = 20, maxReads = 20 }) {
+  const fns = giftsContract(contract, provider).functions;
+  const out = [];
+  let start = '0';
+  for (let read = 0; read < maxReads; read += 1) {
+    const { result } = await fns.get_account_gifts({ account: giver, start, limit: 50, descending: true });
+    const page = (result?.gifts ?? []).map(normalizeGift);
+    for (const g of page) if (g.giver === giver && out.length < want) out.push(g);
+    if (out.length >= want || page.length < 50) return { gifts: out, more: out.length >= want && page.length === 50 };
+    const last = BigInt(page[page.length - 1].id);
+    if (last <= 1n) return { gifts: out, more: false };
+    start = String(last - 1n); // start itself is included
+  }
+  return { gifts: out, more: true };
+}
+
+/**
+ * The gift a link's key opens, or null: one get_gift_by_key read of the key's own record, so gifts others send
+ * to the key's address can never hide it (audit AB-015).
+ */
 export async function findGiftByKey({ provider, contract, address }) {
-  const list = await listAccountGifts({ provider, contract, account: address, limit: 5 });
-  return list.find((g) => g.claimKey === address) ?? null;
+  const { result } = await giftsContract(contract, provider).functions.get_gift_by_key({ key: address });
+  if (!result || !result.id || String(result.id) === '0') return null;
+  const g = normalizeGift(result);
+  return g.claimKey === address ? g : null;
 }
 
 // ---------- plain words ----------
@@ -376,6 +402,8 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
   }
   const risky = unverifiedTokens([args.token], network, verified);
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  // an unverified token's gift can only be claimed the free way (see claimGift), so it needs the Mana deposit
+  if (risky.length && BigInt(args.mana_koin) <= 0n) throw new Error('A gift in a token that is not on the verified list must be free to claim (keep "The gift pays the Mana" ticked): your friend\'s wallet must never sign that token\'s code. Nothing was sent.');
   const existing = await findGiftByKey({ provider, contract, address: claimKey });
   if (existing) throw new Error('This gift link was already used for a gift. Make a new link. Nothing was sent.');
   args.key_proof = await signCreate(key, { chainId, contract, giver: args.giver, token: args.token, amount: args.amount, expires: args.expires });
@@ -394,7 +422,7 @@ export async function createGift({ provider, nodeUrl, signer, contract, network,
  * Claims the gift a link opens, to `to` (normally the connected wallet, which also signs and pays the Mana).
  * The claim is signed with the gift key here, for exactly this chain, contract, gift and wallet.
  */
-export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function claimGift({ provider, nodeUrl, signer, link, to, network, expect = null, verified = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
@@ -407,10 +435,12 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   if (expect && ['id', 'giver', 'token', 'amount', 'claimKey'].some((k) => String(expect[k]) !== String(gift[k]))) {
     throw new Error('This is not the gift you were shown. Reload the link and read it again. Nothing was sent.');
   }
-  // claiming runs the token's own code in a transaction the claimer signed: on mainnet, verified tokens only
-  // unless the person accepted the risk
+  // claiming runs the token's own code in a transaction the claimer's WALLET signed, so a fake token could move
+  // anything else that wallet holds (a signature counts for every contract in the transaction). On mainnet an
+  // unverified token is never claimed this way, even if the person ticked the risk box: only the free claim, which
+  // only the empty gift key signs (contract audit, 2026-12-08).
   const risky = unverifiedTokens([gift.token], network, verified);
-  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
+  if (risky.length) throw new Error(`${UNVERIFIED_RISK} A gift in a token that is not on the verified list can only be claimed the free way, where your wallet signs nothing. Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const words = describeGift(gift, null, await chainNow(provider));
   if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
   const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
