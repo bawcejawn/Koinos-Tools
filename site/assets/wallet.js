@@ -492,17 +492,26 @@ function row(chain, title, who, use, getUrl, getText) {
   const pocket = make('button', { type: 'button', class: 'secondary pocket-connect', title: 'Open your own key on Pocket Signer\'s own site, in its own tab' }, 'Use Pocket Signer');
   const reopen = make('button', { type: 'button', class: 'secondary small pocket-open' }, 'Open Pocket Signer');
   const pocketNote = make('p', { class: 'hint pocket-note', hidden: '' }, 'Pocket Signer opens in its own tab, on its own site. Open your key there and share your address. This site never sees your key. ', make('a', { href: POCKET_URL, rel: 'noopener noreferrer', target: '_blank' }, 'About Pocket Signer'));
-  // Carl, 2026-12-09: a wallet that remembers this site keeps offering the same accounts. A page cannot remove
-  // itself from a wallet's connected sites, so say where that is, right next to Disconnect.
-  const siteTip = make('p', { class: 'hint site-tip', hidden: '' }, 'Want other accounts? Press Share other accounts. If your wallet keeps offering the same ones, remove this site from the wallet\'s connected sites (in Kondor), then press Share other accounts again.');
   const when = make('span', { class: 'row when-connected' }, pick, copy, change, off);
   if (chain === 'koinos') when.prepend(reopen);
+  // Kondor remembers which accounts it shared with each site and answers with the same ones, so "Share other
+  // accounts" can't change them. A web page can't make Kondor forget a site: only Kondor's own connected sites
+  // list can (Carl, 2026-12-09). These steps sit right here in the wallet menu.
+  const sites = chain === 'koinos'
+    ? make('details', { class: 'kondor-sites' },
+      make('summary', {}, 'Kondor keeps sharing the same accounts?'),
+      make('p', { class: 'hint', text: 'Kondor remembers which accounts it shares with each site. To pick others:' }),
+      make('ol', {},
+        make('li', { text: 'Open Kondor (its icon in your browser bar).' }),
+        make('li', { text: `Go to its connected sites and remove ${location.host || 'this site'}.` }),
+        make('li', {}, 'Come back and press ', make('strong', { text: 'Share other accounts' }), '. Kondor asks again: tick the accounts you want.')),
+      make('p', { class: 'hint', text: 'Removing the site in Kondor only stops it seeing your accounts. Nothing is sent and no coins move.' }))
+    : null;
   const box = make('div', { class: 'wallet-row', 'data-chain': chain },
     make('p', {}, make('strong', { text: title }), ` · ${who}`),
     make('p', { class: 'hint', text: use }),
     make('div', { class: 'row' }, button, ...(chain === 'koinos' ? [pocket] : []), state, when, get),
-    siteTip,
-    ...(chain === 'koinos' ? [pocketNote] : []));
+    ...(chain === 'koinos' ? [sites, pocketNote] : []));
   const show = (address) => {
     current = address;
     box.classList.add('connected');
@@ -512,7 +521,7 @@ function row(chain, title, who, use, getUrl, getText) {
     state.textContent = `Connected${via ? ' with Pocket Signer' : ''}: ${name ? `@${name} · ` : ''}${short(address)}`;
     reopen.hidden = !via;
     change.hidden = via;
-    siteTip.hidden = via || chain !== 'koinos';
+    if (sites) sites.hidden = via;
     state.title = address;
     const list = rememberedList(chain);
     pick.replaceChildren(...list.map((a) => {
@@ -536,14 +545,16 @@ function row(chain, title, who, use, getUrl, getText) {
     pocket.hidden = false;
     when.hidden = true;
     get.hidden = false;
+    if (sites) sites.hidden = true;
   };
   views[chain] = { show, clear };
   const known = remembered(chain);
   if (known) show(known);
   else clear();
 
-  const connect = async ({ viaPocket = false } = {}) => {
+  const connect = async ({ viaPocket = false, again = false } = {}) => {
     tryingPocket = viaPocket;
+    const before = rememberedList(chain).join(' ');
     button.disabled = true;
     pocket.disabled = true;
     change.disabled = true;
@@ -552,6 +563,11 @@ function row(chain, title, who, use, getUrl, getText) {
     try {
       const address = chain === 'koinos' ? await connectKoinos() : await connectEvm();
       show(address);
+      if (again && sites && !usingPocket() && rememberedList(chain).join(' ') === before) {
+        // Kondor answered from its memory of this site: show how to make it ask again.
+        sites.open = true;
+        state.textContent = `${state.textContent}. Kondor shared the same accounts: see the steps below.`;
+      }
       const own = pageButton(chain);
       if (own) {
         // the page has its own connect step: connect it too (from memory, no second pop-up) and open it
@@ -585,7 +601,7 @@ function row(chain, title, who, use, getUrl, getText) {
     if (chain === 'koinos') useWallet('kondor');
     connect();
   });
-  change.addEventListener('click', () => connect());
+  change.addEventListener('click', () => connect({ again: true }));
   pocket.addEventListener('click', () => {
     pocketNote.hidden = false;
     connect({ viaPocket: true }); // opens the Pocket Signer tab straight from this click
@@ -595,12 +611,17 @@ function row(chain, title, who, use, getUrl, getText) {
   });
 
   off.addEventListener('click', () => {
+    const wasPocket = chain === 'koinos' && usingPocket();
     forget(chain);
     clear();
     updateSummary();
-    siteTip.hidden = chain !== 'koinos';
     // No reload: a page may hold work in progress (a swap's secret lives only in the page).
     if (pageButton(chain)) state.textContent = 'Disconnected. This page keeps the account it has until you reload it.';
+    // Kondor still lists this site: say where to remove it too (Carl, 2026-12-09). Pocket Signer keeps no list.
+    if (chain === 'koinos' && !wasPocket) {
+      state.textContent = `${pageButton(chain) ? state.textContent : 'Disconnected.'} Kondor still remembers this site: remove it under Kondor's connected sites to pick other accounts next time.`;
+      state.title = '';
+    }
   });
   return box;
 }
