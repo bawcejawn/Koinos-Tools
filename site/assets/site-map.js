@@ -551,5 +551,13 @@ export const TOOLS = [
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "partner-links",
+  "page": "partner-links",
+  "name": "Partner links",
+  "icon": "🤝",
+  "tagline": "Trusted services we recommend, clearly marked",
+  "category": "wallet"
  }
 ];
