@@ -124,7 +124,9 @@
     "test:new-on-koinos": "node --test tools/new-on-koinos/e2e/new-on-koinos.e2e.js",
     "test:this-week": "node --test tools/this-week/e2e/this-week.e2e.js",
     "this-week": "node tools/this-week/src/cli.js",
-    "test:contract-safety": "node --test tools/contract-safety/e2e/contract-safety.e2e.js"
+    "test:contract-safety": "node --test tools/contract-safety/e2e/contract-safety.e2e.js",
+    "official-links": "node tools/official-links/src/cli.js",
+    "test:official-links": "node --test tools/official-links/e2e/official-links.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
