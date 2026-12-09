@@ -117,6 +117,60 @@ function containsBytes(hay: Uint8Array, needle: Uint8Array): bool {
   return false;
 }
 
+// Reads one varint at `pos[0]` into `out[0]`, only if written in its shortest form (no padded copies).
+function readVarint(b: Uint8Array, pos: i32[], out: u64[]): bool {
+  let v: u64 = 0;
+  let shift: u32 = 0;
+  let p = pos[0];
+  const start = p;
+  while (true) {
+    if (p >= b.length || shift > 63) return false;
+    const x = b[p++];
+    if (shift == 63 && x > 1) return false;
+    v |= (<u64>(x & 0x7f)) << shift;
+    if ((x & 0x80) == 0) {
+      if (x == 0 && p - start > 1) return false;
+      break;
+    }
+    shift += 7;
+  }
+  pos[0] = p;
+  out[0] = v;
+  return true;
+}
+
+// True only if `args` is plain protobuf with field 1 present exactly once as a 25-byte value equal to `self`, every
+// field number used at most once, and only varint (0) or length-delimited (2) fields.
+function fromIsSelfOnly(args: Uint8Array, self: Uint8Array): bool {
+  const seen = new Set<u64>();
+  const pos: i32[] = [0];
+  const out: u64[] = [0];
+  let from = false;
+  while (pos[0] < args.length) {
+    if (!readVarint(args, pos, out)) return false;
+    const field = out[0] >> 3;
+    const wire = out[0] & 7;
+    if (field == 0 || seen.has(field)) return false;
+    seen.add(field);
+    if (wire == 0) {
+      if (field == 1 || !readVarint(args, pos, out)) return false;
+    } else if (wire == 2) {
+      if (!readVarint(args, pos, out)) return false;
+      const len = out[0];
+      if (len > <u64>(args.length - pos[0])) return false;
+      const start = pos[0];
+      pos[0] = start + <i32>len;
+      if (field == 1) {
+        if (len != 25 || !Arrays.equal(args.slice(start, start + 25), self)) return false;
+        from = true;
+      }
+    } else {
+      return false;
+    }
+  }
+  return from;
+}
+
 // A proposal's calls run inside the final approver's own signed transaction, and a plain wallet's signature counts
 // for every contract in it (audit AB-032). So a call may never name an owner's own coins: a token call
 // (transfer, approve, burn, transfer_from, set_approval_for_all) must move the wallet's own coins (its first
@@ -126,9 +180,10 @@ function checkCall(self: Uint8Array, owners: Uint8Array[], c: multisig.call): vo
   if (Arrays.equal(c.contract_id, self)) return;
   const e = c.entry_point;
   if (e == TRANSFER_ENTRY || e == APPROVE_ENTRY || e == BURN_ENTRY || e == TRANSFER_FROM_ENTRY || e == APPROVAL_FOR_ALL_ENTRY) {
-    // field 1, 25 bytes: 0x0a 0x19 <address>
-    System.require(c.args.length >= 27 && c.args[0] == 0x0a && c.args[1] == 25 && Arrays.equal(c.args.slice(2, 27), self),
-      "a proposal can only move the wallet's own coins, never an owner's: the token call must name this wallet as from/owner");
+    // Field 1 (from/owner) must be this wallet, written once (0x0a 0x19 <address>). Every field is read, because a
+    // protobuf decoder keeps the LAST copy of a repeated field: "0a19<wallet> 0a19<owner>" would name the owner.
+    System.require(fromIsSelfOnly(c.args, self),
+      "a proposal can only move the wallet's own coins, never an owner's: the token call must name this wallet as from/owner, once");
     return;
   }
   for (let k = 0; k < owners.length; k++) {

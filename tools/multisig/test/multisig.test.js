@@ -231,3 +231,12 @@ test('AB-032: a custom call naming an owner is refused before the wallet opens; 
   const notYet = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [call], approvals: [] }) }));
   assert.doesNotMatch(notYet.lines.join(' '), /DANGER/);
 });
+
+test('AB-032 review: a send from an unknown or unverified token gets the DANGER line; a known token does not', async () => {
+  const send = (await new Contract({ id: TOKEN, abi: utils.tokenAbi }).functions.transfer({ from: MS, to: D, value: '5' }, { onlyOperation: true })).operation.call_contract;
+  const approveWith = (tokens) => buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [send] }), tokens }));
+  assert.match((await approveWith({})).lines.join(' '), /DANGER: .*YOUR OWN coins/, 'a token we could not read');
+  assert.match((await approveWith({ [TOKEN]: { symbol: 'KOIN', decimals: 8, verified: false } })).lines.join(' '), /DANGER/, 'a look-alike off the verified list');
+  assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'KOIN', decimals: 8, verified: true } })).lines.join(' '), /DANGER/);
+  assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'TKN', decimals: 8 } })).lines.join(' '), /DANGER/, 'test networks: a token we read');
+});

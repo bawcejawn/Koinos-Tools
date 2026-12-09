@@ -260,7 +260,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   await t.test('stress: argument limits, a page of the biggest proposals, a token that answers "false", and a seeded random run against a model', async (tt) => {
     const owners = (await current()).owners;
     assert.deepEqual([...owners].sort(), [ALICE, BOB, CAROL].sort());
-    const big = (n) => ({ contract_id: TKN, entry_point: 0x27f576ca, args: utils.encodeBase64url(Buffer.alloc(n, 7)) });
+    // Not a token entry point (a token call must name the wallet as from: AB-032), and no owner's bytes in the filler.
+    const big = (n) => ({ contract_id: TKN, entry_point: 0x12345678, args: utils.encodeBase64url(Buffer.alloc(n, 7)) });
     const life = String(3_600_000);
     // 4096 bytes in all is fine; one byte more across two calls is refused, and so is one call past the cap.
     await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'too big', calls: [big(2048), big(2049)], life_ms: life })]), /too long together/);
@@ -446,6 +447,18 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       { contract_id: KOIN, entry_point: 0x859facc5, args: utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(BOB), 0x10, 1])) }, // burn
     ]) {
       await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Pay me', calls: [call], life_ms: life })]), /only move the wallet's own coins/);
+    }
+    // A second, hidden "from" (a decoder keeps the LAST copy of a field) or a padded tag is refused too.
+    const ms = utils.decodeBase58(MS);
+    const bob25 = utils.decodeBase58(BOB);
+    const alice25 = utils.decodeBase58(ALICE);
+    for (const args of [
+      [0x0a, 25, ...ms, 0x0a, 25, ...bob25, 0x12, 25, ...alice25, 0x18, 1],
+      [0x0a, 25, ...ms, 0x12, 25, ...alice25, 0x18, 1, 0x0a, 25, ...bob25],
+      [0x8a, 0x00, 25, ...bob25, 0x0a, 25, ...ms, 0x12, 25, ...alice25, 0x18, 1],
+    ]) {
+      const call = { contract_id: KOIN, entry_point: 0x27f576ca, args: utils.encodeBase64url(new Uint8Array(args)) };
+      await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Hidden from', calls: [call], life_ms: life })]), /only move the wallet's own coins/);
     }
     // Any other call that names an owner (a contract that would move their coins on its own) is refused too.
     const RE = await reenterAddress();

@@ -25,7 +25,7 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '6250b9b93539dd6bd3457090dccc372b52043e2c51ef3b29c39f3e83c4aaaea2': TEMPLATE, // never on mainnet before this build: older test builds dropped
+  '8696d393086ec9675400a89c002b25dbd4aba0ac0b2423839c519062cf1d260e': TEMPLATE, // never on mainnet before this build: older test builds dropped
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -228,6 +228,16 @@ function tokenAmount(value, token, tokens) {
   return { text: `${formatAmount(value, meta.decimals)} ${meta.symbol} (${flag}${token})`, warn: meta.verified === false };
 }
 
+// A call whose contract can't move the approver's coins on its own: the wallet itself, or a token call (send,
+// allowance) to a token we know and that is not flagged unverified (on mainnet: on the verified token list).
+// Anything else gets the DANGER line, a fake token's "transfer" included (independent review, AB-032).
+function trustedTarget(call, described, wallet, tokens) {
+  if (call.contract_id === wallet) return true;
+  if (!['transfer', 'allowance', 'revoke'].includes(described.kind)) return false;
+  const meta = tokens[call.contract_id];
+  return Boolean(meta) && meta.verified !== false;
+}
+
 // ---------- building actions ----------
 
 /** A typed hex entry point ("0x27f576ca" or "27f576ca") -> number. */
@@ -355,7 +365,7 @@ export async function buildAction(kind, params, ctx) {
           ...calls.map((d, i) => `What it does${p.calls.length > 1 ? ` (${i + 1} of ${p.calls.length})` : ''}: ${d.warn ? 'WARNING: ' : ''}${d.text}`),
           // AB-032: the calls run inside the approver's own signed transaction, so an unknown contract could move
           // the approver's OWN coins (a signature counts for every contract in the transaction).
-          ...(runs && calls.some((d) => d.kind === 'unknown')
+          ...(runs && p.calls.some((c, i) => !trustedTarget(c, calls[i], wallet, ctx.tokens ?? {}))
             ? ['DANGER: these calls run in a transaction YOU sign, so the contract they call can also move YOUR OWN coins and tokens, not only the multisig\'s. Approve only if you fully trust that contract.']
             : []),
           `The proposer's own words (not checked): "${p.title}"`,

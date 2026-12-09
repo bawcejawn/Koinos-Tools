@@ -104,7 +104,14 @@ test('AB-032: a proposal can never move an owner\'s own coins; AB-036: authorize
     assert.equal(Number(m[1]), entry(name), name);
   }
   const check = src.slice(src.indexOf('function checkCall('), src.indexOf('\n}\n', src.indexOf('function checkCall(')));
-  assert.match(check, /Arrays\.equal\(c\.args\.slice\(2, 27\), self\)/, 'token calls name this wallet as from/owner');
+  assert.match(check, /System\.require\(fromIsSelfOnly\(c\.args, self\)/, 'token calls name this wallet as from/owner');
+  // Every field is read: a repeated field 1 (a decoder keeps the LAST copy) or a padded tag is refused (review of AB-032).
+  const only = src.slice(src.indexOf('function fromIsSelfOnly('), src.indexOf('\n}\n', src.indexOf('function fromIsSelfOnly(')));
+  assert.match(only, /seen\.has\(field\)\) return false/);
+  assert.match(only, /len != 25 \|\| !Arrays\.equal\(args\.slice\(start, start \+ 25\), self\)/);
+  assert.match(only, /return from;/);
+  const varint = src.slice(src.indexOf('function readVarint('), src.indexOf('\n}\n', src.indexOf('function readVarint(')));
+  assert.match(varint, /x == 0 && p - start > 1\) return false/, 'shortest form only');
   assert.match(check, /!containsBytes\(c\.args, owners\[k\]\)/, 'other calls name no owner');
   const propose = src.slice(src.indexOf('  propose(args'), src.indexOf('\n  }\n', src.indexOf('  propose(args')));
   assert.match(propose, /checkCall\(this\.contractId, i\.owners, c\);/);
