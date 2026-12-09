@@ -790,6 +790,21 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await bal(ER), 7n * E8);
     assert.match(await page.textContent('#claims-rows'), /Claimed/);
 
+    // AB-016: a link that names a node which says it is mainnet is refused before anything is read or signed.
+    let lyingCalls = 0;
+    await page.route('http://localhost:9/lying-node/**', (route) => {
+      lyingCalls += 1;
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { chain_id: MAINNET_CHAIN_ID } }) });
+    });
+    const signedBefore = signRequests;
+    await page.goto(`${base}/airdrop-claims/?steps=all&node=${encodeURIComponent('http://localhost:9/lying-node/')}&id=${id}&address=${ER}`);
+    assert.equal(await page.inputValue('#network'), 'custom');
+    await page.click('#find');
+    await page.waitForFunction(() => /"Another node" is for test chains only, and this one says it is Koinos mainnet/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.ok(lyingCalls >= 1, 'the page asked the lying node its chain id');
+    assert.equal(signRequests, signedBefore, 'nothing was signed');
+    await page.unroute('http://localhost:9/lying-node/**');
+
     // 3. A first-come airdrop on the claim page: Dave sees the curve, starts it; Erin claims the first share.
     wallet = dave;
     await page.goto(`${base}/airdrop-claims/?steps=all&node=${encodeURIComponent(chain.rpcUrl)}&contract=${CLAIMS}`);

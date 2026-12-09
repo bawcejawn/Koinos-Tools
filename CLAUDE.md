@@ -71,7 +71,8 @@ safety notices hold only the "never asks for a key" line and what is special to 
 `site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
 connect button it opens that step and presses it; elsewhere it connects itself and fills
-`input[data-wallet-fill="koinos"]`. The connection is remembered across pages, tabs and reloads until
+`input[data-wallet-fill="koinos"]`; a box that says where coins GO uses `data-wallet-fill="koinos-receiver"`, which a
+remembered address never fills, only a fresh connect (audit AB-039). The connection is remembered across pages, tabs and reloads until
 Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The header shows the short address
 (or @name), an account switcher, Copy, Share other accounts and Disconnect. Pages never call
 `kondor.getAccounts()` or `eth_requestAccounts` themselves: they use `kondorAccounts()` / `evmAccounts()` from
@@ -312,6 +313,7 @@ npm run test:contract-safety # Contract safety check: the page in a browser, wit
 npm run official-links # rebuild site/official-links/links.json from the checked lists (no network; commit the result)
 npm run test:official-links # Official links: paste a link (real, fake, unknown), project cards, reading only its own file, in a browser (needs Playwright's Chromium)
 npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings, a .wasm file, the upload address's Mana with a pretend node (needs Playwright's Chromium)
+npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
 npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
 ```
 

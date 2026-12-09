@@ -131,6 +131,7 @@
     "official-links": "node tools/official-links/src/cli.js",
     "test:official-links": "node --test tools/official-links/e2e/official-links.e2e.js",
     "test:predeploy-check": "node --test tools/predeploy-check/e2e/predeploy-check.e2e.js",
+    "test:glossary": "node --test tools/glossary/e2e/glossary.e2e.js",
     "test:connect-button-kit": "node --test tools/connect-button-kit/e2e/connect-button-kit.e2e.js"
   },
   "dependencies": {
