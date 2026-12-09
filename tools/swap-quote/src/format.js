@@ -1,8 +1,13 @@
 // Plain-words helpers for pages: amounts in and out of raw units, and a route told as steps.
 // Pure functions; the page shows their text with textContent only.
 
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 export function parseAmount(text, decimals) {
-  const t = String(text ?? '').trim().replace(/,/g, '');
+  const typed = String(text ?? '').trim();
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new RangeError('use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500)');
+  const t = typed.replace(/,/g, '');
   if (!/^[0-9]{1,20}(\.[0-9]*)?$|^\.[0-9]+$/.test(t)) throw new RangeError('type an amount like 25 or 0.5');
   const [whole = '0', frac = ''] = t.split('.');
   if (frac.length > decimals) throw new RangeError(`this token has only ${decimals} decimal places`);

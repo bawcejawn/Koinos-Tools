@@ -1188,9 +1188,9 @@
       "tagline": "Mana, VHP, burn and more, one sentence each",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.",
-      "page": null
+      "page": "glossary"
     },
     {
       "id": "get-koin",
@@ -1260,9 +1260,9 @@
       "tagline": "Ready contracts for daily check-ins and boards",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.",
-      "page": null
+      "page": "game-kit"
     },
     {
       "id": "why-wont-it-send",

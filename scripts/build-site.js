@@ -91,6 +91,8 @@ export const TOOL_SOURCES = [
   'tools/contract-safety/src',
   'tools/official-links/src',
   'tools/predeploy-check/src',
+  'tools/glossary/src',
+  'tools/game-kit/src',
   'tools/report-scam/src',
 ];
 
