@@ -675,7 +675,7 @@ export function ciJob(tool) {
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:${tool.id}
 `;
 }
