@@ -428,6 +428,12 @@ export const CHAPTERS = [
         scene: { bg: 'market', cast: ['sam:point:wow'], props: ['chest', 'paws'], say: 'Escrow only!' },
         tools: [],
       },
+      {
+        id: 'which-wallet',
+        text: 'Kim asks which wallet to get. Sam says: Kondor on a computer, a fingerprint wallet on a phone. And never tell anyone your secret words!',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:phone:smile'], props: ['shield'], say: 'Pick one!' },
+        tools: ['which-wallet'],
+      },
     ],
   },
   {

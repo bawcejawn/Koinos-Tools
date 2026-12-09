@@ -138,6 +138,7 @@
     "test:mana-budget": "node --test tools/mana-budget/e2e/mana-budget.e2e.js",
     "test:fair-game-helpers": "node --test tools/fair-game-helpers/e2e/fair-game-helpers.e2e.js",
     "test:koinos-card": "node --test tools/koinos-card/e2e/koinos-card.e2e.js",
+    "test:which-wallet": "node --test tools/which-wallet/e2e/which-wallet.e2e.js",
     "test:spot-the-fake": "node --test tools/spot-the-fake/e2e/spot-the-fake.e2e.js"
   },
   "dependencies": {
