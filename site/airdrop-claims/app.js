@@ -60,6 +60,9 @@ async function pickNode() {
   const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
+  // vouch for a harmful token while Kondor signs a real claim: for mainnet the page uses only its own nodes.
+  if (choice === 'custom' && network === 'mainnet') throw new Error('"Another node" is for test chains only, and this one says it is Koinos mainnet. To use mainnet, pick Koinos mainnet: the page then uses the official nodes. Nothing was sent.');
   let claimsId;
   if (network === 'mainnet') {
     if (!CLAIMS_CONTRACTS.mainnet) throw new Error('Claim airdrops are not live on Koinos mainnet yet: the shared claims contract has not been uploaded. Nothing is waiting there.');
@@ -720,6 +723,9 @@ async function setupNode() {
   const network = chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  // AB-016: another node (typed, or named in a link) is for test chains only. One that says it is mainnet could
+  // vouch for a harmful token while Kondor signs a real claim: for mainnet the page uses only its own nodes.
+  if (choice === 'custom' && network === 'mainnet') throw new Error('"Another node" is for test chains only, and this one says it is Koinos mainnet. To use mainnet, pick Koinos mainnet: the page then uses the official nodes. Nothing was sent.');
   return { provider, url: urls[0], network };
 }
 

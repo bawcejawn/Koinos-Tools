@@ -81,8 +81,13 @@ export const TOKEN_APPROVE_ABI = Object.freeze({
 // ---------- amounts ----------
 
 // "1,000.5" with 8 decimals -> base units as a BigInt.
+// A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
+// decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
+// 1.5: all are refused, never guessed (audit AB-037).
 export function parseAmount(text, decimals) {
-  const s = String(text ?? '').trim().replace(/[,_\s]/g, '');
+  const typed = String(text ?? '').trim().replace(/[_\s]/g, '');
+  if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(typed)) throw new Error('Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).');
+  const s = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('type a plain number, like 1000 or 2.5');
   const [whole, frac = ''] = s.split('.');
   if (frac.length > decimals) throw new Error(`at most ${decimals} decimals`);

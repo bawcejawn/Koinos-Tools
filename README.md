@@ -125,7 +125,7 @@ already has, and link to it or build on it rather than copy it.
 | 94 | 103 | Event decoder: decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts. (Idea 84.) | Developer | tool | planned |
 | 95 | 104 | Mana cost report for a contract: runs each function of a contract on the local test chain and lists its Mana cost, so builders know what their app costs to use. (Idea 85.) | Developer | tool | planned |
 | 96 | 105 | Batch reads for apps: the koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes. Upgrade to koilib fixes. (Idea 88.) | Developer | upgrade | planned |
-| 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) | Wallet | guide | planned |
+| 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) [Page](https://bawcejawn.github.io/Koinos-Tools/glossary/), [code](tools/glossary/) | Wallet | guide | live |
 | 98 | 107 | Get KOIN safely: where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps. (Idea 99.) | Wallet | guide | planned |
 | 99 | 108 | This week on Koinos: the last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only. [Page](https://bawcejawn.github.io/Koinos-Tools/this-week/), [code](tools/this-week/) | Network | tool | live |
 | 100 | 109 | Connect button kit: a drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do. | Developer | tool | planned |
@@ -145,6 +145,7 @@ already has, and link to it or build on it rather than copy it.
 | 114 | 123 | Boss raid: a giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge. | Play | tool | planned |
 | 115 | 124 | Word of the block: a daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak. | Play | tool | planned |
 | 116 | 125 | Chain scavenger hunt: ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge. | Play | tool | planned |
+| 117 | 126 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

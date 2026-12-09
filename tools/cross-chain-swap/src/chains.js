@@ -60,13 +60,29 @@ export const CHAINS = Object.freeze({ ...KOINOS, ...EVM, ...KOINOS_MAINNET, ...E
 export const isMainnet = (chain) => chain?.network === 'mainnet';
 
 /**
- * Refuses a NEW lock on a mainnet while the switch is off. Claims, refunds and payOut are never refused here, so
- * coins already locked can always be finished or sent back. The options are for tests only.
+ * On a mainnet, the swap contract must be the one listed for that chain (DEPLOYMENTS), never another address, even one
+ * running the same code: a copy put there by other creation code can hold planted locks (audit AFP-O01). An offer link
+ * names its contracts, so every page check and every new lock goes through this. Test networks take any address
+ * whose code checks out. The deployments option is for tests only.
  */
-export function assertCanLock(chain, { swaps = MAINNET.swaps, deployments = DEPLOYMENTS } = {}) {
+export function assertListedContract(chain, address, { deployments = DEPLOYMENTS } = {}) {
+  if (!chain || chain.network !== 'mainnet') return;
+  const listed = deployments[chain.key];
+  if (!listed) throw new Error(`No swap contract is listed for ${chain.label} yet. Nothing was sent.`);
+  const same = chain.kind === 'evm' ? String(address ?? '').toLowerCase() === listed.toLowerCase() : String(address ?? '') === listed;
+  if (!same) throw new Error(`On ${chain.label} only the swap contract ${listed} is used, never another address. Don't use this offer.`);
+}
+
+/**
+ * Refuses a NEW lock on a mainnet while the switch is off, or into any contract but the listed one (contract: the
+ * address the lock goes to). Claims, refunds and payOut are never refused here, so coins already locked can always
+ * be finished or sent back. The swaps and deployments options are for tests only.
+ */
+export function assertCanLock(chain, { swaps = MAINNET.swaps, deployments = DEPLOYMENTS, contract } = {}) {
   if (!chain || (chain.network !== 'test' && chain.network !== 'mainnet')) throw new Error('Unknown network. Nothing was sent.');
   if (chain.network === 'mainnet' && !swaps) throw new Error('Mainnet swaps are switched off for now: no real money can be locked here yet. Nothing was sent.');
   if (chain.network === 'mainnet' && !deployments[chain.key]) throw new Error(`No swap contract is listed for ${chain.label} yet. Nothing was sent.`);
+  if (contract !== undefined) assertListedContract(chain, contract, { deployments });
 }
 
 /** The chains one swap may use: all on test networks, or (switch on) all on mainnets that have a listed contract. */
