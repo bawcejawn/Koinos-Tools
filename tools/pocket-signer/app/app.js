@@ -272,6 +272,7 @@ function showSaved() {
   $('saved-box').hidden = !saved;
   $('saved-address').textContent = saved?.address ?? '';
   $('save-fingerprint').disabled = !possible;
+  $('fingerprint-box').hidden = !possible; // no passkey support here: no offer that cannot work
   // Plain to find (Carl, 2026-12-09): a tip before the key is open, the offer in plain view after.
   $('fingerprint-tip').hidden = Boolean(saved) || !possible;
   const thisOne = Boolean(saved && session && saved.address === session.address);
@@ -309,14 +310,11 @@ $('save-fingerprint').addEventListener('click', async () => {
   say('fingerprint-status', 'Follow your phone: touch the fingerprint reader…');
   try {
     await saveWithFingerprint(s);
-    if (session === s) {
-      say('fingerprint-status', 'Saved. Next time, press "Open with fingerprint".', 'ok');
-      showSaved();
-    }
+    if (session === s) say('fingerprint-status', ''); // the "saved" note says it
   } catch (e) {
     if (session === s) say('fingerprint-status', plain(e), 'bad');
   } finally {
-    $('save-fingerprint').disabled = !fingerprintPossible();
+    showSaved(); // also when Disconnect came while the phone was asking
   }
 });
 

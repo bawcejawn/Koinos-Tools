@@ -86,8 +86,7 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
     await openWith(wif);
     assert.equal(await page.isVisible('#save-fingerprint'), true, 'the button is in plain view, not folded away');
     await page.click('#save-fingerprint');
-    await page.waitForFunction(() => /^Saved\./.test(document.querySelector('#fingerprint-status').textContent));
-    assert.equal(await page.isVisible('#fingerprint-saved'), true, 'says this key is saved');
+    await page.waitForSelector('#fingerprint-saved:not([hidden])');
     assert.equal(await page.isVisible('#save-fingerprint'), false, 'no second save of the same key');
     const s = await stored();
     assert.ok(s.includes(STORE_KEY));
@@ -112,6 +111,8 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
     const other = () => new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getPrivateKey('wif');
     await page.click('#disconnect');
     await openWith(other());
+    assert.equal(await page.isVisible('#save-fingerprint'), true, 'another wallet can be saved');
+    assert.equal(await page.isVisible('#fingerprint-saved'), false, 'and is not called saved');
     await page.click('#save-fingerprint');
     assert.match(await page.textContent('#fingerprint-status'), /replaces the key saved before/);
     assert.equal(await stored(), before, 'one press replaces nothing');
@@ -200,6 +201,16 @@ test('Pocket Signer fingerprint lock and locked backup', { timeout: 5 * 60_000 }
     await page.click('#forget-saved');
     assert.equal(await page.isVisible('#saved-box'), false);
     assert.ok(!(await stored()).includes(STORE_KEY));
+    assert.equal(await page.isVisible('#fingerprint-tip'), true, 'the one-touch tip is back');
+  });
+
+  await t.test('a browser with no passkeys gets no fingerprint tip or offer', async () => {
+    await page.addInitScript(() => { delete window.PublicKeyCredential; });
+    await page.reload();
+    assert.equal(await page.isVisible('#fingerprint-tip'), false);
+    await openWith(wif);
+    assert.equal(await page.isVisible('#fingerprint-box'), false);
+    assert.equal(await page.isVisible('#backup-box'), true, 'the backup is still offered');
     assert.deepEqual(problems, []);
   });
 });
