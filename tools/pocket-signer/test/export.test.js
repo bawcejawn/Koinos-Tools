@@ -3,12 +3,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { exportSite, importClosure, importMapHash } from '../src/export.js';
+import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256 } from '../src/export.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -32,7 +32,32 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
       assert.doesNotMatch(text, /\bimport\s*\(\s*['"]https?:/, `${f} imports nothing from outside`);
     }
     assert.ok(!existsSync(join(out, 'sw.js')), 'no service worker yet');
+    // version.json: the source commit and the sha256 of every other file, so anyone can check what is live.
+    const version = JSON.parse(readFileSync(join(out, 'version.json'), 'utf8'));
+    assert.match(version.commit, /^([0-9a-f]{40}|unknown)$/);
+    assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json').sort());
+    for (const [f, hash] of Object.entries(version.files)) assert.equal(hash, sha256(readFileSync(join(out, f))), f);
+    assert.equal(version.files['lib/koilib/koinos.min.js'], LIB_SHA256['koilib/koinos.min.js']);
   } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('the export refuses a koilib or long that is not the pinned build', () => {
+  buildSite();
+  const lib = mkdtempSync(join(tmpdir(), 'pocket-lib-'));
+  const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
+  try {
+    for (const f of LIB) cpSync(join(ROOT, 'site', 'lib', f), join(lib, f));
+    for (const f of Object.keys(LIB_SHA256)) {
+      const good = readFileSync(join(lib, f));
+      writeFileSync(join(lib, f), Buffer.concat([good, Buffer.from('\n;globalThis.stolen = 1;\n')]));
+      assert.throws(() => exportSite({ out, lib }), /not the pinned build/, f);
+      writeFileSync(join(lib, f), good);
+    }
+    assert.ok(exportSite({ out, lib, commit: 'a'.repeat(40) }).includes('version.json'));
+  } finally {
+    rmSync(lib, { recursive: true, force: true });
     rmSync(out, { recursive: true, force: true });
   }
 });
@@ -75,4 +100,10 @@ test('the ?koin= link for test chains only works when the page runs on this comp
   assert.match(app, /const TEST_KOIN = TEST_ALLOWED \? new URLSearchParams\(location\.search\)\.get\('koin'\) : null;/);
   assert.match(app, /chainId === MAINNET_CHAIN_ID \? KOIN_MAINNET : \(TEST_KOIN \|\| /);
   assert.equal(app.match(/TEST_KOIN/g).length, 2, 'used in one place only');
+});
+
+test('the address-bar check sits right above the key box, every time', () => {
+  const html = readFileSync(join(ROOT, 'tools/pocket-signer/app/index.html'), 'utf8');
+  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.github\.io<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
+  assert.equal(html.match(/address-check/g).length, 1);
 });

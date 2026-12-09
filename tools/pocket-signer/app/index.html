@@ -30,7 +30,6 @@
     <section class="app-card link-card" id="link-card" aria-labelledby="link-title" hidden>
       <h2 id="link-title">Connected to <span id="link-name"></span></h2>
       <p>This tab is linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. Your key stays here: you check every request below and press Sign yourself.</p>
-      <p class="hint">Before you type your key, check the address bar says <strong>pocket-signer.github.io</strong>. If it says anything else, close the tab.</p>
       <p class="status" id="link-status" role="status"></p>
     </section>
 
@@ -47,6 +46,7 @@
     <section class="app-card" id="open-card" aria-labelledby="open-title">
       <h2 id="open-title">Open your key</h2>
       <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
+      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.github.io</strong>. If it says anything else, close the tab.</p>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>

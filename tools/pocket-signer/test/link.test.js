@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Provider, Signer, Transaction, utils } from 'koilib';
 import { MAINNET_CHAIN_ID, KOIN_MAINNET, newKey } from '../src/pocket.js';
-import { APP_ORIGINS, MAX_REQUEST_BYTES, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage } from '../src/link.js';
+import { ACTION_KINDS, APP_ORIGINS, MAX_REQUEST_BYTES, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage } from '../src/link.js';
 
 const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==';
 
@@ -78,6 +78,10 @@ test('a page\'s transaction is signed only when it is this key\'s, on mainnet, a
   two.operations[0].upload_contract = { contract_id: s.address, bytecode: 'AA' };
   await refuse(two, /does not sign/);
   await refuse({ ...structuredClone(tx), operations: [{ set_system_call: { call_id: 1 } }] }, /does not sign/);
+  // A page can never upload code to the person's account (that hands the account to the code):
+  await refuse({ ...structuredClone(tx), operations: [{ upload_contract: { contract_id: s.address, bytecode: 'AA' } }] }, /upload a contract/);
+  await refuse({ ...structuredClone(tx), operations: [tx.operations[0], { upload_contract: { contract_id: s.address, bytecode: 'AA' } }] }, /upload a contract/);
+  assert.deepEqual([...ACTION_KINDS], ['call_contract']);
   await refuse({ ...structuredClone(tx), operations: [{ call_contract: 'x' }] }, /does not sign/);
   await refuse({ ...structuredClone(tx), operations: [{}] }, /does not sign/);
 

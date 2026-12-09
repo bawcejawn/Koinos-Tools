@@ -54,6 +54,9 @@ function onMessage(event) {
   if (!m || typeof m !== 'object' || m.protocol !== PROTOCOL || typeof m.type !== 'string') return;
   if (link.win && event.source !== link.win && m.type !== 'hello') return;
   if (m.type === 'hello') {
+    // Another Pocket Signer tab never takes over a live link, so it cannot change which address this page thinks is
+    // shared (A Few Pools review, 2026-12-09). A new tab links up only when the linked one is gone.
+    if (link.win && !link.win.closed && event.source !== link.win) return;
     const isNew = link.win !== event.source;
     link.win = event.source;
     link.hellosSeen = true;

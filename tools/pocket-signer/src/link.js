@@ -39,8 +39,12 @@ export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
 export const MAX_REQUEST_BYTES = 64 * 1024;
 const MAX_OPERATIONS = 20;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** The kinds of action a page may ask Pocket Signer to sign: a contract call, or uploading a contract. */
-export const ACTION_KINDS = Object.freeze(['call_contract', 'upload_contract']);
+/**
+ * The kinds of action a page may ask Pocket Signer to sign: contract calls only. Uploading code to an account hands
+ * that account to the code, so a linked page can never ask for it (A Few Pools review, 2026-12-09): set up contracts
+ * with Kondor.
+ */
+export const ACTION_KINDS = Object.freeze(['call_contract']);
 
 /** A page on this computer (the tests): http on localhost or 127.0.0.1, any port. */
 export function isLocalOrigin(origin) {
@@ -93,6 +97,7 @@ export async function checkRequestedTransaction(transaction, { address, chainIds
   // one of them, which may not be the one the box describes. Changing the chain's system settings is never signed.
   for (const op of ops) {
     const keys = isObject(op) ? Object.keys(op) : [];
+    if (keys.length === 1 && keys[0] === 'upload_contract') throw new SaidHere('The page asked to upload a contract to your account. Pocket Signer never does that for a page: setting up a contract takes Kondor. Nothing was signed.');
     if (keys.length !== 1 || !ACTION_KINDS.includes(keys[0]) || !isObject(op[keys[0]])) throw new SaidHere('The page sent an action Pocket Signer does not sign. Nothing was signed.');
   }
   const h = tx.header;

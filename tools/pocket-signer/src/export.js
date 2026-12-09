@@ -8,6 +8,7 @@
 // the tool code it imports (found by following its imports, nothing else), and this site's public lists for
 // the "Check before you sign" box. Nothing is loaded from any other site.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,6 +18,14 @@ import { SITE_FILES } from '../../wallet-scanner/src/scanner.js';
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const APP_FILES = ['index.html', 'app.js', 'pocket.css'];
 export const LIB = ['long/index.js', 'long/LICENSE', 'koilib/koinos.min.js', 'koilib/koinos.min.js.LICENSE.txt', 'koilib/LICENSE'];
+// The exact koilib and long builds the page may ship (koilib 10.0.0, long 5.3.2). The export refuses any other
+// bytes, so nothing that runs during an install can swap the code that holds the key (A Few Pools review,
+// 2026-12-09). Updating either library means updating these on purpose.
+export const LIB_SHA256 = Object.freeze({
+  'koilib/koinos.min.js': '4489a8f4bc28c778adad61fcaff42853cac113cdea67004ef53f241ccf7364d0',
+  'long/index.js': 'ea6da8d5fff04abc358b94488dbbb7eeb46e5027cc05303b1761cea94bef7821',
+});
+export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 export const SHARED = [['assets/style.css', 'assets/style.css'], ['assets/koilib-global.js', 'assets/koilib-global.js']];
 const IMPORTMAP = /<script type="importmap">([^<]*)<\/script>/;
 
@@ -29,6 +38,15 @@ Do not edit these files here. They are made from the source in https://github.co
 (tools/pocket-signer/, tested there) by \`npm run pocket-signer:export\`.
 
 MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache licenses).
+\`version.json\` lists the source commit and the sha256 of every file published here.
+
+## Rules for this site
+
+- This organization has exactly ONE repo with GitHub Pages turned on: this one. Every Pages site of an organization
+  shares one web origin, and a page on the same origin could reach into an open key tab.
+- One owner, 2FA required, no other members or outside collaborators, and no GitHub App that can write here.
+- The site is built from a pinned Koinos-Tools commit (\`.github/workflows/publish.yml\`); moving the pin is a pull
+  request here, merged by the owner.
 `;
 
 /** Every file of this repo that `entry` imports, following relative imports (bare names like 'koilib' are left). */
@@ -59,9 +77,22 @@ export function importMapHash(html) {
   return createHash('sha256').update(m[1]).digest('base64');
 }
 
-export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib') } = {}) {
+/** The Koinos-Tools commit being exported, or 'unknown' outside a git checkout. */
+function sourceCommit(root) {
+  try {
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return /^[0-9a-f]{40}$/.test(sha) ? sha : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), commit = sourceCommit(root) } = {}) {
   if (!out) throw new TypeError('out is required');
   for (const f of LIB) if (!existsSync(join(lib, f))) throw new Error(`site/lib/${f} is missing: run "npm run build:site" first`);
+  for (const [f, want] of Object.entries(LIB_SHA256)) {
+    if (sha256(readFileSync(join(lib, f))) !== want) throw new Error(`site/lib/${f} is not the pinned build (sha256 differs). Nothing was exported.`);
+  }
   const app = join(root, 'tools', 'pocket-signer', 'app');
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -96,6 +127,9 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   put('README.md', README);
   put('LICENSE', readFileSync(join(root, 'LICENSE')));
   put('.nojekyll', '');
+  // What is live, so anyone can check it: the source commit and every file's sha256.
+  const hashes = Object.fromEntries(written.slice().sort().map((f) => [f, sha256(readFileSync(join(out, f)))]));
+  put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://github.com/bawcejawn/Koinos-Tools', commit, files: hashes }, null, 2)}\n`);
   return written.sort();
 }
 

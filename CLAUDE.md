@@ -134,6 +134,15 @@ tool"). `site/assets/pocket-link.js` opens it in its own tab from a click and ta
 person checked in Pocket Signer's own box and signed there; the key never comes to this site. Pocket Signer answers
 only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), refuses any other opener, and signs a
 page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
+Same-origin rules (A Few Pools review, 2026-12-09): every Pages site of one GitHub account or organization shares one
+origin, and a page on the same origin can script the key tab. So the `Pocket-Signer` organization has exactly one repo
+with Pages on (`pocket-signer.github.io`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
+`https://bawcejawn.github.io` is allowed only for Koinos Tools: no other `bawcejawn` repo may have Pages turned on (or
+Koinos Tools moves to its own domain, and only that is allowed). A linked page may ask only for contract calls, never
+a contract upload. The key page is published from a pinned Koinos-Tools commit (`publish.yml` in the Pocket Signer
+repo), never from `main` on a timer, so a merge here changes nothing live until that pin moves; its export checks the
+koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
+
 Pages that sign never call `window.kondor.getSigner` themselves: they use `walletSigner(address)` and
 `walletReady()` from `site/assets/wallet.js` (Kondor or Pocket Signer, whichever the person connected;
 `tests/wallet-bar.test.js` checks every page).
