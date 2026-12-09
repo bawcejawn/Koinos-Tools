@@ -1,4 +1,4 @@
-# Pocket Signer (item 108)
+# Pocket Signer (item 126)
 
 Open your own Koinos key on your phone, sign with a check before every signature, then disconnect. An extra
 way in for phone users, next to wallets such as Kondor and Koin Vault. Nothing is kept on any server: there is

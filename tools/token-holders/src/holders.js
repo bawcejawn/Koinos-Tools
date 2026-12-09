@@ -311,6 +311,8 @@ export function summarize(progress, info, { top = LIMITS.top } = {}) {
     decimals: info.decimals,
     totalSupply: supply.toString(),
     complete: isComplete(progress),
+    // Shares are only shown once the holders found own most of the supply (UX fix 10); see ENOUGH_HELD.
+    enough: isComplete(progress) || share(held, base) >= ENOUGH_HELD,
     historyRead: entriesRead(progress),
     historyTotal: progress.top ?? 0,
     holderCount: rows.length,
@@ -327,12 +329,17 @@ export function summarize(progress, info, { top = LIMITS.top } = {}) {
 }
 
 // A plain-words line about concentration, for people who do not read percentages.
+/** Holders found must own at least this share of the supply before concentration numbers are shown. */
+export const ENOUGH_HELD = 0.9;
+
 export function concentrationWords(summary) {
   const c = summary.concentration;
   if (!summary.holderCount) return 'No holders found yet.';
   if (c.top1 > 0.5) return 'Very concentrated: one account holds more than half of the supply.';
   if (c.toHalf !== null && c.toHalf <= 5) return `Very concentrated: ${c.toHalf} accounts together hold more than half of the supply.`;
   if (c.top10 > 0.5) return 'Concentrated: the 10 largest accounts hold more than half of the supply.';
+  // The lines above stay true as more is read (shares only grow). "Spread out" needs most of the supply found.
+  if (summary.enough === false) return 'Not enough read yet to say how spread out it is: press Read further back.';
   if (c.toHalf !== null) return `Spread out: it takes ${c.toHalf} accounts to hold more than half of the supply.`;
   return 'The accounts found so far hold less than half of the supply: read further back for a full picture.';
 }

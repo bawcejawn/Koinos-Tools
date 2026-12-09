@@ -7,13 +7,14 @@
 export const TOPICS = {
   wallet: [
     { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes'] },
-    { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof'] },
+    { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety'] },
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names'] },
   ],
   trading: [
     { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
     { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
-    { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links', 'cross-chain-swap'] },
+    { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links'] },
+    { id: 'advanced', label: 'Advanced (practice only)', ids: ['cross-chain-swap'] },
   ],
   create: [
     { id: 'launch', label: 'Launch and lock a token', ids: ['token-launch', 'token-lock'] },
@@ -22,7 +23,7 @@ export const TOPICS = {
   ],
   network: [
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
-    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker'] },
+    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker', 'this-week'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [

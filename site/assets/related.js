@@ -4,7 +4,7 @@ export const WALLET_PAGES = [
   ['wallet-scanner', 'Safety scan', 'address'],
   ['portfolio', 'Portfolio', 'address'],
   ['wallet-history', 'History', 'address'],
-  ['allowances', 'Allowances', 'owner'],
+  ['allowances', 'Allowances', 'address'],
   ['koincity-stakes', 'KoinCity stakes', 'address'],
   ['liquidity-positions', 'Pool shares', 'address'],
 ];
@@ -46,7 +46,7 @@ export const WALLET_TABS = [
   ['koincity-stakes', '🏙️', 'KoinCity', 'address'],
   ['wallet-history', '📜', 'History', 'address'],
   ['wallet-scanner', '🛡️', 'Safety', 'address'],
-  ['allowances', '✋', 'Approvals', 'owner'],
+  ['allowances', '✋', 'Approvals', 'address'],
 ];
 
 /** The tab links for `address` (may be empty: then the tabs open the pages without one). */

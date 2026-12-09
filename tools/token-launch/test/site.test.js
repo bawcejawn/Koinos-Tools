@@ -71,3 +71,20 @@ test('the Pages workflow builds the template before the site, and CI runs the en
   assert.ok(pages.indexOf('run: npm run build:token-contract') < pages.indexOf('run: npm run build:site'));
   assert.match(read('.github/workflows/ci.yml'), /run: npm run test:token-launch/);
 });
+
+test('UX fix 7: bad values are caught as the person types, and the KOIN needed is shown at the top', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { readLaunchForm } = await import('../src/launch.js');
+  const owner = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+  const bad = readLaunchForm({ name: 'A', symbol: 'A', supply: '-5', decimals: '99', buyTax: '50', sellTax: '0', owner }).problems;
+  assert.ok(bad.some((p) => /^Decimals:/.test(p)));
+  assert.ok(bad.some((p) => /^Buy tax:/.test(p)));
+  assert.ok(readLaunchForm({ name: 'A', symbol: 'A', supply: '-5', decimals: '8', buyTax: '0', sellTax: '0', owner }).problems.some((p) => /^Total supply/.test(p)));
+  const app = readFileSync(new URL('../../../site/token-launch/app.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../../../site/token-launch/index.html', import.meta.url), 'utf8');
+  for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax']) assert.match(app, new RegExp(`'?${id}'?: /`), id);
+  assert.match(app, /addEventListener\('input', \(\) => \{ touched\.add\(id\); liveCheck\(\); \}\)/);
+  assert.match(page, /id="form-check"[^>]*aria-live="polite"/);
+  assert.match(page, /id="launch-cost"/);
+  assert.match(app, /You will need about \$\{koin\.toLocaleString\('en-US'\)\} KOIN in the new token account/);
+});

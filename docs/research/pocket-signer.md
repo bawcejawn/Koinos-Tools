@@ -1,6 +1,6 @@
 # Pocket Signer: research
 
-## Item 108: Pocket Signer
+## Item 126: Pocket Signer
 
 Carl, 2026-12-08: phone users need an easy way into his apps and onto Koinos when browser wallets do not
 work. An extra tool next to Koin Vault and Kondor, never a replacement. Carl never runs or holds anyone's

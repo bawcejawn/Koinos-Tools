@@ -152,6 +152,9 @@ function code(text) {
 
 function render(view) {
   showRelated(document.getElementById('related'), view.owner, 'allowances', view.network === 'mainnet' ? 'mainnet' : el.network.value);
+  // Item 75: an email alert for new approvals, set up for this wallet.
+  const alertLink = document.getElementById('approval-alert');
+  if (alertLink) alertLink.href = `../event-recipes/?recipe=approvals&address=${encodeURIComponent(view.owner)}`;
   el.results.hidden = false;
   el.rows.replaceChildren();
   const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';
@@ -309,8 +312,10 @@ function withTimeout(promise, ms, message) {
   ]).finally(() => clearTimeout(timer));
 }
 
-// A wallet address in the link (?owner=1...) is filled in, but nothing runs until a click.
-const fromLink = new URLSearchParams(location.search).get('owner');
+// A wallet address in the link (?address=1..., like every wallet page; the old ?owner= still works) is filled in,
+// but nothing runs until a click.
+const linkParams = new URLSearchParams(location.search);
+const fromLink = linkParams.get('address') ?? linkParams.get('owner');
 if (fromLink && isAddress(fromLink)) el.owner.value = fromLink;
 const networkFromLink = new URLSearchParams(location.search).get('network');
 if (networkFromLink === 'local') {

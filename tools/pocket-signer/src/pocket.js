@@ -1,4 +1,4 @@
-// Pocket Signer (item 108): a person opens THEIR OWN Koinos key on THEIR OWN phone, signs, then disconnects.
+// Pocket Signer (item 126): a person opens THEIR OWN Koinos key on THEIR OWN phone, signs, then disconnects.
 // Carl approved a key box on Pocket Signer's own site only (2026-12-08). This file is the part that holds the key.
 //
 // Safety rules this file keeps:

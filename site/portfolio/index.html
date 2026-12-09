@@ -6,7 +6,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Portfolio · Koinos Tools</title>
   <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="goal.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -37,6 +39,7 @@
       <li>Click <strong>Show portfolio</strong> and wait a few seconds.</li>
       <li>Read the total, then each token. Amber or red notes mean a value is not what it seems.</li>
       <li>Missing a token? Open <strong>Also check these tokens</strong>, paste its address, and click again.</li>
+      <li>Optional: name a savings goal, like 500 KOIN, and watch the bar fill.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Prices are a guide, not advice.</p>
 
@@ -67,6 +70,33 @@
       <button id="show" type="button">Show portfolio</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="goal" class="goal-card" aria-label="Savings goal">
+      <h2>Savings goal</h2>
+      <p class="hint">A name and a number, kept in this browser only. It is not sent anywhere.</p>
+      <div class="form">
+        <label for="goal-name">Goal</label>
+        <input id="goal-name" type="text" maxlength="40" placeholder="Reach 500 KOIN" autocomplete="off" spellcheck="false">
+        <label for="goal-target">Target</label>
+        <input id="goal-target" type="text" inputmode="decimal" maxlength="16" placeholder="500" autocomplete="off" spellcheck="false">
+        <label for="goal-unit">Count it in</label>
+        <select id="goal-unit">
+          <option value="koin">KOIN</option>
+          <option value="usd">US dollars</option>
+        </select>
+        <p class="actions">
+          <button id="goal-save" type="button">Save goal</button>
+          <button id="goal-sample" type="button" class="secondary">Try 120 of 500 KOIN</button>
+          <button id="goal-clear" type="button" class="secondary">Clear goal</button>
+        </p>
+      </div>
+      <p id="goal-status" class="result" role="status" aria-live="polite"></p>
+      <div id="goal-bar-wrap" hidden>
+        <p id="goal-caption"></p>
+        <div id="goal-track" class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        <p id="goal-cheer" class="goal-cheer" hidden></p>
+      </div>
+    </section>
 
     <section id="results" hidden>
       <p id="related" class="hint related"></p>

@@ -57,6 +57,9 @@ test('readPeople: one per line, names and fixed amounts, no doubles, at most 20'
   assert.throws(() => readPeople(''), /Add the people/);
   assert.throws(() => readPeople('Sam\nsam'), /twice/);
   assert.throws(() => readPeople('12'), /Give each person a name/);
+  assert.throws(() => readPeople('Bad: abc'), /not an amount/);
+  assert.throws(() => readPeople('Neg: -5'), /not an amount/);
+  assert.throws(() => readPeople('Sam:'), /not an amount/);
   assert.throws(() => readPeople(': 12'), /Give each person a name/);
   assert.throws(() => readPeople(Array.from({ length: 21 }, (_, i) => `P${i}`).join('\n')), /at most 20/);
   assert.equal(cleanLabel('Sam~x‮'), 'Sam x');

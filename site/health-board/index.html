@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Network health: nodes and block producers · Koinos Tools</title>
   <meta name="description" content="Is Koinos running well right now? Checks the public Koinos nodes and block producers, with alerts, and keeps the ranked public node list apps use to switch nodes.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -188,6 +189,7 @@ const head = await client.call('chain.get_head_info');</pre></div>
       <div class="code"><button type="button" class="copy" data-copy="run-order">Copy</button><pre id="run-order">npm run rpc-nodes</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Health check code and tests</a>,
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
+      <p class="egg"><a href="https://sams-koinos-book.github.io/?egg=night-owl" target="_blank" rel="noopener" aria-label="Who is up all night?" title="Who is up all night?">🦉</a></p>
     </details>
   </main>
   <footer>

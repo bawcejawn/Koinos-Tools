@@ -5,7 +5,7 @@ on:
     branches: [main]
   schedule:
     # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/) and New on Koinos (site/new-on-koinos/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
+    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/) and This week on Koinos (site/this-week/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
@@ -36,7 +36,8 @@ jobs:
     needs: test
     if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # the data steps have their own limits (token grades 8, This week 2 + 5 minutes); this leaves room for the rest
+    timeout-minutes: 22
     permissions:
       contents: read
       issues: read
@@ -52,6 +53,8 @@ jobs:
       - run: npm run build:escrow-contract
       # The gift links page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:gift-contract
+      # The airdrop claims page uploads this build once per network (its SHA-256 is pinned in its code).
+      - run: npm run build:claims-contract
       # The launch token template the token-launch page uploads, built with the pinned compiler. The page
       # checks its SHA-256 against the fingerprint pinned in its code (and CI checks wasm.sha256).
       - run: npm run build:token-contract
@@ -129,6 +132,11 @@ jobs:
         run: >-
           npm run chain-memory:refresh -- --out site/lib/chain-memory/mainnet
           --previous "$BASE/lib/chain-memory/mainnet/"
+      # No network: Koinos facts for AI helpers (item 66), remade from the refreshed chain memory and this
+      # site's checked lists, next to the memory files (koinos-facts.json and koinos-facts.md).
+      - name: Koinos facts for AI helpers, from the refreshed chain memory (no network)
+        continue-on-error: true
+        run: npm run ai-facts -- --memory site/lib/chain-memory/mainnet
       - name: Same-name tokens from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
@@ -148,6 +156,28 @@ jobs:
       - name: New on Koinos, from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
+      # This week on Koinos (site/this-week/), step 1: put the file the site published last time in place, so if the
+      # update below fails or is stopped, the same file is published again and no saved history is lost.
+      - name: This week on Koinos, the published file (read only)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir -p site/this-week/data
+          curl -fsS --max-time 30 --retry 3 "$BASE/this-week/data/week.json" -o site/this-week/data/week.json || rm -f site/this-week/data/week.json
+      # Step 2, READ ONLY: the irreversible mainnet blocks since then, the Koinos Fund, names for the busiest contracts
+      # and, once a day, KoinDX's public pair list. Replaces the file only when it finishes (about 3 minutes at most).
+      - name: This week on Koinos (read only)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          prev=""
+          if [ -f site/this-week/data/week.json ]; then prev="--previous site/this-week/data/week.json"; fi
+          npm run this-week -- --out site/this-week/data $prev --budget 150
+      - name: This week on Koinos, no half-written file is published
+        if: ${{ !cancelled() }}
+        run: rm -f site/this-week/data/week.json.part
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: health-issue-plan

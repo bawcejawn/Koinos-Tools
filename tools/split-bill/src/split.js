@@ -50,10 +50,20 @@ export function readPeople(text) {
     const line = raw.trim();
     if (!line) continue;
     if (/^[:=\s]*[\d,.]+$/.test(line)) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
-    const m = /^(.*?)\s*[:=]\s*(\d[\d,]*(?:\.\d+)?)$/.exec(line);
-    const who = cleanLabel(m ? m[1] : line);
+    const labeled = /^(.*?)\s*[:=]\s*(.*)$/.exec(line);
+    if (labeled) {
+      const who = cleanLabel(labeled[1]);
+      const rawAmount = labeled[2].trim();
+      if (!who) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
+      if (!/^\d[\d,]*(?:\.\d+)?$/.test(rawAmount)) {
+        throw new Error(`"${cleanNote(line, 40)}" is not an amount. Write a name on its own line, or Name: 12.5. Words and minus amounts are not allowed.`);
+      }
+      people.push({ who, amount: rawAmount.replace(/,/g, '') });
+      continue;
+    }
+    const who = cleanLabel(line);
     if (!who) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
-    people.push({ who, amount: m ? m[2].replace(/,/g, '') : null });
+    people.push({ who, amount: null });
   }
   if (people.length === 0) throw new Error('Add the people who are in, one per line.');
   if (people.length > LIMITS.people) throw new Error(`One bill can have at most ${LIMITS.people} people.`);

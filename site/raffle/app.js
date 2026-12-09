@@ -2,7 +2,7 @@
 // The entry list stays in this browser. Everything from a file, the person or the chain is shown with
 // textContent, never as HTML.
 
-import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
+import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
 import { BLOCK_MS, NETWORKS, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,40 @@ function stopWaiting() {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['lock', 'draw', 'network', 'custom-url', 'entries-file']) $(id).disabled = busy;
+  for (const id of ['lock', 'draw', 'network', 'custom-url', 'entries-file', 'prize', 'host-name', 'who', 'how', 'free-entry', 'sample-rules']) $(id).disabled = busy;
+}
+
+function rulesFields() {
+  return {
+    prize: $('prize').value,
+    host: $('host-name').value,
+    who: $('who').value,
+    how: $('how').value,
+    free: $('free-entry').checked,
+  };
+}
+
+function rulesAreBlank() {
+  const f = rulesFields();
+  return !f.prize.trim() && !f.host.trim() && !f.who.trim() && !f.how.trim() && !f.free;
+}
+
+function previewRules() {
+  if (rulesAreBlank()) {
+    $('rules-box').hidden = true;
+    $('rules').textContent = '';
+    $('rules-status').textContent = 'Fill in the prize and tick Entry is free. A sample is one click.';
+    return;
+  }
+  try {
+    $('rules').textContent = officialRulesText(rulesFields());
+    $('rules-box').hidden = false;
+    $('rules-status').textContent = 'Rules ready. They are added to the post when you lock the list.';
+  } catch (e) {
+    $('rules-box').hidden = true;
+    $('rules').textContent = '';
+    $('rules-status').textContent = e.message;
+  }
 }
 
 function nodeError(e) {
@@ -88,6 +121,18 @@ $('entries-file').addEventListener('change', async () => {
   showCount();
 });
 for (const id of ['winners', 'hash', 'start', 'custom-url']) $(id).addEventListener('input', changed);
+for (const id of ['prize', 'host-name', 'who', 'how']) $(id).addEventListener('input', () => { changed(); previewRules(); });
+$('free-entry').addEventListener('change', () => { changed(); previewRules(); });
+$('sample-rules').addEventListener('click', () => {
+  $('prize').value = '3 stickers';
+  $('host-name').value = 'Sam';
+  $('who').value = 'Anyone. One entry each.';
+  $('how').value = 'Reply with your @name. No purchase and no payment.';
+  $('free-entry').checked = true;
+  changed();
+  previewRules();
+});
+previewRules();
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
   changed();
@@ -110,19 +155,29 @@ function shareLink(net, hash, start, n) {
 $('lock').addEventListener('click', async () => {
   if (state.busy) return;
   changed();
+  let net;
+  let rules;
+  let ids;
+  let n;
+  try {
+    net = pickNetwork();
+    rules = officialRulesText(rulesFields());
+    ids = entries();
+    n = winners();
+  } catch (e) {
+    say('lock-status', nodeError(e), 'bad');
+    return;
+  }
   setBusy(true);
   say('lock-status', 'Reading the newest block…');
   try {
-    const net = pickNetwork();
-    const ids = entries();
-    const n = winners();
     const { canonical, hashHex } = await hashEntries(ids);
     const head = await readHead(net.rpc);
     const start = startHeight(head.height);
     const startTime = head.time + (start - head.height) * BLOCK_MS;
     state.canonical = canonical;
     state.hash = hashHex;
-    $('announce').textContent = announcementText({ hash: hashHex, start, winners: n, entries: ids.length, networkLabel: net.label, link: shareLink(net, hashHex, start, n), startTime });
+    $('announce').textContent = announcementText({ hash: hashHex, start, winners: n, entries: ids.length, networkLabel: net.label, link: shareLink(net, hashHex, start, n), startTime, rules });
     $('announce-box').hidden = false;
     $('hash').value = hashHex;
     $('start').value = String(start);

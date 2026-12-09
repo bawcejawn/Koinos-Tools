@@ -5,11 +5,13 @@ import { CHAPTERS, SUBTITLE, TITLE } from './chapters.js';
 import { describeScene, drawScene } from './art.js';
 import { TOYS } from './toys.js';
 import { chapterStatus, nextMove } from './logic.js';
-import { ACTIONS, bonusBox, outLink, setContext } from './actions.js';
+import { ACTIONS, bonusBox, eggBox, outLink, setContext } from './actions.js';
 import * as Ledger from './ledger.js';
 import { loadGuest, saveGuest, warning } from './guest-wallet.js';
 import { connectKoinos } from '../assets/wallet.js';
 import { TOOLS_BASE } from './where.js';
+import { coins as realCoins, realBalances } from './real.js';
+import { shuffledOptions } from './quiz-order.js';
 
 const STORE = 'koinos-tools.book.v1';
 const PRACTICE = 'koinos-tools.book.practice.v1';
@@ -44,13 +46,13 @@ function loadProgress() {
     const saved = JSON.parse(storage()?.getItem(STORE) ?? '{}');
     const list = (x) => new Set(Array.isArray(x) ? x.filter((s) => typeof s === 'string' && PAGE_ID.test(s)) : []);
     const last = typeof saved.last === 'string' && PAGE_ID.test(saved.last) ? saved.last : null;
-    return { stars: list(saved.stars), skipped: list(saved.skipped), last };
+    return { stars: list(saved.stars), skipped: list(saved.skipped), opened: list(saved.opened), last };
   } catch {
-    return { stars: new Set(), skipped: new Set(), last: null };
+    return { stars: new Set(), skipped: new Set(), opened: new Set(), last: null };
   }
 }
 function saveProgress() {
-  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped], last: progress.last })); } catch { /* private mode */ }
+  try { storage()?.setItem(STORE, JSON.stringify({ stars: [...progress.stars], skipped: [...progress.skipped], opened: [...progress.opened], last: progress.last })); } catch { /* private mode */ }
 }
 const quizCount = () => pages.filter((p) => p.quiz).length;
 // Stars count only for quizzes in this edition of the book (an older edition had other quizzes).
@@ -82,8 +84,10 @@ const ctx = {
     if (fresh) {
       ledger = Ledger.newLedger(w.address);
       saveLedger();
+      realBal = null;
     }
     drawWalletBar();
+    if (fresh) refreshReal();
   },
   commit(cheer = false) {
     syncChapters();
@@ -101,14 +105,31 @@ const ctx = {
     if (i !== -1) go(i);
   },
   connectKondor: connectKoinos,
+  refreshReal: () => refreshReal(),
 };
+
+// The wallet's REAL coins on Koinos (read from the node, never signed): shown next to the practice coins.
+let realBal = null;
+let realFor = null;
+async function refreshReal() {
+  if (!wallet || !globalThis.Contract) return;
+  const account = wallet.address;
+  try {
+    const got = await realBalances({ koilib: globalThis, account });
+    if (got && wallet?.address === account) {
+      realBal = got;
+      realFor = account;
+      drawWalletBar();
+    }
+  } catch { /* the node is busy: keep the last numbers */ }
+}
 
 function drawWalletBar() {
   const bar = document.getElementById('wallet-strip');
   bar.replaceChildren();
   const warn = warning(wallet);
   if (!wallet) {
-    bar.append(make('span', 'ws-badge', '🧪 Practice mode'), make('span', 'ws-none', '👛 No wallet yet: you make one in chapter 1.'));
+    bar.append(make('span', 'ws-badge', '🧪 Story steps are practice'), make('span', 'ws-none', '👛 No wallet yet: you make one in chapter 1.'));
     bar.dataset.state = 'none';
     return;
   }
@@ -133,7 +154,10 @@ function drawWalletBar() {
   const coins = make('span', 'ws-coins');
   for (const row of Ledger.portfolio(ledger)) {
     if (row.fake) continue;
-    coins.append(make('span', 'ws-coin', `${row.token} ${Ledger.fmt(row.amount)}`));
+    // Practice coins say so, so they are never mixed up with the real BUN and FLOUR on Koinos.
+    const coin = make('span', 'ws-coin practice', `practice ${row.token} ${Ledger.fmt(row.amount)}`);
+    coin.title = `Practice ${row.token}: pretend coins that live only in this browser`;
+    coins.append(coin);
   }
   const lp = Ledger.balanceOf(ledger, ledger.me, 'LP:BUN/FLOUR');
   if (lp > 0n) coins.append(make('span', 'ws-coin lp', '🏊 BUN/FLOUR pool share'));
@@ -142,7 +166,18 @@ function drawWalletBar() {
     if (locked > 0n) coins.append(make('span', 'ws-coin locked', `🔒 ${ledger.own} ${Ledger.fmt(locked)} locked`));
   }
   if (!coins.childElementCount) coins.append(make('span', 'ws-coin empty', 'no coins yet'));
-  bar.append(make('span', 'ws-badge', '🧪 Practice mode'), who, coins);
+  // Real BUN and FLOUR on Koinos (what "Get the real …" buttons claimed), read from the chain.
+  const real = make('span', 'ws-coins ws-real');
+  if (realBal && realFor === wallet.address) {
+    real.append(make('span', 'ws-label', '⛓️ Real on Koinos:'));
+    for (const [symbol, amount] of Object.entries(realBal)) {
+      const coin = make('span', 'ws-coin real', `${symbol} ${realCoins(amount)}`);
+      coin.title = `Real ${symbol} in this wallet on Koinos mainnet`;
+      real.append(coin);
+    }
+  }
+  bar.append(make('span', 'ws-badge', '🧪 Story steps are practice'), who, coins);
+  if (real.childElementCount) bar.append(real);
   if (warn) {
     const w = make('p', 'ws-warn', `⚠️ ${warn}`);
     w.setAttribute('role', 'status');
@@ -175,7 +210,16 @@ function playMove(name) {
 }
 
 // ---- the story opens one chapter at a time (logic.js chapterStatus) ----
-const chapterState = () => chapterStatus(CHAPTERS, stepDone);
+// A chapter stays open once it has opened, so a page added later to an earlier chapter never locks the reader out.
+function chapterState() {
+  const list = chapterStatus(CHAPTERS, stepDone, progress.opened);
+  const fresh = list.filter((s) => s.open && !progress.opened.has(s.id));
+  if (fresh.length) {
+    for (const s of fresh) progress.opened.add(s.id);
+    saveProgress();
+  }
+  return list;
+}
 function pageOpen(index) {
   const page = pages[index];
   if (page?.kind !== 'story') return true;
@@ -229,12 +273,12 @@ function quizBox(page) {
   const row = make('div', 'quiz-options');
   const said = make('p', 'quiz-say');
   said.setAttribute('aria-live', 'polite');
-  page.quiz.options.forEach((option, i) => {
-    const b = make('button', 'quiz-btn', option);
+  for (const option of shuffledOptions(page.quiz.options, page.quiz.answer)) {
+    const b = make('button', 'quiz-btn', option.text);
     b.type = 'button';
     b.addEventListener('click', () => {
       for (const other of row.querySelectorAll('button')) other.classList.remove('right', 'wrong');
-      if (i === page.quiz.answer) {
+      if (option.correct) {
         b.classList.add('right');
         const first = !progress.stars.has(page.id);
         progress.stars.add(page.id);
@@ -246,12 +290,12 @@ function quizBox(page) {
       } else {
         b.classList.add('wrong');
         said.className = 'quiz-say oops';
-        said.textContent = 'Not quite. Try again!';
+        said.textContent = `Not quite. Hint: ${page.quiz.why} Try again!`;
         playMove('wiggle');
       }
     });
     row.append(b);
-  });
+  }
   box.append(row, said);
   return box;
 }
@@ -281,7 +325,9 @@ function actionBox(page) {
   action.render(body, ctx);
   box.append(body);
   if (action.after && stepDone(page) && !progress.skipped.has(page.id)) box.append(make('p', 'act-next', `👉 What now? ${action.after}`));
-  if (action.skippable && !stepDone(page)) {
+  // Every step can be skipped (Carl, 2026-12-08: readers must never get stuck on something they aren't ready for).
+  // A skipped step still counts as open in the Chapters list and the end page, and can be done later.
+  if (!stepDone(page)) {
     const skip = make('button', 'act-skip', 'Skip for now');
     skip.type = 'button';
     skip.addEventListener('click', () => { progress.skipped.add(page.id); saveProgress(); render(false); });
@@ -311,15 +357,29 @@ function coverWords(words) {
   }
 }
 
+const SOON_PER_GROUP = 3;
+const SOON_GROUP = Object.freeze({
+  wallet: '👛 Wallet', trading: '📈 Trade', create: '🛠️ Make your own', network: '🌐 Network', developer: '💻 Developers', play: '🎮 Games',
+});
+
 function soonWords(words) {
   words.append(make('h2', 'page-title', '🔮 Coming soon'));
   const next = [...registry.values()].filter((t) => t.status === 'planned' || t.status === 'building');
   words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built. The ones for everyday use will join the story.'));
   if (next.length > 0) {
-    const ul = make('ul', 'soon-list');
+    // A few short cards, one per group, instead of a long wall of every planned tool.
+    const groups = new Map();
     for (const t of next) {
+      const key = t.category ?? 'more';
+      groups.set(key, [...(groups.get(key) ?? []), t]);
+    }
+    const ul = make('ul', 'soon-list soon-cards');
+    for (const [key, tools] of groups) {
       const li = make('li');
-      li.append(make('span', 'try-icon', t.icon ?? '🔧'), make('strong', null, t.name), make('span', 'soon-tag', t.tagline ?? ''));
+      const shown = tools.slice(0, SOON_PER_GROUP).map((t) => `${t.icon ?? '🔧'} ${t.name}`).join(' · ');
+      const rest = tools.length - SOON_PER_GROUP;
+      li.append(make('strong', null, `${SOON_GROUP[key] ?? 'More tools'} (${tools.length})`),
+        make('span', 'soon-tag', rest > 0 ? `${shown}, and ${rest} more` : shown));
       ul.append(li);
     }
     words.append(ul);
@@ -406,6 +466,12 @@ function render(scrollTop = true) {
   } else if (page.kind === 'cover') coverWords(words);
   else if (page.kind === 'soon') soonWords(words);
   else endWords(words);
+  // A hidden airdrop link from the Koinos Tools site (?egg=<code>): its box sits on top of the page it opens.
+  if (egg && current === egg.page) {
+    setContext(ctx);
+    const box = eggBox(egg.code, ctx);
+    if (box) words.prepend(box);
+  }
 
   spread.append(art, words);
   root.replaceChildren(spread);
@@ -517,6 +583,7 @@ function buildContents() {
     if (wallet) ledger = Ledger.newLedger(wallet.address);
     saveLedger();
     progress.skipped.clear();
+    progress.opened.clear();
     saveProgress();
     drawWalletBar();
     go(0);
@@ -524,6 +591,8 @@ function buildContents() {
   li.append(reset);
   contents.append(li);
 }
+
+let egg = null; // { code, page }: a hidden airdrop link, shown on the page it opened
 
 function fromHash() {
   let id = '';
@@ -536,6 +605,7 @@ async function start() {
   pages = buildPages();
   loadWallet();
   drawWalletBar();
+  refreshReal();
   try {
     const response = await fetch('../tools.json', { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -575,7 +645,10 @@ async function start() {
   showStars();
   // Back with your wallet and no page in the link: pick up where you left off.
   const last = pages.findIndex((p) => p.id === progress.last);
-  go(!location.hash && wallet && last > 0 ? last : fromHash());
+  const first = !location.hash && wallet && last > 0 ? last : fromHash();
+  const code = new URLSearchParams(location.search).get('egg');
+  if (code && Object.hasOwn(Ledger.EGGS, code)) egg = { code, page: first };
+  go(first);
 }
 
 start();

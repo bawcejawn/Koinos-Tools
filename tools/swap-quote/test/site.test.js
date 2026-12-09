@@ -78,3 +78,13 @@ test('routes in plain words', () => {
   assert.equal(venueName('koindx'), 'KoinDX');
   assert.equal(venueName('<b>x</b>'), '<b>x</b>', 'unknown names pass through as text (shown with textContent)');
 });
+
+test('UX fix 11: live mode names what it leaves out, a big price loss is red, and A Few Pools comes first', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../../../site/swap-quote/app.js', import.meta.url), 'utf8');
+  assert.match(app, /Left out: A Few Pools/);
+  assert.match(app, /const BIG_IMPACT_BPS = 500;/);
+  assert.match(app, /big \? 'bad' : undefined/);
+  assert.match(app, /afpUrl\('swap\.html', \{ from: best\.tokenIn, to: best\.tokenOut/);
+  assert.doesNotMatch(app, /innerHTML/);
+});

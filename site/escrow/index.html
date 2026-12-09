@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Escrow for OTC and P2P deals · Koinos Tools</title>
   <meta name="description" content="Swap Koinos tokens with someone you don't have to trust: both sides get their tokens in the same step, or the maker gets theirs back. Signed in your own Kondor wallet.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -36,6 +37,7 @@
       </section>
     </div>
 
+    <p class="notice">Not live on Koinos mainnet yet. For a real trade today, use the button below. This page is for practice on a test chain.</p>
     <div class="afp-cta">
       <a class="button" id="afp-link" href="https://afewpools.com/escrow.html" rel="noopener">Use it on A Few Pools</a>
       <p class="hint">The easiest way to do escrow deals with real coins is on A Few Pools. This page is the open reference, for free practice on test networks.</p>
@@ -48,6 +50,7 @@
       <li><strong>Make a deal:</strong> type what you give and what you want, press <strong>Review</strong>, then <strong>Send</strong>.</li>
       <li>Send the deal link to the other person. Changed your mind? Open your deal and press <strong>Cancel</strong>.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 4 KOIN (a deal is a few steps of about 1 to 3 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Everything is signed in your own Kondor wallet. Always check the token addresses: a fake token can copy a real one's name. Try it first on the <a href="../local-chain/">local test chain</a>: it is free and nothing is real.</p>
 
     <p class="hint-inline">Trading with someone on <strong>another chain</strong> (Ethereum, BNB Chain…)? Use
@@ -159,8 +162,7 @@
 
     <details>
       <summary>Put the escrow on a network (once per network)</summary>
-      <p>One escrow serves everyone on a network. On the local test chain you put it there yourself. On mainnet,
-        Carl does it once and its address is filled in above.</p>
+      <p>One escrow serves everyone on a network. On the local test chain you put it there yourself. It is not on Koinos mainnet yet. When it is uploaded, its address is filled in above. Do not send extra KOIN to that account: it stays there.</p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>: its address becomes the escrow's address.</li>
         <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the escrow account for good</strong> (nobody can

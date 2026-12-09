@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Pay me links · Koinos Tools</title>
   <meta name="description" content="Ask for a KOIN or token payment with a link or QR code. The payer checks a preview and pays in their own wallet; the page shows paid or not paid from the chain.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -43,6 +44,7 @@
       <li><strong>To pay:</strong> open the link, check who and how much, press <strong>Connect Kondor</strong>, then <strong>Pay</strong>.</li>
       <li>Open the link again any time to see <strong>Paid</strong> or <strong>Not paid yet</strong>.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (one payment uses about 1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You pay in your own Kondor wallet, after a preview. The note stays in the link; the payment's memo (a request number) is public on the chain.</p>
 
     <section class="app-card">

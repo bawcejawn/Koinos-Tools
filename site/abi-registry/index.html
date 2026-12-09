@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract ABI registry · Koinos Tools</title>
   <meta name="description" content="Look up what any Koinos contract's functions are called and what they take, from an open, checked list or from the chain.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -42,6 +43,7 @@
       <li>Read the table: each function, whether it <strong>reads</strong> or <strong>changes</strong> something, and what it takes.</li>
       <li>Building an app? Click <strong>Copy ABI</strong>, or load the list (see the code example below).</li>
     </ol>
+    <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
     <p class="notice">An ABI attached on the chain is whatever the uploader typed. Nobody checks it, so its names could
       be wrong. ABIs in our list come from public source code and are tested against mainnet every week.</p>
 

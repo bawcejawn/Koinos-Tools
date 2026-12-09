@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>This week on Koinos · Koinos Tools</title>
+  <meta name="description" content="The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📅</span><h1>This week on Koinos</h1></div>
+    <p class="tagline">What happened on the whole chain in the last 7 days.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every 30 minutes</li><li>Whole chain</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>The last 7 days of Koinos on one page: how busy the chain was, which contracts people used most, what the Koinos Fund will pay next, and where the trading happened.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It shows at a glance whether Koinos is busy or quiet, and where the community's money and votes are going, without reading thousands of blocks yourself.</p>
+        <p class="example"><strong>Example:</strong> you see a Koinos Fund proposal you like is just short of getting paid this month, and press Vote to back it with your own wallet.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open the page: the numbers for the last 7 days load by themselves.</li>
+      <li>Tap a Koinos Fund proposal to read it, or <strong>Vote</strong> to open it on the Koinos Fund site.</li>
+      <li>Tap a busy contract to see what it is, or a trading pair to swap it.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads files published on this site.</p>
+
+    <section class="week-app" aria-label="This week on Koinos">
+      <p id="status" class="result" role="status" aria-live="polite">Loading this week…</p>
+      <div id="summary"></div>
+
+      <h3>Koinos Fund proposals</h3>
+      <p class="hint">KOIN and VHP holders back the proposals they like with a share of their balance. At noon UTC on the last day of each month the fund pays proposals in order of votes, each its monthly ask, until that payout's budget runs out.</p>
+      <p id="fund-budget" class="hint"></p>
+      <table id="fund"><thead><tr><th>Proposal</th><th>Votes (KOIN)</th><th>Asks a month</th><th>Next payout</th></tr></thead><tbody></tbody></table>
+
+      <h3>Busiest contracts</h3>
+      <p class="hint">The contracts transactions called most often in these 7 days. Names in quotes were picked by the contract itself, so check the address before you trust one.</p>
+      <table id="busy"><thead><tr><th>#</th><th>Contract</th><th>Calls</th></tr></thead><tbody></tbody></table>
+
+      <h3>KoinDX trading</h3>
+      <p id="koindx-sum" class="hint"></p>
+      <table id="koindx"><thead><tr><th>#</th><th>Pair</th><th>Traded</th><th>Trades</th><th>In the pool</th><th></th></tr></thead><tbody></tbody></table>
+
+      <h3>New contracts and system changes</h3>
+      <p id="new-sum" class="hint"></p>
+      <ul id="system" class="plain-list"></ul>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Use the same numbers in your own app (Node.js 22 or a browser): it is one JSON file.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { summarizeWeek } from './tools/this-week/src/this-week.js';
+
+const res = await fetch('https://bawcejawn.github.io/Koinos-Tools/this-week/data/week.json');
+const week = summarizeWeek(await res.json(), Date.now());
+console.log(week.tx, 'transactions,', week.wallets, 'active wallets');</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Every 30 minutes the site's build reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>
+        <li>Once a day it also saves KoinDX's public pair list. KoinDX gives all-time totals, so "this week" is the change between two of those daily snapshots.</li>
+        <li>The next payout's budget follows the fund's own rule: at most twice what came into the fund since the last payout. The balance on payout day is our estimate.</li>
+        <li>This page reads only files on this site. It never reads the chain itself, signs or sends anything.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Explorers show single blocks and transactions, and the Koinos Fund System site (kfs.koinscan.com) shows proposals and votes. This page puts a week of the whole chain in one place. It started as the "This week" page on A Few Pools.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/this-week">the tool's README</a>.</p>
+    </details>
+</main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

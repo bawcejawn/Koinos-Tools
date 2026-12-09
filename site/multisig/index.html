@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>2-of-3 multisig wallet · Koinos Tools</title>
   <meta name="description" content="A shared Koinos wallet with 3 owners: any 2 must agree before it sends tokens, so one lost or stolen key can not empty it. Open, checked code.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -45,6 +46,7 @@
       <li>Another owner opens this page and presses <strong>Approve</strong>. That sends it.</li>
       <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 3 KOIN for each step; setting up a new multisig needs about 70 in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: the second approval sends at once and can not be undone.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -157,7 +159,7 @@
     <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
     <div class="row">
-      <button type="button" id="confirm-send" disabled>Send</button>
+      <button type="button" id="confirm-send" disabled data-why-off="Press Review first. Send works once the review shows what you will sign.">Send</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     </section>
@@ -189,7 +191,7 @@
         <input id="setup-owner3" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <p class="hint">Use 3 different wallets that are kept apart. Never put all 3 keys in one place.</p>
         <div class="row">
-          <button type="button" id="setup" disabled>Set up</button>
+          <button type="button" id="setup" disabled data-why-off="Wait a moment: it works once the multisig code has loaded and nothing else is running.">Set up</button>
         </div>
       </div>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>

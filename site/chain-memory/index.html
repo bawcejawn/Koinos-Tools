@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Chain memory · Koinos Tools</title>
   <meta name="description" content="Every contract ever uploaded to Koinos mainnet, its code family, tokens and upgrades, as open files anyone can read.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -33,22 +34,29 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address in the box below, or tap one of the lists.</li>
+      <li>Tap <strong>Try KOIN</strong>, or paste a contract address, then press <strong>Look it up</strong>.</li>
       <li>Read what it is, when it was made, how often it changed, and which contracts share its code.</li>
       <li>Building something? Download the open files at the bottom.</li>
+      <li>Using an AI helper? Give it the <a href="#ai-helpers">Koinos facts file</a> first.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. It reads this site's own files, not a node.</p>
 
     <h2>Look up a contract</h2>
+    <p class="hint" id="start-hint">Start here. Tap a known contract, or paste any address. This page only reads, so nothing is sent.</p>
+    <div class="demos" id="demos">
+      <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
+      <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">Try A Few Pools</button>
+    </div>
     <div class="form">
       <label for="address">Contract address</label>
-      <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
+      <input id="address" type="text" inputmode="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" aria-describedby="start-hint">
       <button id="lookup" type="button">Look it up</button>
     </div>
     <div id="result" class="result" role="status" aria-live="polite"></div>
 
     <h2>The whole chain at a glance</h2>
-    <div id="overview"><p class="hint">Loading the chain memory…</p></div>
+    <p id="updated" class="hint">Loading the chain memory…</p>
+    <div id="overview"></div>
     <h3>New contracts over the life of the chain</h3>
     <p class="hint">Each bar is about two months of blocks. Taller means more new contracts.</p>
     <div id="timeline" class="cm-timeline" role="img" aria-label="New contracts over time"></div>
@@ -69,6 +77,18 @@
       <li><a href="../lib/chain-memory/mainnet/uploads.jsonl" download>uploads.jsonl</a>: every upload and upgrade, one per line, oldest first.</li>
       <li><a href="../lib/chain-memory/mainnet/scan-progress.json" download>scan-progress.json</a>: the block the memory goes up to.</li>
     </ul>
+
+    <h2 id="ai-helpers">Teach your AI helper about Koinos</h2>
+    <p>AI helpers like Claude often guess Koinos facts and get addresses wrong. Give them this one file of checked facts
+      first: the real system contracts and tokens, the whole-chain numbers and <span id="facts-count">the</span> lessons
+      learned building on Koinos.</p>
+    <div class="ai-facts">
+      <a class="button" href="../lib/chain-memory/mainnet/koinos-facts.md" download>Download the facts (Markdown)</a>
+      <a class="button secondary" href="../lib/chain-memory/mainnet/koinos-facts.json" download>For apps (JSON)</a>
+    </div>
+    <p class="hint">Or copy this line into your AI helper's chat:</p>
+    <div class="code"><button type="button" class="copy" data-copy="ai-prompt">Copy</button><pre id="ai-prompt">Before you answer anything about Koinos, read https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/koinos-facts.md and use those addresses and facts instead of guessing.</pre></div>
+    <ul id="facts-topics" class="facts-topics" aria-label="Lessons in the pack"></ul>
 
     <h2>Code example</h2>
     <p>Read the memory in your own app (Node.js 22 or a browser, no dependencies).</p>
@@ -96,6 +116,11 @@ console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.fi
           <code>firstUpload</code> (<code>height</code>, <code>tx</code>), <code>uploads</code>, <code>codeSha256</code>
           and <code>token</code> (or null).</li>
         <li><code>uploads.jsonl</code>: one <code>{"contract","height","tx"}</code> per line.</li>
+        <li><code>koinos-facts.json</code>: standard <code>koinos-ai-facts/1</code>: <code>systemContracts</code>,
+          <code>tokens</code>, <code>apps</code>, <code>abis</code>, <code>codeFamilies</code>, <code>numbers</code> and
+          <code>lessons</code> (each with <code>id</code>, <code>topic</code>, <code>fact</code> and the <code>source</code>
+          file that shows it). <code>koinos-facts.md</code> is the same, as plain text. Remade every 30 minutes;
+          the repo's <code>ai-facts</code> script makes it on your own computer.</li>
         <li>Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/chain-memory">tools/chain-memory</a>.</li>
       </ul>
     </details>

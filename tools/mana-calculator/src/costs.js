@@ -125,3 +125,20 @@ export function validateCostsFile(file) {
   }
   return problems;
 }
+
+/**
+ * "Measure again" keeps what it already knew. A fresh measurement from a few hundred blocks often has too few
+ * samples for some kinds (no median); those rows keep their earlier numbers instead of vanishing from the table.
+ * Returns { costs, measured, kept }: measured = kinds the fresh run filled, kept = kinds left from before.
+ */
+export function keepKnownCosts(previous, fresh) {
+  const before = new Map((previous ?? []).filter((c) => c?.median).map((c) => [c.kind, c]));
+  const now = new Map((fresh ?? []).filter((c) => c?.median).map((c) => [c.kind, c]));
+  const costs = [];
+  const measured = [];
+  const kept = [];
+  for (const id of KIND_IDS) {
+    if (now.has(id)) { costs.push(now.get(id)); measured.push(id); } else if (before.has(id)) { costs.push(before.get(id)); kept.push(id); }
+  }
+  return { costs, measured, kept };
+}

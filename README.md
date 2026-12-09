@@ -85,16 +85,16 @@ already has, and link to it or build on it rather than copy it.
 | 54 | 63 | Look-alikes from the whole chain: Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed every 30 minutes. Upgrade to Verified token list and look-alikes. (Idea 6.) [Page](https://bawcejawn.github.io/Koinos-Tools/token-list/), [code](tools/token-list/src/same-names.js) | Wallet | upgrade | live |
 | 55 | 64 | Every token, graded: the token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists. (Idea 7.) [Page](https://bawcejawn.github.io/Koinos-Tools/token-grades/), [code](tools/token-grades/) | Trading | tool | live |
 | 56 | 65 | New on Koinos: a daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day. (Idea 9.) [Page](https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/), [code](tools/new-on-koinos/) | Network | tool | live |
-| 57 | 66 | Koinos facts for AI helpers: a machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Upgrade to Chain memory. (Idea 10.) | Developer | upgrade | planned |
+| 57 | 66 | Koinos facts for AI helpers: a machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Upgrade to Chain memory. (Idea 10.) Download it, or copy one line into your AI helper, on the chain memory page; remade every 30 minutes. [Page](https://bawcejawn.github.io/Koinos-Tools/chain-memory/#ai-helpers), [code](tools/chain-memory/src/ai-facts.js) | Developer | upgrade | live |
 | 58 | 67 | Dead or alive?: the token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects. Upgrade to Token report card. (Idea 12.) | Trading | upgrade | planned |
-| 59 | 68 | Contract safety check: for any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only). (Idea 13.) | Wallet | tool | planned |
+| 59 | 68 | Contract safety check: for any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only). (Idea 13.) [Page](https://bawcejawn.github.io/Koinos-Tools/contract-safety/), [code](tools/contract-safety/) | Wallet | tool | live |
 | 60 | 69 | Address poisoning alarm: the address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets. Upgrade to Address book and address safety check. (Idea 14.) | Wallet | upgrade | planned |
 | 61 | 70 | Official links: one checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins. (Idea 15.) | Network | tool | planned |
 | 62 | 71 | Report a scam: a simple GitHub form to report a scam token, contract or site. Checked reports feed the wallet scanner and the token report card. (Idea 16.) | Wallet | tool | planned |
 | 63 | 72 | Revoke many at once: the allowance checker cancels several approvals in one transaction, signed once in your own wallet. Upgrade to Allowance checker and revoke. (Idea 20.) | Wallet | upgrade | planned |
 | 64 | 73 | Wallet trust check: before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools. Upgrade to Address book and address safety check. (Idea 21.) | Wallet | upgrade | planned |
 | 65 | 74 | Same code as a known scam: the wallet scanner warns when a contract runs the same code as one already reported as a scam. Upgrade to Wallet safety scanner. (Idea 22.) | Wallet | upgrade | planned |
-| 66 | 75 | Approval alerts: a new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used. Upgrade to Event alert recipes. (Idea 23.) | Developer | upgrade | planned |
+| 66 | 75 | Approval alerts: a new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used. Upgrade to Event alert recipes. (Idea 23.) [Page](https://bawcejawn.github.io/Koinos-Tools/event-recipes/), [code](tools/event-recipes/src/recipes.js) | Developer | upgrade | live |
 | 67 | 76 | Pre-deploy checklist: checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes. (Idea 27.) | Developer | tool | planned |
 | 68 | 77 | Shop checkout screen: a tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server. (Idea 28.) | Wallet | tool | planned |
 | 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) | Wallet | upgrade | planned |
@@ -127,7 +127,25 @@ already has, and link to it or build on it rather than copy it.
 | 96 | 105 | Batch reads for apps: the koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes. Upgrade to koilib fixes. (Idea 88.) | Developer | upgrade | planned |
 | 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) | Wallet | guide | planned |
 | 98 | 107 | Get KOIN safely: where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps. (Idea 99.) | Wallet | guide | planned |
-| 99 | 108 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
+| 99 | 108 | This week on Koinos: the last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only. [Page](https://bawcejawn.github.io/Koinos-Tools/this-week/), [code](tools/this-week/) | Network | tool | live |
+| 100 | 109 | Connect button kit: a drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do. | Developer | tool | planned |
+| 101 | 110 | Mana budget helper: one function an app calls to tell a player how many actions their Mana allows now and when it refills. | Developer | tool | planned |
+| 102 | 111 | Fair game helpers: a small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged. | Developer | tool | planned |
+| 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. | Developer | tool | planned |
+| 104 | 113 | Why won't it send?: one page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana. | Wallet | tool | planned |
+| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | planned |
+| 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
+| 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
+| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | planned |
+| 109 | 118 | Koinos Wrapped: a year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share. | Wallet | tool | planned |
+| 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. | Play | tool | planned |
+| 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Answer free in the browser, then save your score once if you like. | Play | tool | planned |
+| 112 | 121 | Koin clicker daily: tap a big KOIN coin as fast as you can for 30 seconds in the browser. Once a day, save your best score on chain with one signature. | Play | tool | planned |
+| 113 | 122 | Streak garden: water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day. | Play | tool | planned |
+| 114 | 123 | Boss raid: a giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge. | Play | tool | planned |
+| 115 | 124 | Word of the block: a daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak. | Play | tool | planned |
+| 116 | 125 | Chain scavenger hunt: ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge. | Play | tool | planned |
+| 117 | 126 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
@@ -148,7 +166,7 @@ that follow the token launch template, added on 2026-12-05.
 ## Related community work
 
 - [koinos/koinos](https://github.com/koinos/koinos): official Docker setup for running a Koinos node.
-- [local-koinos](https://github.com/roaminro/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
+- [local-koinos](https://www.npmjs.com/package/@roamin/local-koinos): Roamin's local devnet tool; our local chain kit builds on it.
 - [koinos/koinos-contract-standards](https://github.com/koinos/koinos-contract-standards): the official KCS standards (KCS-4 tokens and others).
 - [koilib](https://www.npmjs.com/package/koilib): the main JavaScript library for Koinos.
 - [KoinDX token list](https://github.com/koindx/token-list): KoinDX's default token list; our verified token list builds on it and names it as a source.

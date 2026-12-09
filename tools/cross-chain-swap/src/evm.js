@@ -10,7 +10,13 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
   'b8c3f4890bc626416af8974636b1381782689a798fb1798f990fb7c60a22db9f': 'koinos-tools-htlc/2',
+  // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
+  // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
+  'adaa370fd2464cfcc414d2b6615e8ce817b8ef16e8906c18f488b3372187d889': 'afp-htlc-fee/1',
 });
+export const FEE_TEMPLATE = 'afp-htlc-fee/1';
+export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
+export const maxEvmFee = (amount) => (BigInt(amount) * FEE_BPS) / 10000n;
 export const NATIVE = '0x0000000000000000000000000000000000000000';
 export const READ_METHODS = ['eth_chainId', 'eth_call', 'eth_getCode', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'];
 const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -27,6 +33,9 @@ export const topic = (signature) => `0x${bytesToHex(keccak256(signature))}`;
 
 export const SEL = Object.freeze({
   lock: selector('lock(address,address,uint256,bytes32,uint64)'),
+  lockFee: selector('lock(address,address,uint256,bytes32,uint64,uint256)'),
+  payOutFee: selector('payOutFee(uint256)'),
+  feeTo: selector('feeTo()'),
   claim: selector('claim(uint256,bytes32)'),
   refund: selector('refund(uint256)'),
   payOut: selector('payOut(uint256)'),
@@ -41,6 +50,7 @@ export const SEL = Object.freeze({
   symbol: selector('symbol()'),
 });
 export const LOCKED_TOPIC = topic('Locked(uint256,address,address,address,uint256,bytes32,uint64)');
+export const LOCKED_FEE_TOPIC = topic('Locked(uint256,address,address,address,uint256,bytes32,uint64,uint256)');
 
 // ---------- addresses ----------
 
@@ -134,15 +144,24 @@ export async function readEvmHtlc(url, address, opts) {
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
   const template = RUNTIME_CODE[await sha256Hex(hexToBytes(code))];
   if (!template) return { ok: false, reason: 'This contract is not a swap contract published by Koinos Tools.' };
-  return { ok: true, address: a, template };
+  if (template !== FEE_TEMPLATE) return { ok: true, address: a, template, fee: false };
+  // the fee version: its fee wallet is a value, not code, so it is read here (callers compare it with the one they expect)
+  const w = words(await call(url, a, SEL.feeTo, opts))[0];
+  if (!w) return { ok: false, reason: 'The swap contract did not say its fee wallet.' };
+  const feeTo = wordAddr(w);
+  return { ok: true, address: a, template, fee: true, feeTo };
 }
 
 export const STATE = Object.freeze({ 1: 'locked', 2: 'claimed', 3: 'refunded' });
 
-/** One lock (contract version 2). Times in ms (the contract keeps seconds). payout: 1 paid, 2 waiting (payOut). */
+/**
+ * One lock (contract version 2, or the fee version). Times in ms (the contract keeps seconds). payout: 1 paid,
+ * 2 waiting (payOut). fee: the part of amount that goes to the fee wallet on a claim (0n on the no-fee contract);
+ * feePayout: 0 none, 1 paid, 2 waiting (payOutFee). The receiver gets amount - fee.
+ */
 export async function readEvmLock(url, contract, id, opts) {
   const w = words(await call(url, contract, `${SEL.getLock}${word(id)}`, opts));
-  if (w.length !== 11) throw new Error('No lock with that number.');
+  if (w.length !== 11 && w.length !== 13) throw new Error('No lock with that number.');
   return {
     id: BigInt(id),
     sender: wordAddr(w[0]),
@@ -156,6 +175,8 @@ export async function readEvmLock(url, contract, id, opts) {
     state: Number(BigInt(`0x${w[8]}`)),
     secret: /^0+$/.test(w[9]) ? '' : w[9],
     payout: Number(BigInt(`0x${w[10]}`)),
+    fee: w.length === 13 ? BigInt(`0x${w[11]}`) : 0n,
+    feePayout: w.length === 13 ? Number(BigInt(`0x${w[12]}`)) : 0,
   };
 }
 
@@ -219,11 +240,14 @@ export async function evmNow(url, opts) {
 
 // ---------- transactions (built here, signed and sent by the wallet) ----------
 
-export function buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs }) {
+// fee: only for the fee contract (afp-htlc-fee/1), and then always given (0n for none); at most maxEvmFee(amount).
+export function buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs, fee }) {
   const seconds = BigInt(Math.floor(deadlineMs / 1000));
+  if (fee !== undefined && (BigInt(fee) < 0n || BigInt(fee) > maxEvmFee(amount))) throw new Error('The fee can be at most 0.15% of the amount. Nothing was sent.');
+  const head = `${addrWord(receiver)}${addrWord(token)}${word(amount)}${b32Word(hashlock)}${word(seconds)}`;
   return {
     to: contract,
-    data: `${SEL.lock}${addrWord(receiver)}${addrWord(token)}${word(amount)}${b32Word(hashlock)}${word(seconds)}`,
+    data: fee === undefined ? `${SEL.lock}${head}` : `${SEL.lockFee}${head}${word(fee)}`,
     value: sameAddress(token, NATIVE) ? `0x${BigInt(amount).toString(16)}` : '0x0',
   };
 }
@@ -238,9 +262,13 @@ export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fi
 export const PAY_GAS = 200_000n;
 export const PAY_CHECK_GAS = PAY_GAS / 2n + 21_000n;
 export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
-export const buildEvmClaim = (contract, id, secret, chain) => ({
-  to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? CLAIM_GAS,
+// The fee contract makes two payments in a claim and reserves gas for both up front (its lowest passing claim is
+// about 842,000 gas): 1,100,000 (e2e/evm-fee-gas.e2e.js checks this limit).
+export const CLAIM_GAS_FEE = '0x10c8e0';
+export const buildEvmClaim = (contract, id, secret, chain, { fee = false } = {}) => ({
+  to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? (fee ? CLAIM_GAS_FEE : CLAIM_GAS),
 });
+export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL.payOutFee}${word(id)}`, value: '0x0' });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
@@ -286,15 +314,25 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
  * Returns the receipt once mined. wallet: an EIP-1193 provider (window.ethereum).
  */
 export async function sendEvmTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
-  // a new lock (and the approval before it) on a mainnet only while the mainnet switch is on
-  if ([SEL.lock, SEL.approve].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
+  // the approval before a new lock on a mainnet only while the mainnet switch is on (the lock itself: sendWalletTx)
+  if (String(tx?.data).slice(0, 10).toLowerCase() === SEL.approve) assertCanLock(chain);
+  return sendWalletTx({ wallet, url, chain, from, tx, waitMs, sleep, onStep });
+}
+
+/**
+ * sendEvmTx without the approval gate, for other tools that keep their own mainnet switch (A Few Pools' EVM escrow
+ * pages): the same chain, wallet and account checks, then the wallet sends tx. Swap locks still need the switch.
+ */
+export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+  // a new swap lock on a mainnet only while the cross-chain mainnet switch is on, whoever sends it
+  if ([SEL.lock, SEL.lockFee].includes(String(tx?.data).slice(0, 10).toLowerCase())) assertCanLock(chain);
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
-  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
+  const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
   onStep('wait');
   const r = await waitForReceipt(url, hash, waitMs, sleep);
-  if (!sameAddress(r.to, tx.to)) throw new Error('The wallet sent it to another address.');
+  if (tx.to === undefined ? (r.to || !r.contractAddress) : !sameAddress(r.to, tx.to)) throw new Error(tx.to === undefined ? 'The wallet did not create a contract with it.' : 'The wallet sent it to another address.');
   return { hash, receipt: r };
 }
 
@@ -319,7 +357,7 @@ export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, waitMs
 
 /** The lock number from a lock transaction's receipt. */
 export function lockIdFromReceipt(receipt, contract) {
-  const log = (receipt.logs ?? []).find((l) => sameAddress(l.address, contract) && l.topics?.[0] === LOCKED_TOPIC);
+  const log = (receipt.logs ?? []).find((l) => sameAddress(l.address, contract) && (l.topics?.[0] === LOCKED_TOPIC || l.topics?.[0] === LOCKED_FEE_TOPIC));
   if (!log) throw new Error('The lock transaction has no Locked event.');
   return BigInt(log.topics[1]);
 }

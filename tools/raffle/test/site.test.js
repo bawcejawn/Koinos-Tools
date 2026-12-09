@@ -38,6 +38,10 @@ test('read only and text only: no wallet, no key fields, nothing sent', () => {
   const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);
   for (const field of fields) assert.doesNotMatch(field, /seed|phrase|password|mnemonic|secret|wif|private/i, field);
   assert.match(page, /never asks for a wallet, a key or a seed phrase/);
+  assert.match(page, /id="free-entry"/);
+  assert.match(page, /Entry is free/);
+  assert.match(app, /officialRulesText/);
+  assert.match(read('site/raffle/rules.css'), /min-height: 44px/);
 });
 
 test('the list is checked against the fingerprint before waiting for blocks', () => {

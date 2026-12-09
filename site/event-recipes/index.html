@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Event alerts · Koinos Tools</title>
   <meta name="description" content="Get an email when something happens on Koinos: tokens arrive, a contract changes, a producer stops, a balance or Mana gets low. Free, with GitHub.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -104,7 +105,7 @@
       <summary>For developers</summary>
       <p>Each alert is a GitHub Action in this repository (<code>tools/event-recipes/action.yml</code>), pinned to an exact
         commit, so the code that runs in your repository only changes when you change that line. Recipes:
-        <code>activity</code>, <code>transfers</code>, <code>code-changed</code>, <code>producer-quiet</code>,
+        <code>activity</code>, <code>transfers</code>, <code>approvals</code>, <code>code-changed</code>, <code>producer-quiet</code>,
         <code>balance-below</code>, <code>mana-below</code>. Alert by <code>issue</code> (default), <code>fail</code> (the run
         fails, and GitHub emails whoever last edited the workflow) or <code>print</code>.</p>
       <p>Try a recipe on your own computer first (Node.js 22 or newer, in the Koinos Tools folder). It only prints:</p>

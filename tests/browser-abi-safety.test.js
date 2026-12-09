@@ -22,6 +22,7 @@ const REVIEWED = {
   'tools/token-list/src/discover.js': 'KOINCITY_STAKING_ABI and utils.tokenAbi, both in the code (and only run in Node)',
   'tools/twap-price/src/read.js': 'PRICE_FEED_ABI and AFP_POOL_ABI, both in the code',
   'site/twap-price/app.js': "koilib's built-in utils.tokenAbi",
+  'site/book/real.js': 'TOKEN_ABI and SPONSOR_ABI built into the file, checked against the generated ABIs by tests/book-real.test.js',
   'tools/abi-registry/src/decode.js': 'a library: callers pass the ABI; see the callers below',
   'tools/airdrop-claims/src/claims.js': "CLAIMS_ABI (generated in this repo from contract/messages.js) and koilib's built-in utils.tokenAbi",
   'tools/escrow/src/escrow.js': 'ESCROW_ABI (generated from tools/escrow/contract/messages.js) and TOKEN_APPROVE_ABI, both in the code',

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recheck } from '../src/recheck.js';
 import { MAINNET_CHAIN_ID, NOTICE_STANDARD, WATCHLIST_STANDARD } from '../src/upgrades.js';
-import { KOIN, SHA_A, SHA_B, TOKEN, VHP, fakeNode } from './helpers.js';
+import { KOIN, SHA_A, SHA_B, TOKEN, VHP, fakeNode, transferEntry, uploadEntry } from './helpers.js';
 
 const OFF = { call: false, transaction: false, upload: false };
 const ON = { call: true, transaction: true, upload: true };
@@ -78,4 +78,35 @@ test('recheck: a contract that updates often reports new code as a note, but a p
   const b = await recheck({ list: often, nodes: ['https://n.example'], options: { fetchFn: newRule.fetchFn }, log: quiet });
   assert.deepEqual(b.problems.length, 1);
   assert.match(b.problems[0], /authorizes_upload_contract turned on/);
+});
+
+test('a changed contract says who uploaded the new code, when, with which flags, and what else ran', async () => {
+  const code = new TextEncoder().encode('new code');
+  const { sha256Hex } = await import('../src/upgrades.js');
+  const sha = await sha256Hex(code);
+  const up = uploadEntry(7, TOKEN, code, { flags: { call: true, transaction: true }, id: '0xup' });
+  const node = chain({
+    contracts: { [KOIN]: { codeSha256: SHA_A, system: true, flags: ON }, [TOKEN]: { codeSha256: sha, flags: { call: true, transaction: true, upload: false } } },
+    history: { [TOKEN]: [transferEntry(8), up, transferEntry(3)] },
+    txs: { '0xup': { block: '0xb1', height: 1234, time: Date.parse('2026-12-08T10:00:00Z'), transaction: {
+      header: { payer: '1PayerAddressxxxxxxxxxxxxxxxxxxxxx' }, signatures: ['a', 'b'],
+      operations: [{ upload_contract: { contract_id: TOKEN } }, { call_contract: { contract_id: TOKEN, entry_point: 42 } }] } } },
+  });
+  const r = await recheck({ list: list(), nodes: ['https://node.test'], options: { fetchFn: node.fetchFn, retries: 0 }, log: quiet });
+  assert.equal(r.ok, false);
+  const line = r.notes.find((n) => n.includes('upload 0xup'));
+  assert.ok(line, r.notes.join('\n'));
+  assert.match(line, /block 1234 \(2026-12-08T10:00:00\.000Z\)/);
+  assert.match(line, /flags on: call, transaction;/);
+  assert.match(line, /paid by 1PayerAddressx+, 2 signature\(s\), operations: upload 1DdER\w+; call 1DdER\w+ entry 42/);
+});
+
+test('when the uploads cannot be read, the change is still reported with a plain note', async () => {
+  const node = chain({
+    contracts: { [KOIN]: { codeSha256: SHA_A, system: true, flags: ON }, [TOKEN]: { codeSha256: SHA_A, flags: OFF } },
+    fail: { 'account_history.get_account_history': 'plugin not enabled' },
+  });
+  const r = await recheck({ list: list(), nodes: ['https://node.test'], options: { fetchFn: node.fetchFn, retries: 0 }, log: quiet });
+  assert.ok(r.problems.some((p) => /code changed/.test(p)));
+  assert.ok(r.notes.some((n) => /could not read its uploads \(.*plugin not enabled/.test(n)), r.notes.join('\n'));
 });

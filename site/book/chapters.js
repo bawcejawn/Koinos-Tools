@@ -1,6 +1,6 @@
 // "Sam's Big Koinos Day": the story, one chapter at a time. Readers do every step themselves,
 // inside the book: make a wallet, claim airdrops, swap, add and remove liquidity on A Few Pools,
-// launch a token, airdrop it, lock and stake, and run the BUN DAO.
+// launch a token, airdrop it, lock and stake, and run the FLOUR DAO.
 //
 // WHICH TOOLS GO IN THE BOOK (Carl, 2026-12-06): only tools a beginner would use, and only where they fit
 // the story. Advanced and developer tools stay out, or go in an extra chapter at the end. Nothing checks
@@ -31,7 +31,7 @@
 // Words: short sentences, everyday words, no jargon without a plain meaning next to it.
 
 export const TITLE = "Sam's Big Koinos Day";
-export const SUBTITLE = 'A story you play: make a wallet, collect coins, trade and launch your own coin. Finish chapters to open new ones and collect bonus coins.';
+export const SUBTITLE = "A mystery you play: the Copycat is after Grandma's golden recipe! Make a wallet, collect coins, trade and launch your own coin before tonight's Bake-off. Finish chapters to open new ones and collect bonus coins.";
 
 export const CHAPTERS = [
   {
@@ -41,7 +41,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'meet-sam',
-        text: 'This is Sam. Sam runs a little bakery. Today Sam will use Koinos for everything. And so will you!',
+        text: "This is Sam. Sam runs a little bakery. Tonight is the big Bake-off, and Sam will bake Grandma's secret golden recipe. Today Sam uses Koinos for everything. So will you!",
         scene: { bg: 'home', cast: ['sam:wave'], props: ['buns'] },
         tools: [],
       },
@@ -78,6 +78,12 @@ export const CHAPTERS = [
         tools: [],
         action: 'backup',
       },
+      {
+        id: 'the-note',
+        text: "Then a note slides under the door. It has tiny paw prints! I will get your golden recipe before the Bake-off. Signed, the Copycat.",
+        scene: { bg: 'bakery', cast: ['sam:think:wow'], props: ['scroll', 'paws'], say: 'Who is that?!' },
+        tools: [],
+      },
     ],
   },
   {
@@ -95,7 +101,7 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-welcome',
-        text: 'Bun Coin, or BUN, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
+        text: 'Flour, or FLOUR, is the bakery coin. You cannot buy it. You get it by reading! Claim your welcome gift.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['gift', 'coins'] },
         tools: ['airdrop-claims'],
         action: 'claim-welcome',
@@ -129,6 +135,12 @@ export const CHAPTERS = [
         tools: ['address-book'],
         action: 'contacts',
       },
+      {
+        id: 'paw-app',
+        text: "Buzz! A new app wants to help Sam win the Bake-off. Its logo has tiny paw prints. Sam gets a funny feeling about it\u2026",
+        scene: { bg: 'home', cast: ['sam:phone:wow'], props: ['phonebig', 'paws'], say: 'Hmm…' },
+        tools: [],
+      },
     ],
   },
   {
@@ -138,7 +150,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'copycat',
-        text: 'Uh oh. Meet the Copycat. The Copycat makes fake coins and tricky apps. Let us check your wallet.',
+        text: "Uh oh. The Copycat makes fake coins and tricky apps to fool bakers. That is how it plans to get the recipe! Let us check your wallet.",
         scene: { bg: 'market', cast: ['sam:think:wow'], props: ['magnifier'], say: 'Hmm…' },
         tools: [],
       },
@@ -152,10 +164,16 @@ export const CHAPTERS = [
       },
       {
         id: 'allowances',
-        text: 'The scan found it! An app may spend all your BUN. You never use it. Cancel that permission now.',
+        text: 'The scan found it! An app may spend all your FLOUR. You never use it. Cancel that permission now.',
         scene: { bg: 'home', cast: ['sam:point'], props: ['lock'] },
         tools: ['allowances'],
         action: 'revoke',
+      },
+      {
+        id: 'contract-safety',
+        text: 'A new app asks Sam to deposit FLOUR. First Sam asks five questions. Can its owner freeze it? Make more coins? Change its code?',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier', 'lock'], say: 'Who is the boss?' },
+        tools: ['contract-safety'],
       },
       {
         id: 'look-alikes',
@@ -166,7 +184,7 @@ export const CHAPTERS = [
       },
       {
         id: 'report-card',
-        text: 'Jo wants Sam to buy a brand new coin. Sam checks its report card first: one grade, A to F. It gets an F. One wallet holds almost all of it!',
+        text: "Jo wants Sam to buy a brand new coin, fast! Sam checks its report card: an F. One wallet holds almost all of it. Is Jo helping the Copycat?",
         scene: { bg: 'market', cast: ['sam:think:wow', 'jo:point'], props: ['magnifier', 'coins'], say: 'F?' },
         tools: ['token-report-card'],
         quiz: {
@@ -191,7 +209,7 @@ export const CHAPTERS = [
       },
       {
         id: 'chain-memory',
-        text: 'Koinos remembers every contract ever made. Jo shows Sam four coins all called BTC. Only the past tells them apart.',
+        text: "Jo says sorry: a stranger sold Jo that coin. Then Jo shows Sam four coins all called BTC. Koinos remembers every one. Only the past tells them apart.",
         scene: { bg: 'chain', cast: ['sam:think:wow', 'jo:point'], props: ['blocks', 'magnifier'], say: 'Four BTCs?' },
         tools: ['chain-memory'],
         quiz: {
@@ -219,6 +237,12 @@ export const CHAPTERS = [
           why: 'If it is not clear, do not sign. You can always ask and try again later.',
         },
       },
+      {
+        id: 'one-address',
+        text: "The F coin came from one address. So did the fake K0IN and the risky app. Three tricks, one address. Sam writes it down. Now Sam knows the Copycat's wallet.",
+        scene: { bg: 'home', cast: ['sam:think:wow'], props: ['magnifier', 'paws'], say: 'One address!' },
+        tools: [],
+      },
     ],
   },
   {
@@ -241,7 +265,7 @@ export const CHAPTERS = [
       },
       {
         id: 'gift-link',
-        text: 'It is Lee\'s birthday! Sam sends 3 BUN straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
+        text: 'It is Lee\'s birthday! Sam sends 3 FLOUR straight to @lee with a note: Happy birthday! It lands in Lee\'s wallet at once. Nothing to claim.',
         scene: { bg: 'market', cast: ['sam:cheer', 'lee:cheer:wow'], props: ['gift', 'phonebig'], say: 'For you!' },
         tools: ['gift-links'],
         action: 'gift-link',
@@ -280,7 +304,7 @@ export const CHAPTERS = [
       },
       {
         id: 'wallet-proof',
-        text: 'Sam won the bake-off prize! The host asks: is that wallet really yours? Sam signs a short note in the wallet. No coins move, and the host sees a green tick.',
+        text: "Sam won the cupcake contest and a Bake-off spot! The host asks: is that wallet really yours? Sam signs a note. No coins move, and the host sees a green tick.",
         scene: { bg: 'market', cast: ['sam:phone:happy', 'lee:cheer'], props: ['phonebig'], say: 'It is mine!' },
         tools: ['wallet-proof'],
         action: 'wallet-proof',
@@ -291,6 +315,12 @@ export const CHAPTERS = [
           why: 'Signing a message is not a transaction. Only sign messages that start with Koinos wallet proof.',
         },
       },
+      {
+        id: 'recipe-box',
+        text: "Back at the bakery, the recipe box is open! Paw prints everywhere. But Sam smiles. The paper inside was only a copy. So where is the real recipe?",
+        scene: { bg: 'bakery', cast: ['sam:think:happy'], props: ['chest', 'paws'], say: 'Ha!' },
+        tools: [],
+      },
     ],
   },
   {
@@ -300,7 +330,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'claim-flour',
-        text: 'Market day! The miller gives away Flour coins. Claim yours. Now you hold two coins: BUN and FLOUR.',
+        text: 'Market day! The baker gives away 10 Bun Coins. BUN is rare. Now you hold two coins: FLOUR and BUN.',
         scene: { bg: 'market', cast: ['sam:cheer'], props: ['gift', 'buns'] },
         tools: ['airdrop-claims'],
         action: 'claim-flour',
@@ -314,10 +344,10 @@ export const CHAPTERS = [
       },
       {
         id: 'swap',
-        text: 'Sam needs more Flour. Swap some BUN for FLOUR on A Few Pools. First see the price, then swap.',
+        text: 'Sam wants more BUN. Swap some FLOUR for BUN on A Few Pools. FLOUR trades pay a 2% tax. See the price, then swap.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['scale'] },
         tools: ['swap-quote'],
-        also: [{ href: 'https://afewpools.com/swap.html?from=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK&to=17t977jJZ7DYKPQsjqtStbpvmde1DditXW&amount=5&ref=book', label: '🏊 Swap on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&ref=book', label: '🏊 The BUN/FLOUR pool on A Few Pools' }],
         action: 'swap',
       },
       {
@@ -334,10 +364,10 @@ export const CHAPTERS = [
       },
       {
         id: 'add-liquidity',
-        text: 'Where do swaps come from? From a pool that people fill. Put BUN and FLOUR in A Few Pools. You get a share of swap fees!',
+        text: 'Where do swaps come from? From a pool that people fill. Put FLOUR and BUN in A Few Pools. You get a share of swap fees!',
         scene: { bg: 'market', cast: ['sam:cheer:happy'], props: ['coins', 'chart'] },
         tools: [],
-        also: [{ href: 'https://afewpools.com/liquidity.html?ref=book', label: '🏊 Liquidity on A Few Pools' }],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&action=add&amount=5&ref=book', label: '🏊 Add to BUN/FLOUR on A Few Pools' }],
         action: 'add-liquidity',
       },
       {
@@ -352,6 +382,7 @@ export const CHAPTERS = [
         text: 'Your coins are not stuck. Take some back out of the pool whenever you like. You get both coins back.',
         scene: { bg: 'market', cast: ['sam:point'], props: ['coins'] },
         tools: [],
+        also: [{ href: 'https://afewpools.com/liquidity.html?pool=BUN/FLOUR&action=remove&ref=book', label: '🏊 Take out of BUN/FLOUR on A Few Pools' }],
         action: 'remove-liquidity',
       },
       {
@@ -360,6 +391,12 @@ export const CHAPTERS = [
         scene: { bg: 'market', cast: ['sam:point', 'lee:wave'], props: ['chest'] },
         tools: ['escrow'],
         toy: 'escrow',
+      },
+      {
+        id: 'big-hat',
+        text: "A stranger in a big hat offers Sam 1,000 KOIN for the golden recipe. You send first! Sam says: only through escrow. The stranger runs off. Was that a tail?",
+        scene: { bg: 'market', cast: ['sam:point:wow'], props: ['chest', 'paws'], say: 'Escrow only!' },
+        tools: [],
       },
     ],
   },
@@ -377,10 +414,16 @@ export const CHAPTERS = [
       },
       {
         id: 'claim-holders',
-        text: 'A thank-you from the bakery! This gift is only for people who hold BUN. You do. Claim it!',
+        text: 'A thank-you from the bakery! This gift is only for people who hold FLOUR. You do. Claim it!',
         scene: { bg: 'bakery', cast: ['sam:cheer', 'ana:cheer'], props: ['gift2'] },
         tools: ['airdrop-claims', 'token-holders'],
         action: 'claim-holders',
+      },
+      {
+        id: 'ana-key',
+        text: "Ana runs in. Someone tried to open Ana's old guest wallet last night! Good thing Ana moved to a real wallet. What is the Copycat after now?",
+        scene: { bg: 'bakery', cast: ['ana:wave:wow', 'sam:think:wow'], props: ['keys', 'paws'] },
+        tools: [],
       },
     ],
   },
@@ -391,7 +434,7 @@ export const CHAPTERS = [
     pages: [
       {
         id: 'launch',
-        text: 'Sam made Bun Coin. Now it is your turn! Pick a name and a symbol, and launch your own coin from a checked recipe.',
+        text: 'Sam made Flour. Now it is your turn! Pick a name and a symbol, and launch your own coin from a checked recipe.',
         scene: { bg: 'bakery', cast: ['sam:cheer:happy'], props: ['rocket'] },
         tools: ['token-launch', 'source-verification'],
         action: 'create-token',
@@ -410,7 +453,7 @@ export const CHAPTERS = [
       },
       {
         id: 'airdrop-send',
-        text: 'Share your coin! Send some to every BUN holder at once. They get it without claiming. Or keep it all. Your choice.',
+        text: 'Share your coin! Send some to every FLOUR holder at once. They get it without claiming. Or keep it all. Your choice.',
         scene: { bg: 'bakery', cast: ['sam:cheer'], props: ['gift', 'people'] },
         tools: ['airdrop', 'token-holders'],
         action: 'airdrop-send',
@@ -424,10 +467,16 @@ export const CHAPTERS = [
       },
       {
         id: 'stake',
-        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake BUN, wait a week, collect.',
+        text: 'Make a staking pool: people park your coin and get rewards. Then try one yourself: stake FLOUR, wait a week, collect.',
         scene: { bg: 'bakery', cast: ['sam:happy', 'ana:cheer'], props: ['coins', 'lock'] },
         tools: ['token-lock'],
         action: 'stake',
+      },
+      {
+        id: 'copy-coin',
+        text: "Sam's coin is out! Then a copy pops up, with the same name and picture. Its report card: F, and nothing locked. The Copycat copies everything. But it cannot copy the past.",
+        scene: { bg: 'bakery', cast: ['sam:think:wow'], props: ['coins', 'paws', 'magnifier'], say: 'A copy?!' },
+        tools: [],
       },
     ],
   },
@@ -442,6 +491,12 @@ export const CHAPTERS = [
         scene: { bg: 'bakery', cast: ['sam:point', 'ana:wave', 'lee:stand'], props: ['keys'] },
         tools: ['multisig'],
         toy: 'multisig',
+      },
+      {
+        id: 'recipe-safe',
+        text: "Now Sam tells the secret: the golden recipe is locked in the bakery wallet. The Copycat got Lee's key! But one key opens nothing. Two must agree.",
+        scene: { bg: 'bakery', cast: ['sam:point', 'lee:think:wow'], props: ['keys', 'recipe', 'lock'], say: 'Phew!' },
+        tools: [],
       },
       {
         id: 'poll',
@@ -467,33 +522,57 @@ export const CHAPTERS = [
   },
   {
     id: 'bun-dao',
-    title: 'The BUN DAO',
+    title: 'The FLOUR DAO',
     emoji: '🗳️',
     pages: [
       {
         id: 'dao',
-        text: 'A DAO is a club where the members decide together. In the BUN DAO, anyone holding BUN can make a proposal. Make one!',
+        text: 'A DAO is a club where the members decide together. In the FLOUR DAO, anyone holding FLOUR can make a proposal. Make one!',
         scene: { bg: 'town', cast: ['sam:point', 'mia:wave', 'lee:stand'], props: ['ballot'], say: 'Your idea?' },
         tools: ['dao-voting'],
         action: 'dao',
       },
       {
         id: 'vote',
-        text: 'Now BUN holders vote yes or no. Your BUN is locked while you vote, so nobody can vote twice. Then count the votes!',
+        text: 'Now FLOUR holders vote yes or no. Your FLOUR is locked while you vote, so nobody can vote twice. Then count the votes!',
         scene: { bg: 'town', cast: ['sam:cheer', 'mia:wave', 'kim:cheer'], props: ['ballot'] },
         tools: ['dao-voting'],
         action: 'vote',
+      },
+      {
+        id: 'green-eyes',
+        text: "The town votes: everyone will watch the Bake-off tonight. Sam's oven is warm. The cake smells golden. And at the window, two green eyes are watching\u2026",
+        scene: { bg: 'night', cast: ['sam:cheer:happy'], props: ['cake', 'paws'] },
+        tools: [],
       },
     ],
   },
   {
     id: 'night',
-    title: 'Good night',
+    title: 'The Bake-off',
     emoji: '⭐',
     pages: [
       {
+        id: 'bake-off',
+        text: "The Bake-off! A baker in a mask brings a golden cake. It is Grandma's recipe, says the baker. Sam looks up the baker's wallet. Three tricks, one address. The Copycat!",
+        scene: { bg: 'night', cast: ['sam:point:wow', 'jo:cheer:wow'], props: ['cake', 'magnifier', 'paws'], say: 'Gotcha!' },
+        tools: [],
+        quiz: {
+          q: "How did Sam know the masked baker was the Copycat?",
+          options: ["The same wallet address did all three tricks", "The mask was green"],
+          answer: 0,
+          why: "Koinos keeps every action forever. One address did every trick.",
+        },
+      },
+      {
+        id: 'mask-off',
+        text: "Off comes the mask. It is a little cat who only wanted to bake! Sam smiles: Copying is not baking. Come, I will teach you. They bake together.",
+        scene: { bg: 'night', cast: ['sam:happy:happy'], props: ['copycat', 'cake'], say: 'Welcome!' },
+        tools: [],
+      },
+      {
         id: 'recap',
-        text: 'What a day! You made a wallet, got coins, stayed safe, traded, filled a pool and launched your own coin.',
+        text: "What a day! You made a wallet, got coins, stayed safe, traded and launched your own coin. And you solved a mystery!",
         scene: { bg: 'night', cast: ['sam:cheer:happy', 'jo:wave'], props: ['buns'] },
         tools: [],
         quiz: {
@@ -507,6 +586,12 @@ export const CHAPTERS = [
         id: 'rules',
         text: "Sam's three rules: Never share your secret key. Read before you sign. Check coins and addresses before you send.",
         scene: { bg: 'night', cast: ['sam:point'], props: ['shield'] },
+        tools: [],
+      },
+      {
+        id: 'tomorrow',
+        text: "Oh! Three golden crumbs of Grandma's recipe blew away, onto the Koinos Tools pages. Find them for secret BUN. And tomorrow? A new mystery is waiting\u2026",
+        scene: { bg: 'night', cast: ['sam:wave:happy'], props: ['recipe', 'paws'] },
         tools: [],
       },
     ],
@@ -571,6 +656,12 @@ export const CHAPTERS = [
         text: 'Every morning Sam checks what is new on Koinos. A new coin called ETH? Sam sees the warning: that name is borrowed. Not today!',
         scene: { bg: 'home', cast: ['sam:think:wow'], props: ['bell', 'magnifier'], say: 'Borrowed name!' },
         tools: ['new-on-koinos'],
+      },
+      {
+        id: 'this-week',
+        text: 'On Sunday Sam reads the week on Koinos. How busy was the chain? Which Koinos Fund ideas get paid next? Sam backs a favourite.',
+        scene: { bg: 'home', cast: ['sam:think:happy'], props: ['blocks'], say: 'Busy week!' },
+        tools: ['this-week'],
       },
     ],
   },

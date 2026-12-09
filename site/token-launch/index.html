@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Launch a token · Koinos Tools</title>
   <meta name="description" content="Launch your own Koinos token in a few minutes, from open, checked code: optional taxes, team share, capped minting and launch limits, each shown to buyers and only able to get better for them. Signed in your own Kondor wallet.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (token supplies up to 2^64 - 1). -->
   <script src="../lib/long/index.js"></script>
@@ -48,6 +49,7 @@
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 5 (<a href="../local-chain/">how to start one</a>).</p>
+    <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by the new token account: about 70 KOIN on mainnet (checking today's price…). That KOIN stays in the token account for good. 1 KOIN gives up to 1 Mana. <a href="../mana-calculator/">What is Mana?</a></p>
     <section class="step-card">
     <h3>1. Your token</h3>
     <div class="form">
@@ -60,6 +62,7 @@
       <label for="decimals">Decimals</label>
       <input id="decimals" type="text" inputmode="numeric" value="8" autocomplete="off" maxlength="2">
       <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later, unless you pick capped minting in step 3.</p>
+      <p class="bad" id="form-check" role="status" aria-live="polite" hidden></p>
     </div>
     </section>
 

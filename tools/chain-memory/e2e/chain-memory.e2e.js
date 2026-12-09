@@ -27,7 +27,7 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
   });
   const port = server.address().port;
 
-  async function open(query = '') {
+  async function open(query = '', prepare) {
     const page = await browser.newPage();
     const errors = [];
     const outside = [];
@@ -39,6 +39,7 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
       outside.push(url);
       return route.abort('internetdisconnected');
     });
+    if (prepare) await prepare(page);
     await page.goto(`http://127.0.0.1:${port}/chain-memory/${query}`);
     await page.waitForSelector('#families li');
     return { page, errors, outside };
@@ -59,6 +60,40 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
       assert.equal(res.status(), 200, file);
     }
     assert.deepEqual(outside, []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('Try KOIN fills the box; an empty look-up says what to do; the update time is shown', async () => {
+    const { page, errors } = await open();
+    assert.match(await page.textContent('#updated'), /Data last updated .+ UTC/);
+    await page.getByRole('button', { name: 'Try KOIN' }).click();
+    await page.waitForSelector('#result .card');
+    assert.equal(await page.inputValue('#address'), LIVE_KOIN);
+    assert.match(await page.textContent('#result'), /Koin \(KOIN\), verified token/);
+    await page.fill('#address', '   ');
+    await page.click('#lookup');
+    assert.match(await page.textContent('#result'), /Type a contract address/);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('a blank code fingerprint does not wipe the lists, and a shared link still fills the box', async () => {
+    const { page, errors } = await open(`?address=${LIVE_KOIN}`, async (page) => {
+      await page.route('**/contract-index.json', async (route) => {
+        const index = await (await route.fetch()).json();
+        for (const c of index.contracts.filter((c) => c.address !== LIVE_KOIN).slice(0, 2)) c.codeSha256 = null;
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(index) });
+      });
+    });
+    assert.equal(await page.inputValue('#address'), LIVE_KOIN);
+    await page.waitForSelector('#result .card');
+    assert.match(await page.textContent('#result'), /verified token/);
+    assert.match(await page.textContent('#overview'), /no code fingerprint yet/);
+    assert.doesNotMatch(await page.textContent('#overview'), /Could not read/);
+    assert.equal(await page.locator('#families li').count(), 10);
+    assert.equal(await page.locator('#upgraded li').count(), 10);
+    assert.equal(await page.locator('#latest li').count(), 10);
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -125,6 +160,29 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#result .cm-code'), /has not read this code yet/);
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
+    await page.close();
+  });
+  await t.test('item 66: the Koinos facts for AI helpers download, with lesson topics and a copyable line', async () => {
+    const { page, errors, outside } = await open();
+    await page.waitForSelector('#facts-topics li');
+    const pack = await (await page.request.get(`http://127.0.0.1:${port}/lib/chain-memory/mainnet/koinos-facts.json`)).json();
+    assert.equal(pack.standard, 'koinos-ai-facts/1');
+    assert.equal(pack.scannedTo, facts.scannedTo);
+    assert.equal(await page.textContent('#facts-count'), String(pack.lessons.length));
+    assert.match(await page.textContent('#facts-topics'), /Security: \d+/);
+    const md = await page.request.get(`http://127.0.0.1:${port}/lib/chain-memory/mainnet/koinos-facts.md`);
+    assert.equal(md.status(), 200);
+    assert.match(md.headers()['content-type'], /text\/markdown/);
+    assert.match(await md.text(), new RegExp(`KOIN token: ${LIVE_KOIN}`));
+    assert.match(await page.textContent('#ai-prompt'), /koinos-facts\.md/);
+    assert.equal(await page.locator('[data-copy="ai-prompt"]').count(), 1);
+    // A missing pack leaves the download links and the page working.
+    await page.route('**/koinos-facts.json', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.reload();
+    await page.waitForSelector('#families li');
+    assert.equal(await page.locator('#facts-topics li').count(), 0);
+    assert.deepEqual(outside, []);
+    assert.deepEqual(errors.filter((e) => !/404/.test(e)), []);
     await page.close();
   });
 });

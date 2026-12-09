@@ -131,3 +131,21 @@ exactly a function name ("get_pool", "transfer") and marks each result "Answers 
 **Safety.** No network. The audit file is validated (`validateAudit`) before use and left out when damaged;
 ABI links only take the `abis/<64 hex>.json` form. ABIs are offered as files to download, never given to
 koilib on the page.
+
+## Item 66: Koinos facts for AI helpers
+
+What exists already: Koinos has docs (docs.koinos.io) and SDK READMEs, but no single machine-readable file of
+checked facts (live addresses, the old genesis copies to avoid, gotchas) that an AI helper can read. The
+`llms.txt` idea (one plain file for language models) is the closest common pattern; we follow it with a Markdown
+file and a JSON twin, and build only on this site's own checked lists, never on anything copied.
+
+- `npm run ai-facts` (`tools/chain-memory/src/ai-facts.js`) makes `koinos-facts.json` (`koinos-ai-facts/1`) and
+  `koinos-facts.md` next to the chain memory files. `scripts/build-site.js` makes them for every build, and the
+  Pages build remakes them after each refresh, so the numbers follow the chain.
+- Inputs: chain memory numbers and biggest code families (with the contract audit's names), the upgrade watch
+  list's system contracts, the verified token list, the known contracts list, the ABI registry, and the
+  hand-checked lessons in `tools/chain-memory/facts/gotchas.json`. Each lesson names the file in this repo that
+  shows or tests it; the test fails if that file is missing.
+- Text is cleaned (one line, no markup, bounded) because people paste the file into AI helpers.
+- Upload cost lesson, measured: the BUN token's 64,350-byte code took 47.28 KOIN of Mana to upload on mainnet on
+  2026-12-07, and the KOIN left on its sealed account can never be moved.

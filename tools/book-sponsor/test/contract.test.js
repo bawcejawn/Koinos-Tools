@@ -9,8 +9,10 @@ import * as rewardMessages from '../../book-rewards/contract/messages.js';
 import { ENTRY as REWARD_ENTRY } from '../../book-rewards/src/abi.js';
 import { ENTRY, BOOK_SPONSOR_ABI } from '../src/abi.js';
 import {
-  CLAIM_ENTRY, MAINNET_KOIN, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, checkSettings, matchesSettings, normalizeInfo, verifySponsoredClaim,
+  CLAIM_ENTRY, MAINNET_KOIN, MAINNET_MIN_RC, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, buildWithdraw, checkSettings, matchesSettings, normalizeInfo,
+  verifySponsoredClaim, verifyWithdrawTransaction,
 } from '../src/sponsor.js';
+import { MAINNET as BOOK_MAINNET } from '../../../site/book/real.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -115,6 +117,37 @@ test('settings: in plain words', () => {
   assert.equal(matchesSettings({ ...info, tokens: [C, B] }, s), false);
   assert.equal(matchesSettings({ ...info, maxRc: 1n }, s), false);
   assert.equal(matchesSettings({ ...info, owner: B }, s), false);
+});
+
+test('mainnet sponsors must allow a real claim\'s Mana (about 1.6 KOIN, 2026-12-08); the book asks for the same', () => {
+  const good = { koin: MAINNET_KOIN, owner: A, tokens: [B, C], min_rc: MAINNET_MIN_RC, max_rc: 400_000_000n };
+  assert.equal(MAINNET_MIN_RC, 250_000_000n);
+  assert.equal(BOOK_MAINNET.minRc, MAINNET_MIN_RC);
+  assert.equal(checkSettings(good, { sponsor: D, network: 'mainnet' }).min_rc, MAINNET_MIN_RC);
+  assert.throws(() => checkSettings({ ...good, min_rc: 100_000_000n }, { sponsor: D, network: 'mainnet' }), /2\.5 KOIN/);
+  assert.doesNotThrow(() => checkSettings({ ...good, min_rc: 20_000_000n }, { sponsor: D, network: 'test' }), 'test chains keep their own prices');
+});
+
+test('taking KOIN out: exactly one withdraw on this sponsor, paid by the owner', async () => {
+  const operations = JSON.parse(JSON.stringify([await buildWithdraw({ sponsor: D, to: A, value: 5n })]));
+  const chainId = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+  const tx = { header: { payer: A, chain_id: chainId }, operations: JSON.parse(JSON.stringify(operations)) };
+  const want = { owner: A, sponsor: D, operations };
+  verifyWithdrawTransaction(tx, want, { chainId, network: 'mainnet' });
+  const bad = (change, why) => {
+    const t = JSON.parse(JSON.stringify(tx));
+    change(t);
+    assert.throws(() => verifyWithdrawTransaction(t, want, { chainId, network: 'mainnet' }), why);
+  };
+  bad((t) => { t.header.payer = B; }, /another account pays/);
+  bad((t) => { t.operations.push(t.operations[0]); }, /exactly one/);
+  bad((t) => { t.operations[0].call_contract.contract_id = B; }, /not a withdraw/);
+  bad((t) => { t.operations[0].call_contract.args = 'AAAA'; }, /changed/);
+  bad((t) => { t.header.payee = B; }, /payee/);
+  for (const other of [await buildWithdraw({ sponsor: D, to: B, value: 5n }), await buildWithdraw({ sponsor: D, to: A, value: 6n })]) {
+    bad((t) => { t.operations[0] = JSON.parse(JSON.stringify(other)); }, /changed/);
+  }
+  await assert.rejects(buildWithdraw({ sponsor: D, to: A, value: 0n }), /more than 0/);
 });
 
 test('a sponsored claim is checked before and after signing', async () => {

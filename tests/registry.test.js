@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, toolTotals, totalsText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -48,7 +48,8 @@ const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpg
 test('hub groups tools by category, in group order, and skips empty groups', () => {
   const html = renderGroups(registry);
   assert.equal(html.match(/<article/g).length, onSite.length);
-  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
+  // A group whose tools are all still planned (Play, for now) waits under Coming soon.
+  const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && t.status === 'live'));
   assert.equal(html.match(/<section class="group"/g).length, used.length);
   let last = -1;
   for (const c of used) {
@@ -172,6 +173,17 @@ test('the hub has a "Support this project" spot; a tip address, once set, must b
   assert.ok(validateRegistry({ ...good(), donate: { koinos: '0xabc' } }).some((p) => p.includes('donate')));
 });
 
+test('the hub\'s tip address is Carl\'s real Koinos address (checksum ok) with a Send a tip button to the tip jar', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { utils } = await import('koilib');
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  assert.equal(registry.donate.koinos, '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB'); // Carl, 2026-12-06
+  assert.equal(utils.isChecksumAddress(registry.donate.koinos), true);
+  const hub = readFileSync(new URL('../site/assets/hub.js', import.meta.url), 'utf8');
+  assert.match(hub, /tip\.href = `\.\/tip-jar\/\?to=\$\{encodeURIComponent\(address\)\}/);
+  assert.doesNotMatch(hub.slice(hub.indexOf('function showTipAddress'), hub.indexOf('try {')), /innerHTML/);
+});
+
 test('an upgrade names the tool it upgrades, and once live it shares that page and has no hub card', () => {
   const base = good().tools[0];
   const tool = { ...base, status: 'live', page: 'a-tool' };
@@ -196,4 +208,27 @@ test('every upgrade on the real list names a real tool', () => {
   for (const t of registry.tools.filter((x) => x.kind === 'upgrade')) {
     assert.ok(registry.tools.some((x) => x.id === t.upgrades && x.kind !== 'upgrade'), `${t.id} upgrades ${t.upgrades}`);
   }
+});
+
+test('UX fix 29: the hub says how many tools are live and how many are coming, upgrades not counted twice', () => {
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  const { live, coming } = toolTotals(registry);
+  assert.ok(live >= 50 && coming >= 1);
+  const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
+  assert.equal(live, pages);
+  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 coming');
+  assert.equal(totalsText({ live: 7, coming: 0 }), '🧰 7 tools live');
+  assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /<li id="hub-totals" hidden><\/li>/);
+});
+
+test('UX fix 26: every page has the site icon', async () => {
+  const { readdirSync } = await import('node:fs');
+  const site = new URL('../site/', import.meta.url);
+  for (const d of readdirSync(site, { withFileTypes: true })) {
+    if (!d.isDirectory() || ['lib', 'assets'].includes(d.name)) continue;
+    const page = new URL(`${d.name}/index.html`, site);
+    if (!existsSync(page)) continue;
+    assert.match(readFileSync(page, 'utf8'), /<link rel="icon" href="[^"]+" type="image\/svg\+xml">/, d.name);
+  }
+  assert.ok(existsSync(new URL('assets/favicon.svg', site)));
 });

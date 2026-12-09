@@ -15,6 +15,7 @@ import { sectionsOf } from './topics.js';
 export const GROUPS = [
   { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet' },
   { id: 'trading', label: 'Trade', icon: '📈', more: 'More for trading' },
+  { id: 'play', label: 'Play', icon: '🎮', more: 'More games' },
   { id: 'create', label: 'Make your own', icon: '🛠️', more: 'More things you can make' },
   { id: 'network', label: 'Network', icon: '🌐', more: 'More about the network' },
   { id: 'developer', label: 'Developers', icon: '💻', more: 'More developer tools' },
@@ -42,10 +43,46 @@ export function currentTool(pathname = location.pathname, tools = TOOLS) {
   return tools.find((t) => t.page === last) ?? null;
 }
 
-/** Up to n other live tools in the same group, in tools.json order. */
+/**
+ * The logical next step from a tool, by the job a person is doing (UX fix 19): checked a token, so grade
+ * it; scanned a wallet, so clean up its permissions. Tools not listed here fall back to their group.
+ */
+export const NEXT_STEPS = Object.freeze({
+  'token-list': ['token-report-card', 'token-grades', 'swap-links'],
+  'token-report-card': ['token-holders', 'token-grades', 'swap-links'],
+  'token-grades': ['token-report-card', 'new-on-koinos', 'token-list'],
+  'new-on-koinos': ['token-report-card', 'contract-finder', 'token-grades'],
+  'token-holders': ['token-report-card', 'airdrop'],
+  'wallet-scanner': ['allowances', 'address-book', 'wallet-history'],
+  allowances: ['wallet-scanner', 'tx-explainer', 'wallet-history'],
+  portfolio: ['wallet-history', 'liquidity-positions', 'wallet-scanner'],
+  'wallet-history': ['tx-explainer', 'address-book', 'portfolio'],
+  'address-book': ['names', 'pay-links', 'wallet-scanner'],
+  'mana-calculator': ['burn-rewards', 'wallet-history'],
+  'token-launch': ['token-lock', 'airdrop', 'swap-links'],
+  'token-lock': ['airdrop', 'token-report-card', 'multisig'],
+  airdrop: ['airdrop-claims', 'token-holders', 'gift-links'],
+  'pay-links': ['tip-jar', 'split-bill', 'gift-links'],
+  'gift-links': ['pay-links', 'tip-jar'],
+  'split-bill': ['pay-links', 'tip-jar'],
+  'tip-jar': ['pay-links', 'gift-links'],
+  'koin-usd-price': ['swap-links', 'pool-depth', 'twap-price'],
+  'swap-quote': ['swap-links', 'koin-usd-price', 'pool-depth'],
+  'pool-depth': ['liquidity-positions', 'koin-usd-price', 'swap-links'],
+  'health-board': ['governance-tracker', 'upgrade-transparency', 'burn-rewards'],
+  'community-polls': ['dao-voting', 'raffle'],
+  'dao-voting': ['community-polls', 'multisig'],
+  raffle: ['community-polls', 'airdrop'],
+});
+
+/** Up to n other live tools: the logical next steps first, then the rest of the group, in tools.json order. */
 export function moreLikeThis(tool, n = 6, tools = TOOLS) {
   if (!tool) return [];
-  return tools.filter((t) => t.category === tool.category && t.id !== tool.id).slice(0, n);
+  const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === id)).filter(Boolean);
+  const group = tools.filter((t) => t.category === tool.category);
+  const out = [];
+  for (const t of [...next, ...group]) if (t.id !== tool.id && !out.includes(t)) out.push(t);
+  return out.slice(0, n);
 }
 
 /** Tools whose name or tagline holds every word of the query (for the search box). */
@@ -100,7 +137,8 @@ function topBar(tool) {
           make('p', { class: 'site-menu-head', text: sec.label }),
           ...sec.tools.map((t) => toolLink(t, 'site-menu-item'))]),
         make('a', { class: 'site-menu-all', href: href(`contents/#part-${g.id}`), text: `📑 All of ${g.label}, and what's coming →` })));
-    d.addEventListener('toggle', () => { if (d.open) closeMenus(d); });
+    // On a phone the open menu lists every tool at once (UX fix 25), so opening one group keeps the others open.
+    d.addEventListener('toggle', () => { if (d.open && !d.closest('.site-bar.open')) closeMenus(d); });
     menus.append(make('li', {}, d));
   }
   menus.append(make('li', {}, make('a', { class: 'site-menu-link', href: href('contents/') },
@@ -115,6 +153,7 @@ function topBar(tool) {
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');
     toggle.setAttribute('aria-expanded', String(open));
+    for (const d of bar.querySelectorAll('details.site-menu')) d.open = open;
   });
   // only a person's click closes menus: a page pressing its own Run button after Connect must not
   document.addEventListener('click', (e) => { if (e.isTrusted && !bar.contains(e.target)) closeMenus(); });
@@ -186,6 +225,25 @@ function siteFooter() {
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }
 
+// Phones: a table wider than the screen scrolls inside itself; say so above it (UX fix 24).
+export const SWIPE_HINT = 'Swipe sideways to see more →';
+function markWideTables(main) {
+  const phone = matchMedia('(max-width: 700px)').matches;
+  for (const table of main.querySelectorAll('table')) {
+    const hint = table.previousElementSibling?.classList.contains('swipe-hint') ? table.previousElementSibling : null;
+    const wide = phone && table.scrollWidth > table.clientWidth + 4;
+    if (wide && !hint) table.before(make('p', { class: 'swipe-hint', 'aria-hidden': 'true', text: SWIPE_HINT }));
+    if (!wide && hint) hint.remove();
+  }
+}
+function watchWideTables(main) {
+  let queued = false;
+  const check = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; markWideTables(main); }); };
+  new MutationObserver(check).observe(main, { childList: true, subtree: true });
+  addEventListener('resize', check);
+  check();
+}
+
 export function startShell() {
   if (document.body.classList.contains('shell') || document.body.classList.contains('book') || document.body.classList.contains('book-page')) return;
   const tool = currentTool();
@@ -201,6 +259,7 @@ export function startShell() {
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());
+  if (main) watchWideTables(main);
   document.body.classList.add('shell-ready');
 }
 

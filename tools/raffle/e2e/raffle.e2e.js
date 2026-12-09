@@ -112,10 +112,17 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await host.page.fill('#entries', ENTRIES.join('\n'));
     await waitFor(host.page, 'entries-status', /40 entries/);
     await host.page.fill('#winners', '2');
+    // A free giveaway needs its plain rules first; the sample fills them and ticks "Entry is free".
+    await host.page.click('#lock');
+    await waitFor(host.page, 'lock-status', /Entry is free/);
+    await host.page.click('#sample-rules');
+    await waitFor(host.page, 'rules-status', /Rules ready/);
     await host.page.click('#lock');
     await waitFor(host.page, 'lock-status', /Locked: 40 entries/);
     const announce = await host.page.textContent('#announce');
     assert.match(announce, new RegExp(hashHex));
+    assert.match(announce, /Official rules \(plain words\)/);
+    assert.match(announce, /Entry is free/);
     const pageStart = Number(announce.match(/from height (\d+)/)[1]);
     const link = announce.match(/Check it yourself: (\S+)/)[1];
     assert.equal(await host.page.inputValue('#hash'), hashHex);

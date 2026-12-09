@@ -109,19 +109,62 @@ test('KCS-4 writes refuse zero values and sends to the token itself; pre-load ch
   for (const space of ['balances', 'allowances', 'claimed']) assert.match(body('initialize'), new RegExp(`this\\.${space}\\.get\\(new Uint8Array\\(0\\)\\)`));
 });
 
-test('every airdrop the book offers is on the token, with the same amount (airdrops are fixed forever)', async () => {
+test('every airdrop the book offers is on the real token, with the same amount (airdrops are fixed forever)', async () => {
+  // Carl, 2026-12-07: FLOUR (tools/book-flour, taxed) is the plentiful coin and gets the big airdrops; the book
+  // story hands out three 10 BUN airdrops; BUN's 20, 30 and 50 hide on the tools site (eggs); BUN's welcome stays
+  // unused. Each book airdrop names its id on the real token (`drop`).
   const { AIRDROPS } = await import('../../../site/book/ledger.js');
-  const onChainId = (id) => (id === 'flour' ? 'market' : id); // the book's "flour" airdrop is FLOUR's "market"
+  const { BOOK_FLOUR } = await import('../../book-flour/src/flour.js');
+  const onChain = { BUN: checkSettings(BOOK_TOKENS.BUN), FLOUR: checkSettings(BOOK_FLOUR) };
   const E8 = 10n ** 8n;
-  const offered = new Set();
+  const used = new Set();
+  const total = { BUN: 0n, FLOUR: 0n };
   for (const [id, a] of Object.entries(AIRDROPS)) {
-    const drop = checkSettings(BOOK_TOKENS[a.token]).drops.find((d) => d.id === onChainId(id));
-    assert.ok(drop, `${a.token} has no airdrop "${onChainId(id)}" for the book's "${id}"`);
+    const drop = onChain[a.token].drops.find((d) => d.id === a.drop);
+    assert.ok(drop, `${a.token} has no airdrop "${a.drop}" for the book's "${id}"`);
     assert.equal(drop.amount, a.amount * E8, id);
     assert.equal(drop.needs_balance > 0n, Boolean(a.onlyHolders), id);
-    offered.add(`${a.token}|${onChainId(id)}`);
+    assert.ok(!used.has(`${a.token}|${a.drop}`), `two book airdrops use ${a.token} ${a.drop}`);
+    used.add(`${a.token}|${a.drop}`);
+    if (!a.egg) total[a.token] += a.amount;
   }
-  for (const sym of ['BUN', 'FLOUR']) {
-    for (const d of BOOK_TOKENS[sym].drops) assert.ok(offered.has(`${sym}|${d.id}`), `${sym} airdrop ${d.id} is not in the book`);
+  for (const d of onChain.FLOUR.drops) assert.ok(used.has(`FLOUR|${d.id}`), `FLOUR airdrop ${d.id} is not in the book`);
+  for (const d of onChain.BUN.drops) assert.equal(used.has(`BUN|${d.id}`), d.id !== 'welcome', `BUN airdrop ${d.id}`);
+  assert.deepEqual(total, { BUN: 30n, FLOUR: 230n }, 'the story: 230 FLOUR, 30 BUN');
+});
+
+test('claiming with your own wallet (book set-up step 6): exactly one claim on this token, for and paid by that wallet', async () => {
+  const { buildClaim, verifyClaimTransaction, claimWithWallet } = await import('../src/rewards.js');
+  const A = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+  const B = '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb';
+  const C = '17Ufp79MpoKSppwg6aieg119jQdTSnCgPY';
+  const chainId = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+  const operations = JSON.parse(JSON.stringify([await buildClaim({ token: A, account: C, drop: 'welcome' })]));
+  const tx = { header: { payer: C, chain_id: chainId }, operations: JSON.parse(JSON.stringify(operations)) };
+  const want = { account: C, token: A, operations };
+  verifyClaimTransaction(tx, want, { chainId, network: 'mainnet' });
+  const bad = (change, why) => {
+    const t = JSON.parse(JSON.stringify(tx));
+    change(t);
+    assert.throws(() => verifyClaimTransaction(t, want, { chainId, network: 'mainnet' }), why);
+  };
+  bad((t) => { t.header.payer = B; }, /another account pays/);
+  bad((t) => { t.header.payee = B; }, /payee/);
+  bad((t) => { t.operations.push(t.operations[0]); }, /exactly one/);
+  bad((t) => { t.operations[0].call_contract.contract_id = B; }, /not a claim/);
+  bad((t) => { t.operations[0].call_contract.entry_point = ENTRY.transfer; }, /not a claim/);
+  for (const other of [await buildClaim({ token: A, account: B, drop: 'welcome' }), await buildClaim({ token: A, account: C, drop: 'holders' })]) {
+    bad((t) => { t.operations[0] = JSON.parse(JSON.stringify(other)); }, /changed/);
   }
+  assert.throws(() => verifyClaimTransaction(tx, want, { chainId: 'AAAA', network: 'test' }), /another chain|mainnet/);
+  await assert.rejects(claimWithWallet({}), /required/);
+  // on mainnet only the book's real coins, never a look-alike from the same template; nothing is read or signed first
+  const { MAINNET_BOOK_TOKENS } = await import('../src/rewards.js');
+  const { MAINNET_BUN, MAINNET_FLOUR } = await import('../../book-flour/src/flour.js');
+  assert.deepEqual(MAINNET_BOOK_TOKENS, { BUN: MAINNET_BUN, FLOUR: MAINNET_FLOUR });
+  let signed = false;
+  const provider = { getChainId: async () => chainId };
+  const signer = { getAddress: () => C, signTransaction: async () => { signed = true; } };
+  await assert.rejects(claimWithWallet({ provider, nodeUrl: 'http://127.0.0.1:1', signer, token: C, drop: 'welcome', network: 'mainnet' }), /only the book's real BUN and FLOUR.*Nothing was sent/);
+  assert.equal(signed, false);
 });

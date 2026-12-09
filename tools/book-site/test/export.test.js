@@ -26,16 +26,16 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   assert.ok(files.includes('lib/koilib/LICENSE') && files.includes('LICENSE') && files.includes('.nojekyll'));
   // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
   assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
-  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js']);
-  assert.equal(files.length, bookFiles.length + 6 + 8 + 3 + 1); // + sw.js
+  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js', 'assets/why-off.js']);
+  assert.equal(files.length, bookFiles.length + 7 + 8 + 3 + 1); // + sw.js
 
   // Tool links go to the Koinos Tools site; everything the book loads stays on its own site.
   assert.equal(readFileSync(join(out, 'where.js'), 'utf8').match(/TOOLS_BASE = '([^']+)'/)[1], TOOLS_SITE);
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   assert.match(html, new RegExp(`<a class="back" href="${TOOLS_SITE}" target="_blank"`));
   const csp = parseCsp(html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1]);
-  assert.deepEqual(csp.get('connect-src'), ["'self'"]);
-  assert.deepEqual(csp.get('script-src'), ["'self'"]);
+  assert.deepEqual(csp.get('connect-src'), ["'self'", 'https://api.koinos.io']);
+  assert.deepEqual(csp.get('script-src'), ["'self'", "'unsafe-eval'"], 'koilib needs eval for real claims (built-in ABIs only)');
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const u = m[1];
     if (/^https:/.test(u)) continue;
@@ -131,7 +131,7 @@ test('the book is an installable app: manifest, icons of the right sizes, and th
   const csp = parseCsp(html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1]);
   assert.deepEqual(csp.get('manifest-src'), ["'self'"]);
   assert.deepEqual(csp.get('worker-src'), ["'self'"]);
-  assert.deepEqual(csp.get('connect-src'), ["'self'"], 'still no other site');
+  assert.deepEqual(csp.get('connect-src'), ["'self'", 'https://api.koinos.io'], 'only the public Koinos node besides itself');
   assert.equal(BOOK_URL, BOOK_ORIGIN, 'Share sends the book\'s own address');
 });
 

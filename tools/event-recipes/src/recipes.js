@@ -48,6 +48,12 @@ export const RECIPES = Object.freeze({
     help: 'Tells you when the address sends or receives tokens. Pick one token or any, incoming or outgoing, and a smallest amount.',
     inputs: ['address', 'direction', 'token', 'min-amount', 'hours'],
   },
+  approvals: {
+    title: 'A new spending approval is given',
+    kind: 'events',
+    help: 'Tells you when the address lets an app or another wallet spend its tokens (an approval), so a bad one is cancelled before it is used. Pick one token or any.',
+    inputs: ['address', 'token', 'hours'],
+  },
   'code-changed': {
     title: "A contract's code changes",
     kind: 'condition',
@@ -194,6 +200,25 @@ export function decodeTransfer(event) {
   }
 }
 
+// A KCS-4 approve event's data: { owner, spender, value }, or null when it is not one.
+//   approve_event { owner = 1; spender = 2; value = 3 }
+export const UNLIMITED = 2n ** 64n - 1n;
+export function decodeApprove(event) {
+  if (!/(?:^|\.)approve_event$/.test(String(event?.name ?? ''))) return null;
+  try {
+    const f = decodeFields(base64ToBytes(event.data ?? ''));
+    const addr = (n) => {
+      const b = f[n]?.[0];
+      return b instanceof Uint8Array && b.length ? base58Encode(b) : null;
+    };
+    const v = f[3]?.at(-1);
+    const out = { owner: addr(1), spender: addr(2), value: typeof v === 'bigint' ? v : 0n };
+    return out.owner && out.spender ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 // The address's transactions in the last `hours`, newest first: [{ id, time, height, events }].
 // Block entries (a producer's block rewards) are left out: they come every few blocks.
 export async function recentTransactions(url, address, { hours, now = Date.now(), options = {} } = {}) {
@@ -292,6 +317,35 @@ async function transfers(s, ctx) {
   return { kind: 'events', findings: out, summary: `${out.length} matching transfer(s) in the last ${s.hours} h.` };
 }
 
+// Item 72's twin (roadmap item 75): every approval this address GAVE in the last hours (not ones others gave it,
+// and not cancels to 0), with a link to the allowance checker to cancel it.
+async function approvals(s, ctx) {
+  const txs = await recentTransactions(s.node, s.address, { hours: s.hours, now: ctx.now, options: ctx.options });
+  const out = [];
+  for (const tx of txs) {
+    if (tx.reverted) continue;
+    for (const [i, e] of tx.events.entries()) {
+      const a = decodeApprove(e);
+      if (!a || a.owner !== s.address || a.value === 0n) continue;
+      if (s.token && e.source !== s.token) continue;
+      const { symbol, decimals } = await tokenLabel(s.node, e.source, ctx.options);
+      const amount = a.value === UNLIMITED ? `all of your ${symbol} (no limit)` : `up to ${formatAmount(a.value, decimals)} ${symbol}`;
+      out.push({
+        key: `${tx.id}:${i}`,
+        title: `New approval: ${short(a.spender)} may spend your ${symbol}`,
+        lines: [
+          `Spender ${a.spender} may now move ${amount} from ${s.address} without asking again.`,
+          `Token contract ${plain(e.source)}`,
+          `At ${when(tx.time)}`,
+          `Not you, or no longer needed? Cancel it: https://bawcejawn.github.io/Koinos-Tools/allowances/?address=${s.address}`,
+        ],
+        link: `https://koinosscan.com/tx/${tx.id}`,
+      });
+    }
+  }
+  return { kind: 'events', findings: out, summary: `${out.length} new approval(s) given by ${s.address} in the last ${s.hours} h.` };
+}
+
 async function codeChanged(s, ctx) {
   const state = await readContractState(s.node, s.address, ctx.options);
   if (!state.exists) {
@@ -351,7 +405,7 @@ async function manaBelow(s, ctx) {
   return { kind: 'condition', findings: [{ key: 'low', title: `Mana is low: ${text}`, lines: [`${s.address} has ${text}, below your limit of ${s.below}. Mana refills over about 5 days, or hold more KOIN.`] }], summary: 'Mana is low.' };
 }
 
-const RUN = { activity, transfers, 'code-changed': codeChanged, 'producer-quiet': producerQuiet, 'balance-below': balanceBelow, 'mana-below': manaBelow };
+const RUN = { activity, transfers, approvals, 'code-changed': codeChanged, 'producer-quiet': producerQuiet, 'balance-below': balanceBelow, 'mana-below': manaBelow };
 
 // Runs one recipe. settings: from parseSettings. options.fetchFn replaces fetch (tests).
 export async function runRecipe(settings, { now = Date.now(), options = {} } = {}) {

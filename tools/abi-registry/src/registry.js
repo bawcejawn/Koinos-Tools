@@ -60,7 +60,11 @@ export async function recheck({ registry, abiFiles, nodes = DEFAULT_NODES, rpc =
     else {
       const diff = compareAbis(abi, onChain.abi);
       if (diff.same) notes.push(`${c.name}: the ABI on chain has the same methods`);
-      else notes.push(`${c.name}: the ABI on chain differs. Only in the registry: ${diff.onlyA.join(', ') || 'none'}. Only on chain: ${diff.onlyB.join(', ') || 'none'}`);
+      else {
+        notes.push(`${c.name}: the ABI on chain differs. Only in the registry: ${diff.onlyA.join(', ') || 'none'}. Only on chain: ${diff.onlyB.join(', ') || 'none'}`);
+        // The chain's ABI, cleaned, between two marker lines: a person checks it and copies it into the registry.
+        notes.push(`${c.name}: the ABI on chain, to review:\n----- BEGIN ABI ${c.abi} -----\n${JSON.stringify(onChain.abi, null, 2)}\n----- END ABI ${c.abi} -----`);
+      }
     }
   });
   return { ok: problems.length === 0, problems, notes };

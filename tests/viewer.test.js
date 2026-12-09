@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { AFP_TOKENS, afpSwap, afpUrl } from '../site/assets/viewer.js';
+import { AFP_TOKENS, afpSwap, afpUrl, keepNodes } from '../site/assets/viewer.js';
 import { WALLET_TABS, walletTabs } from '../site/assets/related.js';
 
 const A = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
@@ -30,6 +30,13 @@ test('swap links fill the pair only for tokens A Few Pools lists', () => {
   assert.deepEqual(AFP_TOKENS, ['KOIN', 'VHP', 'vETH', 'vUSDT', 'vUSDC', 'UP', 'RLE', 'KOINDX']);
 });
 
+test('keepNodes drops a missing piece so the page never prints the word null', () => {
+  const node = { name: 'p' };
+  assert.deepEqual(keepNodes(node, null, undefined), [node]);
+  assert.deepEqual(keepNodes(null, null), []);
+  assert.deepEqual(keepNodes(node, 0, ''), [node, 0, ''], 'a real zero or an empty string is kept');
+});
+
 test('reports set text only (no HTML from chain or user data)', () => {
   const src = readFileSync('site/assets/viewer.js', 'utf8');
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|outerHTML/);
@@ -39,7 +46,7 @@ test('wallet tabs: every wallet page, the address filled in, the current page ma
   const tabs = walletTabs(A, 'portfolio');
   assert.deepEqual(tabs.map((t) => t.id), WALLET_TABS.map((t) => t[0]));
   assert.equal(tabs.find((t) => t.current).id, 'portfolio');
-  assert.equal(tabs.find((t) => t.id === 'allowances').href, `../allowances/?owner=${A}`);
+  assert.equal(tabs.find((t) => t.id === 'allowances').href, `../allowances/?address=${A}`);
   assert.equal(tabs.find((t) => t.id === 'wallet-scanner').href, `../wallet-scanner/?address=${A}`);
   assert.match(walletTabs(A, 'portfolio', 'local')[0].href, /network=local/);
   assert.equal(walletTabs('javascript:alert(1)', 'x')[0].href, '../portfolio/', 'no link built from junk');
@@ -64,7 +71,7 @@ test('pages with wallet reports load the shared report helper', () => {
     const app = `site/${id}/app.js`;
     if (!existsSync(app)) continue;
     const src = readFileSync(app, 'utf8');
-    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(/, app);
+    if (/from '\.\.\/assets\/viewer\.js'/.test(src)) assert.match(src, /report\(|fillReport\(|keepNodes\(|afpUrl\(/, app);
   }
 });
 

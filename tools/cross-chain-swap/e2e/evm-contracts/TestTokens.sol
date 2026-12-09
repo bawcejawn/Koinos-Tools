@@ -154,3 +154,33 @@ contract SlowBalanceToken {
         allowance[f][msg.sender] -= v; balances[f] -= v; balances[to] += v; return true;
     }
 }
+
+/// A token that, on each transfer out of `victim`, calls back into it with `hook` (escrow reentrancy test).
+contract ReenterToken is TestToken {
+    address public victim;
+    bytes public hook;
+    bool public tried;
+    bool public reentered;
+    constructor() TestToken("RE", 18) {}
+    function arm(address v, bytes calldata h) external { victim = v; hook = h; tried = false; reentered = false; }
+    function transfer(address to, uint256 v) external override returns (bool) {
+        _move(msg.sender, to, v);
+        if (msg.sender == victim && hook.length > 0 && !tried) {
+            tried = true;
+            (bool ok, ) = victim.call(hook);
+            reentered = ok;
+        }
+        return true;
+    }
+}
+
+/// A token that, once `short` is on, moves 1 unit less out of the sender than asked (stETH-style share rounding).
+contract ShortToken is TestToken {
+    bool public short;
+    constructor() TestToken("SHORT", 18) {}
+    function setShort(bool on) external { short = on; }
+    function transfer(address to, uint256 v) external override returns (bool) {
+        _move(msg.sender, to, short ? v - 1 : v);
+        return true;
+    }
+}

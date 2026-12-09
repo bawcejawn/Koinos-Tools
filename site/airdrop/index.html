@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Token airdrop · Koinos Tools</title>
   <meta name="description" content="Send a Koinos token to a list of addresses, or to every holder of a token, signing in your own wallet. Only tokens that pass our contract checks can be sent.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (large token amounts). -->
   <script src="../lib/long/index.js"></script>
@@ -27,7 +28,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Send one token to a list of wallets, or to everyone who holds a token. Send now, or let people claim on the <a href="../airdrop-claims/">claim page</a> for about 18 times less Mana.</p>
+        <p>Send one token to a list of wallets, or to everyone who holds a token. Sending now works on mainnet. Letting people claim later is not live yet.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -44,6 +45,7 @@
       <li>In <strong>4. Send or let people claim</strong>, pick one and accept in Kondor (a free test run first).</li>
       <li>When done, click <strong>Download the report</strong>.</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. How much depends on your token and how many wallets: the free test run tells you before anything is sent. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Sent tokens cannot be taken back: check the list first.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -139,7 +141,8 @@
       <fieldset class="choice">
         <legend>How people get the tokens</legend>
         <label><input type="radio" name="deliver" value="send" checked> Send to everyone now (you pay all the Mana)</label>
-        <label><input type="radio" name="deliver" value="claim"> Let people claim them (each person pays for their own claim)</label>
+        <label><input type="radio" name="deliver" value="claim"> Let people claim them (not live on mainnet yet)</label>
+        <p class="hint">The claim option needs a shared contract that is not on Koinos mainnet yet. Use Send to everyone now. Each claim would be paid by the person who claims, after the contract is uploaded.</p>
       </fieldset>
       <div id="claim-box" hidden>
         <p>Your tokens are locked in the shared <a href="../airdrop-claims/">claims contract</a> with your list. Each person
@@ -169,7 +172,7 @@
       </div>
       <label><input id="confirm" type="checkbox"> I checked the token, the list and the total. Sent or locked tokens cannot be taken back.</label>
       <div class="row">
-        <button id="start" type="button" disabled>Start the airdrop</button>
+        <button id="start" type="button" disabled data-why-off="Press Check the list first. This button works once the list passes every check.">Start the airdrop</button>
         <button id="stop" type="button" class="secondary" hidden>Stop after this transaction</button>
       </div>
       <div class="row">
@@ -203,8 +206,9 @@
       </ul>
       <h3>Mana and speed</h3>
       <ul>
-        <li>On the local test chain one transfer uses about 0.013 Mana, and at most 76 fit in one transaction. The page
-          sends 40 per transaction and makes it smaller if a token's transfer costs more.</li>
+        <li>On Koinos mainnet one plain send uses about 1 Mana (recent blocks: 0.35 to 1.9). A practice chain on your
+          own computer is about 80 times cheaper, so never plan mainnet Mana from it. At most 76 transfers fit in one
+          transaction; the page sends 40 per transaction and makes it smaller if a token's transfer costs more.</li>
         <li>The free test run measures the Mana for this token, so each real transaction is limited to what it needs.</li>
         <li>Transactions go out back to back without waiting for blocks (up to 10 waiting at once), as found in the
           <a href="../fast-tx-research/">back-to-back transactions</a> research. If your Mana is held by the ones just

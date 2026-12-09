@@ -4,9 +4,9 @@
 // ABIs built into this repo.
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
-import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, readRewardToken, setupRewardToken } from '../lib/tools/book-rewards/src/rewards.js';
-import { BOOK_FLOUR, MAINNET_BUN, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
-import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
+import { BOOK_TOKENS, TEMPLATE_SHA256 as TOKEN_SHA256, claimStatus, claimWithWallet, readRewardToken, setupRewardToken } from '../lib/tools/book-rewards/src/rewards.js';
+import { BOOK_FLOUR, MAINNET_BUN, MAINNET_FLOUR, MAINNET_POOL, TEMPLATE_SHA256 as FLOUR_SHA256, readFlour, setupFlour } from '../lib/tools/book-flour/src/flour.js';
+import { MAINNET_KOIN, TEMPLATE_SHA256 as SPONSOR_SHA256, readSponsor, setupSponsor, withdrawFromSponsor } from '../lib/tools/book-sponsor/src/sponsor.js';
 import { NETWORKS, describeError, formatAmount, parseAmount, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import { kondorAccounts } from '../assets/wallet.js';
 
@@ -102,9 +102,9 @@ function kondorSigner(address) {
 }
 
 function fillAccounts() {
-  for (const select of [...document.querySelectorAll('select.account'), $('owner')]) {
+  for (const select of [...document.querySelectorAll('select.account'), $('owner'), $('cl-wallet')]) {
     const before = select.value;
-    select.replaceChildren(el('option', { value: '', text: select.id === 'owner' ? 'Pick your main wallet' : 'Pick the NEW account' }));
+    select.replaceChildren(el('option', { value: '', text: select.classList.contains('account') ? 'Pick the NEW account' : 'Pick your main wallet' }));
     for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
     if (state.accounts.some((a) => a.address === before)) select.value = before;
   }
@@ -124,6 +124,9 @@ function setBusy(busy) {
   $('check').disabled = busy;
   for (const b of document.querySelectorAll('button.setup')) b.disabled = busy || !state.code[b.dataset.token === 'FLOUR' ? 'flour' : 'token'] || locked(b.id);
   $('sponsor-setup').disabled = busy || !state.code.sponsor || locked('sponsor-setup');
+  $('wd-send').disabled = busy || locked('wd-send');
+  $('cl-load').disabled = busy || !state.accounts?.length;
+  for (const b of document.querySelectorAll('button.claim')) b.disabled = busy || locked(b.id);
 }
 
 // The account for one step must be a NEW one: not the owner, not picked in another step, never used to send.
@@ -261,6 +264,125 @@ $('sponsor-setup').addEventListener('click', async () => {
   }
 });
 
+// ---------- take KOIN out of a sponsor ----------
+
+const WD_STEPS = {
+  check: 'Checking the sponsor, its owner and how much KOIN it holds…',
+  estimate: 'Kondor opens for a free test run. Accept it…',
+  sign: 'Kondor opens again: the real one. Check it calls the sponsor, and accept…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for the next block…',
+};
+
+$('wd-send').addEventListener('click', async () => {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    const owner = $('owner').value;
+    if (!owner) throw new Error('Pick the sponsor\'s owner in step 4 first (Connect Kondor and share it).');
+    const sponsor = $('wd-sponsor').value.trim();
+    const to = $('wd-to').value.trim() || owner;
+    if (!ADDRESS.test(sponsor)) throw new Error('Paste the sponsor\'s address.');
+    if (!ADDRESS.test(to)) throw new Error('"Send the KOIN to" is not a Koinos address.');
+    const value = parseAmount($('wd-amount').value.trim(), 8);
+    const { provider, nodeUrl, net } = conn();
+    const done = await withdrawFromSponsor({
+      provider, nodeUrl, signer: kondorSigner(owner), sponsor, to, value, network: net.network,
+      onStep: (s) => { step = s; say('wd-status', WD_STEPS[s] ?? s); },
+    });
+    say('wd-status', `Done: ${formatAmount(value, 8)} KOIN went to ${to} (transaction ${done.transactionId}).`, 'ok');
+  } catch (e) {
+    say('wd-status', describeError(e, step), 'bad');
+    lockAfterSend('wd-send', step);
+  } finally {
+    setBusy(false);
+  }
+});
+
+// ---------- claim with your own wallet ----------
+
+const CL_STEPS = {
+  check: 'Checking the coin, the airdrop and your wallet…',
+  estimate: 'Kondor opens for a free test run. Accept it…',
+  sign: 'Kondor opens again: the real one. Check it is one claim on this coin, and accept…',
+  send: 'Sending…',
+  wait: 'Sent. Waiting for the next block…',
+};
+
+function claimToken(net) {
+  const symbol = $('cl-token').value === 'FLOUR' ? 'FLOUR' : 'BUN';
+  const address = net.network === 'mainnet' ? (symbol === 'FLOUR' ? MAINNET_FLOUR : MAINNET_BUN) : $(`${symbol.toLowerCase()}-address`).value.trim();
+  if (!ADDRESS.test(address)) throw new Error(`On a test chain, fill in the ${symbol} address in step 4 first.`);
+  return { symbol, address };
+}
+
+async function showClaims() {
+  const wallet = $('cl-wallet').value;
+  if (!wallet) throw new Error('Connect Kondor (step 1) and pick a wallet.');
+  const { provider, nodeUrl, net } = conn();
+  const { symbol, address } = claimToken(net);
+  const st = await claimStatus({ provider, nodeUrl }, address, wallet);
+  $('cl-list').replaceChildren();
+  let open = 0;
+  for (const d of st.drops) {
+    const amount = `${formatAmount(d.amount, st.decimals)} ${st.symbol}`;
+    const li = el('li', { class: d.claimed ? 'ok' : '' }, el('strong', { text: `${d.id}: ${amount}` }));
+    if (d.claimed) li.append(el('span', { text: ' ✓ claimed' }));
+    else if (d.full) li.append(el('span', { text: ' all claims taken' }));
+    else if (d.needsMore) li.append(el('span', { text: ` (for wallets that already hold ${st.symbol}: claim another one first)` }));
+    else {
+      open += 1;
+      const b = el('button', { type: 'button', id: `cl-${symbol}-${d.id}`, class: 'claim', text: `Claim ${amount}` });
+      b.addEventListener('click', () => claimOne(b, { wallet, symbol, address, rpc: net.rpc, drop: d.id }));
+      li.append(' ', b);
+    }
+    $('cl-list').append(li);
+  }
+  say('cl-status', open ? `${open} airdrop${open === 1 ? '' : 's'} to claim. You hold ${formatAmount(st.balance, st.decimals)} ${st.symbol}.` : `Nothing left to claim here. You hold ${formatAmount(st.balance, st.decimals)} ${st.symbol}.`, 'ok');
+}
+
+async function claimOne(button, { wallet, symbol, address, rpc, drop }) {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    if ($('cl-wallet').value !== wallet) throw new Error('You picked another wallet: press Show my airdrops again.');
+    const { provider, nodeUrl, net } = conn();
+    // the list was read for one network and coin: refuse if either changed since
+    const now = claimToken(net);
+    if (net.rpc !== rpc || now.address !== address || now.symbol !== symbol) throw new Error('You changed the network or the coin: press Show my airdrops again. Nothing was sent.');
+    const done = await claimWithWallet({
+      provider, nodeUrl, signer: kondorSigner(wallet), token: address, drop, network: net.network,
+      onStep: (s) => { step = s; say('cl-status', CL_STEPS[s] ?? s); },
+    });
+    say('cl-status', `Done: ${formatAmount(done.amount, done.decimals)} ${done.symbol} claimed into ${wallet} (transaction ${done.transactionId}).`, 'ok');
+    button.disabled = true;
+    button.replaceWith(el('span', { text: ' ✓ claimed' }));
+  } catch (e) {
+    say('cl-status', describeError(e, step), 'bad');
+    lockAfterSend(button.id, step);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('cl-load').addEventListener('click', async () => {
+  if (state.busy) return;
+  setBusy(true);
+  say('cl-status', 'Reading the chain…');
+  try {
+    await showClaims();
+  } catch (e) {
+    say('cl-status', describeError(e, 'read'), 'bad');
+  } finally {
+    setBusy(false);
+  }
+});
+for (const id of ['cl-wallet', 'cl-token', 'network', 'custom-url']) {
+  $(id).addEventListener(id === 'custom-url' ? 'input' : 'change', () => { $('cl-list').replaceChildren(); say('cl-status', ''); });
+}
+
 // ---------- check ----------
 
 $('check').addEventListener('click', async () => {
@@ -331,6 +453,7 @@ function showRows() {
   if (main) {
     $('flour-pool').value = MAINNET_POOL;
     if (!$('bun-address').value.trim()) $('bun-address').value = MAINNET_BUN;
+    if (!$('flour-address').value.trim()) $('flour-address').value = MAINNET_FLOUR;
   } else if ($('flour-pool').value === MAINNET_POOL) {
     $('flour-pool').value = '';
   }

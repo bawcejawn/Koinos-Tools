@@ -20,6 +20,7 @@ export const CATEGORIES = [
   { id: 'developer', short: 'Developer', name: 'For developers' },
   { id: 'network', short: 'Network', name: 'Network, tokens and governance' },
   { id: 'trading', short: 'Trading', name: 'Trading and prices' },
+  { id: 'play', short: 'Play', name: 'Games and daily fun, free to play' },
 ];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -224,6 +225,16 @@ export function renderToolbar(registry) {
     '</div>',
     `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
   ].join('');
+}
+
+// The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
+export function toolTotals(registry) {
+  const tools = onSite(registry);
+  const live = tools.filter((t) => t.status === 'live').length;
+  return { live, coming: tools.length - live };
+}
+export function totalsText({ live, coming }) {
+  return coming > 0 ? `🧰 ${live} tools live, ${coming} coming` : `🧰 ${live} tools live`;
 }
 
 export function hubCountText(shown, total) {

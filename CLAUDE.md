@@ -101,7 +101,9 @@ Every step in the book is done inside the book (Carl, 2026-12-06), on a practice
 browser (`site/book/ledger.js`; actions in `site/book/actions.js`, each with a "Check before you sign" box).
 The reader first makes a guest wallet (`site/book/guest-wallet.js`): a key made with `crypto.getRandomValues`,
 never typed in, shown only after the "this is private" check on "Show my key" (with Copy, hidden again after a minute) or in the backup file, kept in localStorage, and checked against its
-address on load. The book's CSP allows `connect-src 'self'` only. Because every page on one origin can read
+address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io` only: the node is for real claims
+(`site/book/real.js`, Carl 2026-12-07): after a practice claim the reader can claim the same airdrop of real BUN or FLOUR on
+mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
 `tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
 every 30 minutes, so a merge here is all it takes to publish. The Koinos Tools Pages build turns the old `book/`
@@ -112,7 +114,7 @@ book's site. No other page may read
 the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
 every link in the book opens a new tab.
 
-## Pocket Signer (`tools/pocket-signer/`, item 108)
+## Pocket Signer (`tools/pocket-signer/`, item 126)
 
 Carl, 2026-12-08: an extra way in for phone users, next to Kondor and Koin Vault (never a replacement; copy nothing
 from Koin Vault, not its code, design or name). A person opens THEIR OWN key on THEIR OWN phone, signs, then
@@ -240,6 +242,7 @@ npm run contract-audit -- build --code <folder> # what every code on mainnet can
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
 npm run test:contract-finder # contract finder page in a browser: search as you type, look-alikes flagged, filters (needs Playwright's Chromium)
 npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; the Pages build runs it every 30 minutes)
+npm run ai-facts      # Koinos facts for AI helpers (koinos-facts.json and .md) from the chain memory and our lists (no network; the Pages build runs it)
 npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run new-tool -- <id> # start a planned roadmap item from the starter kit (plan <id> adds one; see tools/kit)
@@ -303,6 +306,9 @@ npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer
 npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames (needs Playwright's Chromium)
 npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, then its page sending there (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
+npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
+npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
+npm run test:contract-safety # Contract safety check: the page in a browser, with a pretend node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

@@ -153,11 +153,19 @@ function render(r) {
     const { examples } = await res.json();
     for (const e of examples) {
       const b = el('button', { type: 'button', class: 'secondary', text: String(e.label) });
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         ui.input.value = JSON.stringify(e.transaction, null, 2);
+        // Examples use made-up addresses, so they are explained without reading the chain, just this once.
+        // The network setting is put back afterwards, so a pasted transaction is still checked on chain.
+        const before = ui.network.value;
         ui.network.value = 'offline';
-        ui.customRow.hidden = true;
-        run();
+        try {
+          await run();
+        } finally {
+          ui.network.value = before;
+          ui.customRow.hidden = before !== 'custom';
+        }
+        if (before !== 'offline') ui.status.append(el('span', { class: 'hint', text: ' This example was explained without reading the chain (its addresses are made up). Your own transactions are still checked on the network you picked.' }));
       });
       ui.examples.append(b, ' ');
     }

@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Allowance checker and revoke · Koinos Tools</title>
   <meta name="description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (amounts such as "unlimited", 2^64 - 1). -->
   <script src="../lib/long/index.js"></script>
@@ -43,6 +44,7 @@
       <li>Click <strong>Cancel</strong> on a line, or tick several and click <strong>Cancel the ones ticked</strong>.</li>
       <li>Accept in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> twice: first a free test run, then the real one (it says <code>approve</code>, value <code>0</code>).</li>
     </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (cancelling one permission uses about 1.1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Looking up a wallet only reads public data. Cancelling is signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet, and you see the transaction there before anything is sent.</p>
 
     <section class="viewer-app" aria-label="The tool">
@@ -95,6 +97,7 @@
         <span class="hint">Up to 10 at once, in one transaction.</span>
       </p>
       <ul id="notes" class="notes"></ul>
+      <p class="hint">Want an email the next time this wallet gives an approval? <a id="approval-alert" href="../event-recipes/?recipe=approvals">Set up a free approval alert</a>.</p>
     </section>
     </section>
 

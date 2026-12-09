@@ -7,7 +7,7 @@ import { CHAPTERS } from '../site/book/chapters.js';
 import { sceneProblems, describeScene } from '../site/book/art.js';
 import { chapterStatus, escrowStep, manaAfter, MANA_MAX, multisigReady, nextMove, raffleWinner, wordCount } from '../site/book/logic.js';
 import { ACTIONS } from '../site/book/actions.js';
-import { CHAPTER_BONUS } from '../site/book/ledger.js';
+import { AIRDROPS, CHAPTER_BONUS } from '../site/book/ledger.js';
 
 const root = new URL('../', import.meta.url);
 const tools = JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8')).tools;
@@ -43,17 +43,48 @@ test('the story opens chapter by chapter; extra chapters come last, have no step
   assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
 });
 
-test('every chapter bonus belongs to a story chapter, and FLOUR bonuses stay much smaller than BUN', () => {
+test('a chapter the reader already opened stays open when a new step is added before it', () => {
+  // a reader finished chapters 1-3, then a new tool page with a step lands in chapter 2
+  const withSteps = CHAPTERS.map((c, i) => ({ i, c })).filter(({ c }) => !c.extra && c.pages.some((p) => p.action));
+  const [, second, third] = withSteps;
+  const added = { id: 'new-tool-step', text: 'A new tool.', action: 'look-up' };
+  const grown = CHAPTERS.map((c, i) => (i === second.i ? { ...c, pages: [...c.pages, added] } : c));
+  const doneBefore = new Set(CHAPTERS.slice(0, third.i + 1).flatMap((c) => c.pages.map((p) => p.id)));
+  const before = chapterStatus(CHAPTERS, (p) => doneBefore.has(p.id));
+  const opened = new Set(before.filter((s) => s.open).map((s) => s.id));
+  assert.ok(opened.has(CHAPTERS[third.i + 1].id), 'the chapter after the third is open before the change');
+  // without memory the new step locks every later chapter again
+  const forgetful = chapterStatus(grown, (p) => doneBefore.has(p.id));
+  assert.equal(forgetful[third.i].open, false);
+  // with memory nothing the reader opened closes, and the new step shows as not done
+  const kept = chapterStatus(grown, (p) => doneBefore.has(p.id), opened);
+  for (const id of opened) assert.equal(kept.find((s) => s.id === id).open, true, `${id} stays open`);
+  assert.equal(kept[second.i].complete, false, 'the new step waits in its chapter');
+  // chapters never opened still wait
+  assert.equal(kept.at(-1).open, before.at(-1).open);
+  // an extra chapter opened once stays open too
+  const all = chapterStatus(CHAPTERS, () => true);
+  const allOpened = new Set(all.map((s) => s.id));
+  assert.ok(chapterStatus(grown, (p) => p.id !== added.id, allOpened).every((s) => s.open));
+});
+
+test('every chapter bonus belongs to a story chapter; the story gives 230 FLOUR and three 10 BUN drops', () => {
   const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
-  let bun = 0n;
-  let flour = 0n;
   for (const [id, b] of Object.entries(CHAPTER_BONUS)) {
     assert.ok(ids.has(id), `${id} is a story chapter`);
-    assert.ok(['BUN', 'FLOUR'].includes(b.token));
+    assert.ok(['FLOUR', 'BUN'].includes(b.token));
     assert.ok(b.amount > 0n && b.amount <= 50n);
-    if (b.token === 'BUN') bun += b.amount; else flour += b.amount;
   }
-  assert.ok(flour * 10n <= bun, 'much less FLOUR than BUN');
+  // Carl, 2026-12-07: all 7 FLOUR drops in the story; BUN only as three 10 BUN drops, each a different real drop.
+  const story = Object.values(AIRDROPS).filter((a) => !a.egg);
+  const sum = (t) => story.filter((a) => a.token === t).reduce((n, a) => n + a.amount, 0n);
+  assert.equal(sum('FLOUR'), 230n);
+  assert.equal(sum('BUN'), 30n);
+  const bun = story.filter((a) => a.token === 'BUN');
+  assert.deepEqual(bun.map((a) => a.amount), [10n, 10n, 10n]);
+  assert.equal(new Set(bun.map((a) => a.drop)).size, 3);
+  const flourDrops = story.filter((a) => a.token === 'FLOUR').map((a) => a.drop);
+  assert.equal(new Set(flourDrops).size, 7);
 });
 
 test('pages only name tools that exist in tools.json', () => {
@@ -120,7 +151,7 @@ test('toys are known, and each toy is used', () => {
 });
 
 test('book code builds the page with textContent, never innerHTML', () => {
-  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js']) {
+  for (const f of ['book.js', 'toys.js', 'art.js', 'actions.js', 'guest-wallet.js', 'ledger.js', 'quiz-order.js']) {
     const code = readFileSync(new URL(`site/book/${f}`, root), 'utf8');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, f);
   }
@@ -147,6 +178,19 @@ test('A Few Pools is where liquidity and swaps happen', () => {
   const code = readFileSync(new URL('site/book/actions.js', root), 'utf8');
   assert.match(code, /A Few Pools BUN\/FLOUR pool/);
   assert.doesNotMatch(code, /KoinDX|Koindx/, 'the book points to A Few Pools');
+  // BUN and FLOUR are not on A Few Pools' official list, so its swap box can't take them (A Few Pools, 2026-12-08):
+  // every pool page links the real BUN/FLOUR pool on its liquidity page, with add or remove picked.
+  const link = (id) => new URL(pages.find((p) => p.id === id).also[0].href);
+  for (const [id, action] of [['swap', null], ['add-liquidity', 'add'], ['remove-liquidity', 'remove']]) {
+    const u = link(id);
+    assert.equal(u.origin + u.pathname, 'https://afewpools.com/liquidity.html', id);
+    assert.equal(u.searchParams.get('pool'), 'BUN/FLOUR', id);
+    assert.equal(u.searchParams.get('action'), action, id);
+    assert.equal(u.searchParams.get('ref'), 'book', id);
+  }
+  assert.doesNotMatch(code, /fee 0\.3%/, 'the real pool keeps 3%');
+  assert.match(code, /3% swap fee/);
+  assert.match(code, /2% tax/);
 });
 
 test('"also" links go only to Carl\'s sites, over https', () => {
@@ -242,4 +286,14 @@ test('the book never uses a phrase that could read badly, or investment talk', (
       assert.equal(m, null, `site/book/${f}: "${m?.[0]}" (${re})`);
     }
   }
+});
+
+test('book review fixes: practice coins say "practice", Coming soon is a few cards, phone tap targets are 44 px', () => {
+  const code = readFileSync(new URL('site/book/book.js', root), 'utf8');
+  const css = readFileSync(new URL('site/book/book.css', root), 'utf8');
+  assert.match(code, /'ws-coin practice', `practice \$\{row\.token\}/, 'wallet strip names practice coins');
+  assert.match(code, /SOON_PER_GROUP = 3/, 'Coming soon shows a few names per group');
+  assert.doesNotMatch(code, /for \(const t of next\) \{\n\s+const li = make\('li'\);/, 'no long list of every planned tool');
+  assert.match(css, /\.ws-coin\.practice \{[^}]*dashed/);
+  assert.match(css, /\.ws-copy, \.ws-fix, \.read-btn, \.contents > summary, \.book-top button, \.book-nav button \{ min-height: 44px; \}/);
 });

@@ -57,13 +57,22 @@ async function open(width, height, hash = '', { unlocked = false } = {}) {
     outside.push(url);
     return route.abort('internetdisconnected');
   });
+  // The Koinos node: the wallet bar reads the guest wallet's real BUN and FLOUR (read only). A pretend node answers
+  // 0 for every read and refuses anything else; a test that needs other answers routes the node itself.
+  const nodeAsked = [];
+  await context.route('https://api.koinos.io/**', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    nodeAsked.push(body.method);
+    const result = body.method === 'chain.read_contract' ? { result: '' } : {};
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+  });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.goto(`${base}book/${hash}`);
   await page.waitForSelector('.spread');
-  return { context, page, problems, outside };
+  return { context, page, problems, outside, nodeAsked };
 }
 
 const B = (page, text) => page.click(`.action button:has-text("${text}")`);
@@ -111,7 +120,7 @@ const DO = {
     await B(p, 'Pay my share');
     await sign(p);
   },
-  'tip-jar': async (p) => { await B(p, '2 BUN'); await sign(p); },
+  'tip-jar': async (p) => { await B(p, '2 FLOUR'); await sign(p); },
   'wallet-proof': async (p) => {
     assert.match(await p.textContent('.action'), /Koinos wallet proof/);
     await B(p, 'Sign the note');
@@ -121,7 +130,7 @@ const DO = {
     assert.match(await p.textContent('.act-table'), /#4.*You/);
     await B(p, 'Claim it');
     await sign(p);
-    assert.match(await p.textContent('.action'), /You claimed 25 BUN as claim number 4/);
+    assert.match(await p.textContent('.action'), /You claimed 25 FLOUR as claim number 4/);
   },
   'pool-share': async (p) => {
     assert.match(await p.textContent('.act-table'), /If you had just kept it/);
@@ -153,7 +162,7 @@ const DO = {
   lock: async (p) => { await B(p, 'Lock them'); await sign(p); },
   stake: async (p) => {
     await B(p, 'Make it'); await sign(p);
-    await B(p, 'Stake 20 BUN'); await sign(p);
+    await B(p, 'Stake 20 FLOUR'); await sign(p);
     await B(p, 'skip a week');
     await B(p, 'Collect'); await sign(p);
   },
@@ -206,7 +215,8 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, /The end/);
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
-      for (const s of ['@reader', 'BUN', 'FLOUR', 'Practice mode']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      for (const s of ['@reader', 'FLOUR', 'BUN', 'Story steps are practice']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
+      await page.waitForFunction(() => /Real on Koinos:\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');
@@ -269,7 +279,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.equal(await page.isDisabled('#next'), true);
     await B(page, 'Claim it');
     await sign(page);
-    assert.match(await page.textContent('#wallet-strip'), /BUN 100/);
+    assert.match(await page.textContent('#wallet-strip'), /FLOUR 100/);
 
     // start the practice over: two presses, the wallet stays, coins go
     await page.click('#contents summary');
@@ -279,7 +289,7 @@ test('the guest wallet is kept, can be backed up as a file, and the practice can
     assert.match(await page.textContent('#page-count'), /Page 1 of/);
     const strip = await page.textContent('#wallet-strip');
     assert.ok(strip.includes(address.slice(0, 5)), strip);
-    assert.doesNotMatch(strip, /BUN 100/);
+    assert.doesNotMatch(strip, /FLOUR 100/);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();
@@ -430,9 +440,9 @@ test('quiz: a wrong answer asks to try again; the right one gives a star that is
   try {
     assert.match(await page.textContent('#stars'), /⭐ 0 of/);
     const wrong = quizPage.quiz.answer === 0 ? 1 : 0;
-    await page.locator('.quiz-btn').nth(wrong).click();
-    assert.match(await page.textContent('.quiz-say'), /Try again/);
-    await page.locator('.quiz-btn').nth(quizPage.quiz.answer).click();
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[wrong] }).click();
+    assert.match(await page.textContent('.quiz-say'), /Hint:/);
+    await page.locator('.quiz-btn', { hasText: quizPage.quiz.options[quizPage.quiz.answer] }).click();
     assert.match(await page.textContent('.quiz-say'), /star/);
     assert.match(await page.textContent('#stars'), /⭐ 1 of/);
     await page.reload();
@@ -513,7 +523,12 @@ test('the real-tool links go to live tool pages; tools not live are listed as co
     }
     await page.goto(`${base}book/#coming-soon`);
     await page.waitForSelector('.spread');
-    for (const t of tools.filter((x) => x.status === 'planned' || x.status === 'building')) assert.ok((await page.textContent('.words')).includes(t.name), t.id);
+    // Coming soon is a few short cards, one per group; their counts add up to every tool not live yet.
+    const soon = tools.filter((x) => x.status === 'planned' || x.status === 'building');
+    const counts = await page.$$eval('.soon-cards li strong', (els) => els.map((e) => Number(/\((\d+)\)/.exec(e.textContent)?.[1] ?? 0)));
+    assert.equal(counts.reduce((a, b) => a + b, 0), soon.length);
+    assert.ok(counts.length <= 6, 'a few cards, not a wall');
+    assert.ok((await page.textContent('.words')).includes(soon[0].name), soon[0].id);
   } finally {
     await context.close();
   }
@@ -526,6 +541,74 @@ test('the hub has a way into the book', async () => {
     await page.click('a.book-banner');
     await page.waitForSelector('.spread');
     assert.match(page.url(), /\/book\/$/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a hidden airdrop link opens its claim box; the real claim only reads from the Koinos node when already claimed', async () => {
+  const koilib = await import('koilib');
+  const { TOKEN_ABI, MAINNET } = await import('../../site/book/real.js');
+  const ser = new koilib.Serializer(TOKEN_ABI.koilib_types);
+  const answer = {
+    [TOKEN_ABI.methods.has_claimed.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: true }, 'token.boole')),
+    [TOKEN_ABI.methods.balance_of.entry_point]: koilib.utils.encodeBase64url(await ser.serialize({ value: '2000000000' }, 'token.uint64')),
+  };
+  const { context, page, problems, outside } = await open(1200, 900, '', { unlocked: true });
+  const asked = [];
+  await context.route(`${MAINNET.nodeUrl}/**`, async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    asked.push(body.method);
+    const result = body.method === 'chain.read_contract' ? { result: answer[body.params.entry_point] } : {};
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+  });
+  try {
+    // an unknown code shows nothing
+    await page.goto(`${base}book/?egg=nope`);
+    await page.waitForSelector('.spread');
+    assert.equal(await page.locator('.egg').count(), 0);
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    assert.match(await page.textContent('.action.egg'), /hidden airdrop/);
+    await page.click('.action.egg button:has-text("Go make my wallet")');
+    await B(page, 'Make my wallet');
+    await page.goto(`${base}book/?egg=warm-oven`);
+    await page.waitForSelector('.action.egg');
+    await page.click('.action.egg button:has-text("Claim it")');
+    await sign(page);
+    assert.match(await page.textContent('.action.egg'), /You claimed 20 BUN/);
+    // The real claim: this wallet already has it on chain (pretend node), so nothing is signed or sent.
+    await page.click('.action.egg button:has-text("Get the real BUN on Koinos")');
+    await page.waitForSelector('.action.egg .preview');
+    await page.click('.action.egg .preview .go');
+    await page.waitForFunction(() => /already have this one/.test(document.querySelector('.action.egg .real')?.textContent ?? ''));
+    assert.ok(asked.length > 0 && asked.every((m) => m === 'chain.read_contract'), `only reads: ${asked}`);
+    // the box is on the page the link opened only
+    await page.click('#next');
+    assert.equal(await page.locator('.action.egg').count(), 0);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(outside, [], 'nothing but the book and the Koinos node');
+  } finally {
+    await context.close();
+  }
+});
+
+test('every step can be skipped: a reader who skips them all reaches the end (Carl, 2026-12-08)', async () => {
+  const { context, page, problems, outside } = await open(1200, 900);
+  try {
+    let skips = 0;
+    for (let i = 0; i < TOTAL + actionPages.length && !(await page.textContent('.words')).includes('The end'); i++) {
+      if (await page.isDisabled('#next')) {
+        assert.equal(await page.locator('.act-skip').count(), 1, `a Skip button where Next waits (${await page.textContent('.action-title')})`);
+        await page.click('.act-skip');
+        skips++;
+      }
+      await page.click('#next');
+    }
+    assert.match(await page.textContent('.words'), /The end/);
+    assert.ok(skips >= actionPages.length - 3, `skipped ${skips} steps`);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(outside, []);
   } finally {
     await context.close();
   }

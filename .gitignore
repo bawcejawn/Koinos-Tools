@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 .env
 .env.*
 *.key
@@ -43,4 +43,5 @@ tools/book-site/out/
 test-results/
 tools/koincity-stakes/e2e/contracts/koincity-double/build/
 tools/book-flour/contract/build/
+site/this-week/data/
 tools/pocket-signer/out/

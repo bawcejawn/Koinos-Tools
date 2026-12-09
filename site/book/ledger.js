@@ -6,7 +6,12 @@
 
 export const DECIMALS = 8;
 const ONE = 10n ** BigInt(DECIMALS);
-export const POOL_FEE_BPS = 30n; // 0.3% swap fee in the practice A Few Pools pools
+export const POOL_FEE_BPS = 300n; // 3% swap fee, like the real BUN/FLOUR pool on A Few Pools (Carl, 2026-12-08)
+// FLOUR pays a 2% tax on every trade with a marked pool (like the real FLOUR on mainnet). A Few Pools' quote is
+// what the POOL sends: a FLOUR buyer then gets 2% less; selling or adding FLOUR needs 2% extra in the wallet,
+// taken on top; taking liquidity out, the FLOUR part arrives 2% short.
+export const FLOUR_TAX_BPS = 200n;
+export const taxOn = (token, amount) => (token === 'FLOUR' ? (amount * FLOUR_TAX_BPS) / 10000n : 0n);
 export const MAX_TAX_BPS = 1000n; // 10%, like the launch template
 export const OWN_SUPPLY = 1_000_000n;
 
@@ -16,25 +21,40 @@ export const BAKERY = '@bakery';
 export const COPYCAT = '@copycat-app';
 export const SHOPPERS = '@shoppers'; // pretend shoppers who trade in the pool (pool share page)
 
-// The three airdrops readers can claim.
+// The three airdrops readers can claim. Carl, 2026-12-07: FLOUR is the plentiful coin (it pays a 2% tax on
+// A Few Pools trades) and BUN the scarce one. `drop` is the airdrop's id on the real token on mainnet (fixed
+// forever at set-up; tools/book-flour BOOK_FLOUR and tools/book-rewards BOOK_TOKENS.BUN). The practice id
+// "flour" stays as it was, so readers' saved progress still reads.
 export const AIRDROPS = {
-  welcome: { token: 'BUN', amount: 100n, title: 'Welcome gift' },
-  flour: { token: 'FLOUR', amount: 20n, title: 'Market day Flour' },
-  holders: { token: 'BUN', amount: 50n, title: 'Thank-you for holding BUN', onlyHolders: 'BUN' },
+  welcome: { token: 'FLOUR', amount: 100n, title: 'Welcome gift', drop: 'welcome' },
+  flour: { token: 'BUN', amount: 10n, title: 'Market day Bun Coin', drop: 'bonus-first-coins' },
+  holders: { token: 'FLOUR', amount: 50n, title: 'Thank-you for holding FLOUR', onlyHolders: 'FLOUR', drop: 'holders' },
 };
 
 // Chapter bonuses: finishing a chapter of the story opens one more airdrop (Carl, 2026-12-06: readers collect
-// more airdrops as they go). Like every airdrop: once per wallet, and coins are only made by claims. Much less
-// FLOUR than BUN.
+// more airdrops as they go). Like every airdrop: once per wallet, and coins are only made by claims. Carl,
+// 2026-12-07: the story gives every FLOUR drop (230 FLOUR) and only three 10 BUN drops, spread out (market day,
+// Kondor, team). BUN's other drops (20, 30, 50) are hidden on the Koinos Tools site (EGGS below).
 export const CHAPTER_BONUS = {
-  'first-coins': { token: 'BUN', amount: 10n, title: 'Bonus: First coins done' },
-  safe: { token: 'BUN', amount: 10n, title: 'Bonus: Safety star' },
-  friends: { token: 'BUN', amount: 10n, title: 'Bonus: Good friend' },
-  market: { token: 'FLOUR', amount: 2n, title: 'Bonus: Market day done' },
-  'your-coin': { token: 'BUN', amount: 20n, title: 'Bonus: Coin maker' },
-  night: { token: 'BUN', amount: 30n, title: 'Bonus: You finished the story!' },
+  'first-coins': { token: 'FLOUR', amount: 10n, title: 'Bonus: First coins done' },
+  safe: { token: 'FLOUR', amount: 10n, title: 'Bonus: Safety star' },
+  friends: { token: 'FLOUR', amount: 10n, title: 'Bonus: Good friend' },
+  kondor: { token: 'BUN', amount: 10n, title: 'Bonus: Kondor friend', drop: 'bonus-safe' },
+  'your-coin': { token: 'FLOUR', amount: 20n, title: 'Bonus: Coin maker' },
+  team: { token: 'BUN', amount: 10n, title: 'Bonus: Team player', drop: 'bonus-friends' },
+  night: { token: 'FLOUR', amount: 30n, title: 'Bonus: You finished the story!' },
 };
-for (const [chapter, b] of Object.entries(CHAPTER_BONUS)) AIRDROPS[`bonus-${chapter}`] = { ...b, chapter };
+for (const [chapter, b] of Object.entries(CHAPTER_BONUS)) AIRDROPS[`bonus-${chapter}`] = { drop: `bonus-${chapter}`, ...b, chapter };
+
+// Hidden airdrops (Carl, 2026-12-07): BUN's bigger drops are not in the story. Each one hides on a different page
+// of the Koinos Tools site, as a small link to the book with ?egg=<code>. Whoever clicks around and finds one claims
+// it here, once per wallet, like any airdrop. Not a secret: anyone can read this file; it is a treasure hunt.
+export const EGGS = {
+  'warm-oven': { token: 'BUN', amount: 20n, title: 'Hidden Bun Coin: the warm oven', drop: 'bonus-your-coin' },
+  'night-owl': { token: 'BUN', amount: 30n, title: 'Hidden Bun Coin: the night owl', drop: 'bonus-night' },
+  'golden-crumb': { token: 'BUN', amount: 50n, title: 'Hidden Bun Coin: the golden crumb', drop: 'holders', onlyHolders: 'BUN' },
+};
+for (const [code, e] of Object.entries(EGGS)) AIRDROPS[`egg-${code}`] = { ...e, egg: code };
 
 export class LedgerError extends Error {}
 const fail = (message) => { throw new LedgerError(message); };
@@ -81,11 +101,11 @@ export function newLedger(me) {
     v: 1,
     me,
     tokens: {
-      BUN: { name: 'Bun Coin', by: 'book', checked: true },
       FLOUR: { name: 'Flour', by: 'book', checked: true },
+      BUN: { name: 'Bun Coin', by: 'book', checked: true },
     },
     bal: {},
-    allowances: [{ token: 'BUN', owner: me, spender: COPYCAT, label: 'Free Coins Now! app', amount: 'all' }],
+    allowances: [{ token: 'FLOUR', owner: me, spender: COPYCAT, label: 'Free Coins Now! app', amount: 'all' }],
     pools: {},
     claims: {},
     name: null,
@@ -96,19 +116,19 @@ export function newLedger(me) {
     chapters: {}, // chapters the reader finished (finishChapter): each opens its bonus airdrop
     poll: null, // the free poll the reader started (startPoll / pollVote)
     lpIn: {}, // what the reader put into each pool (for the pool share page)
-    dao: null, // the BUN DAO proposal the reader made (see propose / vote / endVote)
+    dao: null, // the FLOUR DAO proposal the reader made (see propose / vote / endVote)
     sponsored: 0,
     done: {},
     log: [],
   };
-  // The story's friends already hold some BUN and FLOUR, and the bakery seeded the first pool.
+  // The story's friends already hold some FLOUR and BUN, and the bakery seeded the first pool.
   for (const [i, f] of FRIENDS.entries()) {
-    give(L, f, 'BUN', units(120 + i * 35));
-    if (i % 2 === 0) give(L, f, 'FLOUR', units(12 + i));
+    give(L, f, 'FLOUR', units(120 + i * 35));
+    if (i % 2 === 0) give(L, f, 'BUN', units(12 + i));
   }
-  give(L, BAKERY, 'BUN', units(10_000));
-  give(L, BAKERY, 'FLOUR', units(1_000));
-  addLiquidity(L, BAKERY, 'BUN', 'FLOUR', units(10_000), units(1_000), { quiet: true });
+  give(L, BAKERY, 'FLOUR', units(10_000));
+  give(L, BAKERY, 'BUN', units(1_000));
+  addLiquidity(L, BAKERY, 'FLOUR', 'BUN', units(10_000), units(1_000), { quiet: true });
   return L;
 }
 
@@ -137,7 +157,7 @@ export function holders(L, token) {
   return Object.keys(L.bal).filter((who) => bal(L, who, token) > 0n && !who.startsWith('pool:') && who !== SHOPPERS);
 }
 
-// What a wallet holds, skipping fakes, with each token's value in BUN from its pool.
+// What a wallet holds, skipping fakes, with each token's value in FLOUR from its pool.
 export function portfolio(L, who = L.me) {
   return Object.entries(L.bal[who] ?? {})
     .filter(([token, v]) => BigInt(v) > 0n && !token.startsWith('LP:'))
@@ -146,10 +166,10 @@ export function portfolio(L, who = L.me) {
       const t = L.tokens[token];
       const fake = Boolean(t?.fake);
       let inBun = null;
-      if (token === 'BUN') inBun = amount;
+      if (token === 'FLOUR') inBun = amount;
       else {
-        const p = poolFor(L, token, 'BUN');
-        if (p) inBun = (amount * BigInt(p.r[p.a === 'BUN' ? 0 : 1])) / BigInt(p.r[p.a === 'BUN' ? 1 : 0]);
+        const p = poolFor(L, token, 'FLOUR');
+        if (p) inBun = (amount * BigInt(p.r[p.a === 'FLOUR' ? 0 : 1])) / BigInt(p.r[p.a === 'FLOUR' ? 1 : 0]);
       }
       return { token, name: t?.name ?? token, amount, fake, inBun: fake ? null : inBun };
     });
@@ -221,8 +241,13 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
     shares = (useX * total) / rx;
   }
   if (useX <= 0n || useY <= 0n || shares <= 0n) fail('Those amounts are too small for this pool');
-  take(L, who, x, useX);
-  take(L, who, y, useY);
+  // the bakery owns FLOUR and pays no tax (like Carl's owner wallet on mainnet)
+  const taxX = who === BAKERY ? 0n : taxOn(x, useX);
+  const taxY = who === BAKERY ? 0n : taxOn(y, useY);
+  if (bal(L, who, x) < useX + taxX) fail(`Not enough ${x}: you need ${fmt(useX + taxX)} with the 2% tax`);
+  if (bal(L, who, y) < useY + taxY) fail(`Not enough ${y}: you need ${fmt(useY + taxY)} with the 2% tax`);
+  take(L, who, x, useX + taxX);
+  take(L, who, y, useY + taxY);
   p.r = [String(BigInt(p.r[0]) + useX), String(BigInt(p.r[1]) + useY)];
   p.shares = String(BigInt(p.shares) + shares);
   give(L, who, `LP:${key}`, shares);
@@ -236,7 +261,7 @@ export function addLiquidity(L, who, a, b, amountA, amountB, { quiet = false } =
     sponsor(L);
     note(L, `You added ${fmt(useX)} ${x} and ${fmt(useY)} ${y} to the ${key} pool on A Few Pools.`);
   }
-  return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, shares };
+  return { usedA: x === a ? useX : useY, usedB: x === a ? useY : useX, taxA: x === a ? taxX : taxY, taxB: x === a ? taxY : taxX, shares };
 }
 
 export function removeLiquidity(L, who, a, b, shares) {
@@ -256,11 +281,13 @@ export function removeLiquidity(L, who, a, b, shares) {
   const outY = (BigInt(p.r[1]) * shares) / total;
   p.r = [String(BigInt(p.r[0]) - outX), String(BigInt(p.r[1]) - outY)];
   p.shares = String(total - shares);
-  give(L, who, p.a, outX);
-  give(L, who, p.b, outY);
+  const gotX = outX - taxOn(p.a, outX);
+  const gotY = outY - taxOn(p.b, outY);
+  give(L, who, p.a, gotX);
+  give(L, who, p.b, gotY);
   sponsor(L);
-  note(L, `You took ${fmt(outX)} ${p.a} and ${fmt(outY)} ${p.b} out of the ${key} pool.`);
-  return { [p.a]: outX, [p.b]: outY };
+  note(L, `You took ${fmt(gotX)} ${p.a} and ${fmt(gotY)} ${p.b} out of the ${key} pool.`);
+  return { [p.a]: gotX, [p.b]: gotY };
 }
 
 export function quote(L, tokenIn, tokenOut, amountIn) {
@@ -273,14 +300,17 @@ function swapAs(L, who, tokenIn, tokenOut, amountIn) {
   const p = poolFor(L, tokenIn, tokenOut) ?? fail(`No ${tokenIn}/${tokenOut} pool yet`);
   const out = quote(L, tokenIn, tokenOut, amountIn);
   if (out <= 0n) fail('That swap is too small');
-  take(L, who, tokenIn, amountIn);
+  const taxIn = taxOn(tokenIn, amountIn);
+  if (bal(L, who, tokenIn) < amountIn + taxIn) fail(`Not enough ${tokenIn}: you need ${fmt(amountIn + taxIn)} with the 2% tax`);
+  take(L, who, tokenIn, amountIn + taxIn);
   const inFirst = p.a === tokenIn;
   const r = [BigInt(p.r[0]), BigInt(p.r[1])];
   r[inFirst ? 0 : 1] += amountIn;
   r[inFirst ? 1 : 0] -= out;
   p.r = r.map(String);
-  give(L, who, tokenOut, out);
-  return out;
+  const got = out - taxOn(tokenOut, out);
+  give(L, who, tokenOut, got);
+  return got;
 }
 export function swap(L, tokenIn, tokenOut, amountIn) {
   const out = swapAs(L, L.me, tokenIn, tokenOut, amountIn);
@@ -288,12 +318,12 @@ export function swap(L, tokenIn, tokenOut, amountIn) {
   note(L, `You swapped ${fmt(amountIn)} ${tokenIn} for ${fmt(out)} ${tokenOut} on A Few Pools.`);
   return out;
 }
-// Practice only: shoppers in the story trade BUN for FLOUR and half of it back, so the pool
+// Practice only: shoppers in the story trade FLOUR for BUN and half of it back, so the pool
 // collects fees and its price moves (the reader's wallet is not touched).
 export function shoppersTrade(L, bun = units(60)) {
-  give(L, SHOPPERS, 'BUN', bun);
-  const flour = swapAs(L, SHOPPERS, 'BUN', 'FLOUR', bun);
-  swapAs(L, SHOPPERS, 'FLOUR', 'BUN', flour / 2n);
+  give(L, SHOPPERS, 'FLOUR', bun + taxOn('FLOUR', bun));
+  const flour = swapAs(L, SHOPPERS, 'FLOUR', 'BUN', bun);
+  swapAs(L, SHOPPERS, 'BUN', 'FLOUR', flour / 2n);
 }
 
 export function addContact(L, name, address) {
@@ -331,15 +361,15 @@ export function createToken(L, name, symbol, options = {}) {
 }
 export const ownSupply = (L) => (L.own ? BigInt(L.tokens[L.own].supply) : 0n);
 
-// Send `each` of your own token to every BUN holder at once (no claim needed for them).
+// Send `each` of your own token to every FLOUR holder at once (no claim needed for them).
 export function airdropToHolders(L, each) {
   const sym = L.own ?? fail('Make your token first');
-  const to = holders(L, 'BUN').filter((h) => h !== L.me);
-  if (to.length === 0) fail('Nobody holds BUN yet');
+  const to = holders(L, 'FLOUR').filter((h) => h !== L.me);
+  if (to.length === 0) fail('Nobody holds FLOUR yet');
   take(L, L.me, sym, each * BigInt(to.length));
   for (const h of to) give(L, h, sym, each);
   sponsor(L);
-  note(L, `You airdropped ${fmt(each)} ${sym} to each of ${to.length} BUN holders.`);
+  note(L, `You airdropped ${fmt(each)} ${sym} to each of ${to.length} FLOUR holders.`);
   return to;
 }
 
@@ -374,10 +404,10 @@ export function makeStakingPool(L, token, rewards) {
 
 export const STAKE_RATE_BPS_PER_WEEK = 100n; // 1% a week in the bakery's practice staking pool
 export function stake(L, amount) {
-  take(L, L.me, 'BUN', amount);
-  L.stakes.push({ token: 'BUN', amount: String(amount), weeks: 0 });
+  take(L, L.me, 'FLOUR', amount);
+  L.stakes.push({ token: 'FLOUR', amount: String(amount), weeks: 0 });
   sponsor(L);
-  note(L, `You staked ${fmt(amount)} BUN in the bakery staking pool.`);
+  note(L, `You staked ${fmt(amount)} FLOUR in the bakery staking pool.`);
 }
 export function waitWeek(L) {
   for (const s of L.stakes) s.weeks += 1;
@@ -394,40 +424,40 @@ export function unstake(L) {
     reward += (a * STAKE_RATE_BPS_PER_WEEK * BigInt(s.weeks)) / 10000n;
   }
   L.stakes = [];
-  give(L, L.me, 'BUN', total + reward);
+  give(L, L.me, 'FLOUR', total + reward);
   sponsor(L);
-  note(L, `You unstaked ${fmt(total)} BUN and got ${fmt(reward)} BUN in rewards.`);
+  note(L, `You unstaked ${fmt(total)} FLOUR and got ${fmt(reward)} FLOUR in rewards.`);
   return reward;
 }
 
-// Vote: BUN is locked while you vote, so it cannot vote twice.
-// The BUN DAO: anyone holding BUN can make a proposal; BUN holders vote with BUN, which stays locked
+// Vote: FLOUR is locked while you vote, so it cannot vote twice.
+// The FLOUR DAO: anyone holding FLOUR can make a proposal; FLOUR holders vote with FLOUR, which stays locked
 // until the vote ends (so nobody votes twice with the same coins). The friends vote too.
 export const DAO_IDEAS = [
   { id: 'flavor', title: 'Bake a new flavor: chocolate buns', friends: { yes: 380, no: 120 } },
   { id: 'sunday', title: 'Open the bakery on Sundays', friends: { yes: 210, no: 260 } },
-  { id: 'school', title: 'Give 100 BUN to the school bake sale', friends: { yes: 400, no: 90 } },
+  { id: 'school', title: 'Give 100 FLOUR to the school bake sale', friends: { yes: 400, no: 90 } },
 ];
-export const PROPOSE_MIN = 10n; // BUN you must hold to make a proposal
+export const PROPOSE_MIN = 10n; // FLOUR you must hold to make a proposal
 export function propose(L, ideaId) {
   if (L.dao) fail('You already made a proposal');
   const idea = DAO_IDEAS.find((i) => i.id === ideaId) ?? fail('Pick a proposal');
-  if (bal(L, L.me, 'BUN') < units(PROPOSE_MIN)) fail(`Hold at least ${PROPOSE_MIN} BUN to make a proposal`);
+  if (bal(L, L.me, 'FLOUR') < units(PROPOSE_MIN)) fail(`Hold at least ${PROPOSE_MIN} FLOUR to make a proposal`);
   L.dao = { idea: idea.id, title: idea.title, yes: String(units(idea.friends.yes)), no: String(units(idea.friends.no)), mine: null, locked: '0', ended: false, passed: null };
   sponsor(L);
-  note(L, `You proposed to the BUN DAO: ${idea.title}.`);
+  note(L, `You proposed to the FLOUR DAO: ${idea.title}.`);
 }
 export function vote(L, choice, amount) {
   const d = L.dao ?? fail('Make a proposal first');
   if (!['yes', 'no'].includes(choice)) fail('Vote yes or no');
   if (d.ended) fail('The vote is over');
   if (d.mine) fail('You already voted');
-  take(L, L.me, 'BUN', amount);
+  take(L, L.me, 'FLOUR', amount);
   d.mine = choice;
   d.locked = String(amount);
   d[choice] = String(BigInt(d[choice]) + amount);
   sponsor(L);
-  note(L, `You voted ${choice} with ${fmt(amount)} BUN (locked until the vote ends).`);
+  note(L, `You voted ${choice} with ${fmt(amount)} FLOUR (locked until the vote ends).`);
 }
 export function endVote(L) {
   const d = L.dao ?? fail('Make a proposal first');
@@ -437,8 +467,8 @@ export function endVote(L) {
   d.locked = '0';
   d.ended = true;
   d.passed = BigInt(d.yes) > BigInt(d.no);
-  give(L, L.me, 'BUN', back);
-  note(L, `The vote ended: "${d.title}" ${d.passed ? 'passed' : 'did not pass'}. Your ${fmt(back)} BUN came back.`);
+  give(L, L.me, 'FLOUR', back);
+  note(L, `The vote ended: "${d.title}" ${d.passed ? 'passed' : 'did not pass'}. Your ${fmt(back)} FLOUR came back.`);
   return d.passed;
 }
 
@@ -446,7 +476,7 @@ export function endVote(L) {
 
 // Early-bird airdrop (the shrinking claims tool): each claim gets a little less than the one before.
 // Some friends already claimed, so the reader sees the curve and why coming early pays.
-export const EARLY_BIRD = { token: 'BUN', first: 40n, step: 5n, last: 5n, friendsBefore: 3, title: 'Early bird buns' };
+export const EARLY_BIRD = { token: 'FLOUR', first: 40n, step: 5n, last: 5n, friendsBefore: 3, title: 'Early bird buns' };
 export function earlyBirdAmount(claimNumber) {
   const n = BigInt(claimNumber);
   if (n < 1n) fail('Claims start at number 1');
@@ -492,7 +522,7 @@ export function pollVote(L, choice) {
 }
 
 // Pool share: what the reader's pool shares hold now, next to what they would have if they had
-// just kept what they put in. Both are valued in BUN at the pool's price now.
+// just kept what they put in. Both are valued in FLOUR at the pool's price now.
 export function poolShare(L, a, b) {
   const key = poolKey(a, b);
   const p = L.pools[key] ?? fail('No such pool');
@@ -502,7 +532,7 @@ export function poolShare(L, a, b) {
   const r = [BigInt(p.r[0]), BigInt(p.r[1])];
   const now = [(r[0] * mine) / total, (r[1] * mine) / total];
   const put = L.lpIn?.[key] ? L.lpIn[key].map(BigInt) : null;
-  // value of [x, y] in the first token of the pair (BUN for BUN/FLOUR) at the pool's price now
+  // value of [x, y] in the first token of the pair (FLOUR for BUN/FLOUR) at the pool's price now
   const inFirst = ([x, y]) => x + (y * r[0]) / r[1];
   return { key, first: p.a, second: p.b, shares: mine, now, put, nowValue: inFirst(now), keptValue: put ? inFirst(put) : null };
 }
@@ -553,7 +583,7 @@ function wellFormed(L) {
   for (const p of Object.values(L.pools)) {
     if (!obj(p) || !Array.isArray(p.r) || p.r.length !== 2 || !p.r.every((v) => DIGITS.test(String(v))) || !DIGITS.test(String(p.shares))) return false;
   }
-  return Boolean(L.pools[poolKey('BUN', 'FLOUR')]);
+  return Boolean(L.pools[poolKey('FLOUR', 'BUN')]);
 }
 
 export function load(text, me) {
@@ -562,8 +592,8 @@ export function load(text, me) {
     if (L?.v === 1 && L.me === me && wellFormed(L)) {
       L.dao ??= null;
       L.poll ??= null;
-      if (L.vote && DIGITS.test(String(L.vote.locked ?? '0'))) give(L, L.me, 'BUN', BigInt(L.vote.locked ?? '0')); // v1.1 flavor vote: BUN back
-      delete L.vote; // the old flavor vote became the BUN DAO
+      if (L.vote && DIGITS.test(String(L.vote.locked ?? '0'))) give(L, L.me, 'FLOUR', BigInt(L.vote.locked ?? '0')); // v1.1 flavor vote: FLOUR back
+      delete L.vote; // the old flavor vote became the FLOUR DAO
       return L;
     }
   } catch { /* start fresh */ }

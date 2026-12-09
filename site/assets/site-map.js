@@ -399,5 +399,21 @@ export const TOOLS = [
   "icon": "🆕",
   "tagline": "New contracts and tokens each day, in plain words",
   "category": "network"
+ },
+ {
+  "id": "contract-safety",
+  "page": "contract-safety",
+  "name": "Contract safety check",
+  "icon": "🛡️",
+  "tagline": "Can someone mint, pause, block or change this contract?",
+  "category": "wallet"
+ },
+ {
+  "id": "this-week",
+  "page": "this-week",
+  "name": "This week on Koinos",
+  "icon": "📅",
+  "tagline": "What happened on the whole chain in the last 7 days",
+  "category": "network"
  }
 ];

@@ -64,6 +64,23 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.ok(act.findings.length >= 2);
   });
 
+  await t.test('approvals (item 75): a real approval the wallet gave is found, one it received is not', async () => {
+    const spender = sender.getAddress();
+    const { transaction: a1 } = await tokenAs(watched).functions.approve({ owner: me, spender, value: '18446744073709551615' }, { rcLimit: '20000000' });
+    await a1.wait('byBlock', 60_000);
+    const other = await chain.newAccount({ koin: '20', token: '1' }); // its own Mana: no back-to-back wait
+    const { transaction: a2 } = await tokenAs(other).functions.approve({ owner: other.getAddress(), spender: me, value: '5' }, { rcLimit: '20000000' });
+    await a2.wait('byBlock', 60_000);
+    const r = await until(async () => {
+      const x = await runRecipe(await settings({ recipe: 'approvals' }));
+      return x.findings.length ? x : null;
+    });
+    assert.ok(r, 'the approval shows');
+    assert.equal(r.findings.length, 1);
+    assert.match(r.findings[0].lines[0], new RegExp(`Spender ${spender} may now move all of your ${info.testToken.symbol} \\(no limit\\)`));
+    assert.equal((await runRecipe(await settings({ recipe: 'approvals', token: info.koin.address }))).findings.length, 0);
+  });
+
   await t.test('balance, Mana, code and producer conditions', async () => {
     assert.equal((await runRecipe(await settings({ recipe: 'balance-below', token: TKN, below: '15' }))).findings.length, 0);
     assert.equal((await runRecipe(await settings({ recipe: 'balance-below', token: TKN, below: '15.01' }))).findings[0].key, 'low');
@@ -137,7 +154,7 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/`);
-    await page.waitForFunction(() => document.querySelectorAll('#recipe option').length === 6);
+    await page.waitForFunction(() => document.querySelectorAll('#recipe option').length === 7);
 
     // Transfers in: only the fields that recipe uses are shown.
     await page.selectOption('#recipe', 'transfers');
@@ -169,6 +186,15 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.click('#form button[type="submit"]');
     await page.waitForSelector('#result:not([hidden])');
     assert.match(await page.textContent('#workflow'), new RegExp(`code-sha256: '${state.codeSha256}'`));
+
+    // A link from the allowance checker picks the approvals recipe and the address (item 75).
+    await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/?recipe=approvals&address=${me}`);
+    await page.waitForFunction(() => document.querySelector('#recipe').value === 'approvals');
+    assert.equal(await page.inputValue('#address'), me);
+    assert.equal(await page.isHidden('[data-input="token"]'), false);
+    await page.click('#form button[type="submit"]');
+    await page.waitForSelector('#result:not([hidden])');
+    assert.match(await page.textContent('#workflow'), /recipe: 'approvals'/);
 
     // Mistakes are explained in plain words, and no file is shown.
     await page.selectOption('#recipe', 'balance-below');
