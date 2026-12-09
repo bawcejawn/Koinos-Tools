@@ -90,6 +90,7 @@ export const TOOL_SOURCES = [
   'tools/this-week/src',
   'tools/contract-safety/src',
   'tools/official-links/src',
+  'tools/predeploy-check/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

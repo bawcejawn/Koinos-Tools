@@ -429,6 +429,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta.connected { border-style: solid; background: #e9f7ef; border-color: var(--good); }
 .connect-cta.connected .connect-button { background: var(--good); border-color: var(--good); }
 .report { display: grid; gap: .8rem; }
+.report[hidden] { display: none; }
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
 .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .15rem; }
 .stat-value { font-size: 1.6rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
@@ -721,6 +722,16 @@ body.shell > footer { max-width: 1200px; }
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 .facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }
+
+/* Pre-deploy checklist (item 76) */
+.predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
+.predeploy-part h3 { margin-top: 0; }
+.predeploy-part textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; }
+.finding.level-info { border-left-color: var(--accent); }
+.predeploy-at { color: var(--muted); font-size: .9rem; }
+.predeploy-names { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere; }
+.predeploy-fix, .predeploy-learned { font-size: .95rem; }
+.predeploy-list li { margin: .3rem 0; }
 /* Official links (item 70): the verdict for a pasted link, and a card per project */
 .link-verdict { margin-top: .8rem; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--border); border-left: 6px solid var(--border); background: var(--card); }
 .link-verdict.good { border-left-color: var(--good); }

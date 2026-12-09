@@ -295,6 +295,7 @@ npm run test:this-week # This week on Koinos: the page in a browser with a known
 npm run test:contract-safety # Contract safety check: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run official-links # rebuild site/official-links/links.json from the checked lists (no network; commit the result)
 npm run test:official-links # Official links: paste a link (real, fake, unknown), project cards, reading only its own file, in a browser (needs Playwright's Chromium)
+npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings, a .wasm file, the upload address's Mana with a pretend node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

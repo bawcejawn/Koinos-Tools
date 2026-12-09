@@ -126,7 +126,8 @@
     "this-week": "node tools/this-week/src/cli.js",
     "test:contract-safety": "node --test tools/contract-safety/e2e/contract-safety.e2e.js",
     "official-links": "node tools/official-links/src/cli.js",
-    "test:official-links": "node --test tools/official-links/e2e/official-links.e2e.js"
+    "test:official-links": "node --test tools/official-links/e2e/official-links.e2e.js",
+    "test:predeploy-check": "node --test tools/predeploy-check/e2e/predeploy-check.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
