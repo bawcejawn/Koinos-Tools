@@ -14,11 +14,12 @@ export const MESSAGES = {
   empty_object: [],
 
   // set once, in the deploy transaction (signed by the raid's own address). There is no owner.
-  // health: each boss's health points; max_hit: a hit does 1 to max_hit damage.
-  initialize_args: [[1, 'name', 'string'], [2, 'health', 'uint64'], [3, 'max_hit', 'uint64']],
+  // health: each boss's health points; max_hit: a hit does 1 to max_hit damage; min_rc: the smallest Mana limit a hit
+  // may carry, set well above what any hit uses, so a tight limit can't be used to undo the costlier outcomes.
+  initialize_args: [[1, 'name', 'string'], [2, 'health', 'uint64'], [3, 'max_hit', 'uint64'], [4, 'min_rc', 'uint64']],
   settings: [
     [1, 'name', 'string'], [2, 'template', 'string'], [3, 'health', 'uint64'], [4, 'max_hit', 'uint64'],
-    [5, 'players', 'uint64'],
+    [5, 'players', 'uint64'], [6, 'min_rc', 'uint64'],
   ],
 
   // the boss being fought now. round counts from 1; left = health left.
@@ -51,7 +52,7 @@ export const METHODS = [
   ['get_player', 'player_args', 'player', true, 'One wallet\'s hits, damage, last hit day and bosses slain'],
   ['get_round', 'round_args', 'round', true, 'One boss: the top 10 hitters and who gave the last hit'],
   ['get_damage', 'round_player_args', 'entry', true, 'One wallet\'s damage to one boss'],
-  ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, boss health and biggest hit once, in the deploy transaction (signed by the raid address)'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, boss health, biggest hit and smallest Mana limit for a hit once, in the deploy transaction (signed by the raid address)'],
   ['hit', 'player_args', 'hit_event', false, 'The player hits the boss once per UTC day; the damage comes from the block id; the last hit slays it and the next boss appears'],
 ];
 

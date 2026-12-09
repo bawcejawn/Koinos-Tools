@@ -3,7 +3,7 @@
 // ABI in this repo (tools/boss-raid/src/abi.js). Text only: everything from the chain or the person is shown with
 // textContent.
 
-import { NETWORKS, createReader } from '../lib/tools/kit/src/chain-read.js';
+import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { kondorAccounts } from '../assets/wallet.js';
@@ -190,7 +190,7 @@ $('review').addEventListener('click', async () => {
       `Raid: ${plain(raid.settings.name, 40)} (${state.raid.address}).`,
       `You hit boss ${n(raid.boss.round)} once for today, as ${me}.`,
       `The damage (1 to ${n(raid.settings.maxHit)}) comes from the block your hit lands in; ${n(raid.boss.left)} health is left.`,
-      'No tokens move. You pay only a little Mana, from this wallet, which refills.',
+      `No tokens move. This wallet pays a little Mana, which refills; it needs at least ${formatUnits(raid.settings.minRc, 8)} KOIN of Mana free (a limit, not what is used).`,
     ];
     $('review-lines').replaceChildren(...lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     $('review-box').hidden = false;

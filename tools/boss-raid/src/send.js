@@ -7,8 +7,9 @@
 
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
-import { MAX_HEALTH, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid } from './boss-raid.js';
+import { DEFAULT_MIN_RC, MAX_HEALTH, MIN_RC_FLOOR, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid } from './boss-raid.js';
 
 const raidContract = (address, provider) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -22,7 +23,10 @@ export function wholeNumber(v) {
   return BigInt(s);
 }
 
-/** The make-a-raid form { name, health, maxHit } -> { args, problems }. */
+/**
+ * The make-a-raid form { name, health, maxHit, minRc } -> { args, problems }. minRc: the smallest Mana limit a hit may
+ * carry, in KOIN (default 1): keep it far above what a hit uses, so a tight limit can't undo the costlier outcomes.
+ */
 export function readSetupForm(form = {}) {
   const problems = [];
   const name = String(form.name ?? '').trim();
@@ -31,7 +35,10 @@ export function readSetupForm(form = {}) {
   const maxHit = wholeNumber(form.maxHit);
   if (health === null || health < 1n || health > MAX_HEALTH) problems.push('Health: a whole number from 1 to 1,000,000,000,000.');
   if (maxHit === null || maxHit < 1n || (health !== null && maxHit > health)) problems.push('Biggest hit: a whole number from 1 to the boss\'s health.');
-  return { args: { name, health: String(health ?? 0n), max_hit: String(maxHit ?? 0n) }, problems };
+  let minRc = null;
+  try { minRc = parseUnits(String(form.minRc ?? DEFAULT_MIN_RC).trim() || DEFAULT_MIN_RC, 8); } catch { minRc = null; }
+  if (minRc === null || minRc < MIN_RC_FLOOR || minRc > 10_000_000_000n) problems.push(`Smallest Mana limit for a hit: ${formatUnits(MIN_RC_FLOOR, 8)} to 100 KOIN.`);
+  return { args: { name, health: String(health ?? 0n), max_hit: String(maxHit ?? 0n), min_rc: String(minRc ?? 0n) }, problems };
 }
 
 // ---------- building ----------
@@ -94,7 +101,8 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const before = await readPlayer(reader, raid, me);
   checkHit({ raid: { address: raid, boss: r.boss }, me, player: before, today, meHasCode: (await reader.contractCode(me)).exists });
   const operations = await buildHitOperations(raid, me);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  // the raid refuses a hit whose Mana limit is below its min_rc: ask for exactly that (only a limit; a hit uses far less)
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, rcLimit: r.settings.minRc });
   onStep('confirm');
   const player = await readPlayer(reader, raid, me);
   const after = await readRaid(reader, raid);

@@ -25,6 +25,7 @@ export namespace bossraid {
       if (message.name.length != 0) { writer.uint32(10); writer.string(message.name); }
       if (message.health != 0) { writer.uint32(16); writer.uint64(message.health); }
       if (message.max_hit != 0) { writer.uint32(24); writer.uint64(message.max_hit); }
+      if (message.min_rc != 0) { writer.uint32(32); writer.uint64(message.min_rc); }
     }
 
     static decode(reader: Reader, length: i32): initialize_args {
@@ -36,6 +37,7 @@ export namespace bossraid {
           case 1: message.name = reader.string(); break;
           case 2: message.health = reader.uint64(); break;
           case 3: message.max_hit = reader.uint64(); break;
+          case 4: message.min_rc = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -45,6 +47,7 @@ export namespace bossraid {
     name: string = "";
     health: u64 = 0;
     max_hit: u64 = 0;
+    min_rc: u64 = 0;
   }
 
   export class settings {
@@ -54,6 +57,7 @@ export namespace bossraid {
       if (message.health != 0) { writer.uint32(24); writer.uint64(message.health); }
       if (message.max_hit != 0) { writer.uint32(32); writer.uint64(message.max_hit); }
       if (message.players != 0) { writer.uint32(40); writer.uint64(message.players); }
+      if (message.min_rc != 0) { writer.uint32(48); writer.uint64(message.min_rc); }
     }
 
     static decode(reader: Reader, length: i32): settings {
@@ -67,6 +71,7 @@ export namespace bossraid {
           case 3: message.health = reader.uint64(); break;
           case 4: message.max_hit = reader.uint64(); break;
           case 5: message.players = reader.uint64(); break;
+          case 6: message.min_rc = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -78,6 +83,7 @@ export namespace bossraid {
     health: u64 = 0;
     max_hit: u64 = 0;
     players: u64 = 0;
+    min_rc: u64 = 0;
   }
 
   export class boss {

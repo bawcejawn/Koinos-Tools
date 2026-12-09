@@ -48,7 +48,7 @@
     "initialize": {
       "argument": "bossraid.initialize_args",
       "return": "bossraid.empty_object",
-      "description": "Set the name, boss health and biggest hit once, in the deploy transaction (signed by the raid address)",
+      "description": "Set the name, boss health, biggest hit and smallest Mana limit for a hit once, in the deploy transaction (signed by the raid address)",
       "entry_point": 1192148610,
       "read_only": false,
       "entry-point": "0x470ebe82",
@@ -100,6 +100,13 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "min_rc": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -130,6 +137,13 @@
               "players": {
                 "type": "uint64",
                 "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_rc": {
+                "type": "uint64",
+                "id": 6,
                 "options": {
                   "jstype": "JS_STRING"
                 }

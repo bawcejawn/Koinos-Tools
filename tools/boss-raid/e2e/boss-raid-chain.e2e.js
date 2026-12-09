@@ -64,13 +64,14 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const op = async (address, fn, args = {}) => (await raidC(address).functions[fn](args, { onlyOperation: true })).operation;
   // Sends raw operations (for what the tool itself would never build). Resolves with { status, blockId, id }:
   // status 'ok' or the revert text. payer: another signer who pays (and signs too).
-  const send = async (signer, ops, { payer } = {}) => {
-    const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000', ...(payer ? { payer: payer.getAddress() } : {}) } });
+  const send = async (signer, ops, { payer, rcLimit = '300000000', payee, also } = {}) => {
+    const tx = new Transaction({ signer, provider, options: { rcLimit, ...(payer ? { payer: payer.getAddress() } : {}), ...(payee ? { payee } : {}) } });
     for (const o of ops) await tx.pushOperation(o);
     try {
       await tx.prepare();
       await signer.signTransaction(tx.transaction);
       if (payer) await payer.signTransaction(tx.transaction);
+      if (also) await also.signTransaction(tx.transaction);
       const r = await provider.sendTransaction(tx.transaction);
       if (r?.receipt?.reverted) return { status: `reverted: ${(r.receipt.logs ?? []).join('; ')}` };
       const w = await provider.wait(tx.transaction.id, 'byBlock', 60_000);
@@ -90,7 +91,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   };
 
   await t.test('make a raid: refused for mainnet, changed code and bad forms, then done from a new account', async () => {
-    const form = { name: 'Bakery dragon', health: '5', maxHit: '5' };
+    const form = { name: 'Bakery dragon', health: '5', maxHit: '5', minRc: '0.1' };
     await assert.rejects(deployRaid({ provider, reader, signer: raidKey, bytecode, network: 'mainnet', form }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
@@ -102,7 +103,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.raid, R);
     t.diagnostic(`make a raid used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 5n, maxHit: 5n, players: 0n });
+    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
     const r = await readRaid(reader, R);
     assert.equal(r.boss.round, 1n);
     assert.equal(r.boss.left, 5n);
@@ -111,24 +112,24 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   await t.test('set up runs once, only with the raid address\'s own signature, and refuses bad values', async () => {
-    assert.match(await raw(alice, [await op(R, 'initialize', { name: 'Mine', health: '9', max_hit: '9' })]), /already set up/);
+    assert.match(await raw(alice, [await op(R, 'initialize', { name: 'Mine', health: '9', max_hit: '9', min_rc: '10000000' })]), /already set up/);
     const other = await chain.newAccount({ koin: '500', token: '0' });
     other.provider = provider;
     const X = other.getAddress();
-    const [upload] = await buildDeployOperations(X, bytecode, { name: 'x', health: '9', max_hit: '9' });
+    const [upload] = await buildDeployOperations(X, bytecode, { name: 'x', health: '9', max_hit: '9', min_rc: '10000000' });
     assert.equal(await raw(other, [upload]), 'ok');
     const r = await readRaid(reader, X);
     assert.equal(r.ok, false);
     assert.match(r.reason, /never set up/);
-    assert.match(await raw(alice, [await op(X, 'initialize', { name: 'Hijack', health: '9', max_hit: '9' })]), /own signature/);
+    assert.match(await raw(alice, [await op(X, 'initialize', { name: 'Hijack', health: '9', max_hit: '9', min_rc: '10000000' })]), /own signature/);
     assert.match(await raw(alice, [await op(X, 'hit', { player: A })]), /not set up yet/);
     // sealed: after the upload the raid address can't send transactions on its own any more
-    assert.match(await raw(other, [await op(X, 'initialize', { name: 'Late', health: '9', max_hit: '9' })]), /not authorized|authority/);
+    assert.match(await raw(other, [await op(X, 'initialize', { name: 'Late', health: '9', max_hit: '9', min_rc: '10000000' })]), /not authorized|authority/);
     for (const [bad, why] of [[{ health: '0' }, /health/], [{ health: '1000000000001' }, /health/], [{ max_hit: '0' }, /biggest hit/],
-      [{ max_hit: '10' }, /biggest hit/], [{ name: '' }, /name/], [{ name: 'x'.repeat(41) }, /name/], [{ name: 'café' }, /name/]]) {
+      [{ max_hit: '10' }, /biggest hit/], [{ min_rc: '999999' }, /smallest Mana limit/], [{ name: '' }, /name/], [{ name: 'x'.repeat(41) }, /name/], [{ name: 'café' }, /name/]]) {
       const key = await chain.newAccount({ koin: '500', token: '0' });
       key.provider = provider;
-      const args = { name: 'Bad', health: '9', max_hit: '9', ...bad };
+      const args = { name: 'Bad', health: '9', max_hit: '9', min_rc: '10000000', ...bad };
       assert.match(await raw(key, await buildDeployOperations(key.getAddress(), bytecode, args)), why, JSON.stringify(bad));
     }
   });
@@ -136,7 +137,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   await t.test('a raid uploaded the unsealed way is refused by the reader; the seal holds', async () => {
     const other = await chain.newAccount({ koin: '500', token: '0' });
     other.provider = provider;
-    const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsealed', health: '9', max_hit: '9' });
+    const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsealed', health: '9', max_hit: '9', min_rc: '10000000' });
     ops[0].upload_contract.authorizes_upload_contract = false;
     assert.equal(await raw(other, ops), 'ok');
     const r = await readRaid(reader, other.getAddress());
@@ -239,6 +240,12 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.match(await raw(fresh, [await op(R, 'get_boss'), ...await buildHitOperations(R, F)]), /only operation/);
     // (c) someone else pays (a paying contract's authorize could check the roll)
     assert.match(await raw(fresh, await buildHitOperations(R, F), { payer: key }), /must pay for their own hit/);
+    // a Mana limit below the raid's smallest (one that only the cheaper outcomes might fit in)
+    assert.match(await raw(fresh, await buildHitOperations(R, F), { rcLimit: '9999999' }), /Mana limit of a hit must be at least 10000000/);
+    // someone else as payee (the chain asks the payee's authority first, so a payee contract's code would run first):
+    // even signed by that payee, refused
+    assert.match(await raw(fresh, await buildHitOperations(R, F), { payee: W }), /not authorized/);
+    assert.match(await raw(fresh, await buildHitOperations(R, F), { payee: W, also: key }), /nobody else may be the payee/);
     // (b) a smart wallet: an account with contract code
     const upload = { upload_contract: { contract_id: W, bytecode: utils.encodeBase64url(buildAttackContract('relay')), abi: JSON.stringify(RELAY_ABI) } };
     assert.equal(await raw(key, [upload]), 'ok');
@@ -253,7 +260,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const key = await chain.newAccount({ koin: '500', token: '0' });
     key.provider = provider;
     const T = key.getAddress();
-    await deployRaid({ provider, reader, signer: key, bytecode, network: 'test', form: { name: 'Big one', health: '1000000000000', maxHit: '3' } });
+    await deployRaid({ provider, reader, signer: key, bytecode, network: 'test', form: { name: 'Big one', health: '1000000000000', maxHit: '3', minRc: '0.1' } });
     const hits = [];
     for (const s of players) {
       const r = await sendHit({ provider, reader, signer: s, raid: T, network: 'test' });
@@ -272,7 +279,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const key = await chain.newAccount({ koin: '500', token: '0' });
     key.provider = provider;
     const S = key.getAddress();
-    const ops = await buildDeployOperations(S, buildShortDayRaid(), { name: 'Fast days', health: '1000000', max_hit: '100' });
+    const ops = await buildDeployOperations(S, buildShortDayRaid(), { name: 'Fast days', health: '1000000', max_hit: '100', min_rc: '10000000' });
     assert.equal(await raw(key, ops), 'ok');
     assert.equal((await readRaid(reader, S)).ok, false, 'the reader never accepts a test build');
     const day = async () => Math.floor(Number((await provider.getHeadInfo()).head_block_time) / SHORT_DAY_MS);

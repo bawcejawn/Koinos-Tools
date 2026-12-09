@@ -17,7 +17,10 @@ transaction, and anyone can recompute it from the hit event (`rollDamage`). The 
 running in the same transaction can see that block id too, work out the roll and fail the transaction to try again next
 block (a second operation, a smart wallet's authorize, a calling or paying contract). Contracts can't read an older
 block's id, so commit-then-reveal is not possible here; instead a hit must be the only operation, from a plain wallet
-that pays for itself, called directly. Then no code of the player's runs while the hit can still be undone. The first plan gave the slayer a game kit
+that pays for itself, with no other payee, called directly, and with a Mana limit of at least the raid's `min_rc`
+(so a limit that only the cheaper outcomes fit in can't undo the others). A second review found one path left: an
+earlier transaction by the same player in the same block sees the same block id and can drain the wallet's Mana so the
+hit fails. It can't be closed without an older block's id, so it is listed among the honest limits. The first plan gave the slayer a game kit
 badge; that would make the raid call another contract and need an owner, so the slayer is recorded in the raid itself
 (round record and the player's `slain` count) instead. Limits are stated on the page: many wallets per person, and block
 producers choosing blocks.

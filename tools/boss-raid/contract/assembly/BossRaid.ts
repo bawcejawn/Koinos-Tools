@@ -12,13 +12,17 @@
 //  - A player signs and pays for their own hit, from a plain wallet (no contract code), directly, as the only operation
 //    in its transaction. Otherwise code the player controls (a second operation, a smart wallet's authorize, a calling
 //    or paying contract) could read the same block id, work out the damage and undo a hit it does not like, then try
-//    again next block. There is no owner: the name, the boss health and the biggest hit are set once and never change.
+//    again next block. Its Mana limit must be at least the raid's min_rc, set far above any hit's cost, so a limit that
+//    only the cheaper outcomes fit in can't undo the others. There is no owner: the name, the boss health, the biggest
+//    hit and min_rc are set once and never change.
 //  - No stored lock: hit checks who signed FIRST (a plain wallet runs no code then), reads the state only after that, and makes every check before its
 //    first write, so a call that fails leaves nothing half done.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the raid.
-//  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana), and a
-//    block producer could in theory pick which block a hit lands in. It is a game, not a lottery: nothing of value
-//    is won here.
+//  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana); a
+//    block producer could pick which block a hit lands in; and a player who sends another transaction just before the
+//    hit, in the same block, can see the roll there and, if they don't like it, empty the wallet's Mana so the hit
+//    fails and is tried again later. A contract can't read an older block's id, so this can't be closed here. It is a
+//    game, not a lottery: nothing of value is won.
 //
 // The set-up signed by the contract key and the direct-call check follow the Koinos Tools game kit (tools/game-kit).
 
@@ -30,6 +34,7 @@ export const TEMPLATE = "koinos-tools-boss-raid/1";
 const DAY_MS: u64 = 86400000;
 const TOP_SIZE: i32 = 10;
 const MAX_HEALTH: u64 = 1000000000000; // a million million
+const MIN_RC_FLOOR: u64 = 1000000;      // 0.01 KOIN of Mana: the lowest min_rc a raid may set
 
 const SETTINGS_SPACE_ID = 0;
 const BOSS_SPACE_ID = 1;
@@ -120,12 +125,18 @@ export class BossRaid {
   // A hit must be the whole transaction, sent and paid by a plain wallet, so no code of the player's can see the roll
   // and undo the hit when it does not like it (a second operation, a smart wallet's authorize, a calling contract, or
   // a paying contract could all read the same block id and make the transaction fail, then try again next block).
-  _requirePlainHit(player: Uint8Array): void {
+  // The Mana limit must be at least min_rc (well above any hit's cost): a player can't pick a limit that only the cheaper
+  // outcomes fit in. Nobody but the player may be the payee (a payee's code could run first).
+  _requirePlainHit(player: Uint8Array, minRc: u64): void {
     System.require(System.getCaller().caller.length == 0, "the player must call this directly, not through a contract");
     const meta = System.getContractMetadata(player);
     System.require(meta == null || meta!.hash.length == 0, "only a plain wallet can hit (not a smart wallet or contract)");
     const payer = System.getTransactionField("header.payer");
     System.require(payer != null && Arrays.equal(payer!.bytes_value, player), "the player must pay for their own hit");
+    const payee = System.getTransactionField("header.payee");
+    System.require(payee == null || payee!.bytes_value.length == 0 || Arrays.equal(payee!.bytes_value, player), "nobody else may be the payee of a hit");
+    const rc = System.getTransactionField("header.rc_limit");
+    System.require(rc != null && rc!.uint64_value >= minRc, "the Mana limit of a hit must be at least " + minRc.toString() + " (this raid's smallest)");
     const ops = System.getTransactionField("operations");
     System.require(ops != null && ops!.message_value != null && ops!.message_value!.value != null, "no operations");
     const list = Protobuf.decode<value.list_type>(ops!.message_value!.value!, value.list_type.decode);
@@ -181,12 +192,14 @@ export class BossRaid {
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
     System.require(args.health > 0 && args.health <= MAX_HEALTH, "health: 1 to 1,000,000,000,000");
     System.require(args.max_hit > 0 && args.max_hit <= args.health, "biggest hit: 1 to the boss's health");
+    System.require(args.min_rc >= MIN_RC_FLOOR, "smallest Mana limit for a hit: at least 0.01 KOIN (1,000,000)");
     const now = this._now();
     const n = new bossraid.settings();
     n.name = args.name;
     n.template = TEMPLATE;
     n.health = args.health;
     n.max_hit = args.max_hit;
+    n.min_rc = args.min_rc;
     this.settings.put(n);
     const b = new bossraid.boss();
     b.round = 1;
@@ -201,9 +214,9 @@ export class BossRaid {
   // ---------- players ----------
 
   hit(args: bossraid.player_args): bossraid.hit_event {
-    this._ready();
+    const first = this._ready();
     this._requirePlayer(args.player);
-    this._requirePlainHit(args.player);
+    this._requirePlainHit(args.player, first.min_rc);
     // read everything only after the checks
     const s = this._ready();
     const now = this._now();

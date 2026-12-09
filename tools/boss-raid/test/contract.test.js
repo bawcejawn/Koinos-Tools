@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, BOSS_RAID_ABI } from '../src/abi.js';
-import { DAY_MS, MAX_HEALTH, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
+import { DAY_MS, MAX_HEALTH, MIN_RC_FLOOR, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -39,6 +39,7 @@ test('the reader accepts exactly the build CI makes, and its numbers match the c
   assert.match(src, new RegExp(`const DAY_MS: u64 = ${DAY_MS};`));
   assert.match(src, new RegExp(`const TOP_SIZE: i32 = ${TOP_SIZE};`));
   assert.match(src, new RegExp(`const MAX_HEALTH: u64 = ${MAX_HEALTH};`));
+  assert.match(src, new RegExp(`const MIN_RC_FLOOR: u64 = ${MIN_RC_FLOOR};`));
 });
 
 test('no tokens, no other contracts, no owner: the raid never calls out and nobody can change it', () => {
@@ -57,17 +58,21 @@ test('initialize runs once, needs the raid address\'s own signature, and checks 
   assert.match(b, /this\._signedByContractKey\(\)/);
   assert.match(b, /args\.health > 0 && args\.health <= MAX_HEALTH/);
   assert.match(b, /args\.max_hit > 0 && args\.max_hit <= args\.health/);
+  assert.match(b, /args\.min_rc >= MIN_RC_FLOOR/);
+  assert.match(b, /n\.min_rc = args\.min_rc;/);
 });
 
 test('a hit: signed by the player directly, once per UTC day, every check before the first write', () => {
   const b = body('hit');
-  assert.match(b, /this\._requirePlainHit\(args\.player\);/);
   const plainHit = src.slice(src.indexOf('  _requirePlainHit('), src.indexOf('\n  }\n', src.indexOf('  _requirePlainHit(')));
   // nothing the player controls may run while the hit can still be undone (review finding 1)
   assert.match(plainHit, /System\.getCaller\(\)\.caller\.length == 0, "the player must call this directly/);
   assert.match(plainHit, /meta == null \|\| meta!\.hash\.length == 0, "only a plain wallet can hit/);
   assert.match(plainHit, /Arrays\.equal\(payer!\.bytes_value, player\), "the player must pay for their own hit"/);
   assert.match(plainHit, /list\.values\.length == 1, "a hit must be the only operation/);
+  assert.match(plainHit, /payee == null \|\| payee!\.bytes_value\.length == 0 \|\| Arrays\.equal\(payee!\.bytes_value, player\)/);
+  assert.match(plainHit, /rc!\.uint64_value >= minRc/);
+  assert.match(b, /this\._requirePlainHit\(args\.player, first\.min_rc\);/);
   assert.ok(plainHit.indexOf('System.checkAuthority(') > plainHit.indexOf('getContractMetadata('), 'a wallet\'s code is ruled out before its authority is checked');
   assert.equal((src.match(/System\.checkAuthority\(/g) ?? []).length, 1);
   assert.match(b, /const day = now \/ DAY_MS;/);

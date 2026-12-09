@@ -16,7 +16,7 @@ const B = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
 const ab = (a) => base58Decode(a);
 const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
 
-const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dragon'), str(2, 'koinos-tools-boss-raid/1'), uint64Field(3, o.health ?? 1000), uint64Field(4, o.maxHit ?? 100), uint64Field(5, o.players ?? 3));
+const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dragon'), str(2, 'koinos-tools-boss-raid/1'), uint64Field(3, o.health ?? 1000), uint64Field(4, o.maxHit ?? 100), uint64Field(5, o.players ?? 3), uint64Field(6, o.minRc ?? 100000000));
 const bossBytes = (o = {}) => concatBytes(uint64Field(1, o.round ?? 2), uint64Field(2, o.health ?? 1000), uint64Field(3, o.left ?? 250), uint64Field(4, o.hits ?? 7), uint64Field(5, o.started ?? 1765000000000));
 const entryBytes = (player, damage) => concatBytes(bytesField(1, ab(player)), uint64Field(2, damage));
 
@@ -43,7 +43,7 @@ const good = { answers: { [ENTRY.get_settings]: settingsBytes(), [ENTRY.get_boss
 test('decoding: settings, boss, player, round and hit event, field by field', async () => {
   const r = await readRaid(reader(good), R);
   assert.equal(r.ok, true);
-  assert.deepEqual(r.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 1000n, maxHit: 100n, players: 3n });
+  assert.deepEqual(r.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 1000n, maxHit: 100n, players: 3n, minRc: 100000000n });
   assert.deepEqual(r.boss, { round: 2n, health: 1000n, left: 250n, hits: 7n, started: 1765000000000 });
   assert.deepEqual(decodeBoss(new Uint8Array()), { round: 0n, health: 0n, left: 0n, hits: 0n, started: 0 });
   assert.deepEqual(decodePlayer(concatBytes(uint64Field(1, 4), uint64Field(2, 321), uint64Field(3, 20431), uint64Field(4, 1), uint64Field(5, 99))),
@@ -132,7 +132,10 @@ test('checks before the wallet opens', () => {
 });
 
 test('the make-a-raid form', () => {
-  assert.deepEqual(readSetupForm({ name: ' Dragon ', health: '1000000', maxHit: '10000' }), { args: { name: 'Dragon', health: '1000000', max_hit: '10000' }, problems: [] });
+  assert.deepEqual(readSetupForm({ name: ' Dragon ', health: '1000000', maxHit: '10000' }), { args: { name: 'Dragon', health: '1000000', max_hit: '10000', min_rc: '100000000' }, problems: [] });
+  assert.equal(readSetupForm({ name: 'x', health: '5', maxHit: '5', minRc: '0.5' }).args.min_rc, '50000000');
+  assert.equal(readSetupForm({ name: 'x', health: '5', maxHit: '5', minRc: '0.01' }).problems.length, 0);
+  for (const bad of ['0', '0.009', '101', 'lots', '1,5']) assert.match(readSetupForm({ name: 'x', health: '5', maxHit: '5', minRc: bad }).problems.join(), /Smallest Mana limit/, bad);
   assert.equal(readSetupForm({ name: '', health: '5', maxHit: '5' }).problems.length, 1);
   assert.match(readSetupForm({ name: 'x', health: '0', maxHit: '1' }).problems.join(), /Health/);
   assert.match(readSetupForm({ name: 'x', health: '1000000000001', maxHit: '1' }).problems.join(), /Health/);

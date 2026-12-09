@@ -18,13 +18,15 @@ import { ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-boss-raid/1';
 // SHA-256 of every boss raid build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  'fd3db8261319a11b47c3299b8da67f1ed012b4def7d9354a6cf7acc3d1b7b776': TEMPLATE,
+  '9c9f7d271bb5510d0d1634d2299fe167a3cd647c4c0908ebdcf28e5d28801752': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
 export const DAY_MS = 86_400_000;
 export const TOP_SIZE = 10;
 export const MAX_HEALTH = 1_000_000_000_000n;
+export const MIN_RC_FLOOR = 1_000_000n; // 0.01 KOIN of Mana
+export const DEFAULT_MIN_RC = '1'; // KOIN of Mana: far above what a hit uses on mainnet
 
 /** The UTC day number the contract uses for a time (ms). */
 export const dayOf = (ms) => Math.floor(Number(ms) / DAY_MS);
@@ -46,7 +48,7 @@ export const plain = (s, max = 60) => String(s ?? '').replace(/[^\x20-\x7e]/g, '
 
 export function decodeSettings(b) {
   const f = readFields(b);
-  return { name: text(f, 1), template: text(f, 2), health: big(f, 3), maxHit: big(f, 4), players: big(f, 5) };
+  return { name: text(f, 1), template: text(f, 2), health: big(f, 3), maxHit: big(f, 4), players: big(f, 5), minRc: big(f, 6) };
 }
 
 export function decodeBoss(b) {
