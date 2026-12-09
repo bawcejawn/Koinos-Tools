@@ -1397,6 +1397,8 @@ jobs:
       - run: npm run test:this-week
 
   contract-safety:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.run), 'contract-safety') }}
     # The Contract safety check page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Contract safety check page (ubuntu-latest)"
     runs-on: ubuntu-latest
