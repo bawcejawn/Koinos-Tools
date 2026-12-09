@@ -233,7 +233,6 @@ export function dealIdFromReceipt(receipt, contract) {
   return BigInt(log.topics[1]);
 }
 
-/** The creation code for a new escrow paying its fees to feeTo (bytecode: evm/build/EscrowFee.json). */
 /**
  * For an escrow that is NOT pinned (a test network, someone else's copy): was it made the honest way? Different
  * creation code can write deals into the contract's storage and then put the published runtime code there, which
@@ -260,6 +259,7 @@ export async function checkEvmEscrowCreation(url, address, txHash, { bytecode, f
   }
 }
 
+/** The creation code for a new escrow paying its fees to feeTo (bytecode: evm/build/EscrowFee.json). */
 export function escrowDeployData(bytecode, feeTo) {
   if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
   const to = checkEvmAddress(feeTo, 'fee wallet');

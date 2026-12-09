@@ -80,10 +80,16 @@ another contract running in a transaction the person signed.
 Version 1 escrows stay usable for their deals (take, cancel, return after the deadline); the pages read both versions.
 A new version goes live only when its address is pinned in a reviewed pull request.
 
-An escrow that is not pinned (a test network, someone else's copy) is checked for how it was made: on Koinos the
-FIRST code ever uploaded to its account must be a published escrow build, sealed (`checkEscrowHistory`); on EVM chains
-the transaction that created it must carry exactly the published creation code and fee wallet
-(`checkEvmEscrowCreation`). Other code that ran first could have written a deal into its storage.
+The deal-number limit stops a hidden deal ABOVE the deal count, but other code that ran first could also have
+written the count itself. So on mainnet only the pinned addresses are ever used (each was checked by hand when it was
+pinned). For an escrow that is not pinned (test networks, someone else's copy) there are extra checks:
+
+- Koinos: `readEscrow` requires that the FIRST code ever uploaded to the account was a published escrow build, sealed
+  (`checkEscrowHistory`, from the account history service; an upload paid by another account might not be listed
+  there, so this is a guard for test networks, not a replacement for the pin).
+- EVM: `checkEvmEscrowCreation(url, address, txHash, { bytecode, feeTo })` checks the transaction that created it
+  carried exactly the published creation code and fee wallet. It needs that transaction's hash, so the page uses it
+  right after its own deploy; for any other unpinned EVM copy, treat it as unchecked and use test coins only.
 
 ## Calling the escrow directly: tokens run their own code (AB-108)
 

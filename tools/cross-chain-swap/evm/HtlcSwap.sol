@@ -69,8 +69,9 @@ contract HtlcSwap {
         return locks[_id(id)];
     }
 
-    // Only a lock number this contract handed out (1..lockCount) is ever read or changed: a record written any other
-    // way (for example by different code before this code was put at the address) can never be used (audit AB-101).
+    // Only lock numbers 1..lockCount are ever read or changed (audit AB-101): a hidden record above the count, written
+    // by other creation code before this runtime code was put at the address, is never used. Such creation code could
+    // also have written lockCount, so the address to use must still be pinned or its creation transaction checked.
     function _id(uint256 id) private view returns (uint256) {
         require(id != 0 && id <= lockCount, "no lock with that number");
         return id;

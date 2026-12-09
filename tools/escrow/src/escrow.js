@@ -149,7 +149,9 @@ const fromBase64 = (text) => utils.decodeBase64url(String(text).replace(/\+/g, '
  * deal into its storage, which the escrow code would later pay out from other makers' deposits (AB-101). Reads the
  * account's history from the start: the FIRST code ever uploaded there must be a published escrow build with all
  * three "authorizes" switches on (after that upload nothing but the escrow's own code can ever run there).
- * Returns { ok, reason? }. Needs a node with the account history service.
+ * Returns { ok, reason? }. Needs a node with the account history service. Limit: it sees the uploads the history
+ * service lists under this account; an upload paid by another account might not be listed there. That is why the
+ * mainnet escrow is pinned by address (checked by hand) and this check is only an extra guard for test networks.
  */
 export async function checkEscrowHistory(provider, address, { pageSize = 100, maxPages = 20 } = {}) {
   let seq = 0;
@@ -668,6 +670,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       if (deal.maker !== me || deal.state !== 'open') throw new Error(`Only the maker can do this, while the deal is open. ${words.status} Nothing was sent.`);
       const dest = String(to).trim();
       if (!ADDRESS.test(dest) || dest === escrow) throw new Error('Send it to a Koinos wallet address (not the escrow). Nothing was sent.');
+      // the maker types where the tokens go: a typo must never pass (a base58 address carries a checksum)
+      if (!utils.isChecksumAddress(dest)) throw new Error('That address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
       operations = await buildCancelToOperations(escrow, deal, dest);
     } else {
       if (!words.canCancel) throw new Error(`Only the maker can cancel before the deadline. ${words.status} Nothing was sent.`);

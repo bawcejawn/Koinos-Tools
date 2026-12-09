@@ -111,8 +111,9 @@ export class Htlc {
     System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
   }
 
-  // Only a lock number this contract handed out (1..count) is ever read or changed: a record written any other way
-  // (for example by different code uploaded to the account before this code) can never be used (audit AB-101).
+  // Only lock numbers 1..count are ever read or changed (audit AB-101): a hidden record above the count, written by
+  // other code uploaded to the account before this code, is never used. Such code could also have written the count
+  // itself, so the address to use must still be pinned or its history checked.
   _get(id: u64): htlc.lock {
     System.require(id >= 1 && id <= this.count.get()!.value, "no lock with that number");
     const l = this.locks.get(idKey(id))!;

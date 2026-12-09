@@ -170,8 +170,9 @@ export class Escrow {
     }
   }
 
-  // Only a deal number this contract handed out (1..count) is ever read or changed: a record written any other way
-  // (for example by different code uploaded to the account before this code) can never be used (audit AB-101).
+  // Only deal numbers 1..count are ever read or changed (audit AB-101): a hidden record above the count, written by
+  // other code uploaded to the account before this code, is never used. Such code could also have written the count
+  // itself, so pages still check that this code was the FIRST upload (checkEscrowHistory) or use a pinned address.
   _get(id: u64): escrow.deal {
     System.require(id >= 1 && id <= this.count.get()!.value, "no deal with that number");
     const d = this.deals.get(idKey(id))!;

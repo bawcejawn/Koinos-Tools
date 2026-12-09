@@ -342,3 +342,12 @@ test('AB-101: a sealed published build as the first upload is accepted (needs th
   assert.deepEqual(await checkEscrowHistory(provider([up(true)]), ESC), { ok: true });
   assert.match((await checkEscrowHistory(provider([up(false)]), ESC)).reason, /without being sealed/, 'an unsealed first upload: the key could upload again');
 });
+
+test('cancel_to: a wallet address with a typo is refused before the wallet opens', async () => {
+  const { utils } = await import('koilib');
+  assert.equal(utils.isChecksumAddress(C), true);
+  const typo = `${C.slice(0, -1)}${C.at(-1) === 'y' ? 'z' : 'y'}`;
+  assert.equal(utils.isChecksumAddress(typo), false);
+  const src = (await import('node:fs')).readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(!utils\.isChecksumAddress\(dest\)\) throw new Error\('That address has a typo/);
+});

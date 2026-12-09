@@ -15,7 +15,7 @@ pragma solidity 0.8.28;
 ///  - feeTo is set once when the contract is put on a chain and can never change. There is no owner, no pause and no
 ///    upgrade: tokens only ever go to a deal's maker, its taker, or (the fee) feeTo.
 ///  - Tokens that keep a fee on transfers (they deliver less than sent) are refused.
-/// Version 2 (audit 2026-12-08): only deal numbers this contract handed out can be used (AB-101); on a take every
+/// Version 2 (audit 2026-12-08): only deal numbers 1..dealCount can be used (AB-101; pages still pin the address); on a take every
 /// receiver must get exactly its amount (AB-105); the maker can send a cancelled deal to another wallet of theirs
 /// (AB-106, e.g. when a token issuer froze the maker's address); amounts are capped so the fee math can't overflow
 /// (AB-107). Version 1 (afp-escrow-fee/1) stays live for its existing deals; its source is at Koinos Tools
@@ -78,8 +78,9 @@ contract EscrowFee {
         return deals[_id(id)];
     }
 
-    // Only a deal number this contract handed out (1..dealCount) is ever read or changed: a record written any other
-    // way (for example by different code before this code was put at the address) can never be used.
+    // Only deal numbers 1..dealCount are ever read or changed (audit AB-101): a hidden record above the count, written
+    // by other creation code before this runtime code was put at the address, is never used. Such creation code could
+    // also have written dealCount, so pages still pin the address or check the creation transaction.
     function _id(uint256 id) private view returns (uint256) {
         require(id != 0 && id <= dealCount, "no deal with that number");
         return id;
