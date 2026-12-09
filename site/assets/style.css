@@ -429,6 +429,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta.connected { border-style: solid; background: #e9f7ef; border-color: var(--good); }
 .connect-cta.connected .connect-button { background: var(--good); border-color: var(--good); }
 .report { display: grid; gap: .8rem; }
+.report[hidden] { display: none; }
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
 .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .15rem; }
 .stat-value { font-size: 1.6rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
@@ -702,6 +703,30 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Plain-word glossary (item 106). */
+.glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.glossary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+.glossary-card { border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; scroll-margin-top: 6rem; }
+.glossary-card h3 { margin: .2rem 0; }
+.glossary-card p { margin: .3rem 0; }
+.glossary-pic { font-size: 2rem; line-height: 1; }
+.glossary-here { outline: 3px solid #f5b400; }
+/* Contract safety check (item 68): five questions, one big answer each */
+.safety { margin-top: 1rem; }
+.safety-verdict { font-size: 1.1rem; font-weight: 700; padding: .7rem .9rem; border-radius: 10px; border-left: 6px solid var(--border); background: var(--card); }
+.safety-verdict.bad { color: #c0392b; border-left-color: #c0392b; }
+.safety-verdict.good { color: var(--good); border-left-color: var(--good); }
+.safety-verdict.warn { color: #b26a00; border-left-color: #b26a00; }
+.safety-answers { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .5rem; }
+.safety-q { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.safety-q.yes { border-left: 6px solid #c0392b; }
+.safety-q.key, .safety-q.contract { border-left: 6px solid #b26a00; }
+.safety-ask { font-weight: 600; }
+.safety-q .pill { align-self: start; font-size: .85rem; }
+.safety-words { grid-column: 1 / -1; color: var(--muted); font-size: .92rem; }
+.safety-fns { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); }
+.safety-notes { margin: .4rem 0 .8rem; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; }
 /* Chain memory: Koinos facts for AI helpers (item 66) */
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
@@ -723,3 +748,22 @@ body.shell > footer { max-width: 1200px; }
 .kcard-pay button { background: var(--kc); border-color: var(--kc); }
 .kcard-link-inputs { border: 1px solid var(--border); border-radius: 8px; display: grid; gap: .4rem; }
 .kcard-made canvas { display: block; margin: .6rem 0; max-width: 100%; height: auto; }
+/* Pre-deploy checklist (item 76) */
+.predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
+.predeploy-part h3 { margin-top: 0; }
+.predeploy-part textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; }
+.finding.level-info { border-left-color: var(--accent); }
+.predeploy-at { color: var(--muted); font-size: .9rem; }
+.predeploy-names { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere; }
+.predeploy-fix, .predeploy-learned { font-size: .95rem; }
+.predeploy-list li { margin: .3rem 0; }
+/* Official links (item 70): the verdict for a pasted link, and a card per project */
+.link-verdict { margin-top: .8rem; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--border); border-left: 6px solid var(--border); background: var(--card); }
+.link-verdict.good { border-left-color: var(--good); }
+.link-verdict.bad { border-left-color: #c0392b; }
+.link-verdict.warn { border-left-color: #b26a00; }
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .7rem; margin: .8rem 0; }
+.project-card { border: 1px solid var(--border); border-radius: 12px; padding: .7rem .9rem; background: var(--card); }
+.project-card h3 { margin: .1rem 0 .3rem; }
+.project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
+.project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }

@@ -2,7 +2,7 @@
 // Every step that would be a transaction first shows what it will do in plain words, with Continue
 // and Cancel (the same idea as the "Preview before signing" add-on), and says who pays the Mana.
 import * as Ledger from './ledger.js';
-import { backupText, createGuest } from './guest-wallet.js';
+import { backupText, createGuest, forgetKey, hasKey } from './guest-wallet.js';
 import { realClaim, realDrop } from './real.js';
 
 const { fmt, units, parseAmount, AIRDROPS, FRIENDS } = Ledger;
@@ -66,7 +66,13 @@ async function copyText(text, said, okText) {
 function keyReveal(anchor, ctx, done) {
   anchor.parentNode.querySelectorAll('.key-check, .key-box').forEach((n) => n.remove());
   const gate = make('div', 'key-check');
+  if (!hasKey(ctx.wallet())) {
+    gate.append(make('p', 'act-say', 'This browser forgot your key, as you asked. It is in Kondor (and in your backup file, if you made one).'));
+    anchor.after(gate);
+    return;
+  }
   gate.append(make('p', 'act-say oops', '🔐 Your key is the one thing that controls your coins. Anyone who sees it can take them.'));
+  gate.append(make('p', 'act-say oops', 'This guest wallet is for small, learning amounts only. Keep real savings in a wallet you set up yourself.'));
   const c1 = check('Nobody can see my screen right now.');
   const c2 = check('I will never type it into a website or send it to anyone, not even "support".');
   const reveal = btn('👁️ I am ready: show it', () => {
@@ -100,13 +106,18 @@ export function setContext(ctx) {
 
 // "Check before you sign": plain words, who pays the Mana, Continue / Cancel.
 // stay: keep the page as it is after Continue (for work that goes on after the click, like a real claim).
-export function preview(root, lines, onGo, { mana = true, stay = false } = {}) {
+// Every preview says plainly whether it is PRACTICE (only in this browser) or REAL (Koinos mainnet) (Carl, 2026-12-08).
+export function preview(root, lines, onGo, { mana = true, stay = false, real = false } = {}) {
   root.querySelector('.preview')?.remove();
-  const box = make('div', 'preview');
+  const box = make('div', real ? 'preview real' : 'preview practice');
+  box.append(make('p', 'preview-kind', real ? '⛓️ REAL: this goes to Koinos mainnet' : '🧪 PRACTICE: only in this book, nothing goes to Koinos'));
   box.append(make('p', 'preview-title', '📝 Check before you sign'));
   const ul = make('ul');
   for (const line of lines) ul.append(make('li', null, line));
-  box.append(ul, make('p', 'preview-mana', mana ? '⚡ Mana: paid by the book sponsor. Free for you.' : '⚡ No Mana: nothing is sent to the chain.'));
+  let manaLine = '⚡ No Mana: nothing is sent to the chain.';
+  if (real) manaLine = '⚡ Mana: paid by the book sponsor. Free for you.';
+  else if (mana) manaLine = '⚡ On the real chain this would use Mana. Here it is practice, so it is free.';
+  box.append(ul, make('p', 'preview-mana', manaLine));
   const row = make('div', 'act-row');
   const said = make('p', 'act-say');
   said.setAttribute('aria-live', 'polite');
@@ -164,6 +175,10 @@ function realBox(ctx, a) {
   const w = ctx.wallet();
   if (!d || !w || !globalThis.Transaction) return null;
   const box = make('div', 'real');
+  if (!hasKey(w)) {
+    box.append(make('p', 'act-hint', `Real ${a.token} claims in the book are signed with the guest key, and this browser forgot it. Your wallet and coins are safe in Kondor.`));
+    return box;
+  }
   const said = make('p', 'act-say');
   said.setAttribute('aria-live', 'polite');
   const go = btn(`⛓️ Get the real ${a.token} on Koinos`, () => {
@@ -181,6 +196,7 @@ function realBox(ctx, a) {
           said.className = 'act-say good';
           if (r.pending) said.textContent = `Sent! It is taking a while to show up. Check again in a minute: it lands in ${ctx.short(w.address)}.`;
           else said.textContent = r.already ? `✓ You already have this one. It is in ${ctx.short(w.address)}.` : `🎉 ${a.amount} real ${a.token} is in your wallet on Koinos!`;
+          ctx.refreshReal?.();
         })
         .catch((e) => {
           go.disabled = false;
@@ -188,9 +204,9 @@ function realBox(ctx, a) {
           said.textContent = err(e);
         })
         .finally(() => { realBusy = false; });
-    }, { stay: true });
+    }, { stay: true, real: true });
   }, 'act-btn secondary');
-  box.append(make('p', 'act-hint', `Real ${a.token} on the Koinos chain. Free: the book's sponsor pays the Mana.`), go, said);
+  box.append(make('p', 'real-kind', '⛓️ REAL on Koinos mainnet'), make('p', 'act-hint', `Real ${a.token} on the Koinos chain. Free: the book's sponsor pays the Mana.`), go, said);
   return box;
 }
 
@@ -317,7 +333,8 @@ export const ACTIONS = {
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const w = ctx.wallet();
-      root.append(make('p', 'act-hint', 'Download a backup file and keep it private. Anyone who has the key can take your coins.'));
+      if (!hasKey(w)) return root.append(make('p', 'act-say good', '✓ Your key is in Kondor, and this browser no longer keeps it.'));
+      root.append(make('p', 'act-hint', 'Download a backup file and keep it private. Anyone who has the key can take your coins. This wallet is for small, learning amounts only.'));
       const row = make('div', 'act-row');
       const download = btn('⬇️ Download backup', () => {
         const blob = new Blob([backupText(w)], { type: 'text/plain' });
@@ -426,6 +443,7 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const out = make('div', 'scan-out');
+      root.append(make('p', 'act-hint', '🧪 This scans your story wallet, where the Copycat hid a trick for you to find. To scan a real wallet, open the real tool below.'));
       root.append(btn('🩺 Scan my wallet', () => {
         const risky = L.allowances.filter((a) => a.owner === L.me);
         const fakes = Ledger.portfolio(L).filter((p) => p.fake);
@@ -528,18 +546,22 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
       const p = Ledger.poolFor(L, 'FLOUR', 'BUN');
-      const ratio = Number(BigInt(p.r[0]) * 100n / BigInt(p.r[1])) / 100;
+      // The pool stores its two coins in name order (BUN first): pick each reserve by name, never by position.
+      const flourR = BigInt(p.r[p.a === 'FLOUR' ? 0 : 1]);
+      const bunR = BigInt(p.r[p.a === 'FLOUR' ? 1 : 0]);
+      const bunFor = (flour) => (flour * bunR) / flourR;
+      const ratio = Number((flourR * 100n) / bunR) / 100;
       const bun = input('20', { inputmode: 'decimal', 'aria-label': 'FLOUR to add' });
       const flour = make('p', 'act-big');
       const show = () => {
-        try { flour.textContent = `+ about ${fmt((parseAmount(bun.value) * BigInt(p.r[1])) / BigInt(p.r[0]))} BUN (the pool keeps ${ratio} FLOUR for each BUN)`; } catch (e) { flour.textContent = err(e); }
+        try { flour.textContent = `+ about ${fmt(bunFor(parseAmount(bun.value)))} BUN (the pool keeps ${ratio} FLOUR for each BUN)`; } catch (e) { flour.textContent = err(e); }
       };
       bun.addEventListener('input', show);
       root.append(make('p', 'act-hint', `👛 You have ${fmt(Ledger.balanceOf(L, L.me, 'FLOUR'))} FLOUR and ${fmt(Ledger.balanceOf(L, L.me, 'BUN'))} BUN. A Few Pools takes both, in the pool's ratio.`), field('FLOUR to put in', bun), flour);
       root.append(btn('🏊 Add to the pool', () => {
         let a;
         try { a = parseAmount(bun.value); } catch (e) { return root.append(make('p', 'act-say oops', err(e))); }
-        const b = (a * BigInt(p.r[1])) / BigInt(p.r[0]) + 1n;
+        const b = bunFor(a) + 1n;
         const tax = Ledger.taxOn('FLOUR', a);
         preview(root, [`Put ${fmt(a)} FLOUR and about ${fmt(b)} BUN into the A Few Pools BUN/FLOUR pool.`, `FLOUR's 2% tax: ${fmt(tax)} FLOUR more leaves your wallet, ${fmt(a + tax)} in all.`, 'You get pool shares: a share of the 3% swap fees in this pool.', 'You can take your coins back out any time. The FLOUR part comes back 2% short (the tax).'], () => {
           const r = Ledger.addLiquidity(L, L.me, 'FLOUR', 'BUN', a, b);
@@ -582,7 +604,27 @@ export const ACTIONS = {
       if (needWallet(root, ctx)) return;
       const w = ctx.wallet();
       const said = make('p', 'act-say');
-      if (w.kondor === w.address) return root.append(make('p', 'act-say good', `✓ Kondor is connected with your guest wallet ${ctx.short(w.address)}. The warning is gone.`));
+      if (w.kondor === w.address) {
+        root.append(make('p', 'act-say good', `✓ Kondor is connected with your guest wallet ${ctx.short(w.address)}. The warning is gone.`));
+        if (!hasKey(w)) return root.append(make('p', 'act-say good', '✓ This browser no longer keeps your key. Kondor holds it.'));
+        // AB-038: now that Kondor holds the key, the reader can take it out of this browser
+        const forget = make('div', 'key-check');
+        forget.append(make('p', 'act-hint', 'Your key is still saved in this browser too. Since Kondor holds it now, you can make the book forget it here. The book then can\'t sign real claims for you, but Kondor can.'));
+        const sure = check('My key is in Kondor (and my backup file).');
+        const go = btn('🧹 Forget my key in this browser', () => {
+          try {
+            ctx.setWallet(forgetKey(ctx.wallet()));
+            ctx.flash('Done: this browser no longer keeps your key.');
+            ctx.rerender();
+          } catch (e) {
+            forget.append(make('p', 'act-say oops', err(e)));
+          }
+        }, 'act-btn secondary');
+        go.disabled = true;
+        sure.box.addEventListener('change', () => { go.disabled = !sure.box.checked; });
+        forget.append(sure.label, go);
+        return root.append(forget);
+      }
       if (w.kondor) root.append(make('p', 'act-say oops', `Kondor is connected, but with another account (${ctx.short(w.kondor)}). Your book coins are in ${ctx.short(w.address)}. Do step 2 to bring that account into Kondor, then connect again.`));
       const steps = make('ol', 'act-steps');
       const s1 = make('li', null, 'Get Kondor for Chrome (or Koin Vault on your phone): ');

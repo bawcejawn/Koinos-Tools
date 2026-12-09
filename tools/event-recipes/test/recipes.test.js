@@ -1,8 +1,8 @@
 // The recipes against a stand-in node: what each one finds, and what it refuses.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KOIN, READ_METHODS, decodeTransfer, parseSettings, plain, runRecipe, toUnits, watchId } from '../src/recipes.js';
-import { burnEvent, fakeChain, mintEvent, randomAddress, transferEvent, txId } from './fakes.js';
+import { KOIN, READ_METHODS, UNLIMITED, decodeApprove, decodeTransfer, parseSettings, plain, runRecipe, toUnits, watchId } from '../src/recipes.js';
+import { approveEvent, burnEvent, fakeChain, mintEvent, randomAddress, transferEvent, txId } from './fakes.js';
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const H = 3600_000;
@@ -143,4 +143,47 @@ test('a node that cannot say when a transaction happened still gives its transac
   const r = await runRecipe(await parseSettings({ recipe: 'activity', address: w.me }), { now: NOW, options: { fetchFn: noStore } });
   assert.equal(r.findings.length, 5);
   assert.match(r.findings[0].title, /time unknown/);
+});
+
+test('approvals (item 75): new approvals this address gave, not cancels, not ones others gave it', async () => {
+  const me = randomAddress();
+  const app = randomAddress();
+  const stranger = randomAddress();
+  const tkn = randomAddress();
+  const ids = [txId(), txId(), txId(), txId(), txId(), txId()];
+  const chain = fakeChain({
+    now: NOW,
+    tokens: { [KOIN]: { symbol: 'KOIN', decimals: 8 }, [tkn]: { symbol: 'TKN', decimals: 2 } },
+    history: {
+      [me]: [
+        { id: ids[0], time: NOW - 5 * H, events: [approveEvent(KOIN, me, app, 5n)] }, // too old
+        { id: ids[1], time: NOW - 90 * 60_000, events: [approveEvent(KOIN, me, app, UNLIMITED)] },
+        { id: ids[2], time: NOW - 60 * 60_000, events: [approveEvent(tkn, me, app, 1234n)] },
+        { id: ids[3], time: NOW - 50 * 60_000, events: [approveEvent(KOIN, me, app, 0n)] }, // a cancel
+        { id: ids[4], time: NOW - 40 * 60_000, events: [approveEvent(KOIN, stranger, me, 9n)] }, // someone approved ME
+        { id: ids[5], time: NOW - 30 * 60_000, events: [approveEvent(KOIN, me, stranger, 7n)], reverted: true },
+      ],
+    },
+  });
+  const run = async (extra = {}) => runRecipe(await parseSettings({ recipe: 'approvals', address: me, ...extra }), { now: NOW, options: { fetchFn: chain.fetchFn } });
+  const all = await run();
+  assert.equal(all.kind, 'events');
+  assert.deepEqual(all.findings.map((f) => f.key), [`${ids[2]}:0`, `${ids[1]}:0`]);
+  assert.match(all.findings[1].title, /New approval: .* may spend your KOIN/);
+  assert.match(all.findings[1].lines[0], new RegExp(`Spender ${app} may now move all of your KOIN \\(no limit\\)`));
+  assert.match(all.findings[0].lines[0], /up to 12\.34 TKN/);
+  assert.ok(all.findings[0].lines.some((l) => l === `Not you, or no longer needed? Cancel it: https://bawcejawn.github.io/Koinos-Tools/allowances/?address=${me}`));
+  assert.match(all.findings[0].link, /^https:\/\/koinosscan\.com\/tx\//);
+  assert.deepEqual((await run({ token: tkn })).findings.length, 1);
+  assert.deepEqual((await run({ hours: '24' })).findings.length, 3);
+});
+
+test('decodeApprove: only approve events, with both addresses', () => {
+  const a = randomAddress();
+  const b = randomAddress();
+  assert.deepEqual(decodeApprove(approveEvent(KOIN, a, b, 5n)), { owner: a, spender: b, value: 5n });
+  assert.equal(decodeApprove(transferEvent(KOIN, a, b, 5n)), null);
+  assert.equal(decodeApprove({ name: 'token.approve_event', data: '' }), null);
+  assert.equal(decodeApprove({ name: 'token.approve_event', data: '!!!' }), null);
+  assert.equal(decodeApprove(null), null);
 });
