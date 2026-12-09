@@ -841,3 +841,60 @@ body.shell > footer { max-width: 1200px; }
 .ww-catch { color: #8a5a00; }
 .ww-rules li { margin: .3rem 0; }
 .ww-checked { font-size: .85rem; color: var(--muted); }
+
+/* Tools that work together are one page with tabs (site/assets/families.js); each tab keeps its own address. */
+.family-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 0; }
+.family-tab { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .6rem 1rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--accent); text-decoration: none; font-weight: 600; }
+.family-tab:hover { border-color: var(--accent); }
+.family-tab.current { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+/* The All tools menu (Carl, 2026-12-09: one slim menu instead of a menu per group; every page two clicks away) */
+.site-menu.mega { position: static; }
+.site-menu.mega > summary { border: 1px solid var(--border); background: var(--card); }
+.site-menu.mega[open] > summary { border-color: var(--accent); color: var(--accent); }
+.mega-panel { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(1180px, 96vw); max-height: calc(100vh - 72px); overflow-y: auto; padding: .9rem 1rem 1rem; }
+.mega-start { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .7rem; margin-bottom: .5rem; border-bottom: 1px solid var(--border); }
+.mega-start .site-menu-link { border: 1px solid var(--border); border-radius: 999px; padding: .35rem .85rem; font-size: .9rem; }
+.mega-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1.1rem; }
+.mega-group { display: flex; align-items: center; gap: .25rem; font-weight: 800; font-size: 1rem; color: var(--text); text-decoration: none; padding: .35rem .6rem; border-radius: 10px; }
+.mega-group:hover, .mega-group:focus-visible { background: var(--soft); color: var(--accent); }
+.mega-group .n { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 .45rem; }
+.mega-col.current .mega-group { color: var(--accent); }
+.mega-list { list-style: none; margin: 0; padding: 0; }
+.mega-item .site-menu-item { padding: .3rem .6rem; align-items: center; font-size: .92rem; }
+.mega-item .site-icon { font-size: 1.05rem; }
+.mega-tabs { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: -.1rem 0 .25rem 2.3rem; font-size: .8rem; }
+.mega-tabs a { color: var(--muted); text-decoration: none; }
+.mega-tabs a:hover, .mega-tabs a:focus-visible { color: var(--accent); text-decoration: underline; }
+@media (max-width: 900px) {
+  .mega-panel { transform: none; padding: 0; }
+  .mega-cols { grid-template-columns: 1fr; }
+  .site-bar.open .site-menu.mega > summary { display: none; }
+}
+.toc-family { display: block; font-size: .8rem; color: var(--accent); margin-top: .1rem; }
+/* A group's own page (contents/?group=<id>): the same list, as cards */
+body.group-view .toc-list li { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .7rem .9rem; }
+body.group-view .toc-list li:hover { border-color: var(--accent); }
+body.group-view .toc-section h3 { font-size: 1.05rem; }
+body.group-view .toc-list { padding-left: 0; list-style: none; gap: .6rem; }
+body.group-view .toc-part:not(#part-more) > h2 { display: none; }
+/* Home page: Pocket Signer next to the picture book, group cards, every tool folded under the search */
+.pocket-banner { background: linear-gradient(135deg, #e8f4ff, #f1ecff); }
+@media (prefers-color-scheme: dark) { .pocket-banner { background: linear-gradient(135deg, #10233a, #221a3d); } }
+.group-cards { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-bottom: 2rem; }
+.group-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: .9rem 1rem; transition: border-color .15s, box-shadow .15s; }
+.group-card:hover { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
+.group-card-head { display: flex; align-items: center; gap: .8rem; color: var(--text); text-decoration: none; }
+.group-card-head strong { display: block; font-size: 1.1rem; }
+.group-card-head .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.group-card-head .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.group-card-sections { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0 0; }
+.group-card-sections a { font-size: .85rem; padding: .2rem .7rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.group-card-sections a:hover, .group-card-sections a:focus-visible { border-color: var(--accent); color: var(--accent); }
+.all-tools-fold > summary { cursor: pointer; font-weight: 700; padding: .7rem 1rem; margin: .5rem 0; border: 1px dashed var(--border); border-radius: 12px; color: var(--accent); }
+.all-tools-fold[open] > summary { margin-bottom: 1rem; }
+.hero-banners { display: grid; gap: .7rem; grid-template-columns: 1fr 1fr; margin-top: 1rem; }
+.hero-banners .book-banner { margin: 0; }
+@media (max-width: 900px) { .hero-banners { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .site-bar.open .site-search { order: -1; margin: 0 0 .6rem; } }

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { CATEGORIES, escapeHtml, isLiveUpgrade, filterHub, hubCountText, toolTotals, totalsText, hubOrder, matchesQuery, renderCard, renderCards, renderGroups, renderHub, validateRegistry } from '../site/assets/registry.js';
+import { oneEntryPerFamily, rootOf } from '../site/assets/families.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -44,10 +45,13 @@ test('README roadmap shows each tool\'s group', () => {
 });
 
 const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
+// Tools that work together are one card for their page of tabs (fix 20, site/assets/families.js).
+const notFirstTab = (t) => t.status === 'live' && rootOf(t.id) !== t.id;
+const onHubCards = onSite.filter((t) => !notFirstTab(t));
 
 test('hub groups tools by category, in group order, and skips empty groups', () => {
   const html = renderGroups(registry);
-  assert.equal(html.match(/<article/g).length, onSite.length);
+  assert.equal(html.match(/<article/g).length, onHubCards.length);
   // A group whose tools are all still planned (Play, for now) waits under Coming soon.
   const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && t.status === 'live'));
   assert.equal(html.match(/<section class="group"/g).length, used.length);
@@ -74,13 +78,13 @@ test('hub page loads the hub script and the tool list container', () => {
 test('the hub shows every tool exactly once (Carl: no duplicate "ready" section)', () => {
   const html = renderHub(registry);
   for (const tool of registry.tools) {
-    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' || isLiveUpgrade(tool) ? 0 : 1, tool.id);
+    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' || isLiveUpgrade(tool) || notFirstTab(tool) ? 0 : 1, tool.id);
   }
-  assert.equal(html.match(/<article/g).length, onSite.length);
+  assert.equal(html.match(/<article/g).length, onHubCards.length);
   assert.ok(!html.includes('Ready to use now'));
   // every live tool's card is a link to its page (the whole card is clickable); koilib fixes, which
   // Carl could not find, is one
-  for (const tool of registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t))) {
+  for (const tool of oneEntryPerFamily(registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)))) {
     assert.ok(html.includes(`<h3><a href="./${tool.page}/">${escapeHtml(tool.name)}</a></h3>`), tool.id);
     assert.ok(html.includes(`<p>${escapeHtml(tool.tagline)}</p>`), `${tool.id}: the card shows its one-line tagline`);
   }
@@ -92,7 +96,7 @@ test('the hub has a labelled search box and one jump link per group', () => {
   const html = renderHub(registry);
   assert.match(html, /<label class="sr-only" for="hub-search">/);
   assert.match(html, /<input type="search" id="hub-search"/);
-  const onHub = (t) => t.status === 'live' && !isLiveUpgrade(t);
+  const onHub = (t) => t.status === 'live' && !isLiveUpgrade(t) && !notFirstTab(t);
   const used = CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id && onHub(t)));
   assert.equal(html.match(/data-jump=/g).length, used.length);
   for (const c of used) {
@@ -145,7 +149,7 @@ test('search matches every word, ignores case, and looks at name, summary and gr
   assert.ok(matchesQuery(tool, group.short));
   const all = filterHub(registry, '');
   assert.equal(all.ids.size, onSite.length);
-  assert.equal(all.text, `Showing all ${onSite.length} tools.`);
+  assert.equal(all.text, `Showing all ${onHubCards.length} tools.`);
   assert.equal(filterHub(registry, 'fair sale bonding').ids.size, 0, 'a removed tool is never found');
   const none = filterHub(registry, 'qqqqnothing');
   assert.equal(none.ids.size, 0);
@@ -153,7 +157,7 @@ test('search matches every word, ignores case, and looks at name, summary and gr
   assert.match(none.text, /No tools match/);
   const some = filterHub(registry, 'mana');
   assert.ok(some.ids.has('mana-calculator'));
-  assert.equal(some.text, hubCountText(some.ids.size, onSite.length));
+  assert.equal(some.text, hubCountText(onHubCards.filter((t) => some.ids.has(t.id)).length, onHubCards.length));
   assert.equal(Object.values(some.groups).reduce((a, b) => a + b, 0), some.ids.size);
 });
 
