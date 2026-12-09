@@ -1,4 +1,4 @@
-// Random-action ("fuzz") test of the FEE version of the EVM swap contract (HtlcSwapFee.sol, afp-htlc-fee/1) on a
+// Random-action ("fuzz") test of the FEE version of the EVM swap contract (HtlcSwapFee.sol, afp-htlc-fee/2) on a
 // local Hardhat chain. TEST ONLY. Same as evm-fuzz.e2e.js, plus: every lock has a random fee (sometimes over the 0.15%
 // limit, which must be refused), a claim pays amount - fee to the receiver and the fee to the fee wallet (each may
 // wait on its own), payOutFee retries a waiting fee, the fee wallet can be frozen, and a refund never pays a fee.

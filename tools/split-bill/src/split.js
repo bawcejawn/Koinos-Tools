@@ -58,6 +58,8 @@ export function readPeople(text) {
       if (!/^\d[\d,]*(?:\.\d+)?$/.test(rawAmount)) {
         throw new Error(`"${cleanNote(line, 40)}" is not an amount. Write a name on its own line, or Name: 12.5. Words and minus amounts are not allowed.`);
       }
+      // AB-037: "12,50" is a decimal comma, not 1250. A comma only groups thousands, and only before a dot.
+      if (rawAmount.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(rawAmount)) throw new Error(`"${cleanNote(line, 40)}": Use a dot for decimals, like 0.5, and leave out commas (type 1500, not 1,500).`);
       people.push({ who, amount: rawAmount.replace(/,/g, '') });
       continue;
     }

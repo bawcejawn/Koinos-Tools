@@ -409,11 +409,59 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "official-links",
+  "page": "official-links",
+  "name": "Official links",
+  "icon": "🔗",
+  "tagline": "Checked websites and contracts for every Koinos project",
+  "category": "network"
+ },
+ {
+  "id": "predeploy-check",
+  "page": "predeploy-check",
+  "name": "Pre-deploy checklist",
+  "icon": "✅",
+  "tagline": "Check a contract for known Koinos traps before uploading",
+  "category": "developer"
+ },
+ {
+  "id": "glossary",
+  "page": "glossary",
+  "name": "Plain-word glossary",
+  "icon": "🔤",
+  "tagline": "Mana, VHP, burn and more, one sentence each",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
   "icon": "📅",
   "tagline": "What happened on the whole chain in the last 7 days",
   "category": "network"
+ },
+ {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
+  "id": "game-kit",
+  "page": "game-kit",
+  "name": "Game kit",
+  "icon": "🧩",
+  "tagline": "Ready contracts for daily check-ins and boards",
+  "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  }
 ];
