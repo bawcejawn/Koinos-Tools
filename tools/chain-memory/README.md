@@ -34,3 +34,17 @@ console.log(summarize({ index, uploads }), lookup(index, uploads, '19GYjDBVXU7ke
 - Names and functions (items 58, 59): pass the contract audit (`site/known-contracts/code-audit.json`) to
   `knownLabels({ known, tokenList, audit })` and `auditFamilies(audit)`; `lookup(..., labels, families)` then
   carries `family` ({ name, confidence, kind, methods, abi }). Only `known` names become labels.
+
+## Koinos facts for AI helpers (item 66)
+
+`npm run ai-facts` makes `koinos-facts.json` (standard `koinos-ai-facts/1`) and `koinos-facts.md`: the system
+contracts, verified tokens, known apps, trusted ABIs, the biggest code families, the whole-chain numbers and the
+hand-checked lessons in [`facts/gotchas.json`](facts/gotchas.json). People download it, or copy one line, on the
+[chain memory page](https://bawcejawn.github.io/Koinos-Tools/chain-memory/#ai-helpers) and give it to Claude or
+any other AI helper. No network: it reads only this repo's files.
+
+- `npm run ai-facts` writes into `site/lib/chain-memory/mainnet/`; `--memory <dir>` reads (and writes next to) a
+  refreshed memory, which is what the Pages build does every 30 minutes; `--out <dir>` picks another folder.
+- To add a lesson: add it to `facts/gotchas.json` with an `id`, a `topic`, a one- or two-sentence `fact` and the
+  `source` file in this repo that shows it. `tools/chain-memory/test/ai-facts.test.js` refuses a lesson without
+  a real source, markup in the text, or a repeated id.

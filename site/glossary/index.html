@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Plain-word glossary · Koinos Tools</title>
+  <meta name="description" content="Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔤</span><h1>Plain-word glossary</h1></div>
+    <p class="tagline">Mana, VHP, burn and more, one sentence each.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>One sentence per word</li><li>Each links to a tool that shows it</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every Koinos word a beginner meets, explained in one short sentence with a picture. Most words link to a tool here that shows the real thing.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Crypto words get in the way of learning. When you know what Mana or an allowance is, you make safer choices.</p>
+        <p class="example"><strong>Example:</strong> Kondor asks you to "approve" a token. You look up <em>Allowance</em> here, learn it stays until you cancel it, and cancel it after your swap.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Type a word in the search box, or pick a topic.</li>
+      <li>Read the one-line meaning.</li>
+      <li>Press <strong>See it</strong> to open the tool that shows it on the real chain.</li>
+    </ol>
+
+    <section aria-label="Glossary">
+      <div class="form">
+        <label for="q">Find a word</label>
+        <input id="q" type="search" placeholder="Mana, VHP, allowance..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <div class="glossary-topics" id="topics" role="group" aria-label="Topics"></div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="words" class="glossary-grid"></div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Use the same plain words in your own app or bot (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { findWords } from './tools/glossary/src/glossary.js';
+
+const [mana] = findWords('mana');
+console.log(`${mana.pic} ${mana.word}: ${mana.says}`);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The words live in one small file, <code>tools/glossary/src/glossary.js</code>. A test keeps each meaning between 6 and 30
+          words and checks every "See it" link points to a tool that is live.</li>
+        <li>Link to one word with its name after a #, for example <a href="#mana">glossary/#mana</a>.</li>
+        <li>The page reads nothing from the chain and sends nothing anywhere.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The <a href="https://docs.koinos.io" target="_blank" rel="noopener noreferrer">Koinos docs</a> explain these ideas in depth for
+        builders. This page is the short, beginner version, linked to tools you can try. Code and tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/glossary">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

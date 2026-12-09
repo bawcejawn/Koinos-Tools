@@ -11,7 +11,7 @@
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, describeError, describeGift,
+  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
   findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
@@ -225,7 +225,7 @@ $('make-gift').addEventListener('click', async () => {
     const steps = {
       check: 'Checking the gift contract and the token…',
       estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
-      sign: `Kondor opens again: this is the real one. It puts ${$('amount').value.trim()} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
+      sign: `Kondor opens again: this is the real one. It puts ${formatAmount(args.amount, meta?.decimals ?? 8)} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading your gift back from the chain…',
@@ -418,6 +418,21 @@ async function loadCode() {
   return bytes;
 }
 
+// The KOIN the upload needs, from the chain's live Mana prices: send the new account this much, no more.
+async function showDeployCost() {
+  try {
+    if (!state.bytecode) state.bytecode = await loadCode();
+    const need = await giftsUploadKoin(net().rpc, state.bytecode);
+    $('deploy-cost').textContent = `⚡ Mana: the upload needs about ${formatAmount(need, 8)} KOIN on the NEW account (from ${$('network').value === 'mainnet' ? 'Koinos mainnet' : 'this test chain'}'s prices right now). `
+      + 'Send it exactly that. If Kondor says there is not enough Mana, add 1 KOIN and press again: a refused try costs nothing.';
+  } catch (e) {
+    $('deploy-cost').textContent = `⚡ Mana: could not read the price right now (${e.message}). Close and open this section to try again.`;
+  }
+}
+const deployBox = $('deploy').closest('details');
+deployBox?.addEventListener('toggle', () => { if (deployBox.open) showDeployCost(); });
+$('network').addEventListener('change', () => { if (deployBox?.open) showDeployCost(); });
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   state.busy = true;
@@ -431,7 +446,14 @@ $('deploy').addEventListener('click', async () => {
     const koin = network === 'mainnet' ? MAINNET_KOIN : $('deploy-koin').value.trim();
     const r = await deployGifts({
       provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test', koin,
-      onStep: (s) => { step = s; say('deploy-status', s === 'sign' ? 'Kondor opens: approve the upload from the NEW account…' : 'Working…'); },
+      onStep: (s) => {
+        step = s;
+        say('deploy-status', {
+          estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+          sign: 'Kondor opens again: approve the upload from the NEW account…',
+          wait: 'Sent. Waiting for a block…',
+        }[s] ?? 'Working…');
+      },
     });
     $('contract').value = r.contract;
     showWhere();
@@ -629,12 +651,18 @@ async function showGot() {
     const m = metas[g.token];
     const symbol = m ? cleanNote(m.symbol, PAY_LIMITS.symbol) || '?' : '?';
     const what = m ? `${formatAmount(g.arrived, m.decimals)} ${symbol}` : `${g.arrived} units of ${g.token}`;
-    const unverified = mainnet && !verified.has(g.token);
+    // AB-044: anyone can send anything with a gift note. The sender and the note are what the transfer says,
+    // not facts; tokens are checked on every network; a tiny amount with a note is a common phishing trick.
+    const unverified = mainnet ? !verified.has(g.token) : true;
     const fakeKoin = unverified && /^[^a-z0-9]*koin[^a-z0-9]*$/i.test(symbol);
+    const dust = !unverified && m && g.note && g.arrived * 100n < 10n ** BigInt(m.decimals); // under 0.01
     return el('li', { class: 'deal' },
-      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` from ${g.from}`),
-      unverified ? el('p', { class: 'finding level-danger', text: `${fakeKoin ? `This is NOT the real KOIN. ` : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.` }) : null,
-      g.note ? el('p', { text: `“${g.note}”` }) : null,
+      el('p', {}, el('strong', { text: `🎁 ${what}` }), ` sent by ${g.from}`),
+      unverified ? el('p', { class: 'finding level-danger', text: mainnet
+        ? `${fakeKoin ? 'This is NOT the real KOIN. ' : ''}Not a verified token (${g.token}): it may be fake or worthless. Never follow links in its note.`
+        : `Test network: this token (${g.token}) is not checked against any list. Never follow links in its note.` }) : null,
+      dust ? el('p', { class: 'finding level-warning', text: 'A tiny amount with a note: a common trick to get you to read a message. Never follow links or instructions in it.' }) : null,
+      g.note ? el('p', { class: 'hint', text: `Note written by the sender (anyone can write anything): “${g.note}”` }) : null,
       $('network').value === 'mainnet' ? el('p', { class: 'hint' }, el('a', { href: EXPLORER_TX(g.txId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' })) : null);
   }));
   const more = r.complete ? '' : ` (in your newest ${r.searched} history entries)`;

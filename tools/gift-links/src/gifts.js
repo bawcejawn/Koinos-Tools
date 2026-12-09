@@ -25,6 +25,8 @@ import {
   sha256Hex, signAndSend, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
 import { ENTRY, GIFTS_ABI } from './abi.js';
+import { uploadCost } from '../../airdrop-claims/src/deploy.js';
+import { rpc as readLimits } from '../../token-launch/src/settings.js';
 
 export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
@@ -495,6 +497,12 @@ export async function takeBackGift({ provider, nodeUrl, signer, contract, id, ne
   return { ...sent, gift: await readGift({ provider, contract, id }) };
 }
 
+/** Live: the KOIN (satoshi) the gift contract's upload needs on the chain `url` points to (send the new account this, no more). */
+export async function giftsUploadKoin(url, bytecode, options) {
+  const { resource_limit_data: limits } = await readLimits(url, 'chain.get_resource_limits', {}, options);
+  return uploadCost({ codeBytes: bytecode.length, abiBytes: JSON.stringify(GIFTS_ABI).length }, limits);
+}
+
 /**
  * Deploys the shared gift contract from a NEW, empty account (that account's address becomes the contract's).
  * The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
@@ -515,7 +523,7 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations: clone(await buildDeployOperations(contract, bytecode, koin)), waitMs, onStep });
   onStep('confirm');
   const c = await readGiftContract({ nodeUrl, provider, address: contract });
-  if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the gift contract does not read back as expected yet: ${c.reason}`);
+  if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}) to ${contract}, but the gift contract does not read back as expected yet: ${c.reason}`);
   return { contract, ...sent };
 }
 

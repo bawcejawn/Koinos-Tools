@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Pre-deploy checklist · Koinos Tools</title>
+  <meta name="description" content="Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">✅</span><h1>Pre-deploy checklist</h1></div>
+    <p class="tagline">Check a contract for known Koinos traps before uploading.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Your code never leaves this page</li><li>Code, .wasm and Mana</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A last check before you upload a Koinos contract. Paste your code and pick the built .wasm file: it points at the traps
+          Koinos builders fell into, with a plain fix for each, and tells you how much Mana the upload takes.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Once a contract is uploaded and sealed, mistakes stay forever, and so does the KOIN left on its address. A few minutes here
+          can save a broken token or a contract anyone can take over.</p>
+        <p class="example"><strong>Example:</strong> you wrote a token. The check says it still uses the old KOIN address and that your
+          owner check can be passed through another contract, so you fix both before anyone holds a coin.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste your contract's <strong>.ts</strong> files (or open them), then press <strong>Check the code</strong>.</li>
+      <li>Fix every red and orange line. Blue lines are things to look at once.</li>
+      <li>Open your built <strong>.wasm</strong> file to see if the chain can run it and what the upload costs.</li>
+      <li>Paste the address you will upload from (or press <strong>Connect wallet</strong>) to check it has enough Mana.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Your code is checked inside this page and is never sent anywhere.</p>
+
+    <section class="predeploy" aria-label="Pre-deploy checklist">
+      <div class="predeploy-part">
+        <h3>1. Your code</h3>
+        <label for="source">Contract code (AssemblyScript, the Koinos SDK)</label>
+        <textarea id="source" rows="10" spellcheck="false" autocomplete="off" placeholder="import { System } from &quot;@koinos/sdk-as&quot;; ..."></textarea>
+        <div class="form">
+          <label for="source-files">Or open .ts files</label>
+          <input id="source-files" type="file" accept=".ts,.txt" multiple>
+          <button id="check-source" type="button">Check the code</button>
+        </div>
+        <p id="source-status" class="result" role="status" aria-live="polite"></p>
+        <div id="source-result" hidden></div>
+      </div>
+
+      <div class="predeploy-part">
+        <h3>2. Your built file</h3>
+        <div class="form">
+          <label for="wasm">The built contract (.wasm)</label>
+          <input id="wasm" type="file" accept=".wasm,application/wasm">
+        </div>
+        <p id="wasm-status" class="result" role="status" aria-live="polite"></p>
+        <div id="wasm-result" hidden></div>
+      </div>
+
+      <div class="predeploy-part">
+        <h3>3. The address you upload from</h3>
+        <div class="form">
+          <label for="address">Koinos address</label>
+          <input id="address" data-wallet-cta data-wallet-run="check-account" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="check-account" type="button">Check Mana</button>
+        </div>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+          </select>
+        </details>
+        <p id="account-status" class="result" role="status" aria-live="polite"></p>
+        <div id="account-result" hidden></div>
+      </div>
+
+      <div class="predeploy-part">
+        <h3>4. Before you press Upload</h3>
+        <ul class="predeploy-list">
+          <li>Every function tried on the <a href="../local-chain/">local test chain</a>, including the ways it should refuse.</li>
+          <li>Someone who did not write it read it (an independent review).</li>
+          <li>The address has no allowances: check it on the <a id="allowances-link" href="../allowances/">allowance checker</a>.</li>
+          <li>Upload with the three "authorizes" switches on if the contract has authorize(). Kondor asks twice: a dry run, then the real send.</li>
+          <li>After the upload, publish the source so anyone can match it: <a href="../source-verification/">source verification</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Run the same checks from Node.js 22 (for example in your build script).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readFileSync } from 'node:fs';
+import { checkSource, readWasm, uploadCost } from './tools/predeploy-check/src/predeploy-check.js';
+
+const report = checkSource([{ name: 'Token.ts', text: readFileSync('assembly/Token.ts', 'utf8') }]);
+for (const f of report.findings) console.log(f.level, f.title, f.at ? `${f.at.file}:${f.at.line}` : '');
+const wasm = readWasm(readFileSync('build/release/contract.wasm'));
+console.log(wasm.size, 'bytes, about', Number(uploadCost(wasm.size)) / 1e8, 'KOIN of Mana');</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The code check reads the text only (comments left out): it looks for patterns, like System.requireAuthority with no
+          System.getCaller, or System.getTransaction with no System.setSystemBufferSize. They are hints, not an audit.</li>
+        <li>Each finding links to the file in this repo where we learned it.</li>
+        <li>The .wasm check reads the file's header, imports and exports. The upload cost is size × (disk + network price) plus 4%,
+          at the chain's prices now when you check an address, or at 2026-12-07 mainnet prices before that.</li>
+        <li>The address check reads the Mana and the chain's prices (read only). Nothing is signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The Koinos AssemblyScript SDK and its CLI build and test contracts; Koinos Box publishes audited MIT contracts to copy from.
+        We found no checklist of Koinos-specific traps, so this page collects ours.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/predeploy-check">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

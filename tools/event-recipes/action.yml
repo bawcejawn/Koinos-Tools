@@ -10,7 +10,7 @@ branding:
   color: blue
 inputs:
   recipe:
-    description: activity, transfers, code-changed, producer-quiet, balance-below or mana-below
+    description: activity, transfers, approvals, code-changed, producer-quiet, balance-below or mana-below
     required: true
   address:
     description: The Koinos address to watch
@@ -20,11 +20,11 @@ inputs:
     required: false
     default: ''
   hours:
-    description: How many hours back to look (activity, transfers, producer-quiet)
+    description: How many hours back to look (activity, transfers, approvals, producer-quiet)
     required: false
     default: ''
   token:
-    description: A token contract address (transfers, balance-below; KOIN by default for balance-below)
+    description: A token contract address (transfers, approvals, balance-below; KOIN by default for balance-below)
     required: false
     default: ''
   direction:

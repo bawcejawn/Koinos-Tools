@@ -43,6 +43,31 @@ test('the story opens chapter by chapter; extra chapters come last, have no step
   assert.ok(some.filter((s) => s.steps === 0 && s.open).every((s) => s.complete));
 });
 
+test('a chapter the reader already opened stays open when a new step is added before it', () => {
+  // a reader finished chapters 1-3, then a new tool page with a step lands in chapter 2
+  const withSteps = CHAPTERS.map((c, i) => ({ i, c })).filter(({ c }) => !c.extra && c.pages.some((p) => p.action));
+  const [, second, third] = withSteps;
+  const added = { id: 'new-tool-step', text: 'A new tool.', action: 'look-up' };
+  const grown = CHAPTERS.map((c, i) => (i === second.i ? { ...c, pages: [...c.pages, added] } : c));
+  const doneBefore = new Set(CHAPTERS.slice(0, third.i + 1).flatMap((c) => c.pages.map((p) => p.id)));
+  const before = chapterStatus(CHAPTERS, (p) => doneBefore.has(p.id));
+  const opened = new Set(before.filter((s) => s.open).map((s) => s.id));
+  assert.ok(opened.has(CHAPTERS[third.i + 1].id), 'the chapter after the third is open before the change');
+  // without memory the new step locks every later chapter again
+  const forgetful = chapterStatus(grown, (p) => doneBefore.has(p.id));
+  assert.equal(forgetful[third.i].open, false);
+  // with memory nothing the reader opened closes, and the new step shows as not done
+  const kept = chapterStatus(grown, (p) => doneBefore.has(p.id), opened);
+  for (const id of opened) assert.equal(kept.find((s) => s.id === id).open, true, `${id} stays open`);
+  assert.equal(kept[second.i].complete, false, 'the new step waits in its chapter');
+  // chapters never opened still wait
+  assert.equal(kept.at(-1).open, before.at(-1).open);
+  // an extra chapter opened once stays open too
+  const all = chapterStatus(CHAPTERS, () => true);
+  const allOpened = new Set(all.map((s) => s.id));
+  assert.ok(chapterStatus(grown, (p) => p.id !== added.id, allOpened).every((s) => s.open));
+});
+
 test('every chapter bonus belongs to a story chapter; the story gives 230 FLOUR and three 10 BUN drops', () => {
   const ids = new Set(CHAPTERS.filter((c) => !c.extra).map((c) => c.id));
   for (const [id, b] of Object.entries(CHAPTER_BONUS)) {
@@ -271,4 +296,22 @@ test('book review fixes: practice coins say "practice", Coming soon is a few car
   assert.doesNotMatch(code, /for \(const t of next\) \{\n\s+const li = make\('li'\);/, 'no long list of every planned tool');
   assert.match(css, /\.ws-coin\.practice \{[^}]*dashed/);
   assert.match(css, /\.ws-copy, \.ws-fix, \.read-btn, \.contents > summary, \.book-top button, \.book-nav button \{ min-height: 44px; \}/);
+});
+
+// Carl, 2026-12-08: anything bad shows light red, never green. A warning (⚠️, ❌, 🚫) must not use the "good" class.
+test('warnings in the book never show in green', () => {
+  const src = readFileSync(new URL('site/book/actions.js', root), 'utf8');
+  for (const [i, line] of src.split('\n').entries()) {
+    if (/act-say good/.test(line) && !/act-say oops/.test(line)) assert.doesNotMatch(line, /⚠️|❌|🚫/u, `actions.js line ${i + 1}`);
+  }
+  const book = readFileSync(new URL('site/book/book.js', root), 'utf8');
+  assert.match(book, /\(⚠️\|❌\|🚫\)/u, 'flash messages that start with a warning use the oops (light red) style');
+  const css = readFileSync(new URL('site/book/book.css', root), 'utf8');
+  assert.match(css, /\.act-say\.oops[^{]*\{[^}]*#fde8e6/, 'oops is light red');
+});
+
+test('the story links to the real Knode Games', () => {
+  const p = pages.find((x) => x.id === 'game-time');
+  assert.ok(p, 'game-time page');
+  assert.equal(new URL(p.also[0].href).host, 'knodegames.com');
 });

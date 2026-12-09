@@ -34,6 +34,12 @@ export function transferEvent(token, from, to, value) {
   return { source: token, name: 'token.transfer_event', data: bytesToBase64url(data), impacted: [to, from].filter(Boolean) };
 }
 
+// A KCS-4 approve event as a node shows it.
+export function approveEvent(token, owner, spender, value) {
+  const data = Uint8Array.from([...bytesField(1, base58Decode(owner)), ...bytesField(2, base58Decode(spender)), ...numField(3, value)]);
+  return { source: token, name: 'token.approve_event', data: bytesToBase64url(data), impacted: [spender, owner] };
+}
+
 // chain: { now, history: { address: [ { id, time, events, reverted } newest last ] }, tokens: { addr: { symbol, decimals, balances } },
 //          rc: { addr: bigint }, code: { addr: hex|null }, blocks: [signer...] (oldest first) }
 export function fakeChain(chain) {

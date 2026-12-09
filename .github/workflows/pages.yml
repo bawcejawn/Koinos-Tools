@@ -53,6 +53,8 @@ jobs:
       - run: npm run build:escrow-contract
       # The gift links page uploads this build (its SHA-256 is pinned in the page's code).
       - run: npm run build:gift-contract
+      # The airdrop claims page uploads this build once per network (its SHA-256 is pinned in its code).
+      - run: npm run build:claims-contract
       # The launch token template the token-launch page uploads, built with the pinned compiler. The page
       # checks its SHA-256 against the fingerprint pinned in its code (and CI checks wasm.sha256).
       - run: npm run build:token-contract
@@ -130,6 +132,11 @@ jobs:
         run: >-
           npm run chain-memory:refresh -- --out site/lib/chain-memory/mainnet
           --previous "$BASE/lib/chain-memory/mainnet/"
+      # No network: Koinos facts for AI helpers (item 66), remade from the refreshed chain memory and this
+      # site's checked lists, next to the memory files (koinos-facts.json and koinos-facts.md).
+      - name: Koinos facts for AI helpers, from the refreshed chain memory (no network)
+        continue-on-error: true
+        run: npm run ai-facts -- --memory site/lib/chain-memory/mainnet
       - name: Same-name tokens from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
