@@ -2,7 +2,8 @@
 // contract/build/test-contracts (git-ignored). Never deployed anywhere but a local test chain.
 //  - fast-dao: the real DAO source with one change, an hour lasting one second (a day = 24 s), so the test
 //    can reach the end of a vote. Its fingerprint differs, so the page code never accepts it.
-//  - reenter-wallet, fee-token: the escrow's attack contracts (tools/escrow/e2e/contracts).
+//  - reenter-wallet, fee-token, relay: the escrow's attack contracts (tools/escrow/e2e/contracts).
+//  - evil-token: a token that, inside its own transfer, tries calls of the test's choice (e2e/contracts/evil-token).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const CONTRACT = fileURLToPath(new URL('../contract/', import.meta.url));
 const ATTACKS = fileURLToPath(new URL('../../escrow/e2e/contracts/', import.meta.url));
+const OWN = fileURLToPath(new URL('./contracts/', import.meta.url));
 export const FAST_HOUR = 'const HOUR_MS: u64 = 1000; // TEST ONLY fast clock';
 
 function compile(dir, name) {
@@ -34,6 +36,6 @@ export function buildFastDao() {
 export function buildAttackContract(name) {
   const dir = join(CONTRACT, 'build', 'test-contracts', name);
   mkdirSync(dir, { recursive: true });
-  cpSync(join(ATTACKS, name, 'assembly'), join(dir, 'assembly'), { recursive: true });
+  cpSync(join(name === 'evil-token' ? OWN : ATTACKS, name, 'assembly'), join(dir, 'assembly'), { recursive: true });
   return compile(dir, name);
 }

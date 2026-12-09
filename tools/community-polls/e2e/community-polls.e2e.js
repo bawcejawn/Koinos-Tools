@@ -45,7 +45,8 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   });
 
   const runDir = mkdtempSync(join(tmpdir(), 'community-polls-test-'));
-  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  // started 3 days in the past, so the upgrade test can skip the 24-hour notice (AB-034)
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -3 * 86_400_000, log: (m) => t.diagnostic(m) });
   t.after(async () => {
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
@@ -106,7 +107,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     const r = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(r.ok, true, r.reason);
     assert.deepEqual(r.settings, { name: 'Bakery club', owner: O, pendingOwner: '', template: 'koinos-tools-polls/1', itemCount: 0n });
-    assert.deepEqual(r.upgrade, { announcedAt: 0, allowedUntil: 0 });
+    assert.deepEqual(r.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 });
     await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode, network: 'test', form }), /already has a contract/);
   });
 
@@ -283,7 +284,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     p = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(p.settings.owner, B);
     assert.equal(p.settings.pendingOwner, '');
-    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedUntil: 0 }, 'a new owner starts with no announced upgrade');
+    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 }, 'a new owner starts with no announced upgrade');
     await assert.rejects(act(owner, { action: 'open', form: { question: 'Still mine?' } }), /Only the poll's owner/);
     assert.match(await raw(owner, (await buildOpenOperations(P, { question: 'x', link: '', mode: 0, token: '' }))), /not signed by the owner/);
     await act(bob, { action: 'open', form: { question: 'New owner asks' } });
@@ -300,7 +301,10 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
     const a = await act(bob, { action: 'announce_upgrade' });
     assert.ok(a.poll.upgrade.announcedAt > 0);
-    assert.equal(a.poll.upgrade.allowedUntil - a.poll.upgrade.announcedAt, 24 * 3600 * 1000);
+    assert.equal(a.poll.upgrade.allowedFrom - a.poll.upgrade.announcedAt, 24 * 3600 * 1000, '24 hours of notice');
+    assert.equal(a.poll.upgrade.allowedUntil - a.poll.upgrade.allowedFrom, 24 * 3600 * 1000, 'then a 24-hour window');
+    // AB-034: not during the notice, even with both keys (voters get the warning first)
+    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok', 'no upload during the notice');
     await assert.rejects(act(alice, { action: 'announce_upgrade' }), /Only the poll's owner/);
     // calling authorize directly (owner pays, poll key co-signs) is refused and can't use up the announcement
     const direct = { call_contract: { contract_id: P, entry_point: 0x4a2dbd90, args: utils.encodeBase64url(new Uint8Array([0x08, 0x02])) } };
@@ -314,17 +318,19 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.notEqual(await raw(pollKey, [u]), 'ok');
     assert.notEqual(await raw(bob, [u]), 'ok');
     assert.notEqual(await raw(carol, [u], { cosigners: [pollKey] }), 'ok');
-    // owner pays and signs, poll key co-signs: allowed, once
+    // owner pays and signs, poll key co-signs, after the notice: allowed, once
+    await chain.skipTime(24 * 3600 * 1000 + 5000);
     assert.equal(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
     let p = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(p.ok, true, 'the same published build: still accepted');
-    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedUntil: 0 }, 'the window closed after the upload');
+    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 }, 'the window closed after the upload');
     assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok', 'one announcement, one upload');
     // storage survived the upload
     assert.equal((await readItem({ provider, address: P, id: 1n })).question, 'Rye bread on Mondays?');
     // cancel closes the window
     await act(bob, { action: 'announce_upgrade' });
     await act(bob, { action: 'cancel_upgrade' });
+    await chain.skipTime(24 * 3600 * 1000 + 5000);
     assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
     p = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(p.codeSha256, TEMPLATE_SHA256);
@@ -340,11 +346,14 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal((await readPoll({ nodeUrl, provider, address: S })).ok, false, 'the page code never accepts the test build');
     assert.equal(await raw(owner, [await op(S, 'announce_upgrade')]), 'ok');
     const announced = Number((await pollC(S).functions.get_upgrade({})).result.announced_at);
-    while (Number((await provider.getHeadInfo()).head_block_time) < announced + 6000) await sleep(1500);
+    while (Number((await provider.getHeadInfo()).head_block_time) < announced + 8000) await sleep(1500);
     const [upload] = await buildDeployOperations(S, bytecode, { name: 'x', owner: O });
     assert.notEqual(await raw(owner, [upload], { cosigners: [key] }), 'ok', 'the window closed');
     // inside a fresh window the owner + poll key can upload the published build; the page then accepts the poll
     assert.equal(await raw(owner, [await op(S, 'announce_upgrade')]), 'ok');
+    assert.notEqual(await raw(owner, [upload], { cosigners: [key] }), 'ok', 'not during the notice');
+    const again = Number((await pollC(S).functions.get_upgrade({})).result.announced_at);
+    while (Number((await provider.getHeadInfo()).head_block_time) < again + 2500) await sleep(1000);
     assert.equal(await raw(owner, [upload], { cosigners: [key] }), 'ok');
     const r = await readPoll({ nodeUrl, provider, address: S });
     assert.equal(r.ok, true, r.reason);

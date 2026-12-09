@@ -41,7 +41,7 @@ test('links: only this project on the page; the explorer link is fixed and encod
   assert.equal(EXPLORERS[0].tx('a/../b?c'), 'https://koinosscan.com/tx/a%2F..%2Fb%3Fc');
   assert.match(app, /rel: 'noopener noreferrer'/);
   // Explorer links only on mainnet: a test chain's transactions are not on any explorer.
-  assert.match(app, /if \(state\.chainId === MAINNET_CHAIN_ID\) \{/);
+  assert.match(app, /if \(isMainnetChainId\(state\.chainId\)\) \{/);
 });
 
 test('nodes: mainnet is the official node, local is the kit on this computer', () => {

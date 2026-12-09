@@ -13,6 +13,10 @@ message uint64 {
   uint64 value = 1 [jstype = JS_STRING];
 }
 
+message busy_lock {
+  bytes transaction = 1;
+}
+
 message address {
   bytes value = 1 [(koinos.btype) = ADDRESS];
 }
@@ -100,4 +104,5 @@ message vote_event {
 message upgrade_info {
   uint64 announced_at = 1 [jstype = JS_STRING];
   uint64 allowed_until = 2 [jstype = JS_STRING];
+  uint64 allowed_from = 3 [jstype = JS_STRING];
 }

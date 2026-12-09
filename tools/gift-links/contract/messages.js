@@ -13,6 +13,7 @@ export const ABI_EXPORT = 'GIFTS_ABI';
 export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
+  busy_lock: [[1, 'transaction', 'bytes']],
   // the standard token calls the contract makes
   balance_of_args: [[1, 'owner', 'address']],
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64'], [4, 'memo', 'string']],
@@ -39,6 +40,7 @@ export const MESSAGES = {
   // signature: the gift key's signature of claim_digest(chain, this contract, id, to)
   claim_args: [[1, 'id', 'uint64'], [2, 'to', 'address'], [3, 'signature', 'bytes']],
   gift_id_args: [[1, 'id', 'uint64']],
+  key_args: [[1, 'key', 'address']],
   list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32'], [3, 'descending', 'bool']],
   account_list_args: [[1, 'account', 'address'], [2, 'start', 'uint64'], [3, 'limit', 'uint32'], [4, 'descending', 'bool']],
   gifts: [[1, 'gifts', 'list:gift']],
@@ -56,6 +58,7 @@ export const MESSAGES = {
 export const METHODS = [
   ['get_info', 'empty_object', 'info', true, 'Template name and number of gifts so far'],
   ['get_gift', 'gift_id_args', 'gift', true, 'One gift by its number'],
+  ['get_gift_by_key', 'key_args', 'gift', true, 'The gift a gift key\'s address opens (empty if none): one read, junk gifts sent to that address can\'t hide it'],
   ['get_gifts', 'list_args', 'gifts', true, 'Gifts by number (up to 50); start 0 = from the first or the newest'],
   ['get_account_gifts', 'account_list_args', 'gifts', true, 'Gifts an account gave or claimed, or the gift locked to a gift key\'s address (up to 50)'],
   ['create', 'create_args', 'gift', false, 'Giver: put tokens in a gift that the holder of its link can claim until it expires'],

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Community polls · Koinos Tools</title>
   <meta name="description" content="Free one-wallet, one-vote polls for your community on Koinos: a thumbs up or down per question, free except Mana, no tokens locked. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -177,7 +177,7 @@
           <button type="button" id="accept-owner" class="secondary">Accept the owner role (offered wallet)</button>
         </div>
         <p class="hint">New code needs two keys: the owner announces it here, then the poll account's own key signs the
-          upload within 24 hours, paid by the owner wallet. Everyone sees the warning on this page meanwhile. Handing
+          upload, no sooner than 24 hours later and within the 24 hours after that, paid by the owner wallet. Everyone sees the warning on this page meanwhile. Handing
           over the owner role does not move the poll account's key.</p>
         <div class="row">
           <button type="button" id="announce-upgrade" class="secondary">Announce new code (24 hours)</button>
@@ -197,7 +197,7 @@
         change after its first vote. <code>vote</code> needs the voter's signature, as a direct call or from the
         voter's own smart wallet (never another contract). Mode 1 reads the voter's token balance when they vote;
         <code>recount</code> (anyone) reads it again. Owner hand-over is two steps (<code>propose_owner</code>,
-        <code>accept_owner</code>). <code>authorize</code> allows an upload only within 24 hours of
+        <code>accept_owner</code>). <code>authorize</code> allows an upload only from 24 to 48 hours after
         <code>announce_upgrade</code>, paid by the owner wallet and signed by the poll address's key, once. The
         contract never holds or moves tokens.</p>
       <p>Read a question from your own code (browser or Node.js; read only):</p>

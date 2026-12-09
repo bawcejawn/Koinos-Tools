@@ -5,10 +5,10 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DEPLOYMENTS, ESCROW_ABI, NETWORKS, TEMPLATE_SHA256, createSummary, deployEscrow, describeDeal, describeError, formatAmount,
-  UNVERIFIED_RISK, unitPrice, listAccountDeals, listDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
+  UNVERIFIED_RISK, isRetiredEscrow, listOpenDeals, secondNodeFor, unitPrice, listDeals, listMyDeals, readCreateForm, readDeal, readEscrow, readTokenMeta, sendEscrowAction, sha256Hex,
   unverifiedTokens,
 } from '../lib/tools/escrow/src/escrow.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, escrows: {}, createReviewed: null, reviewedArgs: null, armed: null };
@@ -47,6 +47,20 @@ function setBusy(busy) {
   for (const id of ['connect', 'create', 'read-deal', 'my-deals', 'recent-deals', 'deploy', 'check-escrow', 'network', 'escrow', 'custom-url', 'wallet']) $(id).disabled = busy;
   for (const b of document.querySelectorAll('#deals button')) b.disabled = busy;
   if ($('use-local')) $('use-local').disabled = busy;
+  if ($('open-deals')) $('open-deals').disabled = busy;
+  if (retiredNow()) $('create').disabled = true; // no new deals on the old escrow, ever (AB-113)
+}
+
+// The escrow picked now takes no new deals (the live version 1 on mainnet, audit AB-113).
+function retiredNow() {
+  return $('network').value === 'mainnet' && isRetiredEscrow(DEPLOYMENTS.mainnet);
+}
+
+// Shows or hides the "no new deals" notice on the Make a deal tab, and locks its Send button.
+function showRetired() {
+  const retired = retiredNow();
+  $('retired-note').hidden = !retired;
+  $('create').disabled = retired || state.busy;
 }
 
 // ---------- network and escrow ----------
@@ -106,6 +120,17 @@ function showWhere() {
     });
     box.replaceChildren(el('strong', { text: 'Koinos mainnet: ' }), 'the escrow is not live on mainnet yet. Until it is, try every step for free on a test chain on your own computer (',
       el('a', { href: '../local-chain/', text: 'set one up' }), ', then paste the escrow address under Advanced). ', use);
+    box.className = 'where unsure';
+    return;
+  }
+  showRetired();
+  if (retiredNow()) {
+    const list = el('button', { type: 'button', id: 'open-deals', class: 'secondary', text: 'List every open deal' });
+    list.disabled = state.busy;
+    list.addEventListener('click', listEveryOpenDeal);
+    box.replaceChildren(el('strong', { text: 'Koinos mainnet: no new deals. ' }),
+      'A flaw found on 9 Dec 2026 could let anyone freeze every deposit in this escrow, and its code can never be fixed. '
+      + 'Made a deal here? Cancel it now to get your tokens back (My deals, then Cancel). Open deals can still be taken. ', list);
     box.className = 'where unsure';
     return;
   }
@@ -201,7 +226,7 @@ async function showToken(inputId, noteId) {
 // ---------- Kondor ----------
 
 function kondorSigner(address, escrow) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = escrow ? { [escrow]: JSON.parse(JSON.stringify(ESCROW_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -231,7 +256,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -255,13 +280,13 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (at the top).');
   return w;
 }
 
 const STEPS = {
   check: 'Checking the network, the escrow and the tokens…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',
@@ -444,9 +469,12 @@ function actionButton(label, action, deal, words, ctx, riskCard) {
       const { net, escrow } = ctx;
       const me = wallet();
       if (me !== ctx.viewer) throw new Error('The wallet changed since this deal was shown. Read it again.');
+      // a take on mainnet is checked on a second, independent node too (AB-114)
+      const second = secondNodeFor(net.rpc, net.network);
       const r = await sendEscrowAction({
         provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, escrow), escrow, network: net.network,
         action, id: deal.id, expect: deal, verified: verifiedList(), allowUnverified: riskOk,
+        secondProvider: second ? new TimeoutProvider([second]) : null,
         onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
       });
       say('deal-status', action === 'take' ? `Done: you took deal ${deal.id} (block ${r.blockNumber}). Both sides have their tokens.` : `Done: deal ${deal.id} is cancelled and the tokens went back to the maker (block ${r.blockNumber}).`, 'ok');
@@ -483,8 +511,8 @@ async function run(fn) {
   setBusy(true);
   say('deal-status', 'Reading the chain…');
   try {
-    await fn();
-    say('deal-status', '');
+    const done = await fn(); // a reader may return a line to show: { text, kind }
+    say('deal-status', done?.text ?? '', done?.kind ?? '');
   } catch (e) {
     say('deal-status', describeError(e, 'check'), 'bad');
   } finally {
@@ -509,11 +537,27 @@ $('my-deals').addEventListener('click', () => run(async () => {
   const escrow = escrowAddress();
   const me = wallet();
   await verifiedEscrow(net, escrow);
-  const deals = await listAccountDeals({ provider: provider(net), address: escrow, account: me, limit: 50 });
-  // your own deals first: anyone can name your wallet in a deal, so those come after
-  deals.sort((a, b) => Number(b.maker === me) - Number(a.maker === me));
-  await showDeals(deals.slice(0, 20), net, escrow);
+  // your own deals (made or taken) first, read further back; open deals that only name your wallet come after:
+  // anyone can name your wallet in a deal (AB-111)
+  const { own, named } = await listMyDeals({ provider: provider(net), address: escrow, account: me });
+  await showDeals([...own, ...named].slice(0, 30), net, escrow);
 }));
+
+// Every open deal in the old escrow (read only, no wallet): who still has tokens in it (AB-113).
+function listEveryOpenDeal() {
+  return run(async () => {
+    const net = pickNetwork();
+    const escrow = escrowAddress();
+    await verifiedEscrow(net, escrow);
+    const { deals, complete } = await listOpenDeals({ provider: provider(net), address: escrow });
+    $('only-open').checked = true;
+    $('deal-filter').value = '';
+    await showDeals(deals, net, escrow);
+    const more = complete ? '' : ' The list stopped early: there may be more.';
+    const text = deals.length ? `${deals.length} open deal${deals.length === 1 ? '' : 's'} still hold tokens in this escrow.${more}` : `No open deals: nothing is waiting in this escrow.${more}`;
+    return { text, kind: deals.length || !complete ? 'bad' : 'ok' };
+  });
+}
 
 $('recent-deals').addEventListener('click', () => run(async () => {
   const net = pickNetwork();

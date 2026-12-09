@@ -21,6 +21,7 @@ import {
 import { ENTRY, BOOK_SPONSOR_ABI } from './abi.js';
 import { REWARD_TOKEN_ABI } from '../../book-rewards/src/abi.js';
 import { readRewardToken } from '../../book-rewards/src/rewards.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-book-sponsor/1';
 // SHA-256 of every sponsor build this repo published -> template. Keep old ones once used on mainnet.
@@ -169,8 +170,8 @@ export async function setupSponsor({ provider, nodeUrl, signer, bytecode, settin
   const wallet = signer.getAddress();
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const want = checkSettings(settings, { sponsor: wallet, network: chainId === MAINNET_CHAIN_ID ? 'mainnet' : network });
-  if (chainId === MAINNET_CHAIN_ID && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
+  const want = checkSettings(settings, { sponsor: wallet, network: isMainnetChainId(chainId) ? 'mainnet' : network });
+  if (isMainnetChainId(chainId) && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   const bad = await firstUnprovenToken({ provider, nodeUrl }, want.tokens);
   if (bad) throw new Error(`${bad} is not a proven Koinos Tools reward token. Set up BUN and FLOUR first, and list only them. Nothing was sent.`);
   const sha = await sha256Hex(bytecode);
@@ -263,7 +264,7 @@ export async function withdrawFromSponsor({ provider, nodeUrl, signer, sponsor, 
   const chainId = await checkNetwork(provider, network);
   const read = await readSponsor({ provider, nodeUrl }, sponsor);
   if (!read.isSponsor || !read.proven || read.notSetUp) throw new Error(`${read.reason ?? 'That is not a book sponsor.'} Nothing was sent.`);
-  if (chainId === MAINNET_CHAIN_ID && read.info.koin !== MAINNET_KOIN) throw new Error('This sponsor does not use the real KOIN contract. Nothing was sent.');
+  if (isMainnetChainId(chainId) && read.info.koin !== MAINNET_KOIN) throw new Error('This sponsor does not use the real KOIN contract. Nothing was sent.');
   if (read.info.owner !== owner) throw new Error(`Only the sponsor's owner (${read.info.owner}) can take KOIN out. Pick that wallet. Nothing was sent.`);
   if (!ADDRESS.test(String(to)) || to === sponsor) throw new Error('To: a wallet address (not the sponsor itself). Nothing was sent.');
   const v = units(value, 'value');

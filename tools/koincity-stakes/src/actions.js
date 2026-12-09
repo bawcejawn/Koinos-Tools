@@ -13,11 +13,12 @@
 //    before anything is sent.
 
 import { Transaction } from 'koilib';
-import { estimateMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, estimateMana } from '../../koilib-fixes/src/index.js';
 import { assertExact64, assertNetwork, MAINNET_CHAIN_ID } from '../../allowances/src/allowances.js';
 import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { MAINNET } from './stakes.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Write methods of KoinCity's contracts (their ABIs on mainnet, 2026-12-06).
 export const ACTIONS = Object.freeze({
@@ -86,8 +87,8 @@ export async function verifyAction(tx, action, params, { contracts = MAINNET, ch
   if (!user || h.payer !== user) no('another account pays for it');
   if (h.payee && h.payee !== user) no('another account is its payee');
   if (chainId !== undefined && h.chain_id !== chainId) no('it is for another chain');
-  if (network === 'test' && h.chain_id === MAINNET_CHAIN_ID) no('it is for mainnet');
-  if (network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) no('it is not for mainnet');
+  if (network === 'test' && isMainnetChainId(h.chain_id)) no('it is for mainnet');
+  if (network === 'mainnet' && !isMainnetChainId(h.chain_id)) no('it is not for mainnet');
   if (header) for (const k of ['chain_id', 'rc_limit', 'nonce', 'payer', 'operation_merkle_root']) if (String(h[k] ?? '') !== String(header[k] ?? '')) no(`the wallet changed its ${k}`);
   const ops = tx?.operations;
   if (!Array.isArray(ops) || ops.length !== 1) no('it must hold exactly one call');
@@ -166,7 +167,7 @@ export function describeActionError(error, step, transactionId = '') {
     return `It was sent${transactionId ? ` (transaction ${transactionId})` : ''}, but the node did not confirm it in time. It may still go through: click Show stakes again in a minute before trying again.`;
   }
   if ((step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return `It did not go through: ${message}`;
 }

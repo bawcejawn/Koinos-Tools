@@ -4,8 +4,10 @@
 // Safety rules this file keeps:
 //  - The key is only ever held inside a KeySession, in a private field. Nothing here writes it to storage,
 //    sends it over the network, or logs it. disconnect() overwrites the key's bytes with zeros and drops it.
-//  - A session can sign only two things: a transaction (the caller shows "Check before you sign" first and
-//    must pass the same transaction it showed), and a "Koinos wallet proof" message (tools/wallet-proof).
+//  - A session can sign only three things: a send built here (the caller shows "Check before you sign" first and
+//    must pass the same transaction it showed), a transaction a Koinos Tools page asked for (src/link.js checks
+//    its id, its actions and that it is for this key, and the page shows it in the same box first), and a
+//    "Koinos wallet proof" message (tools/wallet-proof).
 //    It never signs a raw hash or a free-form message, so no page can get a signature for something else.
 //  - Sends are built here with koilib's BUILT-IN token ABI (tools/pay-links buildPayOperation), and the
 //    signed transaction is checked field by field against what was built before it is sent.
@@ -15,6 +17,10 @@
 import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
+import { checkRequestedTransaction } from './link.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+
+export { isMainnetChainId };
 
 /** An error whose words were written here (shown as they are). Anything else may carry a node's text. */
 export class SaidHere extends Error {
@@ -160,6 +166,16 @@ export class KeySession {
     };
   }
 
+  /**
+   * Signs a transaction a Koinos Tools page asked for, after the person checked it and pressed Sign. Checks it
+   * again here (src/link.js: this key's own, on `chainIds`, id and actions match), so nothing else can be signed.
+   */
+  async signRequested(transaction, { chainIds }) {
+    const tx = await checkRequestedTransaction(transaction, { address: this.address, chainIds });
+    const signer = this.#live();
+    return JSON.parse(JSON.stringify(await signer.signTransaction(tx)));
+  }
+
   /** Signs a "Koinos wallet proof" message (tools/wallet-proof); refuses anything else. */
   async signWalletProof({ note = '', challenge = '', date = new Date() } = {}) {
     let message;
@@ -232,7 +248,7 @@ export function idleTimer({ ms = IDLE_MS, onIdle, setTimer = setTimeout, clearTi
 /** Which network a node is on, from its chain id. */
 export function networkOf(chainId) {
   if (typeof chainId !== 'string' || !chainId) throw new SaidHere('The node did not say which network it is on. Nothing was sent.');
-  return chainId === MAINNET_CHAIN_ID ? 'mainnet' : 'test';
+  return isMainnetChainId(chainId) ? 'mainnet' : 'test'; // bytes, not text: every spelling of mainnet's id (AB-009)
 }
 
 /**
@@ -254,7 +270,7 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   const chainId = await provider.getChainId();
   const network = networkOf(chainId);
   // The page picked the token (and KOIN's address) for one network: a node that now says another one is refused.
-  if (expectChainId !== undefined && chainId !== expectChainId) throw new SaidHere('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
+  if (expectChainId !== undefined && !sameChainId(chainId, expectChainId)) throw new SaidHere('The node changed which network it is on. Nothing was signed or sent. Try again in a minute.');
   const target = { token, from, to, raw: BigInt(raw), memo };
   const operation = await here(buildPayOperation(target));
   const expect = { chainId, network, operation: JSON.parse(JSON.stringify(operation)) };

@@ -9,8 +9,9 @@
 //  5. After the block, the name is read back: it must point to the wallet.
 
 import { Transaction } from 'koilib';
-import { estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { ENTRY, MAINNET_CHAIN_ID, NICKNAMES_MAINNET, checkAvailable, cleanName, lookupName, mintArgs, nameProblem, readMintArgs } from './names.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', contract: NICKNAMES_MAINNET, network: 'mainnet' }),
@@ -39,8 +40,8 @@ export function verifyMintTransaction(tx, { owner, contract, name }, expect = {}
   if (h.payer !== owner) refuse('another account pays for it');
   if (h.payee && h.payee !== owner) refuse('another account is its payee');
   if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && h.chain_id === MAINNET_CHAIN_ID) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && h.chain_id !== MAINNET_CHAIN_ID) refuse('it is not for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
@@ -68,8 +69,8 @@ export function verifyMintTransaction(tx, { owner, contract, name }, expect = {}
 async function checkNetwork(provider, network) {
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   return chainId;
 }
@@ -140,7 +141,7 @@ export function describeError(error, step) {
     return 'The name was sent, but the node did not confirm it in time. Look the name up in a minute before trying again.';
   }
   if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

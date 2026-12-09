@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Why won't it send? · Koinos Tools</title>
+  <meta name="description" content="One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧯</span><h1>Why won't it send?</h1></div>
+    <p class="tagline">Find out why a send fails, in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Stuck sends, Mana, wallet</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A check for when a send hangs or fails. Paste your address: it shows whether a send is still waiting for a
+          block, whether Mana is held back, whether you have enough Mana, and how much KOIN can move right now.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Koinos has no cancel button for a waiting send. Sending again too soon can fail, or send twice. This tells
+          you what is going on and when it is safe to try again, in plain words.</p>
+        <p class="example"><strong>Example:</strong> you press Send and nothing happens. The check says one send is
+          waiting and Mana is held. You press Watch, and a minute later it says "Clear: safe to send".</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect wallet</strong>, or paste the address that is sending.</li>
+      <li>Press <strong>Check</strong>. Red means a send would fail now; orange means wait.</li>
+      <li>Press <strong>Watch until clear</strong>: it checks again every 10 seconds and tells you when it is safe to send.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Why won't it send?">
+      <div class="form">
+        <label for="address">Koinos address</label>
+        <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="check" type="button">Check</button>
+        <button id="watch" type="button" class="secondary" hidden>Watch until clear</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden></div>
+      <ul id="findings" class="findings" hidden></ul>
+
+      <div class="send-wallet-checks">
+        <h3>Still stuck? Check the wallet</h3>
+        <ul>
+          <li><strong>Kondor installed and unlocked?</strong> Open Kondor and type your password. A locked wallet never shows the Sign window.
+            No Kondor? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Install Kondor</a>.</li>
+          <li><strong>A hidden window?</strong> The Sign window can open behind the browser. Look for it, or click the Kondor icon.</li>
+          <li><strong>The right account and network?</strong> Kondor must be on Koinos mainnet, on the account you checked above.</li>
+          <li><strong>Sending a token?</strong> You need the token itself and KOIN for Mana. <a href="../tx-explainer/">Explain a transaction</a> reads any error.</li>
+        </ul>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Run the same check from your own app before sending (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { readSendState, diagnose } from './tools/why-wont-it-send/src/why-wont-it-send.js';
+
+const state = await readSendState(createReader({ network: 'mainnet' }), '1...your address');
+const { verdict, title, findings } = diagnose(state);
+console.log(verdict, title); // 'ok' | 'waiting' | 'blocked'
+for (const f of findings) console.log(f.level, f.title);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Reads (read only): the KOIN balance, Mana now (<code>chain.get_account_rc</code>), Mana held for waiting sends
+          (<code>mempool.get_reserved_account_rc</code>), the account's nonce in the last block (<code>chain.get_account_nonce</code>)
+          and the highest nonce waiting (<code>mempool.get_pending_nonce</code>). A waiting nonce above the chain's means a send is waiting.</li>
+        <li>Koinos has no cancel. A waiting transaction goes into a block, or the node drops it: the mempool's default is after
+          120 seconds. Its Mana stays held about 60 blocks after it lands (our back-to-back research measured it).</li>
+        <li>"Enough Mana" uses the Mana calculator's measured cost of a KOIN send (its 90% mark), or 0.05 KOIN when that list did not load.</li>
+        <li>KOIN that was used as Mana cannot be sent until the Mana refills ("insufficient mana for transfer").</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Wallets show a failed send's error, and the <a href="../mana-calculator/">Mana calculator</a> shows Mana. Nothing put
+        the waiting sends, held Mana and wallet checks in one place, so this page builds on those and on our
+        <a href="../fast-tx-research/">back-to-back transaction research</a>.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/why-wont-it-send">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // One-time set-up of the shared claims contract on a network (Carl does it on mainnet himself, in his own Kondor).
 // The upload comes from a NEW, empty account: its address becomes the claims contract, all three "authorizes"
 // switches are on (the code then refuses new code, transactions as itself and token moves it did not start), and
-// the KOIN that account holds for Mana stays there for good. So this module also says, from the chain's live
+// the KOIN that account holds for Mana stays there (build 3 never books it as anyone's airdrop: audit AB-012). So this module also says, from the chain's live
 // prices, how much KOIN the upload needs: send that much and no more.
 // Browser and Node.js. Signs only in the person's own wallet, through the escrow's checked signing path.
 

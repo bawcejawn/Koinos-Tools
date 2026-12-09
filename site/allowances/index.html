@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Allowance checker and revoke · Koinos Tools</title>
   <meta name="description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -29,6 +29,7 @@
       <section class="what">
         <h2>What it is</h2>
         <p>When you <em>approve</em> a swap, pool or game, its contract may move your tokens later without asking. This page lists every approval your wallet has given, and lets you cancel them.</p>
+        <p class="not-this"><strong>Not the same as “connected sites”:</strong> removing a site in Kondor only stops it seeing your address. Approvals live on the chain and stay until you cancel them here.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -41,7 +42,7 @@
     <ol class="steps">
       <li>Click <strong>Connect Kondor</strong>, or paste any wallet address.</li>
       <li>Click <strong>Check allowances</strong>. <strong>Unlimited</strong> means it can take all of that token.</li>
-      <li>Click <strong>Cancel</strong> on a line, or tick several and click <strong>Cancel the ones ticked</strong>.</li>
+      <li>Click <strong>Cancel</strong> on a line, or tick several (or <strong>Every unlimited one</strong>) and click <strong>Cancel the ones ticked</strong>.</li>
       <li>Accept in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> twice: first a free test run, then the real one (it says <code>approve</code>, value <code>0</code>).</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (cancelling one permission uses about 1.1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
@@ -61,7 +62,7 @@
         </select>
         <div id="custom-row" hidden>
           <label for="custom-url">Node address</label>
-          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+          <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
         </div>
       </details>
 
@@ -92,9 +93,15 @@
         </thead>
         <tbody id="rows"></tbody>
       </table>
+      <p class="pick-row" id="pick-row">
+        <span class="hint">Tick:</span>
+        <button id="pick-unlimited" type="button" class="secondary">Every unlimited one</button>
+        <button id="pick-all" type="button" class="secondary">All</button>
+        <button id="pick-none" type="button" class="secondary">None</button>
+      </p>
       <p>
         <button id="revoke-selected" type="button" disabled>Cancel the ones ticked</button>
-        <span class="hint">Up to 10 at once, in one transaction.</span>
+        <span class="hint" id="batch-hint">Up to 10 go in one transaction. More are sent 10 at a time, and Kondor asks for each batch.</span>
       </p>
       <ul id="notes" class="notes"></ul>
       <p class="hint">Want an email the next time this wallet gives an approval? <a id="approval-alert" href="../event-recipes/?recipe=approvals">Set up a free approval alert</a>.</p>

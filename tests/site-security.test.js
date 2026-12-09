@@ -92,3 +92,27 @@ for (const file of pages) {
     }
   });
 }
+
+// Audit AB-042: pages that sign (they allow 'unsafe-eval' for koilib) may connect only to this site, the known
+// public Koinos nodes, a node on this computer and (cross-chain swap only) its listed EVM nodes, never to every
+// https host: a script bug could otherwise send an in-memory key anywhere.
+test('signing pages never allow connect-src to every https host', () => {
+  const KOINOS = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
+  const LOCAL = ['http://127.0.0.1:*', 'http://localhost:*'];
+  const files = readdirSync(new URL('../site/', import.meta.url), { recursive: true }).map(String)
+    .filter((f) => f.endsWith('.html') && !f.replaceAll('\\', '/').startsWith('lib/'));
+  let signing = 0;
+  for (const f of files) {
+    const html = readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8');
+    const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? '';
+    if (!/unsafe-eval/.test(csp)) continue;
+    signing += 1;
+    const sources = (/connect-src([^;]*)/.exec(csp)?.[1] ?? '').trim().split(/\s+/);
+    assert.ok(!sources.includes('https:') && !sources.includes('*') && !sources.includes('http:'), `${f}: connect-src allows every host`);
+    for (const s of sources) {
+      const ok = ["'self'", ...KOINOS, ...LOCAL].includes(s) || (f.replaceAll('\\', '/').startsWith('cross-chain-swap/') && /^https:\/\/[a-z0-9.-]+$/.test(s));
+      assert.ok(ok, `${f}: connect-src ${s} is not a known node`);
+    }
+  }
+  assert.ok(signing >= 20, `found ${signing} signing pages`);
+});
