@@ -429,6 +429,12 @@ export const CHAPTERS = [
         tools: ['which-wallet'],
       },
       {
+        id: 'get-koin',
+        text: 'Jo wants real KOIN. Sam says: check the address, pick the Koinos network, and send a little first. A coin just named KOIN may be a fake!',
+        scene: { bg: 'market', cast: ['jo:think', 'sam:point'], props: ['magnifier', 'coins'], say: 'Little first!' },
+        tools: ['get-koin'],
+      },
+      {
         id: 'site-tour',
         text: 'Kim is new. Sam shows the short tour of Koinos Tools. Eight stops: make a wallet, connect it, spot tricks. Skip any stop!',
         scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
