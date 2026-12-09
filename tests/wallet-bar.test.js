@@ -221,3 +221,21 @@ test('money-receiving boxes are filled only by a fresh connect, never from memor
     globalThis.document = saved;
   }
 });
+
+test('Carl 2026-12-09: a page that reads a wallet shows it as soon as a wallet is connected (no extra press)', () => {
+  for (const [id, box] of Object.entries({ allowances: 'owner', 'mana-calculator': 'who', 'wallet-scanner': 'owner', 'wallet-history': 'owner', portfolio: 'owners', 'why-wont-it-send': 'address', 'mana-budget': 'address' })) {
+    const html = read(`site/${id}/index.html`);
+    const run = html.match(new RegExp(`id="${box}"[^>]*data-wallet-run="([^"]+)"`))?.[1];
+    assert.ok(run, `${id}: #${box} has data-wallet-run`);
+    assert.match(html, new RegExp(`id="${run}"`), `${id}: the run button #${run} exists`);
+  }
+  // every run button, and every box a run needs, exists on its page
+  for (const dir of readdirSync(join(root, 'site'))) {
+    const file = join(root, 'site', dir, 'index.html');
+    if (!existsSync(file)) continue;
+    const html = readFileSync(file, 'utf8');
+    for (const [, ids] of html.matchAll(/data-wallet-run(?:-needs)?="([^"]+)"/g)) {
+      for (const id of ids.split(/\s+/)) assert.match(html, new RegExp(`id="${id}"`), `${dir}: #${id}`);
+    }
+  }
+});
