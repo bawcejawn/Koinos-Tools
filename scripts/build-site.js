@@ -90,6 +90,7 @@ export const TOOL_SOURCES = [
   'tools/this-week/src',
   'tools/contract-safety/src',
   'tools/official-links/src',
+  'tools/predeploy-check/src',
   'tools/report-scam/src',
 ];
 
