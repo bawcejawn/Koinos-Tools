@@ -109,7 +109,7 @@ test('package.json and CI run the end-to-end test, including the browser test', 
   assert.match(pkg.devDependencies.playwright, /^\d+\.\d+\.\d+$/);
   const ci = read('.github/workflows/ci.yml');
   assert.match(ci, /npm run test:allowances/);
-  assert.match(ci, /playwright install --with-deps chromium/);
+  assert.match(ci, /node scripts\/install-browser\.js/); // installs chromium --with-deps, with retries
 });
 
 test('the README documents every export', async () => {
