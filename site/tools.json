@@ -865,9 +865,9 @@
       "tagline": "One page with your @name, address, QR code and links",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.",
-      "page": null
+      "page": "koinos-card"
     },
     {
       "id": "tidy-balances",
