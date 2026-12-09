@@ -75,7 +75,9 @@ ignores the failure, so one cheap transaction could freeze every deposit in it, 
 both pages never make a new deal on a version 1 escrow (`takesNewDeals`), the live one is listed in `RETIRED_ESCROWS`,
 and its page shows a banner asking makers to cancel back, with a read-only "List every open deal" button
 (`listOpenDeals`). On mainnet every take also reads the deal again from a second, independent node (`secondNodeFor`,
-`confirmOnSecondNode`) and is refused on any difference (AB-114).
+`confirmOnSecondNode`) and is refused on any difference (AB-114). The two listed public nodes (api.koinos.io and
+api.koinosblocks.com) are assumed to be run separately: the check stops one lying node or a proxy in front of it, not
+both nodes lying together. Version 2 closes it in the contract (the take carries the terms).
 
 | Version | Where it runs | What changed |
 | --- | --- | --- |

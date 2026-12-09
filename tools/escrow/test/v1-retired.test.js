@@ -96,3 +96,12 @@ test('AB-114: on mainnet every take is confirmed on the second node after the de
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const u of SECOND_NODES.mainnet) assert.ok(csp.includes(u), u);
 });
+
+test('AB-114: a mainnet take with no second node is refused before any node is asked anything (behaviour)', async () => {
+  const { sendEscrowAction, MAINNET_CHAIN_ID } = await import('../src/escrow.js');
+  let asked = 0;
+  const provider = { getChainId: async () => { asked++; return MAINNET_CHAIN_ID; }, call: async () => { asked++; return {}; }, readContract: async () => { asked++; return {}; } };
+  await assert.rejects(sendEscrowAction({ provider, nodeUrl: 'https://api.koinos.io', signer: { getAddress: () => A }, escrow: DEPLOYMENTS.mainnet, network: 'mainnet', action: 'take', id: 1n }),
+    /No second node to check this deal with\. Nothing was sent\./);
+  assert.equal(asked, 0);
+});

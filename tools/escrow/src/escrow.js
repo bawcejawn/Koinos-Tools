@@ -710,6 +710,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   onStep('check');
   const pin = escrowNotAllowed(network, escrow);
   if (pin) throw new Error(`${pin} Nothing was sent.`);
+  // a take on mainnet needs the second node (AB-114): refused before any node is asked anything
+  if (action === 'take' && network === 'mainnet' && !secondProvider) throw new Error('No second node to check this deal with. Nothing was sent.');
   const chainId = await checkNetwork(provider, network);
   const e = await readEscrow({ nodeUrl, provider, address: escrow, network });
   if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
