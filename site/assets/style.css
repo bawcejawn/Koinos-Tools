@@ -953,3 +953,27 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .hero-banners .book-banner { margin: 0; }
 @media (max-width: 900px) { .hero-banners { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .site-bar.open .site-search { order: -1; margin: 0 0 .6rem; } }
+/* Home (Carl, 2026-12-09): the two guides side by side at the top; Pocket Signer is one wallet among others */
+.tour-banner { background: linear-gradient(135deg, #e6f7ef, #eef3ff); }
+@media (prefers-color-scheme: dark) { .tour-banner { background: linear-gradient(135deg, #0f2a22, #1a2140); } }
+.pocket-line { margin: .4rem 0 0; font-size: .92rem; color: var(--muted); }
+.fresh-cards, .friend-cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 2rem; }
+.fresh-card, .friend-card { display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: .8rem 1rem; color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.fresh-card:hover, .fresh-card:focus-visible, .friend-card:hover, .friend-card:focus-visible { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
+.fresh-card strong, .friend-card strong { display: block; }
+.fresh-card .sub, .friend-card .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.friend-card .friend-emoji { font-size: 2rem; line-height: 1; }
+.friend-card .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.friend-card.afp { background: linear-gradient(135deg, #e7f6ff, #f4f0ff); }
+.friend-card.kg { background: linear-gradient(135deg, #fff3e3, #f4f0ff); }
+@media (prefers-color-scheme: dark) {
+  .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
+  .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
+}
+/* Top bar: the guides, one click from every page */
+.site-guides { display: flex; gap: .3rem; }
+.site-guide { padding: .35rem .7rem; border-radius: 10px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
+.site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
+.mega-start .site-menu-head { margin: 0 .3rem 0 0; }
+.friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
