@@ -15,7 +15,7 @@ test('a second Pocket Signer tab cannot take over a live link or change the shar
   const el = () => ({ append() {}, setAttribute() {}, addEventListener() {}, remove() {} });
   globalThis.document = { getElementById: () => null, createElement: el, body: { append() {} } };
   globalThis.location = { search: '', hostname: 'bawcejawn.github.io', origin: 'https://bawcejawn.github.io' };
-  const { POCKET_ORIGIN, PROTOCOL, pocketOpen, pocketSigner, resetPocketLink } = await import('../site/assets/pocket-link.js');
+  const { POCKET_ORIGIN, PROTOCOL, STALE_LINK_MS, pocketOpen, pocketSigner, resetPocketLink } = await import('../site/assets/pocket-link.js');
   assert.equal(typeof onMessage, 'function');
   const hello = (source, address, origin = POCKET_ORIGIN) => onMessage({ origin, source, data: { protocol: PROTOCOL, type: 'hello', address } });
 
@@ -40,10 +40,20 @@ test('a second Pocket Signer tab cannot take over a live link or change the shar
   onMessage({ origin: POCKET_ORIGIN, source: first, data: { protocol: PROTOCOL, type: 'refused', id: ask.m.id, message: 'No.' } });
   await assert.rejects(signing, /No\./);
 
-  // Once the linked tab is closed, a new Pocket Signer tab links up.
-  first.closed = true;
-  hello(second, B);
-  assert.deepEqual(second.sent.map((s) => s.m.type), ['app-hello']);
+  // A linked tab that went quiet (moved to another site, still open) can be replaced once it is stale.
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + STALE_LINK_MS + 1;
+    hello(second, B);
+    assert.deepEqual(second.sent.map((s) => s.m.type), ['app-hello']);
+  } finally {
+    Date.now = realNow;
+  }
+  // And once the linked tab is closed, a new Pocket Signer tab links up at once.
+  const third = tab();
+  second.closed = true;
+  hello(third, A);
+  assert.deepEqual(third.sent.map((s) => s.m.type), ['app-hello']);
   resetPocketLink();
   delete globalThis.window;
   delete globalThis.location;

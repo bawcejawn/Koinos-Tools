@@ -31,7 +31,10 @@ export function pocketOrigin(loc = globalThis.location) {
   return POCKET_ORIGIN;
 }
 
-const link = { win: null, address: '', hellosSeen: false, hellos: [], waits: new Map() };
+const link = { win: null, address: '', hellosSeen: false, lastHello: 0, hellos: [], waits: new Map() };
+// A linked tab that has not said hello for this long (it moved to another site, or the phone froze it) may be
+// replaced by another Pocket Signer tab. Phones slow background tabs to about one timer a minute.
+export const STALE_LINK_MS = 90_000;
 
 function windowName() {
   try {
@@ -56,10 +59,11 @@ function onMessage(event) {
   if (m.type === 'hello') {
     // Another Pocket Signer tab never takes over a live link, so it cannot change which address this page thinks is
     // shared (A Few Pools review, 2026-12-09). A new tab links up only when the linked one is gone.
-    if (link.win && !link.win.closed && event.source !== link.win) return;
+    if (link.win && !link.win.closed && event.source !== link.win && Date.now() - link.lastHello < STALE_LINK_MS) return;
     const isNew = link.win !== event.source;
     link.win = event.source;
     link.hellosSeen = true;
+    link.lastHello = Date.now();
     link.address = ADDRESS.test(String(m.address ?? '')) ? m.address : '';
     // Answered once per Pocket Signer tab (it says hello every 2 seconds).
     if (isNew) post({ type: 'app-hello' });
@@ -124,6 +128,7 @@ export function openPocket() {
   }
   link.win = win;
   link.hellosSeen = false;
+  link.lastHello = Date.now(); // the new tab gets its time to say hello before any other may link
   return true;
 }
 

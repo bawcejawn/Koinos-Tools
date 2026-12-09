@@ -81,7 +81,10 @@ export function importMapHash(html) {
 function sourceCommit(root) {
   try {
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return /^[0-9a-f]{40}$/.test(sha) ? sha : 'unknown';
+    if (!/^[0-9a-f]{40}$/.test(sha)) return 'unknown';
+    // Changed files in the working copy: the commit alone would not describe the site.
+    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return dirty ? `${sha}-dirty` : sha;
   } catch {
     return 'unknown';
   }
@@ -90,8 +93,10 @@ function sourceCommit(root) {
 export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), commit = sourceCommit(root) } = {}) {
   if (!out) throw new TypeError('out is required');
   for (const f of LIB) if (!existsSync(join(lib, f))) throw new Error(`site/lib/${f} is missing: run "npm run build:site" first`);
+  // Each bundle is read once: the bytes checked are the bytes written.
+  const libData = new Map(LIB.map((f) => [f, readFileSync(join(lib, f))]));
   for (const [f, want] of Object.entries(LIB_SHA256)) {
-    if (sha256(readFileSync(join(lib, f))) !== want) throw new Error(`site/lib/${f} is not the pinned build (sha256 differs). Nothing was exported.`);
+    if (sha256(libData.get(f)) !== want) throw new Error(`site/lib/${f} is not the pinned build (sha256 differs). Nothing was exported.`);
   }
   const app = join(root, 'tools', 'pocket-signer', 'app');
   rmSync(out, { recursive: true, force: true });
@@ -115,7 +120,7 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
     put(f, data);
   }
   for (const [from, to] of SHARED) put(to, readFileSync(join(root, 'site', from)));
-  for (const f of LIB) put(`lib/${f}`, readFileSync(join(lib, f)));
+  for (const f of LIB) put(`lib/${f}`, libData.get(f));
   // The public lists the check box reads (the same files Koinos Tools publishes), copied, never fetched.
   for (const path of Object.values(SITE_FILES)) {
     const from = join(root, 'site', path);

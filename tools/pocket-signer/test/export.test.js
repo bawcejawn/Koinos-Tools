@@ -34,7 +34,7 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
     assert.ok(!existsSync(join(out, 'sw.js')), 'no service worker yet');
     // version.json: the source commit and the sha256 of every other file, so anyone can check what is live.
     const version = JSON.parse(readFileSync(join(out, 'version.json'), 'utf8'));
-    assert.match(version.commit, /^([0-9a-f]{40}|unknown)$/);
+    assert.match(version.commit, /^([0-9a-f]{40}(-dirty)?|unknown)$/);
     assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json').sort());
     for (const [f, hash] of Object.entries(version.files)) assert.equal(hash, sha256(readFileSync(join(out, f))), f);
     assert.equal(version.files['lib/koilib/koinos.min.js'], LIB_SHA256['koilib/koinos.min.js']);
