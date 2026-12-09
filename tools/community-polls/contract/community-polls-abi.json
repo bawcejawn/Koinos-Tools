@@ -163,6 +163,14 @@
               }
             }
           },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
+          },
           "address": {
             "fields": {
               "value": {
