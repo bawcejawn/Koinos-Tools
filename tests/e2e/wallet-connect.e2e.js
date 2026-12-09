@@ -124,6 +124,26 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     assert.deepEqual(errors, []);
   });
 
+  await t.test('allowances: a remembered wallet is checked at once, no Check press needed (Carl, 2026-12-09)', async () => {
+    const { page, errors } = await open('allowances/');
+    await page.waitForFunction((a) => document.getElementById('owner').value === a, a1);
+    // the check ran by itself: the status moves on from "Connected" to the check's own answer
+    await page.waitForFunction(() => !/^Connected: |^$/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#status'), /allowance|node|check/i);
+    assert.equal(asked, 1, 'no pop-up on page load');
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test('game kit: a remembered wallet fills the player but does not press Show before a game is given', async () => {
+    const { page, errors } = await open('game-kit/');
+    await page.waitForFunction((a) => document.getElementById('address').value === a, a1);
+    await page.waitForTimeout(500);
+    assert.doesNotMatch(await page.textContent('#status'), /game's address first/);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('switch accounts in the header: no pop-up, and the page follows', async () => {
     const { page, errors } = await open('escrow/?steps=all');
     await page.waitForFunction((a) => document.getElementById('wallet').value === a, a1);
