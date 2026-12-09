@@ -1,0 +1,33 @@
+# Game kit
+
+Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.
+Page: https://bawcejawn.github.io/Koinos-Tools/game-kit/
+
+## How it works
+
+- `contract/`: the game contract (template `koinos-tools-game-kit/1`). One per game. Sealed for good: nobody can
+  upload new code to it or act as it. It never calls another contract and holds no tokens.
+  `contract/messages.js` is the one place its messages and methods are written; `node scripts/contract-codegen.js
+  tools/game-kit/contract` writes the .proto, the ABI, the entry code and `src/abi.js`. `contract/wasm.sha256` is the
+  fingerprint of the build CI makes.
+  - `check_in(player)`: once per UTC day, signed by the player. The next day grows the streak; a gap restarts it.
+    Streaks of 3, 7, 30 and 100 days earn badges 1 to 4.
+  - `post_score(board, player, score)`: higher than the player's best on that board. By the player, or by the owner
+    only if the game was set up with `owner_scores`. Each board keeps the top 10, best first, ties by time.
+  - `define_badge(id, name)`, `set_badge(player, id, on)`: owner badges 5 to 63.
+  - `propose_owner`, `accept_owner`: hand the owner role over.
+  - Reads: `get_settings`, `get_player`, `get_board`, `get_score`, `get_badges`.
+- `src/game-kit.js`: reads a game through the starter kit's read-only client (`tools/kit/src/chain-read.js`) with
+  fixed decoding, checks it runs a published build put on the chain sealed, and puts it in plain words. The page uses it.
+- `src/send.js`: `deployGame` (from a new, empty account: its address becomes the game's) and `sendGameAction`
+  (check in, post a score, badges, owner role), signed in the person's own wallet through the escrow's checked
+  pipeline. Every check before the wallet opens is in `checkGameAction`. Mainnet is refused until the contract's
+  audits are done.
+
+## Tests
+
+- `npm test`: the contract's generated files and safety rules (`test/contract.test.js`), the reader and every check
+  (`test/game-kit.test.js`) and the page's safety checks (`test/site.test.js`).
+- `npm run test:game-kit` (Docker and Playwright's Chromium): builds the contract, then uses it on a real local chain
+  (set up, check-ins, scores and the top 10, badges, owner hand-over, the seal, a relay attack, streaks over real
+  "days" with a TEST ONLY build whose day is 4 seconds), then the page in a real browser with a pretend node.

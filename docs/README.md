@@ -55,6 +55,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Contract safety check](research/contract-safety.md): what exists, and how five plain answers come from the live code and the contract audit (item 68).
 - [Official links](research/official-links.md): what exists, and how the allowlist and look-alike check work (item 70).
 - [Pre-deploy checklist](research/predeploy-check.md): no checklist of Koinos-specific traps existed; hints from our own lessons, the .wasm file and the upload Mana (item 76).
+- [Game kit](research/game-kit.md): no shared game contracts exist on Koinos yet; ours is sealed, holds no tokens, and keeps check-ins, streaks, badges and top-10 boards (item 112).
 
 ## Upstream proposals
 
