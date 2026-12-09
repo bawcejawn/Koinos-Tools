@@ -67,6 +67,8 @@ export function parseAddressList(text, { max = LIMITS.tokens } = {}) {
 
 // At most this many allowances are cancelled in one transaction (one wallet approval).
 export const MAX_REVOKES_PER_TX = 10;
+// "Cancel many" (item 72) sends batches of MAX_REVOKES_PER_TX, one after another, up to this many in all.
+export const MAX_REVOKES_IN_ONE_GO = 100;
 
 export const LIMITS = Object.freeze({
   allowancePage: 50, // allowances read per get_allowances call
@@ -498,6 +500,61 @@ export async function revokeAllowances({ provider, signer, owner, items, network
     rcLimit: estimate.rcLimit,
     confirmed,
   };
+}
+
+/**
+ * Item 72: the allowances to cancel, split into transactions of at most MAX_REVOKES_PER_TX each, in order.
+ * Refuses an empty list, a repeated allowance and more than MAX_REVOKES_IN_ONE_GO in all.
+ */
+export function revokeBatches(owner, items, { size = MAX_REVOKES_PER_TX } = {}) {
+  assertAddress(owner, 'owner');
+  if (!Array.isArray(items) || items.length === 0) throw new TypeError('pick at least one allowance to cancel');
+  if (items.length > MAX_REVOKES_IN_ONE_GO) throw new TypeError(`at most ${MAX_REVOKES_IN_ONE_GO} allowances can be cancelled in one go`);
+  if (!Number.isInteger(size) || size < 1 || size > MAX_REVOKES_PER_TX) throw new TypeError(`a batch holds 1 to ${MAX_REVOKES_PER_TX} allowances`);
+  const seen = new Set();
+  const all = items.map((item) => {
+    const token = assertAddress(item?.token, 'token');
+    const spender = assertAddress(item?.spender, 'spender');
+    const key = `${token}/${spender}`;
+    if (seen.has(key)) throw new TypeError(`the same allowance is listed twice (${key})`);
+    seen.add(key);
+    return { token, spender };
+  });
+  const batches = [];
+  for (let i = 0; i < all.length; i += size) batches.push(all.slice(i, i + size));
+  return batches;
+}
+
+/**
+ * Item 72: cancels many allowances, one transaction per batch of MAX_REVOKES_PER_TX, one after another.
+ * Each batch is a full revokeAllowances() (same checks, its own dry run and signature in the owner's wallet).
+ * It stops at the first batch that fails or that the person says no to: batches already sent stay done.
+ * onBatch({ batch, of, items }) runs before each batch; onDone(result, { batch, of }) after each one.
+ * Returns { batches, results, confirmed }. A failure is thrown with error.batch, error.of and error.results.
+ */
+export async function revokeInBatches({ owner, items, onBatch = () => {}, onDone = () => {}, revoke = revokeAllowances, ...options }) {
+  const batches = revokeBatches(owner, items);
+  const results = [];
+  for (const [i, batch] of batches.entries()) {
+    const where = { batch: i + 1, of: batches.length };
+    onBatch({ ...where, items: batch });
+    let result;
+    try {
+      result = await revoke({ ...options, owner, items: batch });
+    } catch (error) {
+      const e = error instanceof Error ? error : new Error(String(error));
+      Object.assign(e, where, { results });
+      throw e;
+    }
+    results.push(result);
+    // A problem in the caller's own callback is not a failed cancel: this batch is already in a block.
+    try {
+      onDone(result, where);
+    } catch {
+      // ignored on purpose
+    }
+  }
+  return { batches: batches.length, results, confirmed: results.flatMap((r) => r.confirmed ?? []) };
 }
 
 // Belt and braces: the payer is the owner, and every operation is approve(owner, spender, 0)

@@ -703,6 +703,8 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Allowance checker quick picks (item 72). */
+.pick-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 /* Plain-word glossary (item 106). */
 .glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
 .glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
