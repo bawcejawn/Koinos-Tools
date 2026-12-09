@@ -24,8 +24,10 @@ test('every spelling of the mainnet id is mainnet; other ids and junk are not', 
 test('no code compares a chain id with the mainnet id as text', () => {
   const files = [];
   for (const tool of readdirSync(new URL('tools/', root))) {
-    const dir = new URL(`tools/${tool}/src/`, root);
-    if (existsSync(dir)) for (const f of readdirSync(dir)) if (f.endsWith('.js')) files.push(`tools/${tool}/src/${f}`);
+    for (const sub of ['src', 'app']) { // app/: a tool with its own site (Pocket Signer)
+      const d = new URL(`tools/${tool}/${sub}/`, root);
+      if (existsSync(d)) for (const f of readdirSync(d)) if (f.endsWith('.js')) files.push(`tools/${tool}/${sub}/${f}`);
+    }
   }
   for (const page of readdirSync(new URL('site/', root))) {
     // sign-preview/v1 is frozen (apps load it with an integrity hash); the local chain page only shows a status.
