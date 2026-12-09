@@ -8,7 +8,7 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { BOSS_RAID_ABI } from './abi.js';
-import { MAX_HEALTH, TEMPLATE_CODE, dayOf, readPlayer, readRaid } from './boss-raid.js';
+import { MAX_HEALTH, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid } from './boss-raid.js';
 
 const raidContract = (address, provider) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -62,13 +62,15 @@ export async function buildHitOperations(raid, player) {
 
 /**
  * The checks before the wallet opens, with nothing read from the network. raid: { address, boss } as read now;
- * me: the signing wallet; player: as read now; today: the chain's UTC day number.
+ * me: the signing wallet; player: as read now; today: the chain's UTC day number (block time);
+ * meHasCode: true when the wallet runs contract code (a smart wallet), which the raid refuses.
  * Throws a plain sentence ending "Nothing was sent.".
  */
-export function checkHit({ raid, me, player, today }) {
+export function checkHit({ raid, me, player, today, meHasCode = false }) {
   const stop = (why) => { throw new Error(`${why} Nothing was sent.`); };
   if (!ADDRESS.test(String(me ?? ''))) stop('Connect a wallet first.');
   if (me === raid.address) stop('The raid itself can\'t hit.');
+  if (meHasCode) stop('Only a plain wallet can hit, not a smart wallet or contract (its code could undo a hit it did not like).');
   if (!raid.boss || raid.boss.left <= 0n) stop('There is no boss to hit right now.');
   if (player && player.hits > 0n && today <= player.lastDay) stop('You already hit the boss today (UTC). Come back tomorrow.');
 }
@@ -83,21 +85,29 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
+  if (network === 'mainnet') throw new Error('The boss raid is not cleared for mainnet yet: it waits for its audits. Use a local test chain. Nothing was sent.');
   const r = await readRaid(reader, raid);
   if (!r.ok) throw new Error(`${r.reason} Nothing was sent.`);
   const me = signer.getAddress();
   const head = await provider.getHeadInfo();
   const today = dayOf(head?.head_block_time ?? Date.now());
   const before = await readPlayer(reader, raid, me);
-  checkHit({ raid: { address: raid, boss: r.boss }, me, player: before, today });
+  checkHit({ raid: { address: raid, boss: r.boss }, me, player: before, today, meHasCode: (await reader.contractCode(me)).exists });
   const operations = await buildHitOperations(raid, me);
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   const player = await readPlayer(reader, raid, me);
   const after = await readRaid(reader, raid);
-  // what this hit did, from the wallet's totals before and after (one hit a day, so nothing else changed them)
-  const hit = { round: r.boss.round, damage: player.damage - before.damage, slain: player.slain > before.slain };
-  hit.left = hit.slain ? 0n : (after.ok && after.boss.round === r.boss.round ? after.boss.left : null);
+  // what this hit did: the hit event stored with its block (its round, and the block id the damage came from);
+  // if the node can't give it yet, the wallet's totals before and after (one hit a day, so nothing else changed them)
+  let ev = null;
+  for (let i = 0; i < 4 && !ev; i += 1) {
+    if (i) await new Promise((ok) => setTimeout(ok, 1000));
+    ev = await readHitEvent(reader, raid, sent.transactionId).catch(() => null);
+  }
+  const hit = ev
+    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, day: ev.day }
+    : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null };
   return { ...sent, hit, player, raid: after };
 }
 

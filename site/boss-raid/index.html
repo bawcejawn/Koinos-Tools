@@ -119,6 +119,9 @@ console.log(await rollDamage('0x1220...', '1...wallet', 20431, raid.settings.max
           biggest hit, never more than the health left. The hit event keeps the block id, so anyone can check it.</li>
         <li>The last hit slays the boss: that wallet is the slayer, and a new boss with full health appears. Each boss keeps its
           top 10 hitters by damage.</li>
+        <li>A hit must come from a plain wallet (not a smart wallet), be the only thing in its transaction, and be paid by
+          that wallet. Otherwise code the player controls could read the same block id, work out the damage and undo a hit
+          it did not like. So a Mana sponsor can't pay for hits.</li>
         <li>No tokens move and the contract calls no other contract. Honest limits: one person can use many wallets (each hit
           still costs Mana), and a block producer could pick which block a hit lands in. Nothing of value is won.</li>
         <li>This page reads only through the read-only client, decodes with fixed code, and builds the hit with the ABI in

@@ -63,13 +63,14 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const raidC = (address) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
   const op = async (address, fn, args = {}) => (await raidC(address).functions[fn](args, { onlyOperation: true })).operation;
   // Sends raw operations (for what the tool itself would never build). Resolves with { status, blockId, id }:
-  // status 'ok' or the revert text.
-  const send = async (signer, ops) => {
-    const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000' } });
+  // status 'ok' or the revert text. payer: another signer who pays (and signs too).
+  const send = async (signer, ops, { payer } = {}) => {
+    const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000', ...(payer ? { payer: payer.getAddress() } : {}) } });
     for (const o of ops) await tx.pushOperation(o);
     try {
       await tx.prepare();
       await signer.signTransaction(tx.transaction);
+      if (payer) await payer.signTransaction(tx.transaction);
       const r = await provider.sendTransaction(tx.transaction);
       if (r?.receipt?.reverted) return { status: `reverted: ${(r.receipt.logs ?? []).join('; ')}` };
       const w = await provider.wait(tx.transaction.id, 'byBlock', 60_000);
@@ -78,7 +79,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       return { status: String(e.message) };
     }
   };
-  const raw = async (signer, ops) => (await send(signer, ops)).status;
+  const raw = async (signer, ops, opts) => (await send(signer, ops, opts)).status;
   // The hit event as stored with its block, and that block's time.
   const hitInBlock = async ({ blockId, id }) => {
     const answer = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: true, return_receipt: true });
@@ -150,12 +151,15 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   await t.test('a hit: signed by the player, once a day, damage from the block id, never more than the health left', async () => {
+    await assert.rejects(sendHit({ provider, reader, signer: alice, raid: R, network: 'mainnet' }), /not Koinos mainnet/);
     const r = await sendHit({ provider, reader, signer: alice, raid: R, network: 'test' });
     t.diagnostic(`a hit used ${r.rcUsed} rc`);
     assert.ok(r.hit.damage >= 1n && r.hit.damage <= 5n);
+    assert.equal(r.hit.round, 1n, 'the result comes from the hit event stored with its block');
+    assert.equal(r.hit.damage, await rollDamage(r.hit.seed, A, r.hit.day, 5n) > 5n ? 5n : await rollDamage(r.hit.seed, A, r.hit.day, 5n));
     await assert.rejects(sendHit({ provider, reader, signer: alice, raid: R, network: 'test' }), /already hit the boss today/);
     assert.match(await raw(alice, await buildHitOperations(R, A)), /already hit the boss today/);
-    assert.match(await raw(alice, await buildHitOperations(R, B)), /not signed by the player/);
+    assert.match(await raw(alice, await buildHitOperations(R, B)), /must pay for their own hit/);
     assert.match(await raw(alice, await buildHitOperations(R, R)), /player must be/);
     // the damage is exactly the rule, from the block the hit landed in
     const sent = await send(bob, await buildHitOperations(R, B));
@@ -220,6 +224,48 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const fresh = await chain.newAccount({ koin: '200', token: '0' });
     fresh.provider = provider;
     assert.match(await raw(fresh, [await relayed((await buildHitOperations(R, fresh.getAddress()))[0])]), /must call this directly/);
+  });
+
+  await t.test('nobody can undo a hit they don\'t like: a second operation, a smart wallet, someone else paying, all refused', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const W = key.getAddress();
+    const fresh = await chain.newAccount({ koin: '200', token: '0' });
+    fresh.provider = provider;
+    const F = fresh.getAddress();
+    // (a) the hit plus anything else in the same transaction (here a harmless read, which could be a contract that
+    //     checks the roll and fails the transaction)
+    assert.match(await raw(fresh, [...await buildHitOperations(R, F), await op(R, 'get_boss')]), /only operation/);
+    assert.match(await raw(fresh, [await op(R, 'get_boss'), ...await buildHitOperations(R, F)]), /only operation/);
+    // (c) someone else pays (a paying contract's authorize could check the roll)
+    assert.match(await raw(fresh, await buildHitOperations(R, F), { payer: key }), /must pay for their own hit/);
+    // (b) a smart wallet: an account with contract code
+    const upload = { upload_contract: { contract_id: W, bytecode: utils.encodeBase64url(buildAttackContract('relay')), abi: JSON.stringify(RELAY_ABI) } };
+    assert.equal(await raw(key, [upload]), 'ok');
+    assert.match(await raw(key, await buildHitOperations(R, W)), /only a plain wallet/);
+    await assert.rejects(sendHit({ provider, reader, signer: key, raid: R, network: 'test' }), /Only a plain wallet can hit/);
+    // and the same fresh wallet, alone and paying for itself, hits fine
+    assert.equal(await raw(fresh, await buildHitOperations(R, F)), 'ok');
+    assert.equal((await readPlayer(reader, R, F)).hits, 1n);
+  });
+
+  await t.test('a full top 10: twelve wallets on a big boss, most damage first, ties keep the earlier', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const T = key.getAddress();
+    await deployRaid({ provider, reader, signer: key, bytecode, network: 'test', form: { name: 'Big one', health: '1000000000000', maxHit: '3' } });
+    const hits = [];
+    for (const s of players) {
+      const r = await sendHit({ provider, reader, signer: s, raid: T, network: 'test' });
+      hits.push({ player: s.getAddress(), damage: r.hit.damage });
+    }
+    // maxHit 3 among 12 wallets makes ties certain; a stable sort keeps the earlier hit first
+    const want = [...hits].sort((x, y) => (x.damage === y.damage ? 0 : x.damage > y.damage ? -1 : 1)).slice(0, 10);
+    const round = await readRound(reader, T, 1n);
+    assert.deepEqual(round.top, want);
+    for (const h of hits) assert.equal((await readDamage(reader, T, 1n, h.player)).damage, h.damage);
+    assert.equal(round.slayer, '');
+    assert.equal((await readRaid(reader, T)).boss.left, 1000000000000n - hits.reduce((s, h) => s + h.damage, 0n));
   });
 
   await t.test('a new day (TEST ONLY 4-second day): the same wallet hits again and its damage adds up', async () => {

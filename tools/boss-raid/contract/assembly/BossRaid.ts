@@ -9,9 +9,11 @@
 //  - each round keeps its top 10 hitters by damage (most first; on a tie the earlier keeps its place) and its slayer.
 // Rules:
 //  - Free except Mana: no fee, and the contract never holds, moves or reads tokens. It calls no other contract.
-//  - A player signs their own hit, directly (not through another contract). There is no owner: the name, the boss
-//    health and the biggest hit are set once at set-up and never change.
-//  - No stored lock: hit checks who signed FIRST, reads the state only after that, and makes every check before its
+//  - A player signs and pays for their own hit, from a plain wallet (no contract code), directly, as the only operation
+//    in its transaction. Otherwise code the player controls (a second operation, a smart wallet's authorize, a calling
+//    or paying contract) could read the same block id, work out the damage and undo a hit it does not like, then try
+//    again next block. There is no owner: the name, the boss health and the biggest hit are set once and never change.
+//  - No stored lock: hit checks who signed FIRST (a plain wallet runs no code then), reads the state only after that, and makes every check before its
 //    first write, so a call that fails leaves nothing half done.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the raid.
 //  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana), and a
@@ -115,13 +117,20 @@ export class BossRaid {
     return s;
   }
 
-  // The chain's authority check passes for ANY contract running inside a transaction the account signed, so a
-  // contract the person called for something else could act for them here. Allow only a direct call (no calling
-  // contract) or a call by the account itself (a smart wallet).
-  _requireAuthority(account: Uint8Array, who: string): void {
-    const caller = System.getCaller().caller;
-    System.require(caller.length == 0 || Arrays.equal(caller, account), "the " + who + " must call this directly, not through another contract");
-    System.require(System.checkAuthority(authority.authorization_type.contract_call, account), "not signed by the " + who);
+  // A hit must be the whole transaction, sent and paid by a plain wallet, so no code of the player's can see the roll
+  // and undo the hit when it does not like it (a second operation, a smart wallet's authorize, a calling contract, or
+  // a paying contract could all read the same block id and make the transaction fail, then try again next block).
+  _requirePlainHit(player: Uint8Array): void {
+    System.require(System.getCaller().caller.length == 0, "the player must call this directly, not through a contract");
+    const meta = System.getContractMetadata(player);
+    System.require(meta == null || meta!.hash.length == 0, "only a plain wallet can hit (not a smart wallet or contract)");
+    const payer = System.getTransactionField("header.payer");
+    System.require(payer != null && Arrays.equal(payer!.bytes_value, player), "the player must pay for their own hit");
+    const ops = System.getTransactionField("operations");
+    System.require(ops != null && ops!.message_value != null && ops!.message_value!.value != null, "no operations");
+    const list = Protobuf.decode<value.list_type>(ops!.message_value!.value!, value.list_type.decode);
+    System.require(list.values.length == 1, "a hit must be the only operation in its transaction");
+    System.require(System.checkAuthority(authority.authorization_type.contract_call, player), "not signed by the player");
   }
 
   _requirePlayer(player: Uint8Array): void {
@@ -194,8 +203,8 @@ export class BossRaid {
   hit(args: bossraid.player_args): bossraid.hit_event {
     this._ready();
     this._requirePlayer(args.player);
-    this._requireAuthority(args.player, "player");
-    // read everything only after the signature check (a smart wallet's authorize may have run other calls)
+    this._requirePlainHit(args.player);
+    // read everything only after the checks
     const s = this._ready();
     const now = this._now();
     const day = now / DAY_MS;

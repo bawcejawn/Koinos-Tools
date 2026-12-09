@@ -7,12 +7,18 @@
 // and putting a raid on a chain are in ./send.js.
 
 import { addressBytes, base58Encode, bytesField, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
+
+const base64ToBytes = (s) => {
+  const b = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b + '='.repeat((4 - (b.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
 import { ENTRY } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-boss-raid/1';
 // SHA-256 of every boss raid build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  'c4346090d7ac157f8d88ffdc7a922b5d56501f125f5488fad155fe2b7c536e15': TEMPLATE,
+  'fd3db8261319a11b47c3299b8da67f1ed012b4def7d9354a6cf7acc3d1b7b776': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -90,6 +96,7 @@ const fromHex = (h) => {
  * Before the boss's health left caps it.
  */
 export async function rollDamage(seed, player, day, maxHit) {
+  if (BigInt(maxHit) < 1n) throw new RangeError('the biggest hit must be at least 1');
   const s = fromHex(String(seed).replace(/^0x/, ''));
   const p = await addressBytes(player);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', concatBytes(s, p, u64Bytes(day))));
@@ -134,6 +141,22 @@ export async function readDamage(reader, raid, round, player) {
   return decodeEntry(await reader.readContract(raid, ENTRY.get_damage, concatBytes(uint64Field(1, round), bytesField(2, p))));
 }
 
+/**
+ * The hit event of a sent hit, as stored with the block it landed in (so its seed is that block's id), or null when
+ * the node does not have it yet. Read only: the transaction store, then the block with its receipts.
+ */
+export async function readHitEvent(reader, raid, transactionId) {
+  const t = await reader.call('transaction_store.get_transactions_by_id', { transaction_ids: [transactionId] });
+  const blockId = t?.transactions?.[0]?.containing_blocks?.[0];
+  if (!blockId) return null;
+  const b = await reader.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
+  const receipts = b?.block_items?.[0]?.receipt?.transaction_receipts;
+  const receipt = (Array.isArray(receipts) ? receipts : []).find((r) => r?.id === transactionId);
+  const ev = (Array.isArray(receipt?.events) ? receipt.events : []).find((e) => e?.source === raid && e?.name === 'bossraid.hit_event');
+  if (!ev || typeof ev.data !== 'string') return null;
+  return { ...decodeHitEvent(base64ToBytes(ev.data)), blockId };
+}
+
 // ---------- plain words ----------
 
 /** Health left as a share, 0 to 100 (one decimal). */
@@ -155,9 +178,10 @@ export function describePlayer(p, today) {
 
 /** What one hit did, in plain words. */
 export function describeHit(e) {
-  if (e.slain) return `You hit for ${e.damage} and SLEW boss ${e.round}! You are its slayer. A new boss appears.`;
+  const which = e.round === null || e.round === undefined ? 'the boss' : `boss ${e.round}`;
+  if (e.slain) return `You hit for ${e.damage} and SLEW ${which}! You are its slayer. A new boss appears.`;
   const left = e.left === null || e.left === undefined ? '' : ` It has ${e.left} health left.`;
-  return `You hit boss ${e.round} for ${e.damage}.${left}`;
+  return `You hit ${which} for ${e.damage}.${left}`;
 }
 
 export { ENTRY };

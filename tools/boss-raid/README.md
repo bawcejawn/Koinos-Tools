@@ -8,7 +8,8 @@ Page: https://bawcejawn.github.io/Koinos-Tools/boss-raid/
 
 - `contract/`: the raid contract (template `koinos-tools-boss-raid/1`), one per raid, sealed for good, with no owner.
   Set up once in its deploy transaction (signed by the raid address): name, boss health (up to 1,000,000,000,000) and
-  the biggest hit. `hit` is signed by the player, directly, once per UTC day. Damage = 1 + (first 8 bytes of
+  the biggest hit. `hit` is signed and paid by the player, from a plain wallet (no contract code), directly, as the
+  only operation in its transaction, once per UTC day (so no code the player controls can see the roll and undo it). Damage = 1 + (first 8 bytes of
   sha256(block id ++ wallet ++ day)) mod the biggest hit, capped at the health left; the hit event keeps the block id.
   The hit that takes the health to 0 slays the boss (round record: slayer, end time, hits, top 10 by damage) and a new
   boss with full health appears. No tokens, no calls to other contracts, no stored lock (every check before the first

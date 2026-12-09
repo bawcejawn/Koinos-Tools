@@ -13,7 +13,11 @@ was copied from anywhere.
 
 **How it is built.** One sealed contract per raid with no owner, so nobody can change the rules after set-up. The damage
 comes from the id of the block the hit lands in, the wallet and the UTC day, so a player cannot pick it by changing their
-transaction, and anyone can recompute it from the hit event (`rollDamage`). The first plan gave the slayer a game kit
+transaction, and anyone can recompute it from the hit event (`rollDamage`). The independent review found that code
+running in the same transaction can see that block id too, work out the roll and fail the transaction to try again next
+block (a second operation, a smart wallet's authorize, a calling or paying contract). Contracts can't read an older
+block's id, so commit-then-reveal is not possible here; instead a hit must be the only operation, from a plain wallet
+that pays for itself, called directly. Then no code of the player's runs while the hit can still be undone. The first plan gave the slayer a game kit
 badge; that would make the raid call another contract and need an owner, so the slayer is recorded in the raid itself
 (round record and the player's `slain` count) instead. Limits are stated on the page: many wallets per person, and block
 producers choosing blocks.

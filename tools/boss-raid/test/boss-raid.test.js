@@ -96,6 +96,7 @@ test('the damage rule matches sha256(block id ++ wallet ++ day) in plain Node.js
   assert.equal(seen.size, 6, 'every value comes up');
   assert.notEqual(await rollDamage(seed, A, day + 1, 1000000n), await rollDamage(seed, A, day, 1000000n));
   await assert.rejects(rollDamage('xyz', A, day, 10n), /hex/);
+  await assert.rejects(rollDamage(seed, A, day, 0n), /at least 1/);
 });
 
 test('plain words: health share, a player\'s day, a hit', () => {
@@ -114,6 +115,7 @@ test('plain words: health share, a player\'s day, a hit', () => {
   assert.match(describeHit({ round: 2n, damage: 40n, left: 10n, slain: false }), /hit boss 2 for 40\. It has 10 health left/);
   assert.equal(describeHit({ round: 2n, damage: 40n, left: null, slain: false }), 'You hit boss 2 for 40.');
   assert.match(describeHit({ round: 2n, damage: 10n, left: 0n, slain: true }), /SLEW boss 2/);
+  assert.equal(describeHit({ round: null, damage: 3n, left: null, slain: false }), 'You hit the boss for 3.');
   assert.equal(plain('a‮b<img>', 5), 'a?b<i');
 });
 
@@ -125,6 +127,7 @@ test('checks before the wallet opens', () => {
   assert.throws(() => checkHit({ raid, me: A, player: { hits: 2n, lastDay: today }, today }), /already hit the boss today.*Nothing was sent/);
   assert.throws(() => checkHit({ raid, me: '', player: null, today }), /Connect a wallet/);
   assert.throws(() => checkHit({ raid, me: R, player: null, today }), /raid itself/);
+  assert.throws(() => checkHit({ raid, me: A, player: null, today, meHasCode: true }), /Only a plain wallet/);
   assert.throws(() => checkHit({ raid: { address: R, boss: { left: 0n } }, me: A, player: null, today }), /no boss/);
 });
 

@@ -17,7 +17,7 @@ const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const nf = new Intl.NumberFormat('en-US');
 const n = (v) => nf.format(BigInt(v));
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const state = { raid: null, accounts: [], busy: false };
+const state = { raid: null, accounts: [], busy: false, reviewed: null };
 
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') {
@@ -43,8 +43,22 @@ function showWhere() {
     : '. Start it with npm run chain, and put a raid on it with deployRaid.';
   $('where').replaceChildren('🔌 Runs on ', strong, tail);
 }
-$('network').addEventListener('change', () => { showWhere(); state.raid = null; $('boss').hidden = true; });
+// Any change after "Check before you sign" takes the box away: what is signed is always what was checked.
+function forgetReview() {
+  $('review-box').hidden = true;
+  $('sign').disabled = true;
+  state.reviewed = null;
+}
+$('network').addEventListener('change', () => { showWhere(); state.raid = null; $('boss').hidden = true; forgetReview(); });
+$('raid').addEventListener('input', forgetReview);
+$('wallet').addEventListener('change', forgetReview);
 showWhere();
+
+// "Today" as the contract sees it: the UTC day of the latest block, not this computer's clock.
+async function chainToday() {
+  const head = await reader().headInfo();
+  return dayOf(head.time);
+}
 
 function setBusy(busy) {
   state.busy = busy;
@@ -56,6 +70,7 @@ function setBusy(busy) {
 
 async function look() {
   const address = $('raid').value.trim();
+  forgetReview();
   $('boss').hidden = true;
   state.raid = null;
   if (!ADDRESS.test(address)) return say('raid-status', 'Paste the raid\'s address (it starts with 1).', 'bad');
@@ -149,7 +164,7 @@ async function showPlayer() {
   if (!state.raid || !ADDRESS.test(me)) return;
   try {
     const p = await readPlayer(reader(), state.raid.address, me);
-    say('wallet-status', describePlayer(p, dayOf(Date.now())).says, 'ok');
+    say('wallet-status', describePlayer(p, await chainToday()).says, 'ok');
   } catch {
     // the hit step reads it again
   }
@@ -158,8 +173,7 @@ async function showPlayer() {
 // ---------- the hit ----------
 
 $('review').addEventListener('click', async () => {
-  $('review-box').hidden = true;
-  $('sign').disabled = true;
+  forgetReview();
   try {
     if (!state.raid) throw new Error('Find the boss first (step 1).');
     const me = $('wallet').value;
@@ -169,17 +183,19 @@ $('review').addEventListener('click', async () => {
     const raid = await readRaid(r, state.raid.address);
     if (!raid.ok) throw new Error(raid.reason);
     const player = await readPlayer(r, state.raid.address, me);
-    checkHit({ raid: { address: state.raid.address, boss: raid.boss }, me, player, today: dayOf(Date.now()) });
+    const meHasCode = (await r.contractCode(me)).exists;
+    checkHit({ raid: { address: state.raid.address, boss: raid.boss }, me, player, today: await chainToday(), meHasCode });
     const lines = [
       `Network: ${net().label}.`,
       `Raid: ${plain(raid.settings.name, 40)} (${state.raid.address}).`,
       `You hit boss ${n(raid.boss.round)} once for today, as ${me}.`,
       `The damage (1 to ${n(raid.settings.maxHit)}) comes from the block your hit lands in; ${n(raid.boss.left)} health is left.`,
-      'No tokens move. You pay only a little Mana, which refills.',
+      'No tokens move. You pay only a little Mana, from this wallet, which refills.',
     ];
     $('review-lines').replaceChildren(...lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     $('review-box').hidden = false;
     $('sign').disabled = false;
+    state.reviewed = { me, raid: state.raid.address, network: $('network').value };
     say('status', '');
   } catch (e) {
     say('status', e.message, 'bad');
@@ -189,6 +205,12 @@ $('review').addEventListener('click', async () => {
 $('sign').addEventListener('click', async () => {
   if (state.busy) return;
   const me = $('wallet').value;
+  const seen = state.reviewed;
+  if (!seen || seen.me !== me || seen.raid !== state.raid?.address || seen.network !== $('network').value) {
+    forgetReview();
+    say('status', 'Something changed since the check. Press Check before you sign again.', 'bad');
+    return;
+  }
   setBusy(true);
   try {
     const r = await sendHit({
@@ -197,7 +219,7 @@ $('sign').addEventListener('click', async () => {
       onStep: (s) => say('status', { check: 'Checking…', estimate: 'Working out the Mana…', sign: 'Approve the hit in Kondor…', send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…'),
     });
     say('status', `${describeHit(r.hit)} Transaction ${r.transactionId}.`, 'ok');
-    $('review-box').hidden = true;
+    forgetReview();
     await look();
     showPlayer();
   } catch (e) {

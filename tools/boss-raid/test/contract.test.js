@@ -61,8 +61,15 @@ test('initialize runs once, needs the raid address\'s own signature, and checks 
 
 test('a hit: signed by the player directly, once per UTC day, every check before the first write', () => {
   const b = body('hit');
-  assert.match(b, /this\._requireAuthority\(args\.player, "player"\)/);
-  assert.match(src, /_requireAuthority\(account: Uint8Array, who: string\): void \{\s*const caller = System\.getCaller\(\)\.caller;\s*System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, account\),/);
+  assert.match(b, /this\._requirePlainHit\(args\.player\);/);
+  const plainHit = src.slice(src.indexOf('  _requirePlainHit('), src.indexOf('\n  }\n', src.indexOf('  _requirePlainHit(')));
+  // nothing the player controls may run while the hit can still be undone (review finding 1)
+  assert.match(plainHit, /System\.getCaller\(\)\.caller\.length == 0, "the player must call this directly/);
+  assert.match(plainHit, /meta == null \|\| meta!\.hash\.length == 0, "only a plain wallet can hit/);
+  assert.match(plainHit, /Arrays\.equal\(payer!\.bytes_value, player\), "the player must pay for their own hit"/);
+  assert.match(plainHit, /list\.values\.length == 1, "a hit must be the only operation/);
+  assert.ok(plainHit.indexOf('System.checkAuthority(') > plainHit.indexOf('getContractMetadata('), 'a wallet\'s code is ruled out before its authority is checked');
+  assert.equal((src.match(/System\.checkAuthority\(/g) ?? []).length, 1);
   assert.match(b, /const day = now \/ DAY_MS;/);
   assert.match(b, /System\.require\(isNew \|\| day > p\.last_day, "already hit the boss today/);
   assert.match(b, /if \(dmg > b\.left\) dmg = b\.left;/);
@@ -72,12 +79,12 @@ test('a hit: signed by the player directly, once per UTC day, every check before
     const firstWrite = w.indexOf('.put(');
     assert.ok(firstWrite > 0, fn);
     assert.ok(w.lastIndexOf('System.require(') < firstWrite, `${fn}: a check after a write`);
-    for (const late of ['this._requireAuthority(', 'this._signedByContractKey(', 'this._now(', 'rollDamage(']) {
+    for (const late of ['this._requirePlainHit(', 'this._signedByContractKey(', 'this._now(', 'rollDamage(']) {
       const at = w.lastIndexOf(late);
       if (at >= 0) assert.ok(at < firstWrite, `${fn}: ${late} after a write`);
     }
   }
-  const auth = b.indexOf('this._requireAuthority(');
+  const auth = b.indexOf('this._requirePlainHit(');
   for (const r of ['this.players.get(', 'this.boss.get(', 'this.rounds.get(', 'this.damages.get(']) assert.ok(b.indexOf(r) > auth, `${r} before the signature check`);
   assert.doesNotMatch(src, /_enter\(|_exit\(|LOCK_SPACE_ID/);
 });
