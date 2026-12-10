@@ -21,8 +21,8 @@ const camel = (id) => id.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 function head(tool, type) {
   const app = type === 'app';
   const csp = app
-    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'`
-    : "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'";
+    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'`
+    : "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'";
   const scripts = app
     ? [
       '  <!-- long first: koilib then does exact 64-bit math. -->',

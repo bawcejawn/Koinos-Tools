@@ -449,6 +449,22 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "starter-app",
+  "page": "starter-app",
+  "name": "Starter app",
+  "icon": "🚀",
+  "tagline": "A small ready Koinos app to build on",
+  "category": "developer"
+ },
+ {
+  "id": "code-cookbook",
+  "page": "code-cookbook",
+  "name": "Code cookbook",
+  "icon": "📖",
+  "tagline": "Tiny copy-paste recipes for everyday Koinos code",
+  "category": "developer"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",
@@ -545,11 +561,67 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "boss-raid",
+  "page": "boss-raid",
+  "name": "Boss raid",
+  "icon": "🐉",
+  "tagline": "Everyone hits the giant monster once a day",
+  "category": "play"
+ },
+ {
+  "id": "word-of-the-block",
+  "page": "word-of-the-block",
+  "name": "Word of the block",
+  "icon": "🔤",
+  "tagline": "A daily five-letter word, locked on chain",
+  "category": "play"
+ },
+ {
+  "id": "scavenger-hunt",
+  "page": "scavenger-hunt",
+  "name": "Chain scavenger hunt",
+  "icon": "🗺️",
+  "tagline": "Ten clues to real things on Koinos",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "egg-hunt",
+  "page": "egg-hunt",
+  "name": "Easter egg hunt",
+  "icon": "🥚",
+  "tagline": "Find hidden eggs, win real tokens",
+  "category": "play"
+ },
+ {
+  "id": "installable-app",
+  "page": "installable-app",
+  "name": "Install the hub as an app",
+  "icon": "📱",
+  "tagline": "Keep Koinos Tools one tap away on your phone",
+  "category": "wallet"
+ },
+ {
+  "id": "partner-links",
+  "page": "partner-links",
+  "name": "Partner links",
+  "icon": "🤝",
+  "tagline": "Trusted services we recommend, clearly marked",
+  "category": "wallet"
+ },
+ {
+  "id": "search-previews",
+  "page": "search-previews",
+  "name": "Found in search, nice when shared",
+  "icon": "🔎",
+  "tagline": "Search engines find every page; links show a picture",
+  "category": "developer"
  }
 ];

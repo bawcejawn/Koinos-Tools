@@ -28,9 +28,10 @@ export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
 // Version 1 is the live mainnet escrow (DEPLOYMENTS.mainnet): kept so its deals can still be taken, cancelled and
 // returned. Version 2 (audit 2026-12-08): only deal numbers it handed out (AB-101), the taker gets exactly the amount on a take
 // (AB-105), cancel_to (AB-106), a named taker no longer fills that wallet's deal list (AB-111).
+// Audit 2026-12-09: busy lock keyed by the transaction id (AB-113) and a take bound to the reviewed terms (AB-114).
 export const TEMPLATE_CODE = Object.freeze({
   '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE_V1,
-  '0e8c85648af1f9cb1ceea127afb15c1d15813001bc6e8b73a5bfb719e9e793e6': TEMPLATE,
+  '9e0bc1f9a226b27d3851423900bc54562953ea23240c101eca1df85c040ee717': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -472,11 +473,14 @@ export async function buildCreateOperations(escrow, args, giveMeta) {
   return clone(ops);
 }
 
-/** [approve?, take]. */
+/** [approve?, take]. The take names the tokens and amounts the taker reviewed (AB-114): escrow version 2 refuses it
+ * unless they are the deal's terms on chain, so a lying node can't change what the taker pays or gets. (Version 1
+ * ignores the extra fields; the second-node check covers it.) */
 export async function buildTakeOperations(escrow, deal, taker, getMeta) {
   const ops = [];
   if (getMeta?.approve) ops.push(await approveOperation(deal.getToken, taker, escrow, deal.getAmount));
-  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker }, { onlyOperation: true })).operation);
+  const terms = { give_token: deal.giveToken, give_amount: String(deal.giveAmount), get_token: deal.getToken, get_amount: String(deal.getAmount) };
+  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker, ...terms }, { onlyOperation: true })).operation);
   return clone(ops);
 }
 

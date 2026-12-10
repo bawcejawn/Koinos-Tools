@@ -10,11 +10,13 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
   // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
-  '627e951e1e29ba0d053c860297fe8f29143de32bc8ada3626439ba57e193eb59': 'koinos-tools-htlc/3',
+  // Audit 2026-12-09 (AB-115; version 3 keeps its name and its old build 627e951e… is dropped, as was never deployed either): refundTo, and a short payment is recorded (PaidShort).
+  '826b3c6051225694046f770e33fae6fd4b03d5d0fc1ab5ca7a9114d2171fad7d': 'koinos-tools-htlc/3',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
   // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
-  'c3388ebc8482d4d14c0aba44190ee804ac71a088df54c156269f932d77546435': 'afp-htlc-fee/2',
+  // Audit 2026-12-09 (AB-115; never deployed, so the name stays and the old build c3388ebc… is dropped): refundTo, and a short payment is recorded (PaidShort).
+  'c8bfa90574b673ffd1414f61e46f321aa29f24b38c0a3b59763f376a7a1eab54': 'afp-htlc-fee/2',
 });
 export const FEE_TEMPLATE = 'afp-htlc-fee/2';
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
@@ -40,6 +42,7 @@ export const SEL = Object.freeze({
   feeTo: selector('feeTo()'),
   claim: selector('claim(uint256,bytes32)'),
   refund: selector('refund(uint256)'),
+  refundTo: selector('refundTo(uint256,address)'),
   payOut: selector('payOut(uint256)'),
   transfer: selector('transfer(address,uint256)'),
   getLock: selector('getLock(uint256)'),
@@ -300,7 +303,9 @@ export function buildEvmApprove(token, spender, amount) {
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
-export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fixed PAY_GAS for the payment
+// 700000: the claim, plus the contract's fixed PAY_GAS and four balance reads for the payment (lowest passing claim
+// about 551,000 since AB-115; e2e/swap.e2e.js keeps this 15% above it)
+export const CLAIM_GAS = '0xaae60';
 // The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must work as a read
 // (eth_call) with half of it, plus the 21,000 every transaction costs. A read, not eth_estimateGas: on Arbitrum an
 // estimate also counts the cost of posting to Ethereum, which a payment inside the contract never pays.
@@ -308,13 +313,19 @@ export const PAY_GAS = 200_000n;
 export const PAY_CHECK_GAS = PAY_GAS / 2n + 21_000n;
 export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
 // The fee contract makes two payments in a claim and reserves gas for both up front (its lowest passing claim is
-// about 842,000 gas): 1,100,000 (e2e/evm-fee-gas.e2e.js checks this limit).
-export const CLAIM_GAS_FEE = '0x10c8e0';
+// about 1,047,000 gas since AB-115 added the payee's balance reads): 1,300,000 (e2e/evm-fee-gas.e2e.js checks this
+// limit, and that it is at least 15% above the lowest).
+export const CLAIM_GAS_FEE = '0x13d620';
 export const buildEvmClaim = (contract, id, secret, chain, { fee = false } = {}) => ({
   to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? (fee ? CLAIM_GAS_FEE : CLAIM_GAS),
 });
 export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL.payOutFee}${word(id)}`, value: '0x0' });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
+/** The lock's sender only, from the deadline on (AB-115): the refund goes to `to`, another wallet of theirs. */
+export function buildEvmRefundTo(contract, id, to) {
+  if (!HEX_ADDRESS.test(String(to)) || /^0x0{40}$/.test(to) || String(to).toLowerCase() === String(contract).toLowerCase()) throw new Error('Enter the wallet the refund should go to (not the swap contract). Nothing was sent.');
+  return { to: contract, data: `${SEL.refundTo}${word(id)}${addrWord(to)}`, value: '0x0' };
+}
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
 // the spender an approve call names (null when its address word has anything in the upper 12 bytes)

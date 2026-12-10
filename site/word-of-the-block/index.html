@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Word of the block · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Word of the block · Koinos Tools">
+  <meta property="og:description" content="A daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak.">
+  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/word-of-the-block/">
+  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔤</span><h1>Word of the block</h1></div>
+    <p class="tagline">A daily five-letter word, locked on chain.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>6 tries a day</li><li>Picked by a block</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Guess today's five-letter word in six tries. Green is the right letter in the right place, yellow is in the
+          word but somewhere else. Everyone gets the same word, and the chain picks it.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Nobody chooses the word, not even us: the last block of yesterday picks it, and nobody can know a block's id
+          before it is made. Anyone can check the pick. It is a small, daily look at why blocks are fair dice.</p>
+        <p class="example"><strong>Example:</strong> you open the page with breakfast, get the word in four tries, copy
+          your green and yellow squares to a friend, and keep a 9-day streak going.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Type a five-letter word and press <strong>Guess</strong> (or Enter).</li>
+      <li>Read the colours: green right place, yellow wrong place, grey not in the word.</li>
+      <li>Win in six tries, copy your squares to share, and come back tomorrow (UTC) to grow your streak.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public blocks.
+      Your guesses and streak stay only in this browser.</p>
+
+    <section id="game" class="word-game" aria-label="Word of the block">
+      <p id="day" class="word-day"></p>
+      <p id="status" class="result" role="status" aria-live="polite">Reading the chain…</p>
+      <ol id="board" class="word-board" aria-label="Your guesses"></ol>
+      <div class="form word-form">
+        <label for="guess">Your guess</label>
+        <input id="guess" type="text" maxlength="5" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="BREAD" disabled>
+        <button id="go" type="button" disabled>Guess</button>
+      </div>
+      <p id="streak" class="word-streak"></p>
+      <div id="end" hidden>
+        <p id="final" class="fake-final"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+      </div>
+      <p id="proof" class="word-proof"></p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Check any day's word yourself (Node.js 22 or a browser): find the day's block, then the word it picks.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { findDayBlock, answerFor, dayOf } from './tools/word-of-the-block/src/word-of-the-block.js';
+
+const found = await findDayBlock(createReader({ network: 'mainnet' }), dayOf(Date.now()));
+if (found.ready) console.log(found.seed.height, await answerFor(found.seed.id));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The word for a UTC day is picked by the id of the last block made the day before: the first 4 bytes of
+          sha256("koinos-word v1" + block id) choose one of 228 plain everyday words in this site's list.</li>
+        <li>The page finds that block by reading blocks around midnight UTC, and waits until the day's first block is
+          irreversible (a few minutes after midnight), so the pick can never change.</li>
+        <li>Guesses never leave this browser. Your streak (wins on days in a row) and the last 14 games are saved here only,
+          under <code>koinos-tools.word-of-the-block.v1</code>. The share line has squares only, never letters.</li>
+        <li>Anyone can work out the word once the block exists, so it is a fair game, not a secret: please don't spoil it.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Daily word games are well known; none on Koinos picks its word from a block. It uses the same block-as-dice idea
+        as the raffle and the fair game helpers.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/word-of-the-block">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

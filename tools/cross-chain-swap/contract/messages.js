@@ -13,6 +13,8 @@ export const ABI_EXPORT = 'HTLC_ABI';
 // [field number, name, type]
 export const MESSAGES = {
   empty_object: [],
+  // the busy lock holds the id of the transaction that took it (AB-113)
+  busy_lock: [[1, 'transaction', 'bytes']],
   uint64: [[1, 'value', 'uint64']],
   // the standard token calls the contract makes
   balance_of_args: [[1, 'owner', 'address']],
@@ -28,9 +30,15 @@ export const MESSAGES = {
     [1, 'id', 'uint64'], [2, 'sender', 'address'], [3, 'receiver', 'address'], [4, 'token', 'address'],
     [5, 'amount', 'uint64'], [6, 'hashlock', 'hex'], [7, 'deadline', 'uint64'], [8, 'state', 'uint32'],
     [9, 'created_at', 'uint64'], [10, 'closed_at', 'uint64'], [11, 'secret', 'hex'],
+    // claimed locks: what the receiver's balance really went up by (AB-115); less than amount only for a token that
+    // taxes or holds back transfers (pages only allow listed tokens on mainnet)
+    [12, 'received', 'uint64'],
+    // a refund the sender sent to another wallet of theirs (refund_to, AB-115); empty for a refund to the sender
+    [13, 'refunded_to', 'address'],
   ],
   claim_args: [[1, 'id', 'uint64'], [2, 'secret', 'hex']],
   lock_id_args: [[1, 'id', 'uint64']],
+  refund_to_args: [[1, 'id', 'uint64'], [2, 'to', 'address']],
   info: [[1, 'template', 'string'], [2, 'lock_count', 'uint64'], [3, 'max_days', 'uint32']],
 };
 
@@ -41,6 +49,7 @@ export const METHODS = [
   ['lock', 'lock_args', 'lock', false, 'Sender: lock tokens for the receiver until the deadline, opened by the secret whose SHA-256 is hashlock'],
   ['claim', 'claim_args', 'lock', false, 'Anyone, before the deadline: show the secret; the receiver gets the tokens and the secret becomes public'],
   ['refund', 'lock_id_args', 'lock', false, 'Anyone, from the deadline on: the sender gets the tokens back'],
+  ['refund_to', 'refund_to_args', 'lock', false, 'The sender only, from the deadline on: the tokens go back to another wallet of theirs (AB-115)'],
 ];
 
 export const EVENTS = {

@@ -69,7 +69,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*A day ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
     assert.match(await afp.nth(1).textContent(), /KOIN \/ imgsrcxonerr900/, 'a symbol keeps letters and digits only');
     assert.equal(await page.locator('#results img').count(), 0);
-    assert.equal(await afp.nth(0).locator('a:has-text("Swap on A Few Pools")').getAttribute('href'), `https://afewpools.com/swap.html?from=${KOIN}&to=${VUSDT}`);
+    assert.equal(await afp.nth(0).locator('a:has-text("Swap on A Few Pools")').getAttribute('href'), `https://afewpools.com/swap.html?from=${KOIN}&to=${VUSDT}&ref=tools`);
     assert.match(await page.textContent('#koindx-pools'), /2,500 KOIN in the pool.*\+25%/s);
     assert.equal(node.calls.length, 0, 'the published check needs no node');
     assert.deepEqual(errors, []);
