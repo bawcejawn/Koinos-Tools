@@ -99,6 +99,8 @@ jobs:
       - run: npm run build:book-sponsor-contract
       # ... and FLOUR, the taxed reward token.
       - run: npm run build:book-flour-contract
+      # The egg hunt page uploads this build (its SHA-256 is pinned in the tool's code).
+      - run: npm run build:egg-hunt-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       # The picture book lives on its own site (sams-koinos-book.github.io, so no other page can read its guest
@@ -176,6 +178,12 @@ jobs:
         run: >-
           npm run token-grades -- --memory site/lib/chain-memory/mainnet --out site/token-grades/grades.json
           --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
+      # READ ONLY: the eggs of this site's egg basket that hide on a page (site/egg-hunt/eggs.json), so each page can
+      # draw its egg with no node read. With no basket yet it writes an empty list; if it fails, the repo's file is published.
+      - name: Egg hunt, where the eggs hide (read only)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm run egg-hunt:eggs
       # No network: the last 30 days of new contracts and tokens from the refreshed chain memory, with names,
       # grades and warning signs (site/new-on-koinos/new.json). If it fails, the repo's list is published.
       - name: New on Koinos, from the refreshed chain memory (no network)

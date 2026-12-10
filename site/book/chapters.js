@@ -742,6 +742,18 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
         tools: ['streak-garden'],
       },
+      {
+        id: 'egg-hunt',
+        text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['egg-hunt'],
+      },
+      {
+        id: 'boss-raid',
+        text: 'Everyone in town hits the big dragon once a day. The block picks how hard Sam hits. Kim gives the last hit and wins the day!',
+        scene: { bg: 'home', cast: ['sam:point', 'kim:cheer:wow'], props: ['shield'], say: 'Hit!' },
+        tools: ['boss-raid'],
+      },
     ],
   },
   {

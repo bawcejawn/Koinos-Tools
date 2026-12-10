@@ -146,8 +146,17 @@
     "test:trivia-daily": "node --test tools/trivia-daily/e2e/trivia-daily.e2e.js",
     "test:koin-clicker": "node --test tools/koin-clicker/e2e/koin-clicker.e2e.js",
     "test:streak-garden": "node --test tools/streak-garden/e2e/streak-garden.e2e.js",
+    "test:egg-hunt": "npm run build:egg-hunt-contract && node --test tools/egg-hunt/e2e/egg-hunt-chain.e2e.js tools/egg-hunt/e2e/egg-hunt.e2e.js",
+    "build:egg-hunt-contract": "npm ci --prefix tools/egg-hunt/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/egg-hunt/contract",
+    "egg-hunt:eggs": "node tools/egg-hunt/src/eggs-file.js --out site/egg-hunt/eggs.json",
     "scam-reports": "node tools/report-scam/src/cli.js",
-    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js"
+    "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js",
+    "test:starter-app": "node --test tools/starter-app/e2e/starter-app.e2e.js",
+    "test:starter-app-chain": "node --test tools/starter-app/e2e/template-app.e2e.js",
+    "code-cookbook": "node tools/code-cookbook/scripts/build.js",
+    "test:code-cookbook": "node --test tools/code-cookbook/e2e/code-cookbook.e2e.js",
+    "build:boss-raid-contract": "npm ci --prefix tools/boss-raid/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/boss-raid/contract",
+    "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

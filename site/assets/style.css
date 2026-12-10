@@ -873,6 +873,16 @@ body.shell > footer { max-width: 1200px; }
 .garden-week li.is-water { background: #e6f2ff; }
 .garden-week li.is-rain { background: #eef0f6; }
 .garden-week li.is-missed { background: #fdecec; }
+
+/* Boss raid (item 123) */
+.boss { margin-top: 1rem; }
+.boss-name { font-size: 1.25rem; font-weight: 700; margin: 0 0 .4rem; }
+.boss-health { height: 1.1rem; border-radius: 999px; background: var(--soft, #eee); overflow: hidden; border: 1px solid var(--border, #ddd); }
+.boss-health span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c0392b, #e67e22); transition: width .4s; }
+.boss-words { margin: .35rem 0 .6rem; font-weight: 600; }
+.boss-top { padding-left: 1.4rem; }
+.boss-top li { margin: .15rem 0; }
+.boss-last { color: var(--muted); }
 /* Get KOIN safely (item 107) */
 .koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;
@@ -1001,9 +1011,10 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
   .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
   .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
 }
-/* Top bar: the guides, one click from every page */
-.site-guides { display: flex; gap: .3rem; }
-.site-guide { padding: .35rem .7rem; border-radius: 10px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
-.site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* Code cookbook (item 102): one card per recipe. */
+article.recipe { border-top: 1px solid var(--border); padding: .75rem 0; }
+article.recipe h3 { margin: 0 0 .25rem; font-size: 1rem; }
+article.recipe p { margin: 0 0 .4rem; }
