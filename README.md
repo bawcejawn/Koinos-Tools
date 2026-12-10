@@ -147,9 +147,9 @@ already has, and link to it or build on it rather than copy it.
 | 116 | 125 | Chain scavenger hunt: ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge. | Play | tool | planned |
 | 117 | 126 | Pocket Signer: an extra way in for phone users, next to wallets like Koin Vault and Kondor: open your own key or backup file on a page of its own, sign with a check before every signature, then disconnect. Nothing is kept on any server. | Wallet | tool | building |
 | 118 | 127 | Guided tour: an optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab. [Page](https://bawcejawn.github.io/Koinos-Tools/site-tour/), [code](tools/site-tour/) | Wallet | guide | live |
-| 119 | 128 | Install the hub as an app: koinos Tools can be added to a phone's home screen and opens like an app, so daily pages are one tap away. (Next-100 idea 94.) | Wallet | tool | planned |
-| 120 | 129 | Mana sponsor for any app: a contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.) | Developer | tool | planned |
-| 121 | 130 | Easter egg finds: hidden eggs on pages that give tokens when found. The owner fills each egg with any token (like UP) and refills it later; the reward per find is set, can shrink with each find like the airdrops, and the number of finds can be capped. | Play | tool | planned |
+| 119 | 128 | Easter egg hunt: eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find. [Page](https://bawcejawn.github.io/Koinos-Tools/egg-hunt/), [code](tools/egg-hunt/) | Play | tool | live |
+| 120 | 129 | Install the hub as an app: koinos Tools can be added to a phone's home screen and opens like an app, so daily pages are one tap away. (Next-100 idea 94.) | Wallet | tool | planned |
+| 121 | 130 | Mana sponsor for any app: a contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.) | Developer | tool | planned |
 | 122 | 131 | Fairer report cards: report card grades got a second look so they feel fair (a check this site cannot make no longer costs points), and every card lists the fair steps a project can take to raise its grade, like verifying its source, locking liquidity or using a multisig. No one can pay for a better grade. Upgrade to Token report card. [Page](https://bawcejawn.github.io/Koinos-Tools/token-report-card/), [code](tools/token-report-card/) | Trading | upgrade | live |
 | 123 | 132 | Token compare: two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each. | Trading | tool | planned |
 | 124 | 133 | Unlock calendar: a calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts. | Network | tool | planned |
@@ -208,7 +208,7 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 5. 🗺️ Chain scavenger hunt (#125)
 6. 🚀 Starter app (#101)
 7. 📖 Code cookbook (#102)
-8. 📱 Install the hub as an app (#128)
+8. 📱 Install the hub as an app (#129)
 9. 🌐 Our own web address (#150)
 10. 📣 Sponsor spots (#151)
 11. 💛 Supporters wall (#152)
@@ -242,36 +242,35 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 39. 🏭 Producer report cards (#98)
 40. 📊 Yearly tax report (#79)
 41. 🪧 Token profile page (#86)
-42. ⛽ Mana sponsor for any app (#129)
-43. 🥚 Easter egg finds (#130)
-44. 📈 Fairer report cards (#131)
-45. 🖼️ Token logos (#87)
-46. 🛒 Shop checkout screen (#77)
-47. 🧾 Receipts (#78)
-48. ☀️ Koinos morning page (#116)
-49. 🗳️ Governance alerts (#100)
-50. 🪙 KOIN supply over time (#99)
-51. 🏦 Treasury view (#90)
-52. 📸 Holder snapshot at a block (#88)
-53. 🧩 Event decoder (#103)
-54. ⚖️ Token compare (#132)
-55. 🗓️ Unlock calendar (#133)
-56. 🚦 Network health light (#134)
-57. 🧭 Journeys (#135)
-58. 🗝️ Backup wallet (#136)
-59. 🐋 Big holder moves (#137)
-60. 🔁 Recurring payments (#138)
-61. 🌍 Other languages (#139)
-62. 🛠️ Producer setup checker (#140)
-63. 🧹 Spam token filter (#141)
-64. ⏰ Liquidity lock expiry alerts (#142)
-65. 📢 Project incident banner (#143)
-66. 🐞 Bug bounty board (#144)
-67. 💼 Koinos job board (#145)
-68. 🏪 Merchant directory (#146)
-69. 🚰 Public testnet faucet (#147)
-70. 🧪 Contract playground (#148)
-71. 🧾 Invoice tracker (#149)
+42. ⛽ Mana sponsor for any app (#130)
+43. 📈 Fairer report cards (#131)
+44. 🖼️ Token logos (#87)
+45. 🛒 Shop checkout screen (#77)
+46. 🧾 Receipts (#78)
+47. ☀️ Koinos morning page (#116)
+48. 🗳️ Governance alerts (#100)
+49. 🪙 KOIN supply over time (#99)
+50. 🏦 Treasury view (#90)
+51. 📸 Holder snapshot at a block (#88)
+52. 🧩 Event decoder (#103)
+53. ⚖️ Token compare (#132)
+54. 🗓️ Unlock calendar (#133)
+55. 🚦 Network health light (#134)
+56. 🧭 Journeys (#135)
+57. 🗝️ Backup wallet (#136)
+58. 🐋 Big holder moves (#137)
+59. 🔁 Recurring payments (#138)
+60. 🌍 Other languages (#139)
+61. 🛠️ Producer setup checker (#140)
+62. 🧹 Spam token filter (#141)
+63. ⏰ Liquidity lock expiry alerts (#142)
+64. 📢 Project incident banner (#143)
+65. 🐞 Bug bounty board (#144)
+66. 💼 Koinos job board (#145)
+67. 🏪 Merchant directory (#146)
+68. 🚰 Public testnet faucet (#147)
+69. 🧪 Contract playground (#148)
+70. 🧾 Invoice tracker (#149)
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
