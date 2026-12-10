@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="message.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -48,6 +49,7 @@
     <ol class="steps">
       <li>Paste a link someone sent you, then press <strong>Check this link</strong>.</li>
       <li>Green is the real site. Red is a fake: close it. Grey means we do not know it.</li>
+      <li>Got a whole message? Paste it under <strong>Is this message a scam?</strong> to see its warning signs and check every link in it.</li>
       <li>Or pick a project below and open its real site from here.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase, and it never opens the link you paste. It only compares it with our list.</p>
@@ -68,6 +70,18 @@
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="verdict" class="link-verdict" hidden></div>
+    </section>
+
+    <section id="message-check" aria-label="Is this message a scam?">
+      <h2>Is this message a scam?</h2>
+      <p class="hint">Paste a text, email or DM. You see the common scam signs in it, and every link is checked against our list. Works for any scam, not only crypto.</p>
+      <div class="form">
+        <label for="message">The message</label>
+        <textarea id="message" rows="5" maxlength="5000" spellcheck="false" placeholder="Paste the message here"></textarea>
+        <button id="msg-check" type="button">Check this message</button>
+      </div>
+      <p id="msg-status" class="result" role="status" aria-live="polite"></p>
+      <div id="msg-verdict" class="link-verdict" hidden></div>
     </section>
 
     <h2>Every project's real sites</h2>
