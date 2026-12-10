@@ -617,6 +617,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "partner-links",
+  "page": "partner-links",
+  "name": "Partner links",
+  "icon": "🤝",
+  "tagline": "Trusted services we recommend, clearly marked",
+  "category": "wallet"
+ },
+ {
   "id": "search-previews",
   "page": "search-previews",
   "name": "Found in search, nice when shared",

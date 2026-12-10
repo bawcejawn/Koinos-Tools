@@ -114,6 +114,7 @@ export const TOOL_SOURCES = [
   'tools/word-of-the-block/src',
   'tools/scavenger-hunt/src',
   'tools/search-previews/src',
+  'tools/partner-links/src',
   'tools/weekly-challenge/src',
 ];
 
