@@ -15,7 +15,8 @@ import { base58Decode, bytesField, bytesToBase64url, base64urlToBytes, concatByt
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const audit = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
-const EGG = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC';
+const EGG = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC'; // sealed: minted once at launch
+const VUSDT = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'; // its bridge can mint
 const POOL = '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis';
 const WALLET = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir'; // a plain address shape, only as text
 const sha = (a) => audit.families.find((f) => f.addresses.includes(a)).codeSha256;
@@ -52,21 +53,27 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
   const codes = {
     [KOIN]: { value: metadata(sha(KOIN), { system: true }) },
     [EGG]: { value: metadata(sha(EGG), { upload: true }) },
+    [VUSDT]: { value: metadata(sha(VUSDT)) },
     [POOL]: { value: metadata(sha(POOL)) },
     [WALLET]: {},
   };
 
-  await t.test('the examples: a token that can mint, a pool that can pause, KOIN changed only by a vote', async () => {
+  await t.test('the examples: a token that can mint, a sealed token, a pool that can pause, KOIN changed only by a vote', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
     const n = await pretendNode(page, { site, answers: node(codes) });
     await page.goto(base);
-    await page.click(`[data-demo="${EGG}"]`);
+    await page.click(`[data-demo="${VUSDT}"]`);
     await page.waitForSelector('#result:not([hidden]) .safety-q');
     assert.match(await page.textContent('#verdict'), /someone can make more coins/);
     assert.equal(await page.locator('.safety-q.yes').count(), 1);
-    assert.match(await page.textContent('.safety-q.contract'), /Its own rules/);
     assert.equal(await page.locator('.safety-q').count(), 5);
+
+    await page.click(`[data-demo="${EGG}"]`);
+    await page.waitForFunction(() => /nobody can replace its code/.test(document.querySelector('#verdict').textContent));
+    assert.match(await page.textContent('.safety-q.once'), /No, made once/);
+    assert.match(await page.textContent('.safety-q.never'), /No, sealed/);
+    assert.equal(await page.locator('.safety-q.yes').count(), 0);
 
     await page.click(`[data-demo="${POOL}"]`);
     await page.waitForFunction(() => /pause it/.test(document.querySelector('#verdict').textContent));

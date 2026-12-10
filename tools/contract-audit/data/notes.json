@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-written names for code families, keyed by code fingerprint (sha256 of the wasm). Each needs a source link that shows where the name comes from (a published build with the same fingerprint, or the project's own repo). These win over every other name source (tools/contract-audit/src/names.js). Summaries say what the code does in plain words, checked against the functions found in the code.",
+  "$comment": "Hand-written names for code families, keyed by code fingerprint (sha256 of the wasm). Each needs a source link that shows where the name comes from (a published build with the same fingerprint, or the project's own repo). These win over every other name source (tools/contract-audit/src/names.js). Optional \"facts\" (tools/contract-audit/src/powers.js FACTS) are what someone checked by reading the code itself, with the proof in the linked note. Summaries say what the code does in plain words, checked against the functions found in the code.",
   "families": {
     "3c22c48d5778e0b4e608cacc5edfb5f49160f505fc8cfe1ef884982d70c5a3ee": {
       "name": "Veive smart account 1.1.1",
@@ -33,6 +33,14 @@
       "kind": "nft",
       "source": { "name": "therexdev/discover-koinos, contracts/prebuilt/collection (same fingerprint)", "url": "https://github.com/therexdev/discover-koinos" },
       "summary": "A ready-made NFT collection. Its owner mints, sets royalties and can change each NFT's details."
+    },
+    "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc": {
+      "name": "KoinCity token template",
+      "kind": "token",
+      "project": "KoinCity",
+      "source": { "name": "Koinos Tools: the KoinCity token code, read by hand", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/research/koincity-token-template.md" },
+      "summary": "The token code UP and 200+ KoinCity-made tokens run. Read by hand: it made its coins once at launch, its name is set once, transfer takes no tax, and it has no authorize function, so nobody can replace its code.",
+      "facts": { "mint": "once", "info": "once", "taxes": "none", "upgrade": "never" }
     }
   }
 }

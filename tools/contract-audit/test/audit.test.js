@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit } from '../src/audit.js';
-import { describeFamily, familyOf, indexAudit, validateAudit } from '../src/lookup.js';
-import { POWERS, levelOf, powersOf } from '../src/powers.js';
+import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit, loadNotes, repowerFamily } from '../src/audit.js';
+import { describeFamily, familyOf, indexAudit, mintsOnce, neverUpgrades, noTaxes, validateAudit } from '../src/lookup.js';
+import { FACTS, NO_AUTHORIZE, POWERS, levelOf, powersOf } from '../src/powers.js';
 import { buildName, loadLists, namesFromLists } from '../src/names.js';
 import { loadMemory } from '../../chain-memory/src/memory.js';
 import { look } from '../../token-list/src/token-list.js';
@@ -220,4 +220,59 @@ test('review: a build in any GitHub repo is only "same code as", never a known n
   assert.match(anyRepo.get(SHA).name, /^Same code as a build in stranger\/koinos-safe-token/);
   const core = namesFromLists({ index: idx, lists, builds: [{ codeSha256: SHA, source: 'github', where: 'koinos/koinos-contracts-as', version: 'abc', file: 'koin.wasm', url: 'https://github.com/x' }] });
   assert.equal(core.get(SHA).confidence, undefined, 'known');
+});
+
+// Carl, 2026-12-10: KoinCity tokens were sealed at launch. Read by hand from UP's wasm (docs/research/koincity-token-template.md).
+const KOINCITY = 'ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc';
+
+test('no authorize function: when the chain must ask the code before an upload and the code has none, nobody can replace it', () => {
+  const sw = { authorizesUploadContract: true, authorizesCallContract: true };
+  const sealed = powersOf({ methods: ['transfer', 'balance_of'], answered: ['transfer', 'balance_of'], switches: sw });
+  assert.deepEqual(sealed.powers.map((p) => p.id), ['no-upgrade', 'smart-wallet']);
+  assert.equal(sealed.powers[0].words, NO_AUTHORIZE);
+  const decides = powersOf({ methods: ['transfer', 'authorize'], answered: ['transfer', 'authorize'], switches: sw });
+  assert.equal(decides.powers[0].id, 'self-upgrade', 'an authorize function can say yes');
+  assert.equal(powersOf({ methods: [], answered: [], switches: sw }).powers[0].id, 'self-upgrade', 'nothing read is not "no authorize"');
+  assert.equal(powersOf({ methods: ['transfer'], switches: sw }).powers[0].id, 'self-upgrade', 'without the code\'s own list, no claim');
+  assert.equal(powersOf({ methods: ['transfer'], answered: ['transfer'], switches: {} }).powers[0].id, 'key-upgrade', 'switch off: its key decides');
+});
+
+test('hand-checked facts: a mint that works once is a note, not a warning; details set once', () => {
+  const facts = { mint: 'once', info: 'once', taxes: 'none', upgrade: 'never' };
+  const r = powersOf({ methods: ['mint', 'set_info', 'transfer'], answered: ['mint', 'set_info', 'transfer', 'authorize'], isToken: true, switches: { authorizesUploadContract: true }, facts });
+  assert.deepEqual(r.powers.map((p) => [p.id, p.level]), [['mint', 'note'], ['metadata', 'note'], ['no-upgrade', 'note']]);
+  assert.match(r.powers[0].words, /once, at launch/);
+  assert.equal(levelOf(r), 'note');
+  for (const [k, v] of Object.entries(facts)) assert.ok(FACTS[k].includes(v), k);
+});
+
+test('the KoinCity token template (UP and 200+ tokens): sealed, minted once, no tax, in the notes and the audit file', () => {
+  const note = loadNotes().get(KOINCITY);
+  assert.deepEqual(note.facts, { mint: 'once', info: 'once', taxes: 'none', upgrade: 'never' });
+  assert.match(note.source.url, /docs\/research\/koincity-token-template\.md$/);
+  assert.ok(existsSync(new URL('../../../docs/research/koincity-token-template.md', import.meta.url)), 'the proof is in the repo');
+  const f = audit.families.find((x) => x.codeSha256 === KOINCITY);
+  assert.ok(f.members >= 200);
+  assert.ok(mintsOnce(f) && noTaxes(f) && neverUpgrades(f));
+  assert.equal(f.level, 'note');
+  assert.ok(!f.powers.some((p) => p.id === 'self-upgrade'));
+  assert.ok(!f.methods.includes('authorize'), 'its code answers no authorize');
+  assert.equal(f.upgraded, 0, 'and none of its contracts was ever upgraded');
+  assert.ok(describeFamily(f).lines.includes(NO_AUTHORIZE));
+});
+
+test('repower: the file is what the power rules make from what each family holds (run `npm run contract-audit -- repower`)', () => {
+  const notes = namesFromLists({ index: memory.index, lists: loadLists(), notes: loadNotes(), builds: [] });
+  for (const f of audit.families) {
+    const again = repowerFamily(f, notes.get(f.codeSha256) ?? null);
+    assert.deepEqual(again.powers, f.powers, f.name);
+    assert.equal(again.level, f.level, f.name);
+  }
+  // Every family that must ask its own code before an upload and answers no authorize says so.
+  for (const f of audit.families.filter((x) => x.codeRead && x.switches?.authorizesUploadContract && x.methods?.length && !x.methods.includes('authorize'))) {
+    assert.ok(neverUpgrades(f), f.name);
+  }
+  const bad = structuredClone(audit);
+  bad.families[0].facts = { mint: 'twice' };
+  assert.match(validateAudit(bad).join('\n'), /bad facts/);
 });

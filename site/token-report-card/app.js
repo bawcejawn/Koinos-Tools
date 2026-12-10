@@ -1,7 +1,7 @@
 // Token report card page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from
 // the chain (names, symbols) is shown with textContent, never as HTML.
 
-import { IMPROVE_PROMISE, MAINNET, checkTokenAddress, loadSiteFiles, reportCard } from '../lib/tools/token-report-card/src/report.js';
+import { IMPROVE_PROMISE, MAINNET, afpHoldersLink, checkTokenAddress, loadSiteFiles, readEveryHolder, reportCard } from '../lib/tools/token-report-card/src/report.js';
 import { plainError } from '../assets/errors.js';
 import { KOINDX_LP_SYMBOL, knownLabels, parseUploads, whoMade } from '../lib/tools/chain-memory/src/summary.js';
 
@@ -12,7 +12,7 @@ const NODES = {
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
 };
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
-const KIND_WORDS = { pool: 'A pool', lock: 'A token lock', self: 'The token itself', contract: 'A contract', wallet: 'A wallet' };
+const KIND_WORDS = { pool: 'A pool', lock: 'A token lock', staking: 'A staking or lock contract', self: 'The token itself', contract: 'A contract', wallet: 'A wallet' };
 const LEVEL_WORDS = { good: 'Good', ok: 'Fine', info: 'Note', unknown: 'Not checked', warn: 'Careful', bad: 'Risk' };
 
 const $ = (id) => document.getElementById(id);
@@ -86,6 +86,7 @@ async function run() {
     say(error.message, 'bad');
     return;
   }
+  reading?.abort(); // a new token: stop reading the last one's holders
   busy = true;
   ui.grade.disabled = true;
   ui.results.hidden = true;
@@ -105,6 +106,41 @@ async function run() {
     busy = false;
     ui.grade.disabled = false;
   }
+}
+
+// A long history (UP has about 100,000 entries): read the rest right here, a few minutes, with Stop; or open
+// A Few Pools' holders page, which keeps every pool-token's holders up to date (Carl, 2026-12-10).
+let reading = null;
+function holdersActions(card, choice) {
+  const box = el('p', { class: 'actions' });
+  const left = card.historyLeft ? ` (${card.historyLeft.toLocaleString('en-US')} entries left, a few minutes)` : '';
+  const go = el('button', { type: 'button', id: 'read-all', text: `Read every holder here${left}` });
+  const stop = el('button', { type: 'button', id: 'read-stop', class: 'secondary', text: 'Stop', hidden: '' });
+  go.addEventListener('click', async () => {
+    if (busy || reading) return;
+    reading = new AbortController();
+    go.disabled = true;
+    stop.hidden = false;
+    try {
+      await readEveryHolder(card, {
+        signal: reading.signal,
+        onProgress: (read, total) => say(`Reading every holder: ${read.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} history entries…`),
+      });
+      render(card, choice);
+      say(reading.signal.aborted ? 'Stopped. The grade uses what was read so far.' : `Every holder read: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
+    } catch (error) {
+      say(plainError(error, 'Could not read every holder: '), 'bad');
+      go.disabled = false;
+    } finally {
+      stop.hidden = true;
+      reading = null;
+    }
+  });
+  stop.addEventListener('click', () => reading?.abort());
+  box.append(go, stop, ' ');
+  if (choice === 'mainnet') box.append(el('a', { href: afpHoldersLink(card.token), target: '_blank', rel: 'noopener noreferrer', text: 'or see every holder on A Few Pools' }), el('span', { text: ' · ' }));
+  box.append(el('a', { href: `../token-holders/?token=${encodeURIComponent(card.token)}`, text: 'Token holders page' }));
+  return box;
 }
 
 const OUR_SITE = 'https://koinos-tools.pages.dev/';
@@ -130,7 +166,7 @@ function render(card, choice) {
     const li = el('li', { class: `finding level-${r.level}` },
       el('strong', { text: `${LEVEL_WORDS[r.level] ?? ''}: ${r.title}` }),
       r.detail ? el('p', { text: r.detail }) : null);
-    if (r.action === 'token-holders') li.append(el('p', {}, el('a', { href: `../token-holders/?token=${encodeURIComponent(card.token)}`, text: 'Read every holder on the Token holders page' })));
+    if (r.action === 'token-holders') li.append(holdersActions(card, choice));
     return li;
   }));
 

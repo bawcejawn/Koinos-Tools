@@ -10,6 +10,15 @@ export const CONFIDENCE = Object.freeze(['known', 'likely', 'unknown']);
 const SHA = /^[0-9a-f]{64}$/;
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+// Hand-checked facts a family may carry (the same as FACTS in powers.js).
+const FACT_VALUES = Object.freeze({ mint: ['once'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
+
+/** Read by hand from this code: its mint works only while no coins exist, so once supply > 0 nobody can mint. */
+export const mintsOnce = (f) => f?.facts?.mint === 'once';
+/** Its transfer takes no tax (read by hand). */
+export const noTaxes = (f) => f?.facts?.taxes === 'none';
+/** Nobody can ever replace its code: checked by hand, or it asks its own authorize and has none. */
+export const neverUpgrades = (f) => Boolean(f?.codeRead && (f.powers ?? []).some((p) => p.id === 'no-upgrade'));
 
 // Problems with a code-audit file ([] when it can be trusted).
 export function validateAudit(file) {
@@ -40,6 +49,7 @@ export function validateAudit(file) {
       if (f[list] !== undefined && !(Array.isArray(f[list]) && f[list].every((m) => typeof m === 'string' && m.length <= 64))) problems.push(`${id}: bad ${list}`);
     }
     if (f.namedBy !== undefined && !['code', 'address'].includes(f.namedBy)) problems.push(`${id}: bad namedBy`);
+    if (f.facts !== undefined && !(f.facts && typeof f.facts === 'object' && Object.entries(f.facts).every(([k, v]) => FACT_VALUES[k]?.includes(v)))) problems.push(`${id}: bad facts`);
     for (const s of f.source ?? []) if (s?.name !== undefined && (typeof s.name !== 'string' || s.name.length > 120)) problems.push(`${id}: bad source name`);
     if (f.codeRead && !['watch', 'note', 'unknown'].includes(f.level)) problems.push(`${id}: bad level`);
     if (f.codeRead && !(Array.isArray(f.powers) && f.powers.every((p) => /^[a-z-]{2,20}$/.test(String(p?.id)) && ['watch', 'note'].includes(p.level) && typeof p.words === 'string' && p.words.length <= 160 && Array.isArray(p.functions)))) problems.push(`${id}: bad powers`);

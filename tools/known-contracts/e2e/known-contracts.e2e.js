@@ -71,7 +71,7 @@ test('known contracts page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(text, /What its code can do/);
     await page.fill('#query', '1BTQCpospHJRA7VAtZ4wvitdcqYCvkwBCD'); // a KoinCity template token
     await page.waitForSelector('#list .card .audit');
-    assert.match(await page.textContent('#list'), /KoinCity token template[\s\S]*Can create new coins/);
+    assert.match(await page.textContent('#list'), /KoinCity token template[\s\S]*Made its coins once, at launch[\s\S]*No one can replace its code/);
     assert.equal(node.calls.length, 0, 'the audit is a file on this site: no node is read');
     assert.deepEqual(errors, []);
     await page.close();

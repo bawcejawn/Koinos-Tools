@@ -110,14 +110,30 @@ export async function readKoindxPair(call, { periphery, tokenA, tokenB, names = 
   const res = await readContract(call, periphery, ENTRY.getPair, encode(stringField(1, name(tokenA)), stringField(2, name(tokenB))));
   if (res.length === 0) return null; // no such pair
   const pair = fieldMap(res).address(1);
+  const out = await readKoindxPairAt(call, pair, { feeBps });
+  const { tokenA: a, tokenB: b } = out;
+  if (!((a === tokenA && b === tokenB) || (a === tokenB && b === tokenA))) {
+    throw new AmmError('token', 'the KoinDX pair reports different tokens than the ones asked for');
+  }
+  return out;
+}
+
+// The reserves of a KoinDX pair whose two tokens are already known (a pair's tokens never change, so a list of
+// every pair, read once, says them): one read instead of two. reserves[i] belongs to tokens[i].
+export async function readKoindxReserves(call, pair, tokens) {
+  const r = fieldMap(await readContract(call, pair, ENTRY.getReserves));
+  return { venue: 'koindx', address: pair, tokens: [...tokens], reserves: [r.uint(2), r.uint(3)] };
+}
+
+// A KoinDX pair contract whose address is already known (for example from a list of every pair):
+// its two tokens and reserves, read from the pair itself.
+export async function readKoindxPairAt(call, pair, { feeBps = 25 } = {}) {
   const [tokens, reserves] = await Promise.all([readContract(call, pair, ENTRY.getTokens), readContract(call, pair, ENTRY.getReserves)]);
   const t = fieldMap(tokens);
   const r = fieldMap(reserves);
   const a = t.address(1);
   const b = t.address(2);
-  if (!((a === tokenA && b === tokenB) || (a === tokenB && b === tokenA))) {
-    throw new AmmError('token', 'the KoinDX pair reports different tokens than the ones asked for');
-  }
+  if (!a || !b) throw new AmmError('token', 'the KoinDX pair did not say which tokens it holds');
   return {
     id: `koindx:${pair}`,
     kind: 'cpmm',

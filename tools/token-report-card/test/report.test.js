@@ -137,7 +137,9 @@ test('holders: pools, locks and the token itself are not people', () => {
   assert.equal(r[1].id, 'locks');
   assert.equal(r[1].level, 'good');
   assert.match(r[1].title, /30% of the supply is in a token lock/);
-  assert.match(r[1].detail, /60% of the supply is in pools/);
+  // Staking and lock contracts read straight from the chain (shared by many people) are named in the locks line.
+  r = holderReasons(summary([[a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), {}, { decimals: 0, symbol: 'T' }, { pools: 0n, shared: [{ address: LOCKER, name: 'Big staking pools', amount: 120n }, { address: AFP, name: 'Empty', amount: 0n }] });
+  assert.match(r[1].detail, /12% of the supply sits in staking and lock contracts \(Big staking pools\)\.$/);
   r = holderReasons(summary([[a, 600n], [b, 400n]]), {}, { decimals: 0 });
   assert.equal(r[0].level, 'bad');
   assert.match(r[0].title, /one account holds 60%/);

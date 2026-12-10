@@ -18,27 +18,52 @@
 // Runs in Node 22+ and in the browser. Everything read from the chain is returned as plain text; the page
 // shows it with textContent only.
 
-import { buildKnowledge, checkFiles, loadSiteFiles, lookUpContract, MAINNET_CHAIN_ID, readChainId, readContractState } from '../../wallet-scanner/src/scanner.js';
+import { buildKnowledge, checkFiles, loadSiteFiles as loadScannerFiles, lookUpContract, MAINNET_CHAIN_ID, readChainId, readContractState, SITE_URL } from '../../wallet-scanner/src/scanner.js';
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { describeLaunchToken, readLaunchToken, bpsToPercent } from '../../token-launch/src/settings.js';
-import { formatAmount, newProgress, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
+import { formatAmount, newProgress, readBalance, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
 import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
 import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/src/positions.js';
-import { readKoindxPair, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
+import { readKoindxPair, readKoindxReserves, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
-import { describeFamily } from '../../contract-audit/src/lookup.js';
+import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
+import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
-export { loadSiteFiles, MAINNET_CHAIN_ID, readChainId };
+export { MAINNET_CHAIN_ID, readChainId };
+
+/**
+ * This site's public lists, as the wallet scanner reads them, plus every KoinDX pair and its two tokens
+ * (site/known-contracts/koindx-pairs.json), so a card finds every pool a token is in.
+ */
+export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetch } = {}) {
+  const [{ files, notes }, pairs] = await Promise.all([
+    loadScannerFiles(base, { fetchFn }),
+    (async () => {
+      try {
+        const res = await fetchFn(new URL(PAIRS_PATH, base).href, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (error) {
+        return { error };
+      }
+    })(),
+  ]);
+  if (pairs?.error) notes.push(`Could not read ${PAIRS_PATH} (${String(pairs.error?.message ?? pairs.error).slice(0, 80)}), so only KoinDX pairs with KOIN were looked for.`);
+  else files.koindxPairs = pairs;
+  return { files, notes };
+}
 
 export const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const VUSDT = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh';
 const VUSDC = '1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj';
 
 // Where pools live. Mainnet facts come from the tools that read them first.
+// A Few Pools keeps every pool in one contract: look for a pool of the token with each of these (the coins
+// its pools are valued in, then KOIN-paired tokens it lists). KoinDX: every pair from koindx-pairs.json.
 export const MAINNET = Object.freeze({
-  afp: Object.freeze({ contract: LP_MAINNET.afp.contract, bases: Object.freeze([KOIN, VUSDT, VUSDC]) }),
+  afp: Object.freeze({ contract: LP_MAINNET.afp.contract, bases: Object.freeze([...new Set([KOIN, VUSDT, VUSDC, ...LP_MAINNET.valueIn])]) }),
   koindx: Object.freeze({ periphery: QUOTE_MAINNET.koindx.periphery, names: QUOTE_MAINNET.koindx.names, pairs: LP_MAINNET.koindx.pairs, bases: Object.freeze([KOIN]) }),
   koin: KOIN,
   stables: Object.freeze([VUSDT, VUSDC]),
@@ -49,7 +74,11 @@ export const LIMITS = Object.freeze({
   historyMs: 25_000, // and at most this long
   topHolders: 10, // largest holders looked up (pool, lock, contract or wallet)
   concurrency: 4,
+  koindxPairs: 80, // KoinDX pairs of one token read at most (UP alone is in dozens)
 });
+
+// Contracts on the known contracts list whose coins belong to many people (staking, locks, baskets): not one holder.
+export const SHARED_KINDS = Object.freeze(['staking', 'locks', 'baskets']);
 
 // How each reason counts. A grade starts at 100; each reason takes off its points.
 /** Grades with no buy button, only a warning. */
@@ -151,6 +180,13 @@ export function swapLink(token) {
   return u.href;
 }
 
+/** A Few Pools' own holders page for this token (it labels every pool too; Carl, 2026-12-10). */
+export function afpHoldersLink(token) {
+  const u = new URL('https://afewpools.com/holders.html');
+  u.searchParams.set('token', token);
+  return u.href;
+}
+
 // ---- the reasons, one check at a time (pure: no reads) ----
 
 /** Name: the token list. */
@@ -186,6 +222,8 @@ export function changesReason(contract, launch) {
   if (contract.state.system) return { id: 'changes', level: 'good', title: 'Changes: only by a governance vote', detail: contract.rule.text };
   if (launch?.isLaunchToken && launch.knownTemplate && launch.settings?.code_locked && launch.uploadNeedsContract) return { id: 'changes', level: 'good', title: 'Changes: none, the code is locked forever', detail: 'Nobody, not even its creator, can replace it.' };
   if (contract.changedSinceChecked) return { id: 'changes', level: 'bad', title: 'Changes: its code changed with no notice we know of', detail: 'See the upgrade watcher for what changed.' };
+  // Its upload switch is on (read now), so the chain asks its own code; and its code can never say yes.
+  if (contract.state?.flags?.upload && neverUpgrades(contract.audit)) return { id: 'changes', level: 'good', title: 'Changes: none, nobody can replace its code', detail: 'Before any new code is put at this address, the chain asks the token\'s own code, and its code has no way to say yes. Not even its creator can change its rules.' };
   if (contract.rule.level === 'own-rules') return { id: 'changes', level: 'info', title: 'Changes: its own code decides', detail: contract.rule.text };
   return { id: 'changes', level: 'warn', title: 'Changes: one key can replace the code at any time', detail: 'Whoever holds the token address\'s key can upload new code that changes every rule, with no notice. Common on Koinos, but ask the team why.' };
 }
@@ -194,12 +232,19 @@ export function changesReason(contract, launch) {
  * Powers: what its code lets someone do, from the code audit of every code on mainnet
  * (tools/contract-audit). Skipped for system tokens and the launch template, whose rules are read above.
  */
-export function powersReason(contract, launch, { auditLoaded = true } = {}) {
+export function powersReason(contract, launch, { auditLoaded = true, info = null } = {}) {
   if (!contract?.isContract || contract.state?.system || launch?.isLaunchToken) return null;
   const family = contract.audit;
   if (!auditLoaded) return { id: 'powers', level: 'unknown', title: 'Powers: not checked', detail: 'The code audit file could not be read, or this is not Koinos mainnet.' };
   if (!family) return { id: 'powers', level: 'unknown', title: 'Powers: this code is not in our audit yet', detail: 'Its code is new or was changed after our last read of the whole chain.' };
   if (!family.codeRead || family.level === 'unknown') return { id: 'powers', level: 'unknown', title: 'Powers: its functions could not be read', detail: 'We could not read which functions its code answers. Try a small buy and sell first.' };
+  // Code read by hand whose mint works only while no coins exist: once coins exist, it can't mint.
+  if (mintsOnce(family) && info) {
+    if (BigInt(info.totalSupply ?? 0) === 0n) return { id: 'powers', level: 'warn', title: 'Powers: its coins can still be made', detail: 'Its code makes coins once, while none exist yet, and none exist yet: whoever mints first decides the supply.' };
+    if (!(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
+      return { id: 'powers', level: 'good', title: 'Powers: no more coins can ever be made', detail: 'Its code made all its coins once, at launch, and refuses to mint again ("the token supply is already minted"). No pause or block found.' };
+    }
+  }
   const watch = (family.powers ?? []).filter((p) => p.level === 'watch');
   const hidden = family.hidden ?? [];
   const who = family.guards?.includes('owner') ? ' Its own error messages say the owner controls some of this.' : '';
@@ -216,7 +261,8 @@ export function powersReason(contract, launch, { auditLoaded = true } = {}) {
 const describeAudit = (family) => describeFamily(family).lines.slice(1).join(' ');
 
 /** Taxes and owner powers: known only for the launch template. */
-export function taxReason(launch) {
+export function taxReason(launch, family = null) {
+  if (!launch?.isLaunchToken && noTaxes(family)) return { id: 'taxes', level: 'good', title: 'Taxes: none', detail: `Its code (${family.name ?? 'a known template'}, read by hand) moves the full amount on every transfer: no buy or sell tax.` };
   if (!launch?.isLaunchToken || !launch.knownTemplate) return { id: 'taxes', level: 'unknown', title: 'Taxes: can\'t be read', detail: 'Only tokens made with the Koinos Tools launch template say their taxes in a way we can check. Try a small buy and sell first.' };
   const words = describeLaunchToken(launch);
   const s = launch.settings;
@@ -229,20 +275,21 @@ export function taxReason(launch) {
 
 /**
  * Holders and locks from a summary (token-holders) and what each large holder is.
- * kinds: { address: 'pool' | 'lock' | 'self' | 'contract' | 'wallet' }.
+ * kinds: { address: 'pool' | 'lock' | 'staking' | 'self' | 'contract' | 'wallet' }.
+ * held (optional, read straight from the chain, so it is right even when the history is too long to read):
+ *   { pools: raw amount in every pool found, shared: [{ address, name, amount }] in staking, lock and basket contracts }.
  */
-export function holderReasons(summary, kinds, info) {
+export function holderReasons(summary, kinds, info, held = null) {
   if (!summary) return [{ id: 'holders', level: 'unknown', title: 'Holders: could not be read', detail: 'This node keeps no token history (use api.koinos.io).' }];
   const total = BigInt(summary.totalSupply);
   if (total === 0n) return [{ id: 'holders', level: 'warn', title: 'Holders: no supply yet', detail: 'No tokens exist yet.' }];
   const sum = (kind) => summary.holders.filter((h) => kinds[h.address] === kind).reduce((s, h) => s + BigInt(h.balance), 0n);
   const locked = sum('lock');
-  const pooled = sum('pool');
   const out = [];
   if (!summary.complete) {
     out.push({ id: 'holders', level: 'unknown', title: `Holders: a long history (${summary.historyRead.toLocaleString('en-US')} of ${summary.historyTotal.toLocaleString('en-US')} entries read)`, detail: 'Too long to read here in full, so holders were not graded. The Token holders page can read all of it.', action: 'token-holders' });
   } else {
-    const people = summary.holders.filter((h) => !['pool', 'lock', 'self'].includes(kinds[h.address]));
+    const people = summary.holders.filter((h) => !NOT_PEOPLE.includes(kinds[h.address]));
     const top1 = people[0] ? share(BigInt(people[0].balance), total) : 0;
     const top5 = share(people.slice(0, 5).reduce((s, h) => s + BigInt(h.balance), 0n), total);
     const count = `${summary.holderCount.toLocaleString('en-US')} holder${summary.holderCount === 1 ? '' : 's'}`;
@@ -253,23 +300,30 @@ export function holderReasons(summary, kinds, info) {
     else if (top1 > 0.5) out.push({ id: 'holders', level: 'bad', title: `Holders: one account holds ${pct(top1)}`, detail: `${count}.${who} One sale could crash the price.` });
     else if (top1 > 0.2 || top5 > 0.6) out.push({ id: 'holders', level: 'warn', title: `Holders: concentrated (largest ${pct(top1)}, top 5 ${pct(top5)})`, detail: `${count}.${who} A few accounts can move the price a lot.` });
     else if (summary.holderCount < 20) out.push({ id: 'holders', level: 'info', title: `Holders: only ${count}`, detail: `Spread is fine so far, but few people hold it.${who}` });
-    else out.push({ id: 'holders', level: 'good', title: `Holders: spread out (${count})`, detail: `Pools and token locks are not counted as people.${who}` });
+    else out.push({ id: 'holders', level: 'good', title: `Holders: spread out (${count})`, detail: `Pools, staking contracts and token locks are not counted as people.${who}` });
   }
   if (locked > 0n) out.push({ id: 'locks', level: 'good', title: `Locks: ${pct(share(locked, total))} of the supply is in a token lock`, detail: `${formatAmount(locked, info.decimals)} ${info.symbol ?? ''} sit in Koinos Tools token locks (their code can't be changed and their owner can't take tokens early).`.replace('  ', ' ') });
   else out.push({ id: 'locks', level: 'ok', title: 'Locks: none found among the largest holders', detail: 'That is normal for many tokens. Locks matter most for a new token whose team holds a big share.' });
-  if (pooled > 0n) out.at(-1).detail += ` ${pct(share(pooled, total))} of the supply is in pools.`;
+  const shared = (held?.shared ?? []).filter((x) => x.amount > 0n);
+  if (shared.length) {
+    const amount = shared.reduce((s, x) => s + x.amount, 0n);
+    out.at(-1).detail += ` ${pct(share(amount, total))} of the supply sits in staking and lock contracts (${shared.map((x) => x.name).join(', ')}).`;
+  }
   return out;
 }
+
+// Holders that are not one person: pools, locks, staking contracts and the token's own address.
+const NOT_PEOPLE = Object.freeze(['pool', 'lock', 'staking', 'self']);
 
 /**
  * Pools: depth on A Few Pools (first) and KoinDX. pools = [{ venue, tokens, reserves, address? }];
  * koinPerStable: KOIN per 1 stablecoin (raw ratio, both 8 decimals) or null.
  */
-export function poolReason(token, pools, { koinPerStable = null } = {}) {
+export function poolReason(token, pools, { koinPerStable = null, held = null, totalSupply = null } = {}) {
   if (token === KOIN) return { id: 'pools', level: 'good', title: 'Pools: KOIN is in every pool', detail: 'KOIN is the base coin of Koinos.' };
   if (!pools.length) return { id: 'pools', level: 'bad', title: 'Pools: none found', detail: 'There is no pool to sell it in against KOIN or a stablecoin, on A Few Pools or KoinDX. You may not be able to sell it.' };
   let koinSide = 0n;
-  const lines = [];
+  const venues = new Map([['afp', { koin: 0n, valued: 0, other: 0 }], ['koindx', { koin: 0n, valued: 0, other: 0 }]]);
   for (const p of pools) {
     const i = p.tokens[0] === token ? 1 : 0;
     const other = p.tokens[i];
@@ -277,11 +331,25 @@ export function poolReason(token, pools, { koinPerStable = null } = {}) {
     let inKoin = null;
     if (other === KOIN) inKoin = reserve;
     else if (MAINNET.stables.includes(other) && koinPerStable) inKoin = (reserve * koinPerStable.num) / koinPerStable.den;
-    if (inKoin !== null) koinSide += inKoin;
-    lines.push(`${p.venue === 'afp' ? 'A Few Pools' : 'KoinDX'}: ${inKoin !== null ? `about ${koinText(inKoin)} KOIN` : 'a pool'} on the other side.`);
+    const v = venues.get(p.venue) ?? venues.set(p.venue, { koin: 0n, valued: 0, other: 0 }).get(p.venue);
+    if (inKoin !== null) {
+      koinSide += inKoin;
+      v.koin += inKoin;
+      v.valued += 1;
+    } else v.other += 1;
+  }
+  const lines = [];
+  for (const [venue, v] of venues) {
+    if (!v.valued && !v.other) continue;
+    const name = venue === 'afp' ? 'A Few Pools' : 'KoinDX';
+    const more = v.other ? `${v.valued ? ', plus ' : ''}${v.other} pool${v.other === 1 ? '' : 's'} against other tokens` : '';
+    lines.push(v.valued
+      ? `${name}: about ${koinText(v.koin)} KOIN on the other side${v.valued > 1 ? ` across ${v.valued} pools` : ''}${more}.`
+      : `${name}: ${v.other} pool${v.other === 1 ? '' : 's'} against other tokens.`);
   }
   const impact = koinSide > 0n ? Number((10_000_000_000n * 10000n) / (koinSide + 10_000_000_000n)) / 10000 : 1;
-  const detail = `${lines.join(' ')} Selling tokens worth 100 KOIN would move the price about ${pct(impact)}.`;
+  const inPools = held && totalSupply && BigInt(totalSupply) > 0n && held.pools > 0n ? ` ${pct(share(held.pools, BigInt(totalSupply)))} of the supply is in these pools.` : '';
+  const detail = `${lines.join(' ')} Selling tokens worth 100 KOIN would move the price about ${pct(impact)}.${inPools}`;
   if (koinSide < 2_000n * 100000000n) return { id: 'pools', level: 'warn', title: `Pools: thin (about ${koinText(koinSide)} KOIN deep)`, detail };
   if (koinSide < 50_000n * 100000000n) return { id: 'pools', level: 'ok', title: `Pools: about ${koinText(koinSide)} KOIN deep`, detail };
   return { id: 'pools', level: 'good', title: `Pools: deep (about ${koinText(koinSide)} KOIN)`, detail };
@@ -302,13 +370,15 @@ export function grade(reasons) {
 
 // ---- reading ----
 
-/** What each large holder is: a pool, a token lock, the token itself, another contract, or a wallet. */
-export async function holderKinds(url, token, holders, { pools = [], venues = MAINNET, options = {} } = {}) {
+/** What each large holder is: a pool, a token lock, a staking contract, the token itself, another contract, or a wallet. */
+export async function holderKinds(url, token, holders, { pools = [], venues = MAINNET, shared = [], options = {} } = {}) {
   const poolAddresses = new Set([venues.afp.contract, ...(venues.koindx.pairs ?? []), ...pools.map((p) => p.address).filter(Boolean)]);
+  const sharedAddresses = new Set(shared.map((x) => x.address));
   const kinds = {};
   await mapLimit(holders, LIMITS.concurrency, async ({ address }) => {
     if (address === token) kinds[address] = 'self';
     else if (poolAddresses.has(address)) kinds[address] = 'pool';
+    else if (sharedAddresses.has(address)) kinds[address] = 'staking';
     else {
       try {
         const state = await readContractState(url, address, options);
@@ -321,33 +391,72 @@ export async function holderKinds(url, token, holders, { pools = [], venues = MA
   return kinds;
 }
 
-/** Every pool of `token` against the base tokens: A Few Pools first, then KoinDX. Never throws: failures go in problems. */
-export async function readPools(url, token, { venues = MAINNET, fetchFn = globalThis.fetch, timeoutMs = 15_000 } = {}) {
+/**
+ * Every pool of `token`: A Few Pools first (its one contract, against each base), then KoinDX: every pair the
+ * pairs file lists with this token (koindx-pairs.json), and its pair with KOIN through KoinDX's own lookup when
+ * the file is missing or does not list it yet (a brand-new pair). Never throws: failures go in problems.
+ */
+export async function readPools(url, token, { venues = MAINNET, pairsFile = null, fetchFn = globalThis.fetch, timeoutMs = 15_000, limits = LIMITS } = {}) {
   const pools = [];
   const problems = [];
   const options = { fetchFn, timeoutMs };
-  for (const base of venues.afp.bases) {
-    if (base === token) continue;
+  await mapLimit(venues.afp.bases.filter((b) => b !== token), LIMITS.concurrency, async (base) => {
     try {
       const p = await readAfpPool(url, [token, base], { contract: venues.afp.contract, ...options });
       if (p && p.reserves[0] > 0n && p.reserves[1] > 0n) pools.push({ ...p, address: p.contract });
     } catch (error) {
       problems.push(`A Few Pools pool with ${base}: ${String(error?.message ?? error).slice(0, 120)}`);
     }
-  }
-  if (venues.koindx?.periphery) {
-    const call = quoteRpc([url], { fetchFn, timeoutMs });
+  });
+  // Bases first, in their own order (KOIN first), so the list reads the same every time.
+  pools.sort((x, y) => venues.afp.bases.indexOf(x.tokens.find((t) => t !== token)) - venues.afp.bases.indexOf(y.tokens.find((t) => t !== token)));
+  const call = quoteRpc([url], { fetchFn, timeoutMs });
+  // KOIN is in hundreds of pairs, and its card needs none of them.
+  const listed = token === KOIN ? [] : pairsWith(pairsFile, token);
+  if (listed.length > limits.koindxPairs) problems.push(`KoinDX: ${listed.length} pairs hold this token; the first ${limits.koindxPairs} were read`);
+  const koindx = [];
+  await mapLimit(listed.slice(0, limits.koindxPairs), LIMITS.concurrency, async ({ pair, tokens }) => {
+    try {
+      // The list says the pair's two tokens (read from the pair itself when it was added; they never change).
+      const p = await readKoindxReserves(call, pair, tokens);
+      if (p.reserves[0] > 0n && p.reserves[1] > 0n) koindx.push(p);
+    } catch (error) {
+      problems.push(`KoinDX pair ${pair}: ${String(error?.message ?? error).slice(0, 120)}`);
+    }
+  });
+  const withKoin = (p) => p.tokens.includes(KOIN);
+  if (venues.koindx?.periphery && token !== KOIN && !listed.some((x) => x.tokens.includes(KOIN))) {
     for (const base of venues.koindx.bases) {
       if (base === token) continue;
       try {
         const v = await readKoindxPair(call, { periphery: venues.koindx.periphery, tokenA: token, tokenB: base, names: venues.koindx.names });
-        if (v && v.reserveA > 0n && v.reserveB > 0n) pools.push({ venue: 'koindx', address: v.address, tokens: [v.tokenA, v.tokenB], reserves: [v.reserveA, v.reserveB] });
+        if (v && v.reserveA > 0n && v.reserveB > 0n && !koindx.some((p) => p.address === v.address)) koindx.push({ venue: 'koindx', address: v.address, tokens: [v.tokenA, v.tokenB], reserves: [v.reserveA, v.reserveB] });
       } catch (error) {
         problems.push(`KoinDX pair with ${base}: ${String(error?.message ?? error).slice(0, 120)}`);
       }
     }
   }
-  return { pools, problems };
+  // KOIN pairs first, then the deepest.
+  const mine = (p) => p.reserves[p.tokens[0] === token ? 0 : 1];
+  koindx.sort((x, y) => Number(withKoin(y)) - Number(withKoin(x)) || (mine(y) > mine(x) ? 1 : mine(y) < mine(x) ? -1 : 0));
+  return { pools: [...pools, ...koindx], problems };
+}
+
+/**
+ * How much of the token sits in pools and in staking, lock and basket contracts, read straight from the chain
+ * (so it is right even when the token's history is too long to read). A Few Pools keeps every pool in one contract,
+ * so its balance there counts all of them. Returns { pools, shared: [{ address, name, amount }] } or null.
+ */
+export async function readHeld(url, token, pools, { venues = MAINNET, known = null, options = {} } = {}) {
+  const shared = (known?.contracts ?? []).filter((c) => SHARED_KINDS.includes(c.kind) && c.address !== token);
+  try {
+    const afp = pools.some((p) => p.venue === 'afp') ? await readBalance(url, token, venues.afp.contract, options) : 0n;
+    const koindx = pools.filter((p) => p.venue === 'koindx').reduce((s, p) => s + p.reserves[p.tokens[0] === token ? 0 : 1], 0n);
+    const amounts = await mapLimit(shared, LIMITS.concurrency, async (c) => ({ address: c.address, name: c.name, amount: await readBalance(url, token, c.address, options).catch(() => 0n) }));
+    return { pools: afp + koindx, shared: amounts };
+  } catch {
+    return null;
+  }
 }
 
 /** KOIN per stablecoin from the A Few Pools KOIN/vUSDT pool (or null), as a fraction of reserves. */
@@ -400,41 +509,84 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
     launch = null;
   }
 
-  onProgress('Looking for pools on A Few Pools and KoinDX…');
-  const { pools, problems } = await readPools(url, token, { venues, fetchFn, timeoutMs });
+  onProgress('Looking for every pool on A Few Pools and KoinDX…');
+  const pairsFile = files.koindxPairs && validatePairs(files.koindxPairs).length === 0 && files.koindxPairs.chainId === chainId ? files.koindxPairs : null;
+  if (files.koindxPairs && !pairsFile && network === 'mainnet') knowledge.notes.push('The KoinDX pairs list could not be used (damaged, or for another chain), so only KoinDX pairs with KOIN were looked for.');
+  const { pools, problems } = await readPools(url, token, { venues, pairsFile, fetchFn, timeoutMs, limits: lim });
   const ratio = await koinPerStable(url, venues, options);
+  const held = await readHeld(url, token, pools, { venues, known: network === 'mainnet' ? checked.files.knownContracts : null, options });
 
   onProgress('Reading who holds it…');
+  let progress = null;
+  try {
+    progress = newProgress(token, chainId);
+    await readMore(url, progress, { maxEntries: lim.historyEntries, until: Date.now() + lim.historyMs, options });
+  } catch {
+    progress = null;
+  }
+
+  const card = {
+    token, info, chainId, network, pools, held,
+    reasons: [
+      nameReason(knowledge.tokenList, token, info),
+      codeReason(contract, launch),
+      changesReason(contract, launch),
+      powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info }),
+      taxReason(contract.state.system ? { isLaunchToken: false } : launch, contract.audit),
+      poolReason(token, pools, { koinPerStable: ratio, held, totalSupply: info.totalSupply }),
+    ].filter(Boolean),
+    notes: [...knowledge.notes, ...problems.map((p) => `Could not read ${p}.`)],
+  };
+  // A system token has no taxes by design: don't take points for not reading them.
+  if (contract.state.system) card.reasons.find((r) => r.id === 'taxes').level = 'ok';
+  if (network !== 'mainnet') card.notes.push('This is a test chain: the grade only describes this chain.');
+  // The holder history read so far: readEveryHolder() goes on from here (not part of the card's data).
+  Object.defineProperty(card, 'history', { value: { progress, url, venues, options }, enumerable: false });
+  await gradeHolders(card, lim);
+  return card;
+}
+
+/** Holder reasons from the history read so far, then the grade and everything that follows from it. */
+async function gradeHolders(card, lim = LIMITS) {
+  const { progress, url, venues, options } = card.history;
   let summary = null;
   try {
-    const progress = newProgress(token, chainId);
-    await readMore(url, progress, { maxEntries: lim.historyEntries, until: Date.now() + lim.historyMs, options });
-    summary = summarize(progress, info, { top: lim.topHolders * 2 });
+    summary = progress ? summarize(progress, card.info, { top: lim.topHolders * 2 }) : null;
   } catch {
     summary = null;
   }
-  const kinds = summary ? await holderKinds(url, token, summary.holders.slice(0, lim.topHolders * 2), { pools, venues, options }) : {};
+  const shared = card.held?.shared ?? [];
+  const kinds = summary ? await holderKinds(url, card.token, summary.holders.slice(0, lim.topHolders * 2), { pools: card.pools, venues, shared, options }) : {};
+  const others = card.reasons.filter((r) => r.id !== 'holders' && r.id !== 'locks');
+  const at = others.findIndex((r) => r.id === 'pools');
+  others.splice(at < 0 ? others.length : at, 0, ...holderReasons(summary, kinds, card.info, card.held));
+  card.reasons = others;
+  const g = grade(card.reasons);
+  card.grade = g;
+  card.improve = improvements(card.reasons);
+  card.holders = summary ? summary.holders.slice(0, lim.topHolders).map((h) => ({ ...h, kind: kinds[h.address] ?? 'wallet' })) : [];
+  card.holdersComplete = Boolean(summary?.complete);
+  card.historyLeft = summary ? Math.max(0, summary.historyTotal - summary.historyRead) : 0;
+  // No buy button for a D or an F (UX fix 14): a plain warning instead. Nor on a test chain.
+  card.swap = LOW_GRADES.includes(g.letter) || card.network !== 'mainnet' ? null : swapLink(card.token);
+  card.warning = LOW_GRADES.includes(g.letter) ? LOW_GRADE_WARNING : '';
+  return card;
+}
 
-  const reasons = [
-    nameReason(knowledge.tokenList, token, info),
-    codeReason(contract, launch),
-    changesReason(contract, launch),
-    powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit) }),
-    taxReason(contract.state.system ? { isLaunchToken: false } : launch),
-    ...holderReasons(summary, kinds, info),
-    poolReason(token, pools, { koinPerStable: ratio }),
-  ].filter(Boolean);
-  // A system token has no taxes by design: don't take points for not reading them.
-  if (contract.state.system) reasons.find((r) => r.id === 'taxes').level = 'ok';
-  const g = grade(reasons);
-  const outNotes = [...knowledge.notes, ...problems.map((p) => `Could not read ${p}.`)];
-  if (network !== 'mainnet') outNotes.push('This is a test chain: the grade only describes this chain.');
-  return {
-    token, info, chainId, reasons, grade: g, pools, improve: improvements(reasons),
-    holders: summary ? summary.holders.slice(0, lim.topHolders).map((h) => ({ ...h, kind: kinds[h.address] ?? 'wallet' })) : [],
-    // No buy button for a D or an F (UX fix 14): a plain warning instead. Nor on a test chain.
-    swap: LOW_GRADES.includes(g.letter) || network !== 'mainnet' ? null : swapLink(token),
-    warning: LOW_GRADES.includes(g.letter) ? LOW_GRADE_WARNING : '',
-    notes: outNotes,
-  };
+/**
+ * Reads the rest of a long token history (every holder), then grades the holders again. For the page's
+ * "Read every holder" button: a token like UP has about 100,000 history entries, a few minutes of reading.
+ * onProgress(read, total) after each page; stop with signal. Returns the same card, updated.
+ */
+export async function readEveryHolder(card, { onProgress = () => {}, signal, limits = {} } = {}) {
+  const lim = { ...LIMITS, ...limits };
+  const h = card.history;
+  if (!h) throw new Error('This card has no holder history to go on with.');
+  if (!h.progress) h.progress = newProgress(card.token, card.chainId);
+  await readMore(h.url, h.progress, {
+    signal,
+    options: h.options,
+    onProgress: (p) => onProgress(p.top === null ? 0 : p.top - p.hi + p.lo, p.top ?? 0),
+  });
+  return gradeHolders(card, lim);
 }

@@ -14,7 +14,7 @@
     {
       "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
       "name": "KoinCity token template",
-      "note": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Its owner can still make more tokens or upload new code.",
+      "note": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Read by hand (2026-12-10): it made its coins once at launch, takes no tax, and nobody can upload new code.",
       "sources": [
         {
           "name": "A Few Pools token code check",
