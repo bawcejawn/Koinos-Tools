@@ -32,7 +32,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/egg-hunt/
   escrow's checked pipeline (what the wallet signed must be what was built). `deployBasket` refuses mainnet while
   `MAINNET_READY` is false (it waits for its audits).
 - `src/eggs-file.js`: writes `site/egg-hunt/eggs.json` (eggs that hide on a page and can be found now). The Pages build
-  runs it every 30 minutes (read only). `site/assets/egg-spots.js`, loaded on every page by `wallet.js`, draws a small
+  runs it every hour (read only). `site/assets/egg-spots.js`, loaded on every page by `wallet.js`, draws a small
   egg from that file: no node read, no wallet read.
 
 ## Tests

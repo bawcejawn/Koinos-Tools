@@ -4,7 +4,7 @@
 //   npm run token-grades -- --grade 20 --previous https://bawcejawn.github.io/Koinos-Tools/token-grades/grades.json
 //        [--memory site/lib/chain-memory/mainnet] [--out site/token-grades/grades.json] [--budget 300] [--node <url>]
 //
-// The Pages build runs it every 30 minutes after the chain memory refresh: it starts from the list the site
+// The Pages build runs it every hour after the chain memory refresh: it starts from the list the site
 // published last time, grades the tokens whose grade is oldest (never-graded first) with the token report
 // card, and stops at --grade tokens or --budget seconds, whichever comes first. So the public nodes see a
 // few calm reads per run, and every token is graded again every few hours. Nothing is signed or sent.

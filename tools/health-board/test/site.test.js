@@ -39,7 +39,7 @@ test('the generated data folder is git-ignored', () => {
 
 test('the scheduled check: read only, published with the site, alerts with the least access', () => {
   const yml = read('.github/workflows/pages.yml');
-  assert.match(yml, /schedule:\n\s+#[^\n]*\n[^\n]*\n\s+- cron: '13,43 \* \* \* \*'/);
+  assert.match(yml, /schedule:\n\s+#[^\n]*\n[^\n]*\n\s+- cron: '13 \* \* \* \*'/); // once an hour (2026-12-10: less GitHub load)
   assert.match(yml, /^permissions:\n {2}contents: read\n/m);
   // The check job may read issues but not write them; it cannot block publishing the site.
   const build = yml.slice(yml.indexOf('\n  build:'), yml.indexOf('\n  deploy:'));

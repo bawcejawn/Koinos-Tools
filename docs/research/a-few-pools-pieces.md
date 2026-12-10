@@ -162,7 +162,7 @@ tests: A Few Pools had five KOIN pools that day.
 - Which pools: A Few Pools keeps every pool in one contract and has no list call, so KOIN is tried against every
   token on the verified token list. KoinDX: its main KOIN pairs, plus every KoinDX pool token on that list (each
   is a pair). Tokens off the verified list are not read, since they may be fakes.
-- History: the website's scheduled job reads the pools every 30 minutes, adds one entry (whole KOIN per pool) to
+- History: the website's scheduled job reads the pools every hour, adds one entry (whole KOIN per pool) to
   the history it published last time, and keeps two weeks. No server, no database, free.
 - Warning: a pool that held at least 1,000 KOIN and now holds at least 30% less than its highest in the last
   24 hours. The line is checked exactly (no rounding). Small pools swing on one trade, so they get no warning;

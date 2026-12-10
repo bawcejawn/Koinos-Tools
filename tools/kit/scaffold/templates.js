@@ -661,22 +661,12 @@ export function bookPage(tool) {
 
 // ---- .github/workflows/ci.yml ----
 
+// A new page's browser test is one more step in the last shared end-to-end job, not a job of its own (2026-12-10:
+// one job per test was ~100 jobs per push, too much load on GitHub). A failing step still fails the job.
 export function ciJob(tool) {
-  return `
-  ${tool.id}:
-    # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
-    name: ${JSON.stringify(`${tool.name} page (ubuntu-latest)`)}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:${tool.id}
+  return `      # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: ${JSON.stringify(`${tool.name} page`)}
+        timeout-minutes: 15
+        run: npm run test:${tool.id}
 `;
 }

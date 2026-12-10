@@ -84,7 +84,7 @@ console.log(tokens.filter((t) =&gt; t.letter === 'A').map((t) =&gt; t.symbol));<
       <h3>How it works</h3>
       <ul>
         <li>The token list comes from chain memory: every contract on Koinos mainnet that answers like a token (KoinDX pool shares left out).</li>
-        <li>Every 30 minutes the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
+        <li>Every hour the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
         <li>This page only reads <code>grades.json</code> from this site. It never reads the chain, signs or sends anything.</li>
       </ul>
       <h3>What already exists</h3>

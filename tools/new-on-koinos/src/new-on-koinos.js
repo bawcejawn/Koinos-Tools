@@ -1,7 +1,7 @@
 // New on Koinos (roadmap item 65). Browser-safe: no network, no Node modules.
 //
 // Chain memory knows every contract upload on Koinos mainnet, and the Pages build adds the newest blocks every
-// 30 minutes. This file turns the last 30 days of uploads into a plain list (site/new-on-koinos/new.json):
+// hour. This file turns the last 30 days of uploads into a plain list (site/new-on-koinos/new.json):
 // what each new thing is (token, contract, pool share or upgrade), its name where we know it, who paid for it
 // and how much else that wallet made, its grade when it is a token, and warning signs (a copied name, code
 // nobody else runs, a brand-new maker). The page and the email alert read only that file.

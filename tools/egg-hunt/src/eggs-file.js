@@ -1,6 +1,6 @@
 // Writes site/egg-hunt/eggs.json: the eggs of this site's basket (BASKETS.mainnet) that hide on a page and can be
 // found now, so every page can draw its egg from a file on its own site, with no node read. READ ONLY.
-// The Pages build runs it every 30 minutes; with no basket yet it writes an empty list.
+// The Pages build runs it every hour; with no basket yet it writes an empty list.
 //   npm run egg-hunt:eggs -- --out site/egg-hunt/eggs.json
 import { renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

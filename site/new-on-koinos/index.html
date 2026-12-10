@@ -30,7 +30,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🆕</span><h1>New on Koinos</h1></div>
     <p class="tagline">New contracts and tokens each day, in plain words.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every 30 minutes</li><li>Email alert</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every hour</li><li>Email alert</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -119,7 +119,7 @@ console.log(items.filter((x) =&gt; x.kind === 'token').map((x) =&gt; x.title));<
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>Every 30 minutes the site's build adds the newest mainnet blocks to chain memory, then writes the last 30 days of uploads into <code>new.json</code>, with names from our checked lists and the contract audit, grades from Every token, graded, and look-alike checks from the token list.</li>
+        <li>Every hour the site's build adds the newest mainnet blocks to chain memory, then writes the last 30 days of uploads into <code>new.json</code>, with names from our checked lists and the contract audit, grades from Every token, graded, and look-alike checks from the token list.</li>
         <li>Upload times come from each block. Older uploads that came from the first scan show an estimated time ("about").</li>
         <li>This page and the alert read only <code>new.json</code>. They never read the chain, sign or send anything.</li>
       </ul>

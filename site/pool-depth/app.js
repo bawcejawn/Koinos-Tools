@@ -188,7 +188,7 @@ function render({ pools, drops, checkedAt, changes: ch, source, onMainnet, probl
   ui.afpPools.replaceChildren(...(afp.length ? afp.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet)) : [el('p', { class: 'hint', text: 'No KOIN pools found.' })]));
   ui.koindxPools.replaceChildren(...(kdx.length ? kdx.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet)) : [el('p', { class: 'hint', text: 'No KOIN pools found.' })]));
   ui.notes.replaceChildren(
-    el('li', { text: source === 'published' ? 'From the check published with this site (every 30 minutes). Check now reads the chain directly.' : `Node: ${source === 'custom' ? 'your node' : NODES[source].label}.` }),
+    el('li', { text: source === 'published' ? 'From the check published with this site (every hour). Check now reads the chain directly.' : `Node: ${source === 'custom' ? 'your node' : NODES[source].label}.` }),
     problems.length ? el('li', { text: `${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` }) : null,
     el('li', { text: 'A warning needs a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last 24 hours.' }));
   ui.results.hidden = false;

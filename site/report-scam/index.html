@@ -109,7 +109,7 @@ if (report) console.log(reportLine(report));</pre></div>
       <ul>
         <li>A report is a GitHub issue made with this project's "Report a scam" form. A maintainer checks it and adds the
           label <code>scam-confirmed</code> (or <code>scam-rejected</code>).</li>
-        <li>Every 30 minutes the site build reads the confirmed issues and writes <a href="reports.json">reports.json</a>
+        <li>Every hour the site build reads the confirmed issues and writes <a href="reports.json">reports.json</a>
           (standard <code>koinos-scam-reports/1</code>): only the kind, the address or site, the reason from the form's fixed
           list and the issue number. The reporter's own words are never copied.</li>
         <li>The <a href="../wallet-scanner/">wallet safety scanner</a> and the <a href="../address-book/">address check</a>

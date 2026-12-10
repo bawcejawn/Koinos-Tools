@@ -12,7 +12,7 @@ npm run pool-depth                                   # print every pool now (mai
 npm run pool-depth -- --out site/pool-depth/data     # also write latest.json and history.json
 ```
 
-The website's scheduled job (`.github/workflows/pages.yml`, every 30 minutes) runs it with
+The website's scheduled job (`.github/workflows/pages.yml`, every hour) runs it with
 `--previous <published history.json>`, so the history grows without a server. Files: `koinos-pool-depth/1`
 (latest.json) and `koinos-pool-depth-history/1` (history.json: `{ t, k: { "<venue>:<address>": wholeKoin } }`).
 

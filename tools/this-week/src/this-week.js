@@ -2,7 +2,7 @@
 // Moved here from A Few Pools' "This week" page (Carl, 2026-12-07: it belongs with the community tools).
 //
 // Two halves, both in this file so they are tested together:
-//  - updateWeek(): run by the Pages build every 30 minutes (tools/this-week/src/cli.js). It reads every
+//  - updateWeek(): run by the Pages build every hour (tools/this-week/src/cli.js). It reads every
 //    irreversible block since the last run (transactions, active wallets, calls per contract, system changes),
 //    the Koinos Fund proposals, and a name for the busiest contracts. READ ONLY: every call goes through the
 //    `rpc` it is given, which in the build is the starter kit's client (tools/kit/src/chain-read.js); that

@@ -73,7 +73,7 @@ share, and every token named after a famous coin from another chain, built from
 [chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
 `checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
 look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
-rebuilds it every 30 minutes from the refreshed chain memory.
+rebuilds it every hour from the refreshed chain memory.
 
 ## Keeping the list right
 

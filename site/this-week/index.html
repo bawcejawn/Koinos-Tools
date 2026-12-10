@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="This week on Koinos · Koinos Tools">
-  <meta property="og:description" content="The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only.">
+  <meta property="og:description" content="The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every hour, read only.">
   <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/this-week/">
   <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only.">
+  <meta name="description" content="The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every hour, read only.">
   <link rel="alternate" type="application/rss+xml" title="This week on Koinos (RSS)" href="feed.xml">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -30,7 +30,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📅</span><h1>This week on Koinos</h1></div>
     <p class="tagline">What happened on the whole chain in the last 7 days.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every 30 minutes</li><li>Whole chain</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Updated every hour</li><li>Whole chain</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -87,7 +87,7 @@ console.log(week.tx, 'transactions,', week.wallets, 'active wallets');</pre></di
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>Every 30 minutes the site's build reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>
+        <li>Every hour the site's build reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>
         <li>Once a day it also saves KoinDX's public pair list. KoinDX gives all-time totals, so "this week" is the change between two of those daily snapshots.</li>
         <li>The next payout's budget follows the fund's own rule: at most twice what came into the fund since the last payout. The balance on payout day is our estimate.</li>
         <li>This page reads only files on this site. It never reads the chain itself, signs or sends anything.</li>

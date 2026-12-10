@@ -13,7 +13,7 @@ votes; we link each proposal there to vote. KoinDX's API gives all-time pair tot
 in one weekly page. New contracts already have their own tool here (New on Koinos), so this page only counts them
 and links there.
 
-**How it is built.** The Pages build already runs every 30 minutes, so the update is one more step in it (no new
+**How it is built.** The Pages build already runs every hour, so the update is one more step in it (no new
 workflow). Each run reads only the blocks since the last one, from the copy the site published last time, so a run
 takes seconds once caught up. The fund budget follows the fund's rule (at most twice what came in since the last
 payout), with the balance on payout day estimated the way kfs.koinscan.com does. Votes are raw total / 1e8 / 20

@@ -71,7 +71,7 @@ test('build a viewer: every file, the roadmap switched to live, script, CI job, 
   assert.match(r.read('README.md'), /\[Page\]\(https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/kit-check\/\), \[code\]\(tools\/kit-check\/\) \| Wallet \| tool \| live \|\n/);
   assert.equal(JSON.parse(r.read('package.json')).scripts['test:kit-check'], 'node --test tools/kit-check/e2e/kit-check.e2e.js');
   assert.match(r.read('CLAUDE.md'), /npm run test:kit-check # Kit check: the page in a browser, with a pretend node \(needs Playwright's Chromium\)\n```/);
-  assert.match(r.read('.github/workflows/ci.yml'), /\n  kit-check:\n[\s\S]*- run: npm run test:kit-check\n$/);
+  assert.match(r.read('.github/workflows/ci.yml'), /\n {2}chain-\d+:\n(?:(?!\n {2}[a-z0-9-]+:\n)[\s\S])*- name: "Kit check page"\n {8}timeout-minutes: 15\n {8}run: npm run test:kit-check\n$/);
   assert.match(r.read('scripts/build-site.js'), /'tools\/kit-check\/src',\n\];/);
   assert.match(r.read('docs/README.md'), /- \[Kit check\]\(research\/kit-check\.md\)/);
   assert.match(r.read('docs/research/kit-check.md'), new RegExp(`^## Item ${item.number}: Kit check$`, 'm'));
@@ -156,7 +156,7 @@ test("names with quotes and colons stay valid in the CI file", (t) => {
   const r = copy(t);
   r.run('plan', 'kit-check', ...PLAN, '--name', "Sam's tool: #1 & more");
   r.run('kit-check');
-  assert.match(r.read('.github/workflows/ci.yml'), /    name: "Sam's tool: #1 & more page \(ubuntu-latest\)"\n/);
+  assert.match(r.read('.github/workflows/ci.yml'), /      - name: "Sam's tool: #1 & more page"\n/);
 });
 
 test('an upgrade item is built inside the tool it upgrades, not as a new page', (t) => {

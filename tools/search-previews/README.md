@@ -12,7 +12,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/search-previews/
   link shows. `npm run search-previews -- --check` (and `npm test`) fail when a page is out of date: run it whenever
   `site/tools.json` gains a live page.
 - `npm run search-previews -- feeds` writes `site/new-on-koinos/feed.xml` and `site/this-week/feed.xml` from the
-  lists the Pages build has just made (git-ignored; the Pages build runs it every 30 minutes).
+  lists the Pages build has just made (git-ignored; the Pages build runs it every hour).
 - `npm run search-previews:image` redraws `site/assets/share-card.png` (1200 x 630) with Playwright's Chromium.
 
 ## Tests

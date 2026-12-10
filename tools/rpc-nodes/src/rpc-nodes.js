@@ -2,7 +2,7 @@
 // read-only failover client. Works in browsers and in Node.js 22+ (plain fetch, no dependencies).
 //
 // The list of nodes is the health board's reviewed list (site/health-board/nodes.json). The health
-// board's scheduled GitHub check (every 30 minutes) also writes the ranked file this tool defines,
+// board's scheduled GitHub check (every hour) also writes the ranked file this tool defines,
 // rpc-nodes.json (format koinos-rpc-nodes/1), published at PUBLISHED_URL. An app reads it, takes the
 // node order, and falls back to the next node when one fails (koilib-fixes' TimeoutProvider does
 // that safely, writes included; createReadClient below does it for reads).

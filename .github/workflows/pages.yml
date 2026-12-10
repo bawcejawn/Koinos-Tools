@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
   schedule:
-    # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
+    # Fresh data every hour for the health board, the public node list (site/rpc-nodes/),
     # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/), This week on Koinos (site/this-week/) and the checked scam reports (site/report-scam/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
-    - cron: '13,43 * * * *'
+    - cron: '13 * * * *'
   workflow_dispatch:
 
 permissions:

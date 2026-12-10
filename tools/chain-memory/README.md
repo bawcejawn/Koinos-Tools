@@ -44,7 +44,7 @@ hand-checked lessons in [`facts/gotchas.json`](facts/gotchas.json). People downl
 any other AI helper. No network: it reads only this repo's files.
 
 - `npm run ai-facts` writes into `site/lib/chain-memory/mainnet/`; `--memory <dir>` reads (and writes next to) a
-  refreshed memory, which is what the Pages build does every 30 minutes; `--out <dir>` picks another folder.
+  refreshed memory, which is what the Pages build does every hour; `--out <dir>` picks another folder.
 - To add a lesson: add it to `facts/gotchas.json` with an `id`, a `topic`, a one- or two-sentence `fact` and the
   `source` file in this repo that shows it. `tools/chain-memory/test/ai-facts.test.js` refuses a lesson without
   a real source, markup in the text, or a repeated id.

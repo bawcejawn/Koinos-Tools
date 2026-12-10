@@ -9,7 +9,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/
 - `src/cli.js` (`npm run new-on-koinos`, no network) reads chain memory (`tools/chain-memory`) and this site's
   own files: known contracts, the verified token list, the contract audit, same-name tokens and the token grades.
   It writes the last 30 days of uploads (at most 500) to `site/new-on-koinos/new.json` (`koinos-new-on-chain/1`).
-  The Pages build runs it every 30 minutes, right after the chain memory refresh and the token grades.
+  The Pages build runs it every hour, right after the chain memory refresh and the token grades.
 - `src/new-on-koinos.js` (browser-safe): the list builder, its check (`validateNewList`), and what the page does
   with it. Kinds: `token`, `contract`, `pool` (a KoinDX pool share) and `upgrade` (a new upload to an existing
   contract). Warning signs: a name another token already uses, the name of a coin from another chain, code no

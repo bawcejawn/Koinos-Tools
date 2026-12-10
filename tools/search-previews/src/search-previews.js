@@ -151,7 +151,7 @@ export function mondayOf(time) {
 
 /**
  * RSS for This week on Koinos, from the page's summary (summarizeWeek of tools/this-week). One entry per calendar week,
- * so a reader sees one new item a week, not one every 30 minutes; its numbers are the latest for that week.
+ * so a reader sees one new item a week, not one every hour; its numbers are the latest for that week.
  */
 export function thisWeekFeed(summary, base = SITE_URL) {
   const page = urlOf('this-week', base);

@@ -1,5 +1,5 @@
 // Refillable easter eggs (item 128): draws a small 🥚 on a page when this site's egg basket has an egg hiding there.
-// It reads only egg-hunt/eggs.json from this site (made every 30 minutes by the Pages build, read only), never a
+// It reads only egg-hunt/eggs.json from this site (made every hour by the Pages build, read only), never a
 // node, and never the wallet. Text only. Tapping the egg opens the egg hunt page on that egg.
 // Loaded by site/assets/wallet.js on every page.
 

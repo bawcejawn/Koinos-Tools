@@ -1,4 +1,4 @@
-// The scheduled health check (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
+// The scheduled health check (run by .github/workflows/pages.yml every hour, and by anyone):
 //   npm run health-board -- --out site/health-board/data [--previous <history.json URL or file>]
 //                           [--plan issue-plan.json] [--issue-open] [--blocks 1000] [--page-url <url>]
 //                           [--rpc-out site/rpc-nodes/data/rpc-nodes.json]

@@ -180,6 +180,8 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   const words = type === 'app' ? 'the page in a browser with a stand-in Kondor and a pretend node' : 'the page in a browser, with a pretend node';
   files.write('CLAUDE.md', insertBefore(claude, '## Commands\n\n```sh\n', '```\n', `npm run ${script} # ${tool.name}: ${words} (needs Playwright's Chromium)\n`, 'CLAUDE.md'));
   const ci = files.read('.github/workflows/ci.yml');
+  // The file ends inside the last shared end-to-end job (chain-N), so the new step joins that job.
+  if (!/\n {2}(?:pages|chain)-\d+:\n(?:(?!\n {2}[a-z0-9-]+:\n)[\s\S])*$/.test(ci)) throw new Error('.github/workflows/ci.yml must end with a shared end-to-end job (pages-N or chain-N)');
   files.write('.github/workflows/ci.yml', `${ci.replace(/\n*$/, '\n')}${T.ciJob(tool)}`);
 
   // The page loads its code from site/lib (scripts/build-site.js copies these folders).
