@@ -5,33 +5,22 @@
   },
   "buildOrder": [
     "weekly-challenge",
-    "streak-garden",
-    "boss-raid",
-    "word-of-the-block",
-    "scavenger-hunt",
-    "starter-app",
-    "code-cookbook",
-    "installable-app",
-    "own-domain",
+    "partner-links",
+    "qr-maker",
+    "giveaway-mode",
+    "split-bill-calculator",
+    "game-night",
+    "scam-message-check",
+    "got-hacked",
     "sponsor-spots",
     "supporters-wall",
-    "ref-links",
-    "partner-links",
     "auto-posts",
-    "search-previews",
-    "giveaway-mode",
     "secret-santa",
-    "qr-maker",
-    "scam-message-check",
     "proof-of-when",
-    "game-night",
     "scam-text-quiz",
     "certificates",
     "bracket-maker",
-    "split-bill-calculator",
     "classroom-pack",
-    "got-hacked",
-    "report-scam",
     "known-scam-code",
     "wallet-trust",
     "dead-or-alive",
@@ -46,7 +35,6 @@
     "tax-report",
     "token-profile",
     "mana-sponsor",
-    "fairer-report-cards",
     "token-logos",
     "shop-checkout",
     "receipts",
@@ -73,7 +61,8 @@
     "merchant-directory",
     "testnet-faucet",
     "contract-playground",
-    "invoice-tracker"
+    "invoice-tracker",
+    "own-domain"
   ],
   "tools": [
     {
@@ -1356,7 +1345,7 @@
       "tagline": "A calm plan for the worst moment",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "building",
       "summary": "A calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account.",
       "page": null
     },
@@ -1392,7 +1381,7 @@
       "tagline": "One shared goal a week for everyone",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "building",
       "summary": "One shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain.",
       "page": null
     },
@@ -1795,7 +1784,8 @@
       "category": "developer",
       "status": "planned",
       "summary": "The site moves to Carl's own domain on Cloudflare Pages (free, business use allowed), with free privacy-friendly visitor counts. GitHub keeps building and testing; the old address forwards, and the sign preview add-on stays where apps load it.",
-      "page": null
+      "page": null,
+      "parked": "Carl set the name aside on 2026-12-09; it waits for a name he likes."
     },
     {
       "id": "sponsor-spots",
@@ -1843,7 +1833,7 @@
       "tagline": "Trusted services we recommend, clearly marked",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "building",
       "summary": "A short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person.",
       "page": null
     },
@@ -1880,7 +1870,7 @@
       "tagline": "Paste names, pick fair winners anyone can check",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "building",
       "summary": "The raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed.",
       "page": null,
       "upgrades": "raffle"
@@ -1906,7 +1896,7 @@
       "tagline": "Make a QR code for any link or text",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "building",
       "summary": "Pay me links can make a QR code for any link or text too, not only payments, with \"get paid in KOIN\" one click away.",
       "page": null,
       "upgrades": "pay-links"
@@ -1919,7 +1909,7 @@
       "tagline": "Paste a text or link and see the warning signs",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "building",
       "summary": "Official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto.",
       "page": null,
       "upgrades": "official-links"
@@ -1944,7 +1934,7 @@
       "tagline": "Coin flip, dice, teams and turns, fair for everyone",
       "kind": "upgrade",
       "category": "play",
-      "status": "planned",
+      "status": "building",
       "summary": "Fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed.",
       "page": null,
       "upgrades": "fair-game-helpers"
@@ -1995,7 +1985,7 @@
       "tagline": "Split a bill with friends, no wallet needed",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "building",
       "summary": "Split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button.",
       "page": null,
       "upgrades": "split-bill"
