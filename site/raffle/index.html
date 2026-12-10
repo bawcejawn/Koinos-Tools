@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="rules.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="santa.js"></script>
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
@@ -132,6 +133,56 @@
       <div class="code"><button type="button" class="copy" data-copy="result">Copy</button><pre id="result"></pre></div>
     </div>
     </section>
+    </section>
+
+    <section class="santa-card" id="santa" aria-labelledby="santa-title">
+    <h2 id="santa-title">🎅 Secret Santa draw</h2>
+    <p>A fair gift draw for a family, a class or an office. Everyone gets their own link that shows only who they
+      give to. The matches come from Koinos blocks that do not exist yet when you lock the names, so nobody, not even
+      you, can pick them. No wallet and no sign-up.</p>
+    <div id="santa-person" hidden>
+      <p class="santa-you">Hi <strong id="santa-you"></strong>, you give a gift to:</p>
+      <p class="santa-to" id="santa-to"></p>
+      <p id="santa-person-status" class="result" role="status"></p>
+    </div>
+    <div id="santa-check" hidden>
+      <table>
+        <thead><tr><th>Gives</th><th></th><th>To</th></tr></thead>
+        <tbody id="santa-pairs"></tbody>
+      </table>
+      <p id="santa-check-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <div id="santa-organizer">
+      <ol class="steps">
+        <li>Type everyone's name and press <strong>Lock the names</strong>.</li>
+        <li>Post the message it gives you in your group chat right away.</li>
+        <li>After about 5 minutes, press <strong>Make everyone's links</strong> and send each person their own link.</li>
+      </ol>
+      <div class="form">
+        <label for="santa-names">Names, one per line</label>
+        <textarea id="santa-names" rows="6" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Cleo"></textarea>
+        <button type="button" id="santa-lock">Lock the names</button>
+      </div>
+      <p id="santa-lock-status" class="result" role="status" aria-live="polite"></p>
+      <div id="santa-lock-box" hidden>
+        <p>Post this in your group chat now:</p>
+        <div class="code"><button type="button" class="copy" data-copy="santa-message">Copy</button><pre id="santa-message"></pre></div>
+        <p><button type="button" id="santa-draw" disabled>Make everyone's links</button></p>
+        <p id="santa-draw-status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <details id="santa-links-box" hidden>
+        <summary>Everyone's links</summary>
+        <p class="hint">Each link holds that person's match. Send each one privately, and don't open them yourself if you
+          are playing too. (Or let someone who is not playing run the draw.)</p>
+        <ul id="santa-links" class="santa-links"></ul>
+      </details>
+      <details id="santa-after" hidden>
+        <summary>After the party: prove it was fair</summary>
+        <p class="hint">This link shows every match and lets anyone check them against the blocks and the message you
+          posted. Share it only when the gifts are given.</p>
+        <div class="code"><button type="button" class="copy" data-copy="santa-check-link">Copy</button><pre id="santa-check-link"></pre></div>
+      </details>
+    </div>
     </section>
 
     <h2>Code example</h2>

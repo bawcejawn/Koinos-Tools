@@ -59,6 +59,7 @@
     "test:dao-voting": "npm run build:dao-contract && npm run build:token-contract && node --test tools/dao-voting/e2e/dao-voting.e2e.js",
     "raffle": "node tools/raffle/src/cli.js",
     "test:raffle": "node --test tools/raffle/e2e/raffle.e2e.js",
+    "test:secret-santa": "node --test tools/raffle/e2e/santa.e2e.js",
     "build:htlc-contract": "npm ci --prefix tools/cross-chain-swap/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/cross-chain-swap/contract",
     "build:htlc-evm": "npm ci --prefix tools/cross-chain-swap/evm --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/cross-chain-swap/evm",
     "test:evm-fuzz": "npm run build:htlc-evm && node --test tools/cross-chain-swap/e2e/evm-fuzz.e2e.js tools/cross-chain-swap/e2e/evm-fee-fuzz.e2e.js tools/cross-chain-swap/e2e/evm-fee-gas.e2e.js && node --test tools/escrow/e2e/evm-escrow.e2e.js && node --test tools/escrow/e2e/evm-board.e2e.js",

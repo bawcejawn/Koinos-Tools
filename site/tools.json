@@ -12,7 +12,6 @@
     "sponsor-spots",
     "supporters-wall",
     "auto-posts",
-    "secret-santa",
     "proof-of-when",
     "scam-text-quiz",
     "certificates",
@@ -1880,9 +1879,9 @@
       "tagline": "A fair gift draw where each person sees only their match",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {

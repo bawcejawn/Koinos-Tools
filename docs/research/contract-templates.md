@@ -189,3 +189,21 @@ send that part to a server), when the link stays under 7,000 characters (about 5
 list; one press of Draw gives the same winners. The fingerprint posted before the start block is still what proves
 the list was not changed (`tools/raffle/src/share.js`). Opened links unpack to at most 5 MB and must be UTF-8, so a
 crafted link cannot hang the page.
+
+## Item 158: Secret Santa draw
+
+**Real-world use.** Families, classes and offices draw names for a gift swap and want nobody (the organizer too) to
+be able to fix who gets whom, and each person to learn only their own match. No wallet, no sign-up.
+
+**What exists (checked 2026-12-10).** Secret Santa sites (Elfster, DrawNames and similar) draw on their own server and
+need an email for every person; nobody can check the draw afterwards. Paper slips in a hat can't be checked either.
+
+**What we built.** A Secret Santa card on the raffle page (`tools/raffle/src/santa.js`, `site/raffle/santa.js`). The
+organizer types the names; the page makes a random 16-byte secret code and posts a fingerprint
+(SHA-256 of `koinos-secret-santa v1`, the code and the sorted names) with a start block about a minute ahead. Once the
+5 blocks from the start block are irreversible, everyone is shuffled with the raffle's unbiased WinFairly v1 number
+stream (seeded from the fingerprint and those block ids) and each person gives to the next one in the circle: nobody
+draws themselves. Each person's link holds only their own match, after `#` (never sent to a server), so without the
+code nobody can work out the others. After the party the check link (names, code, start block) lets anyone see every
+match and check it against the posted fingerprint and the blocks. Honest limit: the organizer's page can show every
+link; the page keeps them folded and says to let someone who is not playing run the draw.
