@@ -178,6 +178,19 @@ jobs:
         run: >-
           npm run token-grades -- --memory site/lib/chain-memory/mainnet --out site/token-grades/grades.json
           --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
+      # READ ONLY: the supporters wall on the tip jar page (site/tip-jar/supporters.json): everyone who tipped the donate
+      # address 1 KOIN or more in the last 30 days, with their @name, from the public nodes. The published file is put in
+      # place first, so if the update fails the same wall is published again.
+      - name: Supporters wall, the published file (read only)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: curl -fsS --max-time 30 --retry 3 "$BASE/tip-jar/supporters.json" -o site/tip-jar/supporters.json || rm -f site/tip-jar/supporters.json
+      - name: Supporters wall (read only)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npm run supporters-wall -- --out site/tip-jar/supporters.json
       # READ ONLY: the eggs of this site's egg basket that hide on a page (site/egg-hunt/eggs.json), so each page can
       # draw its egg with no node read. With no basket yet it writes an empty list; if it fails, the repo's file is published.
       - name: Egg hunt, where the eggs hide (read only)

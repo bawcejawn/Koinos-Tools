@@ -10,7 +10,6 @@
     "scam-message-check",
     "got-hacked",
     "sponsor-spots",
-    "supporters-wall",
     "auto-posts",
     "proof-of-when",
     "certificates",
@@ -1800,9 +1799,9 @@
       "tagline": "Everyone who tips is thanked by name for a month",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up.",
-      "page": null,
+      "page": "tip-jar",
       "upgrades": "tip-jar"
     },
     {

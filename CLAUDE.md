@@ -289,6 +289,7 @@ npm run names:recheck # check the Nicknames contract on mainnet still answers as
 npm run test:pay-links # pay me links end to end: real payments with a memo on a local chain, a tampering wallet caught, plus its page and QR codes for any text (needs Docker)
 npm run test:split-bill # split the bill page in a browser, with a pretend node: split, who has paid, Pay my share links (needs Playwright's Chromium)
 npm run test:tip-jar # tip jar page in a browser, with a pretend node: the one-line button, picking a tip, the Pay me link it opens (needs Playwright's Chromium)
+npm run supporters-wall # the tip jar's supporters wall: who tipped the donate address 1 KOIN or more in the last 30 days, with @names (read only; the Pages build runs it)
 npm run test:wallet-proof # prove I own this wallet in a browser, with a stand-in Kondor: ask, sign, check, tampered proofs caught (needs Playwright's Chromium)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
 npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)

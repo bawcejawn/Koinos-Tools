@@ -77,6 +77,7 @@
     "test:pay-links": "node --test tools/pay-links/e2e/pay-links.e2e.js tools/pay-links/e2e/qr-any.e2e.js",
     "test:split-bill": "node --test tools/split-bill/e2e/split-bill.e2e.js",
     "test:tip-jar": "node --test tools/tip-jar/e2e/tip-jar.e2e.js",
+    "supporters-wall": "node tools/tip-jar/src/supporters-cli.js",
     "test:wallet-proof": "node --test tools/wallet-proof/e2e/wallet-proof.e2e.js",
     "test:token-report-card": "node --test tools/token-report-card/e2e/token-report-card.e2e.js",
     "test:liquidity-positions": "node --test tools/liquidity-positions/e2e/liquidity-positions.e2e.js",
