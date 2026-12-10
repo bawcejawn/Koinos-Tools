@@ -133,10 +133,10 @@ already has, and link to it or build on it rather than copy it.
 | 102 | 111 | Fair game helpers: a small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged. [Page](https://bawcejawn.github.io/Koinos-Tools/fair-game-helpers/), [code](tools/fair-game-helpers/) | Developer | tool | live |
 | 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. [Page](https://bawcejawn.github.io/Koinos-Tools/game-kit/), [code](tools/game-kit/) | Developer | tool | live |
 | 104 | 113 | Why won't it send?: one page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana. [Page](https://bawcejawn.github.io/Koinos-Tools/why-wont-it-send/), [code](tools/why-wont-it-send/) | Wallet | tool | live |
-| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | planned |
+| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | building |
 | 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
 | 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
-| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | planned |
+| 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. | Play | tool | building |
 | 109 | 118 | Koinos Wrapped: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: A year-in-review card for any wallet: actions, tokens, streaks and badges, ready to share. | Wallet | tool | removed |
 | 110 | 119 | Spot the fake: ten quick rounds: two tokens or addresses side by side, pick the real one. Uses real look-alikes from the token list. [Page](https://bawcejawn.github.io/Koinos-Tools/spot-the-fake/), [code](tools/spot-the-fake/) | Play | tool | live |
 | 111 | 120 | Koinos trivia daily: five quick questions about Koinos each day. Free in the browser, each answer with why and where the fact comes from. [Page](https://bawcejawn.github.io/Koinos-Tools/trivia-daily/), [code](tools/trivia-daily/) | Play | tool | live |
@@ -179,96 +179,86 @@ already has, and link to it or build on it rather than copy it.
 | 148 | 157 | Giveaway picker, no wallet needed: the raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed. Upgrade to Raffle and giveaway with provably fair winners. [Page](https://bawcejawn.github.io/Koinos-Tools/raffle/), [code](tools/raffle/src/share.js) | Make your own | upgrade | live |
 | 149 | 158 | Secret Santa draw: the raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | planned |
 | 150 | 159 | QR codes for anything: pay me links can make a QR code for any link or text too, not only payments, with "get paid in KOIN" one click away. Upgrade to Pay me links. [Page](https://bawcejawn.github.io/Koinos-Tools/pay-links/), [code](tools/pay-links/src/qr-text.js) | Wallet | upgrade | live |
-| 151 | 160 | Is this message a scam?: official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto. Upgrade to Official links. | Wallet | upgrade | planned |
+| 151 | 160 | Is this message a scam?: official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto. Upgrade to Official links. | Wallet | upgrade | building |
 | 152 | 161 | Proof of when: drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it on that date. Mana paid by a sponsor, no wallet needed. Reuses the lock-a-fingerprint code from Fair game helpers and sits next to Prove I own this wallet. | Wallet | tool | planned |
-| 153 | 162 | Game night helpers: fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed. Upgrade to Fair game helpers. | Play | upgrade | planned |
+| 153 | 162 | Game night helpers: fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed. Upgrade to Fair game helpers. | Play | upgrade | building |
 | 154 | 163 | Scam text quiz: spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score. Upgrade to Spot the fake. | Play | upgrade | planned |
 | 155 | 164 | Certificates for classes and events: a teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain. | Make your own | tool | planned |
 | 156 | 165 | Bracket maker: the raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | planned |
-| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. | Wallet | upgrade | planned |
+| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. | Wallet | upgrade | building |
 | 158 | 167 | Classroom pack: a printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game. | Wallet | guide | planned |
 
 ### Build order
 
 Numbers never move, so what gets built next is its own list: `buildOrder` in [`site/tools.json`](site/tools.json)
-(the roadmap page shows it, and a test keeps this list the same). Carl set it on 2026-12-09, after the audit:
+(the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it on
+2026-12-09, after the audit, and it was brought up to date on 2026-12-10:
 
-- 1 to 5 are games that are already built and waiting to merge, one at a time.
-- 6 to 8 are builders and reach, which Carl put first, then 9 to 26: money and reach (all approved by Carl on 2026-12-09)
-  and tools for people outside crypto, built as modes of tools we already have wherever one fits, so nothing is built twice.
+- 1 to 6 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
+- Then the rest of money and reach (all approved by Carl on 2026-12-09) and the tools for people outside crypto,
+  built as modes of tools we already have wherever one fits (each "upgrade" names its tool), so nothing is built twice.
 - Then his numbered list, his "more ideas", and his brand new ideas, in his order.
+- Our own web address (#150) is parked at the end: Carl set the name aside on 2026-12-09.
 - Ideas that had not been started were dropped (shown as removed above; their numbers stay).
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
 1. 🏁 Weekly challenge (#117)
-2. 🌱 Streak garden (#122)
-3. 🐉 Boss raid (#123)
-4. 🔤 Word of the block (#124)
-5. 🗺️ Chain scavenger hunt (#125)
-6. 🚀 Starter app (#101)
-7. 📖 Code cookbook (#102)
-8. 📱 Install the hub as an app (#129)
-9. 🌐 Our own web address (#150)
-10. 📣 Sponsor spots (#151)
-11. 💛 Supporters wall (#152)
-12. 🔗 A Few Pools links everywhere, counted (#153)
-13. 🤝 Partner links (#154)
-14. 📬 This week, posted for you (#155)
-15. 🔎 Found in search, nice when shared (#156)
-16. 🎅 Secret Santa draw (#158)
-17. 🕵️ Is this message a scam? (#160)
-18. ⏱️ Proof of when (#161)
-19. 🎲 Game night helpers (#162)
-20. 📵 Scam text quiz (#163)
-21. 🎓 Certificates for classes and events (#164)
-22. 🏆 Bracket maker (#165)
-23. 🧮 Split the bill, plain calculator (#166)
-24. 🍎 Classroom pack (#167)
-25. 🚨 I think I got hacked (#114)
-26. 🚨 Report a scam (#71)
-27. 🧬 Same code as a known scam (#74)
-28. 🤝 Wallet trust check (#73)
-29. 💤 Dead or alive? (#67)
-30. ⚠️ Price impact warning (#94)
-31. 💹 Price history for any token (#91)
-32. 🗝️ Old KoinDX pool shares finder (#95)
-33. 🏆 Top tokens this week (#93)
-34. 📈 Price alerts (#83)
-35. 🗓️ Daily wallet summary (#84)
-36. 🖼️ Share cards (#115)
-37. 🏭 Producer report cards (#98)
-38. 📊 Yearly tax report (#79)
-39. 🪧 Token profile page (#86)
-40. ⛽ Mana sponsor for any app (#130)
-41. 📈 Fairer report cards (#131)
-42. 🖼️ Token logos (#87)
-43. 🛒 Shop checkout screen (#77)
-44. 🧾 Receipts (#78)
-45. ☀️ Koinos morning page (#116)
-46. 🗳️ Governance alerts (#100)
-47. 🪙 KOIN supply over time (#99)
-48. 🏦 Treasury view (#90)
-49. 📸 Holder snapshot at a block (#88)
-50. 🧩 Event decoder (#103)
-51. ⚖️ Token compare (#132)
-52. 🗓️ Unlock calendar (#133)
-53. 🚦 Network health light (#134)
-54. 🧭 Journeys (#135)
-55. 🗝️ Backup wallet (#136)
-56. 🐋 Big holder moves (#137)
-57. 🔁 Recurring payments (#138)
-58. 🌍 Other languages (#139)
-59. 🛠️ Producer setup checker (#140)
-60. 🧹 Spam token filter (#141)
-61. ⏰ Liquidity lock expiry alerts (#142)
-62. 📢 Project incident banner (#143)
-63. 🐞 Bug bounty board (#144)
-64. 💼 Koinos job board (#145)
-65. 🏪 Merchant directory (#146)
-66. 🚰 Public testnet faucet (#147)
-67. 🧪 Contract playground (#148)
-68. 🧾 Invoice tracker (#149)
+2. 🧮 Split the bill, plain calculator (#166)
+3. 🎲 Game night helpers (#162)
+4. 🕵️ Is this message a scam? (#160)
+5. 🚨 I think I got hacked (#114)
+6. 📣 Sponsor spots (#151)
+7. 💛 Supporters wall (#152)
+8. 📬 This week, posted for you (#155)
+9. 🎅 Secret Santa draw (#158)
+10. ⏱️ Proof of when (#161)
+11. 📵 Scam text quiz (#163)
+12. 🎓 Certificates for classes and events (#164)
+13. 🏆 Bracket maker (#165)
+14. 🍎 Classroom pack (#167)
+15. 🧬 Same code as a known scam (#74)
+16. 🤝 Wallet trust check (#73)
+17. 💤 Dead or alive? (#67)
+18. ⚠️ Price impact warning (#94)
+19. 💹 Price history for any token (#91)
+20. 🗝️ Old KoinDX pool shares finder (#95)
+21. 🏆 Top tokens this week (#93)
+22. 📈 Price alerts (#83)
+23. 🗓️ Daily wallet summary (#84)
+24. 🖼️ Share cards (#115)
+25. 🏭 Producer report cards (#98)
+26. 📊 Yearly tax report (#79)
+27. 🪧 Token profile page (#86)
+28. ⛽ Mana sponsor for any app (#130)
+29. 🖼️ Token logos (#87)
+30. 🛒 Shop checkout screen (#77)
+31. 🧾 Receipts (#78)
+32. ☀️ Koinos morning page (#116)
+33. 🗳️ Governance alerts (#100)
+34. 🪙 KOIN supply over time (#99)
+35. 🏦 Treasury view (#90)
+36. 📸 Holder snapshot at a block (#88)
+37. 🧩 Event decoder (#103)
+38. ⚖️ Token compare (#132)
+39. 🗓️ Unlock calendar (#133)
+40. 🚦 Network health light (#134)
+41. 🧭 Journeys (#135)
+42. 🗝️ Backup wallet (#136)
+43. 🐋 Big holder moves (#137)
+44. 🔁 Recurring payments (#138)
+45. 🌍 Other languages (#139)
+46. 🛠️ Producer setup checker (#140)
+47. 🧹 Spam token filter (#141)
+48. ⏰ Liquidity lock expiry alerts (#142)
+49. 📢 Project incident banner (#143)
+50. 🐞 Bug bounty board (#144)
+51. 💼 Koinos job board (#145)
+52. 🏪 Merchant directory (#146)
+53. 🚰 Public testnet faucet (#147)
+54. 🧪 Contract playground (#148)
+55. 🧾 Invoice tracker (#149)
+56. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://bawcejawn.github.io/Koinos-Tools/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

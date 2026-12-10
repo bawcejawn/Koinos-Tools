@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
+import { CATEGORIES, renderRoadmap, renderRoadmapStep, renderUpNext, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -209,10 +209,30 @@ test('every planned item is in the build order, and the README lists the same or
 
 test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
   const order = registry.buildOrder;
-  const firstNew = order.indexOf('starter-app');
-  assert.deepEqual(order.slice(firstNew, firstNew + 4), ['starter-app', 'code-cookbook', 'installable-app', 'own-domain']);
-  assert.ok(order.indexOf('report-scam') < order.indexOf('known-scam-code'));
+  // The builders went first and are live; report a scam is live before its same-code warning is built.
+  for (const id of ['starter-app', 'code-cookbook', 'installable-app', 'report-scam']) {
+    assert.equal(registry.tools.find((t) => t.id === id).status, 'live', id);
+  }
+  assert.ok(order.includes('known-scam-code'));
   for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
     assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
   }
+});
+
+test('2026-12-10 build order: only what is not live, the open pull requests first, the parked web address last', () => {
+  const order = registry.buildOrder;
+  const of = (id) => registry.tools.find((t) => t.id === id);
+  for (const id of order) assert.notEqual(of(id).status, 'live', `${id} is live, so it leaves the build order`);
+  const building = order.filter((id) => of(id).status === 'building');
+  assert.deepEqual(order.slice(0, building.length), building, 'items being built come first');
+  assert.equal(order.at(-1), 'own-domain');
+  assert.ok(of('own-domain').parked);
+  assert.ok(order.every((id) => !of(id).parked || id === 'own-domain'), 'only the web address is parked');
+});
+
+test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
+  const html = renderUpNext(registry);
+  assert.match(html, /data-next="secret-santa">[^<]*<span class="tag">#158<\/span> <span class="part-of">part of Raffle/);
+  assert.match(html, /data-next="own-domain">.*?<span class="pill pill-parked">Parked<\/span>/);
+  assert.doesNotMatch(html, /data-next="(starter-app|code-cookbook)"/);
 });
