@@ -9,7 +9,6 @@
     "game-night",
     "scam-message-check",
     "got-hacked",
-    "auto-posts",
     "proof-of-when",
     "certificates",
     "known-scam-code",
@@ -1836,9 +1835,9 @@
       "tagline": "The weekly Koinos roundup posted to Telegram and Discord",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Every week a GitHub Action posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
-      "page": null,
+      "page": "this-week",
       "upgrades": "this-week"
     },
     {

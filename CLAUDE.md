@@ -340,6 +340,7 @@ npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with 
 npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
+npm run auto-post -- --week <week.json> --dry-run # the weekly Telegram and Discord post from This week on Koinos (the Weekly post workflow sends it on Mondays where Carl set the keys)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
 npm run test:contract-safety # Contract safety check: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run official-links # rebuild site/official-links/links.json from the checked lists (no network; commit the result)
