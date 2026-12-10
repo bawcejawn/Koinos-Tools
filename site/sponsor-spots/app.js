@@ -1,4 +1,4 @@
-// Sponsor spots: the booking page. It reads only this site's own files (spots.json, made by the Pages build, and
+// Sponsor spots: the booking page. It reads only this site's own files (spots.json, made by a run by hand, and
 // tools.json) and never a node or a wallet. Paying is done on the Pay me links page, in the payer's own wallet.
 // Everything is shown with textContent.
 

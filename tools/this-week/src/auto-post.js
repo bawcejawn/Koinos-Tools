@@ -1,4 +1,4 @@
-// This week, posted for you (item 155, an upgrade of This week on Koinos): once a week a GitHub Action posts a short
+// This week, posted for you (item 155, an upgrade of This week on Koinos): once a week a run by hand (never a GitHub Action) posts a short
 // "This week on Koinos" to a Koinos Tools Telegram channel and Discord server, with a link back to the page.
 //
 // The text is built only from the site's own week.json, in plain words (no Markdown, no HTML), and names a contract

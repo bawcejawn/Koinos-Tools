@@ -1,5 +1,5 @@
 // The supporters wall on the tip jar page (roadmap item 152): everyone who tipped Koinos Tools in the last 30 days.
-// It reads only this site's own files (tools.json for the donate address, supporters.json made by the Pages build),
+// It reads only this site's own files (tools.json for the donate address, supporters.json made by a run by hand),
 // never a node or a wallet. Everything is shown with textContent.
 
 import { checkWall } from '../lib/tools/tip-jar/src/supporters.js';

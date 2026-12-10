@@ -86,11 +86,10 @@ test('the page refuses a file for another address or a damaged one, and cleans n
   assert.throws(() => checkWall({ ...ok, supporters: Array(101).fill(ok.supporters[0]) }), /damaged/);
 });
 
-test('the Pages build makes the wall every run, read only, keeping the published one if it fails', () => {
+test('the wall is made by hand and comes in by pull request: no GitHub workflow reads the nodes for it', () => {
   const pages = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
-  assert.match(pages, /"\$BASE\/tip-jar\/supporters\.json" -o "\$RUNNER_TEMP\/supporters\.json" && mv "\$RUNNER_TEMP\/supporters\.json" site\/tip-jar\/supporters\.json/);
-  assert.match(pages, /- name: Supporters wall \(read only\)\n\s+continue-on-error: true\n\s+timeout-minutes: 4\n\s+run: npm run supporters-wall -- --out site\/tip-jar\/supporters\.json/);
-  // The repo holds an empty wall (no 404 before the first update); the Pages build replaces it.
+  assert.doesNotMatch(pages, /supporters-wall/);
+  // The repo holds the published wall (empty until the first run).
   const empty = JSON.parse(readFileSync(new URL('../../../site/tip-jar/supporters.json', import.meta.url), 'utf8'));
   assert.deepEqual(checkWall(empty, { jar: JAR }).supporters, []);
 });

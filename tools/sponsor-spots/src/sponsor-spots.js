@@ -6,7 +6,7 @@
 //  1. It opens a "Book a sponsor spot" issue on GitHub (project name, one line, a link, how many weeks).
 //  2. Carl reads it and adds the label "sponsor-approved" (only maintainers can). Nothing shows before that.
 //  3. It pays with the Pay me link on the issue's booking line: KOIN to the donate address, memo pay:<booking id>.
-//  4. The Pages build (`npm run sponsor-spots`, READ ONLY) reads the approved issues and the donate address's history,
+//  4. A run by hand (`npm run sponsor-spots`, READ ONLY) reads the approved issues and the donate address's history,
 //     and puts every paid booking in the queue: it starts the Monday (UTC) after it was paid in full, or when the
 //     one before it ends, and runs for the weeks paid. It writes site/sponsor-spots/spots.json for the pages.
 //  5. Weeks with no booking show A Few Pools and Knode Games on the token pages (Home already has them).

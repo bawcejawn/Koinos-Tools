@@ -1,6 +1,6 @@
-// The sponsor spots file (run by .github/workflows/pages.yml, and by anyone):
+// The sponsor spots file (run by hand; the file comes in by pull request):
 //   npm run sponsor-spots -- --issues <issues.json> [--out site/sponsor-spots/spots.json]
-// <issues.json> is the list of issues labelled sponsor-approved, saved by the Pages build with gh api (read only).
+// <issues.json> is the list of issues labelled sponsor-approved, saved with gh api (read only).
 // READ ONLY: reads the donate address's history from the public mainnet nodes to see which bookings are paid, then
 // writes the file whole (a .part file renamed). Without --out it only prints.
 

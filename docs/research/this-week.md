@@ -27,8 +27,7 @@ payout), with the balance on payout day estimated the way kfs.koinscan.com does.
 **What exists (checked 2026-12-10).** Koinos community channels post news by hand. Bots that post chain numbers
 exist for other chains (whale alerts, daily stats) but run on someone's server.
 
-**What we built.** `tools/this-week/src/auto-post.js` and `.github/workflows/auto-posts.yml`: every Monday at 15:07
-UTC (and by hand), a GitHub Action downloads the published `week.json`, builds a few plain lines (transactions,
+**What we built.** `tools/this-week/src/auto-post.js`, run by hand each week (`npm run auto-post`; on 2026-12-10 its GitHub workflow was removed, since GitHub Actions only test and publish our own code), downloads the published `week.json`, builds a few plain lines (transactions,
 wallets, the three busiest contracts, open Koinos Fund proposals, system changes) and posts them with the link.
 Contract names come only from our own checked lists (`kind: known`); names read from the chain, which anyone can
 pick, and fund proposal titles are left out, and `@`, Markdown and HTML marks are removed. Discord gets

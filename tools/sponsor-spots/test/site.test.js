@@ -55,15 +55,15 @@ test('scripts: this site only; links to other sites open safely', () => {
   for (const dir of ['tools/sponsor-spots/src', 'tools/pay-links/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
 
-test('the booking form asks for nothing private and states the rules; the Pages build keeps the last file', () => {
+test('the booking form asks for nothing private and states the rules; no GitHub workflow reads payments', () => {
   const form = read('.github/ISSUE_TEMPLATE/sponsor-spot.yml');
   assert.match(form, /Never write a private key, seed phrase or password here/);
   assert.match(form, /paying never changes a grade, a warning or a verified mark/);
   assert.doesNotMatch(form, /address|wallet/i, 'no wallet details asked for');
-  const pages = read('.github/workflows/pages.yml');
-  assert.match(pages, /"\$BASE\/sponsor-spots\/spots\.json" -o "\$RUNNER_TEMP\/spots\.json" && mv "\$RUNNER_TEMP\/spots\.json" site\/sponsor-spots\/spots\.json/);
-  assert.match(pages, /issues\?labels=sponsor-approved&state=all/);
-  // The repo holds an empty file (no 404 before the first update); the Pages build replaces it.
+  // GitHub Actions only test and publish our own code (2026-12-10): the spots file is made by hand and comes in by pull request.
+  for (const f of ['.github/workflows/pages.yml', '.github/workflows/ci.yml']) assert.doesNotMatch(read(f), /npm run sponsor-spots/, f);
+  assert.match(read('tools/sponsor-spots/README.md'), /npm run sponsor-spots -- --issues/);
+  // The repo holds the published file (empty until the first booking).
   const empty = JSON.parse(read('site/sponsor-spots/spots.json'));
   assert.deepEqual([empty.format, empty.spots, empty.waiting], ['koinos-tools-sponsor-spots/1', [], []]);
 });

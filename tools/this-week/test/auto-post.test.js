@@ -1,7 +1,7 @@
 // This week, posted for you: the weekly post's text and where it may be sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KOIN, emptyState } from '../src/this-week.js';
@@ -80,15 +80,7 @@ test('the command: --dry-run prints only; a damaged week file posts nothing', as
   await assert.rejects(() => main(['--week', failing], { env: { DISCORD_WEBHOOK_URL: HOOK }, now: NOW, log: () => {}, fetchImpl: async () => ({ ok: false, status: 404 }) }), /did not go out/);
 });
 
-test('the weekly workflow: Mondays and by hand only, read-only token, keys only in the posting step', () => {
-  const wf = readFileSync(new URL('../../../.github/workflows/auto-posts.yml', import.meta.url), 'utf8');
-  assert.match(wf, /on:\n {2}schedule:\n {4}- cron: '7 15 \* \* 1'\n {2}workflow_dispatch:\n/);
-  assert.doesNotMatch(wf, /pull_request|push:/);
-  assert.match(wf, /permissions:\n {2}contents: read\n/);
-  assert.equal([...wf.matchAll(/secrets\./g)].length, 3);
-  const postStep = wf.split('- name: Post it')[1];
-  assert.match(postStep, /TELEGRAM_BOT_TOKEN: \$\{\{ secrets\.TELEGRAM_BOT_TOKEN \}\}/);
-  assert.doesNotMatch(wf.split('- name: Post it')[0], /secrets\./, 'no other step sees a key');
-  assert.match(wf, /persist-credentials: false/);
-  for (const m of wf.matchAll(/uses: ([^\s]+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, 'actions pinned by commit');
+test('no GitHub workflow posts: the weekly post is run by hand (GitHub Actions only test and publish our own code)', () => {
+  const dir = new URL('../../../.github/workflows/', import.meta.url);
+  for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /auto-post|TELEGRAM_BOT_TOKEN|DISCORD_WEBHOOK_URL/, f);
 });

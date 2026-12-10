@@ -1,4 +1,4 @@
-// The supporters wall file (run by .github/workflows/pages.yml, and by anyone):
+// The supporters wall file (run by hand; the file comes in by pull request):
 //   npm run supporters-wall -- [--out site/tip-jar/supporters.json]
 // READ ONLY: reads the donate address's account history and @names from the public mainnet nodes, then writes the
 // file (only whole: a .part file renamed). Without --out it only prints. The donate address is site/tools.json's.

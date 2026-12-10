@@ -1,7 +1,7 @@
 // Supporters wall (item 152, an upgrade of the tip jar): everyone who tipped Koinos Tools in the last 30 days gets
 // their @name (or address) on a wall on the tip jar page, read from the chain. No sign-up, nothing to send us.
 //
-// The Pages build runs `npm run supporters-wall` (READ ONLY): it reads the donate address's account history from the
+// A run by hand, `npm run supporters-wall` (READ ONLY),: it reads the donate address's account history from the
 // public nodes, keeps KOIN transfers INTO it (at least 1 KOIN in total from one wallet in the window; reverted
 // transactions never count), and writes site/tip-jar/supporters.json. The page only reads that file.
 //

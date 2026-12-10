@@ -227,7 +227,7 @@ jar page for 30 days. No sign-up, nothing to send us but the tip itself.
 **What exists (checked 2026-12-10).** Supporter walls on Ko-fi, Buy Me a Coffee and GitHub Sponsors need an account
 and show what the platform records. On Koinos nothing like it exists; the chain already records every tip.
 
-**What we built.** `tools/tip-jar/src/supporters.js`, run by the Pages build (`npm run supporters-wall`, read only):
+**What we built.** `tools/tip-jar/src/supporters.js`, run by hand (`npm run supporters-wall`, read only; GitHub Actions only test and publish our own code):
 it pages back through the donate address's account history on the public nodes until it passes 30 days, keeps KOIN
 transfer events INTO the address (reverted transactions never count, sends out never count), and keeps wallets that
 gave at least 1 KOIN in total in the window. Amounts are left out of the file on purpose: the wall thanks people, it

@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Sponsor spots · Koinos Tools">
-  <meta property="og:description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
+  <meta property="og:description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
   <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/sponsor-spots/">
   <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
+  <meta name="description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
@@ -95,7 +95,7 @@ console.log(spotAt(checkSpots(file), Date.now()));</pre></div>
       <ul>
         <li>Each approved booking has a booking id made from its issue number (<code>Sponsor</code> + base58). Its Pay me
           link sends KOIN to the tip address with the memo <code>pay:&lt;booking id&gt;</code>.</li>
-        <li>With each site update, a GitHub Action reads the approved issues and the tip address's history on the public
+        <li>When the spots are refreshed (run by hand, then published by pull request), a script reads the approved issues and the tip address's history on the public
           nodes (read only), counts what arrived for each booking the way Pay me links does, and writes
           <code>spots.json</code>. Pages only read that file.</li>
       </ul>

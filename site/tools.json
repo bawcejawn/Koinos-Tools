@@ -1782,7 +1782,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
+      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
       "page": "sponsor-spots"
     },
     {
@@ -1832,7 +1832,7 @@
       "kind": "upgrade",
       "category": "network",
       "status": "live",
-      "summary": "Every week a GitHub Action posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
+      "summary": "Every week a run on Carl's computer (never a GitHub Action) posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
       "page": "this-week",
       "upgrades": "this-week"
     },
