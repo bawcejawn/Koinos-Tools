@@ -314,6 +314,7 @@ npm run scan:evm      # Slither static scan of the EVM swap contract (needs Pyth
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 npm run test:secret-santa # Secret Santa draw on the raffle page in a browser with a pretend node: lock, wait for final blocks, one link per person, the check link (needs Playwright's Chromium)
+npm run test:bracket-maker # Bracket maker on the raffle page in a browser with a pretend node: lock, wait for final blocks, byes for top seeds, ticks to a champion, the share link (needs Playwright's Chromium)
 npm run build:token-lock-contract # build the token lock template (used by test:token-lock and the Pages build)
 npm run test:token-lock # token lock end to end: locks, vesting, staking pools with rewards, every rule, its page (needs Docker)
 npm run build:book-rewards-contract # build the picture book's reward token (BUN, FLOUR; used by test:book-rewards)

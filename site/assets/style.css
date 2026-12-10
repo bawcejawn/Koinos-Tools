@@ -1077,3 +1077,14 @@ article.recipe p { margin: 0 0 .4rem; }
 .santa-links { list-style: none; padding: 0; }
 .santa-links li { display: flex; gap: .6rem; align-items: center; margin: .3rem 0; flex-wrap: wrap; }
 #santa-check-link { white-space: pre-wrap; word-break: break-all; }
+.bracket-rounds { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: .5rem; }
+.bracket-round { min-width: 9rem; display: flex; flex-direction: column; justify-content: space-around; gap: .6rem; }
+.bracket-round h3 { font-size: .9rem; margin: 0 0 .3rem; }
+.bracket-match { border: 1px solid var(--border); border-radius: .5rem; display: flex; flex-direction: column; }
+.bracket-match button { background: none; border: 0; border-radius: 0; color: inherit; text-align: left; padding: .35rem .5rem; overflow-wrap: anywhere; }
+.bracket-match button + button, .bracket-match span + span, .bracket-match button + span, .bracket-match span + button { border-top: 1px solid var(--border); }
+.bracket-match span { padding: .35rem .5rem; color: var(--muted); font-style: italic; }
+.bracket-match .won { font-weight: 800; background: var(--soft); box-shadow: inset 3px 0 0 var(--good); }
+.bracket-champion { font-size: 1.6rem; font-weight: 800; }
+#bracket-link { white-space: pre-wrap; word-break: break-all; }
+.bracket-match span.player { font-style: normal; color: inherit; }

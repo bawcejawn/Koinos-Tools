@@ -207,3 +207,21 @@ draws themselves. Each person's link holds only their own match, after `#` (neve
 code nobody can work out the others. After the party the check link (names, code, start block) lets anyone see every
 match and check it against the posted fingerprint and the blocks. Honest limit: the organizer's page can show every
 link; the page keeps them folded and says to let someone who is not playing run the draw.
+
+## Item 165: Bracket maker
+
+**Real-world use.** A game night, a sports day, a school tournament or an office pool wants a knockout bracket where
+nobody (the organizer too) picked who meets whom, and one link everyone can open to see the results so far.
+
+**What exists (checked 2026-12-10).** Bracket sites (Challonge, Brackets Ninja and similar) seed on their own server
+or let the organizer drag names around, and need an account to save; nobody can check the seeding afterwards.
+
+**What we built.** A Bracket maker card on the raffle page (`tools/raffle/src/bracket.js`, `site/raffle/bracket.js`).
+The organizer types the players and posts a fingerprint (SHA-256 of `koinos-bracket v1` and the sorted names) with a
+start block about a minute ahead. Once the 5 blocks from the start block are irreversible, the players are shuffled
+into seed order with the raffle's unbiased WinFairly v1 number stream (seeded from the fingerprint and those block
+ids) and placed in the usual knockout layout (1 meets the last seed, 1 and 2 only in the final); when the count is
+not a power of two the top seeds get the byes. Winners are ticked by hand; changing an earlier result clears the
+later ones that came from it. The share link holds the players, the start block and the ticks after `#` (never sent
+to a server), and anyone who opens it gets the same seeding again from the blocks. Honest limit: the ticks are
+whatever the person sharing the link typed; only the seeding is checkable.

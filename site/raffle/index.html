@@ -24,6 +24,7 @@
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="santa.js"></script>
+  <script type="module" src="bracket.js"></script>
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
@@ -182,6 +183,39 @@
           posted. Share it only when the gifts are given.</p>
         <div class="code"><button type="button" class="copy" data-copy="santa-check-link">Copy</button><pre id="santa-check-link"></pre></div>
       </details>
+    </div>
+    </section>
+
+    <section class="santa-card bracket-card" id="bracket" aria-labelledby="bracket-title">
+    <h2 id="bracket-title">🏆 Bracket maker</h2>
+    <p>A knockout bracket for a game night, a sports day or an office pool. Who meets whom comes from Koinos blocks
+      that do not exist yet when you lock the players, so nobody can rig the draw. Tick the winners as you go and share
+      one link that shows the bracket so far. No wallet and no sign-up.</p>
+    <div id="bracket-organizer">
+      <ol class="steps">
+        <li>Type the players and press <strong>Lock the players</strong>.</li>
+        <li>Post the message it gives you in your group chat right away.</li>
+        <li>After about a minute, press <strong>Make the bracket</strong>, then tick each winner.</li>
+      </ol>
+      <div class="form">
+        <label for="bracket-players">Players or teams, one per line</label>
+        <textarea id="bracket-players" rows="6" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Cleo&#10;Dev"></textarea>
+        <button type="button" id="bracket-lock">Lock the players</button>
+      </div>
+      <p id="bracket-lock-status" class="result" role="status" aria-live="polite"></p>
+      <div id="bracket-lock-box" hidden>
+        <p>Post this in your group chat now:</p>
+        <div class="code"><button type="button" class="copy" data-copy="bracket-message">Copy</button><pre id="bracket-message"></pre></div>
+      </div>
+    </div>
+    <p><button type="button" id="bracket-make" disabled>Make the bracket</button></p>
+    <p id="bracket-status" class="result" role="status" aria-live="polite"></p>
+    <div id="bracket-view" hidden>
+      <p class="hint">Tap a name to tick who won that match. Tap it again to take the tick back.</p>
+      <p id="bracket-champion" class="bracket-champion" hidden></p>
+      <div id="bracket-rounds" class="bracket-rounds"></div>
+      <p>Share the bracket so far (the link holds the players and the ticks; anyone can check the seeding):</p>
+      <div class="code"><button type="button" class="copy" data-copy="bracket-link">Copy</button><pre id="bracket-link"></pre></div>
     </div>
     </section>
 

@@ -15,7 +15,6 @@
     "proof-of-when",
     "scam-text-quiz",
     "certificates",
-    "bracket-maker",
     "classroom-pack",
     "known-scam-code",
     "wallet-trust",
@@ -1968,9 +1967,9 @@
       "tagline": "Tournament brackets with fair seeding",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {

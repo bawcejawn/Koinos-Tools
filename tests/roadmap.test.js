@@ -232,7 +232,7 @@ test('2026-12-10 build order: only what is not live, the open pull requests firs
 
 test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
   const html = renderUpNext(registry);
-  assert.match(html, /data-next="bracket-maker">[^<]*<span class="tag">#165<\/span> <span class="part-of">part of Raffle/);
+  assert.match(html, /data-next="price-alerts">[^<]*<span class="tag">#83<\/span> <span class="part-of">part of Event alert recipes/);
   assert.match(html, /data-next="own-domain">.*?<span class="pill pill-parked">Parked<\/span>/);
   assert.doesNotMatch(html, /data-next="(starter-app|code-cookbook)"/);
 });
