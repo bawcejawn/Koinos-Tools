@@ -56,6 +56,12 @@ MIT licensed. Bundled: koilib, kondor-js and long (pinned builds, their own MIT/
 export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') } = {}) {
   if (!out) throw new TypeError('out is required');
   const site = join(root, 'site');
+  // After `npm run book:forward` (the Pages build), site/book is only a forwarding page: exporting that would make the
+  // book's own site forward to itself forever. Export from a clean checkout, before book:forward.
+  const index = join(site, 'book', 'index.html');
+  if (!existsSync(index) || isForwardPage(readFileSync(index, 'utf8')) || !existsSync(join(site, 'book', 'chapters.js'))) {
+    throw new Error('site/book is the forwarding page, not the book (book:forward ran here). Export the book from a clean checkout, before book:forward.');
+  }
   for (const f of LIB) {
     if (!existsSync(join(lib, f))) throw new Error(`lib/${f} is missing: run "npm run build:site" first`);
   }
@@ -90,6 +96,7 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   writeFileSync(join(out, 'LICENSE'), readFileSync(join(root, 'LICENSE'), 'utf8'));
   writeFileSync(join(out, '.nojekyll'), '');
   written.push('README.md', 'LICENSE', '.nojekyll');
+  if (isForwardPage(readFileSync(join(out, 'index.html'), 'utf8'))) throw new Error('the exported book index.html forwards elsewhere: refusing');
   return written.sort();
 }
 
@@ -97,6 +104,11 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
 // the book makes a new copy and the old one is deleted. Pages are fetched fresh first and the copy is used
 // only without internet, so readers always get the newest book when online. Only this site's own files are
 // kept: nothing from other sites, and never the guest wallet (it lives in localStorage, not in requests).
+/** True for a page that sends the reader elsewhere (the forwarding page). */
+export function isForwardPage(html) {
+  return /<meta[^>]+http-equiv=["']?refresh/i.test(String(html));
+}
+
 export function serviceWorker(out, files) {
   const keep = files.filter((f) => !f.startsWith('.') && f !== 'sw.js').sort();
   const hash = createHash('sha256');

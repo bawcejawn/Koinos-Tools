@@ -9,7 +9,10 @@ test('build:pages runs every npm step of the Pages build, in the same order, and
   const build = yml.slice(yml.indexOf('\n  build:'));
   const inYml = [...build.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]).filter((n) => n !== 'scam-reports');
   const names = STEPS.map((s) => (Array.isArray(s) ? s[0] : s));
-  assert.deepEqual(names, inYml);
+  const own = ['book:export', 'pocket-signer:export']; // the two other sites, not part of the Koinos Tools Pages build
+  assert.deepEqual(names.filter((n) => !own.includes(n)), inYml);
+  // The book must be exported before book:forward replaces site/book with a forwarding page.
+  for (const n of own) assert.ok(names.indexOf(n) < names.indexOf('book:forward'), n);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['build:pages'], 'node scripts/build-pages.js');
   for (const n of names) assert.ok(pkg.scripts[n], n);
