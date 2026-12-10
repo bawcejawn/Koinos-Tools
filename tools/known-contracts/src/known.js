@@ -10,7 +10,7 @@ import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
 export const STANDARD = 'koinos-known-contracts/1';
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const KINDS = Object.freeze(['pools', 'baskets', 'votes', 'router', 'order-book', 'staking', 'locks', 'token', 'name-service', 'other']);
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/known-contracts/mainnet.json';
+export const SITE_URL = 'https://koinos-tools.pages.dev/known-contracts/mainnet.json';
 
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const SHA = /^[0-9a-f]{64}$/;

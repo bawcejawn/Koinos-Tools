@@ -172,7 +172,7 @@ test('approvals (item 75): new approvals this address gave, not cancels, not one
   assert.match(all.findings[1].title, /New approval: .* may spend your KOIN/);
   assert.match(all.findings[1].lines[0], new RegExp(`Spender ${app} may now move all of your KOIN \\(no limit\\)`));
   assert.match(all.findings[0].lines[0], /up to 12\.34 TKN/);
-  assert.ok(all.findings[0].lines.some((l) => l === `Not you, or no longer needed? Cancel it: https://bawcejawn.github.io/Koinos-Tools/allowances/?address=${me}`));
+  assert.ok(all.findings[0].lines.some((l) => l === `Not you, or no longer needed? Cancel it: https://koinos-tools.pages.dev/allowances/?address=${me}`));
   assert.match(all.findings[0].link, /^https:\/\/koinosscan\.com\/tx\//);
   assert.deepEqual((await run({ token: tkn })).findings.length, 1);
   assert.deepEqual((await run({ hours: '24' })).findings.length, 3);

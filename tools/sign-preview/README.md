@@ -4,7 +4,7 @@ One line an app adds so its users see, in plain words, what a transaction will d
 wallet signs it**, with **Continue to my wallet** and **Cancel**. Cancel stops the transaction: the
 app's call fails with `TX_PREVIEW_CANCELLED` and the wallet is never asked. It never touches keys.
 
-- **Page (with "Try it"):** https://bawcejawn.github.io/Koinos-Tools/sign-preview/ ([`site/sign-preview/`](../../site/sign-preview/))
+- **Page (with "Try it"):** https://koinos-tools.pages.dev/sign-preview/ ([`site/sign-preview/`](../../site/sign-preview/))
 - **The add-on:** [`site/sign-preview/v1/preview.js`](../../site/sign-preview/v1/preview.js) (frozen; fixes go to `v2/`)
 - **The box:** [`site/sign-preview/v1/frame.html`](../../site/sign-preview/v1/frame.html) and `frame.js`, which use the
   [transaction explainer](../tx-explainer/) and the [wallet safety scanner](../wallet-scanner/) checks.
@@ -15,7 +15,7 @@ Apps that load Kondor with its script tag: add this after it. Copy the exact lin
 `integrity` hash, from the page.
 
 ```html
-<script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-…" crossorigin="anonymous" data-wrap="kondor"></script>
+<script src="https://koinos-tools.pages.dev/sign-preview/v1/preview.js" integrity="sha384-…" crossorigin="anonymous" data-wrap="kondor"></script>
 ```
 
 Any other signer (Kondor from npm, other wallets, a koilib `Signer`): load the same script without
@@ -51,12 +51,12 @@ transactions, `none` for lists only), `data-frame` (where the box is, for a self
 It cannot stop an app that leaves it out or gets around it on purpose: the wallet stays the last word.
 
 **Keep the address working.** Apps pin `v1/preview.js`, which loads the box from
-`https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html`. Never rename the repository,
+`https://koinos-tools.pages.dev/sign-preview/v1/frame.html`. Never rename the repository,
 move the site to a custom domain, or move `v1/`: pinned apps would fall back to the plain box. The
 add-on sends its version (`v: 1`) with each request, so a later box can warn about old copies.
 
-Apps with a Content-Security-Policy need `script-src https://bawcejawn.github.io` and
-`frame-src https://bawcejawn.github.io`.
+Apps with a Content-Security-Policy need `script-src https://koinos-tools.pages.dev` and
+`frame-src https://koinos-tools.pages.dev`.
 
 ## Tests
 

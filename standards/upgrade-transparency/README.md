@@ -4,7 +4,7 @@ An open way for Koinos projects to say, in advance, that a contract will be crea
 for anyone (a wallet, an explorer, a person) to check that what happened on chain matches what was
 said. MIT licensed: anyone may use it.
 
-Live page: https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/
+Live page: https://koinos-tools.pages.dev/upgrade-transparency/
 
 ## Why
 
@@ -69,7 +69,7 @@ chain, not by a promise.
 
 A JSON object. This repository's copy is
 [`site/upgrade-transparency/notices.json`](../../site/upgrade-transparency/notices.json), served at
-https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/notices.json.
+https://koinos-tools.pages.dev/upgrade-transparency/notices.json.
 
 ```json
 {

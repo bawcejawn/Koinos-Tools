@@ -18,7 +18,7 @@ import { uptime } from '../../health-board/src/history.js';
 export { MAINNET_CHAIN_ID, RpcError };
 
 export const RPC_NODES_FORMAT = 'koinos-rpc-nodes/1';
-export const PUBLISHED_URL = 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json';
+export const PUBLISHED_URL = 'https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json';
 // Used when the published file cannot be read: the health board's list, in its own order.
 export const FALLBACK_URLS = Object.freeze(['https://api.koinos.io', 'https://api.koinosblocks.com']);
 export const MAX_AGE_MS = 3 * 3600_000; // an older published file is not trusted for the order

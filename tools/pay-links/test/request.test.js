@@ -84,7 +84,7 @@ test('links round-trip, and damaged links are refused in plain words', async () 
   assert.equal(req.token, KOIN);
   assert.equal(req.name, 'sam-bakery');
   const link = requestLink(req);
-  assert.equal(link, `https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=${SAM}&name=sam-bakery&amount=50&note=Bread+for+Friday&id=${ID}`);
+  assert.equal(link, `https://koinos-tools.pages.dev/pay-links/?to=${SAM}&name=sam-bakery&amount=50&note=Bread+for+Friday&id=${ID}`);
   assert.deepEqual(await readRequestLink(new URL(link).search), req);
   const other = await checkRequest({ to: SAM, token: OTHER_TOKEN, amount: '1.5', id: ID });
   assert.match(requestLink(other, 'http://127.0.0.1:8080/pay-links/#x'), new RegExp(`^http://127\\.0\\.0\\.1:8080/pay-links/\\?to=${SAM}&token=${OTHER_TOKEN}&amount=1\\.5&id=${ID}$`));

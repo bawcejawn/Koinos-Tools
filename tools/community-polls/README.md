@@ -1,7 +1,7 @@
 # Community polls
 
 A free poll for a community: the owner asks questions, and each wallet gives every question one thumbs up or
-down. Page: https://bawcejawn.github.io/Koinos-Tools/community-polls/
+down. Page: https://koinos-tools.pages.dev/community-polls/
 
 - One contract per community. Its owner (a wallet, or a smart wallet such as a 2-of-3 multisig) opens
   questions; nobody else can.

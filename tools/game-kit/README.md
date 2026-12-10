@@ -1,7 +1,7 @@
 # Game kit
 
 Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.
-Page: https://bawcejawn.github.io/Koinos-Tools/game-kit/
+Page: https://koinos-tools.pages.dev/game-kit/
 
 ## How it works
 

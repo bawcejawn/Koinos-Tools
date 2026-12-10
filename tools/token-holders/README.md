@@ -3,7 +3,7 @@
 Who holds a Koinos token, how much is there, and how spread out is it? Reads the chain itself, with no
 indexer or paid service.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/token-holders/ (any token; link to one with `?token=<address>`)
+- **Page:** https://koinos-tools.pages.dev/token-holders/ (any token; link to one with `?token=<address>`)
 - **Code:** [`src/holders.js`](src/holders.js) (reader and math, no dependencies, browser and Node.js),
   [`src/cli.js`](src/cli.js) (command line, saves files and carries on where it stopped).
 

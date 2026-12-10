@@ -1,7 +1,7 @@
 # Cross-chain swaps
 
 Swap coins between two chains without trusting the other person: Koinos and an EVM chain (Ethereum, BNB Chain,
-Base, Arbitrum, OP, Polygon, Avalanche), or two EVM chains with no Koinos side at all (Base and Ethereum, say). Page: https://bawcejawn.github.io/Koinos-Tools/cross-chain-swap/
+Base, Arbitrum, OP, Polygon, Avalanche), or two EVM chains with no Koinos side at all (Base and Ethereum, say). Page: https://koinos-tools.pages.dev/cross-chain-swap/
 
 **Test networks for now.** Mainnets are listed but behind a switch that is **off** (`MAINNET.swaps` in
 `src/chains.js`): no new lock on a mainnet, in the library or on the page. People use these swaps with real coins on

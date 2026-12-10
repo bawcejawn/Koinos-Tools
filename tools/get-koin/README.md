@@ -1,7 +1,7 @@
 # Get KOIN safely
 
 Where to get KOIN, how to move it into a Koinos wallet, and the traps to avoid, in numbered steps.
-Page: https://bawcejawn.github.io/Koinos-Tools/get-koin/
+Page: https://koinos-tools.pages.dev/get-koin/
 
 ## How it works
 

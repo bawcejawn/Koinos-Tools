@@ -1,7 +1,7 @@
 # Fair game helpers
 
 Two small helpers so a game on Koinos can't be rigged: secret moves (commit and reveal) and fair dice or picks from a
-future block. Page: https://bawcejawn.github.io/Koinos-Tools/fair-game-helpers/
+future block. Page: https://koinos-tools.pages.dev/fair-game-helpers/
 
 ## How it works
 

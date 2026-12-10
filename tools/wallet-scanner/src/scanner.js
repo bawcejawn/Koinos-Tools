@@ -360,7 +360,7 @@ function approvedBy(data, ownerBytes) {
 
 // ---- what we know about addresses (from this site's public lists) ----
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_FILES = Object.freeze({
   tokenList: 'token-list/mainnet.json',
   sourceIndex: 'source-verification/records/index.json',

@@ -1,7 +1,7 @@
 # Koinos swap quote standard, version 1
 
 **Status:** draft for community comment, 2026-12-05. **License:** MIT.
-**Reference library:** [tools/swap-quote](../../tools/swap-quote/). **Try it:** https://bawcejawn.github.io/Koinos-Tools/swap-quote/
+**Reference library:** [tools/swap-quote](../../tools/swap-quote/). **Try it:** https://koinos-tools.pages.dev/swap-quote/
 
 ## In plain words
 

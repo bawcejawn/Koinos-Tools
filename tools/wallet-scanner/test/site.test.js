@@ -61,7 +61,7 @@ test('the site build copies the scanner, and the lists it reads are on the site'
   assert.ok(TOOL_SOURCES.includes('tools/wallet-scanner/src'));
   for (const dep of ['tools/upgrade-transparency/src', 'tools/token-list/src']) assert.ok(TOOL_SOURCES.includes(dep), dep);
   for (const path of Object.values(SITE_FILES)) JSON.parse(read(`site/${path}`));
-  assert.equal(SITE_URL, 'https://bawcejawn.github.io/Koinos-Tools/');
+  assert.equal(SITE_URL, 'https://koinos-tools.pages.dev/');
 });
 
 test('the scanner imports nothing but this repo\'s own dependency-free files', () => {

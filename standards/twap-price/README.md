@@ -26,7 +26,7 @@ Files in this folder:
 | [`vectors.json`](vectors.json) | Test numbers: every implementation must give exactly these results |
 
 Reference code: [`tools/twap-price/`](../../tools/twap-price/) (a reader library in JavaScript and a small
-reference contract in AssemblyScript). Live demo: https://bawcejawn.github.io/Koinos-Tools/twap-price/
+reference contract in AssemblyScript). Live demo: https://koinos-tools.pages.dev/twap-price/
 
 ## Why
 

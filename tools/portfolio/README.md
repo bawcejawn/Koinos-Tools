@@ -4,7 +4,7 @@ Every token one or more Koinos wallets hold, added up, with what it is worth in 
 dollars, read from the chain itself. Read only: nothing here signs or sends anything, and no key is
 used. Prices are a guide, not advice.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/portfolio/ ([`site/portfolio/`](../../site/portfolio/))
+- **Page:** https://koinos-tools.pages.dev/portfolio/ ([`site/portfolio/`](../../site/portfolio/))
 
 ## How values are worked out
 

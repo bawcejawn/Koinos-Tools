@@ -2,7 +2,7 @@
 // when its link is shared, the sitemap search engines read, and RSS feeds for New on Koinos and This week.
 // No network: everything is made from site/tools.json and the site's own files. Runs in Node.js 22+ and the browser.
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_NAME = 'Koinos Tools';
 export const IMAGE = 'assets/share-card.png';
 export const IMAGE_ALT = 'Koinos Tools: free tools for everyone on Koinos';

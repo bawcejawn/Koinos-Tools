@@ -72,7 +72,7 @@ export const GRADE_WORDS = Object.freeze({
   F: 'Stay away, or be very careful.',
 });
 
-const SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+const SITE = 'https://koinos-tools.pages.dev/';
 const ISSUE = 'https://github.com/bawcejawn/Koinos-Tools/issues/new';
 /**
  * Fair ways a token's team can raise its grade: each one is a real change anyone can check on chain, or a public

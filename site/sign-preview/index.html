@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Preview before signing, for apps · Koinos Tools">
   <meta property="og:description" content="One line for Koinos apps: show people what a transaction does, in plain words, before their wallet signs it.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/sign-preview/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/sign-preview/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -50,7 +50,7 @@
     <p>For app builders. It takes one line, and it never touches keys.</p>
     <ol class="steps">
       <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
-        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://koinos-tools.pages.dev/sign-preview/v1/preview.js" integrity="sha384-2TGKJiMh6GZBFawgR6NtcmG6EyrodAuYpWWBRxyM4hbkw74mppt8wZRJpwPf1Cku" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
         That is all for apps that use Kondor that way: every transaction from <code>kondor.getSigner()</code> or
         <code>new kondor.KondorSigner()</code> now shows the box first.</li>
       <li>Other wallets, or Kondor from npm: add the same line without <code>data-wrap="kondor"</code>, then wrap
@@ -96,7 +96,7 @@
           <a href="v1/preview.js">preview.js</a> into your app (MIT).</li>
         <li>If the box cannot load (no connection, or your site's Content-Security-Policy blocks it), a plain box says so
           and lets the person cancel or go on. If your site has a policy, add
-          <code>frame-src https://bawcejawn.github.io</code> and <code>script-src https://bawcejawn.github.io</code>.</li>
+          <code>frame-src https://koinos-tools.pages.dev</code> and <code>script-src https://koinos-tools.pages.dev</code>.</li>
         <li>The wallet gets a copy of exactly what the box showed. The box also checks the transaction's id and the
           fingerprint of its operations: if they do not match what is shown, it says so and Continue stays off.</li>
         <li>It also covers <code>signHash</code> (signing raw data nobody can read) with a plain warning box.</li>

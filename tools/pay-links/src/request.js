@@ -22,7 +22,7 @@ export { MAINNET_CHAIN_ID, readChainId };
 
 export const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const TRANSFER_ENTRY = 0x27f576ca; // KCS-4 transfer(from = 1, to = 2, value = 3, memo = 4)
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/pay-links/';
 export const LIMITS = Object.freeze({
   note: 120, // characters
   symbol: 12, // characters of a token's symbol shown

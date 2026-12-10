@@ -10,8 +10,8 @@ import { addressBytes, readFields } from '../../kit/src/chain-read.js';
 import { NICKNAMES_MAINNET, ENTRY, cleanName, nameProblem } from '../../names/src/names.js';
 import { requestLink, newRequestId, parseAmount, formatAmount, KOIN } from '../../pay-links/src/request.js';
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/koinos-card/';
-export const PAY_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/koinos-card/';
+export const PAY_URL = 'https://koinos-tools.pages.dev/pay-links/';
 export const LIMITS = Object.freeze({ name: 32, bio: 140, links: 4, link: 200, names: 20 });
 export const COLORS = Object.freeze(['purple', 'blue', 'green', 'orange', 'pink', 'gray']);
 const KEYS = ['address', 'name', 'bio', 'link', 'color'];

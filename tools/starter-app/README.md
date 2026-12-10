@@ -1,7 +1,7 @@
 # Starter app
 
 A small, tested Koinos app to build on: connect Kondor, read balances, send KOIN with a preview before signing.
-Page: https://bawcejawn.github.io/Koinos-Tools/starter-app/ (with a live demo).
+Page: https://koinos-tools.pages.dev/starter-app/ (with a live demo).
 
 ## Start your own (needs Node.js 22+)
 

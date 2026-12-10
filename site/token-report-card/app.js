@@ -107,7 +107,7 @@ async function run() {
   }
 }
 
-const OUR_SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+const OUR_SITE = 'https://koinos-tools.pages.dev/';
 const isOurs = (href) => href.startsWith(OUR_SITE);
 const localHref = (href) => (isOurs(href) ? `../${href.slice(OUR_SITE.length)}` : href);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;

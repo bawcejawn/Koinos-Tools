@@ -32,7 +32,7 @@ Docker setup it is in the `api` profile).
 
 ```js
 import { decodeCall } from './src/decode.js';
-const abi = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/abi-registry/abis/koin.json')).json();
+const abi = await (await fetch('https://koinos-tools.pages.dev/abi-registry/abis/koin.json')).json();
 await decodeCall(abi, operation.call_contract);
 // { method: 'transfer', readOnly: false, args: { from: '1...', to: '1...', value: '100000000' } }
 ```

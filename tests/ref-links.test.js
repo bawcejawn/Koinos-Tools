@@ -92,7 +92,7 @@ test('startRefLinks tags links on the page now, and links made later when they a
   const now = [anchor('https://afewpools.com/pools.html'), anchor('../pool-depth/'), anchor('https://afewpools.com/?ref=book')];
   const listeners = {};
   const doc = {
-    baseURI: 'https://bawcejawn.github.io/Koinos-Tools/pool-depth/',
+    baseURI: 'https://koinos-tools.pages.dev/pool-depth/',
     querySelectorAll: () => now,
     addEventListener(type, fn, capture) { assert.equal(capture, true); (listeners[type] ??= []).push(fn); },
   };

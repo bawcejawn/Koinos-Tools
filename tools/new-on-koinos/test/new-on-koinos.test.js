@@ -195,7 +195,7 @@ test('the email alert on the page picks the last day and writes a plain issue', 
     assert.match(all.stdout, /gh issue create --repo me\/alerts --title New on Koinos: 2 in the last day --body-file body.md/);
     const body = readFileSync(join(dir, 'body.md'), 'utf8').replace(/\r\n/g, '\n'); // jq on Windows writes CRLF; the alert runs on Linux
     assert.match(body, new RegExp(`^- upgrade: A contract with code nobody else runs \\(${A.plain}\\)\n- contract: A Few Pools pool \\(${A.named}\\)\n`));
-    assert.match(body, /Details: https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/new-on-koinos\//);
+    assert.match(body, /Details: https:\/\/koinos-tools\.pages\.dev\/new-on-koinos\//);
     const risky = go('yes');
     assert.match(risky.stdout, /New on Koinos: 1 in the last day/);
   } finally {

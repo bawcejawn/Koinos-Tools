@@ -16,7 +16,7 @@ import { LATEST_FORMAT, appendHistory, confirmAlerts, emptyHistory, historyEntry
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const DEFAULT_NODES = join(ROOT, 'site', 'health-board', 'nodes.json');
-export const DEFAULT_PAGE = 'https://bawcejawn.github.io/Koinos-Tools/health-board/';
+export const DEFAULT_PAGE = 'https://koinos-tools.pages.dev/health-board/';
 
 // The previous history: from the published site (https only) or a file. A missing file (404) starts
 // a new history; any other failure is retried, then also starts a new one, with a warning.

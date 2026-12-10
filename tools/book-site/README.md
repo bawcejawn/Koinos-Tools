@@ -1,13 +1,13 @@
 # The picture book's own site
 
-Carl, 2026-12-06: the picture book lives at **https://sams-koinos-book.github.io/**, its own site
-(repository `sams-koinos-book/sams-koinos-book.github.io`). Then no other page can read the guest wallet
+Carl, 2026-12-06: the picture book lives at **https://sams-koinos-book.pages.dev/**, its own site
+(repository `sams-koinos-book/sams-koinos-book.pages.dev`). Then no other page can read the guest wallet
 the book keeps in the browser. Every page on one site shares that storage.
 
 - The book's source and all its tests stay here, in `site/book/`.
 - `npm run book:export` writes the site's files to `tools/book-site/out/` (git-ignored). That is the book,
   the wallet bar, the styles, `tools.json` and the pinned koilib/kondor-js/long bundles. Links to tools
-  go to https://bawcejawn.github.io/Koinos-Tools/ (`site/book/where.js`).
+  go to https://koinos-tools.pages.dev/ (`site/book/where.js`).
 - Publishing is automatic: the book repo's workflow (`.github/workflows/publish.yml`) checks out this repo's
   `main`, runs `npm run book:export` and publishes `out/`, when Carl runs it by hand (Actions tab, Run workflow) and on every push there. No timer (2026-12-10: GitHub Actions only test and publish our own code).
 - The book is an app: `site/book/app.webmanifest` and its icons (`npm run book:icons` redraws the PNGs from
@@ -18,6 +18,6 @@ the book keeps in the browser. Every page on one site shares that storage.
 - App stores (Google Play, Apple App Store) are not used: they cost money and need Carl's own accounts. The
   home screen app needs neither.
 - The Koinos Tools Pages build runs `npm run book:forward`, so the old address
-  (bawcejawn.github.io/Koinos-Tools/book/) forwards to the new site.
+  (koinos-tools.pages.dev/book/) forwards to the new site.
 
 Never add another page to the book's site: the guest wallet relies on being alone on its origin.

@@ -1,9 +1,9 @@
-// The picture book's own site (Carl, 2026-12-06): the book is published at https://sams-koinos-book.github.io/,
+// The picture book's own site (Carl, 2026-12-06): the book is published at https://sams-koinos-book.pages.dev/,
 // its own origin, so no other page can read the guest wallet kept in the browser's storage. Its source stays in
 // this repo (site/book/, with all its tests); this script makes the site's files:
 //
 //   node tools/book-site/src/export.js --out tools/book-site/out   the book's site, ready to copy into the
-//                                                                  sams-koinos-book.github.io repository
+//                                                                  sams-koinos-book.pages.dev repository
 //   node tools/book-site/src/export.js --forward site/book          (Pages build only) replaces the book on the
 //                                                                  Koinos Tools site with a page that forwards
 //
@@ -16,8 +16,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-export const BOOK_ORIGIN = 'https://sams-koinos-book.github.io/';
-export const TOOLS_SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const BOOK_ORIGIN = 'https://sams-koinos-book.pages.dev/';
+export const TOOLS_SITE = 'https://koinos-tools.pages.dev/';
 
 // [from (under site/), to (under the book's site)]. The pinned bundles come from site/lib (npm run build:site).
 export const SHARED = [

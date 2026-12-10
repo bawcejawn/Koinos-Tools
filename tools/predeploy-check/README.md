@@ -1,7 +1,7 @@
 # Pre-deploy checklist
 
 Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.
-Page: https://bawcejawn.github.io/Koinos-Tools/predeploy-check/
+Page: https://koinos-tools.pages.dev/predeploy-check/
 
 ## How it works
 

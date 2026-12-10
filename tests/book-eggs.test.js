@@ -38,7 +38,7 @@ test('each egg hides on exactly one tools page, inside a fold, and pages differ'
     const html = readFileSync(new URL(`${found[0]}/index.html`, site), 'utf8');
     const at = html.indexOf(`?egg=${code}"`);
     assert.ok(html.lastIndexOf('<details', at) > html.lastIndexOf('</details>', at), `${code}: inside a <details> fold`);
-    assert.match(html.slice(html.lastIndexOf('<a', at), html.indexOf('</a>', at)), /href="https:\/\/sams-koinos-book\.github\.io\/\?egg=[a-z-]+" target="_blank" rel="noopener"/);
+    assert.match(html.slice(html.lastIndexOf('<a', at), html.indexOf('</a>', at)), /href="https:\/\/sams-koinos-book\.pages\.dev\/\?egg=[a-z-]+" target="_blank" rel="noopener"/);
   }
 });
 

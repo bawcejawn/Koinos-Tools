@@ -1,7 +1,7 @@
 # Code cookbook
 
 Tiny copy-paste recipes for everyday Koinos code (koilib 10.0.0), each one tested on a local chain.
-Page: https://bawcejawn.github.io/Koinos-Tools/code-cookbook/
+Page: https://koinos-tools.pages.dev/code-cookbook/
 
 ## How it works
 

@@ -91,7 +91,7 @@ export function result(game, { best = 0 } = {}) {
     score,
     newBest: score > best,
     lesson,
-    share: `${title}: ${score} points, ${golds} gold taps 🪙\nhttps://bawcejawn.github.io/Koinos-Tools/koin-clicker/`,
+    share: `${title}: ${score} points, ${golds} gold taps 🪙\nhttps://koinos-tools.pages.dev/koin-clicker/`,
   };
 }
 

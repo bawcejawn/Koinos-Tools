@@ -135,8 +135,8 @@ function searchBox() {
 // Pages that live on their own sites (Carl, 2026-12-09: "where is the Pocket wallet?"). Shown in the All tools menu,
 // the hub and the footer, so they are never more than one click away.
 export const OWN_SITES = Object.freeze([
-  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.github.io/' },
-  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
+  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.pages.dev/' },
+  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.pages.dev/' },
 ]);
 
 // The two guides for newcomers, first in the All tools menu and the footer (Carl, 2026-12-09: "the book and the 4 minute guide should be

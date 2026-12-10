@@ -25,7 +25,7 @@
 
   const VERSION = 1;
   const MSG = 'koinos-tx-preview';
-  const OFFICIAL_FRAME = 'https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html';
+  const OFFICIAL_FRAME = 'https://koinos-tools.pages.dev/sign-preview/v1/frame.html';
   const READY_MS = 30000; // how long the frame may take to start (it loads koilib) before the plain box shows
   const AFTER_LOAD_MS = 4000; // the frame loaded but never spoke (an error page): show the plain box soon
   const ENABLE_MS = 1000; // Continue on the plain box waits a moment: no accidental double click

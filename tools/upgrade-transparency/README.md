@@ -3,7 +3,7 @@
 Shows which Koinos contracts are coming or about to change, which changed lately, and who is allowed
 to change them. Read only: nothing here signs or sends anything, and no key is ever used.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/ ([`site/upgrade-transparency/`](../../site/upgrade-transparency/))
+- **Page:** https://koinos-tools.pages.dev/upgrade-transparency/ ([`site/upgrade-transparency/`](../../site/upgrade-transparency/))
 - **Standard:** [`standards/upgrade-transparency/`](../../standards/upgrade-transparency/) (`koinos-upgrade-notice/1`, `koinos-upgrade-watchlist/1`)
 - **Data:** [`notices.json`](../../site/upgrade-transparency/notices.json) (announced new contracts and upgrades) and
   [`watchlist.json`](../../site/upgrade-transparency/watchlist.json) (watched contracts with their last recorded state)

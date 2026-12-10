@@ -15,7 +15,7 @@
 
 import { Signer, utils } from 'koilib';
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/wallet-proof/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/wallet-proof/';
 export const HEADER = 'Koinos wallet proof';
 export const FOOTER = 'Signing this moves no coins and gives no access to the wallet.';
 export const LIMITS = Object.freeze({ note: 140, message: 600, maxAgeHours: 24 });

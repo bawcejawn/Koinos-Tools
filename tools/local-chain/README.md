@@ -4,7 +4,7 @@ One command starts a private Koinos chain on your own computer, with test KOIN a
 Every other tool in this repo is tested on it. It never connects to mainnet or to any other node.
 
 Step-by-step help for Windows beginners is on the website:
-https://bawcejawn.github.io/Koinos-Tools/local-chain/
+https://koinos-tools.pages.dev/local-chain/
 
 ## Quick start
 

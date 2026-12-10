@@ -2,7 +2,7 @@
 
 Everything new on Koinos mainnet, day by day: new tokens, new contracts and upgrades, each in plain words, with
 who made it, its grade when it is a token, and warning signs. Plus a free daily email alert. Roadmap item 65.
-Page: https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/
+Page: https://koinos-tools.pages.dev/new-on-koinos/
 
 ## How it works
 

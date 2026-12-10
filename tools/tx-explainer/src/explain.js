@@ -155,7 +155,7 @@ export function makeContext({ chainId = MAINNET_CHAIN_ID, files = {}, notes = []
  * Reads the ABI registry and its ABI files from this site (or a copy of it). A damaged registry is
  * not used; an ABI file that cannot be read is left out. Returns { registry, abis, notes }.
  */
-export async function loadAbiRegistry(base = 'https://bawcejawn.github.io/Koinos-Tools/', { fetchFn = globalThis.fetch } = {}) {
+export async function loadAbiRegistry(base = 'https://koinos-tools.pages.dev/', { fetchFn = globalThis.fetch } = {}) {
   const notes = [];
   const get = async (path) => {
     const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });

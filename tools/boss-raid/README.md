@@ -2,7 +2,7 @@
 
 One giant monster for a whole community. Every wallet hits it once a UTC day, the damage comes from the block the hit
 lands in, and whoever gives the last hit is the slayer; then a new boss appears.
-Page: https://bawcejawn.github.io/Koinos-Tools/boss-raid/
+Page: https://koinos-tools.pages.dev/boss-raid/
 
 ## How it works
 

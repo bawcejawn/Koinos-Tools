@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="KoinCity stakes viewer · Koinos Tools">
   <meta property="og:description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/koincity-stakes/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -115,7 +115,7 @@
     <p>Read an address's KoinCity stakes and locks from your own code (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readKoinCity } from 'koinos-tools/tools/koincity-stakes/src/stakes.js';
 
-const tokenList = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const tokenList = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const v = await readKoinCity({ url: 'https://api.koinos.io', owner: '1...', tokenList });
 for (const s of v.stakes) console.log(s.words.title, s.words.lines, s.words.flag.text);
 for (const l of v.locks) console.log(l.words.title, l.words.state);</pre></div>

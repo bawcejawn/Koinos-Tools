@@ -4,7 +4,7 @@ One check for any Koinos address: risky allowances, look-alike tokens, and contr
 checked or that can be changed at any time. Each finding says, in plain words, what it means and
 what to do. Read only: nothing here signs or sends anything, and no key is ever used.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/wallet-scanner/ ([`site/wallet-scanner/`](../../site/wallet-scanner/))
+- **Page:** https://koinos-tools.pages.dev/wallet-scanner/ ([`site/wallet-scanner/`](../../site/wallet-scanner/))
 
 ## What it checks
 

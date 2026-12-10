@@ -111,7 +111,7 @@ test('roadmap page loads its script with a strict content policy', () => {
 
 test('hub and README link to the roadmap page', () => {
   assert.match(read('site/index.html'), /href="\.\/roadmap\/"/);
-  assert.ok(read('README.md').includes('https://bawcejawn.github.io/Koinos-Tools/roadmap/'));
+  assert.ok(read('README.md').includes('https://koinos-tools.pages.dev/roadmap/'));
 });
 
 // ---- Keeping the roadmap current (Carl, 2026-12-05) ----

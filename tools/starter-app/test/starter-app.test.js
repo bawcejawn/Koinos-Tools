@@ -45,19 +45,19 @@ test('the template\'s Connect button is the kit\'s, unchanged', () => {
 
 test('the template pins the frozen preview add-on with the same hash as the sign preview page', () => {
   const html = readFileSync(join(TEMPLATE_DIR, 'index.html'), 'utf8');
-  const tag = (s) => s.match(/https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/preview\.js" integrity="(sha384-[^"]+)"/)?.[1];
+  const tag = (s) => s.match(/https:\/\/koinos-tools\.pages\.dev\/sign-preview\/v1\/preview\.js" integrity="(sha384-[^"]+)"/)?.[1];
   assert.ok(tag(html));
   assert.equal(tag(html), tag(read('site/sign-preview/index.html').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')));
   assert.match(html, /data-wrap="kondor"/);
   // Scripts: its own files, then the preview, then the app. Nothing else from other sites.
   const srcs = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['lib/long.js', 'lib/koinos.min.js', 'lib/kondor.min.js', 'https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js', 'app.js']);
+  assert.deepEqual(srcs, ['lib/long.js', 'lib/koinos.min.js', 'lib/kondor.min.js', 'https://koinos-tools.pages.dev/sign-preview/v1/preview.js', 'app.js']);
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /connect-src https:\/\/api\.koinos\.io;/);
-  // Only the preview's own folder on that site, not every repo on bawcejawn.github.io.
-  assert.match(csp, /script-src 'self' 'unsafe-eval' https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
-  assert.match(csp, /frame-src https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
+  // Only the preview's own folder on that site, not the whole koinos-tools.pages.dev site.
+  assert.match(csp, /script-src 'self' 'unsafe-eval' https:\/\/koinos-tools\.pages\.dev\/sign-preview\/v1\/;/);
+  assert.match(csp, /frame-src https:\/\/koinos-tools\.pages\.dev\/sign-preview\/v1\/;/);
 });
 
 test('the template shows chain and typed text as text, never asks for a key, and signs only in the wallet', () => {

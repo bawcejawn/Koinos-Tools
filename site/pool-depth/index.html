@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Pool depth board · Koinos Tools">
   <meta property="og:description" content="How much KOIN is in every KOIN pool on A Few Pools and KoinDX, with a warning when a pool suddenly loses a big part of it. Read only.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/pool-depth/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/pool-depth/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -101,7 +101,7 @@
     <p>Read the same pools from your own code (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { candidates, readDepth } from 'koinos-tools/tools/pool-depth/src/depth.js';
 
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const c = candidates(list);
 const { pools } = await readDepth({ url: 'https://api.koinos.io', afpTokens: c.afpTokens, koindxPairs: c.koindxPairs });
 for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN');</pre></div>

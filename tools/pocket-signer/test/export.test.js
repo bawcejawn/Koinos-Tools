@@ -119,6 +119,16 @@ test('the ?koin= link for test chains only works when the page runs on this comp
 
 test('the address-bar check sits right above the key box, every time', () => {
   const html = readFileSync(join(ROOT, 'tools/pocket-signer/app/index.html'), 'utf8');
-  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.github\.io<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
+  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.pages\.dev<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
   assert.equal(html.match(/address-check/g).length, 1);
+});
+
+test('Cloudflare headers: never in a frame, no opener cut (the Connect wallet link needs it)', async () => {
+  const { HEADERS } = await import('../src/export.js');
+  assert.match(HEADERS, /^\/\*\n/);
+  assert.match(HEADERS, /Content-Security-Policy: frame-ancestors 'none'/);
+  assert.match(HEADERS, /X-Frame-Options: DENY/);
+  assert.match(HEADERS, /X-Content-Type-Options: nosniff/);
+  assert.match(HEADERS, /Referrer-Policy: no-referrer/);
+  assert.doesNotMatch(HEADERS, /Cross-Origin-Opener-Policy/);
 });

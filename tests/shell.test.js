@@ -105,7 +105,7 @@ test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks 
 });
 
 test('the guides come first: the book and the tour together at the top of Home, the menu and the footer', () => {
-  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']);
+  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.pages.dev/', 'https://pocket-signer.pages.dev/']);
   assert.deepEqual(GUIDES.map((g) => g.id), ['book', 'site-tour']);
   assert.ok(TOOLS.some((t) => t.id === 'site-tour'), 'the tour is live');
   const home = read('site/index.html');
@@ -115,7 +115,7 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.ok(home.indexOf('tour-banner') < home.indexOf('What do you want to do?'), 'the guides sit above the task tiles');
   // Pocket Signer is still one click away from Home, but as a plain line, like any other wallet (Carl, 2026-12-09).
   assert.doesNotMatch(home, /pocket-banner/);
-  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.pages\.dev\/" target="_blank" rel="noopener"/);
   const shell = read('site/assets/shell.js');
   // Carl, 2026-12-09: the guides at the top of Home are enough; the top bar on other pages stays slim.
   assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu\)/, 'only All tools in the top bar');

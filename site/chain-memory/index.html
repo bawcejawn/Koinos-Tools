@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Chain memory · Koinos Tools">
   <meta property="og:description" content="Every contract ever uploaded to Koinos mainnet, its code family, tokens and upgrades, as open files anyone can read.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/chain-memory/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/chain-memory/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -99,12 +99,12 @@
       <a class="button secondary" href="../lib/chain-memory/mainnet/koinos-facts.json" download>For apps (JSON)</a>
     </div>
     <p class="hint">Or copy this line into your AI helper's chat:</p>
-    <div class="code"><button type="button" class="copy" data-copy="ai-prompt">Copy</button><pre id="ai-prompt">Before you answer anything about Koinos, read https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/koinos-facts.md and use those addresses and facts instead of guessing.</pre></div>
+    <div class="code"><button type="button" class="copy" data-copy="ai-prompt">Copy</button><pre id="ai-prompt">Before you answer anything about Koinos, read https://koinos-tools.pages.dev/lib/chain-memory/mainnet/koinos-facts.md and use those addresses and facts instead of guessing.</pre></div>
     <ul id="facts-topics" class="facts-topics" aria-label="Lessons in the pack"></ul>
 
     <h2>Code example</h2>
     <p>Read the memory in your own app (Node.js 22 or a browser, no dependencies).</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const base = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const base = 'https://koinos-tools.pages.dev/lib/chain-memory/mainnet/';
 const index = await (await fetch(base + 'contract-index.json')).json();
 const c = index.contracts.find((x) => x.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
 console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.firstUpload.height);</pre></div>

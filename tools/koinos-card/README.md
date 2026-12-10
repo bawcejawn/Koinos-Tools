@@ -1,7 +1,7 @@
 # My Koinos card
 
 A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.
-Page: https://bawcejawn.github.io/Koinos-Tools/koinos-card/
+Page: https://koinos-tools.pages.dev/koinos-card/
 
 ## How it works
 

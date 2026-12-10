@@ -7,11 +7,11 @@ on Koinos, and **which tokens are known copies**. Any wallet, exchange, explorer
 for free.
 
 - The list this project keeps: [`site/token-list/mainnet.json`](../../site/token-list/mainnet.json),
-  served at **https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json** (GitHub Pages sends
+  served at **https://koinos-tools.pages.dev/token-list/mainnet.json** (GitHub Pages sends
   `Access-Control-Allow-Origin: *`, so any website can read it).
 - Code that reads and checks a list, with no dependencies:
   [`tools/token-list/src/token-list.js`](../../tools/token-list/src/token-list.js).
-- A page for people: https://bawcejawn.github.io/Koinos-Tools/token-list/
+- A page for people: https://koinos-tools.pages.dev/token-list/
 - A JSON Schema for editors: [`schema.json`](schema.json). The code's `validateList()` is the full
   check (it also checks things a schema can't, like duplicate addresses and look-alike symbols).
 
@@ -44,7 +44,7 @@ with sources saves everyone the work and catches copies in one place.
   "updated": "2026-12-05",
   "network": "mainnet",
   "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
-  "about": "https://bawcejawn.github.io/Koinos-Tools/token-list/",
+  "about": "https://koinos-tools.pages.dev/token-list/",
   "tokens": [
     {
       "address": "12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh",

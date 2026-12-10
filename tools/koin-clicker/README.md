@@ -2,7 +2,7 @@
 
 Tap a big KOIN coin for 30 seconds. Every tap uses 1 Mana from a bar that refills by itself, so a steady rhythm
 beats mashing, just like sending on Koinos. Now and then the coin turns gold and a tap is worth 5.
-Page: https://bawcejawn.github.io/Koinos-Tools/koin-clicker/
+Page: https://koinos-tools.pages.dev/koin-clicker/
 
 ## How it works
 

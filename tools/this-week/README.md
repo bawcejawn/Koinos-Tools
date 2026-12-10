@@ -3,7 +3,7 @@
 The last 7 days of Koinos in one page: transactions and active wallets, the busiest contracts, Koinos Fund
 proposals and their next payout, the busiest KoinDX pairs, and counts of new contracts (from New on Koinos).
 Moved here from A Few Pools' "This week" page (2026-12-08).
-Page: https://bawcejawn.github.io/Koinos-Tools/this-week/
+Page: https://koinos-tools.pages.dev/this-week/
 
 ## How it works
 

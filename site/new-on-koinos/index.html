@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="New on Koinos · Koinos Tools">
   <meta property="og:description" content="A daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/new-on-koinos/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -98,19 +98,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ONLY_WARNINGS: 'no'   # 'yes' = only new things with a warning sign
         run: |
-          curl -fsS https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/new.json -o new.json
+          curl -fsS https://koinos-tools.pages.dev/new-on-koinos/new.json -o new.json
           since=$(( $(date +%s) * 1000 - 86400000 ))
           pick='.items[] | select(.time &gt;= $s) | select($w != "yes" or (.flags | length) &gt; 0 or .grade == "D" or .grade == "F")'
           n=$(jq --argjson s "$since" --arg w "$ONLY_WARNINGS" "[$pick] | length" new.json)
           if [ "$n" -gt 0 ]; then
             jq -r --argjson s "$since" --arg w "$ONLY_WARNINGS" "$pick | \"- \\(.kind): \\(.title) (\\(.address))\"" new.json &gt; body.md
-            echo "Details: https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/" &gt;&gt; body.md
+            echo "Details: https://koinos-tools.pages.dev/new-on-koinos/" &gt;&gt; body.md
             gh issue create --repo "$GITHUB_REPOSITORY" --title "New on Koinos: $n in the last day" --body-file body.md
           fi</pre></div>
 
     <h2>Code example</h2>
     <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/new.json');
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://koinos-tools.pages.dev/new-on-koinos/new.json');
 const { items } = await res.json();
 // Each item: { kind ('token' | 'contract' | 'pool' | 'upgrade'), address, time, title, grade, maker, flags }
 console.log(items.filter((x) =&gt; x.kind === 'token').map((x) =&gt; x.title));</pre></div>

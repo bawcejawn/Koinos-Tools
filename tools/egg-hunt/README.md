@@ -2,7 +2,7 @@
 
 Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your
 own wallet, and the reward can shrink with every find.
-Page: https://bawcejawn.github.io/Koinos-Tools/egg-hunt/
+Page: https://koinos-tools.pages.dev/egg-hunt/
 
 ## How it works
 

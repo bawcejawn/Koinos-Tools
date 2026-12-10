@@ -3,9 +3,9 @@
 The real addresses of Koinos tokens and known copies, as one open JSON file, plus code that reads
 and checks it.
 
-- **Page for people:** https://bawcejawn.github.io/Koinos-Tools/token-list/ (check any token, with try-it examples)
+- **Page for people:** https://koinos-tools.pages.dev/token-list/ (check any token, with try-it examples)
 - **The list:** [`site/token-list/mainnet.json`](../../site/token-list/mainnet.json), served at
-  https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json
+  https://koinos-tools.pages.dev/token-list/mainnet.json
 - **The standard (file format and rules for apps):** [`standards/token-list/`](../../standards/token-list/)
 - **Code:** [`src/token-list.js`](src/token-list.js), one ES module with no dependencies, for Node and browsers.
 
@@ -13,7 +13,7 @@ and checks it.
 
 ```js
 import { checkToken, search, readTokenInfo } from './token-list.js';
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 
 // A token your app is about to show or trade: match by address, warn on copied names.
 const info = await readTokenInfo('https://api.koinos.io', address); // { symbol, name, decimals }, read only

@@ -2,7 +2,7 @@
 
 Every token on Koinos mainnet, each with a grade from A to F from the token report card, in one list to sort
 and filter. Roadmap item 64.
-Page: https://bawcejawn.github.io/Koinos-Tools/token-grades/
+Page: https://koinos-tools.pages.dev/token-grades/
 
 ## How it works
 

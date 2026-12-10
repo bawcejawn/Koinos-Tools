@@ -132,11 +132,24 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   put('README.md', README);
   put('LICENSE', readFileSync(join(root, 'LICENSE')));
   put('.nojekyll', '');
+  // Cloudflare Pages (the site's home since 2026-12-10) reads _headers: real HTTP headers, which a <meta> tag cannot
+  // give. No page may show the key page in a frame (clickjacking), even before app.js runs. No
+  // Cross-Origin-Opener-Policy: the Connect wallet link needs window.opener between the two tabs.
+  put('_headers', HEADERS);
   // What is live, so anyone can check it: the source commit and every file's sha256.
   const hashes = Object.fromEntries(written.slice().sort().map((f) => [f, sha256(readFileSync(join(out, f)))]));
   put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://github.com/bawcejawn/Koinos-Tools', commit, files: hashes }, null, 2)}\n`);
   return written.sort();
 }
+
+/** Cloudflare Pages headers for every file of the key page's site. */
+export const HEADERS = `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+`;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const at = process.argv.indexOf('--out');

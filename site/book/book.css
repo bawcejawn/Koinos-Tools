@@ -272,3 +272,6 @@ a.real-tool .try-icon { font-size: 1rem; }
 .preview.real { border-color: #14683a; }
 .preview.real .preview-kind, .real-kind { color: #14683a; }
 .real-kind { margin: .3rem 0 0; font-size: .85rem; font-weight: 800; }
+
+/* The 2026-12-10 move from sams-koinos-book.github.io: guest wallets stay at the old address. */
+.moved { border: 1px solid #b26a00; border-radius: 8px; padding: 0.5rem 0.75rem; background: #fff8ec; color: #5a3a00; font-size: 0.95rem; }

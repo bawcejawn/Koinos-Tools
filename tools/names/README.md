@@ -2,7 +2,7 @@
 
 Look up a Koinos @name or an address, get a warning when a name could be a copy of another, and
 create your own free @name, signed in your own Kondor wallet.
-Page: https://bawcejawn.github.io/Koinos-Tools/names/
+Page: https://koinos-tools.pages.dev/names/
 
 ## Prior art: built on what exists
 

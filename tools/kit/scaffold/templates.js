@@ -617,7 +617,7 @@ export function readmeMd(tool, type) {
   return `# ${tool.name}
 
 ${tool.summary}
-Page: https://bawcejawn.github.io/Koinos-Tools/${tool.id}/
+Page: https://koinos-tools.pages.dev/${tool.id}/
 
 ## How it works
 

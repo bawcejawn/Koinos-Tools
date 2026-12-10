@@ -1,7 +1,7 @@
 # Escrow for OTC and P2P deals
 
 Swap Koinos tokens with someone you don't have to trust. Page:
-https://bawcejawn.github.io/Koinos-Tools/escrow/
+https://koinos-tools.pages.dev/escrow/
 
 - The **maker** puts tokens in and says what they want for them, who may take the deal (one wallet, or
   anyone) and until when.

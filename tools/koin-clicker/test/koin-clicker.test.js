@@ -76,7 +76,7 @@ test('result: lesson, new best, share text', () => {
   const r = result({ seed: 20261208, score: 180, taps: 150, golds: 8, empty: 0 }, { best: 100 });
   assert.equal(r.newBest, true);
   assert.match(r.lesson, /never ran out/);
-  assert.equal(r.share, 'Koin clicker (2026-12-08): 180 points, 8 gold taps 🪙\nhttps://bawcejawn.github.io/Koinos-Tools/koin-clicker/');
+  assert.equal(r.share, 'Koin clicker (2026-12-08): 180 points, 8 gold taps 🪙\nhttps://koinos-tools.pages.dev/koin-clicker/');
   assert.match(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 30 }).lesson, /no Mana, no send/);
   assert.match(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 1 }).lesson, /steady rhythm/);
   assert.equal(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 0 }, { best: 10 }).newBest, false);

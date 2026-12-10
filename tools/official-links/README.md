@@ -1,7 +1,7 @@
 # Official links
 
 One checked list of each Koinos project's real website, socials and contracts, as an open file other tools use. Fake sites are the top way people lose coins.
-Page: https://bawcejawn.github.io/Koinos-Tools/official-links/
+Page: https://koinos-tools.pages.dev/official-links/
 
 ## How it works
 

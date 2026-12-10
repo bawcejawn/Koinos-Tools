@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Network health: nodes, block producers and the public node list · Koinos Tools">
   <meta property="og:description" content="Is Koinos running well right now? Checks the public Koinos nodes and block producers, with alerts, and keeps the ranked public node list apps use to switch nodes.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/health-board/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/health-board/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -125,7 +125,7 @@
       <summary>For app builders: use this list in your app</summary>
     <ol>
       <li>Read this file when your app starts. Its <code>order</code> lists the nodes, best first:
-        <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json</pre></div></li>
+        <div class="code"><button type="button" class="copy" data-copy="file-url">Copy</button><pre id="file-url">https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json</pre></div></li>
       <li>Give that order to koilib through <a href="../koilib-fixes/">koilib fixes</a>' <code>TimeoutProvider</code>. When a
         node fails or is too slow, it moves on to the next one, and it never sends a transaction twice. (koilib's own
         <code>Provider</code> stops at the first failing node.)
@@ -201,7 +201,7 @@ const head = await client.call('chain.get_head_info');</pre></div>
       <div class="code"><button type="button" class="copy" data-copy="run-order">Copy</button><pre id="run-order">npm run rpc-nodes</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Health check code and tests</a>,
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
-      <p class="egg"><a href="https://sams-koinos-book.github.io/?egg=night-owl" target="_blank" rel="noopener" aria-label="Who is up all night?" title="Who is up all night?">🦉</a></p>
+      <p class="egg"><a href="https://sams-koinos-book.pages.dev/?egg=night-owl" target="_blank" rel="noopener" aria-label="Who is up all night?" title="Who is up all night?">🦉</a></p>
     </details>
   </main>
   <footer>

@@ -7,7 +7,7 @@ What happened to any Koinos address, newest first, in sentences: "Sent 2.5 KOIN 
 It is not another block explorer. Each entry links to the [transaction explainer](../tx-explainer/)
 (on this site) and, on mainnet, to KoinosScan for the full details.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/wallet-history/ ([`site/wallet-history/`](../../site/wallet-history/))
+- **Page:** https://koinos-tools.pages.dev/wallet-history/ ([`site/wallet-history/`](../../site/wallet-history/))
 
 ## What it says
 

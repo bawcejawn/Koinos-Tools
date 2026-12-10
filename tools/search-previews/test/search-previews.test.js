@@ -35,8 +35,8 @@ test('the tags escape every value and point at the published site', () => {
   assert.match(block, /og:title" content="A &quot;b&quot; &lt;c&gt;"/);
   assert.match(block, /og:description" content="d &amp; e"/);
   assert.match(block, /<meta name="description" content="d &amp; e">/);
-  assert.match(block, /og:url" content="https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/x\/"/);
-  assert.match(block, /og:image" content="https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/assets\/share-card\.png"/);
+  assert.match(block, /og:url" content="https:\/\/koinos-tools\.pages\.dev\/x\/"/);
+  assert.match(block, /og:image" content="https:\/\/koinos-tools\.pages\.dev\/assets\/share-card\.png"/);
   assert.equal(urlOf(''), SITE_URL);
 });
 
@@ -56,7 +56,7 @@ test('every page in the repo has up-to-date tags and the sitemap lists every pag
   for (const [file, text] of planned()) assert.equal(readFileSync(file, 'utf8'), text, `${file}: run npm run search-previews`);
   const map = readFileSync(new URL('site/sitemap.xml', root), 'utf8');
   assert.equal(map, sitemap(pagesOf(registry)));
-  assert.match(map, /<loc>https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/token-report-card\/<\/loc>/);
+  assert.match(map, /<loc>https:\/\/koinos-tools\.pages\.dev\/token-report-card\/<\/loc>/);
 });
 
 test('the share picture is a 1200 x 630 PNG', () => {
@@ -86,7 +86,7 @@ test('New on Koinos feed: newest first, escaped, bad entries dropped, tokens lin
 test('New on Koinos feed from the repo\'s list is well formed', () => {
   const xml = newOnKoinosFeed(JSON.parse(readFileSync(new URL('site/new-on-koinos/new.json', root), 'utf8')));
   assert.ok(xml.match(/<item>/g).length <= 50);
-  assert.match(xml, /<atom:link href="https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/new-on-koinos\/feed\.xml"/);
+  assert.match(xml, /<atom:link href="https:\/\/koinos-tools\.pages\.dev\/new-on-koinos\/feed\.xml"/);
 });
 
 test('This week feed: one entry per calendar week, with the numbers', () => {

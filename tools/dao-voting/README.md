@@ -1,7 +1,7 @@
 # DAO voting
 
 Token holders vote yes, no or abstain on proposals. Votes count locked tokens. Page:
-https://bawcejawn.github.io/Koinos-Tools/dao-voting/
+https://koinos-tools.pages.dev/dao-voting/
 
 - ONE shared contract holds every community's DAO (Carl, 2026-12-08). It is uploaded once per chain; after that
   anyone makes a DAO in it with one cheap call (`create_dao`, about 1 KOIN of Mana, no upload). Each DAO gets

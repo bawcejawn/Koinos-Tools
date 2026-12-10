@@ -383,7 +383,7 @@ different from what is written here.
    contract (for example "Claims contract"). Never use this account for anything else.
 2. From your main account, send it the KOIN the page shows for the upload (the page shows the Mana it
    needs). The KOIN left in it stays there for good, by design, so send only what the page asks for.
-3. Open the tool's page on bawcejawn.github.io/Koinos-Tools, open **Advanced**, pick **Mainnet**, and
+3. Open the tool's page on koinos-tools.pages.dev, open **Advanced**, pick **Mainnet**, and
    use the upload step. Pick the new account in Kondor when it asks.
 4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull

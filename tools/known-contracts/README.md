@@ -2,9 +2,9 @@
 
 Names, projects and code fingerprints of well-known Koinos contracts, in one open file:
 [`site/known-contracts/mainnet.json`](../../site/known-contracts/mainnet.json), served at
-<https://bawcejawn.github.io/Koinos-Tools/known-contracts/mainnet.json>. Format:
+<https://koinos-tools.pages.dev/known-contracts/mainnet.json>. Format:
 [`standards/known-contracts`](../../standards/known-contracts/). Page:
-<https://bawcejawn.github.io/Koinos-Tools/known-contracts/>.
+<https://koinos-tools.pages.dev/known-contracts/>.
 
 ```js
 import { findKnown, validateKnown, SITE_URL } from './src/known.js'; // Node.js 22+ or a browser, no dependencies

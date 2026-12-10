@@ -14,7 +14,7 @@ test('a second Pocket Signer tab cannot take over a live link or change the shar
   globalThis.window = { addEventListener: (type, f) => { if (type === 'message') onMessage = f; } };
   const el = () => ({ append() {}, setAttribute() {}, addEventListener() {}, remove() {} });
   globalThis.document = { getElementById: () => null, createElement: el, body: { append() {} } };
-  globalThis.location = { search: '', hostname: 'bawcejawn.github.io', origin: 'https://bawcejawn.github.io' };
+  globalThis.location = { search: '', hostname: 'koinos-tools.pages.dev', origin: 'https://koinos-tools.pages.dev' };
   const { POCKET_ORIGIN, PROTOCOL, STALE_LINK_MS, pocketOpen, pocketSigner, resetPocketLink } = await import('../site/assets/pocket-link.js');
   assert.equal(typeof onMessage, 'function');
   const hello = (source, address, origin = POCKET_ORIGIN) => onMessage({ origin, source, data: { protocol: PROTOCOL, type: 'hello', address } });

@@ -115,7 +115,7 @@ same bytes every time:
 ## Where records are published
 
 This project keeps a list of proven records at
-`https://bawcejawn.github.io/Koinos-Tools/source-verification/records/<codeSha256>.json`, with an
+`https://koinos-tools.pages.dev/source-verification/records/<codeSha256>.json`, with an
 `index.json` of all of them (fingerprint, name, app, deployments). To add one, open a pull request that
 adds the file and runs `npm run verify-source -- index`. CI rebuilds every record from scratch in
 Docker and refuses the pull request if any fingerprint differs. Reviewers also check, by hand:

@@ -12,8 +12,8 @@
 
 import { KOIN, checkRequest, cleanNote, newRequestId, requestLink } from '../../pay-links/src/request.js';
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/tip-jar/';
-export const PAY_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/tip-jar/';
+export const PAY_URL = 'https://koinos-tools.pages.dev/pay-links/';
 export const LIMITS = Object.freeze({ title: 60, amounts: 4 });
 export const DEFAULT_AMOUNTS = Object.freeze(['1', '5', '10']);
 const AMOUNT = /^\d{1,20}(\.\d{1,18})?$/;

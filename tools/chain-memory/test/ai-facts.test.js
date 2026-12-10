@@ -27,7 +27,7 @@ test('the pack carries the chain memory numbers, system contracts and verified t
   assert.equal(facts.tokens.find((t) => t.symbol === 'KOIN')?.address, LIVE_KOIN);
   assert.equal(facts.tokens.length, read('site/token-list/mainnet.json').tokens.length);
   assert.ok(facts.apps.some((a) => a.project === 'A Few Pools'));
-  assert.ok(facts.abis.every((a) => /^https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/abi-registry\/abis\/[a-z0-9-]+\.json$/.test(a.abi)));
+  assert.ok(facts.abis.every((a) => /^https:\/\/koinos-tools\.pages\.dev\/abi-registry\/abis\/[a-z0-9-]+\.json$/.test(a.abi)));
   assert.equal(facts.codeFamilies.length, 15);
   assert.ok(facts.codeFamilies.every((f) => /^[0-9a-f]{64}$/.test(f.codeSha256)));
 });

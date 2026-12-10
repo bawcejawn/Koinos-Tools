@@ -96,7 +96,7 @@ jobs:
       - run: npm run build:egg-hunt-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
-      # The picture book lives on its own site (sams-koinos-book.github.io, so no other page can read its guest
+      # The picture book lives on its own site (sams-koinos-book.pages.dev, so no other page can read its guest
       # wallet). Here its old address becomes a page that forwards there.
       - run: npm run book:forward
       - id: pages

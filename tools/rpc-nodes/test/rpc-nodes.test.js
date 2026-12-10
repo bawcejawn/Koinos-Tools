@@ -21,7 +21,7 @@ const checked = (url, status, latencyMs = 100, extra = {}) => ({ url, status, ok
 
 test('the fallback list is the health board list, and the published address is on this site', () => {
   assert.deepEqual([...FALLBACK_URLS], read('site/health-board/nodes.json').nodes.map((n) => n.url));
-  assert.match(PUBLISHED_URL, /^https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/rpc-nodes\/data\/rpc-nodes\.json$/);
+  assert.match(PUBLISHED_URL, /^https:\/\/koinos-tools\.pages\.dev\/rpc-nodes\/data\/rpc-nodes\.json$/);
 });
 
 test('buildRpcNodes ranks usable first, then uptime, then speed', () => {

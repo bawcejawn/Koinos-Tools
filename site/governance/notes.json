@@ -12,7 +12,7 @@
       "text": "Both proposals install new code on the five system contracts behind the Koinos Fund: KOIN, Proof of Burn, Governance, KOIN claim and the Fund itself. The Koinos Fund is already running: part of the new KOIN from every block goes to it, KOIN and VHP holders vote on projects, and each month it pays the projects with the most votes (on 2026-12-05 it held about 466,000 KOIN, with 8 active projects and its next payment on 2026-12-31). We rebuilt all five from the newest public Koinos source. That source rebuilds exactly to the KOIN and Fund code running today, but to none of the new code. The new code has extra checks the public source lacks (for example \"claim must be called directly by a transaction operation\" and \"vote weight exceeds limit\"), so it looks like fixes that are not published yet. Until the proposer publishes the source, nobody can read what the new code does. The two proposals make the same changes: if either passes, the upgrade happens.",
       "sources": [
         {
-          "url": "https://bawcejawn.github.io/Koinos-Tools/source-verification/",
+          "url": "https://koinos-tools.pages.dev/source-verification/",
           "label": "Our rebuild of the code running today (source verification)"
         },
         {

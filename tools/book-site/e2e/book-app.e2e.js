@@ -1,5 +1,5 @@
 // The book as an app, in a real browser (Playwright's Chromium): the exported site (as on
-// sams-koinos-book.github.io) is served on 127.0.0.1. It checks the install details the browser reads,
+// sams-koinos-book.pages.dev) is served on 127.0.0.1. It checks the install details the browser reads,
 // that the book opens again with no internet after one visit, Get the app's steps, and Share.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

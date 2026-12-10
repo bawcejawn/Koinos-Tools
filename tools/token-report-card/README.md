@@ -1,7 +1,7 @@
 # Token report card
 
 Paste any Koinos token and get one grade, A to F, with a plain reason for each check.
-Page: https://bawcejawn.github.io/Koinos-Tools/token-report-card/
+Page: https://koinos-tools.pages.dev/token-report-card/
 
 **Read only.** Nothing here signs or sends anything, and no key is ever used or asked for.
 

@@ -68,7 +68,7 @@ test('build a viewer: every file, the roadmap switched to live, script, CI job, 
   const item = JSON.parse(r.read('site/tools.json')).tools.at(-1);
   assert.equal(item.status, 'live');
   assert.equal(item.page, 'kit-check');
-  assert.match(r.read('README.md'), /\[Page\]\(https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/kit-check\/\), \[code\]\(tools\/kit-check\/\) \| Wallet \| tool \| live \|\n/);
+  assert.match(r.read('README.md'), /\[Page\]\(https:\/\/koinos-tools\.pages\.dev\/kit-check\/\), \[code\]\(tools\/kit-check\/\) \| Wallet \| tool \| live \|\n/);
   assert.equal(JSON.parse(r.read('package.json')).scripts['test:kit-check'], 'node --test tools/kit-check/e2e/kit-check.e2e.js');
   assert.match(r.read('CLAUDE.md'), /npm run test:kit-check # Kit check: the page in a browser, with a pretend node \(needs Playwright's Chromium\)\n```/);
   assert.match(r.read('.github/workflows/ci.yml'), /\n {2}chain-\d+:\n(?:(?!\n {2}[a-z0-9-]+:\n)[\s\S])*- name: "Kit check page"\n {8}timeout-minutes: 15\n {8}run: npm run test:kit-check\n$/);

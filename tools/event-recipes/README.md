@@ -4,7 +4,7 @@ Get an email when something happens on Koinos, for free, with GitHub. Each alert
 scheduled workflow in **your own** GitHub repository that runs this repo's GitHub Action every hour.
 When it finds something, it opens an issue in that repository, and GitHub emails you.
 
-- **Page (makes the workflow for you):** https://bawcejawn.github.io/Koinos-Tools/event-recipes/
+- **Page (makes the workflow for you):** https://koinos-tools.pages.dev/event-recipes/
 - **Action:** [`action.yml`](action.yml), used as `bawcejawn/Koinos-Tools/tools/event-recipes@<commit>`
 - **Code:** [`src/recipes.js`](src/recipes.js) (the checks, read only),
   [`src/github.js`](src/github.js) (alert issues), [`src/run.js`](src/run.js) (runs one check),

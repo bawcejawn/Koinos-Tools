@@ -1,7 +1,7 @@
 # Found in search, nice when shared
 
 A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.
-Page: https://bawcejawn.github.io/Koinos-Tools/search-previews/
+Page: https://koinos-tools.pages.dev/search-previews/
 
 ## How it works
 

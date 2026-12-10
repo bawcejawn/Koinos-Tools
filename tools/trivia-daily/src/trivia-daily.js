@@ -153,5 +153,5 @@ export function result(answers, { seed } = {}) {
   const day = dateOf(seed);
   const title = day ? `Koinos trivia (${day})` : `Koinos trivia (set ${seed})`;
   const squares = answers.map((a) => (a ? '🟩' : '🟥')).join('');
-  return { right, total, words, share: `${title}: ${right}/${total}\n${squares}\nhttps://bawcejawn.github.io/Koinos-Tools/trivia-daily/` };
+  return { right, total, words, share: `${title}: ${right}/${total}\n${squares}\nhttps://koinos-tools.pages.dev/trivia-daily/` };
 }

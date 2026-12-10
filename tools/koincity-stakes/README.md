@@ -4,7 +4,7 @@ Paste any Koinos address and see what it still has in the old KoinCity contracts
 rewards waiting, rewards claimed, and token locks it receives. Reward tokens are checked against the
 [verified token list](../token-list/), and copies of real tokens are flagged. Read only.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/>. To claim, unstake or swap what you
+Page: <https://koinos-tools.pages.dev/koincity-stakes/>. To claim, unstake or swap what you
 claimed, the page links to A Few Pools first, then KoinCity.
 
 ## Use it from code
@@ -12,7 +12,7 @@ claimed, the page links to A Few Pools first, then KoinCity.
 ```js
 import { readKoinCity } from './src/stakes.js'; // Node.js 22+ or a browser, no dependencies
 
-const tokenList = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const tokenList = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const v = await readKoinCity({ url: 'https://api.koinos.io', owner: '1...', tokenList });
 for (const s of v.stakes) console.log(s.words.title, s.words.lines, s.words.flag.text);
 for (const l of v.locks) console.log(l.words.title, l.words.state); // locked, claimable or claimed

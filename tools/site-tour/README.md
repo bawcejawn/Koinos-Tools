@@ -2,7 +2,7 @@
 
 An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it,
 stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.
-Page: https://bawcejawn.github.io/Koinos-Tools/site-tour/
+Page: https://koinos-tools.pages.dev/site-tour/
 
 ## How it works
 

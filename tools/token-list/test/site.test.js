@@ -60,8 +60,8 @@ test('every command or address on the page has a Copy button, and the list addre
   const pres = [...page.matchAll(/<pre id="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(pres.length >= 2);
   for (const id of pres) assert.ok(page.includes(`data-copy="${id}"`), id);
-  assert.match(page, /<pre id="list-url">https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/token-list\/mainnet\.json<\/pre>/);
-  assert.equal(list.about, 'https://bawcejawn.github.io/Koinos-Tools/token-list/');
+  assert.match(page, /<pre id="list-url">https:\/\/koinos-tools\.pages\.dev\/token-list\/mainnet\.json<\/pre>/);
+  assert.equal(list.about, 'https://koinos-tools.pages.dev/token-list/');
   assert.match(app, /copyButton\(t\.address\)/);
 });
 

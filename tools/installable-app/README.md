@@ -1,7 +1,7 @@
 # Install the hub as an app
 
 Koinos Tools on a phone's home screen, opening like an app, with pages you opened still working offline.
-Page: https://bawcejawn.github.io/Koinos-Tools/installable-app/
+Page: https://koinos-tools.pages.dev/installable-app/
 
 ## How it works
 

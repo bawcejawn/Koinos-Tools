@@ -116,7 +116,7 @@ never typed in, shown only after the "this is private" check on "Show my key" (w
 address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io` only: the node is for real claims
 (`site/book/real.js`, Carl 2026-12-07): after a practice claim the reader can claim the same airdrop of real BUN or FLOUR on
 mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
-localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
+localStorage, the book is published on its own site, https://sams-koinos-book.pages.dev/ (Carl, 2026-12-06; no passcode):
 `tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
 when Carl runs it (Actions tab, Run workflow) or on a push there: no timer (2026-12-10). The Koinos Tools Pages build turns the old `book/`
 address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
@@ -132,7 +132,7 @@ Carl, 2026-12-08: an extra way in for phone users, next to Kondor and Koin Vault
 from Koin Vault, not its code, design or name). A person opens THEIR OWN key on THEIR OWN phone, signs, then
 disconnects. Carl never runs or holds anyone's keys: there is no server, and Claude never sees a key (tests make
 keys at run time). It is the only place with a key box, and it lives alone on its own site (like the book), never
-on bawcejawn.github.io: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
+on koinos-tools.pages.dev: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
 Its rules, checked by its tests: the key stays in a KeySession's private field, never stored in the clear, logged or sent;
 the only copies that leave it are locked ones (`src/lock.js`, Carl 2026-12-09: "the finger print just make easy connect"):
 one copy saved on the person's own phone, encrypted with a secret only their passkey gives back (WebAuthn `prf`,
@@ -151,9 +151,12 @@ only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), 
 page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
 Same-origin rules (A Few Pools review, 2026-12-09): every Pages site of one GitHub account or organization shares one
 origin, and a page on the same origin can script the key tab. So the `Pocket-Signer` organization has exactly one repo
-with Pages on (`pocket-signer.github.io`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
-`https://bawcejawn.github.io` is allowed only for Koinos Tools: no other `bawcejawn` repo may have Pages turned on (or
-Koinos Tools moves to its own domain, and only that is allowed). A linked page may ask only for contract calls, never
+with Pages on (`pocket-signer.pages.dev`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
+Since 2026-12-10 (GitHub suspended Carl's account) all three sites are Cloudflare Pages direct uploads, each its own
+origin: Koinos Tools `https://koinos-tools.pages.dev`, the book `https://sams-koinos-book.pages.dev`, Pocket Signer
+`https://pocket-signer.pages.dev`. Only `https://koinos-tools.pages.dev` is allowed for Koinos Tools (never the old
+`https://bawcejawn.github.io`, never a `<hash>.` preview copy). Keys saved on phones at the old address stay there:
+the new site says "Moved here. Open your key again with your backup." A linked page may ask only for contract calls, never
 a contract upload. The key page is published from a pinned Koinos-Tools commit (`publish.yml` in the Pocket Signer
 repo), never from `main` on a timer, so a merge here changes nothing live until that pin moves; its export checks the
 koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
@@ -323,7 +326,7 @@ npm run test:token-lock # token lock end to end: locks, vesting, staking pools w
 npm run build:book-rewards-contract # build the picture book's reward token (BUN, FLOUR; used by test:book-rewards)
 npm run test:book-rewards # book reward token end to end: set up, claims once per wallet, holders-only and capped airdrops, every refusal (needs Docker)
 npm run build:book-sponsor-contract # build the picture book's Mana sponsor (and the reward token it pays claims for)
-npm run book:export   # the picture book's own site (sams-koinos-book.github.io) into tools/book-site/out/
+npm run book:export   # the picture book's own site (sams-koinos-book.pages.dev) into tools/book-site/out/
 npm run book:forward  # (Pages build only) turn site/book/ into a page that forwards to the book's own site
 npm run book:icons    # redraw the book app's PNG icons from site/book/icon.svg (needs Playwright's Chromium)
 npm run test:book-app # the book as an app in a browser: install details, opens offline after one visit, Get the app, Share (needs Playwright's Chromium)
@@ -412,5 +415,5 @@ dotfiles). Everything else goes in a folder:
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
-- Apps load `site/sign-preview/v1/` from `bawcejawn.github.io/Koinos-Tools` with an integrity hash: never
+- Apps load `site/sign-preview/v1/` from `koinos-tools.pages.dev` with an integrity hash: never
   rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).

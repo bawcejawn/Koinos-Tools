@@ -226,7 +226,7 @@ export async function addTimes(url, items, options = {}) {
  * decodes arguments. A damaged registry or ABI file is left out and named in notes.
  * Returns { registry, abis, notes }.
  */
-export async function loadAbiNames(base = 'https://bawcejawn.github.io/Koinos-Tools/', { fetchFn = globalThis.fetch } = {}) {
+export async function loadAbiNames(base = 'https://koinos-tools.pages.dev/', { fetchFn = globalThis.fetch } = {}) {
   const get = async (path) => {
     const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

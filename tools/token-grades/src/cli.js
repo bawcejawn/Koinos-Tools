@@ -1,7 +1,7 @@
 // Grades the next few tokens and writes site/token-grades/grades.json (roadmap item 64). READ ONLY.
 //
 //   npm run token-grades                                   (repo copy: lists every token, grades none)
-//   npm run token-grades -- --grade 20 --previous https://bawcejawn.github.io/Koinos-Tools/token-grades/grades.json
+//   npm run token-grades -- --grade 20 --previous https://koinos-tools.pages.dev/token-grades/grades.json
 //        [--memory site/lib/chain-memory/mainnet] [--out site/token-grades/grades.json] [--budget 300] [--node <url>]
 //
 // The Pages build runs it every hour after the chain memory refresh: it starts from the list the site

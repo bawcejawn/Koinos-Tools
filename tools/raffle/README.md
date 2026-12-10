@@ -4,7 +4,7 @@ Pick giveaway winners from future Koinos blocks, so nobody (not even the host) c
 can check the result. The draw is the WinFairly v1 method, written again from its public spec and checked
 against its test vectors. Read only: no wallet, no key, nothing is sent.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/raffle/>
+Page: <https://koinos-tools.pages.dev/raffle/>
 
 ## How it works
 

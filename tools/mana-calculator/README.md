@@ -1,7 +1,7 @@
 # Mana calculator
 
 How much Mana a Koinos wallet has, what common actions really cost, and when it is full again.
-Page: https://bawcejawn.github.io/Koinos-Tools/mana-calculator/
+Page: https://koinos-tools.pages.dev/mana-calculator/
 
 Read only: it never asks for a wallet or a key, and never signs or sends anything.
 

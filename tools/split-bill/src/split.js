@@ -14,8 +14,8 @@ import {
 } from '../../pay-links/src/request.js';
 import { readHistoryPage } from '../../wallet-history/src/history.js';
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/split-bill/';
-export const PAY_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/split-bill/';
+export const PAY_URL = 'https://koinos-tools.pages.dev/pay-links/';
 export const LIMITS = Object.freeze({
   people: 20, // shares in one bill (keeps the link short enough for a chat and a QR code)
   label: 24, // characters of a person's label

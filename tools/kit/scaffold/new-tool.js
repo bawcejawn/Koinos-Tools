@@ -165,7 +165,7 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   const lines = readme.split('\n');
   const cells = lines[rowStart].split(' | ');
   // cells: "| order", number, text, group, kind, "status |"
-  cells[2] = `${cells[2].replace(/\s+$/, '')} [Page](https://bawcejawn.github.io/Koinos-Tools/${id}/), [code](tools/${id}/)`;
+  cells[2] = `${cells[2].replace(/\s+$/, '')} [Page](https://koinos-tools.pages.dev/${id}/), [code](tools/${id}/)`;
   cells[cells.length - 1] = 'live |';
   lines[rowStart] = cells.join(' | ');
   files.write('README.md', lines.join('\n'));

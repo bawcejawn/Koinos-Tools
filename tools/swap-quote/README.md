@@ -3,7 +3,7 @@
 Find the best way to swap one Koinos token for another across KoinDX pools, order books like Trade Koinos
 and other pools, and write it down in the shared [swap quote standard](../../standards/swap-quote/).
 
-- **Website:** https://bawcejawn.github.io/Koinos-Tools/swap-quote/ (demo mode with made-up pools, and live
+- **Website:** https://koinos-tools.pages.dev/swap-quote/ (demo mode with made-up pools, and live
   mainnet prices; read only)
 - **Code:** [`src/`](src/), plain ES modules with no dependencies, the same in Node and the browser.
 

@@ -28,7 +28,7 @@ test('every verified token with a website is on the list, under its own project 
 
 test('real sites, with paths, www and subdomains', () => {
   for (const u of ['https://afewpools.com', 'afewpools.com/pools.html', 'https://www.koindx.com', 'https://docs.koinos.io/x', 'https://github.com/koinos/koinos-sdk',
-    'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl', 'https://bawcejawn.github.io/Koinos-Tools/escrow/', 'https://x.com/KoinOgas']) {
+    'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl', 'https://koinos-tools.pages.dev/escrow/', 'https://x.com/KoinOgas']) {
     assert.equal(level(u), 'official', u);
   }
   assert.match(checkLink('https://afewpools.com', dir).text, /A Few Pools' real site/);
@@ -38,7 +38,7 @@ test('fakes: other domain, swapped letters, one letter off, other alphabets, a r
   for (const u of ['koindx.net', 'https://k0indx.com', 'https://afewpool.com', 'https://afevvpools.com', 'https://kolnos.io', 'https://kоindx.com',
     'https://koinos.io.claim-now.xyz', 'https://afewpools.com@evil.com', 'https://user@afewpools.com@evil.com', 'javascript:alert(1)', 'data:text/html,hi',
     'https://github.com/k0inos', 'https://chromewebstore.google.com/detail/kondor/abcdef', 'https://chromewebstore.google.com/detail/kondor-wallet/abc',
-    'https://bawcejawm.github.io/Koinos-Tools', 'https://twitter.com/K0inOgas']) {
+    'https://koinos-tooIs.pages.dev', 'https://koinos-tools1.pages.dev', 'https://twitter.com/K0inOgas']) {
     assert.equal(level(u), 'danger', u);
   }
   assert.match(checkLink('https://k0indx.com', dir).text, /NOT KoinDX/);
