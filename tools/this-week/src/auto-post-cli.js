@@ -1,4 +1,4 @@
-// The weekly post (run by .github/workflows/auto-posts.yml, and by anyone):
+// The weekly post (run by hand; never a GitHub workflow):
 //   npm run auto-post -- --week <week.json file> [--dry-run]
 // Builds the post from the site's published week.json and sends it to Telegram and Discord where the keys are set
 // (environment: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DISCORD_WEBHOOK_URL). --dry-run only prints the text.
