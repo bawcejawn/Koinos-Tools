@@ -185,7 +185,7 @@ already has, and link to it or build on it rather than copy it.
 | 154 | 163 | Scam text quiz: spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score. Upgrade to Spot the fake. [Page](https://koinos-tools.pages.dev/spot-the-fake/), [code](tools/spot-the-fake/src/everyday.js) | Play | upgrade | live |
 | 155 | 164 | Certificates for classes and events: a teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain. | Make your own | tool | planned |
 | 156 | 165 | Bracket maker: the raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed. Upgrade to Raffle and giveaway with provably fair winners. [Page](https://koinos-tools.pages.dev/raffle/), [code](tools/raffle/src/bracket.js) | Make your own | upgrade | live |
-| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. | Wallet | upgrade | building |
+| 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. [Page](https://koinos-tools.pages.dev/split-bill/), [code](tools/split-bill/src/calculator.js) | Wallet | upgrade | live |
 | 158 | 167 | Classroom pack: a printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game. [Page](https://koinos-tools.pages.dev/classroom-pack/), [code](tools/classroom-pack/) | Wallet | guide | live |
 
 ### Build order
@@ -194,7 +194,7 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 (the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it on
 2026-12-09, after the audit, and it was brought up to date on 2026-12-10:
 
-- 1 to 4 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
+- 1 to 3 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
 - Then the rest of money and reach (all approved by Carl on 2026-12-09) and the tools for people outside crypto,
   built as modes of tools we already have wherever one fits (each "upgrade" names its tool), so nothing is built twice.
 - Then his numbered list, his "more ideas", and his brand new ideas, in his order.
@@ -203,50 +203,49 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🧮 Split the bill, plain calculator (#166)
-2. 🎲 Game night helpers (#162)
-3. 🕵️ Is this message a scam? (#160)
-4. 🚨 I think I got hacked (#114)
-5. ⏱️ Proof of when (#161)
-6. 🎓 Certificates for classes and events (#164)
-7. 💹 Price history for any token (#91)
-8. 🗝️ Old KoinDX pool shares finder (#95)
-9. 🏆 Top tokens this week (#93)
-10. 📈 Price alerts (#83)
-11. 🗓️ Daily wallet summary (#84)
-12. 🖼️ Share cards (#115)
-13. 🏭 Producer report cards (#98)
-14. 📊 Yearly tax report (#79)
-15. 🪧 Token profile page (#86)
-16. ⛽ Mana sponsor for any app (#130)
-17. 🖼️ Token logos (#87)
-18. 🛒 Shop checkout screen (#77)
-19. 🧾 Receipts (#78)
-20. ☀️ Koinos morning page (#116)
-21. 🗳️ Governance alerts (#100)
-22. 🪙 KOIN supply over time (#99)
-23. 🏦 Treasury view (#90)
-24. 📸 Holder snapshot at a block (#88)
-25. 🧩 Event decoder (#103)
-26. ⚖️ Token compare (#132)
-27. 🗓️ Unlock calendar (#133)
-28. 🚦 Network health light (#134)
-29. 🧭 Journeys (#135)
-30. 🗝️ Backup wallet (#136)
-31. 🐋 Big holder moves (#137)
-32. 🔁 Recurring payments (#138)
-33. 🌍 Other languages (#139)
-34. 🛠️ Producer setup checker (#140)
-35. 🧹 Spam token filter (#141)
-36. ⏰ Liquidity lock expiry alerts (#142)
-37. 📢 Project incident banner (#143)
-38. 🐞 Bug bounty board (#144)
-39. 💼 Koinos job board (#145)
-40. 🏪 Merchant directory (#146)
-41. 🚰 Public testnet faucet (#147)
-42. 🧪 Contract playground (#148)
-43. 🧾 Invoice tracker (#149)
-44. 🌐 Our own web address (#150) (parked)
+1. 🎲 Game night helpers (#162)
+2. 🕵️ Is this message a scam? (#160)
+3. 🚨 I think I got hacked (#114)
+4. ⏱️ Proof of when (#161)
+5. 🎓 Certificates for classes and events (#164)
+6. 💹 Price history for any token (#91)
+7. 🗝️ Old KoinDX pool shares finder (#95)
+8. 🏆 Top tokens this week (#93)
+9. 📈 Price alerts (#83)
+10. 🗓️ Daily wallet summary (#84)
+11. 🖼️ Share cards (#115)
+12. 🏭 Producer report cards (#98)
+13. 📊 Yearly tax report (#79)
+14. 🪧 Token profile page (#86)
+15. ⛽ Mana sponsor for any app (#130)
+16. 🖼️ Token logos (#87)
+17. 🛒 Shop checkout screen (#77)
+18. 🧾 Receipts (#78)
+19. ☀️ Koinos morning page (#116)
+20. 🗳️ Governance alerts (#100)
+21. 🪙 KOIN supply over time (#99)
+22. 🏦 Treasury view (#90)
+23. 📸 Holder snapshot at a block (#88)
+24. 🧩 Event decoder (#103)
+25. ⚖️ Token compare (#132)
+26. 🗓️ Unlock calendar (#133)
+27. 🚦 Network health light (#134)
+28. 🧭 Journeys (#135)
+29. 🗝️ Backup wallet (#136)
+30. 🐋 Big holder moves (#137)
+31. 🔁 Recurring payments (#138)
+32. 🌍 Other languages (#139)
+33. 🛠️ Producer setup checker (#140)
+34. 🧹 Spam token filter (#141)
+35. ⏰ Liquidity lock expiry alerts (#142)
+36. 📢 Project incident banner (#143)
+37. 🐞 Bug bounty board (#144)
+38. 💼 Koinos job board (#145)
+39. 🏪 Merchant directory (#146)
+40. 🚰 Public testnet faucet (#147)
+41. 🧪 Contract playground (#148)
+42. 🧾 Invoice tracker (#149)
+43. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

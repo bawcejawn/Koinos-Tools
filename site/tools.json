@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "split-bill-calculator",
     "game-night",
     "scam-message-check",
     "got-hacked",
@@ -1970,9 +1969,9 @@
       "tagline": "Split a bill with friends, no wallet needed",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "building",
+      "status": "live",
       "summary": "Split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button.",
-      "page": null,
+      "page": "split-bill",
       "upgrades": "split-bill"
     },
     {

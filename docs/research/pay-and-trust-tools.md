@@ -247,3 +247,16 @@ The report card now says when a token was last used, how often in the last 30 da
   block stores (the wallet history's `addTimes`). System tokens (KOIN, VHP) need no read.
 - **Grading (fair):** used in the last 90 days: green; 90 days to a year: quiet, no points; over a year: "looks abandoned",
   amber (10 points), with a fair way back (an airdrop claim anyone can take). A read that fails costs nothing and says so.
+## Item 166: Split the bill, plain calculator
+
+**Real-world use.** Carl (2026-12-09) picked the split bill calculator from the outsider (non-crypto) list, as a mode
+of Split the bill rather than a new tool. Most people splitting a dinner just need the sums, with a tip.
+
+**What exists (checked 2026-12-09).** Plenty of tip and split calculators exist, many with ads. Ours has none, works in
+any money, and turns into a KOIN bill with one optional button.
+
+**What we built.** A "Just work out the shares" card on the Split the bill page (`site/split-bill/calculator.js`,
+`tools/split-bill/src/calculator.js`): total, tip in %, a head count or names (with "Ana: 30" for someone who had
+more). Sums are whole cents, the same rule as the KOIN bill: leftover cents go to the first people, so shares always
+add up to the total exactly. It reads nothing from a node. "Get paid back in KOIN" only copies the shares into the
+bill form below; the person still adds their address and presses Split it.
