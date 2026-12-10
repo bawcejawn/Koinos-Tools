@@ -754,6 +754,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:point', 'kim:cheer:wow'], props: ['shield'], say: 'Hit!' },
         tools: ['boss-raid'],
       },
+      {
+        id: 'word-of-the-block',
+        text: 'A new word every day, and a block picks it, so nobody can cheat. Sam guesses BREAD. Five green boxes!',
+        scene: { bg: 'home', cast: ['sam:cheer:happy'], props: ['book'], say: 'Got it!' },
+        tools: ['word-of-the-block'],
+      },
     ],
   },
   {
