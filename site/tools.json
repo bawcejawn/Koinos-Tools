@@ -1443,6 +1443,18 @@
       "status": "live",
       "summary": "An optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab.",
       "page": "site-tour"
+    },
+    {
+      "id": "egg-hunt",
+      "number": 128,
+      "name": "Easter egg hunt",
+      "icon": "🥚",
+      "tagline": "Find hidden eggs, win real tokens",
+      "kind": "tool",
+      "category": "play",
+      "status": "live",
+      "summary": "Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.",
+      "page": "egg-hunt"
     }
   ]
 }
