@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Weekly challenge · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Weekly challenge · Koinos Tools">
+  <meta property="og:description" content="One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/weekly-challenge/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏁</span><h1>Weekly challenge</h1></div>
+    <p class="tagline">One shared goal a week for everyone.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>New goal every Monday</li><li>Counted from the chain</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One goal a week for the whole Koinos community, like "300 different wallets send something" or "500 swaps on
+          A Few Pools". The bar fills up as people do it, counted from real mainnet blocks.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A chain feels alive when you can see everyone using it. Each goal is set at 10% more than last week, so the
+          community has something to aim for together, and each one comes with an easy way you can help.</p>
+        <p class="example"><strong>Example:</strong> it is "Name week". You make your @name on Tuesday, check back on
+          Friday and see the bar pass the goal with a day to spare.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Read this week's goal and how full the bar is.</li>
+      <li>Pick one of the <strong>How you can help</strong> buttons and do it with your own wallet.</li>
+      <li>Come back later: the count updates about every 30 minutes. Copy the bar to share it.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads two files on this site, counted from public blocks.</p>
+
+    <section id="challenge" class="challenge" aria-label="Weekly challenge">
+      <p id="status" class="result" role="status" aria-live="polite">Loading this week's goal…</p>
+      <div id="goal" hidden>
+        <p class="challenge-icon" id="icon" aria-hidden="true"></p>
+        <h2 class="challenge-title" id="title"></h2>
+        <p class="challenge-says" id="says"></p>
+        <div class="challenge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="fill"></span></div>
+        <p class="challenge-words" id="words"></p>
+        <p class="challenge-when" id="when"></p>
+        <h3>How you can help</h3>
+        <p class="challenge-help" id="help"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <h3>Past weeks</h3>
+        <ul class="challenge-past" id="past"></ul>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read the same progress from your own app (Node.js 22 or a browser), from this site's two published files.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { progress, said } from './tools/weekly-challenge/src/weekly-challenge.js';
+
+const site = 'https://koinos-tools.pages.dev';
+const get = async (path) => (await fetch(`${site}/${path}`)).json();
+const [challenge, weekFile] = await Promise.all([get('weekly-challenge/data/challenge.json'), get('this-week/data/week.json')]);
+console.log(said(progress({ challenge, weekFile })));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Goals take turns week by week (wallets, A Few Pools, transactions, @names, KoinDX, contracts). Weeks start
+          Monday 00:00 UTC.</li>
+        <li>On the first run of a new week, the site's build sets the target once: last week's count plus 10%, rounded,
+          never below a small floor. It is saved in <code>weekly-challenge/data/challenge.json</code> with the last 12
+          results, so the finish line never moves during a week.</li>
+        <li>Counts come from <a href="../this-week/">This week on Koinos</a> (<code>this-week/data/week.json</code>): the
+          irreversible mainnet blocks, read every 30 minutes. It keeps the busiest 100 contracts and up to 5,000 wallets
+          per day, so a very busy day may count a little low, never high.</li>
+        <li>The page reads only those two files from this site: no node, no wallet, nothing signed or saved.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>We found no shared community goal tracker for Koinos. It is built on This week on Koinos's data, so it adds
+        no new chain reads.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/weekly-challenge">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

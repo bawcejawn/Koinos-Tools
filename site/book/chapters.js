@@ -766,6 +766,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think', 'jo:happy:smile'], props: ['magnifier'], say: 'Found it!' },
         tools: ['scavenger-hunt'],
       },
+      {
+        id: 'weekly-challenge',
+        text: 'This week the whole town has one goal: lots of new @names. Sam makes one, and the big bar fills up a little more.',
+        scene: { bg: 'home', cast: ['sam:cheer:happy', 'mia:wave'], props: ['blocks'], say: 'Go team!' },
+        tools: ['weekly-challenge'],
+      },
     ],
   },
   {

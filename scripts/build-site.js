@@ -115,6 +115,7 @@ export const TOOL_SOURCES = [
   'tools/scavenger-hunt/src',
   'tools/search-previews/src',
   'tools/partner-links/src',
+  'tools/weekly-challenge/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

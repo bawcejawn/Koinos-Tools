@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "weekly-challenge",
     "giveaway-mode",
     "split-bill-calculator",
     "game-night",
@@ -1379,9 +1378,9 @@
       "tagline": "One shared goal a week for everyone",
       "kind": "tool",
       "category": "play",
-      "status": "building",
-      "summary": "One shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain.",
-      "page": null
+      "status": "live",
+      "summary": "One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.",
+      "page": "weekly-challenge"
     },
     {
       "id": "koinos-wrapped",

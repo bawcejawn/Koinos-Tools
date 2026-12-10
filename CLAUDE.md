@@ -384,6 +384,8 @@ npm run search-previews:image # redraw site/assets/share-card.png, the picture a
 npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
 npm run test:partner-links # Partner links: the page in a browser: every service labelled, links open safely, nothing read from outside (needs Playwright's Chromium)
+npm run weekly-challenge # set or keep this week's shared goal from This week on Koinos's file into site/weekly-challenge/data/challenge.json (no network; the Pages build runs it every 30 minutes)
+npm run test:weekly-challenge # Weekly challenge in a browser with known files and a fake clock: goal, bar, help buttons, past weeks, a missing file, nothing read from a node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

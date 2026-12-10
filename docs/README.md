@@ -82,6 +82,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Found in search, nice when shared](research/search-previews.md): Open Graph tags, sitemap and RSS feeds, made without a site generator (item 156).
 - [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 128).
 - [Partner links](research/partner-links.md): outside services we recommend, each labelled with how it pays us, if at all (item 154).
+- [Weekly challenge](research/weekly-challenge.md): one shared weekly goal counted from This week on Koinos's data (item 117).
 
 ## Upstream proposals
 

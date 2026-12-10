@@ -529,6 +529,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "weekly-challenge",
+  "page": "weekly-challenge",
+  "name": "Weekly challenge",
+  "icon": "🏁",
+  "tagline": "One shared goal a week for everyone",
+  "category": "play"
+ },
+ {
   "id": "spot-the-fake",
   "page": "spot-the-fake",
   "name": "Spot the fake",
