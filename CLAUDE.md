@@ -393,6 +393,7 @@ npm run test:weekly-challenge # Weekly challenge in a browser with known files a
 npm run test:classroom-pack # Classroom pack in a browser: three lessons, their links, Copy as text, printing one lesson, no node read (needs Playwright's Chromium)
 npm run sponsor-spots -- --issues <file> # the sponsor spots file: approved bookings and which are paid, from the tip address's history (read only; run by hand: docs/ops/data-refresh.md)
 npm run test:sponsor-spots # Sponsor spots in a browser: a paid week labelled Sponsored, our own projects in empty weeks, the booking page, no node read (needs Playwright's Chromium)
+npm run test:got-hacked # I think I got hacked: the plan in a browser: every step in order, links filled in for an address, ticks, nothing read from outside (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

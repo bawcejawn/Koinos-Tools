@@ -173,7 +173,8 @@
     "test:weekly-challenge": "node --test tools/weekly-challenge/e2e/weekly-challenge.e2e.js",
     "test:classroom-pack": "node --test tools/classroom-pack/e2e/classroom-pack.e2e.js",
     "sponsor-spots": "node tools/sponsor-spots/src/cli.js",
-    "test:sponsor-spots": "node --test tools/sponsor-spots/e2e/sponsor-spots.e2e.js"
+    "test:sponsor-spots": "node --test tools/sponsor-spots/e2e/sponsor-spots.e2e.js",
+    "test:got-hacked": "node --test tools/got-hacked/e2e/got-hacked.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

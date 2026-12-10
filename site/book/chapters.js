@@ -458,6 +458,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:point:happy', 'kim:wave'], props: ['book'], say: 'Class game!' },
         tools: ['classroom-pack'],
       },
+      {
+        id: 'got-hacked',
+        text: 'Oh no! Kim signed on a fake site. Sam stays calm. Cancel spending rights. Make a new wallet. Move what is left. Warn others.',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:point'], props: ['shield'], say: 'Stay calm!' },
+        tools: ['got-hacked'],
+      },
     ],
   },
   {

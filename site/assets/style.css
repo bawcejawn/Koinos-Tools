@@ -1139,3 +1139,10 @@ article.recipe p { margin: 0 0 .4rem; }
 .deal-card dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
 .deal-card dt { font-weight: 600; }
 .deal-card dd { margin: 0; overflow-wrap: anywhere; }
+/* I think I got hacked: one card per step, struck through when done. */
+ol.hack-plan { list-style: none; padding: 0; display: grid; gap: .75rem; }
+ol.hack-plan .hack-step { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1.1rem; }
+ol.hack-plan .hack-step h3 { margin: 0 0 .3rem; }
+ol.hack-plan .hack-step p { margin: .25rem 0; }
+ol.hack-plan .hack-step.done { opacity: .65; }
+ol.hack-plan .hack-step.done h3 { text-decoration: line-through; }

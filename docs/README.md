@@ -85,6 +85,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Weekly challenge](research/weekly-challenge.md): one shared weekly goal counted from This week on Koinos's data (item 117).
 - [Classroom pack](research/classroom-pack.md): money and scam lessons that exist for schools, and how ours use the book and the tools (item 167).
 - [Sponsor spots](research/sponsor-spots.md): paid, labelled spots without an ad network, and how bookings are checked on chain (item 151).
+- [I think I got hacked](research/got-hacked.md): a calm 7-step plan, each step opening our page for it (item 114).
 
 ## Upstream proposals
 

@@ -529,6 +529,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "got-hacked",
+  "page": "got-hacked",
+  "name": "I think I got hacked",
+  "icon": "🚨",
+  "tagline": "A calm plan for the worst moment",
+  "category": "wallet"
+ },
+ {
   "id": "weekly-challenge",
   "page": "weekly-challenge",
   "name": "Weekly challenge",

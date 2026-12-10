@@ -133,7 +133,7 @@ already has, and link to it or build on it rather than copy it.
 | 102 | 111 | Fair game helpers: a small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged. [Page](https://koinos-tools.pages.dev/fair-game-helpers/), [code](tools/fair-game-helpers/) | Developer | tool | live |
 | 103 | 112 | Game kit: reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain. [Page](https://koinos-tools.pages.dev/game-kit/), [code](tools/game-kit/) | Developer | tool | live |
 | 104 | 113 | Why won't it send?: one page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana. [Page](https://koinos-tools.pages.dev/why-wont-it-send/), [code](tools/why-wont-it-send/) | Wallet | tool | live |
-| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. | Wallet | tool | building |
+| 105 | 114 | I think I got hacked: a calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account. [Page](https://koinos-tools.pages.dev/got-hacked/), [code](tools/got-hacked/) | Wallet | tool | live |
 | 106 | 115 | Share cards: any result on the site (a grade, a score, a streak) becomes a shareable picture and link. | Wallet | tool | planned |
 | 107 | 116 | Koinos morning page: one page each morning: yesterday on the chain, new contracts, today's game and one safety tip. | Network | tool | planned |
 | 108 | 117 | Weekly challenge: one shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain. [Page](https://koinos-tools.pages.dev/weekly-challenge/), [code](tools/weekly-challenge/) | Play | tool | live |
@@ -194,7 +194,7 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 (the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it on
 2026-12-09, after the audit, and it was brought up to date on 2026-12-10:
 
-- 1 to 1 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
+- 1 to 0 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
 - Then the rest of money and reach (all approved by Carl on 2026-12-09) and the tools for people outside crypto,
   built as modes of tools we already have wherever one fits (each "upgrade" names its tool), so nothing is built twice.
 - Then his numbered list, his "more ideas", and his brand new ideas, in his order.
@@ -203,47 +203,46 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🚨 I think I got hacked (#114)
-2. ⏱️ Proof of when (#161)
-3. 🎓 Certificates for classes and events (#164)
-4. 💹 Price history for any token (#91)
-5. 🗝️ Old KoinDX pool shares finder (#95)
-6. 🏆 Top tokens this week (#93)
-7. 📈 Price alerts (#83)
-8. 🗓️ Daily wallet summary (#84)
-9. 🖼️ Share cards (#115)
-10. 🏭 Producer report cards (#98)
-11. 📊 Yearly tax report (#79)
-12. 🪧 Token profile page (#86)
-13. ⛽ Mana sponsor for any app (#130)
-14. 🖼️ Token logos (#87)
-15. 🛒 Shop checkout screen (#77)
-16. 🧾 Receipts (#78)
-17. ☀️ Koinos morning page (#116)
-18. 🗳️ Governance alerts (#100)
-19. 🪙 KOIN supply over time (#99)
-20. 🏦 Treasury view (#90)
-21. 📸 Holder snapshot at a block (#88)
-22. 🧩 Event decoder (#103)
-23. ⚖️ Token compare (#132)
-24. 🗓️ Unlock calendar (#133)
-25. 🚦 Network health light (#134)
-26. 🧭 Journeys (#135)
-27. 🗝️ Backup wallet (#136)
-28. 🐋 Big holder moves (#137)
-29. 🔁 Recurring payments (#138)
-30. 🌍 Other languages (#139)
-31. 🛠️ Producer setup checker (#140)
-32. 🧹 Spam token filter (#141)
-33. ⏰ Liquidity lock expiry alerts (#142)
-34. 📢 Project incident banner (#143)
-35. 🐞 Bug bounty board (#144)
-36. 💼 Koinos job board (#145)
-37. 🏪 Merchant directory (#146)
-38. 🚰 Public testnet faucet (#147)
-39. 🧪 Contract playground (#148)
-40. 🧾 Invoice tracker (#149)
-41. 🌐 Our own web address (#150) (parked)
+1. ⏱️ Proof of when (#161)
+2. 🎓 Certificates for classes and events (#164)
+3. 💹 Price history for any token (#91)
+4. 🗝️ Old KoinDX pool shares finder (#95)
+5. 🏆 Top tokens this week (#93)
+6. 📈 Price alerts (#83)
+7. 🗓️ Daily wallet summary (#84)
+8. 🖼️ Share cards (#115)
+9. 🏭 Producer report cards (#98)
+10. 📊 Yearly tax report (#79)
+11. 🪧 Token profile page (#86)
+12. ⛽ Mana sponsor for any app (#130)
+13. 🖼️ Token logos (#87)
+14. 🛒 Shop checkout screen (#77)
+15. 🧾 Receipts (#78)
+16. ☀️ Koinos morning page (#116)
+17. 🗳️ Governance alerts (#100)
+18. 🪙 KOIN supply over time (#99)
+19. 🏦 Treasury view (#90)
+20. 📸 Holder snapshot at a block (#88)
+21. 🧩 Event decoder (#103)
+22. ⚖️ Token compare (#132)
+23. 🗓️ Unlock calendar (#133)
+24. 🚦 Network health light (#134)
+25. 🧭 Journeys (#135)
+26. 🗝️ Backup wallet (#136)
+27. 🐋 Big holder moves (#137)
+28. 🔁 Recurring payments (#138)
+29. 🌍 Other languages (#139)
+30. 🛠️ Producer setup checker (#140)
+31. 🧹 Spam token filter (#141)
+32. ⏰ Liquidity lock expiry alerts (#142)
+33. 📢 Project incident banner (#143)
+34. 🐞 Bug bounty board (#144)
+35. 💼 Koinos job board (#145)
+36. 🏪 Merchant directory (#146)
+37. 🚰 Public testnet faucet (#147)
+38. 🧪 Contract playground (#148)
+39. 🧾 Invoice tracker (#149)
+40. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
