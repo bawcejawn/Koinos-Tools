@@ -28,7 +28,7 @@ export const GOALS = Object.freeze([
   {
     id: 'afp', icon: '🏊', title: 'A Few Pools week', unit: 'pool moves',
     says: 'swaps, adds and removes on A Few Pools this week', floor: 50,
-    help: [{ label: 'Swap on A Few Pools', href: 'https://afewpools.com/swap.html' }, { label: 'See pool depth first', href: '../pool-depth/' }],
+    help: [{ label: 'Swap on A Few Pools', href: 'https://afewpools.com/swap.html?ref=tools' }, { label: 'See pool depth first', href: '../pool-depth/' }],
     count: (days) => sum(days, (d) => (d.calls[AFP_POOL] ?? 0) + (d.calls[AFP_BASKETS] ?? 0)),
   },
   {

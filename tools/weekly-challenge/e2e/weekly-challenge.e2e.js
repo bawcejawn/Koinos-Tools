@@ -63,7 +63,7 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.getAttribute('#fill', 'style'), /width: 60%/);
     assert.match(await page.textContent('#when'), new RegExp(`Week of ${THIS[0]} to ${THIS[6]} \\(UTC\\)\\. Counted up to 20 minutes ago\\.$`));
     const links = await page.locator('#help a').evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel]));
-    assert.deepEqual(links[0], ['Swap on A Few Pools', 'https://afewpools.com/swap.html', '_blank', 'noopener noreferrer']);
+    assert.deepEqual(links[0], ['Swap on A Few Pools', 'https://afewpools.com/swap.html?ref=tools', '_blank', 'noopener noreferrer']);
     assert.deepEqual(links[1].slice(0, 3), ['See pool depth first', '../pool-depth/', '']);
     assert.match(await page.textContent('#share'), /A Few Pools week 🏊\n🟩{6}⬜{4} 60% \(60 of 100 pool moves\)/u);
     assert.equal(await page.locator('#past li').count(), 4);
