@@ -41,7 +41,7 @@ Paste this one line into PowerShell. It installs Node.js, Docker Desktop, git an
 they are missing, downloads the newest Koinos Tools, and runs every test, one after another:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1))) -FullCheck
+& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1))) -FullCheck
 ```
 
 It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that

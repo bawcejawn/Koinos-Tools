@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080
+& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps

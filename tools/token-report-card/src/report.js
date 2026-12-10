@@ -104,7 +104,7 @@ export const GRADE_WORDS = Object.freeze({
 });
 
 const SITE = 'https://koinos-tools.pages.dev/';
-const ISSUE = 'https://github.com/bawcejawn/Koinos-Tools/issues/new';
+const ISSUE = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new';
 /**
  * Fair ways a token's team can raise its grade: each one is a real change anyone can check on chain, or a public
  * record anyone can rebuild. There is no paid way, and no way to hide a reason (Carl, 2026-12-09).

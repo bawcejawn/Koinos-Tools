@@ -48,7 +48,7 @@ const README = `# Sam's Big Koinos Day
 The picture book from [Koinos Tools](${TOOLS_SITE}), on its own site: ${BOOK_ORIGIN}
 
 Do not edit these files here. They are made from the book's source in
-https://github.com/bawcejawn/Koinos-Tools (site/book/, tested there) by \`npm run book:export\`.
+https://gitlab.com/bawcejawn-group/koinos-tools (site/book/, tested there) by \`npm run book:export\`.
 
 MIT licensed. Bundled: koilib, kondor-js and long (pinned builds, their own MIT/Apache licenses).
 `;

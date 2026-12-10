@@ -19,7 +19,7 @@ import { auditFamilies, KOINOS_ADDRESS, SITE_DATA, summarize, topFamilies } from
 export const STANDARD = 'koinos-ai-facts/1';
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const SITE = 'https://koinos-tools.pages.dev/';
-export const REPO = 'https://github.com/bawcejawn/Koinos-Tools/blob/main/';
+export const REPO = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/';
 export const FACT_ID = /^[a-z0-9-]{3,40}$/;
 export const TOPICS = ['tokens', 'json-rpc', 'mana', 'transactions', 'contracts', 'security', 'wallets', 'apps'];
 const MAX_TEXT = 600;

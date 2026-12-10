@@ -291,7 +291,7 @@ function siteFooter() {
       make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
       make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
       ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
-      make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
+      make('li', {}, make('a', { href: 'https://gitlab.com/bawcejawn-group/koinos-tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
     make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }

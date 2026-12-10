@@ -135,7 +135,7 @@ export function dayQuestions(seed, { count = DAILY, bank = QUESTIONS } = {}) {
 }
 
 /** A link for a question's source: a repo file on GitHub, or the public page itself. */
-export const sourceUrl = (source) => (/^https:\/\//.test(source) ? source : `https://github.com/bawcejawn/Koinos-Tools/blob/main/${source}`);
+export const sourceUrl = (source) => (/^https:\/\//.test(source) ? source : `https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/${source}`);
 
 const dateOf = (seed) => {
   const s = String(seed);

@@ -85,7 +85,7 @@
     <details>
       <summary>For developers: files and commands</summary>
       <p>The registry (free to read from any site or app; format in the
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/abi-registry">ABI registry standard</a>):</p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/abi-registry">ABI registry standard</a>):</p>
       <div class="code"><button type="button" class="copy" data-copy="registry-url">Copy</button><pre id="registry-url">https://koinos-tools.pages.dev/abi-registry/registry.json</pre></div>
       <p>One ABI file, ready for koilib (<code>new Contract({ id, abi, provider })</code>):</p>
       <div class="code"><button type="button" class="copy" data-copy="abi-url">Copy</button><pre id="abi-url">https://koinos-tools.pages.dev/abi-registry/abis/koin.json</pre></div>
@@ -97,12 +97,12 @@
       <div class="code"><button type="button" class="copy" data-copy="recheck-cmd">Copy</button><pre id="recheck-cmd">npm run abi-registry:recheck</pre></div>
       <p>Clean up an ABI file before adding it to the list:</p>
       <div class="code"><button type="button" class="copy" data-copy="normalize-cmd">Copy</button><pre id="normalize-cmd">npm run abi-registry -- normalize path/to/contract.abi</pre></div>
-      <p>To add a contract, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with a
+      <p>To add a contract, open an issue on <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues">GitLab</a> with a
         link to its ABI in public source code, at a fixed commit.</p>
     </details>
     <p class="hint" id="updated"></p>
       <h2>Code example</h2>
-    <p>Turn a contract call into plain names and values in your own app. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/abi-registry">the tool's README</a>.</p>
+    <p>Turn a contract call into plain names and values in your own app. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/abi-registry">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { decodeCall } from 'koinos-tools/tools/abi-registry/src/decode.js';
 
 const abi = await (await fetch('https://koinos-tools.pages.dev/abi-registry/abis/koin.json')).json();
@@ -111,7 +111,7 @@ await decodeCall(abi, operation.call_contract);
 
 </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

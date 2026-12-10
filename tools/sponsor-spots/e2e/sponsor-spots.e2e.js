@@ -60,7 +60,7 @@ test('sponsor-spots page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await b.page.textContent('#price'), /Bookings open soon/);
     assert.match(await b.page.textContent('#waiting'), /Waiting Co · 2 weeks/);
     assert.equal(await b.page.locator('#waiting a').count(), 0, 'no pay link while no price is set');
-    assert.equal(await b.page.getAttribute('#book', 'href'), 'https://github.com/bawcejawn/Koinos-Tools/issues/new?template=sponsor-spot.yml');
+    assert.equal(await b.page.getAttribute('#book', 'href'), 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issuable_template=sponsor-spot');
     assert.deepEqual(b.seen.errors, []);
     await b.page.close();
   });

@@ -8,13 +8,13 @@ Page: https://koinos-tools.pages.dev/starter-app/ (with a live demo).
 Windows PowerShell (`npx.cmd`/`npm.cmd`, because PowerShell's default policy blocks `npx.ps1`/`npm.ps1`):
 
 ```powershell
-npx.cmd --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start
+npx.cmd --yes degit@2.8.4 gitlab:bawcejawn-group/koinos-tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start
 ```
 
 Mac or Linux:
 
 ```sh
-npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start
+npx --yes degit@2.8.4 gitlab:bawcejawn-group/koinos-tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start
 ```
 
 Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and change `config.js`.

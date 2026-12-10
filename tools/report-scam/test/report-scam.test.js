@@ -85,16 +85,17 @@ test('indexReports and reportLine', () => {
   assert.equal(indexReports(null).size, 0);
 });
 
-test('reportUrl opens the GitHub form with the fields filled in', () => {
+test('reportUrl opens a new GitLab issue with the report filled in, readable by the same reader', () => {
   const u = new URL(reportUrl({ kind: 'site', target: 'k0indx.com', reason: 'fake-site' }));
-  assert.equal(u.origin + u.pathname, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
-  assert.equal(u.searchParams.get('template'), 'scam-report.yml');
-  assert.equal(u.searchParams.get('kind'), 'A website');
-  assert.equal(u.searchParams.get('target'), 'k0indx.com');
-  assert.equal(u.searchParams.get('reason'), 'Fake website');
-  assert.equal(u.searchParams.get('title'), 'Scam report: k0indx.com');
-  const blank = new URL(reportUrl({}));
-  assert.equal(blank.searchParams.get('kind'), null);
+  assert.equal(u.origin + u.pathname, 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new');
+  assert.equal(u.searchParams.get('issue[title]'), 'Scam report: k0indx.com');
+  const d = u.searchParams.get('issue[description]');
+  assert.match(d, /### What is it\?\n\nA website\n\n### Address or link\n\nk0indx\.com\n\n### What kind of scam\?\n\nFake website/);
+  const file = buildReports([issue(9, [CONFIRMED], d)]);
+  assert.equal(file.reports[0]?.target, 'k0indx.com');
+  const blank = new URL(reportUrl({ target: 'x\ny' }));
+  assert.match(blank.searchParams.get('issue[description]'), /### What is it\?\n\n_No response_/);
+  assert.match(blank.searchParams.get('issue[description]'), /x y/);
 });
 
 test('issue form: its kinds and reasons are the ones the code reads', () => {

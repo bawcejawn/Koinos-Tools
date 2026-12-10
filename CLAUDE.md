@@ -1,6 +1,6 @@
 # Rules for Claude in this repo
 
-This repo (github.com/bawcejawn/Koinos-Tools) is **public** and MIT licensed. It holds free tools
+This repo (gitlab.com/bawcejawn-group/koinos-tools) is **public** and MIT licensed. It holds free tools
 and standards for the whole Koinos community. Its owner is Carl (`bawcejawn`), a beginner on
 Windows.
 

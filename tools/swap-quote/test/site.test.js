@@ -30,7 +30,7 @@ test('the page only reads: no wallet, no keys, text only, and a strict CSP', () 
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'");
   for (const node of MAINNET.nodes) assert.ok(csp.includes(node), node);
   const links = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of links) assert.equal(host, 'github.com');
+  for (const host of links) assert.equal(host, 'gitlab.com');
   assert.ok(TOOL_SOURCES.includes('tools/swap-quote/src'), 'the page\'s library is copied into site/lib');
   // the page imports only names the library exports
   const imported = app.match(/import \{([^}]+)\} from '\.\.\/lib\/tools\/swap-quote\/src\/index\.js'/)[1].split(',').map((s) => s.trim()).filter(Boolean);

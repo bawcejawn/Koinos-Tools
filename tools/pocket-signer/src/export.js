@@ -34,7 +34,7 @@ const README = `# Pocket Signer
 Open your own Koinos key on your phone, sign with a check before every signature, then disconnect.
 An extra way in for phone users, next to wallets such as Kondor and Koin Vault. Nothing is kept on any server.
 
-Do not edit these files here. They are made from the source in https://github.com/bawcejawn/Koinos-Tools
+Do not edit these files here. They are made from the source in https://gitlab.com/bawcejawn-group/koinos-tools
 (tools/pocket-signer/, tested there) by \`npm run pocket-signer:export\`.
 
 MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache licenses).
@@ -136,7 +136,7 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   // What is live, so anyone can check it: the source commit and every file's sha256 (not _headers: Cloudflare reads
   // it and never serves it as a file).
   const hashes = Object.fromEntries(written.slice().sort().map((f) => [f, sha256(readFileSync(join(out, f)))]));
-  put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://github.com/bawcejawn/Koinos-Tools', commit, files: hashes }, null, 2)}\n`);
+  put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://gitlab.com/bawcejawn-group/koinos-tools', commit, files: hashes }, null, 2)}\n`);
   put('_headers', HEADERS);
   return written.sort();
 }

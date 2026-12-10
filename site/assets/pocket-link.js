@@ -1,4 +1,4 @@
-// Pocket Signer link from Koinos Tools (github.com/bawcejawn/Koinos-Tools), MIT License. Other sites may copy this file as is.
+// Pocket Signer link from Koinos Tools (gitlab.com/bawcejawn-group/koinos-tools), MIT License. Other sites may copy this file as is.
 // Koinos Tools' side of the Pocket Signer link (Carl, 2026-12-08: Pocket Signer must work with every tool, so a
 // Kondor outage never holds anyone up). Pocket Signer runs on its own site, https://pocket-signer.pages.dev/, in its
 // own tab: the key is opened there and never comes here. This file opens that tab from a click, and asks it, with

@@ -30,7 +30,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-05"
@@ -42,7 +42,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-05"
@@ -54,7 +54,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-06"
@@ -66,7 +66,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-06"
@@ -78,7 +78,7 @@
       "sources": [
         {
           "name": "Koinos Tools reward token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-rewards"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/book-rewards"
         }
       ],
       "checked": "2026-12-09"
@@ -90,7 +90,7 @@
       "sources": [
         {
           "name": "Koinos Tools FLOUR code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-flour"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/book-flour"
         }
       ],
       "checked": "2026-12-09"
@@ -102,7 +102,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-09"
@@ -2613,7 +2613,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2627,7 +2627,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2641,7 +2641,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2655,7 +2655,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2669,7 +2669,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2683,7 +2683,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2697,7 +2697,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2711,7 +2711,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2725,7 +2725,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2739,7 +2739,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"

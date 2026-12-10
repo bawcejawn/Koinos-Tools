@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Report a scam · Koinos Tools">
-  <meta property="og:description" content="A simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.">
+  <meta property="og:description" content="A simple GitLab form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.">
   <meta property="og:url" content="https://koinos-tools.pages.dev/report-scam/">
   <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="A simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.">
+  <meta name="description" content="A simple GitLab form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
@@ -48,7 +48,7 @@
     <ol class="steps">
       <li>Paste the address or site into <strong>Is it reported?</strong> to see if it is on the list.</li>
       <li>Not there? Pick what it is and the kind of scam, then press <strong>Open the report form</strong>.</li>
-      <li>GitHub opens with the form filled in. Add what happened and press <strong>Create</strong> (a free GitHub account is needed).</li>
+      <li>GitLab opens with the report filled in. Add what happened and press <strong>Create issue</strong> (a free GitLab account is needed).</li>
       <li>We check it by hand. Once confirmed, it appears below and in the wallet scanner.</li>
     </ol>
     <p class="notice safe">Never write a private key or seed phrase in a report: reports are public. Only the address or site, what it is and the kind of scam are ever copied to this list.</p>
@@ -68,7 +68,7 @@
 
     <section class="app-card" aria-label="Report it">
       <h2>Report it</h2>
-      <p class="where">Reports go to this project's public GitHub page. Opening the form sends nothing by itself.</p>
+      <p class="where">Reports go to this project's public GitLab page. Opening the form sends nothing by itself.</p>
       <div class="form">
         <label for="kind">What is it?</label>
         <select id="kind">
@@ -107,7 +107,7 @@ if (report) console.log(reportLine(report));</pre></div>
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>A report is a GitHub issue made with this project's "Report a scam" form. A maintainer checks it and adds the
+        <li>A report is a GitLab issue made with this project's "Report a scam" form. A maintainer checks it and adds the
           label <code>scam-confirmed</code> (or <code>scam-rejected</code>).</li>
         <li>Every hour the site build reads the confirmed issues and writes <a href="reports.json">reports.json</a>
           (standard <code>koinos-scam-reports/1</code>): only the kind, the address or site, the reason from the form's fixed
@@ -119,11 +119,11 @@ if (report) console.log(reportLine(report));</pre></div>
       <h3>What already exists</h3>
       <p>Warnings about Koinos scams are posted in Telegram and Discord chats, where they scroll away. Nothing kept them in one
         checked, open list that tools can read. Code and tests:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/report-scam">the tool's README</a>.</p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/report-scam">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

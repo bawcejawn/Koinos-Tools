@@ -26,7 +26,7 @@ test('every source exists: a file in this repo, or a public https page', () => {
     if (q.source.startsWith('https://')) continue;
     assert.ok(existsSync(new URL(q.source, root)), `${q.id}: ${q.source} is missing`);
   }
-  assert.equal(sourceUrl('README.md'), 'https://github.com/bawcejawn/Koinos-Tools/blob/main/README.md');
+  assert.equal(sourceUrl('README.md'), 'https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/README.md');
   assert.equal(sourceUrl('https://github.com/koinos/koinos-mempool'), 'https://github.com/koinos/koinos-mempool');
 });
 

@@ -1,7 +1,7 @@
 // Starter app (item 101): what the page needs to hand a builder the app. No network, no wallet.
 // The app itself is in ../template/ (copied as a whole by the command below).
 
-export const TEMPLATE = 'bawcejawn/Koinos-Tools/tools/starter-app/template';
+export const TEMPLATE = 'gitlab:bawcejawn-group/koinos-tools/tools/starter-app/template';
 export const DEGIT = 'degit@2.8.4'; // copies one folder of a GitHub repo, without its history (MIT, pinned)
 export const DEFAULT_FOLDER = 'my-koinos-app';
 

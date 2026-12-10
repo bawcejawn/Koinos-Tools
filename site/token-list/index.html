@@ -136,19 +136,19 @@
 const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const { status, real } = checkToken(list, { address, symbol });
 // status: 'verified' | 'listed' (known-code or unreviewed) | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
-    <p>The format is written up as an open standard: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/token-list">standards/token-list</a>.
+    <p>The format is written up as an open standard: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/token-list">standards/token-list</a>.
       It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
     </details>
 
     <h2>Add or fix a token</h2>
-    <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a>
+    <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues">GitLab</a>
       with its address and a public page from its own project that shows that address. Each change is checked against
       the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
     <p class="hint" id="updated"></p>
     <div data-sponsor-spot hidden></div>
 
     <h2>Code example</h2>
-    <p>Check a token in your own app before you show or trade it. The list is one open JSON file. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-list">the tool's README</a>.</p>
+    <p>Check a token in your own app before you show or trade it. The list is one open JSON file. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-list">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkToken } from 'koinos-tools/tools/token-list/src/token-list.js';
 
 const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
@@ -157,7 +157,7 @@ const { status, real } = checkToken(list, { address: '1TokenAddress...', symbol:
 
 </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

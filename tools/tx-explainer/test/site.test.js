@@ -39,7 +39,7 @@ test('scripts come from this site, and the CSP allows only the import map by its
 
 test('links only to this project; nodes are the official one or this computer', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'github.com');
+  for (const host of hosts) assert.equal(host, 'gitlab.com');
   assert.match(app, /mainnet: 'https:\/\/api\.koinos\.io'/);
   assert.match(app, /local: 'http:\/\/127\.0\.0\.1:8280'/);
 });

@@ -44,7 +44,7 @@ test('scripts come from this site only, and the CSP allows nothing else', () => 
   assert.equal(inline.length, 1);
   assert.ok(csp.includes(`'sha256-${createHash('sha256').update(inline[0]).digest('base64')}'`));
   for (const host of [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname)) {
-    assert.equal(host, 'github.com');
+    assert.equal(host, 'gitlab.com');
   }
 });
 

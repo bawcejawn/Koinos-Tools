@@ -30,7 +30,7 @@ test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', 'game-night.js', '../assets/wallet.js']);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   for (const dir of ['tools/fair-game-helpers/src', 'tools/kit/src', 'tools/raffle/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });

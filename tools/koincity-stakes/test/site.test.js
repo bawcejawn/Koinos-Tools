@@ -43,8 +43,8 @@ test('scripts come from this site only, with no inline script', () => {
 test('links: A Few Pools and Knode Games only, never the closed KoinCity site; all open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
   const hosts = links.map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'afewpools.com', 'knodegames.com'].includes(host), host);
-  for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  for (const host of hosts) assert.ok(['gitlab.com', 'afewpools.com', 'knodegames.com'].includes(host), host);
+  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   assert.doesNotMatch(page, /koincity\.com|afewpools\.com\/koincity\.html|view=koincity/i, 'KoinCity is closed: claims happen on this page');
   const swap = page.indexOf('Swap on A Few Pools');
   assert.ok(swap > 0, 'the swap button');

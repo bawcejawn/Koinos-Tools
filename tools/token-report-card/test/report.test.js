@@ -306,7 +306,7 @@ test('fair ways to raise a grade: one per reason that is not green, real links o
   for (const [id, byLevel] of Object.entries(IMPROVE)) {
     for (const [level, tip] of Object.entries(byLevel)) {
       assert.ok(['info', 'ok', 'warn', 'bad'].includes(level), `${id}.${level}`);
-      assert.match(tip.href, /^https:\/\/(koinos-tools\.pages\.dev\/|github\.com\/bawcejawn\/Koinos-Tools\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
+      assert.match(tip.href, /^https:\/\/(koinos-tools\.pages\.dev\/|gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
       assert.ok(tip.text.length < 200 && tip.label, `${id}.${level}`);
       assert.doesNotMatch(tip.text, /\b(pay|buy a|fee|boost|sponsor)\b/i, 'no paid way up');
     }

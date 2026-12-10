@@ -19,7 +19,7 @@ test('the command copies the template, installs and starts, with a checked folde
   assert.match(getCommand('shop_2'), / shop_2; cd shop_2;/);
   assert.equal(cleanFolder('  '), DEFAULT_FOLDER);
   for (const bad of ['my app', '../x', 'a;rm -rf', '-x', 'x'.repeat(41), 'é']) assert.throws(() => getCommand(bad), /folder name/, bad);
-  assert.ok(existsSync(join(ROOT, TEMPLATE.replace('bawcejawn/Koinos-Tools/', ''))), 'the template folder is where the command points');
+  assert.ok(existsSync(join(ROOT, TEMPLATE.replace('gitlab:bawcejawn-group/koinos-tools/', ''))), 'the template folder is where the command points');
 });
 
 test('every file the page lists is in the template', () => {
