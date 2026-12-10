@@ -11,7 +11,6 @@
     "got-hacked",
     "proof-of-when",
     "certificates",
-    "known-scam-code",
     "wallet-trust",
     "dead-or-alive",
     "price-impact",
@@ -841,9 +840,9 @@
       "tagline": "Warns when a contract copies a reported scam",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first.",
-      "page": null,
+      "page": "wallet-scanner",
       "upgrades": "wallet-scanner"
     },
     {

@@ -119,3 +119,37 @@ export function reportUrl({ kind, target, reason }) {
   if (reasonLabel) u.searchParams.set('reason', reasonLabel);
   return u.href;
 }
+
+// ---- same code as a reported scam (item 74) ----
+
+// A code fingerprint shared by more contracts than this is a common template (a standard token, a pool): a scam
+// that used it says nothing about the others, so it is never used for a same-code warning.
+export const SAME_CODE_MAX_MEMBERS = 25;
+
+/**
+ * Code fingerprints of reported scam tokens and contracts: Map codeSha256 -> [report]. reports: indexReports(file);
+ * audit: indexAudit(code-audit file). Only code that is NOT a known, named project (confidence "known") and that at
+ * most SAME_CODE_MAX_MEMBERS contracts run is kept, so a common template never makes every copy look like a scam.
+ */
+export function scamCodeIndex(reports, audit) {
+  const out = new Map();
+  if (!reports?.size || !audit?.byAddress) return out;
+  for (const r of reports.values()) {
+    if (!['token', 'contract'].includes(r.kind)) continue;
+    const family = audit.byAddress.get(r.target);
+    if (!family || family.confidence === 'known' || !(family.members <= SAME_CODE_MAX_MEMBERS)) continue;
+    out.set(family.codeSha256, [...(out.get(family.codeSha256) ?? []), r]);
+  }
+  return out;
+}
+
+/** The report whose code an address runs (not the address's own report), or null. family: its code family. */
+export function sameCodeReport(scamCodes, family, address) {
+  const list = family ? scamCodes?.get(family.codeSha256) : null;
+  return list?.find((r) => r.target !== address) ?? null;
+}
+
+/** One plain line for a same-code warning. */
+export function sameCodeLine(r) {
+  return `It runs the same code as ${r.target}, which was reported as a scam: ${REASON_WORDS[r.reason] ?? 'a scam'} (checked report #${r.issue}). Same code does not prove the same people are behind it, but treat it with care.`;
+}

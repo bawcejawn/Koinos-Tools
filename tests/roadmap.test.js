@@ -209,11 +209,11 @@ test('every planned item is in the build order, and the README lists the same or
 
 test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
   const order = registry.buildOrder;
-  // The builders went first and are live; report a scam is live before its same-code warning is built.
+  // The builders went first and are live; report a scam went live before its same-code warning.
   for (const id of ['starter-app', 'code-cookbook', 'installable-app', 'report-scam']) {
     assert.equal(registry.tools.find((t) => t.id === id).status, 'live', id);
   }
-  assert.ok(order.includes('known-scam-code'));
+  assert.equal(registry.tools.find((t) => t.id === 'known-scam-code').status, 'live', 'same-code warnings built after report a scam');
   for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
     assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
   }
