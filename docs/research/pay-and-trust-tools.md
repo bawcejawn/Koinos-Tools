@@ -187,3 +187,19 @@ the tokens. Support staff want proof before helping with an account.
   also shows the proof's age, and the note should name who asked, so a proof can't be passed on.
 - The checker refuses messages with extra, repeated, reordered or hidden-character lines, so what is
   shown is exactly what was signed.
+
+## Item 131: Fairer report cards
+
+**Real-world use.** A project owner sees a C for their token and wants to know why, and what they can
+honestly do about it. A holder wants to trust that the grade is fair.
+
+**What exists.** Token Sniffer and similar checkers on other chains list the reasons for a score, but
+rarely what a project can do to fix each one, and some sell "audits" that raise a score. Koinos had no
+token grade before item 52.
+
+**What we did.** Built in PR 241 (2026-12-09, after Carl said some cards felt unfair): a check this
+site cannot make no longer costs points (two or more missing checks only cap the grade at B), a
+contract holding most of the supply is amber instead of red (it is often a staking pool), and every
+card lists the real, fair fixes for each reason that isn't green: verify the source, put upgrades
+behind a multisig, lock tokens or pool shares, add a pool, get on the token list. Nobody can pay for a
+better grade. Put on the roadmap in PR 239.

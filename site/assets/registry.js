@@ -38,6 +38,21 @@ export function validateRegistry(registry) {
   }
   const seenIds = new Set();
   const seenNumbers = new Set();
+  // buildOrder (Carl, 2026-12-09): what to build next, in his order, without moving any number.
+  if (registry.buildOrder !== undefined) {
+    if (!Array.isArray(registry.buildOrder)) {
+      problems.push('buildOrder must be a list of tool ids');
+    } else {
+      const seen = new Set();
+      for (const id of registry.buildOrder) {
+        const t = registry.tools.find((x) => x?.id === id);
+        if (!t) problems.push(`buildOrder names "${id}", which is not on the list`);
+        else if (t.status === 'removed') problems.push(`buildOrder names "${id}", which was removed`);
+        if (seen.has(id)) problems.push(`buildOrder names "${id}" twice`);
+        seen.add(id);
+      }
+    }
+  }
   registry.tools.forEach((tool, index) => {
     const where = `tools[${index}]`;
     if (!tool || typeof tool !== 'object') {
@@ -270,12 +285,19 @@ export function filterHub(registry, query) {
 
 // ---- Roadmap page (site/roadmap/) ----
 
-// Counts by status, and the next item to build: the first one being built, or else the
-// first planned one, in build order. next is null once everything is live.
+// The items of buildOrder that are not live yet, in that order (empty without a buildOrder).
+export function upNext(registry) {
+  return (registry.buildOrder ?? [])
+    .map((id) => registry.tools.find((t) => t.id === id))
+    .filter((t) => t && SOON(t));
+}
+
+// Counts by status, and the next item to build: the first of buildOrder not live yet; without
+// one, the first item being built, or else the first planned one. next is null once everything is live.
 export function roadmapSummary(registry) {
   const tools = registry.tools;
   const count = (status) => tools.filter((t) => t.status === status).length;
-  const next = tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
+  const next = upNext(registry)[0] ?? tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
   return { total: tools.length - count('removed'), live: count('live'), building: count('building'), planned: count('planned'), removed: count('removed'), next };
 }
 
@@ -330,9 +352,24 @@ export function renderRoadmap(registry) {
     `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span>${s.removed ? ` <span class="pill pill-removed">Removed ${s.removed}</span>` : ''}</p>`,
     nextLine,
     '</section>',
+    renderUpNext(registry),
     filters,
     `<ol class="timeline">${registry.tools.map((t, i) => renderRoadmapStep(t, i + 1)).join('\n')}</ol>`,
   ].join('\n');
+}
+
+// What gets built next, in Carl's order, folded so the page stays short. Numbers are the roadmap numbers.
+export function renderUpNext(registry) {
+  const list = upNext(registry);
+  if (!list.length) return '';
+  return [
+    '<details class="up-next">',
+    `<summary>Build order: the next ${list.length}</summary>`,
+    '<ol>',
+    ...list.map((t) => `<li data-next="${escapeHtml(t.id)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)} <span class="tag">#${escapeHtml(t.number)}</span>${t.status === 'building' ? ' <span class="pill pill-building">Being built</span>' : ''}</li>`),
+    '</ol>',
+    '</details>',
+  ].join('');
 }
 
 // Which steps stay visible when one group is picked ('all' shows every step).
