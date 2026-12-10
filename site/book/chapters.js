@@ -238,6 +238,12 @@ export const CHAPTERS = [
         tools: ['contract-finder'],
       },
       {
+        id: 'report-scam',
+        text: 'The Copycat sends Kim a fake free gift. Kim reports it. Once checked, everyone who scans their wallet sees a red warning.',
+        scene: { bg: 'town', cast: ['kim:point', 'sam:think:wow'], props: ['shield'], say: 'Watch out!' },
+        tools: ['report-scam'],
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },
@@ -319,6 +325,12 @@ export const CHAPTERS = [
           answer: 0,
           why: 'The button is just a link. The tip goes from your wallet to hers, with nobody in between.',
         },
+      },
+      {
+        id: 'koinos-card',
+        text: 'Sam makes a Koinos card: @sam, a QR code, a Pay me button. Now Sam shares one short link instead of a long address.',
+        scene: { bg: 'market', cast: ['sam:phone:happy', 'mia:wave'], props: ['phonebig'], say: 'Scan me!' },
+        tools: ['koinos-card'],
       },
       {
         id: 'wallet-proof',
@@ -411,10 +423,34 @@ export const CHAPTERS = [
         toy: 'escrow',
       },
       {
+        id: 'why-wont-it-send',
+        text: 'Mia presses Send, but nothing happens. Is it stuck? Sam checks: one send is waiting, and Mana is low. Wait a minute, then it works.',
+        scene: { bg: 'market', cast: ['mia:think', 'sam:point'], props: ['bolt', 'magnifier'], say: 'Just wait!' },
+        tools: ['why-wont-it-send'],
+      },
+      {
         id: 'big-hat',
         text: "A stranger in a big hat offers Sam 1,000 KOIN for the golden recipe. You send first! Sam says: only through escrow. The stranger runs off. Was that a tail?",
         scene: { bg: 'market', cast: ['sam:point:wow'], props: ['chest', 'paws'], say: 'Escrow only!' },
         tools: [],
+      },
+      {
+        id: 'which-wallet',
+        text: 'Kim asks which wallet to get. Sam says: Kondor on a computer, a fingerprint wallet on a phone. And never tell anyone your secret words!',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:phone:smile'], props: ['shield'], say: 'Pick one!' },
+        tools: ['which-wallet'],
+      },
+      {
+        id: 'get-koin',
+        text: 'Jo wants real KOIN. Sam says: check the address, pick the Koinos network, and send a little first. A coin just named KOIN may be a fake!',
+        scene: { bg: 'market', cast: ['jo:think', 'sam:point'], props: ['magnifier', 'coins'], say: 'Little first!' },
+        tools: ['get-koin'],
+      },
+      {
+        id: 'site-tour',
+        text: 'Kim is new. Sam shows the short tour of Koinos Tools. Eight stops: make a wallet, connect it, spot tricks. Skip any stop!',
+        scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
+        tools: ['site-tour'],
       },
     ],
   },
@@ -705,6 +741,12 @@ export const CHAPTERS = [
         text: 'Sam waters a little plant every day. Miss one day and the rain helps. Seven days in a row, and it has leaves!',
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
         tools: ['streak-garden'],
+      },
+      {
+        id: 'egg-hunt',
+        text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['egg-hunt'],
       },
       {
         id: 'boss-raid',

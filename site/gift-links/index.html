@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Gift links · Koinos Tools</title>
   <meta name="description" content="Send KOIN or any token as a gift with a note. It arrives in your friend's wallet right away; nothing to claim. Friend has no wallet yet? Send a gift link.">
@@ -143,7 +143,7 @@
           <label for="note">Note (optional, public on the chain)</label>
           <input id="note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
           <label><input id="pay-mana" type="checkbox" checked> Free to claim: add 0.2 KOIN so my friend needs no KOIN</label>
-          <p class="hint">Claiming costs a little Mana, and Mana comes from KOIN. With this ticked, the gift pays its own claim, so a brand-new wallet can claim it. Once a free claim is tried, the 0.2 KOIN stays in the gift contract as Mana. If you take the gift back before that, it comes back to you.</p>
+          <p class="hint">Claiming costs a little Mana, and Mana comes from KOIN. With this ticked, the gift pays its own claim, so a brand-new wallet can claim it. Once a free claim is tried, the 0.2 KOIN stays in the gift contract as Mana, even if that claim fails and even the part it did not use. If you take the gift back before that, it comes back to you.</p>
           <p id="make-risk-row" hidden><label><input id="make-risk-ok" type="checkbox"> I understand this token is not on the verified token list</label></p>
         </div>
         <p class="actions"><button id="make-gift" type="button">Make the gift</button></p>
@@ -207,7 +207,7 @@ await claimGiftFree({ provider, nodeUrl, network: 'mainnet', link: readGiftLink(
         <li>One shared gift contract holds every gift. No owner, no fee, and its code can never change.</li>
         <li>When you make a gift, this page makes a new one-time "gift key" for it. Only the key's address goes on the chain. The key itself goes in the link, after the <code>#</code>, so it is never sent to any server.</li>
         <li>To claim, the page signs "send gift N to wallet W" with the gift key. The contract checks that signature, so someone who sees the claim on its way can't send the gift anywhere else.</li>
-        <li>Free to claim: the giver adds 0.2 KOIN. The claim then names the gift contract as its payer and is signed only by the gift key, and the contract pays the Mana only for one good claim of that gift. That KOIN stays in the contract as Mana (KOIN spent as Mana can't move until it refills). Unused, it goes back to the giver.</li>
+        <li>Free to claim: the giver adds 0.2 KOIN. The claim then names the gift contract as its payer and is signed only by the gift key, and the contract pays the Mana only for one good claim of that gift. That KOIN stays in the contract as Mana once a free claim is tried, even a failed one, unused part included (KOIN spent as Mana can't move until it refills). Never tried, it goes back to the giver.</li>
         <li>Until it is claimed, the giver can take it back. After it expires, anyone can send it back to the giver, so it never gets stuck.</li>
         <li>Tokens that keep a fee on every transfer are refused, so every gift is always all there.</li>
       </ul>

@@ -3,7 +3,8 @@
 // textContent, never as HTML.
 
 import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
-import { BLOCK_MS, NETWORKS, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { BLOCK_MS, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { busy: false, canonical: '', hash: '', timer: null };
@@ -229,6 +230,10 @@ async function tryDraw() {
   // The list is checked first, so a wrong list is caught without waiting for the blocks.
   const { hashHex } = await hashEntries(ids);
   if (hashHex !== a.hash) throw new Error('This entry list does not match the fingerprint: it is not the list that was locked. Check you have the right list file.');
+  // AB-045: a raffle host's own node could send made-up blocks. Another node is for test chains only.
+  if (net.key === 'custom' && isMainnetChainId(await readChainId(net.rpc))) { // bytes, so every spelling of mainnet's id counts (AB-009)
+    throw new Error('This node says it is Koinos mainnet, but it is not the official node, so it could send made-up blocks. Pick Koinos mainnet to check a mainnet raffle.');
+  }
   const blocks = await readDecidingBlocks(net.rpc, a.start);
   if (!blocks.ready) {
     const minutes = Math.max(1, Math.ceil(blocks.msLeft / 60_000));
@@ -268,10 +273,14 @@ if (/^[0-9a-fA-F]{64}$/.test(params.get('hash') ?? '')) $('hash').value = params
 if (/^\d{1,20}$/.test(params.get('start') ?? '')) $('start').value = params.get('start');
 if (/^\d{1,3}$/.test(params.get('winners') ?? '')) $('winners').value = params.get('winners');
 if (params.get('network') === 'local') $('network').value = 'local';
+// AB-045: a node named in a link is never picked by itself. The check stays on the official mainnet node; the
+// link's node is only filled in, with a warning, for someone checking a test chain raffle on purpose.
 const rpcParam = params.get('rpc');
-if (rpcParam && /^https?:\/\/[^\s@]{1,190}$/.test(rpcParam)) {
-  $('network').value = 'custom';
-  $('custom-row').hidden = false;
-  $('custom-url').value = rpcParam;
+const linkNode = Boolean(rpcParam && /^https?:\/\/[^\s@]{1,190}$/.test(rpcParam));
+if (linkNode) $('custom-url').value = rpcParam;
+if (params.get('hash')) {
+  const load = 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.';
+  say('draw-status', linkNode
+    ? `⚠️ This link names its own node (${rpcParam.slice(0, 80)}). A host's own node could send made-up blocks and "prove" a rigged draw, so this page checks with the official Koinos mainnet node. Pick "Another node" only for a test chain raffle. ${load}`
+    : load, linkNode ? 'bad' : '');
 }
-if (params.get('hash')) say('draw-status', 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.');

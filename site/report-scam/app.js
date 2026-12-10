@@ -1,0 +1,96 @@
+// Report a scam: the page. It reads only this site's own reports.json, never the chain, and never sends anything:
+// "Open the report form" opens GitHub's issue form in a new tab, filled in, for the person to send themselves.
+// Everything from the file or the person is shown as text (textContent), never as HTML.
+
+import { REASON_WORDS, cleanTarget, reportUrl, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  q: $('q'), status: $('status'), list: $('reports'), updated: $('updated'),
+  kind: $('kind'), target: $('target'), reason: $('reason'), open: $('open'), reportStatus: $('report-status'),
+};
+const KIND_WORDS = { token: 'Token', contract: 'Contract', wallet: 'Wallet', site: 'Website' };
+const ISSUES = 'https://github.com/bawcejawn/Koinos-Tools/issues/';
+let reports = null;
+
+function el(tag, { text, cls, ...attrs } = {}, ...children) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...children);
+  return node;
+}
+
+function say(box, text, kind = '') {
+  box.textContent = text;
+  box.className = kind ? `result ${kind}` : 'result';
+}
+
+// What a person typed, as the list stores it: an address as is, a site as its bare host name.
+function asTarget(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return '';
+  return cleanTarget(/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(raw) ? 'token' : 'site', raw) ?? raw.toLowerCase();
+}
+
+function row(r) {
+  return el('li', { cls: 'scam-row' },
+    el('span', { cls: 'scam-kind', text: KIND_WORDS[r.kind] ?? r.kind }),
+    el('code', { cls: 'scam-target', text: r.target }),
+    el('span', { cls: 'scam-why', text: `Reported as ${REASON_WORDS[r.reason] ?? 'a scam'}${r.reported ? `, ${r.reported}` : ''}.` }),
+    el('a', { href: `${ISSUES}${r.issue}`, target: '_blank', rel: 'noopener noreferrer', text: `Report #${r.issue}` }));
+}
+
+function show() {
+  if (!reports) return;
+  const typed = ui.q.value.trim();
+  const target = asTarget(typed);
+  const all = reports.reports;
+  const found = typed ? all.filter((r) => r.target === target || r.target.toLowerCase().includes(typed.toLowerCase())) : all;
+  ui.list.replaceChildren(...found.slice(0, 200).map(row));
+  if (!typed) {
+    say(ui.status, all.length ? `${all.length} checked report${all.length === 1 ? '' : 's'}.` : 'No checked reports yet. Be the first to warn everyone.', '');
+  } else if (found.some((r) => r.target === target)) {
+    say(ui.status, 'Reported as a scam. Do not send to it, approve it or open it.', 'bad');
+  } else {
+    say(ui.status, 'Not reported here. That does not make it safe: check it with the tools below, and report it if it took coins.', 'warn');
+    ui.target.value = typed.slice(0, 300);
+    if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(typed)) ui.kind.value = 'site';
+  }
+}
+
+async function load() {
+  say(ui.status, 'Loading the checked reports…');
+  try {
+    const res = await fetch('reports.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(String(res.status));
+    const file = await res.json();
+    if (validateReports(file).length) throw new Error('damaged');
+    reports = file;
+    ui.updated.textContent = file.updated ? `List updated ${file.updated}.` : '';
+    show();
+  } catch {
+    say(ui.status, 'The list of reports did not load. Reload the page in a minute.', 'bad');
+  }
+}
+
+function openForm() {
+  const kind = ui.kind.value;
+  const target = cleanTarget(kind, ui.target.value);
+  if (!target) {
+    return say(ui.reportStatus, kind === 'site' ? 'Paste the website\'s address, like scam-site.com.' : 'Paste the Koinos address (it starts with 1).', 'bad');
+  }
+  if (reports?.reports.some((r) => r.target === target)) {
+    return say(ui.reportStatus, 'This one is already reported and checked. Thank you!', 'good');
+  }
+  // With noopener, window.open always returns null: GitHub never gets a handle on this page.
+  window.open(reportUrl({ kind, target, reason: ui.reason.value }), '_blank', 'noopener,noreferrer');
+  say(ui.reportStatus, 'GitHub opened in a new tab. Add what happened, then press Create.', 'good');
+}
+
+const params = new URLSearchParams(location.search);
+if (params.get('q')) ui.q.value = params.get('q').slice(0, 300);
+ui.q.addEventListener('input', show);
+ui.open.addEventListener('click', openForm);
+load();

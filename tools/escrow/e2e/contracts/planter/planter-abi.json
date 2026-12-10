@@ -1,0 +1,153 @@
+{
+  "methods": {
+    "plant": {
+      "argument": "planter.plant_args",
+      "return": "planter.empty_object",
+      "description": "Write one open deal with number `id` into storage space 0",
+      "entry_point": 2516864407,
+      "read_only": false,
+      "entry-point": "0x96044d97",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "planter": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "deal": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "maker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "taker": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_token": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_amount": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "get_token": {
+                "type": "bytes",
+                "id": 6,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "get_amount": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "deadline": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 9
+              },
+              "state": {
+                "type": "uint32",
+                "id": 10
+              },
+              "created_at": {
+                "type": "uint64",
+                "id": 11,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "closed_at": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "taken_by": {
+                "type": "bytes",
+                "id": 13,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "plant_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "maker": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_amount": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "get_token": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

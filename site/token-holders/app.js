@@ -10,6 +10,7 @@ import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/to
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
@@ -54,7 +55,7 @@ function busy(on) {
 function showCheck(token, symbol, chainId) {
   const box = $('check');
   box.replaceChildren();
-  if (!list || chainId !== MAINNET_CHAIN_ID) return;
+  if (!list || !isMainnetChainId(chainId)) return;
   const r = checkToken(list, { address: token, symbol: symbol ?? undefined });
   const p = (cls, text) => box.append(el('p', {}, el('strong', { class: cls, text })));
   if (r.status === 'verified') p('ok', `✓ Verified token: ${r.token.symbol} (${r.token.name}).`);

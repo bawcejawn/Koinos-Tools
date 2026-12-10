@@ -374,6 +374,9 @@ details.wallet-bar.connected > summary { color: var(--good, #1a7f37); }
 .wallet-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: var(--good, #1a7f37); box-shadow: 0 0 0 3px rgba(26, 127, 55, .18); vertical-align: middle; }
 .wallet-row .when-connected { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .wallet-row select.account-pick { width: auto; min-width: 11rem; }
+.wallet-row details.kondor-sites { margin-top: .4rem; font-size: .9rem; }
+.wallet-row details.kondor-sites summary { cursor: pointer; color: var(--muted); }
+.wallet-row details.kondor-sites ol { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
 .wallet-row button.small { padding: .3rem .7rem; font-size: .9rem; }
 .kondor-wait { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .25rem 0; }
 #kondor-cancel { min-height: 44px; }
@@ -407,6 +410,9 @@ fieldset.network-switch label { font-weight: 400; }
 /* Token report card (site/token-report-card/): the big grade and its reasons */
 .report-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .grade-letter { font-size: 3.2rem; font-weight: 800; line-height: 1; width: 4.5rem; height: 4.5rem; border-radius: 14px; display: grid; place-items: center; color: #fff; background: var(--muted); }
+/* Token report card: fair ways a team can raise its grade */
+.improve-list { padding-left: 1.2rem; }
+.improve-list li { margin: .35rem 0; }
 .grade-A, .grade-B { background: #1f8a4c; }
 .grade-C { background: #b26a00; }
 .grade-D, .grade-F { background: #c0392b; }
@@ -703,6 +709,21 @@ body.shell > footer { max-width: 1200px; }
   .site-bar.open .site-menu > summary { pointer-events: none; }
 }
 
+/* Report a scam (item 71): the checked reports list. */
+.scam-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; }
+.scam-row { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; padding: .6rem .8rem; border: 1px solid var(--border); border-left: 4px solid #c62828; border-radius: 8px; }
+.scam-kind { font-weight: 600; }
+.scam-target { overflow-wrap: anywhere; }
+.scam-why, .scam-row a { grid-column: 1 / -1; }
+/* Address poisoning alarm (item 69): the fake and the real address, matching ends bold, the differing middle marked */
+.poison-list { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.poison-row { border: 1px solid var(--border); border-left: 6px solid #b26a00; border-radius: 10px; padding: .6rem .9rem; background: var(--card); }
+.poison-row.sent { border-left-color: #c0392b; }
+.poison-row p { margin: .3rem 0; }
+.poison-addr { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+.poison-addr mark { background: #fde2a7; color: #1c1c22; padding: 0 .1rem; border-radius: 3px; }
+/* Allowance checker quick picks (item 72). */
+.pick-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 /* Plain-word glossary (item 106). */
 .glossary-topics { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
 .glossary-topics button[aria-pressed="true"] { outline: 2px solid currentColor; }
@@ -731,6 +752,11 @@ body.shell > footer { max-width: 1200px; }
 .ai-facts { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0; }
 .facts-topics { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 .facts-topics li { padding: .2rem .6rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); font-size: .85rem; }
+/* DAO voting: the list of DAOs in the shared contract (unverified tokens in light red) */
+.dao-list { list-style: none; padding: 0; margin: .5rem 0; }
+.dao-row { padding: .5rem .75rem; margin: .4rem 0; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.dao-row.risky { background: #fde8e6; border-color: #e8a49b; }
+@media (prefers-color-scheme: dark) { .dao-row.risky { background: #4a1d18; border-color: #8a3b32; } }
 
 /* Spot the fake (item 119) */
 .fake-game { max-width: 36rem; margin: 1rem auto; }
@@ -770,6 +796,31 @@ body.shell > footer { max-width: 1200px; }
 .clicker-coin:active:not(:disabled) { transform: scale(.95); }
 .clicker-coin.is-gold { background: radial-gradient(circle at 35% 30%, #fffbe6, #ffcc00 60%); box-shadow: 0 0 1.6rem #ffcc00; }
 .clicker-coin:disabled { opacity: .6; }
+/* Connect button kit (its own class names, so apps can copy these few lines) */
+.kit-box { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.kit-box .kit-line { flex-basis: 100%; margin: .3rem 0 0; }
+.kit-box .kit-line.good { color: #1f8a4c; }
+.kit-box .kit-line.warn { color: #9a6700; }
+.kit-box .kit-line.bad { color: #c0392b; }
+/* My Koinos card (item 80) */
+.kcard { --kc: #5b3cc4; max-width: 26rem; margin: 1rem auto; padding: 1.4rem 1.2rem; border-radius: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--border); border-top: 10px solid var(--kc); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
+.kcard-blue { --kc: #1f6fd1; } .kcard-green { --kc: #1f8a4c; } .kcard-orange { --kc: #d9730d; } .kcard-pink { --kc: #c2367a; } .kcard-gray { --kc: #5c5c6a; }
+.kcard-name { margin: .2rem 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.kcard-nick { margin: 0; color: var(--kc); font-weight: 600; overflow-wrap: anywhere; }
+.kcard-bio { margin: .6rem 0; overflow-wrap: anywhere; }
+.kcard-qr { display: block; margin: .8rem auto; width: 220px; max-width: 100%; height: auto; border-radius: 8px; }
+.kcard-address code { font-size: .95rem; word-spacing: .15rem; overflow-wrap: anywhere; }
+.kcard-links { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .4rem; }
+.kcard-links[hidden] { display: none; }
+.kcard-links a { display: block; padding: .5rem .8rem; border-radius: 999px; border: 1px solid var(--kc); color: var(--kc); text-decoration: none; overflow-wrap: anywhere; }
+.kcard-pay { margin-top: 1rem; text-align: left; }
+.kcard-pay button { background: var(--kc); border-color: var(--kc); }
+.kcard-link-inputs { border: 1px solid var(--border); border-radius: 8px; display: grid; gap: .4rem; }
+.kcard-made canvas { display: block; margin: .6rem 0; max-width: 100%; height: auto; }
+/* Fair game helpers */
+.fair-box { border: 1px solid var(--line, #ddd); border-radius: .8rem; padding: .4rem 1rem 1rem; margin: 1rem 0; }
+.fair-box textarea { width: 100%; font-family: ui-monospace, monospace; }
 /* Pre-deploy checklist (item 76) */
 .predeploy-part { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; margin: 1rem 0; background: var(--card); }
 .predeploy-part h3 { margin-top: 0; }
@@ -789,6 +840,9 @@ body.shell > footer { max-width: 1200px; }
 .project-card h3 { margin: .1rem 0 .3rem; }
 .project-kind { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); font-weight: 700; }
 .project-sites { padding-left: 1.1rem; margin: .4rem 0; word-break: break-all; }
+
+/* Pocket Signer link: the bar shown while Pocket Signer has a request open (site/assets/pocket-link.js) */
+.pocket-wait { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; max-width: calc(100% - 2rem); padding: .6rem .9rem; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, #ccd); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 
 /* Game kit: a game's top 10 */
 .game-board { list-style: decimal; padding-left: 2rem; margin: 0.5rem 0; }
@@ -840,3 +894,138 @@ body.shell > footer { max-width: 1200px; }
 .word-form input { text-transform: uppercase; max-width: 9rem; letter-spacing: .2em; }
 .word-streak { font-weight: 600; }
 .word-proof { font-size: .8rem; color: var(--muted); word-break: break-all; }
+/* Get KOIN safely (item 107) */
+.koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
+.koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;
+  background: var(--soft, #f4f6fa); color: inherit; border: 2px solid var(--border, #ddd); border-radius: .8rem; font-weight: 600; }
+.koin-way[aria-selected="true"] { border-color: #3b82f6; background: #eef4ff; }
+.koin-way-icon { font-size: 1.8rem; }
+.koin-route { border: 1px solid var(--border, #ddd); border-radius: .8rem; padding: .8rem 1rem; margin-bottom: 1.2rem; }
+.koin-route h3 { margin-top: 0; }
+.koin-steps li { margin: .5rem 0; }
+.koin-steps p { margin: 0 0 .3rem; overflow-wrap: anywhere; }
+.koin-traps { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.koin-traps li { border-left: .35rem solid #e0a100; background: #fff8e6; border-radius: .5rem; padding: .5rem .8rem; overflow-wrap: anywhere; }
+.koin-trap-icon { margin-right: .4rem; }
+.koin-instead { display: block; color: var(--muted); margin-top: .15rem; }
+.koin-checked { font-size: .85rem; color: var(--muted); }
+/* Which wallet should I use? (item 85) */
+.ww-questions { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.ww-question { border: 1px solid var(--border, #ddd); border-radius: .8rem; padding: .6rem .9rem; margin: 0; }
+.ww-question legend { font-weight: 700; padding: 0 .3rem; }
+.ww-answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ww-answer { background: var(--soft, #f4f6fa); color: inherit; border: 2px solid var(--border, #ddd); border-radius: 999px; font-weight: 600; }
+.ww-answer[aria-pressed="true"] { border-color: #3b82f6; background: #eef4ff; }
+.ww-pick { border: 2px solid #22c55e; border-radius: 1rem; padding: .8rem 1rem; margin-bottom: 1.2rem; background: #f3fbf5; }
+.ww-pick-label, .ww-also-label { font-weight: 700; margin: 0 0 .4rem; }
+.ww-also-label { margin-top: .8rem; }
+.ww-why { font-weight: 600; }
+.ww-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; }
+.ww-card { border: 1px solid var(--border, #ddd); border-radius: .8rem; padding: .8rem 1rem; background: #fff; }
+.ww-card h3 { margin: 0; }
+.ww-kind { color: var(--muted); margin: .1rem 0 .4rem; }
+.ww-tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .5rem; }
+.ww-tags li { background: var(--soft, #f4f6fa); border-radius: 999px; padding: .1rem .6rem; font-size: .85rem; }
+.ww-good, .ww-how, .ww-catch { margin: .3rem 0; }
+.ww-catch { color: #8a5a00; }
+.ww-rules li { margin: .3rem 0; }
+.ww-checked { font-size: .85rem; color: var(--muted); }
+
+/* Guided tour (site-tour): one stop at a time */
+.tour-bar { width: 100%; height: .6rem; margin: .2rem 0 .6rem; accent-color: var(--accent, #3b6cf6); }
+.tour-dots { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.tour-dot { background: var(--soft, #f4f6fa); color: inherit; border: 2px solid var(--border, #ddd); border-radius: 999px; min-width: 2.6rem; padding: .3rem .5rem; font-size: 1.1rem; }
+.tour-dot[aria-current="step"] { border-color: var(--accent, #3b6cf6); background: #e8efff; }
+.tour-stop { border: 1px solid var(--border, #ddd); border-radius: .9rem; padding: 1rem 1.1rem; background: #fff; }
+.tour-stop h3 { margin: .2rem 0 .5rem; font-size: 1.35rem; }
+.tour-stop h3:focus { outline: none; }
+.tour-count { margin: 0; font-size: .85rem; color: var(--muted, #667); font-weight: 600; }
+.tour-says { font-size: 1.05rem; }
+.tour-look { background: var(--soft, #f4f6fa); border-radius: .6rem; padding: .5rem .7rem; }
+.tour-tries { list-style: none; padding: 0; margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.tour-connect { margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--border, #ddd); }
+.tour-connect[hidden] { display: none; }
+.tour-nav { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1rem; }
+.tour-all { margin-top: 1rem; }
+.tour-list { padding-left: 0; list-style: none; display: grid; gap: .7rem; }
+/* Tools that work together are one page with tabs (site/assets/families.js); each tab keeps its own address. */
+.family-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 0; }
+.family-tab { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .6rem 1rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--accent); text-decoration: none; font-weight: 600; }
+.family-tab:hover { border-color: var(--accent); }
+.family-tab.current { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+/* The All tools menu (Carl, 2026-12-09: one slim menu instead of a menu per group; every page two clicks away) */
+.site-menu.mega { position: static; }
+.site-menu.mega > summary { border: 1px solid var(--border); background: var(--card); }
+.site-menu.mega[open] > summary { border-color: var(--accent); color: var(--accent); }
+.mega-panel { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(1180px, 96vw); max-height: calc(100vh - 72px); overflow-y: auto; padding: .9rem 1rem 1rem; }
+.mega-start { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .7rem; margin-bottom: .5rem; border-bottom: 1px solid var(--border); }
+.mega-start .site-menu-link { border: 1px solid var(--border); border-radius: 999px; padding: .35rem .85rem; font-size: .9rem; }
+.mega-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1.1rem; }
+.mega-group { display: flex; align-items: center; gap: .25rem; font-weight: 800; font-size: 1rem; color: var(--text); text-decoration: none; padding: .35rem .6rem; border-radius: 10px; }
+.mega-group:hover, .mega-group:focus-visible { background: var(--soft); color: var(--accent); }
+.mega-group .n { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 .45rem; }
+.mega-col.current .mega-group { color: var(--accent); }
+.mega-list { list-style: none; margin: 0; padding: 0; }
+.mega-item .site-menu-item { padding: .3rem .6rem; align-items: center; font-size: .92rem; }
+.mega-item .site-icon { font-size: 1.05rem; }
+.mega-tabs { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: -.1rem 0 .25rem 2.3rem; font-size: .8rem; }
+.mega-tabs a { color: var(--muted); text-decoration: none; }
+.mega-tabs a:hover, .mega-tabs a:focus-visible { color: var(--accent); text-decoration: underline; }
+@media (max-width: 900px) {
+  .mega-panel { transform: none; padding: 0; }
+  .mega-cols { grid-template-columns: 1fr; }
+  .site-bar.open .site-menu.mega > summary { display: none; }
+}
+.toc-family { display: block; font-size: .8rem; color: var(--accent); margin-top: .1rem; }
+/* A group's own page (contents/?group=<id>): the same list, as cards */
+body.group-view .toc-list li { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .7rem .9rem; }
+body.group-view .toc-list li:hover { border-color: var(--accent); }
+body.group-view .toc-section h3 { font-size: 1.05rem; }
+body.group-view .toc-list { padding-left: 0; list-style: none; gap: .6rem; }
+body.group-view .toc-part:not(#part-more) > h2 { display: none; }
+/* Home page: Pocket Signer next to the picture book, group cards, every tool folded under the search */
+.pocket-banner { background: linear-gradient(135deg, #e8f4ff, #f1ecff); }
+@media (prefers-color-scheme: dark) { .pocket-banner { background: linear-gradient(135deg, #10233a, #221a3d); } }
+.group-cards { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-bottom: 2rem; }
+.group-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: .9rem 1rem; transition: border-color .15s, box-shadow .15s; }
+.group-card:hover { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
+.group-card-head { display: flex; align-items: center; gap: .8rem; color: var(--text); text-decoration: none; }
+.group-card-head strong { display: block; font-size: 1.1rem; }
+.group-card-head .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.group-card-head .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.group-card-sections { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0 0; }
+.group-card-sections a { font-size: .85rem; padding: .2rem .7rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.group-card-sections a:hover, .group-card-sections a:focus-visible { border-color: var(--accent); color: var(--accent); }
+.all-tools-fold > summary { cursor: pointer; font-weight: 700; padding: .7rem 1rem; margin: .5rem 0; border: 1px dashed var(--border); border-radius: 12px; color: var(--accent); }
+.all-tools-fold[open] > summary { margin-bottom: 1rem; }
+.hero-banners { display: grid; gap: .7rem; grid-template-columns: 1fr 1fr; margin-top: 1rem; }
+.hero-banners .book-banner { margin: 0; }
+@media (max-width: 900px) { .hero-banners { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .site-bar.open .site-search { order: -1; margin: 0 0 .6rem; } }
+/* Home (Carl, 2026-12-09): the two guides side by side at the top; Pocket Signer is one wallet among others */
+.tour-banner { background: linear-gradient(135deg, #e6f7ef, #eef3ff); }
+@media (prefers-color-scheme: dark) { .tour-banner { background: linear-gradient(135deg, #0f2a22, #1a2140); } }
+.pocket-line { margin: .4rem 0 0; font-size: .92rem; color: var(--muted); }
+.fresh-cards, .friend-cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 2rem; }
+.fresh-card, .friend-card { display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: .8rem 1rem; color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.fresh-card:hover, .fresh-card:focus-visible, .friend-card:hover, .friend-card:focus-visible { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
+.fresh-card strong, .friend-card strong { display: block; }
+.fresh-card .sub, .friend-card .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.friend-card .friend-emoji { font-size: 2rem; line-height: 1; }
+.friend-card .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.friend-card.afp { background: linear-gradient(135deg, #e7f6ff, #f4f0ff); }
+.friend-card.kg { background: linear-gradient(135deg, #fff3e3, #f4f0ff); }
+@media (prefers-color-scheme: dark) {
+  .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
+  .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
+}
+.mega-start .site-menu-head { margin: 0 .3rem 0 0; }
+.friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* Code cookbook (item 102): one card per recipe. */
+article.recipe { border-top: 1px solid var(--border); padding: .75rem 0; }
+article.recipe h3 { margin: 0 0 .25rem; font-size: 1rem; }
+article.recipe p { margin: 0 0 .4rem; }

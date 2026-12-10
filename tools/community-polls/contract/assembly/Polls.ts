@@ -9,8 +9,9 @@
 //              that, so anyone can call recount(voter, item) to read that balance again (a wallet holding none
 //              loses its vote). The totals are advisory: they are as fresh as the last recount.
 //  - The owner can hand the owner role to another wallet (propose_owner, then accept_owner signed by it).
-//  - New code needs TWO keys: the owner announces it (announce_upgrade) and then, within 24 hours, ONE upload paid
-//    by the owner wallet AND signed by the poll address's own key. Nobody can act as the poll otherwise.
+//  - New code needs TWO keys: the owner announces it (announce_upgrade); after a 24-hour notice (so voters see the
+//    warning first: audit AB-034), within the next 24 hours, ONE upload paid by the owner wallet AND signed by the
+//    poll address's own key. Nobody can act as the poll otherwise.
 //
 // Rebuilt for Koinos Tools from the design of Carl's (bawcejawn) A Few Pools Roadmap votes contract: the two voting
 // modes, the rule that locks at the first vote, recount, the owner hand-over and the two-key upgrade. The one-time
@@ -29,6 +30,7 @@ const ONE_WALLET: u32 = 0;
 const TOKEN_BALANCE: u32 = 1;
 
 const MAX_LIST: u32 = 50;
+const UPGRADE_NOTICE_MS: u64 = 24 * 3600 * 1000; // an announced upload waits this long, so the page warning shows first
 const UPGRADE_WINDOW_MS: u64 = 24 * 3600 * 1000;
 const BALANCE_OF: u32 = 0x5c721497;
 
@@ -64,6 +66,17 @@ function plainText(t: string, min: i32, max: i32): bool {
   return true;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class Polls {
   contractId: Uint8Array = System.getContractId();
 
@@ -79,8 +92,8 @@ export class Polls {
   upgrade: Storage.Obj<polls.uint64> = new Storage.Obj(
     this.contractId, UPGRADE_SPACE_ID, polls.uint64.decode, polls.uint64.encode, () => new polls.uint64()
   );
-  lock: Storage.Obj<polls.uint64> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, polls.uint64.decode, polls.uint64.encode, () => new polls.uint64()
+  lock: Storage.Obj<polls.busy_lock> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, polls.busy_lock.decode, polls.busy_lock.encode, () => new polls.busy_lock()
   );
 
   // ---------- helpers ----------
@@ -90,14 +103,15 @@ export class Polls {
   }
 
   _enter(): void {
-    System.require(this.lock.get()!.value == 0, "busy: try again");
-    const one = new polls.uint64();
-    one.value = 1;
-    this.lock.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
+    const l = new polls.busy_lock();
+    l.transaction = id;
+    this.lock.put(l);
   }
 
   _exit(): void {
-    this.lock.put(new polls.uint64());
+    this.lock.remove();
   }
 
   _ready(): polls.settings {
@@ -160,7 +174,8 @@ export class Polls {
   _upgradeInfo(at: u64): polls.upgrade_info {
     const u = new polls.upgrade_info();
     u.announced_at = at;
-    u.allowed_until = at == 0 ? 0 : at + UPGRADE_WINDOW_MS;
+    u.allowed_from = at == 0 ? 0 : at + UPGRADE_NOTICE_MS;
+    u.allowed_until = at == 0 ? 0 : at + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS;
     return u;
   }
 
@@ -389,7 +404,8 @@ export class Polls {
     if (args.type == authority.authorization_type.contract_upload) {
       const a = this.upgrade.get()!.value;
       const now = this._now();
-      if (a == 0 || now < a || now > a + UPGRADE_WINDOW_MS) return new authority.authorize_result(false);
+      // never in the announcing transaction or its notice period (AB-034)
+      if (a == 0 || now < a + UPGRADE_NOTICE_MS || now > a + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS) return new authority.authorize_result(false);
       const s = this.settings.get()!;
       if (s.owner.length == 0) return new authority.authorize_result(false);
       const payer = System.getTransactionField("header.payer");

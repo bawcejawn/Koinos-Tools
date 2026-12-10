@@ -6,10 +6,10 @@
 
 export const TOPICS = {
   wallet: [
-    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes'] },
-    { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety'] },
-    { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names'] },
-    { id: 'learn', label: 'Learn Koinos', ids: ['glossary'] },
+    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send'] },
+    { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety', 'report-scam'] },
+    { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names', 'koinos-card'] },
+    { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour'] },
   ],
   trading: [
     { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
@@ -25,16 +25,16 @@ export const TOPICS = {
   network: [
     { id: 'official', label: 'Find the real sites', ids: ['official-links'] },
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
-    { id: 'health', label: 'Is Koinos healthy?', ids: ['health-board', 'upgrade-transparency', 'governance-tracker', 'this-week'] },
+    { id: 'health', label: "What's happening on Koinos", ids: ['this-week', 'new-on-koinos', 'health-board', 'upgrade-transparency', 'governance-tracker'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [
-    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit'] },
+    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'mana-budget', 'fair-game-helpers', 'connect-button-kit', 'starter-app', 'code-cookbook'] },
     { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes'] },
   ],
   play: [
-    { id: 'games', label: 'Quick games', ids: ['spot-the-fake', 'trivia-daily', 'koin-clicker', 'streak-garden', 'boss-raid', 'word-of-the-block'] },
+    { id: 'games', label: 'Quick games', ids: ['spot-the-fake', 'trivia-daily', 'koin-clicker', 'streak-garden', 'egg-hunt', 'boss-raid', 'word-of-the-block'] },
   ],
 };
 

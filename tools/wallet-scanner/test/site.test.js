@@ -48,7 +48,7 @@ test('the page links only to this project and to KoinosScan for addresses', () =
   for (const host of hosts) assert.equal(host, 'github.com', host);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   // Links to other tools go to a fixed set of this site's own pages.
-  assert.match(app, /TOOL_PAGES = new Set\(\['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch'\]\)/);
+  assert.match(app, /TOOL_PAGES = new Set\(\['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch', 'report-scam'\]\)/);
 });
 
 test('nodes: mainnet is the official node, local is the kit on this computer', () => {
@@ -66,7 +66,7 @@ test('the site build copies the scanner, and the lists it reads are on the site'
 
 test('the scanner imports nothing but this repo\'s own dependency-free files', () => {
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(imports.sort(), ['../../contract-audit/src/lookup.js', '../../contract-diff/src/templates.js', '../../known-contracts/src/known.js', '../../token-launch/src/settings.js', '../../token-list/src/same-names.js', '../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
+  assert.deepEqual(imports.sort(), ['../../contract-audit/src/lookup.js', '../../contract-diff/src/templates.js', '../../kit/src/chain-id.js', '../../known-contracts/src/known.js', '../../report-scam/src/report-scam.js', '../../token-launch/src/settings.js', '../../token-list/src/same-names.js', '../../token-list/src/token-list.js', '../../upgrade-transparency/src/upgrades.js']);
   // Those files and everything they import in turn: dependency-free (no koilib, Kondor or Node.js parts).
   const seen = new Set();
   const walk = (file) => {

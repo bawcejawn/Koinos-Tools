@@ -6,10 +6,12 @@
 import {
   LIMITS, MAINNET_CHAIN_ID, bookFile, checkAddress, loadBook, makeKnowledge, mergeBooks, removeEntry, resolveInput, saveEntry, storeBook,
 } from '../lib/tools/address-book/src/address-book.js';
-import { describe, makeContext as historyContext, readHistoryPage, addTimes } from '../lib/tools/wallet-history/src/history.js';
+import { describe, makeContext as historyContext, readHistoryPage, addTimes, tokenOf, amountWords } from '../lib/tools/wallet-history/src/history.js';
+import { scanForPoisoning, splitForShow } from '../lib/tools/address-book/src/poisoning.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -175,8 +177,8 @@ async function siteFiles() {
 async function connect() {
   const { choice, url } = nodeChoice();
   const chainId = await readChainId(url);
-  if (choice === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-  if (choice === 'local' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos mainnet, not a local test chain.');
+  if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+  if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
   return { choice, url, chainId };
 }
 
@@ -277,6 +279,49 @@ function render(r, choice) {
   }
   ui.result.hidden = false;
 }
+
+// ---- address poisoning alarm (item 69) ----
+
+const poison = { owner: $('poison-owner'), scan: $('poison-scan'), status: $('poison-status'), found: $('poison-found') };
+
+// An address with its matching start and end in bold and the middle that differs marked.
+function shownAddress(address, other) {
+  const p = splitForShow(address, other);
+  return el('span', { class: 'addr poison-addr' }, el('strong', { text: p.start }), el('mark', { text: p.middle }), el('strong', { text: p.end }));
+}
+
+poison.scan.addEventListener('click', async () => {
+  const owner = poison.owner.value.trim();
+  poison.found.hidden = true;
+  if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(owner)) return say(poison.status, 'Paste your own Koinos address (it starts with 1), or press Connect wallet.', 'bad');
+  poison.scan.disabled = true;
+  try {
+    say(poison.status, 'Reading your recent history…');
+    const node = await connect();
+    const { files, notes } = await siteFiles();
+    const r = await scanForPoisoning(node.url, owner, { book });
+    const ctx = historyContext({ chainId: node.chainId, files, notes, book: book.entries, chain: { url: node.url } });
+    const rows = [];
+    for (const x of r.found) {
+      const token = await tokenOf(ctx, x.token);
+      const realName = x.realName ? `"${x.realName}" in your address book` : 'someone you sent coins to';
+      rows.push(el('li', { class: `poison-row${x.sentToFake ? ' sent' : ''}` },
+        el('p', {}, el('span', { class: `pill ${x.sentToFake ? 'pill-danger' : 'pill-warning'}`, text: x.sentToFake ? 'You sent to it' : 'Fake look-alike' }), ' ',
+          el('span', { text: x.received ? `${x.received} transfer${x.received === 1 ? '' : 's'} came from it${x.smallest !== null ? `, the smallest ${amountWords(x.smallest, token)}` : ''}.` : 'It is in your history.' })),
+        el('p', { class: 'poison-pair' }, el('span', { class: 'hint', text: 'Fake: ' }), shownAddress(x.fake, x.real)),
+        el('p', { class: 'poison-pair' }, el('span', { class: 'hint', text: `Real (${realName}): ` }), shownAddress(x.real, x.fake)),
+        el('p', { class: 'hint', text: x.sentToFake ? 'You already sent coins to the look-alike. If that was a mistake, the coins cannot be pulled back: tell the person you meant to pay, and stop copying addresses from your history.' : 'Never copy this address from your history. Save the real one in your address book and pick it from there.' })));
+    }
+    poison.found.replaceChildren(...rows);
+    poison.found.hidden = rows.length === 0;
+    const scope = `${r.scanned} entr${r.scanned === 1 ? 'y' : 'ies'}${r.complete ? ' (your whole history)' : ' (your most recent)'}`;
+    say(poison.status, rows.length ? `Found ${rows.length} look-alike address${rows.length === 1 ? '' : 'es'} in ${scope}.` : `No look-alikes found in ${scope}. Nothing was signed or sent.`, rows.length ? 'bad' : 'ok');
+  } catch (error) {
+    say(poison.status, plainError(error, 'Could not scan: '), 'bad');
+  } finally {
+    poison.scan.disabled = false;
+  }
+});
 
 // ---- start ----
 

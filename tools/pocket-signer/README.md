@@ -6,14 +6,24 @@ no server.
 
 It lives on its own site (its own web address), so no other page can read it. The source and tests are here:
 
-- `src/pocket.js`: the key (KeySession: open, new key, backup text, sign a checked send or a wallet proof,
-  disconnect wipes it), the idle timer, `prepareSend`.
+- `src/lock.js`: the fingerprint lock (a passkey's WebAuthn `prf` secret encrypts the key, saved on this phone only)
+  and password-locked backup files (PBKDF2 + AES-GCM). Only locked copies leave the KeySession (`lockWith`).
+- `src/pocket.js`: the key (KeySession: open, new key, backup text, sign a checked send, a page's checked
+  transaction or a wallet proof, disconnect wipes it), the idle timer, `prepareSend`.
+- `src/link.js`: the link with Koinos Tools pages (and A Few Pools, Knode Games): who may open Pocket Signer
+  (`APP_ORIGINS`), the message protocol, and the checks on a transaction a page asks it to sign. The pages'
+  side is `site/assets/pocket-link.js`, used by the "Use Pocket Signer" button in every Connect wallet menu.
 - `app/`: the page (`index.html`, `app.js`, `pocket.css`).
 - `src/export.js`: writes the site's files: `npm run pocket-signer:export` puts them in `tools/pocket-signer/out/`.
 - `test/`: fast tests. `e2e/pocket-signer-page.e2e.js`: the page in a phone-sized browser with a pretend node
   (`npm run test:pocket-signer`). `e2e/pocket-signer-chain.e2e.js`: real sends on a local test chain (Docker,
-  `npm run test:pocket-signer-chain`).
+  `npm run test:pocket-signer-chain`). `e2e/pocket-link.e2e.js`: a Koinos Tools page and Pocket Signer on two
+  addresses, connecting and signing through the link (part of `npm run test:pocket-signer`).
 
 Safety rules (also in CLAUDE.md): the key box exists on this site only; the key is never stored, logged or
-sent; nothing is signed before Sign in the "Check before you sign" box; a session signs only sends it built
-and wallet proofs; tests use keys made at run time and never touch mainnet.
+sent; nothing is signed before Sign in the "Check before you sign" box; a session signs only sends it built,
+transactions a linked page asked for (for this key, on mainnet, id and actions checked) and wallet proofs;
+tests use keys made at run time and never touch mainnet.
+
+Apps that use the frozen "Preview before signing" add-on (`site/sign-preview/v1/`, `data-wrap="kondor"`) wrap only
+Kondor. That is fine for Pocket Signer: it shows its own "Check before you sign" box for every request.

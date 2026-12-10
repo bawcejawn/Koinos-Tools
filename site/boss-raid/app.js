@@ -6,7 +6,7 @@
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { BOSS_RAID_ABI, checkHit, sendHit } from '../lib/tools/boss-raid/src/send.js';
 import {
   dayOf, describeHit, describePlayer, healthShare, plain, readPlayer, readRaid, readRound,
@@ -123,7 +123,7 @@ function fromWallet(error) {
 }
 
 function kondorSigner(address, raid) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address); // Kondor or Pocket Signer, whichever the person chose
   const abis = { [raid]: JSON.parse(JSON.stringify(BOSS_RAID_ABI)) };
   return {
     getAddress: () => address,
@@ -177,7 +177,7 @@ $('review').addEventListener('click', async () => {
   try {
     if (!state.raid) throw new Error('Find the boss first (step 1).');
     const me = $('wallet').value;
-    if (!ADDRESS.test(me) || !window.kondor) throw new Error('Press Connect Kondor and pick your wallet first (step 2).');
+    if (!ADDRESS.test(me) || !walletReady()) throw new Error('Press Connect Kondor and pick your wallet first (step 2).');
     say('status', 'Checking…');
     const r = reader();
     const raid = await readRaid(r, state.raid.address);

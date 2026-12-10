@@ -58,10 +58,22 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Pre-deploy checklist](research/predeploy-check.md): no checklist of Koinos-specific traps existed; hints from our own lessons, the .wasm file and the upload Mana (item 76).
 - [Plain-word glossary](research/glossary.md): about 50 Koinos words, one plain sentence each, linked to tools (item 106).
 - [Game kit](research/game-kit.md): no shared game contracts exist on Koinos yet; ours is sealed, holds no tokens, and keeps check-ins, streaks, badges and top-10 boards (item 112).
+- [Why won't it send?](research/why-wont-it-send.md): wallets show only the error; this shows waiting sends, held Mana and when it is safe to send again (item 113).
+- [Mana budget helper](research/mana-budget.md): no ready "actions left" answer existed for apps; built on the Mana calculator's math (item 110).
+- [Fair game helpers](research/fair-game-helpers.md): commit-and-reveal moves and dice from future blocks, on the raffle's number stream (item 111).
+- [My Koinos card](research/koinos-card.md): @names and Kondor's QR existed separately; one card link that checks @names on chain and opens Pay me links (item 80).
+- [Which wallet should I use?](research/which-wallet.md): the Koinos wallets found, which are left out and why (item 85).
+- [Get KOIN safely](research/get-koin.md): exchange, bridge and swap routes into KOIN, and the traps (item 107).
+- [Connect button kit](research/connect-button-kit.md): kondor-js waits forever without the extension; a stand-alone button that stops after 8 seconds (item 109).
+- [Guided tour](research/site-tour.md): what exists and how the optional newcomer tour is built (item 127).
 - [Spot the fake](research/spot-the-fake.md): a scam-spotting game with real Koinos look-alike tokens, poisoned addresses, @names and sites (item 119).
 - [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 - [Koin clicker daily](research/koin-clicker.md): a 30-second clicker that teaches Mana; no Koinos game like it existed (item 121).
 - [Streak garden](research/streak-garden.md): no Koinos habit game existed; a forgiving daily streak with the game kit's marks, kept in the browser (item 122).
+- [Easter egg hunt](research/egg-hunt.md): refillable token eggs hidden on the site's pages; what exists (faucets, the book's BUN drops, airdrop claims) and how the basket contract is built (item 128).
+- [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
+- [Starter app](research/starter-app.md): no small copy-and-run Koinos app existed; plain files, pinned libraries, preview before signing (item 101).
+- [Code cookbook](research/code-cookbook.md): koilib docs show single calls; 36 everyday recipes, each run on a local chain (item 102).
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
 

@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DATA_DIR } from '../../chain-memory/src/memory.js';
 import { loadSiteFiles, MAINNET_CHAIN_ID, reportCard } from '../../token-report-card/src/report.js';
 import { emptyGrades, entryFromCard, failedEntry, mergeGrades, pickBatch, tokensFromMemory, validateGrades } from './token-grades.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const OUT_FILE = join(ROOT, 'site', 'token-grades', 'grades.json');
@@ -121,7 +122,7 @@ export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {
 export async function main(argv, { fetchFn = globalThis.fetch, log = console.log, now = Date.now, card = reportCard } = {}) {
   const args = parseArgs(argv);
   const index = JSON.parse(readFileSync(join(args.memory, 'contract-index.json'), 'utf8'));
-  if (index.standard !== 'koinos-contract-index/1' || index.chainId !== MAINNET_CHAIN_ID) throw new Error('the chain memory is not Koinos mainnet\'s');
+  if (index.standard !== 'koinos-contract-index/1' || !isMainnetChainId(index.chainId)) throw new Error('the chain memory is not Koinos mainnet\'s');
   const tokens = tokensFromMemory(index);
   const stamp = { chainId: index.chainId, scannedTo: index.scannedTo, now: now() };
   const previous = (await loadPrevious(args.previous, { fetchFn, log }))

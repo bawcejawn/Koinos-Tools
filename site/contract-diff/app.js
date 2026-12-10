@@ -56,14 +56,15 @@ function showResult(a, b, title) {
     : `Size: ${kb(r.size.a)} → ${kb(r.size.b)} (${r.size.change >= 0 ? '+' : ''}${r.size.change.toLocaleString()} bytes).`;
   details.append(el('p', { text: sizeText }));
   if (r.abi) {
-    details.append(
+    // list() gives null for an empty list; append(null) would print the word "null" (seen live, 2026-12-09)
+    details.append(...[
       list('Functions added', r.abi.added.map((m) => `${m.name} (${m.readOnly ? 'read only' : 'can change things'}, ${m.entryHex})`)),
       list('Functions removed', r.abi.removed.map((m) => `${m.name} (${m.entryHex})`)),
       list('Functions renamed', r.abi.renamed.map((x) => `${x.from} → ${x.to} (${x.entryHex})`)),
       list('Functions changed', r.abi.changed.map((c) => `${c.name}: ${c.what.join('; ')}`)),
       list('Events added', r.abi.eventsAdded),
       list('Events removed', r.abi.eventsRemoved),
-    );
+    ].filter(Boolean));
   }
   for (const v of [a, b]) if (v.abiError) details.append(el('p', { class: 'hint', text: `${v.label}: the attached ABI is not usable (${v.abiError}).` }));
 }

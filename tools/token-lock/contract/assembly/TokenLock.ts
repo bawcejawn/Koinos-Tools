@@ -1,4 +1,4 @@
-// Koinos Tools token lock (template "koinos-tools-token-lock/2"). MIT licensed.
+// Koinos Tools token lock (template "koinos-tools-token-lock/3"). MIT licensed.
 //
 // One contract that holds tokens under fixed, public rules that nobody can change:
 //  - Locks: tokens (or pool shares, for a liquidity lock) that unlock all at once on a date, or bit by bit
@@ -19,10 +19,11 @@
 //  - No owner. The code is locked when it is set up: after initialize, authorize() refuses everything,
 //    so the key of the lock's address can never upload new code or move tokens held here.
 //
-// Deposits: send the tokens to this contract and call create_lock / stake / fund_pool in the SAME
-// transaction (the page does this). The contract counts what it owes for each token ("held") and accepts
-// as a deposit only what arrived on top of that, so it also works with tokens that have no allowances.
-// Tokens sent here without such a call can be claimed by the next deposit, by anyone: always use the page.
+// Deposits: create_lock / stake / fund_pool / fund_bonus take the tokens from the calling wallet themselves
+// (tokens with approve need an approve for this contract in the SAME transaction; the page does this). Only
+// what really arrives counts, so tokens already here, like the KOIN the upload left or tokens sent here by
+// mistake, are owed to nobody and stay here: no deposit can book them (AB-030). Tokens with a fee or tax on
+// transfers can't be used.
 //
 // Proof of a clean start: initialize refuses unless every storage space is empty (code uploaded to this
 // address earlier could have written fake records), and saves its own transaction id and block height.
@@ -31,17 +32,20 @@
 // Every method that changes anything refuses to run inside another of its own calls (a token's code,
 // called during a deposit or payout, can not call back in).
 
-import { System, Storage, Protobuf, Arrays, Crypto, Token, authority, value } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
 import { u128 } from "as-bignum/assembly";
 import { token_lock } from "./proto";
 
-export const TEMPLATE = "koinos-tools-token-lock/2";
+export const TEMPLATE = "koinos-tools-token-lock/3";
 export const MAX_START_DELAY_MS: u64 = 365 * 24 * 3600 * 1000; // a pool can start at most 1 year ahead
 export const MAX_STAKE_LOCK_MS: u64 = 365 * 24 * 3600 * 1000; // a stake can be locked at most 1 year
 export const MAX_DECAY_STEPS: u32 = 8;
 export const MAX_LOCK_MS: u64 = 100 * 365 * 24 * 3600 * 1000; // a lock can end at most 100 years ahead
 export const MIN_REWARD_MS: u64 = 60 * 1000; // rewards are paid over 1 minute ...
 export const MAX_REWARD_MS: u64 = 5 * 365 * 24 * 3600 * 1000; // ... to 5 years
+// KCS token entry points (sha256 of the name, first 4 bytes).
+const BALANCE_OF_ENTRY: u32 = 0x5c721497;
+const TRANSFER_ENTRY: u32 = 0x27f576ca;
 const MAX_LIST: u32 = 50;
 // Rewards per staked unit are counted in 10^18ths. With total rewards ever added to a pool capped at
 // 2^64 - 1, every product below stays under 2^125 (see fund_pool).
@@ -126,6 +130,17 @@ function isContract(address: Uint8Array): bool {
   return meta != null && meta!.hash.length > 0;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-001, AB-014, AB-028, AB-029, AB-035).
+// Koinos KEEPS a called contract's storage writes when it ends in a failure that its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain "busy" flag could stick forever and freeze every
+// user. A lock left by an earlier transaction never blocks; only a call back in during the same transaction is
+// refused. And every exit after the lock is taken is a System.revert (System.require is one), never System.fail.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class TokenLock {
   contractId: Uint8Array = System.getContractId();
 
@@ -150,15 +165,18 @@ export class TokenLock {
   heldBy: Storage.Map<Uint8Array, token_lock.uint64> = new Storage.Map(
     this.contractId, HELD_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
   );
-  guard: Storage.Obj<token_lock.uint64> = new Storage.Obj(
-    this.contractId, GUARD_SPACE_ID, token_lock.uint64.decode, token_lock.uint64.encode, () => new token_lock.uint64()
+  guard: Storage.Obj<token_lock.busy_lock> = new Storage.Obj(
+    this.contractId, GUARD_SPACE_ID, token_lock.busy_lock.decode, token_lock.busy_lock.encode, () => new token_lock.busy_lock()
   );
 
   // No re-entry: a token's code, called during a deposit or a payout, can not call back into a method
-  // that changes anything. A failed call rolls the flag back with everything else.
+  // that changes anything. The lock is per transaction: see txId.
   enter(): void {
-    System.require(this.guard.get()!.value == 0, "the token lock is busy: a token tried to call back in");
-    this.guard.put(u64v(1));
+    const id = txId();
+    System.require(!Arrays.equal(this.guard.get()!.transaction, id), "the token lock is busy: a token tried to call back in");
+    const l = new token_lock.busy_lock();
+    l.transaction = id;
+    this.guard.put(l);
   }
 
   leave(): void {
@@ -195,14 +213,39 @@ export class TokenLock {
     else this.heldBy.put(tokenId, u64v(v));
   }
 
-  // Accept `amount` of `tokenId` sent to this contract earlier in the same transaction.
+  // Token reads and moves end in System.require / System.revert (the whole transaction undone), never the SDK
+  // Token helper's catchable System.fail: a caller that ignores a failure must not keep half-done books (review).
+  tokenBalance(tokenId: Uint8Array): u64 {
+    const a = new token_lock.balance_of_args();
+    a.account = this.contractId;
+    const res = System.call(tokenId, BALANCE_OF_ENTRY, Protobuf.encode(a, token_lock.balance_of_args.encode));
+    System.require(res.code == 0 && res.res.object != null, "could not read a token balance: is it a token?");
+    return Protobuf.decode<token_lock.uint64>(res.res.object!, token_lock.uint64.decode).value;
+  }
+
+  tokenSend(tokenId: Uint8Array, from: Uint8Array, to: Uint8Array, amount: u64, refused: string): void {
+    const t = new token_lock.transfer_args();
+    t.from = from;
+    t.to = to;
+    t.value = amount;
+    const res = System.call(tokenId, TRANSFER_ENTRY, Protobuf.encode(t, token_lock.transfer_args.encode));
+    if (res.code != 0) System.revert(refused);
+  }
+
+  // Take `amount` of `tokenId` from `from` (the wallet that called; tokens with approve need an approve for
+  // this contract in the same transaction). Only what really arrives counts, so tokens already here (the
+  // KOIN the upload left, or tokens someone sent by mistake) can never be booked as a deposit (AB-030).
   takeDeposit(tokenId: Uint8Array, amount: u64, kind: string, id: u64, from: Uint8Array): void {
     System.require(amount > 0, "the amount must be more than 0");
+    System.require(!Arrays.equal(from, this.contractId), "the token lock can not pay itself");
     const held = this.heldOf(tokenId);
-    const balance = new Token(tokenId).balanceOf(this.contractId);
-    System.require(balance >= held, "this token's balance here is less than what is owed: it can not be used");
-    System.require(balance - held >= amount, "send the tokens to the token lock in the same transaction first");
+    const before = this.tokenBalance(tokenId);
+    System.require(before >= held, "this token's balance here is less than what is owed: it can not be used");
     System.require(held <= U64.MAX_VALUE - amount, "amount too large");
+    this.tokenSend(tokenId, from, this.contractId, amount, "the token refused to move the tokens here (approve the token lock in the same transaction first)");
+    // Some tokens say "done" without moving, keep a fee, or take extra: only an exact rise counts.
+    const after = this.tokenBalance(tokenId);
+    System.require(after >= before && after - before == amount, "this token did not deliver the full amount (a fee or tax on transfers?): it can not be used here");
     this.setHeld(tokenId, held + amount);
     const e = new token_lock.deposit_event();
     e.kind = kind;
@@ -217,11 +260,10 @@ export class TokenLock {
     const held = this.heldOf(tokenId);
     System.require(held >= amount, "owed amount is wrong");
     this.setHeld(tokenId, held - amount);
-    const t = new Token(tokenId);
-    const before = t.balanceOf(this.contractId);
-    System.require(t.transfer(this.contractId, to, amount), "the token refused the transfer");
+    const before = this.tokenBalance(tokenId);
+    this.tokenSend(tokenId, this.contractId, to, amount, "the token refused the transfer");
     // Some tokens say "failed" without failing the call: only a real drop in the balance counts.
-    const after = t.balanceOf(this.contractId);
+    const after = this.tokenBalance(tokenId);
     System.require(before >= after && before - after == amount, "the token did not send the amount");
     const e = new token_lock.payout_event();
     e.kind = kind;
@@ -249,7 +291,7 @@ export class TokenLock {
       i.name.length == 0 && i.lock_count == 0 && i.pool_count == 0 && i.setup_transaction.length == 0 &&
       this.locks.getNext(empty) == null && this.byToken.getNext(empty) == null && this.byBeneficiary.getNext(empty) == null &&
       this.pools.getNext(empty) == null && this.stakes.getNext(empty) == null && this.heldBy.getNext(empty) == null &&
-      this.guard.get()!.value == 0,
+      this.guard.get()!.transaction.length == 0,
       "this address already holds data from other code: set up a token lock on a NEW, empty account"
     );
     const n = new token_lock.lock_info();
@@ -720,7 +762,8 @@ export class TokenLock {
     System.require(!Arrays.equal(args.staker, this.contractId), "the token lock can not stake");
     // A stake restarts the wallet's lock time, so in a pool with a lock nobody else may stake for it
     // (otherwise anyone could keep someone else's stake locked forever with tiny stakes).
-    if (p.lock_ms > 0) this.requireDirect(args.staker);
+    // The tokens come from the staker's own wallet, so only the staker can stake (AB-030).
+    this.requireDirect(args.staker);
     System.require(p.total_staked <= U64.MAX_VALUE - args.amount, "amount too large");
     this.takeDeposit(p.stake_token, args.amount, "stake", p.id, args.staker);
     const now = this.now();

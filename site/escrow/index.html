@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Escrow for OTC and P2P deals · Koinos Tools</title>
   <meta name="description" content="Swap Koinos tokens with someone you don't have to trust: both sides get their tokens in the same step, or the maker gets theirs back. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -115,6 +115,9 @@
       </div>
 
       <div class="panel" role="tabpanel" id="panel-make" aria-labelledby="tab-make" hidden>
+        <p id="retired-note" class="answer danger" hidden>No new deals on Koinos mainnet for now: a flaw found on 9 Dec 2026 could
+          let anyone freeze every deposit in this escrow. A fixed escrow comes after an outside check. You can still try
+          every step on a test chain (Advanced, at the top).</p>
         <div class="swap-box">
           <div class="swap-side">
             <p class="swap-label">You give</p>
@@ -181,7 +184,7 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The escrow is an AssemblyScript contract (<code>koinos-tools-escrow/1</code>), MIT licensed. Code fingerprint
+      <p>The escrow is an AssemblyScript contract (<code>koinos-tools-escrow/2</code>; the live mainnet escrow runs version 1), MIT licensed. Code fingerprint
         (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible:
         CI rebuilds it and checks that fingerprint on every change.</p>
       <p>Rules in the code: <code>create</code> pulls exactly <code>give_amount</code> from the maker (a token that

@@ -23,6 +23,8 @@ import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { indexReports, reportLine, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -366,6 +368,7 @@ export const SITE_FILES = Object.freeze({
   knownContracts: 'known-contracts/mainnet.json',
   codeAudit: 'known-contracts/code-audit.json',
   sameNames: 'token-list/same-names.json', // every token on chain that shares a name (item 63)
+  scamReports: 'report-scam/reports.json', // checked scam reports (item 71)
 });
 
 // Checks each file before it is used. A damaged file is left out (and named in notes), never trusted.
@@ -378,13 +381,14 @@ export function checkFiles(files) {
     knownContracts: (x) => validateKnown(x),
     codeAudit: (x) => validateAudit(x),
     sameNames: (x) => validateSameNames(x),
+    scamReports: (x) => validateReports(x),
     sourceIndex: (x) => (x?.standard === 'koinos-source-verification/1' && Array.isArray(x.records) &&
       x.records.every((r) => /^[0-9a-f]{64}$/.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && Array.isArray(r.deployments)) ? [] : ['not a record index']),
   };
   for (const [key, check] of Object.entries(problems)) {
     if (files?.[key] === undefined || files[key] === null) continue;
     if (check(files[key]).length === 0) ok[key] = files[key];
-    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list', codeAudit: 'code audit file', sameNames: 'same-name token list' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
+    else notes.push(`The ${{ tokenList: 'token list', watchlist: 'upgrade watch list', knownContracts: 'known contracts list', codeAudit: 'code audit file', sameNames: 'same-name token list', scamReports: 'scam report list' }[key] ?? 'source verification list'} could not be used (it is damaged), so it was left out.`);
   }
   return { files: ok, notes };
 }
@@ -413,9 +417,9 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * watchlist: site/upgrade-transparency/watchlist.json; knownContracts: site/known-contracts/mainnet.json;
  * apps: [{ address, name }].
  */
-export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, apps = [], notes = [] } = {}) {
+export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, scamReports = null, apps = [], notes = [] } = {}) {
   const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
-  const onMainnet = chainId === MAINNET_CHAIN_ID;
+  const onMainnet = isMainnetChainId(chainId);
   const list = forThisChain(tokenList) ? tokenList : null;
   const k = {
     chainId,
@@ -429,6 +433,8 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
     notes: [...notes],
     // What each code on mainnet can do (tools/contract-audit), by fingerprint and by address.
     audit: forThisChain(codeAudit) && codeAudit.chainId === chainId ? indexAudit(codeAudit) : null,
+    // Checked scam reports (site/report-scam/reports.json): Koinos mainnet addresses only.
+    reports: onMainnet && scamReports ? indexReports(scamReports) : new Map(),
   };
   if (tokenList && !k.tokenList) k.notes.push('The token list is for Koinos mainnet, and this node is on another chain, so tokens were not compared with it.');
   if (forThisChain(watchlist)) {
@@ -538,12 +544,23 @@ export function buildFindings(report) {
     });
   }
 
+  // Checked scam reports (item 71) come first: they are the clearest warning we have.
+  const reports = report.knowledge?.reports ?? new Map();
+  const reported = (address) => reports.get(address) ?? null;
+  const reportAction = (r) => ({ text: 'Read the report', tool: 'report-scam', params: { q: r.target } });
+  if (reported(owner)) {
+    const r = reported(owner);
+    f.push({ level: 'danger', kind: 'reported', address: owner, title: 'This address itself was reported as a scam.', detail: reportLine(r), action: reportAction(r) });
+  }
+
   // Allowances.
   for (const row of report.allowanceRows) {
     const c = contracts.get(row.spender);
     const amount = row.unlimited ? 'no limit' : `up to ${formatAmount(row.value, row.token.decimals)} ${tokenLabel(row.token)}`;
     const base = { kind: 'allowance', address: row.spender, token: row.token.address, action: revoke };
-    if (!c || c.error) {
+    if (reported(row.spender)) {
+      f.push({ ...base, level: 'danger', title: `A reported scam may spend your ${tokenLabel(row.token)} (${amount}). Cancel it now.`, detail: `${row.spender}: ${reportLine(reported(row.spender))}` });
+    } else if (!c || c.error) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An allowance on ${tokenLabel(row.token)} (${amount}) to an address we could not check.`, detail: `We could not read what ${row.spender} is${c?.error ? ` (${c.error})` : ''}. If you do not know it, cancel the allowance.` });
     } else if (!c.isContract) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A plain wallet may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not a contract: a person with its key can take ${row.unlimited ? 'all of it' : 'that much'} at any time. If you did not mean to give this, cancel it now.` });
@@ -562,7 +579,9 @@ export function buildFindings(report) {
     const check = t.check;
     const held = `${formatAmount(t.balance, t.decimals)} ${t.symbol}`;
     const base = { kind: 'token', address: t.address, token: t.address, action: { text: 'Look it up in the token list', tool: 'token-list', params: { q: t.address } } };
-    if (!check) {
+    if (reported(t.address)) {
+      f.push({ ...base, level: 'danger', title: `You hold ${held}, a token reported as a scam.`, detail: `${reportLine(reported(t.address))} Do not buy more, and never approve it to spend your other coins.`, action: reportAction(reported(t.address)) });
+    } else if (!check) {
       f.push({ ...base, level: 'info', title: `You hold ${held}.`, detail: 'There is no token list for this chain, so it was not compared with one.' });
     } else if (check.status === 'known-lookalike') {
       f.push({ ...base, level: 'danger', title: `You hold ${held}, a known copy${check.real ? ` of ${check.real.symbol}` : ''}.`, detail: `${check.lookalike.reason ?? ''} It is not the real token. Do not buy more or trade it as if it were.`.trim() });
@@ -611,7 +630,9 @@ export function buildFindings(report) {
     const c = contracts.get(address);
     if (!c || c.error) continue;
     const base = { kind: 'contract', address, action: { text: 'Check its source', tool: 'source-verification', params: { address } } };
-    if (c.changedSinceVerified) {
+    if (reported(address)) {
+      if (!spenders.has(address) && !tokenAddresses.has(address)) f.push({ ...base, level: 'warning', title: `You used ${contractLabel(c) ?? 'a contract'} that was reported as a scam.`, detail: `${address}: ${reportLine(reported(address))} Stop using it.`, action: reportAction(reported(address)) });
+    } else if (c.changedSinceVerified) {
       f.push({ ...base, level: 'warning', title: `${contractLabel(c) ?? 'A contract you used'} runs different code now than the code that was verified.`, detail: 'It was upgraded after its source was checked. The new code is not verified.' });
     } else if (c.changedSinceChecked) {
       f.push({ ...base, level: 'warning', title: `${contractLabel(c) ?? 'A contract you used'} changed its code since it was last checked, with no notice we know of.`, detail: 'See the upgrade page for what changed.', action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address } } });
@@ -744,8 +765,8 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   onProgress({ step: 'node' });
   const chainId = await readChainId(url, opts);
   if (!chainId) throw new Error('The node did not give its chain id.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not on Koinos mainnet. Pick the network it is on.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is on Koinos mainnet, not a test chain. Pick Koinos mainnet.');
   const checked = checkFiles(files);
   const knowledge = buildKnowledge({ chainId, ...checked.files, apps: KNOWN_APPS, notes: [...notes, ...checked.notes] });
   const failed = [];
@@ -758,7 +779,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   const activity = await readActivity(url, owner, { maxEntries: max.historyEntries, pageSize: max.historyPage, ...opts });
 
   // Tokens: well-known ones, ones it approved, ones that moved, and any the person typed.
-  const base = chainId === MAINNET_CHAIN_ID ? MAINNET_BASE_TOKENS : [];
+  const base = isMainnetChainId(chainId) ? MAINNET_BASE_TOKENS : [];
   const candidates = [];
   for (const a of [...base, ...activity.approved, ...extraTokens, ...activity.tokens]) {
     if (typeof a === 'string' && a !== owner && !candidates.includes(a)) candidates.push(a);

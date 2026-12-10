@@ -21,7 +21,7 @@ test('the page loads only its own code, talks only to mainnet nodes, has no key 
 test('the page shows data only as text and imports only this repo\'s code', () => {
   const app = read('site/burn-rewards/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(burn-rewards|mana-calculator|upgrade-transparency)\/src\//);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(burn-rewards|mana-calculator|upgrade-transparency|kit)\/src\//);
 });
 
 test('the library is read only and has no Node-only imports where the browser uses it', () => {
