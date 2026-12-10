@@ -49,6 +49,8 @@ message lock {
   uint64 created_at = 9 [jstype = JS_STRING];
   uint64 closed_at = 10 [jstype = JS_STRING];
   bytes secret = 11 [(koinos.btype) = HEX];
+  uint64 received = 12 [jstype = JS_STRING];
+  bytes refunded_to = 13 [(koinos.btype) = ADDRESS];
 }
 
 message claim_args {
@@ -58,6 +60,11 @@ message claim_args {
 
 message lock_id_args {
   uint64 id = 1 [jstype = JS_STRING];
+}
+
+message refund_to_args {
+  uint64 id = 1 [jstype = JS_STRING];
+  bytes to = 2 [(koinos.btype) = ADDRESS];
 }
 
 message info {
