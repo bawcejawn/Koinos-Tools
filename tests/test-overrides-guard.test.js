@@ -4,9 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ALLOWED = new Set(['tools/cross-chain-swap/src/chains.js', 'tools/cross-chain-swap/src/test-overrides.js']);
 function* files(dir) {
   for (const n of readdirSync(join(ROOT, dir))) {
