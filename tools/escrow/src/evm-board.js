@@ -219,9 +219,13 @@ function readListingArray(data) {
   const count = small(wordAt(h, 32), BOARD_MAX_READ);
   const heads = 64;
   const out = [];
+  let last = -1;
   for (let i = 0; i < count; i++) {
     const off = small(wordAt(h, heads, i), h.length);
     if (off % 32 !== 0 || off < 32 * count) bad(); // each entry starts on a word, after the list of offsets
+    // entries follow one another: two offsets pointing at one entry would show it twice (AB-110)
+    if (off <= last) bad();
+    last = off;
     out.push(readListing(h, heads + off));
   }
   return out;
@@ -255,6 +259,10 @@ async function readOpenList(url, board, countData, pageData, { nowMs, pages }, o
   }
 }
 
+// The plain array, still saying whether every page was read (AB-104): free messages can flood past what a page
+// reads, so a page must say "there are more than shown" whenever list.complete is false.
+const withComplete = (r) => Object.assign(r.list, { complete: r.complete });
+
 async function readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block) {
   const h = hexAnswer(await call(url, board, countData, opts, block));
   if (h.length !== 64) bad();
@@ -283,7 +291,7 @@ async function readOpenListAt(url, board, countData, pageData, { nowMs, pages },
 export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages = 40, details = false } = {}, opts) {
   const r = await readOpenList(url, board, BOARD_SEL.openCount, (skip) => `${BOARD_SEL.getOpenListings}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
   r.list = r.list.filter((l) => (l.kind === BOARD_KIND.escrow || l.kind === BOARD_KIND.crossChain) && (!kind || l.kind === kind));
-  return details ? r : r.list;
+  return details ? r : withComplete(r);
 }
 
 /** The open messages that answer listing (or message) `id` (up to `pages` pages of 50). Newest first. Messages are
@@ -292,7 +300,7 @@ export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages =
 export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false } = {}, opts) {
   const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
   r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id)).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  return details ? r : r.list;
+  return details ? r : withComplete(r);
 }
 
 /**
@@ -317,8 +325,13 @@ export async function checkEvmListing(url, listing, { feeTo, expectChainId, anyF
   return { ok: true, deal, escrow: e.address };
 }
 
+/** A wallet's own open listings and messages. Only entries by that wallet, each once (AB-110: a node that repeats or
+ *  slips in someone else's entry is not believed). */
 export async function readEvmMyListings(url, board, lister, opts) {
-  return readListingArray(await call(url, board, `${BOARD_SEL.getOpenByLister}${addrWord(checkEvmAddress(lister, 'wallet'))}`, opts));
+  const who = checkEvmAddress(lister, 'wallet');
+  const seen = new Set();
+  return readListingArray(await call(url, board, `${BOARD_SEL.getOpenByLister}${addrWord(who)}`, opts))
+    .filter((l) => sameAddress(l.lister, who) && !seen.has(l.id) && seen.add(l.id));
 }
 
 /** Board order: the highest fee paid first; equal ones oldest first. Returns a new array. */
