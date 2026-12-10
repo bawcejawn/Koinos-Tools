@@ -5,7 +5,6 @@
   },
   "buildOrder": [
     "weekly-challenge",
-    "qr-maker",
     "giveaway-mode",
     "split-bill-calculator",
     "game-night",
@@ -1895,9 +1894,9 @@
       "tagline": "Make a QR code for any link or text",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "building",
+      "status": "live",
       "summary": "Pay me links can make a QR code for any link or text too, not only payments, with \"get paid in KOIN\" one click away.",
-      "page": null,
+      "page": "pay-links",
       "upgrades": "pay-links"
     },
     {

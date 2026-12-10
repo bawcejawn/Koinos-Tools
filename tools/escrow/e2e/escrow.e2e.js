@@ -23,6 +23,7 @@ import { FEE_TOKEN_ABI } from './contracts/fee-token/abi.js';
 import { RELAY_ABI } from './contracts/relay/abi.js';
 import { GRAB_TOKEN_ABI } from './contracts/grab-token/abi.js';
 import { PLANTER_ABI } from './contracts/planter/abi.js';
+import { IGNORE_FAIL_ABI } from './contracts/ignore-fail/abi.js';
 import {
   TEMPLATE_SHA256, TOKEN_APPROVE_ABI, buildDeployOperations, deployEscrow, describeDeal, listAccountDeals, listDeals, listMyDeals, readDeal, readEscrow,
   STATE, readTokenMeta, sendEscrowAction,
@@ -74,6 +75,11 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const balance = async (token, who) => BigInt((await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: who })).result?.value ?? '0');
   const esc = (signer) => new Contract({ id: ESC, abi: ESCROW_ABI, provider, signer });
   const op = async (fn, args) => (await esc().functions[fn](args, { onlyOperation: true })).operation;
+  // a take names the deal's terms as the chain has them (AB-114); the tests that probe other refusals send them
+  const terms = async (id) => {
+    const d = await readDeal({ provider, address: ESC, id: BigInt(id) });
+    return { give_token: d.giveToken, give_amount: String(d.giveAmount), get_token: d.getToken, get_amount: String(d.getAmount) };
+  };
   // Sends raw operations (for the refusals the page itself would never build). Resolves with the revert text.
   const raw = async (signer, ops) => {
     const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000' } });
@@ -147,7 +153,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.match(await raw(carol, [await op('take', { id: '1', taker: C })]), /only for one wallet/);
     assert.match(await raw(alice, [await op('take', { id: '1', taker: A })]), /can't take their own deal/);
     // someone else's name without their signature
-    assert.match(await raw(carol, [await op('take', { id: '1', taker: B })]), /not signed by the taker|authorized/);
+    assert.match(await raw(carol, [await op('take', { id: '1', taker: B, ...(await terms(1)) })]), /not signed by the taker|authorized/);
   });
 
   await t.test('nobody but the maker can cancel before the deadline', async () => {
@@ -291,7 +297,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await raw(carol, [ap, await op('create', xArgs)]), 'ok');
     const X = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
     const held = await escrowHolds(TKN);
-    const takeArgs = { id: String(X), taker: T };
+    const takeArgs = { id: String(X), taker: T, ...(await terms(X)) };
     // The call back hits the lock ("busy"). Koinos then reverts the whole transaction, so nothing moves;
     // if a chain version let the outer call go on instead, it must still pay only once.
     const result = await raw(carol, [await arm('take', takeArgs), await op('take', takeArgs)]);
@@ -337,7 +343,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // as the price: the maker would get less than asked
     assert.equal(await raw(alice, [await op('create', { ...base, give_token: KOIN, give_amount: '100', get_token: FEE, get_amount: String(10n * E8) })]), 'ok');
     const id = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
-    assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /would not receive the full amount/);
+    assert.match(await raw(bob, [await op('take', { id: String(id), taker: B, ...(await terms(id)) })]), /would not receive the full amount/);
     assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
     assert.equal(await raw(alice, [await op('cancel', { id: String(id) })]), 'ok');
   });
@@ -360,7 +366,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const id = (await listDeals({ provider, address: ESC, limit: 1 }))[0].id;
     assert.match(await raw(alice, [await relayed('cancel', { id: String(id) })]), /must call this directly/);
     const ap = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: B, spender: ESC, value: '1' }, { onlyOperation: true })).operation;
-    assert.match(await raw(bob, [ap, await relayed('take', { id: String(id), taker: B })]), /must call this directly/);
+    assert.match(await raw(bob, [ap, await relayed('take', { id: String(id), taker: B, ...(await terms(id)) })]), /must call this directly/);
     assert.equal((await readDeal({ provider, address: ESC, id })).state, 'open');
   });
 
@@ -428,7 +434,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         const d = deals.get(id);
         if (kind === 'take') {
           const short = rng.next() < 0.1;
-          ops = d ? [await approveOp(s, actor, d.get, short ? d.getAmount - 1n : d.getAmount), await op('take', { id: String(id), taker: actor })] : [await op('take', { id: String(id), taker: actor })];
+          ops = d ? [await approveOp(s, actor, d.get, short ? d.getAmount - 1n : d.getAmount), await op('take', { id: String(id), taker: actor, give_token: d.give, give_amount: String(d.giveAmount), get_token: d.get, get_amount: String(d.getAmount) })] : [await op('take', { id: String(id), taker: actor })];
           ok = !!d && d.state === 1 && actor !== d.maker && (d.taker === '' || d.taker === actor) && !short && b(actor, d.get) >= d.getAmount;
           after = () => { d.state = 2; move(actor, d.maker, d.get, d.getAmount); move(ESC, actor, d.give, d.giveAmount); };
         } else {
@@ -551,6 +557,50 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // an honest cancel still works afterwards: the lock was not left on
     const c = await action(alice, { action: 'cancel', id });
     assert.equal(c.deal.state, 'cancelled');
+  });
+
+  // AB-113 (and AB-112 done right): a REAL caught System.fail. A smart wallet whose authorize() ends in System.fail
+  // is named as the maker; its own contract calls create and ignores the failure, so Koinos keeps the escrow's
+  // writes. A plain busy flag would stay on and freeze every deal; the lock keyed by the transaction id never blocks
+  // a later transaction.
+  await t.test('AB-113: a failure inside the escrow that the caller catches and ignores never leaves the escrow busy', async () => {
+    assert.equal(await raw(alice, [await op('create', await t0args())]), 'ok');
+    const id = await lastId();
+    const X = await deployTest('ignore-fail', IGNORE_FAIL_ABI, { authorizes_call_contract: true });
+    await chain.fund(X, { koin: '10', token: '0' });
+    const x = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider });
+    assert.equal(await raw(bob, [(await x.functions.set_authorize({ how: 1, target: X, entry: 0, args: '' }, { onlyOperation: true })).operation]), 'ok');
+    const before = (await readEscrow({ nodeUrl, provider, address: ESC })).info.dealCount;
+    const inner = (await op('create', await t0args({ maker: X }))).call_contract;
+    const ignoring = (await x.functions.call_ignore({ target: ESC, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const result = await raw(bob, [ignoring]);
+    // the attack path must really run: the caller caught the failure and the chain KEPT the transaction
+    assert.equal(result, 'ok', `the caller's transaction must be kept for this test to mean anything: ${result.slice(0, 120)}`);
+    assert.equal((await readEscrow({ nodeUrl, provider, address: ESC })).info.dealCount, before, 'the failed create made no deal');
+    // the next transactions work: the escrow was not left busy
+    const c = await action(alice, { action: 'cancel', id });
+    assert.equal(c.deal.state, 'cancelled');
+    assert.equal(await raw(alice, [await op('create', await t0args())]), 'ok');
+  });
+
+  // AB-114: the take names the terms the taker reviewed; the escrow refuses it unless they are the deal's terms.
+  await t.test('AB-114: a take whose tokens or amounts differ from the deal on chain is refused, and nothing moves', async () => {
+    // the seeded random run above can leave Alice or Bob with little KOIN or test token: top both up first
+    await chain.fund(A, { koin: '10', token: '100' });
+    await chain.fund(B, { koin: '10', token: '100' });
+    assert.equal(await raw(alice, [await op('create', await t0args({ get_amount: '7' }))]), 'ok');
+    const id = await lastId();
+    const right = { id: String(id), taker: B, give_token: KOIN, give_amount: String(E8), get_token: TKN, get_amount: '7' };
+    const bBefore = await balance(TKN, B);
+    for (const wrong of [{ get_amount: '1' }, { get_amount: '8' }, { give_amount: String(E8 + 1n) }, { give_token: TKN, get_token: KOIN }, { get_token: KOIN }, { give_amount: '0', get_amount: '0' }]) {
+      assert.match(await raw(bob, [await op('take', { ...right, ...wrong })]), /not the ones you reviewed/, JSON.stringify(wrong));
+    }
+    assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /not the ones you reviewed/, 'a take with no terms (an old page) is refused too');
+    assert.equal(await balance(TKN, B), bBefore, 'nothing moved');
+    // the page's own take (buildTakeOperations names the terms) goes through
+    const r = await action(bob, { action: 'take', id });
+    assert.equal(r.deal.state, 'done');
+    assert.equal(await balance(TKN, B), bBefore - 7n);
   });
 
   await t.test('AB-106: the maker can cancel to another wallet of theirs; nobody else can, and never to the escrow', async () => {

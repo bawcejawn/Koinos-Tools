@@ -21,10 +21,12 @@ import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
+import { LATER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/later-tax-token/abi.js';
 import { HTLC_ABI } from '../src/abi.js';
 import { EVM, KOINOS } from '../src/chains.js';
 import {
-  NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmPayOut, buildEvmRefund, canReceive, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
+  NATIVE, RUNTIME_CODE, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmPayOut, buildEvmRefund, buildEvmRefundTo, canReceive, evmNow, lockIdFromReceipt, readEvmBalance, readEvmHtlc,
   readEvmLock, readEvmToken, sendEvmTx,
 } from '../src/evm.js';
 import {
@@ -323,6 +325,67 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.match(await raw(bob, [await op(F, 'claim', { id: '1', secret: `0x${newSecret()}` })]), /already closed/);
   });
 
+  // AB-115: a claim records what the receiver really got and never fails for a short payment (a refused claim would
+  // still show the secret); after the deadline the sender alone can send the refund to another wallet of theirs.
+  await t.test('Koinos (AB-115): a short payout is recorded, never refused; the sender can refund to another wallet', async () => {
+    const tkey = await chain.newAccount({ koin: '500', token: '0' });
+    tkey.provider = provider;
+    const LTAX = tkey.getAddress();
+    assert.equal(await raw(tkey, [{ upload_contract: { contract_id: LTAX, bytecode: utils.encodeBase64url(buildAttackContract('later-tax-token')), abi: JSON.stringify(LATER_TAX_TOKEN_ABI) } }]), 'ok');
+    const ltax = new Contract({ id: LTAX, abi: LATER_TAX_TOKEN_ABI, provider });
+    const lop = async (fn, args) => (await ltax.functions[fn](args, { onlyOperation: true })).operation;
+    assert.equal(await raw(alice, [await lop('mint', { to: A, value: String(100n * E8) })]), 'ok');
+    const s = newSecret();
+    const before = await kNow();
+    const lockOps = [await op(H, 'lock', { sender: A, receiver: B, token: LTAX, amount: String(10n * E8), hashlock: `0x${await hashOf(s)}`, deadline: String(before + 2 * HOUR) })];
+    assert.equal(await raw(alice, lockOps), 'ok', 'the full amount arrives while the tax is off');
+    const id = String((await htlc(H).functions.get_info({})).result.lock_count);
+    assert.equal(await raw(alice, [await lop('set_tax', { value: true })]), 'ok');
+    const bBefore = await balance(LTAX, B);
+    assert.equal(await raw(carol, [await op(H, 'claim', { id, secret: `0x${s}` })]), 'ok', 'a short payout never fails the claim');
+    const got = (await htlc(H).functions.get_lock({ id })).result;
+    assert.equal(got.state, 2);
+    assert.equal(BigInt(got.received), 10n * E8 - (10n * E8) / 100n, 'the lock records what the receiver really got');
+    assert.equal(await balance(LTAX, B), bBefore + BigInt(got.received));
+    assert.equal(BigInt((await koinosLib.readKoinosLock({ provider, address: H, id })).received), BigInt(got.received), 'the library reads it too');
+    assert.equal(await raw(alice, [await lop('set_tax', { value: false })]), 'ok');
+
+    // refund_to, on the TEST ONLY fast build (1-second minimum) so the deadline can pass
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const F = key.getAddress();
+    assert.equal(await raw(key, [{ upload_contract: { contract_id: F, bytecode: utils.encodeBase64url(buildFastHtlc()), abi: JSON.stringify(HTLC_ABI), authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } }]), 'ok');
+    const now = await kNow();
+    assert.equal(await raw(alice, [await op(F, 'lock', { sender: A, receiver: B, token: LTAX, amount: String(5n * E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 4000) })]), 'ok');
+    assert.match(await raw(alice, [await op(F, 'refund_to', { id: '1', to: C })]), /not yet/);
+    for (let i = 0; i < 30 && (await kNow()) < now + 4000; i += 1) await chain.advanceBlocks(1).then(() => sleep(500));
+    assert.match(await raw(bob, [await op(F, 'refund_to', { id: '1', to: B })]), /not signed by the sender/, 'only the sender');
+    assert.match(await raw(alice, [await op(F, 'refund_to', { id: '1', to: F })]), /send it to a Koinos address/, 'never to the lock contract');
+    await assert.rejects(koinosLib.sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'refund_to', id, to: B }), /Only the wallet that made the lock/);
+    for (const bad of [H, 'nope', '']) await assert.rejects(koinosLib.sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'refund_to', id, to: bad }), /Enter the Koinos address/);
+    // a contract the sender was tricked into calling can't redirect the refund with the transaction's signature
+    const relayKey = await chain.newAccount({ koin: '500', token: '0' });
+    relayKey.provider = provider;
+    const R = relayKey.getAddress();
+    assert.equal(await raw(relayKey, [{ upload_contract: { contract_id: R, bytecode: utils.encodeBase64url(buildAttackContract('relay')), abi: JSON.stringify(RELAY_ABI) } }]), 'ok');
+    const innerTo = (await op(F, 'refund_to', { id: '1', to: R })).call_contract;
+    const relayedTo = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: F, entry: innerTo.entry_point, args: innerTo.args }, { onlyOperation: true })).operation;
+    assert.match(await raw(alice, [relayedTo]), /must call this directly/);
+    const cBefore = await balance(LTAX, C);
+    const aBefore = await balance(LTAX, A);
+    assert.equal(await raw(alice, [await op(F, 'refund_to', { id: '1', to: C })]), 'ok');
+    assert.equal(await balance(LTAX, C), cBefore + 5n * E8, 'the refund went to the wallet the sender named');
+    assert.equal(await balance(LTAX, A), aBefore);
+    assert.equal(await balance(LTAX, F), 0n);
+    const closed = await koinosLib.readKoinosLock({ provider, address: F, id: '1' });
+    assert.equal(closed.state, 3);
+    assert.equal(closed.refundedTo, C, 'the lock records where the refund went');
+    assert.equal(closed.received, null, 'received means nothing for a refund');
+    assert.equal((await koinosLib.readKoinosLock({ provider, address: H, id })).refundedTo, '', 'a claimed lock names no refund wallet');
+    assert.match(await raw(alice, [await op(F, 'refund_to', { id: '1', to: C })]), /already closed/);
+    assert.match(await raw(carol, [await op(F, 'refund', { id: '1' })]), /already closed/);
+  });
+
   await t.test('Koinos attacks: a fee-keeping token is refused; a smart wallet calling back in is stopped', async () => {
     const deployTest = async (name, abi, flags = {}) => {
       const key = await chain.newAccount({ koin: '500', token: '0' });
@@ -354,6 +417,34 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       assert.match(result, /busy|already closed/);
       assert.equal(await balance(KOIN, H), held);
     }
+  });
+
+  // AB-113 (and AB-112 done right): a REAL caught System.fail. A smart wallet whose authorize() ends in System.fail is
+  // named as the sender; its own contract calls lock and ignores the failure, so Koinos keeps the lock contract's
+  // writes. A plain busy flag would stay on and freeze every lock; the lock keyed by the transaction id never blocks a
+  // later transaction.
+  await t.test('Koinos (AB-113): a failure inside the lock contract that the caller catches and ignores never leaves it busy', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const X = key.getAddress();
+    const up = { upload_contract: { contract_id: X, bytecode: utils.encodeBase64url(buildAttackContract('ignore-fail')), abi: JSON.stringify(IGNORE_FAIL_ABI), authorizes_call_contract: true } };
+    assert.equal(await raw(key, [up]), 'ok');
+    await chain.fund(X, { koin: '10', token: '0' });
+    const x = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider });
+    assert.equal(await raw(bob, [(await x.functions.set_authorize({ how: 1, target: X, entry: 0, args: '' }, { onlyOperation: true })).operation]), 'ok');
+    const now = await kNow();
+    const count = async () => BigInt((await htlc(H).functions.get_info({})).result?.lock_count ?? 0);
+    const before = await count();
+    const inner = (await op(H, 'lock', { sender: X, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })).call_contract;
+    const ignoring = (await x.functions.call_ignore({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const result = await raw(bob, [ignoring]);
+    // the attack path must really run: the caller caught the failure and the chain KEPT the transaction
+    assert.equal(result, 'ok', `the caller's transaction must be kept for this test to mean anything: ${result.slice(0, 120)}`);
+    assert.equal(await count(), before, 'the failed lock made no lock');
+    // the next transaction works: the lock contract was not left busy
+    const r = await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })]);
+    assert.equal(r, 'ok');
+    assert.equal(await count(), before + 1n);
   });
 
   await t.test('Koinos: a contract the sender called for something else can\'t lock their coins; set-up accounts with allowances are refused', async () => {
@@ -519,6 +610,63 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal((await readEvmLock(evm.url, E, id3)).payout, 2);
   });
 
+  // AB-115 on the EVM side: a sender whose address the token froze sends the refund to another wallet of theirs (only
+  // they can, only after the deadline, never to the contract); a payout that arrives short is recorded (PaidShort) and
+  // the claim still counts, because a refused claim would still show the secret.
+  await t.test('EVM (AB-115): a frozen sender refunds to another wallet; a taxed payout is recorded, never refused', async () => {
+    const { selector: sel, topic } = await import('../src/evm.js');
+    const addr = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+    const num = (n) => BigInt(n).toString(16).padStart(64, '0');
+    const USD = 10n ** 6n;
+    const FUSDC = await evm.deploy(EVM_DEPLOYER, T.FreezableToken);
+    await evm.send(EVM_DEPLOYER, { to: FUSDC, data: `0x40c10f19${addr(EB)}${num(100n * USD)}` });
+    await evm.send(EB, buildEvmApprove(FUSDC, E, 10n * USD));
+    const now = await evmNow(evm.url);
+    const id = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: EA, token: FUSDC, amount: 10n * USD, hashlock: await hashOf(newSecret()), deadlineMs: now + 2 * HOUR })), E);
+    await evm.send(EVM_DEPLOYER, { to: FUSDC, data: `${sel('freeze(address,bool)')}${addr(EB)}${num(1)}` });
+    assert.match(await reverted(evm.send(EB, buildEvmRefundTo(E, id, EC))), /not yet/);
+    await evm.later(2 * 3600 + 5);
+    assert.notEqual(await reverted(evm.send(EC, buildEvmRefund(E, id))), 'ok', 'a plain refund to the frozen sender is refused');
+    assert.match(await reverted(evm.send(EC, buildEvmRefundTo(E, id, EC))), /only the sender/);
+    assert.throws(() => buildEvmRefundTo(E, id, E), /not the swap contract/);
+    assert.match(await reverted(evm.send(EB, { to: E, data: `${sel('refundTo(uint256,address)')}${num(id)}${addr(E)}`, value: '0x0' })), /bad wallet/);
+    assert.match(await reverted(evm.send(EB, { to: E, data: `${sel('refundTo(uint256,address)')}${num(id)}${num(0)}`, value: '0x0' })), /bad wallet/);
+    const r = await evm.send(EB, buildEvmRefundTo(E, id, EC));
+    assert.ok(r.logs.some((l) => l.topics[0] === topic('RefundedTo(uint256,address)') && BigInt(l.topics[1]) === id));
+    assert.equal(await readEvmBalance(evm.url, FUSDC, EC), 10n * USD, 'the refund went to the wallet the sender named');
+    assert.equal((await readEvmLock(evm.url, E, id)).state, 3);
+    assert.match(await reverted(evm.send(EB, buildEvmRefundTo(E, id, EC))), /no open lock/);
+
+    const LT = await evm.deploy(EVM_DEPLOYER, T.TaxLaterToken);
+    await evm.send(EVM_DEPLOYER, { to: LT, data: `0x40c10f19${addr(EB)}${num(100n * E18)}` });
+    await evm.send(EB, buildEvmApprove(LT, E, 10n * E18));
+    const secret = newSecret();
+    const t2 = await evmNow(evm.url);
+    const id2 = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: EA, token: LT, amount: 10n * E18, hashlock: await hashOf(secret), deadlineMs: t2 + 2 * HOUR })), E);
+    await evm.send(EVM_DEPLOYER, { to: LT, data: `${sel('setTax(bool)')}${num(1)}` });
+    const before = await readEvmBalance(evm.url, LT, EA);
+    const c = await evm.send(EC, buildEvmClaim(E, id2, secret));
+    const short = c.logs.find((l) => l.topics[0] === topic('PaidShort(uint256,address,uint256)'));
+    assert.ok(short, 'the short payout is recorded');
+    assert.equal(BigInt(short.topics[1]), id2);
+    assert.equal(`0x${short.topics[2].slice(26)}`, EA);
+    assert.equal(BigInt(short.data), 10n * E18 - (10n * E18) / 100n);
+    assert.equal(await readEvmBalance(evm.url, LT, EA), before + BigInt(short.data));
+    const got = await readEvmLock(evm.url, E, id2);
+    assert.equal(got.state, 2, 'the claim still counts');
+    assert.equal(got.payout, 1, 'and is paid, not waiting');
+    // a refund (outside a claim) that arrives short is recorded the same way
+    await evm.send(EVM_DEPLOYER, { to: LT, data: `${sel('setTax(bool)')}${num(0)}` });
+    await evm.send(EB, buildEvmApprove(LT, E, 10n * E18));
+    const t3 = await evmNow(evm.url);
+    const id3 = lockIdFromReceipt(await evm.send(EB, buildEvmLock(E, { receiver: EA, token: LT, amount: 10n * E18, hashlock: await hashOf(newSecret()), deadlineMs: t3 + 2 * HOUR })), E);
+    await evm.send(EVM_DEPLOYER, { to: LT, data: `${sel('setTax(bool)')}${num(1)}` });
+    await evm.later(2 * 3600 + 5);
+    const rr = await evm.send(EC, buildEvmRefund(E, id3));
+    const short3 = rr.logs.find((l) => l.topics[0] === topic('PaidShort(uint256,address,uint256)'));
+    assert.ok(short3 && BigInt(short3.topics[1]) === id3 && `0x${short3.topics[2].slice(26)}` === EB, 'a short refund is recorded');
+  });
+
   await t.test('stress review: a payment gets fixed gas, so a griefer can only make it wait, never fail the claim', async () => {
     const { selector: sel, PAY_CHECK_GAS } = await import('../src/evm.js');
     const addr = (a) => a.slice(2).toLowerCase().padStart(64, '0');
@@ -629,6 +777,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const slowData = buildEvmClaim(E, id9, s9).data;
     const hiSlow = await lowest(slowData);
     t.diagnostic(`lowest gas a slow-balance claim goes through with: ${hiSlow}`);
+    assert.ok((hiSlow * 115n) / 100n <= BigInt(buildEvmClaim(E, id9, s9).gas), 'the page gas limit is at least 15% above the lowest');
     let why = '';
     try { await evm.raw('eth_call', [{ from: EC, to: E, data: slowData, gas: `0x${(hiSlow - 1n).toString(16)}` }, 'latest']); } catch (e) { why = String(e.message); }
     assert.match(why, /not enough gas/, 'one gas below the boundary, the contract\'s own check refuses: nothing runs out of gas after it');

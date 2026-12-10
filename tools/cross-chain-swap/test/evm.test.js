@@ -5,8 +5,8 @@ import { keccak_256 as nobleKeccak } from '@noble/hashes/sha3';
 import { keccak256 } from '../src/keccak.js';
 import { CHAINS } from '../src/chains.js';
 import {
-  NATIVE, SEL, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmRefund, checkEvmAddress, checkEvmChain,
-  lockIdFromReceipt, LOCKED_TOPIC, rpc, sendEvmTx, toChecksum,
+  NATIVE, SEL, buildEvmApprove, buildEvmClaim, buildEvmLock, buildEvmRefund, buildEvmRefundTo, checkEvmAddress, checkEvmChain,
+  lockIdFromReceipt, LOCKED_TOPIC, rpc, selector, sendEvmTx, toChecksum,
 } from '../src/evm.js';
 
 const hex = (b) => Buffer.from(b).toString('hex');
@@ -66,6 +66,11 @@ test('lock, approve, claim and refund calls are encoded word by word', () => {
   assert.equal(buildEvmApprove(A, HTLC, 7n).data, `${SEL.approve}${HTLC.slice(2).toLowerCase().padStart(64, '0')}${'7'.padStart(64, '0')}`);
   assert.equal(buildEvmClaim(HTLC, 3, H).data, `${SEL.claim}${'3'.padStart(64, '0')}${H}`);
   assert.equal(buildEvmRefund(HTLC, 3).data, `${SEL.refund}${'3'.padStart(64, '0')}`);
+  // AB-115: the sender's refund to another wallet of theirs; never to nobody or to the swap contract itself
+  const OTHER = '0x00000000000000000000000000000000000000ab';
+  assert.equal(SEL.refundTo, selector('refundTo(uint256,address)'));
+  assert.equal(buildEvmRefundTo(HTLC, 3, OTHER).data, `${SEL.refundTo}${'3'.padStart(64, '0')}${OTHER.slice(2).padStart(64, '0')}`);
+  for (const bad of ['', 'nope', `0x${'0'.repeat(40)}`, HTLC, HTLC.toUpperCase().replace('0X', '0x')]) assert.throws(() => buildEvmRefundTo(HTLC, 3, bad), /Nothing was sent/);
 });
 
 test('the lock number comes only from this contract\'s Locked event', () => {
@@ -236,7 +241,7 @@ test('fee version: lock carries the fee (at most 0.15%), claims get more gas, lo
   assert.ok(buildEvmLock(HTLC, { receiver: B, token: NATIVE, amount: 1n, hashlock: H, deadlineMs: 1_900_000_000_000 }).data.startsWith(S.lock), 'no fee given: the no-fee contract\'s lock');
   assert.equal(buildEvmClaim(HTLC, 1, H, ETHEREUM, { fee: true }).gas, CLAIM_GAS_FEE);
   assert.equal(buildEvmClaim(HTLC, 1, H, ETHEREUM).gas, CLAIM_GAS);
-  assert.equal(BigInt(CLAIM_GAS_FEE), 1_100_000n);
+  assert.equal(BigInt(CLAIM_GAS_FEE), 1_300_000n);
   assert.equal(buildEvmPayOutFee(HTLC, 3).data, `${sel('payOutFee(uint256)')}${word(3)}`);
   const feeWords = `${lockWords(1)}${word(7)}${word(2)}`;
   const l = await read('http://x', HTLC, 1, fakeNode({ eth_call: feeWords }));
