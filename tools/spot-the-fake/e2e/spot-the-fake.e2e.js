@@ -100,7 +100,7 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     }
     await page.waitForSelector('#end:not([hidden])');
     const share = await page.textContent('#share');
-    assert.match(share, /^Scam text quiz \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}\nhttps:\/\/bawcejawn\.github\.io\/Koinos-Tools\/spot-the-fake\/\?mode=everyday$/u);
+    assert.match(share, /^Scam text quiz \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}\nhttps:\/\/koinos-tools\.pages\.dev\/spot-the-fake\/\?mode=everyday$/u);
     // "Always say scam" can never get all ten: every ten has real messages in it.
     assert.doesNotMatch(share, /: 10\/10/);
     // Play again stays in the everyday edition.

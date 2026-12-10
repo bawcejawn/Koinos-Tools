@@ -48,7 +48,7 @@ test('ten rounds: no repeats, 2 to 4 real ones, same seed same rounds', () => {
 test('the share line names the quiz and the day, and links the everyday edition', () => {
   const r = everydayResult([true, true, false, true, true, true, true, true, true, true], { seed: 20261210 });
   assert.equal(r.right, 9);
-  assert.match(r.share, /^Scam text quiz \(2026-12-10\): 9\/10\n🟩🟩🟥🟩{7}\nhttps:\/\/bawcejawn\.github\.io\/Koinos-Tools\/spot-the-fake\/\?mode=everyday$/u);
+  assert.match(r.share, /^Scam text quiz \(2026-12-10\): 9\/10\n🟩🟩🟥🟩{7}\nhttps:\/\/koinos-tools\.pages\.dev\/spot-the-fake\/\?mode=everyday$/u);
   assert.match(everydayResult(Array(10).fill(true)).words, /Perfect/);
   assert.doesNotMatch(everydayResult([true], { seed: 42 }).share, /\(/, 'a random ten has no date');
 });
