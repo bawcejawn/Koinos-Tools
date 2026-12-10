@@ -10,6 +10,7 @@
 // changes. Plain DOM, text only, no network: the tool list comes from site-map.js (made from tools.json).
 
 import { TOOLS } from './site-map.js';
+import { startApp } from './install.js';
 import { sectionsOf } from './topics.js';
 import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
 import { startRefLinks } from './ref-links.js';
@@ -315,6 +316,7 @@ function watchWideTables(main) {
 }
 
 export function startShell() {
+  if (!document.body.classList.contains('book') && !document.body.classList.contains('book-page')) startApp();
   if (document.body.classList.contains('shell') || document.body.classList.contains('book') || document.body.classList.contains('book-page')) return;
   const tool = currentTool();
   document.body.classList.add('shell');

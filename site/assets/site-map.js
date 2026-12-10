@@ -601,6 +601,14 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "installable-app",
+  "page": "installable-app",
+  "name": "Install the hub as an app",
+  "icon": "📱",
+  "tagline": "Keep Koinos Tools one tap away on your phone",
+  "category": "wallet"
+ },
+ {
   "id": "partner-links",
   "page": "partner-links",
   "name": "Partner links",
