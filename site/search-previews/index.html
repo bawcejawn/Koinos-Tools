@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Found in search, nice when shared · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Found in search, nice when shared · Koinos Tools">
+  <meta property="og:description" content="A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.">
+  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/search-previews/">
+  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🔎</span><h1>Found in search, nice when shared</h1></div>
+    <p class="tagline">Search engines find every page; links show a picture.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Every page</li><li>2 RSS feeds</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>People find tools by searching, and they share links in chats. A link that shows a clear title, a short line and a picture gets opened; a bare address does not.</p>
+        <p class="example"><strong>Example:</strong> you paste the token report card link in a Telegram group. It shows "Token report card", what it checks and the Koinos Tools picture, so people know what they are opening before they tap.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Pick a page from the list.</li>
+      <li>See the title, the line and the picture its link shows when shared.</li>
+      <li>Press <strong>Copy link</strong> and paste it anywhere.</li>
+      <li>Want news in a feed reader? Copy a feed address below into it.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It reads only this site's own files.</p>
+
+    <section aria-label="See how a link looks when shared">
+      <div class="form">
+        <label for="page">Page</label>
+        <select id="page"><option value="">Loading the pages…</option></select>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <article id="preview" class="share-preview" hidden>
+        <img id="preview-image" alt="" width="600" height="315">
+        <div class="share-text">
+          <p id="preview-site" class="share-site"></p>
+          <p id="preview-title" class="share-title"></p>
+          <p id="preview-description" class="share-description"></p>
+        </div>
+      </article>
+      <p class="actions"><code id="preview-url"></code> <button type="button" class="copy" data-copy="preview-url">Copy link</button></p>
+    </section>
+
+    <h2>Feeds and the sitemap</h2>
+    <p>Paste a feed address into any feed reader (Feedly, Inoreader, Thunderbird) to get news without visiting.</p>
+    <ul class="feeds">
+      <li><strong>New on Koinos</strong>: new tokens and contracts, with warning signs.
+        <div class="code"><button type="button" class="copy" data-copy="feed-new">Copy</button><pre id="feed-new">https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/feed.xml</pre></div></li>
+      <li><strong>This week on Koinos</strong>: one roundup a week.
+        <div class="code"><button type="button" class="copy" data-copy="feed-week">Copy</button><pre id="feed-week">https://bawcejawn.github.io/Koinos-Tools/this-week/feed.xml</pre></div></li>
+      <li><strong>Sitemap</strong> (for search engines): every page of the site.
+        <div class="code"><button type="button" class="copy" data-copy="sitemap">Copy</button><pre id="sitemap">https://bawcejawn.github.io/Koinos-Tools/sitemap.xml</pre></div></li>
+    </ul>
+
+    <h2>Code example</h2>
+    <p>For whoever changes the site: after adding a page, put its preview tags in and check them.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">npm run search-previews
+npm run search-previews -- --check</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The command in the code example writes Open Graph tags (title, description, picture) into every page, between two marked comments, and <code>site/sitemap.xml</code>. A test fails when they are out of date.</li>
+        <li>A page's own description is the one a shared link shows, so search results and chats say the same thing.</li>
+        <li>The Pages build writes the two RSS feeds from the lists it has just made (no network), every 30 minutes. This week has one entry per week.</li>
+        <li>The preview above is read from the page itself, the same tags a chat app reads.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Open Graph and RSS 2.0 are open standards every chat app and feed reader reads; nothing Koinos-specific was needed.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/search-previews">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
