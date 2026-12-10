@@ -5,7 +5,9 @@
 //    the person who started the swap knows, and a deadline.
 //  - Before the deadline, anyone who shows the secret (claim) sends the tokens to the receiver, and the secret
 //    becomes public on this chain. The other side of the swap uses that same secret to claim on the other chain.
-//  - From the deadline on, anyone can send the tokens back to the sender (refund). They can never go anywhere else.
+//  - From the deadline on, anyone can send the tokens back to the sender (refund), or the sender can send them to
+//    another wallet of theirs (refund_to, AB-115). They can never go anywhere else.
+//  - A claim records what the receiver's balance really went up by (received, AB-115); it never fails for it.
 //  - No owner, no fee, and the code can never change: authorize() refuses every upload and every transaction
 //    signed with the contract key, and only this contract's own code moves the tokens it holds.
 //  - Tokens that keep a fee on transfers are refused, so every lock is fully backed.
@@ -91,8 +93,12 @@ export class Htlc {
   }
 
   _balance(token: Uint8Array): u64 {
+    return this._balanceOf(token, this.contractId);
+  }
+
+  _balanceOf(token: Uint8Array, owner: Uint8Array): u64 {
     const a = new htlc.balance_of_args();
-    a.owner = this.contractId;
+    a.owner = owner;
     const res = System.call(token, BALANCE_OF, Protobuf.encode(a, htlc.balance_of_args.encode));
     System.require(res.code == 0 && res.res.object != null, "could not read a token balance: is it a token?");
     return Protobuf.decode<htlc.uint64>(res.res.object!, htlc.uint64.decode).value;
@@ -118,12 +124,19 @@ export class Htlc {
     System.require(after >= before && after - before == amount, "this token did not deliver the full amount (a fee or tax on transfers?): it can't be used here");
   }
 
-  // Tokens out: exactly `amount` must leave (protects every other lock in the same token).
-  _push(token: Uint8Array, to: Uint8Array, amount: u64): void {
+  // Tokens out: exactly `amount` must leave (protects every other lock in the same token). Answers what `to`'s
+  // balance really went up by (AB-115: a token that taxes transfers out could short the receiver). A claim RECORDS
+  // that amount instead of failing: a failed claim still shows the secret, so the other side could take their half
+  // and the receiver would get nothing at all (owner decision, 2026-12-10). The two reads of `to`'s balance give a
+  // token no new power: the same token already runs the transfer, which can refuse just as well.
+  _push(token: Uint8Array, to: Uint8Array, amount: u64): u64 {
     const before = this._balance(token);
+    const toBefore = this._balanceOf(token, to);
     this._send(token, this.contractId, to, amount);
     const after = this._balance(token);
     System.require(before >= amount && after == before - amount, "the token took more than the amount sent");
+    const toAfter = this._balanceOf(token, to);
+    return toAfter > toBefore ? toAfter - toBefore : 0;
   }
 
   // Only lock numbers 1..count are ever read or changed (audit AB-101): a hidden record above the count, written by
@@ -215,7 +228,8 @@ export class Htlc {
     l.secret = args.secret;
     l.closed_at = this._now();
     this.locks.put(idKey(l.id), l);
-    this._push(l.token, l.receiver, l.amount);
+    l.received = this._push(l.token, l.receiver, l.amount);
+    this.locks.put(idKey(l.id), l);
     this._exit();
     this._event("htlc.claimed_event", l);
     return l;
@@ -232,6 +246,28 @@ export class Htlc {
     l.closed_at = this._now();
     this.locks.put(idKey(l.id), l);
     this._push(l.token, l.sender, l.amount);
+    this._exit();
+    this._event("htlc.refunded_event", l);
+    return l;
+  }
+
+  // The sender only, from the deadline on: refund to `to`, another wallet of theirs, for when the sender's own
+  // address can't receive the token any more (for example a stablecoin that froze it) (AB-115).
+  refund_to(args: htlc.refund_to_args): htlc.lock {
+    this._enter();
+    const l = this._get(args.id);
+    System.require(l.state == LOCKED, "this lock is already closed");
+    System.require(this._now() >= l.deadline, "not yet: refunds open at the deadline");
+    System.require(isAddress(args.to) && !Arrays.equal(args.to, this.contractId), "send it to a Koinos address");
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, l.sender), "the sender must call this directly, not through another contract");
+    System.require(System.checkAuthority(authority.authorization_type.contract_call, l.sender), "not signed by the sender");
+
+    l.state = REFUNDED;
+    l.closed_at = this._now();
+    l.refunded_to = args.to;
+    this.locks.put(idKey(l.id), l);
+    this._push(l.token, args.to, l.amount);
     this._exit();
     this._event("htlc.refunded_event", l);
     return l;

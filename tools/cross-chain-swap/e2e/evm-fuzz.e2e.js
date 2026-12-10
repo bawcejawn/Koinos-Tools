@@ -161,14 +161,29 @@ test('EVM swap contract: random actions keep every rule and every coin', { timeo
       const open = locks.filter((x) => x.state === 1);
       const l = open.length && r.chance(0.6) ? r.pick(open) : r.pick(locks);
       const at = now + 1;
-      const expect = l.state === 1 && at >= l.deadline && pays(l.token, l.sender);
-      const ok = await tx(r.pick(users), buildEvmRefund(E, l.id));
-      did('refund', ok);
-      assert.equal(ok, expect, `${where}: refund lock ${l.id} state=${l.state} at=${at} deadline=${l.deadline}`);
-      if (ok) {
-        l.state = 3;
-        held[l.token] -= l.amount;
-        move(l.token, l.sender, l.amount);
+      if (r.chance(0.35)) {
+        // refundTo (AB-115): the sender only, from the deadline on, to another wallet (sometimes a bad one)
+        const caller = r.chance(0.7) ? l.sender : r.pick(users);
+        const to = r.chance(0.1) ? r.pick([E, NATIVE]) : r.pick(users);
+        const expect = caller === l.sender && l.state === 1 && at >= l.deadline && to !== E && to !== NATIVE && pays(l.token, to);
+        const ok = await tx(caller, { to: E, data: `${selector('refundTo(uint256,address)')}${word(l.id)}${addrWord(to)}`, value: '0x0' });
+        did('refundTo', ok);
+        assert.equal(ok, expect, `${where}: refundTo lock ${l.id} by ${caller} to ${to} state=${l.state} at=${at} deadline=${l.deadline}`);
+        if (ok) {
+          l.state = 3;
+          held[l.token] -= l.amount;
+          move(l.token, to, l.amount);
+        }
+      } else {
+        const expect = l.state === 1 && at >= l.deadline && pays(l.token, l.sender);
+        const ok = await tx(r.pick(users), buildEvmRefund(E, l.id));
+        did('refund', ok);
+        assert.equal(ok, expect, `${where}: refund lock ${l.id} state=${l.state} at=${at} deadline=${l.deadline}`);
+        if (ok) {
+          l.state = 3;
+          held[l.token] -= l.amount;
+          move(l.token, l.sender, l.amount);
+        }
       }
     } else if (roll < 0.78 && locks.length) {
       const waiting = locks.filter((x) => x.payout === 2);
@@ -235,7 +250,7 @@ test('EVM swap contract: random actions keep every rule and every coin', { timeo
   }
   t.diagnostic(`locks made: ${locks.length}; ${JSON.stringify(counts)}`);
   // the run must have reached the interesting cases, or it proves little
-  for (const k of ['lock ok', 'lock refused', 'claim ok', 'claim refused', 'refund ok', 'refund refused', 'payOut ok']) {
+  for (const k of ['lock ok', 'lock refused', 'claim ok', 'claim refused', 'refund ok', 'refund refused', 'refundTo ok', 'refundTo refused', 'payOut ok']) {
     assert.ok(counts[k] > 0, `the random run never reached "${k}": change the seed or add steps`);
   }
   assert.ok(locks.some((l) => l.payout === 2 || counts['payOut ok']), 'a waiting payment was reached');

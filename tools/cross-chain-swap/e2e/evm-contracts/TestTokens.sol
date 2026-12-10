@@ -184,3 +184,15 @@ contract ShortToken is TestToken {
         return true;
     }
 }
+
+/// Moves the full amount until setTax turns a 1% burn on (AB-115): a lock is made with it, then its payout arrives short.
+contract TaxLaterToken is TestToken {
+    bool public tax;
+    constructor() TestToken("LTAX", 18) {}
+    function setTax(bool on) external { tax = on; }
+    function _move(address f, address to, uint256 v) internal override {
+        require(balanceOf[f] >= v, "balance");
+        balanceOf[f] -= v;
+        balanceOf[to] += tax ? v - v / 100 : v;
+    }
+}
