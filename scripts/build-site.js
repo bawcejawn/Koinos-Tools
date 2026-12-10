@@ -113,6 +113,7 @@ export const TOOL_SOURCES = [
   'tools/boss-raid/src',
   'tools/word-of-the-block/src',
   'tools/scavenger-hunt/src',
+  'tools/search-previews/src',
   'tools/weekly-challenge/src',
 ];
 

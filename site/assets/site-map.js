@@ -607,5 +607,13 @@ export const TOOLS = [
   "icon": "🥚",
   "tagline": "Find hidden eggs, win real tokens",
   "category": "play"
+ },
+ {
+  "id": "search-previews",
+  "page": "search-previews",
+  "name": "Found in search, nice when shared",
+  "icon": "🔎",
+  "tagline": "Search engines find every page; links show a picture",
+  "category": "developer"
  }
 ];

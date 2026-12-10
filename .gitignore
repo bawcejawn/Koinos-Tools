@@ -49,4 +49,6 @@ tools/game-kit/contract/build/
 tools/egg-hunt/contract/build/
 tools/egg-hunt/contract/node_modules/
 tools/boss-raid/contract/build/
+site/new-on-koinos/feed.xml
+site/this-week/feed.xml
 site/weekly-challenge/data/

@@ -169,3 +169,19 @@ tests: A Few Pools had five KOIN pools that day.
   a pool that could not be read is never called drained.
 - A Few Pools first in the list, with a "Swap on A Few Pools" link on each of its pools. A test chain takes
   pasted test copies of both kinds of pool (live read only, no history).
+
+## Item 153: A Few Pools links everywhere, counted
+
+**Real-world use.** Carl (2026-12-09) approved every money idea that needs no ad network. A Few Pools is his own site
+and earns on swaps, so the best free earner for Koinos Tools is sending people there, and knowing how many it sends.
+
+**What exists (checked 2026-12-09).** A Few Pools' links already take `ref=` (the picture book sends `ref=book`, the
+starter app `ref=starter-app`), and `site/assets/viewer.js` already tagged its own links `ref=tools`. About a dozen
+buttons written straight into pages had no tag, and links that pages build after loading (report cards, pool depth,
+portfolio) depended on each page remembering.
+
+**What we built.** Every A Few Pools link written in a page now carries `ref=tools`, and `site/assets/ref-links.js`
+(started by the site shell on every page) tags any link a page makes later, just before it is followed. A link that
+already names a `ref` keeps it, so the book and swap links a person makes for their own site are never changed.
+`tests/ref-links.test.js` fails if a page or page script adds an untagged link. Nothing is counted or stored on Koinos
+Tools: the monthly count is A Few Pools' own visit log, grouped by `ref`, on Carl's side.

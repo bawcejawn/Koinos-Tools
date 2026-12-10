@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src https://afewpools.com; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Swap links and swap box · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Swap links and swap box · Koinos Tools">
+  <meta property="og:description" content="Make a link that opens a ready-made swap on A Few Pools, or copy the A Few Pools swap box for your own site. Links only.">
+  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/swap-links/">
+  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Make a link that opens a ready-made swap on A Few Pools, or copy the A Few Pools swap box for your own site. Links only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -64,7 +76,7 @@
     <section id="results">
       <h3>Your link</h3>
       <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
-      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
+      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
 
       <h3>Swap box for your website</h3>
       <p class="hint">Paste this where your site allows HTML. The box shows a live quote and opens A Few Pools to swap; nothing is signed inside it.</p>
@@ -90,6 +102,7 @@ console.log(embedSnippet({ from: 'KOIN', to: 'vUSDT', theme: 'light' }));</pre><
         <li>The link is A Few Pools' own swap page with the tokens and amount filled in. Tokens are written as their addresses, so a look-alike symbol can never sneak in.</li>
         <li>The swap box is A Few Pools' own box in a frame. It only runs its own page and opens afewpools.com in a new tab to swap.</li>
         <li>Only A Few Pools' official tokens are offered; each one is on this site's <a href="../token-list/">verified token list</a>.</li>
+        <li>Every A Few Pools button on Koinos Tools carries <code>ref=tools</code>, so A Few Pools can count the visits it gets from here. A link you make here keeps the <code>ref</code> you type, or none.</li>
       </ul>
       <h3>What we found already exists</h3>
       <ul>

@@ -159,6 +159,9 @@
     "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js",
     "test:word-of-the-block": "node --test tools/word-of-the-block/e2e/word-of-the-block.e2e.js",
     "test:scavenger-hunt": "node --test tools/scavenger-hunt/e2e/scavenger-hunt.e2e.js",
+    "test:search-previews": "node --test tools/search-previews/e2e/search-previews.e2e.js",
+    "search-previews": "node tools/search-previews/scripts/build.js",
+    "search-previews:image": "node tools/search-previews/scripts/image.js",
     "weekly-challenge": "node tools/weekly-challenge/src/cli.js",
     "test:weekly-challenge": "node --test tools/weekly-challenge/e2e/weekly-challenge.e2e.js"
   },
